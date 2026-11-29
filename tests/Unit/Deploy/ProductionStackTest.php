@@ -254,3 +254,12 @@ it('expone las métricas de Caddy solo por la red interna y nunca la API admin',
         ->and(deployServices('compose.prod.yaml')['caddy']['ports'])
         ->toBe(['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443', '${HTTPS_PORT:-443}:443/udp']);
 });
+
+it('une Caddy a la red nexus_metrics y a ningun otro servicio, para que Prometheus no entre a backend', function () {
+    $file = deployFile('compose.prod.yaml');
+
+    $members = array_keys(array_filter($file['services'], fn (array $s) => in_array('metrics', $s['networks'] ?? [], true)));
+
+    expect($file['networks']['metrics']['name'])->toBe('nexus_metrics')
+        ->and($members)->toBe(['caddy']);
+});
