@@ -19,13 +19,15 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Queries\TeacherOfferQuery;
+use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /*
 | «Oferta del departamento» (HC-17, tarea 3.10): el docente ve todos los grupos de sus departamentos desde que la carga
-| entra a staffing, con su propio lugar y desglose, nunca el de los demás.
+| entra a staffing. Su propio lugar y desglose (nunca el de los demás) solo con «Mostrar al docente su lugar en el ranking
+| (Oferta)» encendido (SEL-21, tarea 1.104); por omisión no los ve.
 */
 
 beforeEach(function () {
@@ -133,7 +135,8 @@ it('con varios departamentos hay una pestaña por cada uno y ?depto= elige', fun
     Livewire::actingAs($this->user)->withQueryParams(['depto' => 'SC'])->test('staffing::pages.offer')->assertSee('SCG-1')->assertDontSee('CBG-1');
 });
 
-it('muestra su propio lugar («3 de 18»), «tu mejor lugar» por materia y «Asignado a ti»', function () {
+it('SEL-21: con el parámetro encendido muestra su propio lugar («3 de 18»), «tu mejor lugar» por materia y «Asignado a ti»', function () {
+    offerRanking();
     $subject = Subject::factory()->create(['department_id' => $this->sc->id, 'name' => 'Fundamentos']);
     $first = offerGroup($this->sc, $this->c2, ['code' => '1-A', 'subject' => $subject]);
     $second = offerGroup($this->sc, $this->c2, ['code' => '1B', 'subject' => $subject, 'teacher_id' => $this->me->id]);
@@ -149,7 +152,8 @@ it('muestra su propio lugar («3 de 18»), «tu mejor lugar» por materia y «As
     expect(offerText($page, '[data-testid="offer-group-'.$first->id.'"] [data-testid="offer-position"]'))->toBe('3 de 2');
 });
 
-it('el panel muestra solo SU desglose y nada de los demás docentes', function () {
+it('SEL-21: con el parámetro encendido el panel muestra solo SU desglose y nada de los demás docentes', function () {
+    offerRanking();
     $group = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
     offerRank($group, $this->me, 2, ['history_count' => 5, 'evaluation' => 4.5, 'remaining_hours' => 8, 'remaining_after_hours' => 4]);
     $rival = offerRank($group, $this->colleague, 1, ['history_count' => 77, 'evaluation' => 3.37, 'base_hours' => 99]);
@@ -170,7 +174,8 @@ it('el panel muestra solo SU desglose y nada de los demás docentes', function (
     expect($text)->not->toContain('123.45')->not->toContain('3.37')->not->toContain('99 h')->not->toContain('Óscar Nájera');
 });
 
-it('el panel de un docente sin evaluación dice «sin evaluación» y sin ranking dice que no está', function () {
+it('SEL-21: con el parámetro encendido el panel de un docente sin evaluación dice «sin evaluación» y sin ranking dice que no está', function () {
+    offerRanking();
     $ranked = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
     $unranked = offerGroup($this->sc, $this->c2, ['code' => '1B']);
     offerRank($ranked, $this->me, 1, ['evaluation' => null, 'flags' => ['sin_evaluacion', 'choque']]);
@@ -209,7 +214,8 @@ it('abrir el panel con el id de un grupo que no es de su oferta no muestra nada'
     Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $foreign->id)->assertDontSee('OTR-1');
 });
 
-it('filtra por materia (?q=), semestre, «Sin docente» y «Entre tus 3 primeros»', function () {
+it('filtra por materia (?q=), semestre, «Sin docente» y, con el parámetro encendido (SEL-21), «Entre tus 3 primeros»', function () {
+    offerRanking();
     $algebra = offerGroup($this->sc, $this->c2, ['code' => 'AL-1', 'semester' => 1, 'teacher_id' => $this->colleague->id, 'subject' => Subject::factory()->create(['department_id' => $this->sc->id, 'name' => 'Álgebra Lineal'])]);
     $redes = offerGroup($this->sc, $this->c2, ['code' => 'RE-1', 'semester' => 5, 'subject' => Subject::factory()->create(['department_id' => $this->sc->id, 'name' => 'Redes'])]);
     $bd = offerGroup($this->sc, $this->c2, ['code' => 'BD-1', 'semester' => 5, 'subject' => Subject::factory()->create(['department_id' => $this->sc->id, 'name' => 'Bases de Datos'])]);
@@ -225,7 +231,8 @@ it('filtra por materia (?q=), semestre, «Sin docente» y «Entre tus 3 primeros
         ->assertSee('Quitar filtros');
 });
 
-it('«Entre tus 3 primeros» cuenta exactamente lo que muestra: lugar 1 a 3, sin marca que lo baje (tampoco pasar su banda, HC-08) y sin contar los suyos', function () {
+it('SEL-21: con el parámetro encendido, «Entre tus 3 primeros» cuenta exactamente lo que muestra: lugar 1 a 3, sin marca que lo baje (tampoco pasar su banda, HC-08) y sin contar los suyos', function () {
+    offerRanking();
     $top = offerGroup($this->sc, $this->c2, ['code' => 'TOP1']);
     $noHours = offerGroup($this->sc, $this->c2, ['code' => 'SIN1']);
     $clash = offerGroup($this->sc, $this->c2, ['code' => 'CHO1']);
@@ -274,6 +281,105 @@ it('mantiene un número constante de consultas sin importar cuántos grupos hay'
     }
 
     expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(14);
+});
+
+describe('SEL-21: sin su lugar en el ranking', function () {
+    it('el parámetro está declarado en Parámetros, apagado por omisión', function () {
+        $definition = app(SettingRegistry::class)->find(OfferRankingVisibility::SETTING);
+
+        expect($definition)->not->toBeNull()
+            ->and($definition->default)->toBeFalse()
+            ->and($definition->label)->toBe('Mostrar al docente su lugar en el ranking (Oferta)')
+            ->and(OfferRankingVisibility::shown())->toBeFalse();
+
+        offerRanking();
+
+        expect(OfferRankingVisibility::shown())->toBeTrue();
+    });
+
+    it('por omisión la Oferta no muestra «Tu mejor lugar», «Entre tus 3 primeros» ni su lugar en cada ficha, y sí «Asignado a ti» y las marcas', function () {
+        $subject = Subject::factory()->create(['department_id' => $this->sc->id, 'name' => 'Fundamentos']);
+        $first = offerGroup($this->sc, $this->c2, ['code' => '1-A', 'subject' => $subject]);
+        $second = offerGroup($this->sc, $this->c2, ['code' => '1B', 'subject' => $subject, 'teacher_id' => $this->me->id]);
+        $clash = offerGroup($this->sc, $this->c2, ['code' => '1C', 'subject' => $subject]);
+        $unranked = offerGroup($this->sc, $this->c2, ['code' => '1D', 'subject' => $subject]);
+        offerRank($first, $this->me, 3);
+        offerRank($first, $this->colleague, 1);
+        offerRank($second, $this->me, 1);
+        offerRank($clash, $this->me, 2, ['flags' => ['choque', 'no_disponible']]);
+
+        $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')
+            ->assertSee('1-A')->assertSee('1C')->assertSee('1D')
+            ->assertSee('Asignado a ti')
+            ->assertDontSee('Tu mejor lugar')
+            ->assertDontSee('Entre tus 3 primeros')
+            ->assertDontSee('Sin lugar')
+            ->assertDontSeeHtml('data-testid="offer-best-')
+            ->assertDontSeeHtml('data-testid="offer-position"')
+            ->assertDontSeeHtml('data-testid="offer-state-top"');
+
+        expect(offerText($page, '[data-testid="offer-group-'.$first->id.'"]'))->not->toContain('3 de 2')
+            ->and(offerText($page, '[data-testid="offer-group-'.$clash->id.'"] [data-testid="offer-marks"]'))->toBe('Choque No disponible')
+            ->and(offerText($page, '[data-testid="offer-state-todos"]'))->toBe('Todos 4')
+            ->and(offerText($page, '[data-testid="offer-state-sin"]'))->toBe('Sin docente 3');
+    });
+
+    it('por omisión ?estado=top no filtra: vuelve a «Todos»', function () {
+        $top = offerGroup($this->sc, $this->c2, ['code' => 'TOP1']);
+        $far = offerGroup($this->sc, $this->c2, ['code' => 'LEJ1']);
+        offerRank($top, $this->me, 1);
+        offerRank($far, $this->me, 9);
+
+        Livewire::actingAs($this->user)->withQueryParams(['estado' => 'top'])->test('staffing::pages.offer')
+            ->assertSet('state', 'todos')->assertSee('TOP1')->assertSee('LEJ1')
+            ->set('state', 'top')->assertSet('state', 'todos')->assertSee('LEJ1');
+    });
+
+    it('si el admin lo apaga con «Entre tus 3 primeros» elegido, la página sigue y muestra todos', function () {
+        offerRanking();
+        $top = offerGroup($this->sc, $this->c2, ['code' => 'TOP1']);
+        $far = offerGroup($this->sc, $this->c2, ['code' => 'LEJ1']);
+        offerRank($top, $this->me, 1);
+        offerRank($far, $this->me, 9);
+
+        $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->set('state', 'top')->assertDontSee('LEJ1');
+
+        offerRanking(false);
+
+        $page->call('selectionChanged')->assertOk()->assertSee('TOP1')->assertSee('LEJ1')->assertDontSee('Entre tus 3 primeros');
+    });
+
+    it('por omisión el panel no muestra su lugar ni su desglose, y sí sus avisos, con cuál de sus grupos choca y sus horas', function () {
+        $offered = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
+        GroupSession::factory()->on(1, '07:00', '09:00')->create(['group_id' => $offered->id]);
+        $mine = offerGroup($this->sc, $this->c1, ['code' => 'A4', 'teacher_id' => $this->me->id, 'subject' => Subject::factory()->create(['department_id' => $this->sc->id, 'name' => 'Ingeniería Económica'])]);
+        GroupSession::factory()->on(1, '08:00', '10:00')->create(['group_id' => $mine->id]);
+        offerRank($offered, $this->me, 2, ['flags' => ['choque', 'no_disponible'], 'history_count' => 5, 'remaining_hours' => 8, 'remaining_after_hours' => 4]);
+        offerRank($offered, $this->colleague, 1);
+
+        $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $offered->id)
+            ->assertSee('Choca con tu horario')
+            ->assertSee('No disponible')
+            ->assertDontSee('Tu lugar')
+            ->assertDontSee('Tu desglose')
+            ->assertDontSee('Puntaje')
+            ->assertDontSee('No estás en el ranking')
+            ->assertDontSeeHtml('data-testid="offer-place"')
+            ->assertDontSeeHtml('data-testid="offer-breakdown"');
+
+        expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Choca con tu horario A4 · Ingeniería Económica · C1 Lu 8:00–10:00')
+            ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Te quedan 8 h y con este grupo te quedarían 4 h.')
+            ->and(offerText($page, '[data-testid="offer-drawer"]'))->not->toContain('2 de 2');
+    });
+
+    it('por omisión el panel de un grupo sin ranking no dice nada de su lugar', function () {
+        $unranked = offerGroup($this->sc, $this->c2, ['code' => '1B']);
+
+        Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $unranked->id)
+            ->assertSee('Carrera dueña')
+            ->assertDontSee('No estás en el ranking')
+            ->assertDontSeeHtml('data-testid="offer-place"');
+    });
 });
 
 describe('alcance', function () {

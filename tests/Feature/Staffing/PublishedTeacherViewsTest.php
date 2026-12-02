@@ -320,7 +320,8 @@ describe('Mi carga', function () {
 });
 
 describe('Oferta', function () {
-    it('con la carga publicada muestra lo publicado y el lugar vivo de cada grupo; sin ranking, sin lugar', function () {
+    it('con la carga publicada muestra lo publicado y, con el parámetro encendido (SEL-21), el lugar vivo de cada grupo; sin ranking, sin lugar', function () {
+        offerRanking();
         $taught = publishedViewGroup($this->c2, '1A', 'Fundamentos de Programación', $this->colleague, [[1, '07:00', '09:00']], $this->a101);
         $open = publishedViewGroup($this->c2, '1B', 'Cálculo Diferencial', null, [[2, '07:00', '09:00']], $this->a101);
         publishedViewRank($taught, $this->me, 3);

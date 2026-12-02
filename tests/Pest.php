@@ -35,6 +35,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Students\Models\Student;
 use Database\Seeders\DemoSeeder;
 use Dom\Element;
@@ -107,6 +108,22 @@ function invitationsOnValidation(bool $enabled = true): void
     $key = TeacherAccessSettings::SETTING;
 
     if ($enabled) {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
+    } else {
+        Setting::query()->where('key', $key)->delete();
+    }
+}
+
+/*
+| La Oferta ya no le muestra al docente su lugar en el ranking (tarea 1.104, SEL-21, `staffing.offer_shows_ranking`,
+| apagado por omisión). Las pruebas que miran su lugar, su desglose o «Entre tus 3 primeros» lo encienden con
+| offerRanking(), y offerRanking(false) vuelve al valor por omisión.
+*/
+function offerRanking(bool $shown = true): void
+{
+    $key = OfferRankingVisibility::SETTING;
+
+    if ($shown) {
         Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
     } else {
         Setting::query()->where('key', $key)->delete();
