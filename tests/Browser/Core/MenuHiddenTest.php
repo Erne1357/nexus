@@ -40,10 +40,12 @@ const MENU_WHY_TIP = '(() => { const t = document.querySelector("[data-menu-why-
 it('el admin ve lo oculto con su insignia y su motivo, y el aviso en la pantalla', function () {
     $why = 'Oculta para los demás: No hay carga en curso en Ene-Jun 2027';
 
-    // En Inicio no hay columna (MN-07): con el menú abierto, Académico, oculta entera por un solo motivo, lo dice junto a su nombre.
+    // En Inicio no hay columna (MN-07): con el menú abierto, la validación de catálogos, oculta por un solo motivo, lo dice junto a su nombre.
+    // Académico ya no está oculta entera: «Validar la carga» se ve con la carga oculta (1.93, MN-05).
     $page = signInToHiddenMenu('admin')
         ->click('@hare')
-        ->assertSeeIn('[data-menu-area="academico"] [data-menu-flip="name"] [data-menu-badge]', 'Oculta');
+        ->assertSeeIn('a[data-label="Avance de validación"] [data-menu-badge]', 'Oculta')
+        ->assertDontSeeIn('[data-menu-area="academico"] [data-menu-flip="name"]', 'Oculta');
 
     // En la pantalla oculta, el aviso arriba del contenido.
     $page->click('a[data-label="Avance del cierre"]')
@@ -93,14 +95,14 @@ it('el admin ve lo oculto con su insignia y su motivo, y el aviso en la pantalla
 it('en la hoja del celular, el admin lee el motivo bajo el área, el grupo y la entrada; el buscador lo esconde con ellos', function () {
     signInToHiddenMenu('admin', 390)
         ->click('@hare')
-        ->assertVisible('[data-menu-area="academico"] [data-menu-flip="name"] + [data-menu-note]')
-        ->assertSeeIn('[data-menu-area="academico"] [data-menu-flip="name"] + [data-menu-note]', 'No hay validación abierta en Ene-Jun 2027')
+        ->assertVisible('a[data-label="Avance de validación"] + [data-menu-note]')
+        ->assertSeeIn('a[data-label="Avance de validación"] + [data-menu-note]', 'No hay validación abierta en Ene-Jun 2027')
         ->assertSeeIn('[data-menu-group="horarios"] + [data-menu-note]', 'No hay carga en curso en Ene-Jun 2027')
         ->assertSeeIn('a[data-label="Cierre de la carga"] + [data-menu-note]', 'No hay carga en curso en Ene-Jun 2027')
         ->assertSeeIn('a[data-label="Cierre de la carga"] [data-menu-badge]', 'Oculta')
         ->type('#nexus-menu-search', 'cierre de')
         ->assertVisible('a[data-label="Cierre de la carga"] + [data-menu-note]')
-        ->assertMissing('[data-menu-area="academico"] [data-menu-flip="name"] + [data-menu-note]')
+        ->assertMissing('a[data-label="Avance de validación"] + [data-menu-note]')
         ->assertMissing('[data-menu-group="horarios"] + [data-menu-note]')
         ->assertMissing('a[data-label="Avance del cierre"] + [data-menu-note]')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
