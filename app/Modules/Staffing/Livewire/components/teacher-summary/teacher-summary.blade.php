@@ -37,7 +37,12 @@
 
         {{-- Ficha --}}
         <section class="flex items-start gap-4 rounded-box border border-base-300 bg-base-100 p-4 md:items-center md:p-5" aria-label="Tus datos" data-testid="summary-identity">
-            <span class="flex aspect-3/4 w-[4.5rem] shrink-0 items-center justify-center rounded-md border border-base-300 bg-base-200 text-2xl font-bold text-neutral md:w-24" aria-hidden="true">{{ $initials }}</span>
+            {{-- CO-04 (1.103): la foto del docente (URL firmada de 2 horas, de lo suyo); sin foto, sus iniciales. --}}
+            @if (($photo = \App\Modules\Core\Support\StaffPhotoUrl::for($user, mini: true)) !== null)
+                <img src="{{ $photo }}" alt="" data-testid="summary-photo" class="aspect-3/4 w-[4.5rem] shrink-0 rounded-md border border-base-300 bg-base-200 object-cover object-top md:w-24" />
+            @else
+                <span class="flex aspect-3/4 w-[4.5rem] shrink-0 items-center justify-center rounded-md border border-base-300 bg-base-200 text-2xl font-bold text-neutral md:w-24" aria-hidden="true" data-testid="summary-initials">{{ $initials }}</span>
+            @endif
             <div class="min-w-0 flex-1">
                 <h2 class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold leading-tight md:text-2xl">
                     {{ $identity['name'] }}
