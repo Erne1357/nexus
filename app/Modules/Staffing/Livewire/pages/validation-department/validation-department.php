@@ -43,6 +43,9 @@ new #[Title('Validar la carga')] class extends Component
     use Toast;
     use WithModalityScope;
 
+    /** Los grupos que se marcan de una vez, como la lista de pendientes de la revisión de catálogos. */
+    private const int MAX_SELECTED = 500;
+
     /** Clave del departamento; '' es el primero que puede validar. */
     #[Url]
     public string $depto = '';
@@ -121,7 +124,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function updatedDepto(Actor $context, DepartmentLoadReviewQuery $query): void
     {
-        $this->reset('carrera', 'q', 'capacities');
+        $this->reset('carrera', 'q', 'capacities', 'showValidate', 'showResolve', 'resolvingId', 'resolutionNote');
         $this->estado = 'todos';
         $this->resolveScope($context, $query);
     }
@@ -155,7 +158,7 @@ new #[Title('Validar la carga')] class extends Component
     /** VC-03: marca o quita la marca de un grupo de este departamento. */
     public function setReviewed(string $id, bool $reviewed, DepartmentLoadReviewQuery $query, MarkGroupsReviewed $mark, UnmarkGroupReviewed $unmark): void
     {
-        $this->board($query);
+        $this->authorizedScope($query);
         $group = $this->groupOrFail($id);
 
         if ($reviewed) {
@@ -174,8 +177,9 @@ new #[Title('Validar la carga')] class extends Component
      */
     public function markSelected(array $ids, DepartmentLoadReviewQuery $query, MarkGroupsReviewed $mark): void
     {
-        $this->board($query);
-        $count = $mark->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, (string) $this->departmentId, array_values(array_filter($ids, 'is_string')));
+        $this->authorizedScope($query);
+        $ids = array_slice(array_values(array_filter($ids, 'is_string')), 0, self::MAX_SELECTED);
+        $count = $mark->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, (string) $this->departmentId, $ids);
 
         if ($count > 0) {
             $this->success($count === 1 ? 'Grupo marcado como revisado' : "{$count} grupos marcados como revisados");
@@ -190,14 +194,14 @@ new #[Title('Validar la carga')] class extends Component
             return;
         }
 
-        $this->board(app(DepartmentLoadReviewQuery::class));
+        $this->authorizedScope(app(DepartmentLoadReviewQuery::class));
         app(MarkGroupsReviewed::class)->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, $this->departmentId, [$groupId]);
     }
 
     /** Cambia el tipo de espacio de una materia (SEL-17), con la autorización de «Carga actual». */
-    public function setSpace(string $subjectId, string $space, CurrentLoadQuery $query, SetSubjectRequiredSpace $action): void
+    public function setSpace(string $subjectId, string $space, CurrentLoadQuery $query, SetSubjectRequiredSpace $action, DepartmentLoadReviewQuery $scope): void
     {
-        abort_if($this->departmentId === null, 403);
+        $this->authorizedScope($scope);
         $subject = $query->subjectOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $subjectId);
         $this->authorize('setSpace', $subject);
 
@@ -210,9 +214,9 @@ new #[Title('Validar la carga')] class extends Component
     }
 
     /** Guarda el cupo de un grupo (HC-05, HC-07), con la autorización de «Carga actual». */
-    public function saveCapacity(string $groupId, CurrentLoadQuery $query, SetGroupCapacity $action): void
+    public function saveCapacity(string $groupId, CurrentLoadQuery $query, SetGroupCapacity $action, DepartmentLoadReviewQuery $scope): void
     {
-        abort_if($this->departmentId === null, 403);
+        $this->authorizedScope($scope);
         $group = $query->groupOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $groupId, null);
         $this->authorize('manage', $group);
 
@@ -240,7 +244,7 @@ new #[Title('Validar la carga')] class extends Component
     /** VC-02: abre «Marcar atendida» de una observación pendiente de este departamento. */
     public function openResolve(string $observationId, DepartmentLoadReviewQuery $query): void
     {
-        $this->board($query);
+        $this->authorizedScope($query);
         $observation = $this->observationOrFail($observationId);
 
         if (! $observation->isPending()) {
@@ -257,7 +261,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function resolve(DepartmentLoadReviewQuery $query, ResolveLoadObservation $action): void
     {
-        $this->board($query);
+        $this->authorizedScope($query);
         abort_if($this->resolvingId === null, 404);
         $observation = $this->observationOrFail($this->resolvingId);
 
@@ -291,7 +295,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function validateLoad(DepartmentLoadReviewQuery $query, ValidateDepartmentLoad $action): void
     {
-        $this->board($query);
+        $this->authorizedScope($query);
         $action->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, Department::query()->findOrFail($this->departmentId));
 
         $this->showValidate = false;
@@ -320,6 +324,7 @@ new #[Title('Validar la carga')] class extends Component
             $this->capacities[$line['row']->group->getKey()] ??= (string) $line['row']->group->capacity;
         }
 
+        $chips = ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'];
         $counts = $board->segmentCounts();
         $segments = [];
 
@@ -338,27 +343,37 @@ new #[Title('Validar la carga')] class extends Component
             ...$scope,
             'board' => $board,
             'rows' => $rows,
+            'chips' => $chips,
             'segments' => $segments,
             'pendingIds' => array_slice($board->pendingIds($segment, $this->estado, $this->carrera, $this->q), 0, 500),
             'spaceAllowed' => $spaceAllowed,
             'manageAllowed' => $manageAllowed,
             'careerLines' => $careerLines,
             'careerOptions' => collect($careerCodes)->map(fn ($name, $code): array => ['id' => $code, 'name' => $name])->values()->all(),
-            'chips' => ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'],
             'pendingGroups' => $board->total() - $board->reviewed(),
+            'pendingObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => $observation->isPending())),
+            'resolvedObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => ! $observation->isPending())),
+            'chipCounts' => collect($chips)->map(fn (string $label, string $key): int => $board->load->count($key))->all(),
+            'activeSegment' => $segment,
         ];
     }
 
     /**
-     * La revisión del departamento de la página, con el alcance vuelto a revisar: el departamento debe seguir entre los
-     * que el usuario valida (DepartmentLoadReviewQuery::departmentsFor), o 403.
+     * El alcance de la página, vuelto a revisar sin armar la carga: el departamento debe seguir entre los que el
+     * usuario valida (DepartmentLoadReviewQuery::departmentsFor), o 403.
      */
-    private function board(DepartmentLoadReviewQuery $query): DepartmentLoadReview
+    private function authorizedScope(DepartmentLoadReviewQuery $query): void
     {
         abort_if($this->termId === null || $this->modalityId === null || $this->departmentId === null, 403);
         abort_unless($query->departmentsFor(app(Actor::class), $this->modalityId)->contains(fn (Department $department): bool => $department->getKey() === $this->departmentId), 403);
+    }
 
-        return $query->board($this->termId, $this->modalityId, $this->departmentId);
+    /** La revisión del departamento de la página (alcance revisado con authorizedScope). */
+    private function board(DepartmentLoadReviewQuery $query): DepartmentLoadReview
+    {
+        $this->authorizedScope($query);
+
+        return $query->board((string) $this->termId, (string) $this->modalityId, (string) $this->departmentId);
     }
 
     /** Un grupo no cancelado de este periodo, modalidad y departamento, o 404. */

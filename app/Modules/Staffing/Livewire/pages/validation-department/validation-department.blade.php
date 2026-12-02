@@ -5,7 +5,7 @@
     las coordinaciones (se abren mientras haya pendientes); el filtro segmentado con las cuentas de todo el departamento,
     los filtros rápidos de «Carga actual», la carrera y la búsqueda; y la tabla de grupos con su columna «Revisión».
     La selección y el teclado (J, K, Espacio, R y Enter) son del Alpine `catalogReviewList` (resources/js/app.js), el
-    mismo de la revisión de catálogos: filas `tr[data-row]` con `data-pending` si falta revisarlas. Debajo de 768 px,
+    mismo de la revisión de catálogos: filas `tr[data-row]` con `data-pending` si falta revisarlas. Debajo de 1024 px,
     cada grupo es una tarjeta apilada con su casilla a la izquierda. Corregir un grupo en su cajón lo deja revisado
     (VC-S3). Todo sale de DepartmentLoadReviewQuery.
 --}}
@@ -18,8 +18,6 @@
         @php($total = $board->total())
         @php($reviewed = $board->reviewed())
         @php($validation = $board->validation)
-        @php($pendingObservations = array_values(array_filter($board->observations, fn ($observation): bool => $observation->isPending())))
-        @php($resolvedObservations = array_values(array_filter($board->observations, fn ($observation): bool => ! $observation->isPending())))
         @php($stamp = fn ($moment): string => $moment->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM, HH:mm'))
         <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div class="min-w-0">
@@ -38,7 +36,7 @@
                     </div>
                 @endif
             </div>
-            <div class="flex w-full flex-col gap-1.5 md:w-auto md:items-end">
+            <div class="flex w-full flex-col gap-1.5 md:ml-auto md:w-auto md:items-end">
                 <div class="flex flex-wrap items-center gap-3">
                     @if ($validation)
                         <x-core::status-badge tone="success" :label="'Validada · '.($validation->validator?->name ?? 'Sin nombre').' · '.$stamp($validation->validated_at)" data-testid="validation-status" />
@@ -105,7 +103,7 @@
                 </div>
                 <div role="group" aria-label="Revisión" class="grid w-full grid-cols-4 md:join md:flex md:w-auto" data-testid="filter-segment">
                     @foreach ($segments as $option)
-                        @php($pressed = ($revision === '' ? 'todos' : $revision) === $option['id'])
+                        @php($pressed = $activeSegment === $option['id'])
                         <button type="button" wire:click="$set('revision', '{{ $option['id'] }}')" aria-pressed="{{ $pressed ? 'true' : 'false' }}" data-testid="segment-{{ $option['id'] }}"
                             @class([
                                 'btn join-item h-auto min-h-11 min-w-0 flex-col gap-0 rounded-none px-1.5 py-1 text-[12.5px] leading-tight font-medium first:rounded-s-field last:rounded-e-field md:h-10 md:min-h-10 md:flex-row md:flex-none md:gap-1.5 md:whitespace-nowrap md:px-3 md:text-sm',
@@ -128,11 +126,11 @@
                 <span class="text-[12.5px] text-neutral">También:</span>
                 @foreach ($chips as $key => $label)
                     <button type="button" wire:click="toggleEstado('{{ $key }}')" aria-pressed="{{ $estado === $key ? 'true' : 'false' }}" data-testid="chip-{{ $key }}"
-                        @class(['btn btn-sm max-md:h-11', 'btn-primary' => $estado === $key])>{{ $label }} <span class="font-mono tabular-nums">{{ $board->load->count($key) }}</span></button>
+                        @class(['btn btn-sm max-md:h-11', 'btn-primary' => $estado === $key])>{{ $label }} <span class="font-mono tabular-nums">{{ $chipCounts[$key] }}</span></button>
                 @endforeach
             </div>
 
-            <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-neutral max-md:hidden" aria-label="Atajos de teclado" data-testid="keyboard-hint">
+            <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-neutral max-lg:hidden" aria-label="Atajos de teclado" data-testid="keyboard-hint">
                 <span class="inline-flex items-center gap-1.5"><kbd class="kbd kbd-sm font-mono">J</kbd><kbd class="kbd kbd-sm font-mono">K</kbd> moverte</span>
                 <span class="inline-flex items-center gap-1.5"><kbd class="kbd kbd-sm font-mono">Espacio</kbd> elegir</span>
                 <span class="inline-flex items-center gap-1.5"><kbd class="kbd kbd-sm font-mono">R</kbd> marcar revisado (o los elegidos)</span>
@@ -154,8 +152,8 @@
                         <button type="button" class="link" wire:click="$set('revision', 'todos')">Ver todos</button>
                     </div>
                 @else
-                    <div class="overflow-x-auto max-md:hidden">
-                        <table class="table [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3" data-testid="validation-table">
+                    <div class="overflow-x-auto max-lg:hidden">
+                        <table class="table [&_td]:px-2 [&_td]:py-2.5 [&_th]:px-2 min-[1280px]:[&_td]:px-2.5 min-[1280px]:[&_th]:px-2.5" data-testid="validation-table">
                             <thead class="bg-secondary/40 text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">
                                 <tr>
                                     <th class="w-1">
@@ -164,11 +162,11 @@
                                         @endif
                                     </th>
                                     <th>Grupo</th>
-                                    <th class="min-w-48">Materia</th>
+                                    <th class="min-w-40">Materia</th>
                                     <th>Horario · salón</th>
                                     <th class="text-end">Cupo</th>
                                     <th>Docente</th>
-                                    <th>Para revisar</th>
+                                    <th class="max-xl:hidden">Para revisar</th>
                                     <th>Revisión</th>
                                 </tr>
                             </thead>
@@ -188,9 +186,9 @@
                                         </td>
                                         <td>
                                             <button type="button" class="link font-mono text-[15px] font-semibold no-underline" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}' })" data-row-enter aria-label="Editar el grupo {{ $group->code }} de {{ $subject->code }}" data-testid="open-group">{{ $group->code }}</button>
-                                            <div class="font-mono text-xs text-neutral">{{ $group->ownerCareer?->code }} · Sem. {{ $group->semester }}@if ($group->campus) · {{ $group->campus->code }}@endif</div>
+                                            <div class="whitespace-nowrap font-mono text-xs text-neutral">{{ $group->ownerCareer?->code }} · Sem. {{ $group->semester }}@if ($group->campus) · {{ $group->campus->code }}@endif</div>
                                         </td>
-                                        <td>
+                                        <td class="max-w-56 xl:max-w-64">
                                             <div class="font-semibold">{{ $subject->name }}</div>
                                             <div class="flex flex-wrap items-center gap-x-1 font-mono text-xs text-neutral">
                                                 <span>{{ $subject->code }} · {{ $subject->required_space?->label() ?? 'Espacio sin marcar' }}</span>
@@ -205,6 +203,14 @@
                                             @if ($line['observation'])
                                                 <x-core::status-badge tone="warning" icon="o-flag" :label="$line['observation']->career?->code.': '.$line['observation']->kind->label()" class="mt-1" data-testid="observation-badge" />
                                             @endif
+                                            {{-- Debajo de xl la columna «Para revisar» se va bajo la materia para que «Revisión» quede a la vista. --}}
+                                            <div class="mt-1.5 flex flex-wrap gap-1.5 xl:hidden">
+                                                @forelse ($line['checks'] as $check)
+                                                    <span @class(['whitespace-nowrap rounded border px-1.5 py-0.5 text-xs', 'border-error bg-error/10 text-error' => $check['tone'] === 'error', 'border-dashed border-warning' => $check['tone'] === 'warning'])>{{ $check['tone'] === 'error' ? '✕' : '⚠' }} {{ $check['label'] }}</span>
+                                                @empty
+                                                    <span class="whitespace-nowrap text-xs text-success">✓ Todo en orden</span>
+                                                @endforelse
+                                            </div>
                                         </td>
                                         <td>
                                             <div class="flex flex-wrap gap-1.5">
@@ -221,12 +227,12 @@
                                         </td>
                                         <td class="text-end">
                                             <input type="number" min="1" inputmode="numeric" wire:model="capacities.{{ $group->id }}" wire:change="saveCapacity('{{ $group->id }}')" @disabled(! ($manageAllowed[$group->id] ?? false)) aria-label="Cupo del grupo {{ $group->code }} de {{ $subject->code }}"
-                                                class="input input-sm w-20 text-end font-mono @error('capacities.'.$group->id) input-error @enderror" data-testid="capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" @enderror>
+                                                class="input input-sm w-14 px-2 text-end font-mono @error('capacities.'.$group->id) input-error @enderror" data-testid="capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" @enderror>
                                             @error('capacities.'.$group->id)
                                                 <p class="mt-1 text-xs text-error" role="alert">{{ $message }}</p>
                                             @enderror
                                         </td>
-                                        <td class="text-sm">
+                                        <td class="max-w-32 text-sm xl:max-w-40">
                                             @if ($line['row']->hasTeacher())
                                                 <span class="font-medium">{{ $group->teacher?->name }}</span>
                                             @else
@@ -234,7 +240,7 @@
                                                 <button type="button" class="btn btn-ghost btn-xs" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}', tab: 'docente' })" aria-label="Asignar docente al grupo {{ $group->code }} de {{ $subject->code }}">Asignar</button>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td class="max-w-48 max-xl:hidden">
                                             <div class="flex flex-wrap gap-1.5">
                                                 @forelse ($line['checks'] as $check)
                                                     <span @class(['whitespace-nowrap rounded border px-1.5 py-0.5 text-xs', 'border-error bg-error/10 text-error' => $check['tone'] === 'error', 'border-dashed border-warning' => $check['tone'] === 'warning'])>{{ $check['tone'] === 'error' ? '✕' : '⚠' }} {{ $check['label'] }}</span>
@@ -262,7 +268,7 @@
                         </table>
                     </div>
 
-                    <ul class="divide-y divide-base-300 md:hidden" data-testid="validation-cards">
+                    <ul class="divide-y divide-base-300 lg:hidden" data-testid="validation-cards">
                         @foreach ($rows as $line)
                             @php($group = $line['row']->group)
                             @php($subject = $line['subject']->subject)

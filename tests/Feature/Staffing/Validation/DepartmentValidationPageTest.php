@@ -221,3 +221,36 @@ it('el menú le muestra «Validar la carga» al jefe y al JPD, no al coordinador
         ->and(departmentValidationMenuOf($this->proyecto))->toBe(['Validar la carga|staffing.validation.department'])
         ->and(departmentValidationMenuOf($this->coordinator))->toBe(['Validar la carga|staffing.validation.career']);
 });
+
+it('no cambia el espacio ni el cupo de otro departamento', function () {
+    $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
+    $calculo = $this->world->subject('ACF-0901', 'Cálculo Diferencial', $cea);
+    $foreign = $this->world->group($calculo, $this->isc, 'Z', 1, [], ['capacity' => 20]);
+
+    departmentValidationPage($this->jefe)
+        ->call('setSpace', $calculo->id, RequiredSpace::Aula->value)
+        ->assertNotFound();
+    departmentValidationPage($this->jefe)
+        ->set("capacities.{$foreign->id}", '99')
+        ->call('saveCapacity', $foreign->id)
+        ->assertNotFound();
+
+    expect($calculo->fresh()->required_space)->toBeNull()
+        ->and($foreign->fresh()->capacity)->toBe(20);
+});
+
+it('VC-S3: un grupo de otro departamento no queda revisado por el cajón ni se marcan ids ajenos', function () {
+    $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
+    $calculo = $this->world->subject('ACF-0901', 'Cálculo Diferencial', $cea);
+    $foreign = $this->world->group($calculo, $this->isc, 'Z', 1);
+
+    departmentValidationPage($this->proyecto)
+        ->dispatch('current-load-changed', groupId: $foreign->id)
+        ->call('markSelected', [$foreign->id, 'no-es-un-id', 42]);
+
+    expect(LoadGroupReview::query()->count())->toBe(0);
+});
+
+it('el admin ve una sola entrada «Validar la carga» en el menú', function () {
+    expect(departmentValidationMenuOf(User::factory()->admin()->create()))->toHaveCount(1);
+});
