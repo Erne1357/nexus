@@ -13,4 +13,10 @@ use App\Modules\Faculty\Models\Teacher;
 interface InvitationRelease
 {
     public function isReleased(Teacher $teacher): bool;
+
+    /**
+     * Si el jefe de departamento puede mandar o reenviar invitaciones desde la ficha (AC-07): CatalogValidation lo apaga
+     * con el parámetro «Invitar a los docentes al validar su catálogo» (tarea 1.96). El admin no depende de esto (CF-07).
+     */
+    public function headsMayInvite(): bool;
 }

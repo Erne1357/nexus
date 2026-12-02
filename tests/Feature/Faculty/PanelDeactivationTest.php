@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Notification;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     $this->travelTo('2026-11-14 10:00:00');
     Notification::fake();
 

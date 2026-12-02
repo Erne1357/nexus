@@ -89,6 +89,22 @@ final class TeacherPolicy
         return $this->actor($user)->allows(FacultyPermission::TeacherDeactivate) && ! $this->isSelf($user, $teacher->user_id);
     }
 
+    /**
+     * «Inhabilitar» y «Fallecido» (CV19, tarea 1.95, confirmado el 2 de diciembre de 2026): el docente queda inactivo en
+     * todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Sin Recursos Humanos, el jefe de
+     * departamento puede (`faculty.teacher.disable` sobre un departamento del docente), y la Subdirección y el admin.
+     * El jefe de proyecto docente no (supuesto por confirmar). Valen CV-S8 (a quien ocupa un puesto solo lo
+     * inhabilitan el admin o la Subdirección), que nadie lo haga sobre sí mismo y CV14 (un inactivo no se vuelve a
+     * inhabilitar).
+     */
+    public function disable(User $user, Teacher $teacher): bool
+    {
+        return $teacher->is_active
+            && $this->coversTeacher($this->actor($user), $teacher, FacultyPermission::TeacherDisable)
+            && ! $this->isSelf($user, $teacher->user_id)
+            && ! $this->staffOnlyForDeactivators($user, $teacher->user_id);
+    }
+
     public function managePositions(User $user, Teacher $teacher): bool
     {
         return $this->coversTeacher($this->actor($user), $teacher, FacultyPermission::TeacherManagePositions);
