@@ -32,7 +32,7 @@ use Spatie\Activitylog\Models\Activity;
 /*
 | Ajustes de la revisión del jefe que salieron de la simulación del 13 de noviembre de 2026 (tarea 1.21, paquete A),
 | con las decisiones del usuario del 14 de noviembre de 2026: quién validó se ve sin recargar; «Guardar» sin cambios
-| marca el registro (CV-S7, D9); «Quitar de <departamento>» va en «Acciones» con su consecuencia y un motivo opcional
+| marca el registro (CV-S7, D9); «Desasignar de <departamento>» va en «Acciones» con su consecuencia y un motivo opcional
 | que queda en la bitácora (CV8, D8, D10); los textos nombran el departamento, no su clave, y cuentan en singular o
 | plural; cada campo «Tipo» lleva su nombre; las materias dicen en qué planes están; los catálogos sin registros se
 | validan en un paso (CV7, D5); el correo institucional se captura en la fila también con la revisión validada (CV1,
@@ -128,12 +128,12 @@ describe('guardar sin cambios (CV-S7, D9)', function () {
     });
 });
 
-describe('quitar de <departamento> (CV8, D8, D10)', function () {
-    it('CV8: «Quitar de Sistemas y Computación» va en «Acciones» de la fila, no como botón a su lado', function () {
+describe('desasignar de <departamento> (CV8, D8, D10)', function () {
+    it('CV8: «Desasignar de Sistemas y Computación» va en «Acciones» de la fila, no como botón a su lado', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1', 'name' => 'Ana Beltrán']);
 
         $html = headPage($this->jefe, ['catalogo' => 'teachers'])
-            ->assertSee('Quitar de Sistemas y Computación')
+            ->assertSee('Desasignar de Sistemas y Computación')
             ->assertDontSee('Dar de baja')
             ->assertSeeHtml("wire:click=\"askDischarge('{$teacher->id}')\"")
             ->html();
@@ -151,10 +151,10 @@ describe('quitar de <departamento> (CV8, D8, D10)', function () {
         headPage($this->jefe, ['catalogo' => 'teachers'])
             ->call('askDischarge', $only->id)
             ->assertSet('showDischarge', true)
-            ->assertSee('¿Quitar a Ana Beltrán de Sistemas y Computación?')
+            ->assertSee('¿Desasignar a Ana Beltrán de Sistemas y Computación?')
             ->assertSee('Es su único departamento: queda dado de baja y su cuenta se inhabilita.')
             ->call('askDischarge', $shared->id)
-            ->assertSee('¿Quitar a Beatriz Olivas de Sistemas y Computación?')
+            ->assertSee('¿Desasignar a Beatriz Olivas de Sistemas y Computación?')
             ->assertSee('Sigue como docente de Eléctrica-Electrónica')
             ->assertDontSee('queda dado de baja y su cuenta se inhabilita');
     });
@@ -183,7 +183,7 @@ describe('quitar de <departamento> (CV8, D8, D10)', function () {
         $component = headPage($this->jefe, ['catalogo' => 'teachers'])->call('askDischarge', $teacher->id)->call('dischargeTeacher')->assertHasNoErrors();
 
         expect(Activity::query()->where('event', 'discharged')->sole()->properties['reason'])->toBeNull()
-            ->and(lastToastOf($component)['title'])->toBe('Docente quitado de Sistemas y Computación');
+            ->and(lastToastOf($component)['title'])->toBe('Docente desasignado de Sistemas y Computación');
     });
 
     it('si otra sesión validó la revisión mientras el modal estaba abierto, lo dice en el modal y no quita', function () {
@@ -443,11 +443,13 @@ describe('solo lectura de admin y Subdirección (CV-S1)', function () {
             ->assertSeeHtml("wire:click=\"edit('{$this->subject->id}')\"");
     })->with(['admin']);
 
-    it('en docentes no ven Quitar, Agregar docente ni el correo deshabilitados, y sí la ficha y las observaciones', function (string $who) {
+    it('en docentes no ven Desasignar, Inhabilitar, Agregar docente ni el correo deshabilitados, y sí la ficha y las observaciones', function (string $who) {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1', 'institutional_email' => null]);
 
         headPage(headViewer($who), ['department' => $this->sis->id, 'catalogo' => 'teachers'])
-            ->assertDontSee('Quitar de Sistemas y Computación')
+            ->assertDontSee('Desasignar de Sistemas y Computación')
+            ->assertDontSeeHtml('askDisable')
+            ->assertDontSee('Fallecido')
             ->assertDontSee('Agregar docente')
             ->assertDontSee('Agregar correo institucional')
             ->assertSeeHtml('data-testid="observations-AAAA800101AA1"')
