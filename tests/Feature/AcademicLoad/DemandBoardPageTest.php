@@ -27,6 +27,8 @@ use Livewire\Livewire;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->c1 = Campus::factory()->create(['code' => 'C1', 'name' => 'Campus I']);
     $this->c2 = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $this->term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);

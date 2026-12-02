@@ -85,7 +85,10 @@ function seesPlansEntry(User $user): bool
         ->contains(fn (NavigationItem $item): bool => $item->label === 'Planes de estudio');
 }
 
-beforeEach(fn () => pendingFixture($this));
+beforeEach(function () {
+    departmentHeadFocus(false);
+    pendingFixture($this);
+});
 
 describe('pantalla del plan', function () {
     it('el jefe de Servicios Escolares y el admin ven el segmentado con cuántas materias hay por validar', function (string $who) {

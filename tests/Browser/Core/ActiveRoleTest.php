@@ -14,6 +14,8 @@ use App\Modules\Core\Models\User;
 */
 
 it('una persona con dos puestos cambia de perfil y ve menú e Inicio distintos', function () {
+    departmentHeadFocus(false);
+
     $c2 = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $term = Term::factory()->current()->create(['name' => 'Ene-Jun 2027']);
     // Carga en curso (MN-04): sin ella, nadie más que el admin ve la bandeja ni la propuesta en el menú. Es la de Sistemas,

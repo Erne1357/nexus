@@ -19,6 +19,8 @@ use Livewire\Livewire;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->unit = communicationUnit();
     $this->head = communicationHead(['name' => 'Carla Comunicación']);
     $this->pablo = User::factory()->create(['name' => 'Pablo Pérez', 'username' => 'PEPP800101AAA']);
