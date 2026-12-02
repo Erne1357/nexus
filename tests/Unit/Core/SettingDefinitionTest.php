@@ -133,13 +133,14 @@ it('CF-S7: el catálogo real de los módulos se arma y cada valor por omisión e
         ->and(ProposalAnomalies::fromValue($registry->get(ProposalAnomalies::SETTING)->default))->toEqual(new ProposalAnomalies);
 });
 
-it('CF-S7: Core (el interruptor de la carga, MN-05, y quién inicia sesión, AC-21), Asignación docente, Horarios, Proyección de demanda, Motor de horarios, Alumnos (plazos de las solicitudes de credencial, CO-07) y Acuerdos entre departamentos (préstamos de salón, 1.53) declaran sus parámetros', function () {
+it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21, y el cierre por inactividad, AC-25), Asignación docente, Horarios, Proyección de demanda, Motor de horarios, Alumnos (plazos de las solicitudes de credencial, CO-07) y Acuerdos entre departamentos (préstamos de salón, 1.53) declaran sus parámetros', function () {
     expect(array_map(fn (SettingDefinition $d): string => $d->key, app(SettingRegistry::class)->all()))->toEqualCanonicalizing([
         'core.academic_load_visible', 'core.academic_load_heads_by_stage', 'core.role_access',
         'staffing.weights', 'staffing.history_terms', 'staffing.evaluation_terms', 'staffing.extra_hours_tolerance', 'staffing.administrative_max_hours', 'staffing.max_hours_with_honorarios',
         'staffing.honorarios_max_hours', 'staffing.min_campus_travel_minutes', 'scheduling.weekly_hours_tolerance',
         'demand.history_terms', 'demand.target_group_size', 'demand.min_group_size', 'demand.highlight_threshold', 'solver.time_limits', 'solver.soft_weights',
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
+        'core.session_idle_minutes', 'core.session_idle_by_profile', 'core.session_idle_by_role',
     ]);
 });
 
@@ -166,4 +167,29 @@ it('MN-05: un parámetro puede ser solo de su permiso, y entonces debe declarar 
     expect($only->permissionOnly)->toBeTrue()
         ->and(fn () => new SettingDefinition('demo.bare', 'demo', 'Demo', 'Interruptor', 'Ayuda', SettingType::Boolean, true, permissionOnly: true))
         ->toThrow(InvalidArgumentException::class, 'es solo de su permiso');
+});
+
+function demoOptionalTable(): SettingDefinition
+{
+    return new SettingDefinition('demo.idle', 'demo', 'Demo', 'Minutos', 'Ayuda', SettingType::IntegerTable, ['a' => null, 'b' => null], ['min:5', 'max:480'],
+        ['a' => 'Uno', 'b' => 'Dos'], unit: 'minutos', optionalFields: true);
+}
+
+it('AC-25: una tabla con campos opcionales acepta cada campo vacío como «sin valor» y valida los llenos', function () {
+    $definition = demoOptionalTable();
+
+    expect($definition->validated(['a' => '', 'b' => '30']))->toBe(['a' => null, 'b' => 30])
+        ->and($definition->validated(['a' => null, 'b' => null]))->toBe(['a' => null, 'b' => null])
+        ->and($definition->validated(['b' => 10]))->toBe(['a' => null, 'b' => 10])
+        ->and($definition->accepts($definition->default))->toBeTrue()
+        ->and(settingErrorsOf(fn () => $definition->validated(['a' => 4, 'b' => null])))->toBe(['value.a'])
+        ->and(settingErrorsOf(fn () => $definition->validated(['a' => '7.5', 'b' => null])))->toBe(['value.a'])
+        ->and(settingErrorsOf(fn () => $definition->validated(['a' => null, 'b' => 481])))->toBe(['value.b'])
+        ->and(settingErrorsOf(fn () => $definition->validated(['a' => null, 'c' => 10])))->toBe(['value'])
+        ->and($definition->display(['a' => null, 'b' => 30]))->toBe('Uno: —, Dos: 30');
+});
+
+it('AC-25: solo una tabla puede tener campos opcionales', function () {
+    expect(fn () => new SettingDefinition('demo.x', 'demo', 'Demo', 'X', 'Y', SettingType::Integer, 1, optionalFields: true))
+        ->toThrow(InvalidArgumentException::class, 'campos opcionales');
 });
