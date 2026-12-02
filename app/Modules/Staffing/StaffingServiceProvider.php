@@ -72,11 +72,13 @@ use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
 use App\Modules\Staffing\Listeners\RerankOnSubjectTeacherHours;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Models\TeacherTermLoad;
 use App\Modules\Staffing\Notifications\SelectionTeacherNotice;
 use App\Modules\Staffing\Policies\ChangeRequestPolicy;
+use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
@@ -121,6 +123,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     protected array $policies = [
         ChangeRequest::class => ChangeRequestPolicy::class,
         Selection::class => SelectionPolicy::class,
+        LoadObservation::class => LoadObservationPolicy::class,
     ];
 
     /**
