@@ -167,11 +167,11 @@ describe('asignaciones', function () {
     it('quita una asignación después de confirmar y avisa', function () {
         $sc = $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole();
         $page = teacherRecord($this->admin, $this->ana)->call('confirmRemoveAdscription', $sc->id);
-        $page->assertSet('removingAdscriptionId', $sc->id)->assertSee('¿Quitar al docente');
+        $page->assertSet('removingAdscriptionId', $sc->id)->assertSee('¿Desasignar al docente');
         $page->call('removeAdscription');
 
         expect($sc->fresh()->trashed())->toBeTrue()
-            ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Quitado de Sistemas y Computación');
+            ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Desasignado de Sistemas y Computación');
     });
 
     it('el jefe de SC que quita la de SC ya no cubre al docente: vuelve a la lista', function () {
@@ -211,7 +211,7 @@ describe('asignaciones', function () {
         $adscription = $beto->adscriptions()->sole();
 
         teacherRecord($jpd, $beto)
-            ->assertSee('Es su último departamento: lo quita el jefe de departamento.')
+            ->assertSee('Es su último departamento: lo desasigna el jefe de departamento.')
             ->call('confirmRemoveAdscription', $adscription->id)
             ->assertForbidden();
 
@@ -241,10 +241,10 @@ describe('asignaciones', function () {
         expect($sc->fresh()->trashed())->toBeFalse();
     });
 
-    it('lista las asignaciones sin campus, con «Quitar de <Departamento>» por renglón', function () {
+    it('lista las asignaciones sin campus, con «Desasignar de <Departamento>» por renglón', function () {
         $page = teacherRecord($this->admin, $this->ana);
 
-        $page->assertSee('Quitar de Ingeniería Industrial')->assertSee('Quitar de Sistemas y Computación')->assertDontSee(' en C2');
+        $page->assertSee('Desasignar de Ingeniería Industrial')->assertSee('Desasignar de Sistemas y Computación')->assertDontSee(' en C2');
     });
 
     it('hace principal a otra y deja una sola', function () {

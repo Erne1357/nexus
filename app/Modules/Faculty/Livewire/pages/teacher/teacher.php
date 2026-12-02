@@ -253,8 +253,8 @@ new #[Title('Ficha del docente')] class extends Component
                 ? null
                 : match (true) {
                     ! $context->allows(FacultyPermission::TeacherDepartmentRemove, Target::of(unit: $adscription->department_id)) => 'Solo quien administra ese departamento lo quita.',
-                    $isSelf => 'No te puedes quitar a ti mismo de un departamento.',
-                    $adscriptionCount === 1 && ! $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id)) => 'Es su último departamento: lo quita el jefe de departamento.',
+                    $isSelf => 'No te puedes desasignar a ti mismo de un departamento.',
+                    $adscriptionCount === 1 && ! $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id)) => 'Es su último departamento: lo desasigna el jefe de departamento.',
                     default => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
                 };
             $primaryReasons[$adscription->id] = Gate::allows('setPrimaryAdscription', [Teacher::class, $adscription])
@@ -651,7 +651,7 @@ new #[Title('Ficha del docente')] class extends Component
 
         if (! $this->attempt(function () use ($discharge, $adscription, &$removal): void {
             $removal = $discharge->handle($adscription);
-        }, 'No se pudo quitar de ese departamento')) {
+        }, 'No se pudo desasignar de ese departamento')) {
             return;
         }
 
@@ -664,7 +664,7 @@ new #[Title('Ficha del docente')] class extends Component
         // Quien quitó la última adscripción de su alcance ya no cubre al docente: vuelve a la lista en lugar de un 403.
         $stillVisible = Gate::allows('view', $teachers->findOrFail($this->teacherId));
 
-        $this->success(e("Quitado de {$adscription->department?->name}"), e($teacher->rfc.$outcome), redirectTo: $stillVisible ? null : route('faculty.teachers'));
+        $this->success(e("Desasignado de {$adscription->department?->name}"), e($teacher->rfc.$outcome), redirectTo: $stillVisible ? null : route('faculty.teachers'));
     }
 
     public function setPrimary(string $id, TeacherQuery $teachers, TeacherRecordQuery $records, SetPrimaryAdscription $setPrimaryAdscription): void
@@ -1044,7 +1044,7 @@ new #[Title('Ficha del docente')] class extends Component
     }
 
     /**
-     * El aviso del modal de «Quitar de <Departamento>» (D10): solo sale de ese departamento y qué principal le queda, con
+     * El aviso del modal de «Desasignar de <Departamento>» (D10): solo sale de ese departamento y qué principal le queda, con
      * la regla de RemoveAdscription (la más antigua de las que quedan; las adscripciones llegan en ese orden detrás de la
      * principal), o que sin otra queda dado de baja (CV8), con TeacherQuery::removalConsequence().
      */
@@ -1052,7 +1052,7 @@ new #[Title('Ficha del docente')] class extends Component
     {
         $consequence = app(TeacherQuery::class)->removalConsequence($adscription, $record->adscriptions);
 
-        return "¿Quitar al docente {$record->teacher->rfc} de {$adscription->department?->name}? {$consequence} Queda en la bitácora.";
+        return "¿Desasignar al docente {$record->teacher->rfc} de {$adscription->department?->name}? {$consequence} Queda en la bitácora.";
     }
 
     /**

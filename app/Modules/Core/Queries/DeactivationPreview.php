@@ -52,7 +52,7 @@ final readonly class DeactivationPreview
 
     /**
      * El aviso de CF-09 (confirmado el 14 de noviembre de 2026) si también es docente: sigue en el catálogo de docentes,
-     * y su baja como docente es «Quitar de <departamento>» en Docentes; nulo si no es docente.
+     * y su baja como docente es «Desasignar de <departamento>» en Docentes; nulo si no es docente.
      */
     public function teacherNotice(): ?string
     {
@@ -60,7 +60,7 @@ final readonly class DeactivationPreview
             return null;
         }
 
-        $actions = array_map(fn (array $department): string => "«Quitar de {$department['code']}»", $this->teacherDepartments);
+        $actions = array_map(fn (array $department): string => "«Desasignar de {$department['code']}»", $this->teacherDepartments);
 
         return 'Sigue en el catálogo de docentes. Para darlo de baja como docente, usa '
             .($actions === [] ? 'Docentes.' : Arr::join($actions, ', ', ' y ').' en Docentes.');
