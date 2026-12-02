@@ -1,0 +1,101 @@
+<?php
+
+use Symfony\Component\Process\Process;
+
+/*
+| Guardas de `.github/scripts/entorno-local.sh` (1.90, docs/operacion/entornos-locales.md): los entornos locales que se
+| restauran desde un respaldo de producción. Corren las funciones del script con bash, sin Docker (el script se carga
+| con ENTORNO_LOCAL_LIB=1 y no ejecuta nada), y fijan lo que no debe cambiar por descuido: qué base toca cada entorno,
+| que el correo nunca salga a personas reales y que 8095, compartido con los agentes, no se restaure sin confirmar.
+*/
+
+const LOCAL_ENV_SCRIPT = '.github/scripts/entorno-local.sh';
+
+/** Corre `$snippet` en bash con las funciones del script cargadas. */
+function localEnvLib(string $snippet): Process
+{
+    $process = new Process(['bash', '-c', 'ENTORNO_LOCAL_LIB=1 source '.LOCAL_ENV_SCRIPT.' && '.$snippet], dirname(__DIR__, 3));
+    $process->run();
+
+    return $process;
+}
+
+/** Corre el script como lo corre una persona. */
+function localEnvCli(string ...$arguments): Process
+{
+    $process = new Process(['bash', LOCAL_ENV_SCRIPT, ...$arguments], dirname(__DIR__, 3));
+    $process->run();
+
+    return $process;
+}
+
+it('pruebas es 8095 con la demo de hoy y espejo es 8090 con su propia base', function (string $environment, string $expected) {
+    $process = localEnvLib("env_load {$environment} && echo \"\$PORT \$WORKTREE \$DATABASE \$CONTAINER \$DEFAULT_REF\"");
+
+    expect($process->isSuccessful())->toBeTrue($process->getErrorOutput())
+        ->and(trim($process->getOutput()))->toBe($expected);
+})->with([
+    'pruebas' => ['pruebas', '8095 .worktrees/demo nexus_sii_demo nexus-preview-8095 origin/develop'],
+    'espejo' => ['espejo', '8090 .worktrees/espejo nexus_espejo nexus-preview-8090 origin/main'],
+]);
+
+it('un entorno desconocido termina con error', function () {
+    $process = localEnvLib('env_load produccion');
+
+    expect($process->isSuccessful())->toBeFalse()
+        ->and($process->getErrorOutput())->toContain('pruebas')->toContain('espejo');
+});
+
+it('nunca toca las bases de desarrollo, de pruebas ni del sistema', function (string $database) {
+    expect(localEnvLib("guard_database {$database}")->isSuccessful())->toBeFalse();
+})->with(['nexus', 'nexus_test', 'postgres', 'template0', 'template1', '']);
+
+it('acepta las bases de los entornos y su base temporal', function (string $database) {
+    expect(localEnvLib("guard_database {$database}")->isSuccessful())->toBeTrue();
+})->with(['nexus_sii_demo', 'nexus_espejo', 'nexus_espejo_restaurando']);
+
+it('el contenedor fuerza el correo a Mailpit y usa su propia base, cookie, prefijos y cola', function () {
+    $lines = explode("\n", trim(localEnvLib('container_env 8090 nexus_espejo')->getOutput()));
+
+    expect($lines)->toContain(
+        'MAIL_MAILER=smtp',
+        'MAIL_HOST=mailpit',
+        'MAIL_PORT=1025',
+        'DB_DATABASE=nexus_espejo',
+        'APP_URL=http://localhost:8090',
+        'APP_DEBUG=false',
+        'SESSION_COOKIE=nexus_preview_8090_session',
+        'REDIS_PREFIX=nexus-preview-8090-database-',
+        'CACHE_PREFIX=nexus-preview-8090-cache-',
+        'QUEUE_CONNECTION=database',
+        'SOLVER_URL=http://solver:8000',
+    );
+});
+
+it('el contenedor mantiene vivos el servidor, el worker y el scheduler, y se reinicia solo', function () {
+    $command = localEnvLib('supervisor_command 8090')->getOutput();
+
+    expect($command)
+        ->toContain('queue:work database --queue=default,bulk --tries=3 --backoff=10 --timeout=1830 --max-time=3600')
+        ->toContain('memory_limit=1G')
+        ->toContain('schedule:work')
+        ->toContain('artisan serve --host=0.0.0.0 --port=8000')
+        ->toContain('worker-8090.log')
+        ->toContain('scheduler-8090.log')
+        ->and(file_get_contents(dirname(__DIR__, 3).'/'.LOCAL_ENV_SCRIPT))->toContain('--restart unless-stopped');
+});
+
+it('restaurar pruebas sin --confirmar no hace nada', function () {
+    $process = localEnvCli('restaurar', 'pruebas', '/no/existe.dump');
+
+    expect($process->isSuccessful())->toBeFalse()
+        ->and($process->getErrorOutput())->toContain('sin --confirmar no se restaura pruebas')
+        ->not->toContain('docker');
+});
+
+it('un comando desconocido muestra la ayuda', function () {
+    $process = localEnvCli('borrar-todo');
+
+    expect($process->isSuccessful())->toBeFalse()
+        ->and($process->getErrorOutput())->toContain('restaurar')->toContain('actualizar')->toContain('estado');
+});
