@@ -19,15 +19,16 @@ beforeEach(function () {
 
 it('VC-03: el JPD marca con J y R la primera fila y el contador sube', function () {
     visit('/login')
+        ->resize(1280, 900)
         ->fill('username', '19110050')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->navigate('/validacion/carga/departamento')
         ->assertSeeIn('@review-progress', '0 de 2 revisados')
-        ->keys('body', 'j')
-        ->keys('body', 'r')
-        ->assertSeeIn('@review-progress', '1 de 2 revisados')
+        ->keys('@validation-table', 'j')
+        ->keys('tr[data-row]:focus', 'r')
+        ->waitForText('1 de 2 revisados')
         ->assertNoJavaScriptErrors();
 
     expect(LoadGroupReview::query()->count())->toBe(1);

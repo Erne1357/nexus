@@ -296,7 +296,7 @@ new #[Title('Validar la carga')] class extends Component
     public function validateLoad(DepartmentLoadReviewQuery $query, ValidateDepartmentLoad $action): void
     {
         $this->authorizedScope($query);
-        $action->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, Department::query()->findOrFail($this->departmentId));
+        $action->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, KeyLookup::findOrFail(Department::query(), $this->departmentId));
 
         $this->showValidate = false;
         $this->success('Carga validada', 'Si después cambia, puedes volver a validar.');
