@@ -140,6 +140,7 @@ it('CF-S7: Core (el interruptor de la carga, MN-05, y quién inicia sesión, AC-
         'staffing.honorarios_max_hours', 'staffing.min_campus_travel_minutes', 'scheduling.weekly_hours_tolerance',
         'demand.history_terms', 'demand.target_group_size', 'demand.min_group_size', 'demand.highlight_threshold', 'solver.time_limits', 'solver.soft_weights',
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
+        'catalog_validation.invite_on_validation',
     ]);
 });
 

@@ -145,6 +145,11 @@ it('SEL-13: un error inesperado con un docente no detiene a los demás y queda e
         {
             return $teacher->getKey() === $this->brokenId ? throw new RuntimeException('Se cayó la conexión.') : false;
         }
+
+        public function headsMayInvite(): bool
+        {
+            return true;
+        }
     });
 
     $result = app(InviteSelectionTeachers::class)->handle($this->world->selection, $this->world->admin);

@@ -16,6 +16,7 @@ use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\OrgTree;
@@ -94,6 +95,22 @@ function departmentHeadFocus(bool $focused = true): void
     }
 
     app(DepartmentHeadFocus::class)->forget();
+}
+
+/*
+| Validar el catálogo de docentes ya no invita por omisión (tarea 1.96, `catalog_validation.invite_on_validation`). Las
+| pruebas de AC-09 y AC-07 lo encienden con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el
+| comportamiento por omisión llama invitationsOnValidation(false).
+*/
+function invitationsOnValidation(bool $enabled = true): void
+{
+    $key = TeacherAccessSettings::SETTING;
+
+    if ($enabled) {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
+    } else {
+        Setting::query()->where('key', $key)->delete();
+    }
 }
 
 /*

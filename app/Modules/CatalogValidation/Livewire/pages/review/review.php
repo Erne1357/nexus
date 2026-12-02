@@ -26,6 +26,7 @@ use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\CatalogValidation\Queries\RoomClaimQuery;
 use App\Modules\CatalogValidation\Rules\CatalogReviewRules;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Authorization\Target;
@@ -812,7 +813,7 @@ new #[Title('Validación de catálogos')] class extends Component
             return ['saved' => false, 'error' => (string) Arr::first(Arr::flatten($exception->errors()))];
         }
 
-        $this->success('Correo institucional guardado', e($review->status === ReviewStatus::Validated
+        $this->success('Correo institucional guardado', e($review->status === ReviewStatus::Validated && TeacherAccessSettings::invitesOnValidation()
             ? "{$teacher->institutional_email} · si {$teacher->name} todavía no tiene acceso, le llega su invitación."
             : "{$teacher->institutional_email} · {$teacher->name} queda revisado."));
 
@@ -1244,7 +1245,8 @@ new #[Title('Validación de catálogos')] class extends Component
 
     /**
      * La revisión que espera confirmación, con lo que valida, para el modal. Al validar la de docentes, cuántos docentes
-     * activos sin acceso no recibirán su invitación, por falta de correo institucional o de usuario activo (AC-09).
+     * activos sin acceso no recibirán su invitación, por falta de correo institucional o de usuario activo (AC-09); con
+     * el parámetro de invitar al validar apagado (tarea 1.96) no se promete ninguna y el aviso no sale.
      *
      * @param  Collection<int, array<string, mixed>>  $cards
      * @return array<string, mixed>
@@ -1252,7 +1254,7 @@ new #[Title('Validación de catálogos')] class extends Component
     private function confirmation(Collection $cards, TeacherAccessQuery $access): array
     {
         $card = $this->confirmAction === '' ? null : $cards->first(fn (array $card): bool => $card['review']->catalog->value === $this->confirmCatalog);
-        $missing = $card !== null && $this->confirmAction === 'validate' && $card['review']->catalog === Catalog::Teachers
+        $missing = $card !== null && $this->confirmAction === 'validate' && $card['review']->catalog === Catalog::Teachers && TeacherAccessSettings::invitesOnValidation()
             ? $access->missingInvitations($card['review']->department_id)
             : ['email' => 0, 'user' => 0];
 
@@ -1347,6 +1349,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'editing' => $editing,
             'candidates' => $this->showAddTeacher && $review->catalog === Catalog::Teachers ? $this->candidates($review, $records) : null,
             'emailDomain' => (string) config('nexus.institutional_email_domain'),
+            'invitesOnValidation' => TeacherAccessSettings::invitesOnValidation(),
             'removed' => $current['summary']['removed'] ?? [],
             'changeFilters' => [['id' => 'added', 'name' => 'Altas'], ['id' => 'removed', 'name' => 'Bajas']],
             'statusFilters' => [['id' => 'inactivos', 'name' => 'Solo inactivos'], ['id' => 'todos', 'name' => 'Activos e inactivos']],
