@@ -19,7 +19,7 @@ use App\Modules\Faculty\Policies\TeacherPolicy;
 | - el jefe de departamento de D (sin campus) y el jefe de proyecto docente de D (en un campus), a los docentes con
 |   una asignación sin borrar a D, aunque su principal sea otra;
 | - la baja (desactivar o reactivar), solo el admin y la Subdirección; los jefes y los JPD solo quitan de su
-|   departamento («Quitar de <código>» en la pantalla);
+|   departamento («Desasignar de <código>» en la pantalla);
 | - nadie se da de baja ni se quita a sí mismo (supuesto por confirmar);
 | - el coordinador, el docente y un usuario inactivo, nada. Nombrar jefes, dar de alta usuarios y reiniciar
 |   contraseñas es solo del admin.

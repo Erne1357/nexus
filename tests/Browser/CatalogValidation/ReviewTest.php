@@ -98,7 +98,7 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
         ->assertSee('4 de 7 revisados')
         ->click('table [aria-label="Acciones de EEEE800101EE1"]')
         ->click('@discharge-EEEE800101EE1')
-        ->waitForText('¿Quitar a Elena Saucedo de Sistemas y Computación?')
+        ->waitForText('¿Desasignar a Elena Saucedo de Sistemas y Computación?')
         ->assertSee('Es su único departamento: queda dado de baja y su cuenta se inhabilita.')
         ->select('select[data-testid="discharge-kind"]', 'retirement')
         ->click('@confirm-discharge')
@@ -124,6 +124,7 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
 });
 
 it('el jefe valida en un paso los catálogos sin registros y, ya validados sus docentes, captura un correo desde «sin correo institucional»', function () {
+    invitationsOnValidation();
     $term = Term::factory()->current()->create();
     Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $cb = Department::factory()->create(['code' => '110100', 'name' => 'Ciencias Básicas']);

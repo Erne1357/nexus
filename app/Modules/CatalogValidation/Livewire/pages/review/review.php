@@ -4,6 +4,7 @@ use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\CatalogValidation\Actions\AddReviewTeacher;
 use App\Modules\CatalogValidation\Actions\ClaimRooms;
 use App\Modules\CatalogValidation\Actions\CorrectRecord;
+use App\Modules\CatalogValidation\Actions\DisableReviewTeacher;
 use App\Modules\CatalogValidation\Actions\DischargeReviewTeacher;
 use App\Modules\CatalogValidation\Actions\FlagRecord;
 use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
@@ -26,6 +27,7 @@ use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\CatalogValidation\Queries\RoomClaimQuery;
 use App\Modules\CatalogValidation\Rules\CatalogReviewRules;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Authorization\Target;
@@ -38,6 +40,7 @@ use App\Modules\Facilities\Queries\RoomQuery;
 use App\Modules\Facilities\Rules\RoomRules;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Enums\PositionKind;
+use App\Modules\Faculty\Enums\TeacherDeactivationReason;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\TeacherAccessQuery;
@@ -218,7 +221,17 @@ new #[Title('Validación de catálogos')] class extends Component
 
     public bool $is_active = true;
 
-    /** El modal «Quitar de <departamento>» (CV8): el docente, que el navegador no cambia, y el motivo opcional (D8). */
+    /** Los modales «Inhabilitar» y «Fallecido» (CV19): el docente, que el navegador no cambia, y cuál de los dos es. */
+    public bool $showDisable = false;
+
+    #[Locked]
+    public ?string $disableId = null;
+
+    /** Un valor de TeacherDeactivationReason: `unknown` (Inhabilitar) o `deceased` (Fallecido). */
+    #[Locked]
+    public string $disableKind = '';
+
+    /** El modal «Desasignar de <departamento>» (CV8): el docente, que el navegador no cambia, y el motivo opcional (D8). */
     public bool $showDischarge = false;
 
     #[Locked]
@@ -384,7 +397,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         if (in_array($property, ['department', 'catalog'], true)) {
-            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
+            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
             $this->segment = $this->segmentOrDefault('');
         }
     }
@@ -596,7 +609,7 @@ new #[Title('Validación de catálogos')] class extends Component
     }
 
     /**
-     * Abre «Quitar de <departamento>» de un docente (CV8, D10): el modal dice qué pasa y pide el motivo opcional (D8). A
+     * Abre «Desasignar de <departamento>» de un docente (CV8, D10): el modal dice qué pasa y pide el motivo opcional (D8). A
      * uno que ocupa un puesto solo lo quitan el admin o la Subdirección (CV-S8).
      */
     public function askDischarge(string $id, CatalogContentsQuery $contents, CatalogRecordsQuery $records): void
@@ -638,7 +651,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         $this->cancelDischarge();
         $this->success(
-            $result['deactivated'] ? 'Docente dado de baja' : e("Docente quitado de {$review->department?->name}"),
+            $result['deactivated'] ? 'Docente dado de baja' : e("Docente desasignado de {$review->department?->name}"),
             $this->describe($review, $teacher).e($result['outcome'] === null ? '' : " · {$result['outcome']}"),
         );
     }
@@ -647,6 +660,49 @@ new #[Title('Validación de catálogos')] class extends Component
     {
         $this->showDischarge = false;
         $this->reset('dischargeId', 'dischargeKind', 'dischargeText');
+    }
+
+    /**
+     * Abre «Inhabilitar» (`unknown`) o «Fallecido» (`deceased`) de un docente (CV19): el modal dice la consecuencia. Se
+     * pregunta a CatalogReviewPolicy::correct y a TeacherPolicy::disable (CV-S8).
+     */
+    public function askDisable(string $id, string $kind, CatalogContentsQuery $contents): void
+    {
+        $reason = TeacherDeactivationReason::tryFrom($kind) ?? abort(404);
+        $teacher = $this->disableable($id, $contents);
+
+        $this->disableId = $teacher->getKey();
+        $this->disableKind = $reason->value;
+        $this->showDisable = true;
+    }
+
+    /**
+     * Deja al docente del modal inactivo en todo el Tec, con su cuenta inhabilitada, aunque esté en otro departamento
+     * (CV19, DisableReviewTeacher).
+     */
+    public function disableTeacher(DisableReviewTeacher $disableTeacher, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $reason = TeacherDeactivationReason::tryFrom($this->disableKind) ?? abort(404);
+        $teacher = $this->disableable((string) $this->disableId, $contents);
+
+        try {
+            $disableTeacher->handle($review, $teacher, $this->user(), $reason);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['disable' => Arr::flatten($exception->errors())]);
+        }
+
+        $this->cancelDisable();
+        $this->success(
+            $reason === TeacherDeactivationReason::Deceased ? 'Fallecimiento registrado' : 'Docente inhabilitado',
+            $this->describe($review, $teacher),
+        );
+    }
+
+    public function cancelDisable(): void
+    {
+        $this->showDisable = false;
+        $this->reset('disableId', 'disableKind');
     }
 
     /**
@@ -812,7 +868,7 @@ new #[Title('Validación de catálogos')] class extends Component
             return ['saved' => false, 'error' => (string) Arr::first(Arr::flatten($exception->errors()))];
         }
 
-        $this->success('Correo institucional guardado', e($review->status === ReviewStatus::Validated
+        $this->success('Correo institucional guardado', e($review->status === ReviewStatus::Validated && TeacherAccessSettings::invitesOnValidation()
             ? "{$teacher->institutional_email} · si {$teacher->name} todavía no tiene acceso, le llega su invitación."
             : "{$teacher->institutional_email} · {$teacher->name} queda revisado."));
 
@@ -1104,7 +1160,64 @@ new #[Title('Validación de catálogos')] class extends Component
     }
 
     /**
-     * Lo que dice el modal «Quitar de <departamento>» del docente que se pidió (CV8): sin otro departamento queda dado
+     * El docente de la revisión abierta que se inhabilita (CV19), si quien pide puede (CV-S8, CV14).
+     */
+    private function disableable(string $id, CatalogContentsQuery $contents): Teacher
+    {
+        $review = $this->currentReview();
+        $this->authorize('correct', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+        $teacher = $contents->findOrFail($review, $id);
+        $this->authorize('disable', $teacher);
+
+        return $teacher;
+    }
+
+    /**
+     * Lo que dicen los modales «Inhabilitar» y «Fallecido» del docente que se pidió (CV19). Null sin modal abierto.
+     *
+     * @return ?array{title: string, lines: list<string>, button: string, icon: string}
+     */
+    private function disabling(CatalogReview $review, CatalogContentsQuery $contents): ?array
+    {
+        $reason = TeacherDeactivationReason::tryFrom($this->disableKind);
+
+        if (! $this->showDisable || $this->disableId === null || $reason === null || $review->catalog !== Catalog::Teachers) {
+            return null;
+        }
+
+        try {
+            $teacher = $contents->findOrFail($review, $this->disableId);
+        } catch (ModelNotFoundException) {
+            $this->cancelDisable();
+
+            return null;
+        }
+
+        return match ($reason) {
+            TeacherDeactivationReason::Unknown => [
+                'title' => "¿Inhabilitar a {$teacher->name}?",
+                'lines' => [
+                    'Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Úsalo cuando no sepas qué pasó con el docente.',
+                    'Lo sigues viendo en esta revisión con «Inactivos». Lo reactivan el admin o la Subdirección.',
+                ],
+                'button' => 'Inhabilitar',
+                'icon' => 'o-no-symbol',
+            ],
+            TeacherDeactivationReason::Deceased => [
+                'title' => "¿Registrar que {$teacher->name} falleció?",
+                'lines' => [
+                    'Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Su ficha dice «Fallecido».',
+                    'Lo sigues viendo en esta revisión con «Inactivos».',
+                ],
+                'button' => 'Registrar fallecimiento',
+                'icon' => 'o-minus-circle',
+            ],
+        };
+    }
+
+    /**
+     * Lo que dice el modal «Desasignar de <departamento>» del docente que se pidió (CV8): sin otro departamento queda dado
      * de baja y su cuenta se inhabilita; con otro, sigue allá y, si este era su principal, la principal pasa al más
      * antiguo de los que le quedan (RemoveAdscription). Null sin modal abierto.
      *
@@ -1129,13 +1242,13 @@ new #[Title('Validación de catálogos')] class extends Component
         $department = (string) $review->department?->name;
 
         return [
-            'title' => "¿Quitar a {$teacher->name} de {$department}?",
+            'title' => "¿Desasignar a {$teacher->name} de {$department}?",
             'message' => match (true) {
                 $other === null => 'Es su único departamento: queda dado de baja y su cuenta se inhabilita. Puedes volver a agregarlo con «Agregar docente».',
                 $own['here_primary'] => "Sigue como docente de {$other['name']}, que pasa a ser su asignación principal. Deja de aparecer en tu departamento y conserva su cuenta.",
                 default => "Sigue como docente de {$other['name']}, su asignación principal. Solo deja de aparecer en tu departamento y conserva su cuenta.",
             },
-            'button' => "Quitar de {$department}",
+            'button' => "Desasignar de {$department}",
         ];
     }
 
@@ -1191,7 +1304,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'canToggle' => ! $validated && in_array($review->catalog, [Catalog::Subjects, Catalog::Rooms], true) && $canCorrect,
             'toggleReason' => match ($review->catalog) {
                 Catalog::Careers, Catalog::StudyPlans => 'Carreras y planes no se activan ni se desactivan aquí: pon la observación «Debe desactivarse».',
-                Catalog::Teachers => "Un docente se quita con «Quitar de {$review->department?->name}», en «Acciones».",
+                Catalog::Teachers => "Un docente se quita con «Desasignar de {$review->department?->name}», en «Acciones».",
                 default => $editReason,
             },
             'editReason' => $editReason,
@@ -1244,7 +1357,8 @@ new #[Title('Validación de catálogos')] class extends Component
 
     /**
      * La revisión que espera confirmación, con lo que valida, para el modal. Al validar la de docentes, cuántos docentes
-     * activos sin acceso no recibirán su invitación, por falta de correo institucional o de usuario activo (AC-09).
+     * activos sin acceso no recibirán su invitación, por falta de correo institucional o de usuario activo (AC-09); con
+     * el parámetro de invitar al validar apagado (tarea 1.96) no se promete ninguna y el aviso no sale.
      *
      * @param  Collection<int, array<string, mixed>>  $cards
      * @return array<string, mixed>
@@ -1252,7 +1366,7 @@ new #[Title('Validación de catálogos')] class extends Component
     private function confirmation(Collection $cards, TeacherAccessQuery $access): array
     {
         $card = $this->confirmAction === '' ? null : $cards->first(fn (array $card): bool => $card['review']->catalog->value === $this->confirmCatalog);
-        $missing = $card !== null && $this->confirmAction === 'validate' && $card['review']->catalog === Catalog::Teachers
+        $missing = $card !== null && $this->confirmAction === 'validate' && $card['review']->catalog === Catalog::Teachers && TeacherAccessSettings::invitesOnValidation()
             ? $access->missingInvitations($card['review']->department_id)
             : ['email' => 0, 'user' => 0];
 
@@ -1321,6 +1435,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'teacherRows' => $review->catalog === Catalog::Teachers ? $this->teacherRows($current, $records, $page->getCollection()) : [],
             'subjectPlans' => $review->catalog === Catalog::Subjects ? $records->subjectPlans($ids) : [],
             'discharging' => $this->discharging($review, $contents, $records),
+            'disabling' => $this->disabling($review, $contents),
             'dischargeReasons' => array_map(fn (DischargeReason $reason): array => ['id' => $reason->value, 'name' => $reason->label()], DischargeReason::cases()),
             'buildingGroups' => $buildingGroups,
             'buildingCampus' => $this->campusOfBuilding($buildingGroups, $this->building_id),
@@ -1347,6 +1462,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'editing' => $editing,
             'candidates' => $this->showAddTeacher && $review->catalog === Catalog::Teachers ? $this->candidates($review, $records) : null,
             'emailDomain' => (string) config('nexus.institutional_email_domain'),
+            'invitesOnValidation' => TeacherAccessSettings::invitesOnValidation(),
             'removed' => $current['summary']['removed'] ?? [],
             'changeFilters' => [['id' => 'added', 'name' => 'Altas'], ['id' => 'removed', 'name' => 'Bajas']],
             'statusFilters' => [['id' => 'inactivos', 'name' => 'Solo inactivos'], ['id' => 'todos', 'name' => 'Activos e inactivos']],
@@ -1460,7 +1576,7 @@ new #[Title('Validación de catálogos')] class extends Component
      *
      * @param  array<string, mixed>  $current
      * @param  Collection<int, Model>  $teachers
-     * @return array<string, array{departments: array{here_primary: bool, others: list<array{code: string, name: string, is_primary: bool}>}, dischargeReason: ?string, emailReason: ?string}>
+     * @return array<string, array{departments: array{here_primary: bool, others: list<array{code: string, name: string, is_primary: bool}>}, dischargeReason: ?string, disableReason: ?string, emailReason: ?string}>
      */
     private function teacherRows(array $current, CatalogRecordsQuery $records, Collection $teachers): array
     {
@@ -1468,6 +1584,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $departments = $records->teacherDepartments($current['review'], $ids);
         $staff = $records->staffUserIds(array_values(array_filter($teachers->pluck('user_id')->all())));
         $dischargeReasons = $this->dischargeReasons($current, $records, $ids, $staff, $departments);
+        $disableReasons = $this->disableReasons($current, $teachers, $staff);
         $context = app(Actor::class);
         $unit = Target::of(unit: $current['review']->department_id);
         $canEmail = $context->allows(FacultyPermission::TeacherUpdate, $unit) && $context->allows(FacultyPermission::TeacherUserInvite, $unit);
@@ -1476,6 +1593,7 @@ new #[Title('Validación de catálogos')] class extends Component
         return $teachers->mapWithKeys(fn (Model $teacher): array => [$teacher->getKey() => [
             'departments' => $departments[$teacher->getKey()],
             'dischargeReason' => $dischargeReasons[$teacher->getKey()],
+            'disableReason' => $disableReasons[$teacher->getKey()],
             'emailReason' => match (true) {
                 ! $current['canEmail'] => 'Solo el jefe del departamento captura el correo institucional.',
                 ! $canEmail => 'Solo quien administra el departamento captura el correo institucional.',
@@ -1578,6 +1696,31 @@ new #[Title('Validación de catálogos')] class extends Component
                 default => null,
             }];
         })->all();
+    }
+
+    /**
+     * Por qué no se inhabilita cada docente de la página, o null si se puede (CV19, CV-S8): la regla de
+     * TeacherPolicy::disable para toda la página; disableTeacher() vuelve a preguntar a la policy.
+     *
+     * @param  array<string, mixed>  $current
+     * @param  Collection<int, Model>  $teachers
+     * @param  array<string, true>  $staff  los usuarios de la página que ocupan un puesto
+     * @return array<string, ?string>
+     */
+    private function disableReasons(array $current, Collection $teachers, array $staff): array
+    {
+        $context = app(Actor::class);
+        $canDisable = $context->allows(FacultyPermission::TeacherDisable, Target::of(unit: $current['review']->department_id));
+        $canDeactivate = $context->allows(FacultyPermission::TeacherDeactivate);
+        $me = $context->user()?->getKey();
+
+        return $teachers->mapWithKeys(fn (Model $teacher): array => [$teacher->getKey() => match (true) {
+            ! $current['canEdit'] => $current['editReason'],
+            ! $canDisable => 'Solo quien administra el departamento inhabilita a sus docentes.',
+            $teacher->user_id !== null && $teacher->user_id === $me => 'No te puedes inhabilitar a ti mismo.',
+            $teacher->user_id !== null && isset($staff[$teacher->user_id]) && ! $canDeactivate => 'Ocupa un puesto: lo inhabilitan el administrador o la Subdirección.',
+            default => null,
+        }])->all();
     }
 
     /**

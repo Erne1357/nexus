@@ -123,8 +123,9 @@ final class FacultyServiceProvider extends ModuleServiceProvider
                 FacultyPermission::TeacherDepartmentRemoveLast,
                 FacultyPermission::TeacherAdscribe,
                 FacultyPermission::TeacherDeactivate,
+                FacultyPermission::TeacherDisable,
             ],
-            Role::JefeDepartamento->value => [...$byDepartment, FacultyPermission::TeacherDepartmentRemoveLast, FacultyPermission::TeacherUserInvite],
+            Role::JefeDepartamento->value => [...$byDepartment, FacultyPermission::TeacherDepartmentRemoveLast, FacultyPermission::TeacherDisable, FacultyPermission::TeacherUserInvite],
             Role::JefeProyectoDocente->value => $byDepartment,
         ];
     }

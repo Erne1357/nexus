@@ -37,7 +37,7 @@ use Mary\Traits\Toast;
  * omisión, los activos), más el aviso de cuántos activos no tienen correo institucional, que los filtra, y el estado
  * del acceso de cada uno (AC-04); alta y edición en un
  * modal, y al editar, el correo institucional con las reglas de la ficha (AC-06, EditsInstitutionalEmail); en
- * «Acciones», «Quitar de <Departamento>» con su consecuencia (D10) y «Desactivar/Activar». Un docente no se borra: se
+ * «Acciones», «Desasignar de <Departamento>» con su consecuencia (D10) y «Desactivar/Activar». Un docente no se borra: se
  * da de baja, y su usuario con él. Los docentes son de todo el Tec: la asignación es solo de un departamento.
  *
  * Lo ven el admin y la Subdirección, a todos, y los jefes de departamento y de proyecto docente, a los de su
@@ -322,7 +322,7 @@ new #[Title('Docentes')] class extends Component
     }
 
     /**
-     * «Quitar de <Departamento>» (D10): quita una asignación del docente; si era la principal, la principal pasa a la más
+     * «Desasignar de <Departamento>» (D10): quita una asignación del docente; si era la principal, la principal pasa a la más
      * antigua que le quede, y sin ninguna el docente queda dado de baja y su cuenta se inhabilita
      * (DischargeTeacherFromDepartment, CV8, confirmado el 12 de noviembre de 2026).
      */
@@ -335,7 +335,7 @@ new #[Title('Docentes')] class extends Component
         $removal = $discharge->handle($adscription);
 
         $this->success(
-            e($removal['deactivated'] ? "Docente dado de baja de {$adscription->department?->name}" : "Docente quitado de {$adscription->department?->name}"),
+            e($removal['deactivated'] ? "Docente dado de baja de {$adscription->department?->name}" : "Docente desasignado de {$adscription->department?->name}"),
             $this->describe($teacher).($removal['outcome'] === null ? '' : e("; {$removal['outcome']}")),
         );
     }
@@ -426,7 +426,7 @@ new #[Title('Docentes')] class extends Component
     }
 
     /**
-     * Las acciones de cada fila del menú «Acciones», ya decididas con TeacherPolicy: «Quitar de <Departamento>» por cada
+     * Las acciones de cada fila del menú «Acciones», ya decididas con TeacherPolicy: «Desasignar de <Departamento>» por cada
      * asignación a un departamento que cubre (las de otros departamentos no se muestran), con su consecuencia (D10:
      * solo sale de ahí y qué principal queda, o queda dado de baja, CV8), deshabilitado con su motivo si es él mismo o si ocupa un puesto
      * (CV-S8); y «Desactivar/Activar», deshabilitado con su motivo si no le toca. Las asignaciones ya vienen con la
@@ -453,13 +453,13 @@ new #[Title('Docentes')] class extends Component
                 $adscription->setRelation('teacher', $teacher);
                 $removals[] = [
                     'id' => $adscription->id,
-                    'label' => 'Quitar de '.$adscription->department?->name,
-                    'title' => "¿Quitar al docente {$teacher->rfc} de {$adscription->department?->name}?",
+                    'label' => 'Desasignar de '.$adscription->department?->name,
+                    'title' => "¿Desasignar al docente {$teacher->rfc} de {$adscription->department?->name}?",
                     'confirm' => $queries->removalConsequence($adscription, $teacher->adscriptions),
                     'reason' => match (true) {
-                        $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No te puedes quitar a ti mismo de un departamento.',
+                        $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No te puedes desasignar a ti mismo de un departamento.',
                         $teacher->user_id !== null && isset($staff[$teacher->user_id]) && ! $canDeactivate => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
-                        $teacher->adscriptions->count() === 1 && ! $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id)) => 'Es su último departamento: lo quita el jefe de departamento.',
+                        $teacher->adscriptions->count() === 1 && ! $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id)) => 'Es su último departamento: lo desasigna el jefe de departamento.',
                         default => null,
                     },
                 ];

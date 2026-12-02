@@ -14,4 +14,9 @@ final class NoInvitationRelease implements InvitationRelease
     {
         return false;
     }
+
+    public function headsMayInvite(): bool
+    {
+        return true;
+    }
 }
