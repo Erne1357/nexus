@@ -40,6 +40,8 @@ docker exec -e BASE=http://127.0.0.1:8000 nexus-preview-8092 node .github/script
 
 Con otro worktree en el mismo puerto basta `down` y `up` con el nuevo directorio: la base se conserva. Si la rama trae migraciones, corre `docker exec nexus-preview-<puerto> php artisan migrate` (o `seed` de nuevo).
 
+**Probar sobre datos de producción.** Los entornos `pruebas` (8095, `develop`) y `espejo` (8090, la versión de producción) se restauran desde un respaldo de producción con `.github/scripts/entorno-local.sh`, que manda el correo a Mailpit y quita lo pendiente de producción. Guía: [docs/operacion/entornos-locales.md](docs/operacion/entornos-locales.md).
+
 **Pruebas en paralelo.** `RefreshDatabase` migra y revierte sobre una sola base, así que dos worktrees corriendo pruebas a la vez sobre `nexus_test` se pisan. Dale a cada worktree su propia base de pruebas y selecciónala con `DB_DATABASE` (`phpunit.xml` lo permite porque no lo fuerza):
 
 ```bash
