@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\User;
+use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Staffing\Actions\Validation\RecordLoadObservation;
 use App\Modules\Staffing\Actions\Validation\UpdateLoadObservation;
 use App\Modules\Staffing\Actions\Validation\ValidateCareerLoad;
@@ -136,4 +137,16 @@ it('VC-04: validar no cambia el estado de la carga', function () {
     app(ValidateCareerLoad::class)->handle($this->coordinator, $this->world->term->id, $this->modality->id, $this->isc);
 
     expect($this->world->load->fresh()->status)->toBe(LoadStatus::Staffing);
+});
+
+it('VC-02: cambiar a «Falta la materia» repite la regla de registrar y un grupo cancelado no se observa', function () {
+    $observation = ($this->record)(LoadObservationKind::MissingGroup, 1);
+    expect(fn () => app(UpdateLoadObservation::class)->handle($observation, $this->coordinator, LoadObservationKind::MissingSubject, 1, null))->toThrow(ValidationException::class);
+
+    $plan = StudyPlan::factory()->create(['career_id' => $this->isc->id, 'is_active' => true]);
+    StudyPlanSubject::factory()->create(['study_plan_id' => $plan->id, 'subject_id' => $this->calculo->id, 'semester' => 1]);
+    expect(app(UpdateLoadObservation::class)->handle($observation, $this->coordinator, LoadObservationKind::MissingSubject, 1, null)->kind)->toBe(LoadObservationKind::MissingSubject);
+
+    $cancelled = $this->world->group($this->poo, $this->isc, 'D', 3, [], ['status' => GroupStatus::Cancelled]);
+    expect(fn () => ($this->record)(LoadObservationKind::ChangeSeats, 10, null, $this->poo, $cancelled))->toThrow(ValidationException::class);
 });

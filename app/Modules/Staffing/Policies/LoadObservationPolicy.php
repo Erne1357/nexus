@@ -11,6 +11,8 @@ use App\Modules\Staffing\Models\LoadObservation;
 /**
  * VC-02: quién toca una observación de la carga. El coordinador de la carrera la edita o la retira (update); el jefe
  * del departamento de la materia y su JPD la atienden (resolve). El estado de la observación lo revisa la Action.
+ * Los campus del objetivo salen de Actor::campuses() del perfil activo de quien pregunta (VC-S1): uno con campus
+ * desactivado no cubre ninguno y se le niega.
  */
 final class LoadObservationPolicy
 {

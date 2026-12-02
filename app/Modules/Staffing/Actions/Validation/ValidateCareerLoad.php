@@ -66,11 +66,12 @@ final class ValidateCareerLoad
             // Cada departamento tiene su jefe y su JPD en cualquier campus (VC-S1): el objetivo lleva todos los activos.
             $campuses = Campus::query()->where('is_active', true)->pluck('id')->all();
 
-            foreach ($departments as $departmentId) {
-                $own = count(array_filter($board->observations, fn ($observation): bool => $observation->isPending() && (string) $observation->department_id === $departmentId));
-                $notice = new CareerLoadValidated($termId, $modalityId, $career->code, $own);
-                $holders = $this->recipients->holders(StaffingPermission::LoadValidationDepartment, Target::of(campus: $campuses, modality: $modalityId, unit: $departmentId));
-                $this->notifyHolders->handle($holders, $notice);
+            // holdersByKey() da cada persona una sola vez por departamento (el primer puesto que cubre).
+            $targets = $departments->mapWithKeys(fn (string $departmentId): array => [$departmentId => Target::of(campus: $campuses, modality: $modalityId, unit: $departmentId)])->all();
+
+            foreach ($this->recipients->holdersByKey(StaffingPermission::LoadValidationDepartment, $targets) as $departmentId => $holders) {
+                $own = count(array_filter($board->observations, fn ($observation): bool => $observation->isPending() && (string) $observation->department_id === (string) $departmentId));
+                $this->notifyHolders->handle($holders, new CareerLoadValidated($termId, $modalityId, $career->code, $own));
             }
 
             return $validation;

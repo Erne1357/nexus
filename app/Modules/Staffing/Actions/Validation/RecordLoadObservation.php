@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Actions\Validation;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Models\User;
+use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Models\LoadObservation;
@@ -40,6 +41,10 @@ final class RecordLoadObservation
             if (! $this->careerLoad->missingSubjects($termId, $modalityId, (string) $career->getKey())->contains('id', $subject->getKey())) {
                 throw ValidationException::withMessages(['kind' => 'Esa materia no falta: ya tiene grupo o no es de los planes activos de la carrera.']);
             }
+        }
+
+        if ($group !== null && $group->status === GroupStatus::Cancelled) {
+            throw ValidationException::withMessages(['group' => 'El grupo está cancelado.']);
         }
 
         if ($group !== null && ! ($group->subject_id === $subject->getKey()

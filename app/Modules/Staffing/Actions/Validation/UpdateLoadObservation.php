@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Actions\Validation;
 use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Models\LoadObservation;
+use App\Modules\Staffing\Queries\CareerLoadQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 final class UpdateLoadObservation
 {
     use ValidatesObservation;
+
+    public function __construct(private readonly CareerLoadQuery $careerLoad) {}
 
     /**
      * @throws ValidationException
@@ -30,8 +33,14 @@ final class UpdateLoadObservation
                 throw ValidationException::withMessages(['observation' => $fresh->resolved_at !== null ? 'La observación ya fue atendida.' : 'Ya la retiraste.']);
             }
 
-            if ($kind === LoadObservationKind::MissingSubject && $fresh->group_id !== null) {
-                throw ValidationException::withMessages(['kind' => 'Una materia que falta no lleva grupo.']);
+            if ($kind === LoadObservationKind::MissingSubject) {
+                if ($fresh->group_id !== null) {
+                    throw ValidationException::withMessages(['kind' => 'Una materia que falta no lleva grupo.']);
+                }
+
+                if (! $this->careerLoad->missingSubjects($fresh->term_id, $fresh->modality_id, $fresh->career_id)->contains('id', $fresh->subject_id)) {
+                    throw ValidationException::withMessages(['kind' => 'Esa materia no falta: ya tiene grupo o no es de los planes activos de la carrera.']);
+                }
             }
 
             $fresh->update(['kind' => $kind, 'quantity' => $quantity, 'note' => $note]);
