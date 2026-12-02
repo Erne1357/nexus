@@ -21,7 +21,9 @@ use App\Modules\Scheduling\Models\Group;
  *   docente de su departamento) y el coordinador de su carrera dueña. Se ve la modalidad entera aunque el puesto
  *   tenga un campus (MS6).
  * - Lo gestionan y acomodan sus sesiones el coordinador de su carrera dueña y el jefe de su departamento.
- * - Asignan salón y reparten cupos el jefe de su departamento.
+ * - Asignan salón y reparten cupos el jefe de su departamento y, desde VC-05 (confirmado el 2 de diciembre de 2026), el
+ *   jefe de proyecto docente, que también acomoda sesiones y cambia la capacidad (`setCapacity`) pero no gestiona el
+ *   grupo (no lo crea, mueve ni cancela).
  * - Al escribir, el puesto con campus solo lo hace en ese campus (MS6).
  * - Lo cambia de campus (M8) quien lo gestiona en el campus de ahora y en el nuevo (MS6): un puesto limitado a un campus
  *   no se lleva ni se trae grupos de otro. Lo cancela quien lo gestiona.
@@ -87,6 +89,15 @@ final class GroupPolicy
     public function manageQuotas(User $user, Group $group): bool
     {
         return $this->can($user, SchedulingPermission::QuotaManage, $group);
+    }
+
+    /**
+     * Cambiar la capacidad (el cupo) del grupo (VC-05, confirmado el 2 de diciembre de 2026): quien gestiona el grupo o
+     * reparte sus cupos. El jefe de proyecto docente solo reparte cupos: no crea, mueve ni cancela grupos.
+     */
+    public function setCapacity(User $user, Group $group): bool
+    {
+        return $this->manage($user, $group) || $this->manageQuotas($user, $group);
     }
 
     public function justify(User $user, Group $group): bool

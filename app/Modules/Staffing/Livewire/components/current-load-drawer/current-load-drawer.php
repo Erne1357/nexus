@@ -39,7 +39,7 @@ use Mary\Traits\Toast;
  * sección `scheduling::components.session-room` tal cual (AssignSessionRoom). El validador responde como en el editor:
  * lo que la Action rechaza (HC-01, HC-02, HC-03, HC-04…) se lee en el cajón y nada se guarda; los choques que deja la
  * sesión salen de ScheduleEditorQuery::sessionPanel. Edita quien puede GroupPolicy::editSessions (el jefe del
- * departamento) con la carga editable (LoadEditability); el JPD y los demás la ven de solo lectura con su motivo.
+ * departamento y, desde VC-05, el JPD) con la carga editable (LoadEditability); los demás la ven de solo lectura con su motivo.
  *
  * «Docente» asigna como Asignación docente (HC-16, HC-21): el primer lugar del ranking del grupo se asigna sin motivo;
  * otro del ranking o uno buscado con `staffing::components.teacher-search` pide el motivo (AssignTeacher); «Quitar»
