@@ -99,3 +99,34 @@ it('un comando desconocido muestra la ayuda', function () {
     expect($process->isSuccessful())->toBeFalse()
         ->and($process->getErrorOutput())->toContain('restaurar')->toContain('actualizar')->toContain('estado');
 });
+
+it('restaura en una base temporal para que una falla deje el entorno como estaba', function () {
+    expect(trim(localEnvLib('env_load espejo && temp_database')->getOutput()))->toBe('nexus_espejo_restaurando');
+});
+
+it('conserva solo los últimos 3 respaldos previos del entorno', function () {
+    $process = localEnvLib('dir=$(mktemp -d) && for f in 20261101 20261102 20261103 20261104 20261105; do touch "$dir/nexus_espejo-$f-030000.dump"; done && prune_backups "$dir" && ls "$dir" && rm -rf "$dir"');
+
+    expect(explode("\n", trim($process->getOutput())))->toBe([
+        'nexus_espejo-20261103-030000.dump',
+        'nexus_espejo-20261104-030000.dump',
+        'nexus_espejo-20261105-030000.dump',
+    ]);
+});
+
+it('restaurar con un archivo que no se puede leer no toca nada', function () {
+    $process = localEnvCli('restaurar', 'espejo', '/no/existe.dump');
+
+    expect($process->isSuccessful())->toBeFalse()
+        ->and($process->getErrorOutput())->toContain('no se puede leer /no/existe.dump')
+        ->not->toContain('docker');
+});
+
+it('restaurar valida el archivo, restaura y neutraliza la temporal, respalda y solo entonces reemplaza la base', function () {
+    $body = localEnvLib('declare -f cmd_restaurar')->getOutput();
+    $steps = ['pg_restore --list', 'pg_restore -U nexus --no-owner', 'neutralizar.sql', 'backup_database', 'with (force)', 'rename to'];
+    $positions = array_map(fn (string $step) => strpos($body, $step), $steps);
+
+    expect($positions)->each->not->toBeFalse()
+        ->and($positions)->toBe(collect($positions)->sort()->values()->all());
+});
