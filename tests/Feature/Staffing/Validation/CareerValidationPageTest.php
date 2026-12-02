@@ -83,7 +83,8 @@ it('el jefe, el docente y el alumno no la abren (403)', function (Role $role) {
     })->create();
 
     $this->actingAs($user)->get(route('staffing.validation.career'))->assertForbidden();
-    expect(validationMenuOf($user))->toBe([]);
+    // El jefe tiene su propia página (1.94); el docente y el alumno no ven la entrada.
+    expect(validationMenuOf($user))->toBe($role === Role::JefeDepartamento ? ['Validar la carga|academico'] : []);
 })->with([
     'jefe' => [Role::JefeDepartamento],
     'docente' => [Role::Docente],
