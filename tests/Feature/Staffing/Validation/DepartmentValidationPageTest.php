@@ -99,6 +99,24 @@ it('se abre con la carga oculta para todos y el cajón guarda', function () {
         ->assertOk()
         ->assertSee('Programación Orientada a Objetos')
         ->assertSeeHtml('current-load-drawer');
+
+    departmentValidationPage($this->jefe)
+        ->set("capacities.{$this->b->id}", '27')
+        ->call('saveCapacity', $this->b->id)
+        ->call('setReviewed', $this->b->id, true);
+
+    expect($this->b->fresh()->capacity)->toBe(27)
+        ->and(LoadGroupReview::query()->where('group_id', $this->b->id)->exists())->toBeTrue();
+});
+
+it('las tarjetas (debajo de lg) traen el cupo y el menú de espacio, y «Falta la materia» no ofrece «Ver grupos»', function () {
+    ($this->observe)(['kind' => LoadObservationKind::MissingSubject]);
+
+    departmentValidationPage($this->jefe)
+        ->assertSeeHtml('data-testid="card-capacity-B"')
+        ->assertSeeHtml('Cambiar espacio de SCC-1013')
+        ->assertDontSeeHtml('data-testid="see-groups"')
+        ->assertSeeText('Toca la clave del grupo para editar horario, salones y docente en su cajón');
 });
 
 it('el JPD de otro departamento no abre Sistemas (403)', function () {

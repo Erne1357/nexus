@@ -421,7 +421,7 @@ new class extends Component
 
         $blocked = app(LoadEditability::class)->blockedReasons([$group])[$group->id];
 
-        return $blocked ?? ($allowed ? null : 'Solo lectura: acomoda las sesiones el jefe del departamento.');
+        return $blocked ?? ($allowed ? null : 'Solo lectura: acomodan las sesiones el jefe o el jefe de proyecto docente del departamento.');
     }
 
     /**

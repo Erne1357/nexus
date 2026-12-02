@@ -69,7 +69,7 @@ new class extends Component
         $allowed = auth()->user()?->can('assignRoom', $session->group) ?? false;
         $reason = $allowed
             ? app(LoadEditability::class)->blockedReasons([$session->group])[$session->group->id]
-            : "Lo asigna el jefe de {$data['department']['name']}.";
+            : "Lo asigna el jefe o el jefe de proyecto docente de {$data['department']['name']}.";
         $listed = [...$data['rooms'], ...$data['results']];
         $hidden = array_column(array_slice($data['rooms'], self::SHOWN), 'id');
 

@@ -2,7 +2,11 @@
 
 namespace App\Modules\Staffing\Actions\Validation;
 
+use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\RecipientsQuery;
+use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Notifications\LoadObservationResolved;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class ResolveLoadObservation
 {
+    public function __construct(private readonly RecipientsQuery $recipients) {}
+
     /**
      * @throws ValidationException
      */
@@ -41,16 +47,39 @@ final class ResolveLoadObservation
                 ->log('Atendió una observación de la carga');
 
             $fresh->loadMissing(['subject' => fn ($query) => $query->withTrashed(), 'author']);
-            $fresh->author?->notify(new LoadObservationResolved(
-                (string) $fresh->term_id,
-                (string) $fresh->modality_id,
-                (string) $fresh->subject?->name,
-                (string) $actor->name,
-            ));
+            $this->notifyAuthor($fresh, $actor);
 
             $observation->setRawAttributes($fresh->getAttributes(), sync: true);
 
             return $observation;
         });
+    }
+
+    /**
+     * El aviso va al puesto de coordinación con el que el autor valida esa carrera (así al abrirlo la página lo deja
+     * pasar); si ya no lo tiene, no se avisa.
+     */
+    private function notifyAuthor(LoadObservation $observation, User $actor): void
+    {
+        $author = $observation->author;
+
+        if ($author === null) {
+            return;
+        }
+
+        $target = Target::of(campus: Campus::query()->where('is_active', true)->pluck('id')->all(), modality: (string) $observation->modality_id, career: (string) $observation->career_id);
+        $holder = collect($this->recipients->holders(StaffingPermission::LoadValidationCareer, $target))
+            ->first(fn (array $holder): bool => (string) $holder['user']->getKey() === (string) $author->getKey());
+
+        if ($holder === null) {
+            return;
+        }
+
+        $author->notify((new LoadObservationResolved(
+            (string) $observation->term_id,
+            (string) $observation->modality_id,
+            (string) $observation->subject?->name,
+            (string) $actor->name,
+        ))->addressedTo($holder['role'], $holder['scope']));
     }
 }

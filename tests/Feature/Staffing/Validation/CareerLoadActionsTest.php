@@ -150,3 +150,36 @@ it('VC-02: cambiar a «Falta la materia» repite la regla de registrar y un grup
     $cancelled = $this->world->group($this->poo, $this->isc, 'D', 3, [], ['status' => GroupStatus::Cancelled]);
     expect(fn () => ($this->record)(LoadObservationKind::ChangeSeats, 10, null, $this->poo, $cancelled))->toThrow(ValidationException::class);
 });
+
+it('VC-02: la cantidad de una observación tiene tope y el grupo se suelta al cambiar de tipo', function () {
+    expect(fn () => ($this->record)(LoadObservationKind::MissingGroup, 40000))->toThrow(ValidationException::class, 'no puede pasar');
+
+    $group = $this->world->group($this->calculo, $this->isc, 'B', 1, [], ['capacity' => 30]);
+    $observation = ($this->record)(LoadObservationKind::ChangeSeats, 10, null, $this->calculo, $group);
+    expect($observation->group_id)->toBe($group->id);
+
+    $updated = app(UpdateLoadObservation::class)->handle($observation, $this->coordinator, LoadObservationKind::MissingGroup, 2, null);
+
+    expect($updated->group_id)->toBeNull();
+});
+
+it('VC-01: el aviso de validar pluraliza y lleva el departamento; filtra a observaciones solo si hay', function () {
+    Notification::fake();
+    $jefeSc = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+    $jefeCea = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cea->id])->create();
+    $this->world->group($this->poo, $this->isc, 'D', 3, [], ['capacity' => 30]);
+    ($this->record)(LoadObservationKind::MissingGroup, 1);
+
+    app(ValidateCareerLoad::class)->handle($this->coordinator, $this->world->term->id, $this->modality->id, $this->isc);
+
+    Notification::assertSentTo($jefeCea, CareerLoadValidated::class, function (CareerLoadValidated $notice) use ($jefeCea): bool {
+        $message = $notice->message($jefeCea);
+
+        return $message->body === '1 observación pendiente.' && $message->parameters === ['depto' => 'CEA', 'revision' => 'con-observacion'];
+    });
+    Notification::assertSentTo($jefeSc, CareerLoadValidated::class, function (CareerLoadValidated $notice) use ($jefeSc): bool {
+        $message = $notice->message($jefeSc);
+
+        return $message->body === 'Sin observaciones pendientes.' && $message->parameters === ['depto' => 'SC'];
+    });
+});

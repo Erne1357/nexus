@@ -84,7 +84,9 @@
                             </div>
                             @if ($observation->isPending())
                                 <div class="flex flex-wrap gap-2">
+                                    @if ($observation->kind !== \App\Modules\Staffing\Enums\LoadObservationKind::MissingSubject)
                                     <button type="button" class="btn btn-ghost btn-sm max-md:h-11" wire:click="showSubject('{{ $observation->subject?->code }}')" data-testid="see-groups">Ver grupos</button>
+                                    @endif
                                     <button type="button" class="btn btn-outline btn-sm max-md:h-11" wire:click="openResolve('{{ $observation->id }}')" data-testid="resolve-observation">Marcar atendida</button>
                                 </div>
                             @else
@@ -295,7 +297,16 @@
                                         @endif
                                     </div>
                                     <div class="font-semibold leading-snug">{{ $subject->name }}</div>
-                                    <div class="font-mono text-xs text-neutral">{{ $subject->code }} · {{ $subject->required_space?->label() ?? 'Espacio sin marcar' }}</div>
+                                    <div class="flex flex-wrap items-center gap-x-1 font-mono text-xs text-neutral">
+                                        <span>{{ $subject->code }} · {{ $subject->required_space?->label() ?? 'Espacio sin marcar' }}</span>
+                                        @if ($spaceAllowed[$subject->id] ?? false)
+                                            <x-core::row-menu icon="o-pencil-square" label="Cambiar espacio de {{ $subject->code }}" class="[&>button]:btn-xs">
+                                                @foreach (\App\Modules\Academic\Enums\RequiredSpace::cases() as $space)
+                                                    <x-core::row-menu-item :label="$space->label()" wire:click="setSpace('{{ $subject->id }}', '{{ $space->value }}')" />
+                                                @endforeach
+                                            </x-core::row-menu>
+                                        @endif
+                                    </div>
                                     @if ($line['observation'])
                                         <x-core::status-badge tone="warning" icon="o-flag" :label="$line['observation']->career?->code.': '.$line['observation']->kind->label()" />
                                     @endif
@@ -310,7 +321,14 @@
                                             <span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin horario</span>
                                         @endif
                                     </div>
-                                    <p class="text-sm text-neutral"><span class="font-mono tabular-nums text-base-content">{{ $group->capacity }}</span> lugares · {{ $line['row']->hasTeacher() ? $group->teacher?->name : 'Sin docente' }}</p>
+                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral">
+                                        <input type="number" min="1" inputmode="numeric" wire:model="capacities.{{ $group->id }}" wire:change="saveCapacity('{{ $group->id }}')" @disabled(! ($manageAllowed[$group->id] ?? false)) aria-label="Cupo del grupo {{ $group->code }} de {{ $subject->code }}"
+                                            class="input input-sm w-16 px-2 text-end font-mono max-md:h-11 @error('capacities.'.$group->id) input-error @enderror" data-testid="card-capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" @enderror>
+                                        <span>lugares · {{ $line['row']->hasTeacher() ? $group->teacher?->name : 'Sin docente' }}</span>
+                                    </div>
+                                    @error('capacities.'.$group->id)
+                                        <p class="text-xs text-error" role="alert">{{ $message }}</p>
+                                    @enderror
                                     <div class="flex flex-wrap gap-1.5">
                                         @forelse ($line['checks'] as $check)
                                             <span @class(['whitespace-nowrap rounded border px-1.5 py-0.5 text-xs', 'border-error bg-error/10 text-error' => $check['tone'] === 'error', 'border-dashed border-warning' => $check['tone'] === 'warning'])>{{ $check['tone'] === 'error' ? '✕' : '⚠' }} {{ $check['label'] }}</span>
@@ -348,7 +366,7 @@
                 </div>
             </section>
 
-            <p class="text-sm text-neutral" data-testid="validation-footnote">Toca un grupo para editar horario, salones, cupo, espacio y docente en su cajón. Corregir un grupo lo deja revisado.</p>
+            <p class="text-sm text-neutral" data-testid="validation-footnote">Toca la clave del grupo para editar horario, salones y docente en su cajón; el cupo y el espacio se cambian en la fila. Corregir en el cajón deja el grupo revisado.</p>
         </div>
 
         <x-modal wire:model="showValidate" title="Validar la carga" box-class="max-w-lg" separator data-testid="validate-modal">

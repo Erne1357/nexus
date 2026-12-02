@@ -34,15 +34,27 @@ final class MarkGroupsReviewed
                 ->where('groups.modality_id', $modalityId)
                 ->where('groups.department_id', $departmentId)
                 ->whereIn('groups.id', $ids)
-                ->lockForUpdate()
                 ->pluck('groups.id')
                 ->all();
 
-            $marked = LoadGroupReview::query()->whereIn('group_id', $valid)->pluck('group_id')->all();
-            $new = array_values(array_diff($valid, $marked));
+            // Sin candado de filas (podía cruzarse con otra sesión): la llave única de group_id decide quién gana.
+            $existing = LoadGroupReview::query()->whereIn('group_id', $valid)->pluck('group_id')->all();
+            $candidates = array_values(array_diff($valid, $existing));
+            $now = now();
+            $new = [];
 
-            foreach ($new as $groupId) {
-                LoadGroupReview::query()->create(['group_id' => $groupId, 'reviewed_by' => $actor->getKey(), 'reviewed_at' => now()]);
+            foreach ($candidates as $groupId) {
+                $inserted = LoadGroupReview::query()->insertOrIgnore([
+                    'group_id' => $groupId,
+                    'reviewed_by' => $actor->getKey(),
+                    'reviewed_at' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                if ($inserted > 0) {
+                    $new[] = $groupId;
+                }
             }
 
             if ($new !== []) {

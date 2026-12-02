@@ -443,6 +443,7 @@ Supuestos por confirmar:
 | VC-S8 | (Decidido por el coordinador de la ronda mientras el usuario dormía.) El JPD no gestiona grupos: no crea, cancela ni mueve grupos ni aplica las sugerencias del re-análisis; solo corrige horario, salones y cupo. |
 | VC-S9 | El cupo de un grupo tiene su propia regla (`GroupPolicy::setCapacity`): lo cambia quien gestiona grupos o quien gestiona cupos. |
 | VC-S10 | Se divide PL-02: `academic.subject.set_teacher_hours` (si las horas de la materia cuentan en la carga del docente) es solo del jefe de departamento; el JPD cambia únicamente el tipo de espacio (`academic.subject.set_space`). |
+| VC-S11 | (supuesto por confirmar) La página del departamento lista los grupos del departamento de todos los campus de la modalidad y la validación es por departamento (VC-S2): un JPD con campus puede marcar y validar todo, pero edita solo los grupos de su campus (MS6). |
 
 ## Propuesta de carrera
 

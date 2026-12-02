@@ -141,3 +141,17 @@ it('VC-04: validar no cambia el estado de la carga ni de la selección', functio
         ->and(Selection::query()->count())->toBe($selections)
         ->and($group->fresh()->status)->toBe($group->status);
 });
+
+it('VC-02: el aviso de «atendida» va al puesto de coordinación del autor; si ya no lo tiene, no se avisa', function () {
+    $observation = ($this->observe)();
+    app(ResolveLoadObservation::class)->handle($observation, $this->jefe, null);
+
+    expect($this->coordinator->notifications()->count())->toBe(1)
+        ->and($this->coordinator->notifications()->first()->data['role'])->toBe('coordinador');
+
+    $gone = User::factory()->create();
+    $other = ($this->observe)(['created_by' => $gone->id]);
+    app(ResolveLoadObservation::class)->handle($other, $this->jefe, null);
+
+    expect($gone->notifications()->count())->toBe(0);
+});

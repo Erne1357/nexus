@@ -107,7 +107,7 @@ it('VC-02: agrega, edita y retira una observación desde el cajón', function ()
         ->and($observation->quantity)->toBe(2)
         ->and($observation->department_id)->toBe($this->world->department->id);
 
-    $page->assertSee('Validas lo que ves hoy: 1 materias, 2 grupos, 60 lugares, con 1 observaciones pendientes.')
+    $page->assertSee('Validas lo que ves hoy: 1 materias, 2 grupos, 60 lugares, con 1 observación pendiente.')
         ->call('editObservation', $observation->id)
         ->assertSet('kind', 'missing_group')
         ->set('kind', 'extra_group')

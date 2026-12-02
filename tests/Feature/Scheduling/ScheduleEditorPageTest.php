@@ -346,7 +346,7 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSet('startsAt', '07:00')
             ->assertSet('endsAt', '09:00')
             ->assertSee('Sesión de ACF-0904 · A')
-            ->assertSee('Lo asigna el jefe de Ciencias Básicas')
+            ->assertSee('Lo asigna el jefe o el jefe de proyecto docente de Ciencias Básicas')
             ->set('day', '3')
             ->set('startsAt', '10:00')
             ->set('endsAt', '12:00')
