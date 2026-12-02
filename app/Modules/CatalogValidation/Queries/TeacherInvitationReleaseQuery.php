@@ -5,6 +5,7 @@ namespace App\Modules\CatalogValidation\Queries;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\InvitationRelease;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,5 +32,14 @@ final class TeacherInvitationReleaseQuery implements InvitationRelease
     public function isReleased(Teacher $teacher): bool
     {
         return $this->releasingReview($teacher) !== null;
+    }
+
+    /**
+     * Mientras `catalog_validation.invite_on_validation` está apagado (por omisión, tarea 1.96) el jefe no manda ni
+     * reenvía invitaciones: solo el admin da acceso.
+     */
+    public function headsMayInvite(): bool
+    {
+        return TeacherAccessSettings::invitesOnValidation();
     }
 }

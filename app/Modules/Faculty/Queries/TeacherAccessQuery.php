@@ -49,6 +49,14 @@ final class TeacherAccessQuery
     }
 
     /**
+     * Si el jefe puede mandar invitaciones desde la ficha (tarea 1.96): apagado, solo el admin da acceso.
+     */
+    public function headsMayInvite(): bool
+    {
+        return $this->releases->headsMayInvite();
+    }
+
+    /**
      * Por qué no se le puede mandar ahora la invitación de acceso a un docente desde su ficha (AC-07), o null si se
      * puede, en el orden en que se arregla: su usuario o el docente están inactivos, no tiene usuario o ya tiene
      * acceso, falta su correo institucional, tiene otro puesto (le da acceso el admin) o, si nunca se le invitó,
@@ -64,6 +72,7 @@ final class TeacherAccessQuery
             ! $user->is_active => 'Su usuario está inactivo.',
             ! $teacher->is_active || $teacher->trashed() => 'El docente está inactivo.',
             $user->password !== null => 'Ya tiene acceso.',
+            ! $this->releases->headsMayInvite() => InviteTeacherAccess::ADMIN_ONLY,
             $teacher->institutional_email === null => 'Falta su correo institucional: captúralo en «Editar datos».',
             $this->rules->holdsStaffRole($user->getKey()) => SendAccessInvitation::STAFF,
             $user->access_invited_at === null && ! $this->releases->isReleased($teacher) => InviteTeacherAccess::NOT_INVITED,
