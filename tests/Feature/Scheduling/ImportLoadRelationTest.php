@@ -52,6 +52,7 @@ beforeEach(function () {
     $this->prog = Subject::factory()->create(['code' => 'AID-2501', 'department_id' => $this->department->id, 'credits' => 5]);
     $this->redes = Subject::factory()->create(['code' => 'XYZ-9999', 'department_id' => $this->department->id, 'credits' => 4]);
     StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => $this->redes->id, 'semester' => 5]);
+    StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => $this->prog->id, 'semester' => 1]);
     $this->room = Room::factory()->create(['building_id' => Building::factory()->create(['campus_id' => $this->campus->id])->id, 'code' => '703']);
     $this->actor = User::factory()->create();
     $this->import = fn (array $lines, bool $dry = false) => app(ImportLoadProjection::class)->handle(relationFile($lines), $this->term, $this->campus, $this->pres, $dry, $this->actor);
@@ -307,4 +308,32 @@ it('handleMany sin importación rechaza la carga cerrada (en borrador ya se acep
     $this->load->update(['status' => LoadStatus::Published]);
     expect(fn () => $assign->handleMany($group, $rooms, $this->actor, importing: true))->toThrow(ValidationException::class)
         ->and(GroupSession::query()->whereNotNull('room_id')->count())->toBe(0);
+});
+
+it('R-PRY-1 (1.91): omite y reporta el renglón cuya materia no está en el plan del renglón y no crea su grupo (supuesto por confirmar)', function () {
+    $other = Subject::factory()->create(['code' => 'ZZZ-0001', 'department_id' => $this->department->id, 'credits' => 5]);
+
+    $report = ($this->import)([
+        relationLine('AID-2501', 'C', '9 - 10', 1, 5, '', 30),
+        relationLine('ZZZ-0001', 'D', '10 - 11', 3, 5, '', 30),
+    ]);
+
+    expect($report['created'])->toBe(1)
+        ->and($report['skipped_by_kind'])->toBe(['subject_not_in_plan' => 1])
+        ->and($report['skipped'][0]['message'])->toBe('La materia ZZZ-0001 no está en el plan ISIC-2010-224.')
+        ->and(Group::query()->where('subject_id', $other->id)->exists())->toBeFalse()
+        ->and(Group::query()->count())->toBe(1);
+});
+
+it('R-PRY-1 (1.91): carga también el xlsx de la relación con la misma Action', function () {
+    $report = app(ImportLoadProjection::class)->handle(__DIR__.'/../../Fixtures/imports/relacion-materias.xlsx', $this->term, $this->campus, $this->pres, false, $this->actor);
+
+    $group = Group::query()->sole();
+
+    expect($report['rows'])->toBe(3)
+        ->and($report['created'])->toBe(1)
+        ->and($report['skipped_by_kind'])->toBe(['unresolved_subject' => 1, 'unknown_plan' => 1])
+        ->and($group->subject_id)->toBe($this->prog->id)
+        ->and($group->code)->toBe('C')
+        ->and($group->sessions()->whereNotNull('room_id')->count())->toBe(5);
 });
