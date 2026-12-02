@@ -23,7 +23,7 @@
         <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="font-mono text-[15px] font-semibold">{{ $record->code ?? $record->rfc }}</span>
-                <x-core::status-badge :tone="$record->is_active ? 'success' : 'neutral'" :label="$record->is_active ? 'Activo' : 'Inactivo'" />
+                <x-core::status-badge :tone="$record->is_active ? 'success' : 'neutral'" :label="$isTeacher ? $record->statusLabel() : ($record->is_active ? 'Activo' : 'Inactivo')" />
                 @if ($editing['mark'] !== null)
                     <x-core::status-badge tone="success" label="Revisado" :title="$editing['mark']['long']" />
                 @else

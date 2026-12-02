@@ -14,7 +14,7 @@
         @include('catalog-validation::review.flag-badge', ['flags' => $flagMap[$record->id]])
     @endif
     @if (! $record->is_active)
-        <x-core::status-badge tone="neutral" label="Inactivo" />
+        <x-core::status-badge tone="neutral" :label="$record instanceof \App\Modules\Faculty\Models\Teacher ? $record->statusLabel() : 'Inactivo'" />
     @endif
     @if (isset($claims[$record->id]))
         {{-- CV16: lo reclamó esta revisión (quién y cuándo, en el título). --}}
