@@ -203,7 +203,16 @@ scp nexus-<sha>.tar.sha256 servidor:/opt/nexus/inbox/
 
 En menos de un minuto el deployer lo verifica y lo despliega sin cortar el servicio. Para seguirlo: `docker logs -f nexus-deployer-1`. Al terminar, el paquete queda en `inbox/hechos/` (o en `inbox/fallidos/`, con `<paquete>.log` explicando por qué). Si hay varios paquetes, despliega el más nuevo y aparta los demás en `inbox/omitidos/`. También se puede a mano: `nexus deploy --bundle /opt/nexus/inbox/nexus-<sha>.tar`.
 
-**Con internet:** pon `DEPLOY_SOURCE=github` en `.env` y crea `/opt/nexus/deployer.env` (`chmod 600`) con `DEPLOY_GITHUB_TOKEN=<token>`: un token *fine-grained* del repositorio con permiso de lectura y escritura solo en *Deployments*. Va aparte porque el `.env` lo leen también la app y la cola; `deployer.env` solo el deployer. Después, `nexus compose up -d --no-deps deployer`. Desde ahí no hay que hacer nada: cada merge a `main` se despliega solo y el resultado se ve en *Environments → production* del repositorio. El deployer solo acepta imágenes `ghcr.io/erne1357/nexus-*` por digest. Si el servidor sale por el proxy del ITCJ, pon `HTTPS_PROXY` y `NO_PROXY` en `deployer.env` y configura también el proxy del daemon de Docker (`/etc/systemd/system/docker.service.d/http-proxy.conf`), que es quien descarga las imágenes.
+**Con internet:** pon `DEPLOY_SOURCE=github` en `.env` y crea `/opt/nexus/deployer.env` (`chmod 600`) con `DEPLOY_GITHUB_TOKEN=<token>`: un token *fine-grained* del repositorio con permiso de lectura y escritura solo en *Deployments*. Va aparte porque el `.env` lo leen también la app y la cola; `deployer.env` solo el deployer. Después recrea el deployer **desde otro contenedor**, con el mismo `self-update` que usa él para actualizarse. No uses `nexus compose up … deployer`: el atajo `nexus` corre dentro del propio deployer, que se detiene a sí mismo a la mitad y deja un contenedor `<id>_nexus-deployer-1` en estado *Created*. Si eso pasó, bórralo primero con `docker rm -f <id>_nexus-deployer-1`. Con `SHA` del release activo (el de `releases/`, o el tag de la imagen del deployer en `docker ps -a`):
+
+```bash
+docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v /opt/nexus:/opt/nexus \
+  -e NEXUS_HOME=/opt/nexus -e COMPOSE_PROJECT_NAME=nexus \
+  ghcr.io/erne1357/nexus-deployer:sha-$SHA self-update $SHA
+docker logs -f nexus-deployer-1     # «agente iniciado: fuente «github»»
+```
+
+Desde ahí no hay que hacer nada: cada merge a `main` se despliega solo y el resultado se ve en *Environments → production* del repositorio. El deployer solo acepta imágenes `ghcr.io/erne1357/nexus-*` por digest. Si el servidor sale por el proxy del ITCJ, pon `HTTPS_PROXY` y `NO_PROXY` en `deployer.env` y configura también el proxy del daemon de Docker (`/etc/systemd/system/docker.service.d/http-proxy.conf`), que es quien descarga las imágenes.
 
 Qué hace el deployer, en orden:
 
