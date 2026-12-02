@@ -39,6 +39,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
     $this->travelTo(CarbonImmutable::parse('2027-02-01 10:00', 'America/Ciudad_Juarez'));
     $this->c2 = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027', 'starts_on' => '2027-01-25', 'ends_on' => '2027-05-28']);

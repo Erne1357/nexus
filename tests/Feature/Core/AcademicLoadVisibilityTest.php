@@ -92,6 +92,7 @@ final class HiddenMyLoadMailNotice extends NexusNotification
 }
 
 beforeEach(function () {
+    departmentHeadFocus(false);
     $this->campus = Campus::factory()->create(['code' => 'C2']);
     Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
     $this->admin = User::factory()->admin()->create();
