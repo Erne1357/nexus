@@ -2,12 +2,16 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\AcademicLoad\Actions\Transitions\OpenLoadForSelection;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Actions\UpdateSetting;
+use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -313,4 +317,29 @@ describe('alcance', function () {
         $this->actingAs($this->user)->get('/mi-espacio/oferta')->assertOk()->assertSee('Mi espacio');
         $this->actingAs(User::factory()->create())->get('/mi-espacio/oferta')->assertForbidden();
     });
+});
+
+it('SEL-20: la carga abierta sin orden de selección ya se ve en la Oferta, también con la carga académica oculta, y antes no', function () {
+    offerGroup($this->sc, $this->c1, ['code' => 'DEF-1'], LoadStatus::Draft);
+    $load = AcademicLoad::query()->where('department_id', $this->sc->id)->firstOrFail();
+
+    Livewire::actingAs($this->user)->test('staffing::pages.offer')->assertDontSee('DEF-1');
+
+    $admin = User::factory()->admin()->create();
+    app(OpenLoadForSelection::class)->handle($load, $admin, 'Carga definitiva, sin orden de selección');
+    $setting = app(SettingRegistry::class)->get(AcademicLoadVisibility::SETTING);
+    app(UpdateSetting::class)->handle($setting, false);
+
+    Livewire::actingAs($this->user)->test('staffing::pages.offer')->assertSee('DEF-1');
+    $this->actingAs($this->user)->get(route('staffing.offer'))->assertOk()->assertSee('DEF-1');
+});
+
+it('SEL-20: el docente de otro departamento no ve la oferta abierta y el alumno no entra', function () {
+    offerGroup($this->sc, $this->c1, ['code' => 'DEF-2'], LoadStatus::Staffing);
+    $outsider = Teacher::factory()->adscribedTo($this->other)->create();
+    $outsiderUser = User::factory()->withRole(Role::Docente)->create();
+    $outsider->update(['user_id' => $outsiderUser->id]);
+
+    Livewire::actingAs($outsiderUser)->test('staffing::pages.offer')->assertDontSee('DEF-2');
+    $this->actingAs(User::factory()->withRole(Role::Alumno)->create())->get(route('staffing.offer'))->assertForbidden();
 });
