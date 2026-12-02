@@ -145,11 +145,11 @@ describe('MN-09: el jefe enfocado', function () {
             ->and($areas)->toEqualCanonicalizing([NavigationArea::MiEspacio, NavigationArea::Academico]);
     });
 
-    it('MN-09: en Académico solo queda Validar catálogos', function () {
+    it('MN-09: en Académico solo quedan Validar catálogos y Validar la carga (VC-03)', function () {
         actingAsRole($this->jefe, Role::JefeDepartamento);
         $academico = array_map(fn (NavigationItem $item): string => $item->label, array_filter(app(Navigation::class)->visibleTo(app(Actor::class)), fn (NavigationItem $item): bool => $item->area === NavigationArea::Academico));
 
-        expect(array_values($academico))->toBe(['Validar catálogos']);
+        expect(array_values($academico))->toBe(['Validar catálogos', 'Validar la carga']);
     });
 
     it('MN-09: los atajos de Inicio del jefe enfocado no llevan la carga ni Materias', function () {

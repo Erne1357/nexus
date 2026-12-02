@@ -112,7 +112,7 @@ new class extends Component
             'hasAddable' => $addable !== [],
             'selected' => collect($addable)->firstWhere('id', $this->newCareer),
             'canManage' => $canManage,
-            'reason' => $canManage ? null : "Los cupos los reparte el jefe de {$data['department']['name']}.",
+            'reason' => $canManage ? null : "Los cupos los reparten el jefe o el jefe de proyecto docente de {$data['department']['name']}.",
             'maxSeats' => QuotaRules::MAX_SEATS,
         ];
     }

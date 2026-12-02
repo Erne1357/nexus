@@ -17,6 +17,7 @@
             "solver.career_run.view",
             "staffing.change_request.apply_schedule",
             "staffing.change_request.request",
+            "staffing.load_validation.career",
             "students.student.view"
         ],
         "directivo": [
@@ -62,6 +63,7 @@
         "jefe_departamento": [
             "academic.placement.validate",
             "academic.subject.set_space",
+            "academic.subject.set_teacher_hours",
             "academic_load.agreement.decide",
             "academic_load.agreement.request",
             "academic_load.agreement.view",
@@ -113,6 +115,7 @@
             "staffing.change_request.decide",
             "staffing.change_request.view",
             "staffing.honorarios.authorize",
+            "staffing.load_validation.department",
             "staffing.ranking.view",
             "staffing.selection.view",
             "staffing.teacher.assign",
@@ -122,6 +125,7 @@
             "students.student.view"
         ],
         "jefe_proyecto_docente": [
+            "academic.subject.set_space",
             "academic_load.agreement.view",
             "academic_load.demand.view_department",
             "academic_load.load.export",
@@ -136,8 +140,12 @@
             "faculty.teacher_department.remove",
             "faculty.teacher_department.set_primary",
             "faculty.teacher_qualification.manage",
+            "scheduling.quota.manage",
+            "scheduling.room.assign",
             "scheduling.schedule.view",
+            "scheduling.session.edit",
             "staffing.change_request.view",
+            "staffing.load_validation.department",
             "staffing.ranking.view",
             "staffing.selection.view",
             "staffing.teacher.assign",
@@ -264,6 +272,7 @@
             "academic.study_plan.view",
             "academic.subject.create",
             "academic.subject.set_space",
+            "academic.subject.set_teacher_hours",
             "academic.subject.update",
             "academic.subject.view",
             "academic_load.agreement.decide",
@@ -324,6 +333,8 @@
             "staffing.change_request.request",
             "staffing.change_request.view",
             "staffing.honorarios.authorize",
+            "staffing.load_validation.career",
+            "staffing.load_validation.department",
             "staffing.ranking.view",
             "staffing.selection.manage",
             "staffing.selection.view",

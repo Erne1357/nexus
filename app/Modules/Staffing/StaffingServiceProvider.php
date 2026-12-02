@@ -73,11 +73,13 @@ use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
 use App\Modules\Staffing\Listeners\RerankOnSubjectTeacherHours;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Models\TeacherTermLoad;
 use App\Modules\Staffing\Notifications\SelectionTeacherNotice;
 use App\Modules\Staffing\Policies\ChangeRequestPolicy;
+use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
@@ -122,6 +124,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     protected array $policies = [
         ChangeRequest::class => ChangeRequestPolicy::class,
         Selection::class => SelectionPolicy::class,
+        LoadObservation::class => LoadObservationPolicy::class,
     ];
 
     /**
@@ -200,6 +203,11 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::SelectionManage)),
             new NavigationItem('Carga por docente', 'staffing.teacher-loads', 'o-user-group', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::TeacherLoadView)),
+            new NavigationItem('Validar la carga', 'staffing.validation.career', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationCareer)
+                    && ! $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
+            new NavigationItem('Validar la carga', 'staffing.validation.department', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Mi carga', 'staffing.my-load', 'o-calendar-days', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::MyLoadView)),
             new NavigationItem('Oferta', 'staffing.offer', 'o-squares-2x2', NavigationArea::MiEspacio,
@@ -313,6 +321,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 StaffingPermission::ChangeRequestDecide,
                 StaffingPermission::ChangeRequestApplyRoom,
                 StaffingPermission::HonorariosAuthorize,
+                StaffingPermission::LoadValidationDepartment,
             ],
             Role::JefeProyectoDocente->value => [
                 StaffingPermission::RankingView,
@@ -320,10 +329,12 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 StaffingPermission::TeacherLoadView,
                 StaffingPermission::ChangeRequestView,
                 StaffingPermission::SelectionView,
+                StaffingPermission::LoadValidationDepartment,
             ],
             Role::Coordinador->value => [
                 StaffingPermission::ChangeRequestRequest,
                 StaffingPermission::ChangeRequestApplySchedule,
+                StaffingPermission::LoadValidationCareer,
             ],
         ];
     }

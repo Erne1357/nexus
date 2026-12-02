@@ -76,7 +76,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
                 AcademicPermission::SubjectView,
                 AcademicPermission::StudyPlanView,
             ],
-            Role::JefeDepartamento->value => [AcademicPermission::PlacementValidate, AcademicPermission::SubjectSpaceSet],
+            Role::JefeDepartamento->value => [AcademicPermission::PlacementValidate, AcademicPermission::SubjectSpaceSet, AcademicPermission::SubjectTeacherHoursSet],
+            Role::JefeProyectoDocente->value => [AcademicPermission::SubjectSpaceSet],
         ];
     }
 
