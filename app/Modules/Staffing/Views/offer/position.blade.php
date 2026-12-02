@@ -1,6 +1,7 @@
 {{--
     El lugar del docente en un grupo de la oferta: «Asignado a ti» (info), su lugar como cifra («14 de 139», neutra, con
-    las cifras en Mono) o, si cuenta en «Entre tus 3 primeros», en success con `o-star`; sin ranking, «Sin lugar».
+    las cifras en Mono) o, si cuenta en «Entre tus 3 primeros», en success con `o-star`; sin ranking, «Sin lugar». La
+    oferta lo incluye solo con el lugar a la vista (SEL-21) o, en una ficha suya, para «Asignado a ti».
 --}}
 @if ($group['is_mine'])
     <x-core::status-badge tone="info" label="Asignado a ti" icon="o-check-circle" />

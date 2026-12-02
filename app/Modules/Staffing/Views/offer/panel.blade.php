@@ -2,6 +2,9 @@
     Panel de un grupo en la oferta (tarea 3.10): el grupo, el lugar del docente, sus marcas (con la de choque, con cuál de
     sus grupos y a qué hora: $clashes) y SU desglose con sus columnas «Tuyo» y «Puntos». Nunca recibe las filas de otros
     docentes: TeacherOfferQuery solo lee el ranking con su id. `close()` es del x-drawer.
+
+    Sin $showRanking (SEL-21, por omisión) no hay lugar ni desglose: las marcas van solas como «Avisos» y sus horas
+    («Te quedan…») quedan al final.
 --}}
 @use('App\Modules\Staffing\Enums\RankingMark')
 @php($b = $group['breakdown'])
@@ -27,40 +30,48 @@
             </dl>
         </section>
 
-        <section data-testid="offer-place">
-            <h3 class="mb-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu lugar</h3>
-            @if ($group['rank'] === null)
-                <p class="text-sm text-neutral">No estás en el ranking de este grupo.</p>
-            @else
-                <p class="flex items-baseline gap-2"><b class="font-mono text-4xl leading-none">{{ $group['rank'] }}</b>
-                    <span class="text-sm text-neutral">de <span class="font-mono">{{ $group['total'] }}</span> docentes{{ $group['is_mine'] ? ' · asignado a ti' : '' }}</span></p>
-                @php($others = array_values(array_filter($group['marks'], fn ($mark) => $mark !== RankingMark::Clash)))
-                @if ($others !== [])
-                    <div class="mt-3 flex flex-wrap gap-1.5">
-                        @foreach ($others as $mark)
-                            <x-core::status-badge :tone="$mark->tone()" :label="$mark->label()" :icon="$mark->icon()" />
-                        @endforeach
-                    </div>
+        @if ($showRanking || $group['marks'] !== [])
+            <section data-testid="{{ $showRanking ? 'offer-place' : 'offer-notices' }}">
+                <h3 class="mb-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $showRanking ? 'Tu lugar' : 'Avisos' }}</h3>
+                @if ($showRanking && $group['rank'] === null)
+                    <p class="text-sm text-neutral">No estás en el ranking de este grupo.</p>
+                @else
+                    @if ($showRanking)
+                        <p class="flex items-baseline gap-2"><b class="font-mono text-4xl leading-none">{{ $group['rank'] }}</b>
+                            <span class="text-sm text-neutral">de <span class="font-mono">{{ $group['total'] }}</span> docentes{{ $group['is_mine'] ? ' · asignado a ti' : '' }}</span></p>
+                    @endif
+                    @php($others = array_values(array_filter($group['marks'], fn ($mark) => $mark !== RankingMark::Clash)))
+                    @if ($group['marks'] !== [])
+                        <div @class(['space-y-3', 'mt-3' => $showRanking])>
+                            @if ($others !== [])
+                                <div class="flex flex-wrap gap-1.5">
+                                    @foreach ($others as $mark)
+                                        <x-core::status-badge :tone="$mark->tone()" :label="$mark->label()" :icon="$mark->icon()" />
+                                    @endforeach
+                                </div>
+                            @endif
+                            @if (in_array(RankingMark::Clash, $group['marks'], true))
+                                <div class="rounded-field border border-error/30 bg-error/10 px-3 py-2.5" data-testid="offer-clashes">
+                                    <p class="flex items-center gap-1.5 text-sm font-semibold text-error">
+                                        <x-icon :name="RankingMark::Clash->icon()" class="h-4 w-4 shrink-0" aria-hidden="true" />Choca con tu horario
+                                    </p>
+                                    @if ($clashes !== [])
+                                        <ul class="mt-1.5 space-y-1 text-sm">
+                                            @foreach ($clashes as $clash)
+                                                <li><span class="font-mono font-semibold">{{ $clash['code'] }}</span> · {{ $clash['subject_name'] }} · <span class="font-mono">{{ $clash['campus_code'] }}</span>
+                                                    <span class="text-neutral">@foreach ($clash['schedule'] as $line){{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span>@if (! $loop->last) · @endif @endforeach</span></li>
+                                            @endforeach
+                                        </ul>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    @endif
                 @endif
-                @if (in_array(RankingMark::Clash, $group['marks'], true))
-                    <div class="mt-3 rounded-field border border-error/30 bg-error/10 px-3 py-2.5" data-testid="offer-clashes">
-                        <p class="flex items-center gap-1.5 text-sm font-semibold text-error">
-                            <x-icon :name="RankingMark::Clash->icon()" class="h-4 w-4 shrink-0" aria-hidden="true" />Choca con tu horario
-                        </p>
-                        @if ($clashes !== [])
-                            <ul class="mt-1.5 space-y-1 text-sm">
-                                @foreach ($clashes as $clash)
-                                    <li><span class="font-mono font-semibold">{{ $clash['code'] }}</span> · {{ $clash['subject_name'] }} · <span class="font-mono">{{ $clash['campus_code'] }}</span>
-                                        <span class="text-neutral">@foreach ($clash['schedule'] as $line){{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span>@if (! $loop->last) · @endif @endforeach</span></li>
-                                @endforeach
-                            </ul>
-                        @endif
-                    </div>
-                @endif
-            @endif
-        </section>
+            </section>
+        @endif
 
-        @if ($b !== null)
+        @if ($showRanking && $b !== null)
             <section data-testid="offer-breakdown">
                 <h3 class="mb-1 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu desglose</h3>
                 <table class="table text-sm">
@@ -87,6 +98,8 @@
                     <p class="mt-3 text-sm" data-testid="offer-remaining">Te quedan <b class="font-mono">{{ $b['remaining_hours'] }} h</b>@if ($b['remaining_after_hours'] !== null) y con este grupo te quedarían <b class="font-mono">{{ $b['remaining_after_hours'] }} h</b>@endif.</p>
                 @endif
             </section>
+        @elseif ($b !== null && $b['remaining_hours'] !== null)
+            <p class="text-sm" data-testid="offer-remaining">Te quedan <b class="font-mono">{{ $b['remaining_hours'] }} h</b>@if ($b['remaining_after_hours'] !== null) y con este grupo te quedarían <b class="font-mono">{{ $b['remaining_after_hours'] }} h</b>@endif.</p>
         @endif
     </div>
     @if ($group['is_mine'])
