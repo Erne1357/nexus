@@ -312,9 +312,9 @@ describe('admin', function () {
 
         // 12 medidas, constantes con el número de materias: el plan (en mount y al pintar) con su carrera,
         // permisos y alcances, la retícula (3: materias, seriación y especialidades), cuántas materias esperan
-        // semestre («Por validar»), la credencial (sus dos periodos, TP-04; ya no consulta campus, #415) y el menú, si la carga
-        // académica está oculta (MN-05).
-        expect($queries)->toBe(13);
+        // semestre («Por validar»), la credencial (sus dos periodos, TP-04; ya no consulta campus, #415), el menú, si la carga
+        // académica está oculta (MN-05), y el límite de inactividad de la sesión para el navegador (AC-25).
+        expect($queries)->toBe(14);
     });
 });
 

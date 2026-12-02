@@ -506,6 +506,9 @@
                 <div class="md:col-span-3">
                     @include('faculty::teachers.institutional-email-field', ['reason' => $institutionalEmailReason, 'domain' => $institutionalDomain])
                 </div>
+                <div class="md:col-span-6">
+                    @include('faculty::teachers.position-mailboxes', ['mailboxes' => $positionMailboxes])
+                </div>
                 <div class="md:col-span-3">
                     <x-input label="Correo personal" name="email" wire:model="email" type="email" />
                 </div>

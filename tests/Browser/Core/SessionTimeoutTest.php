@@ -1,0 +1,100 @@
+<?php
+
+use App\Modules\Core\Authorization\SessionTimeout;
+use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\User;
+
+/*
+| AC-25 en el navegador: cuando se cumple el plazo sin actividad, la pestaña va al login con el aviso, sin diálogos del
+| navegador (ADR-0023). El servidor de pruebas corre en este mismo proceso, así que `travel()` le adelanta el reloj: la
+| sesión ya pasó su plazo y la cuenta regresiva del navegador todavía no; se prueban los dos caminos que no esperan a la
+| cuenta, que usan la misma pregunta al servidor: volver a la pestaña y una acción de Livewire.
+*/
+
+beforeEach(function () {
+    Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
+    User::factory()->admin()->create(['username' => 'admin', 'name' => 'Ana Admin']);
+});
+
+function signInForIdle()
+{
+    return visit('/login')
+        ->fill('username', 'admin')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
+}
+
+/**
+ * Guarda en `window.__passive` la marca de fondo de cada petición de Livewire.
+ */
+function watchLivewireRequests(): string
+{
+    return <<<'JS'
+        (() => {
+            window.__passive = [];
+
+            const realFetch = window.fetch.bind(window);
+            window.fetch = (input, init) => {
+                const url = typeof input === 'string' ? input : (input?.url ?? '');
+
+                if (url.includes('/livewire') && url.includes('update')) {
+                    window.__passive.push(init?.headers?.['X-Nexus-Passive'] ?? null);
+                }
+
+                return realFetch(input, init);
+            };
+        })()
+    JS;
+}
+
+/** Vuelve a pintar el primer componente de la página y espera su respuesta. */
+const REFRESH_FIRST_COMPONENT = <<<'JS'
+    window.Livewire.find(document.querySelector('[wire\\:id]').getAttribute('wire:id')).$refresh()
+JS;
+
+it('AC-25: la página lleva el límite de la sesión y una petición de Livewire sin actividad va de fondo', function () {
+    $page = signInForIdle();
+    $page->script(watchLivewireRequests());
+
+    $page->assertScript('document.querySelector(\'meta[name="nexus-session-timeout"]\').content', '900');
+
+    // La primera se lleva lo que el navegador haya contado como actividad al cargar (un movimiento del ratón); la segunda ya no tiene nada nuevo.
+    $page->script(REFRESH_FIRST_COMPONENT);
+    $page->script(REFRESH_FIRST_COMPONENT);
+    $page->assertScript('window.__passive.length >= 2 && window.__passive.at(-1) === "1"');
+
+    $page->script("document.dispatchEvent(new Event('keydown'))");
+    $page->script(REFRESH_FIRST_COMPONENT);
+    $page->assertScript('window.__passive.at(-1) === null')
+        ->assertNoJavaScriptErrors();
+});
+
+it('AC-25: al volver a la pestaña después del plazo sin actividad, va al login con el aviso', function () {
+    $page = signInForIdle();
+
+    $this->travel(16)->minutes();
+    $page->script("document.dispatchEvent(new Event('visibilitychange'))");
+
+    $page->waitForText(SessionTimeout::NOTICE)
+        ->assertPathIs('/login')
+        ->assertNoJavaScriptErrors();
+});
+
+it('AC-25: una acción de Livewire después del plazo sin actividad va al login con el aviso, sin diálogos', function () {
+    $page = signInForIdle();
+    $page->script(<<<'JS'
+        window.__nativeDialogs = 0;
+        window.confirm = () => { window.__nativeDialogs++; return false; };
+        window.alert = () => { window.__nativeDialogs++; };
+    JS);
+
+    $this->travel(16)->minutes();
+    // Sin esperar la respuesta: con el 419, la promesa de Livewire no se cumple.
+    $page->script('setTimeout(() => '.REFRESH_FIRST_COMPONENT.', 0)');
+
+    $page->waitForText(SessionTimeout::NOTICE)
+        ->assertPathIs('/login')
+        ->assertDontSee('La página venció');
+});

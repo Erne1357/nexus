@@ -1721,22 +1721,152 @@ document.addEventListener('alpine:init', () => {
 });
 
 /*
+| AC-25: el cierre de la sesión por inactividad, del lado del navegador. Lo decide el servidor (Core CloseIdleSession, con
+| los minutos de SessionTimeout); aquí solo se le dice qué es actividad y se lleva la pestaña al login cuando se cumple.
+| El <meta name="nexus-session-timeout"> del layout trae los segundos de quien ve la página, la URL del estado de la sesión
+| y la del login; sin él (sin sesión) no hace nada.
+|
+| - Actividad es tocar, mover el ratón, teclear, rodar o desplazarse. Una petición de Livewire sin actividad desde lo
+|   último que el servidor supo (la campana, `wire:poll`) va con `X-Nexus-Passive` y no renueva el plazo; con actividad,
+|   lo renueva. Quien trabaja sin mandar nada (escribe en un formulario) lo renueva con `GET /sesion/estado`, a lo más
+|   una vez por minuto.
+| - Al cumplirse la cuenta, o al volver a la pestaña, pregunta al servidor sin renovar: si otra pestaña lo renovó, sigue
+|   con lo que le queda; si ya se cumplió, el servidor cierra la sesión y la pestaña va al login, que dice por qué. Un
+|   419 de Livewire con `X-Nexus-Session-Idle` también va directo al login (el bloque del 419, abajo).
+*/
+const IDLE_RENEW_MS = 60_000;
+
+const nexusIdle = (() => {
+    let config = null;
+    let lastActivity = 0;
+    let lastReport = Date.now();
+    let timer = null;
+    let leaving = false;
+
+    const schedule = (ms) => {
+        clearTimeout(timer);
+
+        if (config && !leaving) {
+            timer = setTimeout(check, Math.max(ms, 1000));
+        }
+    };
+
+    const leave = () => {
+        if (leaving) {
+            return;
+        }
+
+        leaving = true;
+        clearTimeout(timer);
+        window.location.assign(config?.login ?? '/login');
+    };
+
+    const ask = async (passive) => {
+        const response = await fetch(config.status, {
+            headers: { Accept: 'application/json', ...(passive ? { 'X-Nexus-Passive': '1' } : {}) },
+        });
+
+        if (response.status === 401 || response.status === 419) {
+            leave();
+
+            return;
+        }
+
+        if (!response.ok) {
+            schedule(IDLE_RENEW_MS);
+
+            return;
+        }
+
+        const { remaining } = await response.json();
+        schedule(remaining * 1000);
+    };
+
+    function check() {
+        if (config && !leaving) {
+            ask(true).catch(() => schedule(IDLE_RENEW_MS));
+        }
+    }
+
+    const renewed = () => {
+        lastReport = Date.now();
+
+        if (config) {
+            schedule(config.ms);
+        }
+    };
+
+    const onActivity = () => {
+        lastActivity = Date.now();
+
+        if (config && !leaving && lastActivity - lastReport >= IDLE_RENEW_MS) {
+            lastReport = lastActivity;
+            ask(false).catch(() => {});
+        }
+    };
+
+    return {
+        /** Lee el límite de la página (al cargar y tras cada wire:navigate, que renovó el plazo en el servidor). */
+        start() {
+            const meta = document.querySelector('meta[name="nexus-session-timeout"]');
+            config = meta ? { ms: Number(meta.content) * 1000, status: meta.dataset.statusUrl, login: meta.dataset.loginUrl } : null;
+            renewed();
+        },
+        /** Si una petición que sale lleva actividad nueva (y renueva el plazo); si no, va de fondo. */
+        takeActivity() {
+            if (lastActivity > lastReport) {
+                renewed();
+
+                return true;
+            }
+
+            return false;
+        },
+        check,
+        leave,
+        onActivity,
+    };
+})();
+
+['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach((type) => {
+    document.addEventListener(type, nexusIdle.onActivity, { capture: true, passive: true });
+});
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+        nexusIdle.check();
+    }
+});
+document.addEventListener('livewire:navigated', () => nexusIdle.start());
+
+/*
 | Todo 419 de Livewire (sesión, CSRF o perfil vencidos) se avisa con el diálogo de Nexus y se ofrece recargar; nunca el aviso
 | nativo en inglés de Livewire (ADR-0023). AZ-S5: si el perfil activo de la sesión ya no es con el que se pintó la
 | página (cambió en otra pestaña, o cambiaron sus puestos: perdió el activo, se desactivó su campus o recibió el
-| primero), el servidor responde 419 con X-Nexus-Role-Changed (Core\Livewire\ActiveRoleHook) y el aviso lo dice. Sin
-| esa cabecera (sesión o CSRF vencidos, o un proxy que la pierde) el aviso es el general de «La página venció».
+| primero), el servidor responde 419 con X-Nexus-Role-Changed (Core\Livewire\ActiveRoleHook) y el aviso lo dice. Con
+| X-Nexus-Session-Idle (AC-25) la sesión ya se cerró por inactividad y no hay qué recargar: va al login, que dice por qué.
+| Sin esas cabeceras (sesión o CSRF vencidos, o un proxy que la pierde) el aviso es el general de «La página venció».
+| Cada petición de Livewire sin actividad nueva de la persona sale marcada de fondo (nexusIdle, arriba).
 */
 document.addEventListener('livewire:init', () => {
     let asked = false;
 
-    window.Livewire.interceptRequest(({ onError }) => {
+    window.Livewire.interceptRequest(({ request, onError }) => {
+        if (!nexusIdle.takeActivity()) {
+            request.options.headers['X-Nexus-Passive'] = '1';
+        }
+
         onError(({ response, preventDefault }) => {
             if (response.status !== 419) {
                 return;
             }
 
             preventDefault();
+
+            if (response.headers?.get('X-Nexus-Session-Idle') === '1') {
+                nexusIdle.leave();
+
+                return;
+            }
 
             if (asked) {
                 return;
