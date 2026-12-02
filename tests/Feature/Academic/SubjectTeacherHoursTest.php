@@ -93,7 +93,7 @@ it('PL-02: una página abierta por el admin no deja guardar al jefe de otro depa
     expect($this->tutoring->fresh()->counts_teacher_hours)->toBeTrue();
 });
 
-it('PL-02: el jefe de proyecto docente y el docente no la marcan', function (Role $role) {
+it('PL-02, VC-05: el jefe de proyecto docente (que sí cambia el tipo de espacio) y el docente no marcan las horas', function (Role $role) {
     $user = User::factory()->withRole($role, ['department_id' => $this->sis->id])->create();
 
     expect($user->can('setTeacherHours', $this->tutoring))->toBeFalse();

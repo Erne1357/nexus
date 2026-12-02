@@ -28,7 +28,7 @@ use Mary\Traits\Toast;
  * en el periodo activo de la credencial, agrupada por materia, con sus sesiones y salones, docente, cupo y choques. La
  * ven quienes ven la carga del departamento (AcademicLoadPermission::LoadView). Edita ahí mismo, con las Actions y las
  * policies de siempre: el tipo de espacio de la materia (SetSubjectRequiredSpace, SubjectPolicy::setSpace, SEL-17) y el
- * cupo de cada grupo (SetGroupCapacity, GroupPolicy::manage); quien no puede las ve de solo lectura y llamarlas es 403.
+ * cupo de cada grupo (SetGroupCapacity, GroupPolicy::setCapacity); quien no puede las ve de solo lectura y llamarlas es 403.
  * Horario, salones y docente se cambian en el cajón del grupo (`staffing::components.current-load-drawer`, tarea 1.61),
  * que avisa con `current-load-changed` para que la fila se refresque. Lee con CurrentLoadQuery. La modalidad, el campus y el departamento se resuelven como en Asignación docente.
  */
@@ -146,7 +146,7 @@ new #[Title('Carga actual')] class extends Component
     {
         abort_if($this->departmentId === null, 403);
         $group = $query->groupOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $groupId, $this->campusId);
-        $this->authorize('manage', $group);
+        $this->authorize('setCapacity', $group);
 
         $this->resetErrorBag("capacities.{$group->id}");
         $value = trim((string) ($this->capacities[$group->id] ?? ''));
@@ -201,7 +201,7 @@ new #[Title('Carga actual')] class extends Component
             $spaceAllowed[$subject->subject->id] = $gate->allows('setSpace', $subject->subject);
 
             foreach ($subject->groups as $row) {
-                $manageAllowed[$row->group->id] = $gate->allows('manage', $row->group);
+                $manageAllowed[$row->group->id] = $gate->allows('setCapacity', $row->group);
             }
         }
 

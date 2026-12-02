@@ -233,6 +233,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             ],
             Role::JefeProyectoDocente->value => [
                 SchedulingPermission::ScheduleView,
+                SchedulingPermission::SessionEdit,
+                SchedulingPermission::RoomAssign,
+                SchedulingPermission::QuotaManage,
             ],
             Role::Coordinador->value => [
                 SchedulingPermission::ScheduleView,

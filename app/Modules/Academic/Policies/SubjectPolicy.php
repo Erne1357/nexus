@@ -53,7 +53,8 @@ final class SubjectPolicy
     }
 
     /**
-     * Cambiar el tipo de espacio que pide la materia (SEL-17): el jefe de su departamento y el admin; nadie más.
+     * Cambiar el tipo de espacio que pide la materia (SEL-17): el jefe de su departamento, el jefe de proyecto docente
+     * (VC-05) y el admin; nadie más.
      */
     public function setSpace(User $user, Subject $subject): bool
     {
@@ -61,12 +62,13 @@ final class SubjectPolicy
     }
 
     /**
-     * Marcar si las horas de la materia cuentan en la carga del docente (PL-02, tarea 1.73): los mismos que cambian su
-     * tipo de espacio, el jefe de su departamento y el admin (mismo permiso, `academic.subject.set_space`).
+     * Marcar si las horas de la materia cuentan en la carga del docente (PL-02, tarea 1.73): el jefe de su departamento y el
+     * admin (`academic.subject.set_teacher_hours`). El jefe de proyecto docente cambia el tipo de espacio (VC-05) pero
+     * no esto.
      */
     public function setTeacherHours(User $user, Subject $subject): bool
     {
-        return $this->setSpaceIn($user, $subject->department_id);
+        return $this->actor($user)->allows(AcademicPermission::SubjectTeacherHoursSet, Target::of(unit: $subject->department_id));
     }
 
     /** Lo mismo, preguntado por el departamento de la materia (para listar solo las que puede cambiar). */
