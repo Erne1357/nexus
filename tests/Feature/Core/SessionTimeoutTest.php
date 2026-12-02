@@ -67,14 +67,19 @@ describe('el cierre en el servidor', function () {
         $this->assertGuest();
     });
 
-    it('AC-25: el login dice una vez que la sesión se cerró por inactividad, aunque otra petición haya llegado antes', function () {
+    it('AC-25: el login dice que la sesión se cerró por inactividad, también en una segunda carga seguida, y la cookie queda a un minuto', function () {
         $this->get(route('login'))->assertOk()->assertDontSee(SessionTimeout::NOTICE);
 
         $this->withCookie(SessionTimeout::COOKIE, '1')
             ->get(route('login'))
             ->assertOk()
             ->assertSee(SessionTimeout::NOTICE)
-            ->assertCookieExpired(SessionTimeout::COOKIE);
+            ->assertCookie(SessionTimeout::COOKIE, '1');
+
+        $this->withCookie(SessionTimeout::COOKIE, '1')->get(route('login'))->assertSee(SessionTimeout::NOTICE);
+
+        $cookie = $this->withCookie(SessionTimeout::COOKIE, '1')->get(route('login'))->getCookie(SessionTimeout::COOKIE);
+        expect($cookie->getExpiresTime())->toBeLessThanOrEqual(now()->addMinutes(SessionTimeout::COOKIE_GRACE_MINUTES)->getTimestamp());
     });
 
     it('AC-25: antes de los 15 minutos la sesión sigue abierta', function () {
