@@ -47,12 +47,16 @@ use RuntimeException;
  *   Dos grupos en paralelo a la misma hora comparten llave: los que ya existen cubren las primeras filas y solo se crean las
  *   que sobran (las demás se omiten con aviso).
  *
- * **«Relación de materias» (`.csv`, LoadRelationSheet, 1.40):** misma Action con otro lector. El plan sale de la clave al inicio de
+ * **«Relación de materias» (`.csv` o `.xlsx`, LoadRelationSheet, 1.40):** misma Action con otro lector. El plan sale de la clave al inicio de
  * CLAVE CARRERA; el semestre vacío toma el de la materia en el plan (`study_plan_subjects`); la hora es el rango de la fila. Con
  * letra «GL» o rango vacío o `#N/D` el grupo se crea **sin sesiones** (D3, confirmado el 25 de noviembre de 2026) y su llave de
  * idempotencia usa hora nula. La columna SALÓN se busca por código en el campus y se pone con AssignSessionRoom en todas las
  * sesiones del grupo (nuevo o existente) solo si el grupo no tiene salón y el salón está libre; si no, aviso. No toca maestros
  * ni `subjects.required_space` (Staffing, 1.41) ni el estado de la carga.
+ *
+ * **Materia fuera del plan (1.91, supuesto por confirmar):** en la relación, un renglón cuya materia resuelta no está en la retícula
+ * (`study_plan_subjects`) del plan del renglón no crea grupo: se omite y se reporta como `subject_not_in_plan`.
+ * **Relación en `.xlsx` (1.91):** el mismo lector (LoadRelationSheet) la lee de la primera hoja.
  *
  * Una sola transacción, bitácora con el resumen y, al final, el recálculo de choques. Con `$dryRun` calcula el mismo
  * reporte sin escribir nada.
@@ -151,6 +155,12 @@ final class ImportLoadProjection
             if ($subject === null) {
                 $report['unresolved_subjects'][$row['code']] = ($report['unresolved_subjects'][$row['code']] ?? 0) + 1;
                 $this->skip($report, $row['row'], 'unresolved_subject', "Nexus no tiene la materia {$row['code']}.");
+
+                continue;
+            }
+
+            if ($relation && ! StudyPlanSubject::query()->where('study_plan_id', $studyPlan->id)->where('subject_id', $subject['id'])->exists()) {
+                $this->skip($report, $row['row'], 'subject_not_in_plan', "La materia {$row['code']} no está en el plan {$match[1]}.");
 
                 continue;
             }
