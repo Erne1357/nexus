@@ -63,9 +63,18 @@ describe('el cierre en el servidor', function () {
 
         $this->travel(15)->minutes();
 
-        $this->get('/')->assertRedirect(route('login'))->assertSessionHas('status', SessionTimeout::STATUS);
+        $this->get('/')->assertRedirect(route('login'))->assertCookie(SessionTimeout::COOKIE, '1');
         $this->assertGuest();
-        $this->get(route('login'))->assertOk()->assertSee(SessionTimeout::NOTICE);
+    });
+
+    it('AC-25: el login dice una vez que la sesión se cerró por inactividad, aunque otra petición haya llegado antes', function () {
+        $this->get(route('login'))->assertOk()->assertDontSee(SessionTimeout::NOTICE);
+
+        $this->withCookie(SessionTimeout::COOKIE, '1')
+            ->get(route('login'))
+            ->assertOk()
+            ->assertSee(SessionTimeout::NOTICE)
+            ->assertCookieExpired(SessionTimeout::COOKIE);
     });
 
     it('AC-25: antes de los 15 minutos la sesión sigue abierta', function () {
@@ -113,9 +122,8 @@ describe('el cierre en el servidor', function () {
 
         $this->travel(16)->minutes();
 
-        $this->get('/', ['X-Livewire' => 'true'])->assertStatus(419)->assertHeader(CloseIdleSession::HEADER, '1');
+        $this->get('/', ['X-Livewire' => 'true'])->assertStatus(419)->assertHeader(CloseIdleSession::HEADER, '1')->assertCookie(SessionTimeout::COOKIE, '1');
         $this->assertGuest();
-        $this->get(route('login'))->assertSee(SessionTimeout::NOTICE);
     });
 
     it('AC-25: a una petición JSON le responde 401 con el aviso', function () {
@@ -125,6 +133,7 @@ describe('el cierre en el servidor', function () {
 
         $this->getJson(route('core.session.status'))->assertUnauthorized()
             ->assertHeader(CloseIdleSession::HEADER, '1')
+            ->assertCookie(SessionTimeout::COOKIE, '1')
             ->assertJson(['message' => SessionTimeout::NOTICE]);
         $this->assertGuest();
     });
@@ -136,14 +145,14 @@ describe('el cierre en el servidor', function () {
         $this->withCookie($recaller, $user->id.'|'.$user->remember_token.'|'.$user->password)
             ->get('/')
             ->assertRedirect(route('login'))
-            ->assertSessionHas('status', SessionTimeout::STATUS);
+            ->assertCookie(SessionTimeout::COOKIE, '1');
         $this->assertGuest();
     });
 
     it('AC-25: sin sesión no hace nada', function () {
         $this->travel(1)->days();
 
-        $this->get(route('login'))->assertOk()->assertDontSee(SessionTimeout::NOTICE);
+        $this->get(route('login'))->assertOk()->assertCookieMissing(SessionTimeout::COOKIE)->assertDontSee(SessionTimeout::NOTICE);
     });
 });
 

@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -15,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  * (SessionTimeout). Guarda en la sesión la hora de la última actividad: cada petición con sesión la renueva, salvo las de
  * fondo, que el navegador marca con `X-Nexus-Passive` (la campana y lo que se repite solo, o la pregunta por el estado de
  * la sesión) porque no son de la persona. Si ya pasó el plazo, cierra la sesión (logout, invalida y nuevo token CSRF),
- * deja en la nueva el `status` con que el login dice por qué volvió y responde: a Livewire, 419 con `X-Nexus-Session-Idle`,
+ * deja la cookie corta con que el login dice por qué volvió (SessionTimeout::COOKIE) y responde: a Livewire, 419 con `X-Nexus-Session-Idle`,
  * que resources/js/app.js atiende llevando al login (como el 419 del cambio de perfil, ActiveRoleHook); a otra petición
  * JSON, 401 con el aviso y la misma cabecera; a las demás, el login.
  *
@@ -71,7 +72,7 @@ final class CloseIdleSession
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        $request->session()->flash('status', SessionTimeout::STATUS);
+        Cookie::queue(SessionTimeout::COOKIE, '1', SessionTimeout::COOKIE_MINUTES);
 
         if ($request->hasHeader('X-Livewire')) {
             return response('', 419, [self::HEADER => '1']);

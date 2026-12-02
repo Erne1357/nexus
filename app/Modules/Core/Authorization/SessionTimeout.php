@@ -43,8 +43,14 @@ final class SessionTimeout
     /** Clave de sesión con la hora (Unix) de la última actividad. */
     public const string LAST_ACTIVITY = 'core.last_activity_at';
 
-    /** El valor de `status` en la sesión con que el login dice por qué volvió. */
-    public const string STATUS = 'session-idle';
+    /**
+     * La cookie corta con que el login dice por qué volvió. No es un dato de la sesión (`flash`) porque otra petición de la
+     * misma persona (la campana de otra pestaña, ya sin sesión) lo gastaría antes de llegar al login.
+     */
+    public const string COOKIE = 'nexus_session_idle';
+
+    /** Minutos que dura esa cookie si no llega al login. */
+    public const int COOKIE_MINUTES = 10;
 
     public const string NOTICE = 'Tu sesión se cerró por inactividad. Vuelve a entrar.';
 

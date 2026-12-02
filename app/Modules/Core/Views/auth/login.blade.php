@@ -96,7 +96,7 @@
 
                                     @if (session('status') === 'password-reset')
                                         <x-alert title="Tu contraseña quedó lista. Entra con ella." icon="o-check-circle" class="alert-success" />
-                                    @elseif (session('status') === \App\Modules\Core\Authorization\SessionTimeout::STATUS)
+                                    @elseif ($idle ?? false)
                                         {{-- AC-25: volvió al login porque su sesión se cerró por inactividad (CloseIdleSession) --}}
                                         <x-alert :title="\App\Modules\Core\Authorization\SessionTimeout::NOTICE" icon="o-clock" class="alert-info" data-testid="login-idle-notice" />
                                     @endif
