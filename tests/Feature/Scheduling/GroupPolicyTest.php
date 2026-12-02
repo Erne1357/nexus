@@ -44,7 +44,7 @@ it('permite según el puesto y su alcance en el propio grupo', function (Role $r
 })->with([
     'subdirección' => [Role::Subdireccion, fn () => [], ['view']],
     'jefe del departamento de la materia' => [Role::JefeDepartamento, fn () => ['department_id' => departmentKey(11)], GROUP_ABILITIES],
-    'jefe de proyecto docente del departamento en el campus' => [Role::JefeProyectoDocente, fn ($test) => ['campus_id' => $test->campus->id, 'department_id' => departmentKey(11)], GROUP_ABILITIES],
+    'jefe de proyecto docente del departamento en el campus' => [Role::JefeProyectoDocente, fn ($test) => ['campus_id' => $test->campus->id, 'department_id' => departmentKey(11)], ['view', 'editSessions', 'assignRoom', 'manageQuotas']],
     'coordinador de la carrera dueña en el campus' => [Role::Coordinador, fn ($test) => ['campus_id' => $test->campus->id, 'career_id' => $test->group->owner_career_id], ['view', 'manage', 'editSessions']],
     'docente' => [Role::Docente, fn () => [], []],
 ]);
@@ -67,14 +67,18 @@ it('AZ-S17: niega al coordinador de otra carrera; al de la carrera dueña en otr
         ->and(groupAbilitiesOf($otherCampus, $this->group))->toBe(['view']);
 });
 
-it('VC-05: el JPD de su departamento edita sesiones, asigna salón, maneja el grupo y los cupos; el de otro departamento no', function () {
+it('VC-05: el JPD de su departamento edita sesiones, asigna salón, reparte cupos y cambia la capacidad, pero no gestiona, mueve ni cancela el grupo; el de otro departamento nada', function () {
     $own = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->campus->id, 'department_id' => departmentKey(11)])->create();
     $other = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->campus->id, 'department_id' => departmentKey(10)])->create();
 
-    foreach (['editSessions', 'assignRoom', 'manage', 'manageQuotas'] as $ability) {
+    foreach (['editSessions', 'assignRoom', 'manageQuotas', 'setCapacity'] as $ability) {
         expect($own->can($ability, $this->group))->toBeTrue()
             ->and($other->can($ability, $this->group))->toBeFalse();
     }
+
+    expect($own->can('manage', $this->group))->toBeFalse()
+        ->and($own->can('cancel', $this->group))->toBeFalse()
+        ->and($own->can('moveToCampus', [$this->group, $this->otherCampus]))->toBeFalse();
 });
 
 it('AZ-S17: el jefe de proyecto docente de otro campus de la modalidad solo ve el grupo', function () {

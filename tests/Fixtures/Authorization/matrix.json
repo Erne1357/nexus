@@ -62,6 +62,7 @@
         "jefe_departamento": [
             "academic.placement.validate",
             "academic.subject.set_space",
+            "academic.subject.set_teacher_hours",
             "academic_load.agreement.decide",
             "academic_load.agreement.request",
             "academic_load.agreement.view",
@@ -136,7 +137,6 @@
             "faculty.teacher_department.remove",
             "faculty.teacher_department.set_primary",
             "faculty.teacher_qualification.manage",
-            "scheduling.group.manage",
             "scheduling.quota.manage",
             "scheduling.room.assign",
             "scheduling.schedule.view",
@@ -267,6 +267,7 @@
             "academic.study_plan.view",
             "academic.subject.create",
             "academic.subject.set_space",
+            "academic.subject.set_teacher_hours",
             "academic.subject.update",
             "academic.subject.view",
             "academic_load.agreement.decide",
