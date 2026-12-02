@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Actions\SavePositionMailbox;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
@@ -187,6 +188,18 @@ describe('admin', function () {
             ->assertSee('El campo departamento es obligatorio.');
 
         expect(Teacher::count())->toBe(5);
+    });
+
+    it('1.99: «Editar docente» dice «Correo personal», muestra el institucional propio y el correo del puesto aparte', function () {
+        config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx', 'nexus.institutional_email_domains' => ['cdjuarez.tecnm.mx']]);
+        $this->dario->update(['institutional_email' => 'dario@cdjuarez.tecnm.mx']);
+        $this->dario->user->roleAssignments()->create(['role' => Role::JefeDepartamento, 'org_unit_id' => $this->cb->id, 'valid_from' => today()->subDay()->toDateString()]);
+        app(SavePositionMailbox::class)->handle(['role' => 'jefe_departamento', 'org_unit_id' => $this->cb->id, 'email' => 'jefatura_syc@cdjuarez.tecnm.mx'], null, $this->admin);
+
+        Livewire::actingAs($this->admin)->test('faculty::pages.teachers')
+            ->call('edit', $this->dario->id)
+            ->assertSee('Correo personal')->assertSee('Correo institucional')->assertSee('Correo del puesto')
+            ->assertSet('institutional_email', 'dario@cdjuarez.tecnm.mx')->assertSee('jefatura_syc@cdjuarez.tecnm.mx');
     });
 
     it('el select de departamento marca los inactivos', function () {

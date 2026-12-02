@@ -6,6 +6,7 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\HeldPositionMail;
 use App\Modules\Core\Models\PositionMailbox;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\PositionRef;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +28,30 @@ final class PositionMailboxQuery
     public function addressFor(PositionRef $position): ?string
     {
         return $this->mailboxFor($position)?->email;
+    }
+
+    /**
+     * Los buzones de los puestos que `$user` ocupa hoy (CE-02), para mostrarlos aparte de su correo institucional propio
+     * (CE-01): uno por buzón distinto, con el nombre del puesto (`label`, el resumen de una línea) y su correo. Un
+     * nombramiento sin buzón no sale. Es de lectura: lo que se escribe sigue en «Buzones de puesto».
+     *
+     * @return list<array{label: string, email: string}>
+     */
+    public function forUser(User $user): array
+    {
+        $assignments = $user->roleAssignments()->current()->get();
+        $labels = $this->labels->describe($assignments);
+        $rows = [];
+
+        foreach ($assignments as $assignment) {
+            $mailbox = $this->mailboxFor(PositionRef::of($assignment->role, $assignment->org_unit_id, $assignment->career_id, $assignment->campus_id, $assignment->modality_id));
+
+            if ($mailbox !== null) {
+                $rows[$mailbox->getKey()] ??= ['label' => $labels[$assignment->getKey()]->summary, 'email' => $mailbox->email];
+            }
+        }
+
+        return array_values($rows);
     }
 
     public function mailboxFor(PositionRef $position): ?PositionMailbox
