@@ -40,6 +40,7 @@ $S iniciar espejo
 
 - `crear` deja el entorno sin datos; el siguiente paso es `restaurar`. Para `pruebas` no hace falta, porque ya existe en `.worktrees/demo`.
 - `actualizar` hace checkout de la versión, instala dependencias y compila assets. Si hay migraciones pendientes, respalda la base antes de migrar. Al final reinicia los procesos y espera `/health`. Es lo mismo que se hacía a mano en cada despliegue a 8095.
+  - Si las migraciones fallan, el entorno queda detenido. El mensaje da los dos pasos para volver: primero `actualizar` a la versión anterior y después `restaurar` con el respaldo que se sacó antes de migrar.
 - `restaurar pruebas` exige `--confirmar`, porque 8095 lo comparten los agentes. Avísales antes: lo que tengan montado ahí se pierde.
 - Para que el espejo corra la misma versión que producción, usa el sha que muestra `nexus status` en el servidor: `$S actualizar espejo <sha>`.
 
@@ -50,13 +51,14 @@ Es todo o nada:
 1. Lee el archivo con `pg_restore --list`. Si no es un respaldo de `pg_dump` en formato custom, termina sin tocar nada.
 2. Restaura en una base temporal, `<base>_restaurando`. Si la restauración falla, por ejemplo con un archivo truncado, borra la temporal y **el entorno queda como estaba**.
 3. Neutraliza la copia ([`entorno-local/neutralizar.sql`](../../.github/scripts/entorno-local/neutralizar.sql)).
-4. Respalda la base actual del entorno en `~/nexus-backups/entornos/<entorno>/` y conserva los últimos 3.
-5. Detiene el entorno, reemplaza su base con la temporal y aplica las migraciones del código que corre ahí.
-6. Borra en Valkey solo las llaves de sus prefijos, arranca y espera `/health`. Anota en el estado qué archivo restauró, cuándo y cuál fue el respaldo previo.
+4. Respalda la base actual del entorno en `~/nexus-backups/entornos/<entorno>/`, con permisos 600, y conserva los últimos 3. Si Postgres no responde, se detiene: nunca reemplaza una base sin respaldarla.
+5. Detiene el entorno y pone la copia en su lugar. La base de antes queda aparte, como `<base>_anterior`.
+6. Aplica las migraciones del código que corre el entorno, borra en Valkey solo las llaves de sus prefijos, arranca y espera `/health`.
+7. Solo entonces borra `<base>_anterior` y anota en el estado qué archivo restauró, cuándo y cuál fue el respaldo previo.
 
-En una copia de producción de 3.4 GB tarda alrededor de un minuto.
+**Si fallan las migraciones o `/health`** después del reemplazo, regresa sola la base de antes. El entorno queda como estaba, detenido; se levanta con `$S iniciar <entorno>`.
 
-**Si fallan las migraciones** después del reemplazo, el entorno queda detenido y el mensaje dice cómo volver: `$S restaurar <entorno> <respaldo previo>`.
+En una copia de producción de 3.4 GB tarda alrededor de un minuto, y restaurar desde un respaldo del propio script, un poco más.
 
 ### Qué se neutraliza
 
@@ -65,7 +67,8 @@ Nada de lo que pase en un entorno local llega a una persona real:
 - El contenedor fuerza el correo a Mailpit (`MAIL_MAILER=smtp`, `MAIL_HOST=mailpit`), diga lo que diga el `.env`. Lo que «se mande» se ve en Mailpit.
 - Se quita la conexión de Microsoft 365 (`mail_connections`). Sin sus tokens no hay forma de mandar por Graph.
 - Se quitan los avisos retenidos para buzones de puesto (`held_position_mails`). Van cifrados con la llave de producción y no deben entregarse.
-- Se vacían las colas, los lotes y los trabajos fallidos de producción, las sesiones y la caché de la base.
+- Se vacían las colas, los lotes y los trabajos fallidos de producción, las sesiones y la caché de la base. Si el respaldo todavía no tiene alguna de esas tablas, se salta.
+- El contenedor también fija la base, Valkey y el correo sin URL (`DB_URL`, `MAIL_URL` y `REDIS_URL` vacías). El script no corre un entorno que tenga la configuración en caché (`bootstrap/cache/config.php`), porque con ella Laravel no leería esas variables.
 
 Las contraseñas no se tocan: se entra con las mismas cuentas de producción. El único otro servicio externo de la app es el motor de horarios, que en local es el contenedor `solver`.
 
@@ -81,5 +84,7 @@ Así es como se ensaya un release antes de mezclarlo a `main`: lo que falle aqu�
 ## 5. Problemas comunes
 
 - **`/health` no responde:** revisa `docker logs nexus-preview-<puerto>` y los logs del worker y del scheduler en `<worktree>/storage/logs/{worker,scheduler}-<puerto>.log`.
-- **Se reinició la máquina o Docker:** los contenedores tienen reinicio automático (`unless-stopped`) y vuelven con sus tres procesos. Uno detenido con `detener` no vuelve hasta `iniciar`.
+- **Se reinició la máquina o Docker:** los contenedores tienen reinicio automático (`unless-stopped`) y vuelven con sus tres procesos. Uno detenido con `detener` no vuelve solo; lo levantan `iniciar`, `actualizar` o `restaurar`.
 - **8095 de antes de este script:** el contenedor que ya existía no tiene reinicio automático. El primer `actualizar pruebas` lo vuelve a crear con el servidor, el worker y el scheduler supervisados.
+- **`worktree-preview.sh` en los puertos 8090 u 8095:** no lo uses ahí. Comparte el nombre del contenedor y los prefijos de Valkey con estos entornos y los reemplazaría.
+- **El túnel de 8095** publica, con usuario y contraseña, lo que haya en `pruebas`. Con una copia de producción son datos personales reales, igual que hoy con los datos del SII.

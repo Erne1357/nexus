@@ -69,6 +69,11 @@ it('el contenedor fuerza el correo a Mailpit y usa su propia base, cookie, prefi
         'CACHE_PREFIX=nexus-preview-8090-cache-',
         'QUEUE_CONNECTION=database',
         'SOLVER_URL=http://solver:8000',
+        'REDIS_DB=0',
+        'REDIS_CACHE_DB=1',
+        'DB_URL=',
+        'MAIL_URL=',
+        'REDIS_URL=',
     );
 });
 
@@ -122,11 +127,50 @@ it('restaurar con un archivo que no se puede leer no toca nada', function () {
         ->not->toContain('docker');
 });
 
-it('restaurar valida el archivo, restaura y neutraliza la temporal, respalda y solo entonces reemplaza la base', function () {
+it('restaurar valida el archivo, restaura y neutraliza la temporal, respalda, intercambia y solo al final borra la anterior', function () {
     $body = localEnvLib('declare -f cmd_restaurar')->getOutput();
-    $steps = ['pg_restore --list', 'pg_restore -U nexus --no-owner', 'neutralizar.sql', 'backup_database', 'with (force)', 'rename to'];
+    $steps = ['pg_restore --list', 'pg_restore -U nexus --no-owner', 'neutralizar.sql', 'backup_database', 'swap_in_database', 'migrate --force', 'health_wait', 'drop_previous_database'];
     $positions = array_map(fn (string $step) => strpos($body, $step), $steps);
 
     expect($positions)->each->not->toBeFalse()
         ->and($positions)->toBe(collect($positions)->sort()->values()->all());
+});
+
+it('si Postgres no responde no respalda ni sigue adelante', function () {
+    $process = localEnvLib('env_load espejo && psql_admin() { return 2; } && backup_database && echo siguio');
+
+    expect($process->isSuccessful())->toBeFalse()
+        ->and($process->getErrorOutput())->toContain('no se pudo consultar Postgres')
+        ->and($process->getOutput())->not->toContain('siguio');
+});
+
+it('para volver de una actualización fallida pide primero la versión anterior y luego el respaldo', function (string $environment, string $restore) {
+    $hint = localEnvLib("env_load {$environment} && recovery_hint /respaldos/previo.dump 1a2b3c4d")->getOutput();
+
+    expect($hint)->toContain("entorno-local.sh actualizar {$environment} 1a2b3c4d")
+        ->toContain($restore)
+        ->and(strpos($hint, 'actualizar'))->toBeLessThan(strpos($hint, 'restaurar'));
+})->with([
+    'pruebas lleva --confirmar' => ['pruebas', 'entorno-local.sh restaurar pruebas /respaldos/previo.dump --confirmar'],
+    'espejo no' => ['espejo', 'entorno-local.sh restaurar espejo /respaldos/previo.dump'],
+]);
+
+it('borra en Valkey solo las llaves de su prefijo, sin partirlas en los espacios y sin callar un error', function () {
+    $script = localEnvLib('valkey_clear_script 8090 1')->getOutput();
+
+    expect($script)->toContain("--scan --pattern 'nexus-preview-8090-*'")
+        ->toContain('|| exit 1')
+        ->toContain('xargs -0')
+        ->toContain('valkey-cli -n 1 unlink');
+});
+
+it('los respaldos y archivos que escribe solo los puede leer quien los creó', function () {
+    expect(trim(localEnvLib('umask')->getOutput()))->toBe('0077');
+});
+
+it('no corre un entorno con la configuración en caché, que se saltaría la base y el correo forzados', function () {
+    $process = localEnvLib('WORKTREE=$(mktemp -d) && mkdir -p "$WORKTREE/bootstrap/cache" && touch "$WORKTREE/bootstrap/cache/config.php" && ENVIRONMENT=espejo && require_worktree');
+
+    expect($process->isSuccessful())->toBeFalse()
+        ->and($process->getErrorOutput())->toContain('config:clear');
 });

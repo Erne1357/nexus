@@ -22,10 +22,13 @@
 # Nada sale de la máquina: el contenedor fuerza el correo a Mailpit y la restauración quita la conexión de
 # Microsoft 365, los avisos retenidos y el trabajo pendiente de producción (entorno-local/neutralizar.sql).
 set -euo pipefail
+shopt -s inherit_errexit
+# Los respaldos llevan datos personales: todo lo que escribe el script es solo de quien lo corre.
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKUPS_TO_KEEP=3
-HEALTH_TIMEOUT=120
+HEALTH_TIMEOUT="${ENTORNO_LOCAL_HEALTH_TIMEOUT:-120}"
 
 usage() {
     sed -n '9,21p' "${SCRIPT_DIR}/entorno-local.sh" | sed 's/^# \{0,1\}//' >&2
@@ -65,10 +68,15 @@ temp_database() {
     echo "${DATABASE}_restaurando"
 }
 
+# Donde queda la base que se reemplaza mientras se comprueba la nueva (migraciones y /health).
+previous_database() {
+    echo "${DATABASE}_anterior"
+}
+
 # Deja en la carpeta solo los últimos BACKUPS_TO_KEEP respaldos (el nombre lleva la fecha).
 prune_backups() {
     local dir="$1"
-    find "$dir" -maxdepth 1 -name '*.dump' | sort | head -n "-${BACKUPS_TO_KEEP}" | xargs -r rm -f --
+    find "$dir" -maxdepth 1 -name '*.dump' -print0 | sort -z | head -z -n "-${BACKUPS_TO_KEEP}" | xargs -0 -r rm -f --
 }
 
 # Termina con error si la base no es de un entorno local: nunca la de desarrollo, la de pruebas ni las del sistema.
@@ -96,7 +104,12 @@ container_env() {
         "MAIL_MAILER=smtp" \
         "MAIL_HOST=mailpit" \
         "MAIL_PORT=1025" \
-        "MAIL_SCHEME=null"
+        "MAIL_SCHEME=null" \
+        "MAIL_URL=" \
+        "DB_URL=" \
+        "REDIS_URL=" \
+        "REDIS_DB=0" \
+        "REDIS_CACHE_DB=1"
 }
 
 # El comando del contenedor: worker y scheduler en ciclos que se reponen solos; el servidor en primer plano, así que
@@ -127,8 +140,11 @@ psql_admin() {
     compose exec -T postgres psql -U nexus -d postgres -v ON_ERROR_STOP=1 -tAc "$1"
 }
 
+# 0 si la base existe, 1 si no. Si Postgres no responde termina: «no sé» nunca cuenta como «no existe».
 database_exists() {
-    [[ "$(psql_admin "select 1 from pg_database where datname = '$1'")" == "1" ]]
+    local found
+    found="$(psql_admin "select 1 from pg_database where datname = '$1'")" || fail "no se pudo consultar Postgres; no se cambió nada"
+    [[ "$found" == "1" ]]
 }
 
 container_exists() {
@@ -141,6 +157,9 @@ container_running() {
 
 require_worktree() {
     [[ -d "$WORKTREE" ]] || fail "el entorno ${ENVIRONMENT} no existe (${WORKTREE}); créalo con: entorno-local.sh crear ${ENVIRONMENT}"
+    # Con la configuración en caché, Laravel no lee las variables del contenedor (base y correo forzados).
+    [[ ! -f "${WORKTREE}/bootstrap/cache/config.php" ]] ||
+        fail "${WORKTREE} tiene la configuración en caché; quítala con: docker compose exec -w /app/${WORKTREE} app php artisan config:clear"
 }
 
 state_file() {
@@ -210,22 +229,37 @@ env_artisan() {
 backup_database() {
     database_exists "$DATABASE" || return 0
     mkdir -p "$BACKUP_DIR"
-    local file="${BACKUP_DIR}/${DATABASE}-$(date +%Y%m%d-%H%M%S).dump"
-    compose exec -T postgres pg_dump -U nexus --format=custom --compress=6 -d "$DATABASE" > "${file}.parcial" ||
-        fail "no se pudo respaldar ${DATABASE}; no se cambió nada"
-    compose exec -T postgres pg_restore --list < "${file}.parcial" >/dev/null ||
-        fail "el respaldo de ${DATABASE} no se puede leer; no se cambió nada"
+    local file="${BACKUP_DIR}/${DATABASE}-$(date +%Y%m%d-%H%M%S).dump" remote="/tmp/entorno-local-respaldo-${ENVIRONMENT}.dump"
+    # Se escribe a un archivo dentro del contenedor (no a la salida estándar) para que lleve los desplazamientos de
+    # datos que necesita `pg_restore -j` al restaurarlo.
+    compose exec -T postgres pg_dump -U nexus --format=custom --compress=6 --file="$remote" -d "$DATABASE" >&2 &&
+        compose exec -T postgres pg_restore --list "$remote" >/dev/null &&
+        compose cp "postgres:${remote}" "${file}.parcial" >&2 ||
+        { compose exec -T postgres rm -f "$remote" >/dev/null 2>&1; rm -f "${file}.parcial"; fail "no se pudo respaldar ${DATABASE}; no se cambió nada"; }
+    compose exec -T postgres rm -f "$remote" >/dev/null 2>&1 || true
     mv "${file}.parcial" "$file"
-    chmod 600 "$file"
+    chmod 600 "$file" # docker cp conserva los permisos del contenedor, no el umask
     prune_backups "$BACKUP_DIR"
     echo "$file"
 }
 
-# Borra en Valkey solo las llaves del entorno (sesiones y caché); las de los demás no se tocan.
+# El sh que borra, en la base `$2` de Valkey, solo las llaves con el prefijo del puerto `$1`. La lista va a un archivo
+# para no callar un error del --scan, y se pasa a unlink separada por NUL (una llave puede llevar espacios).
+valkey_clear_script() {
+    local port="$1" db="$2" keys="/tmp/entorno-local-llaves-${1}-${2}"
+    cat <<EOF
+export REDISCLI_AUTH="\$REDIS_PASSWORD"
+valkey-cli -n ${db} --scan --pattern 'nexus-preview-${port}-*' > ${keys} || exit 1
+tr '\n' '\0' < ${keys} | xargs -0 -r -n 500 valkey-cli -n ${db} unlink > /dev/null || exit 1
+rm -f ${keys}
+EOF
+}
+
+# Borra en Valkey solo las llaves del entorno (sesiones y caché en las bases 0 y 1); las de los demás no se tocan.
 valkey_clear() {
-    local pattern="nexus-preview-${PORT}-*" db
+    local db
     for db in 0 1; do
-        compose exec -T valkey sh -c "export REDISCLI_AUTH=\"\$REDIS_PASSWORD\"; valkey-cli -n ${db} --scan --pattern '${pattern}' | xargs -r -n 500 valkey-cli -n ${db} unlink >/dev/null"
+        compose exec -T valkey sh -c "$(valkey_clear_script "$PORT" "$db")" || fail "no se pudo limpiar Valkey (base ${db}) de ${ENVIRONMENT}"
     done
 }
 
@@ -246,6 +280,15 @@ install_dependencies() {
     compose exec -T -w "$WORKDIR" vite npx vite build
 }
 
+# Cómo volver si una actualización falló a la mitad: primero el código anterior y luego la base de antes de migrar.
+recovery_hint() {
+    local backup="$1" previous_ref="$2" confirm=""
+    [[ "$ENVIRONMENT" == "pruebas" ]] && confirm=" --confirmar"
+    echo "para volver a como estaba:"
+    echo "  1. entorno-local.sh actualizar ${ENVIRONMENT} ${previous_ref}"
+    echo "  2. entorno-local.sh restaurar ${ENVIRONMENT} ${backup}${confirm}"
+}
+
 cmd_crear() {
     local ref="${1:-$DEFAULT_REF}"
     [[ ! -e "$WORKTREE" ]] || fail "${ENVIRONMENT} ya existe (${WORKTREE}); para cambiar su versión usa: entorno-local.sh actualizar ${ENVIRONMENT}"
@@ -262,19 +305,24 @@ cmd_crear() {
 }
 
 cmd_actualizar() {
-    local ref="${1:-$DEFAULT_REF}" previous=""
+    local ref="${1:-$DEFAULT_REF}" previous="" previous_ref
     require_worktree
     guard_database "$DATABASE"
+    previous_ref="$(git -C "$WORKTREE" rev-parse --short HEAD)"
     git fetch -q origin
     git -C "$WORKTREE" checkout -q --detach "$ref"
     install_dependencies
     local pending
-    pending="$(env_artisan migrate:status --pending)"
+    pending="$(env_artisan migrate:status --pending 2>&1)" || fail "no se pudo leer el estado de las migraciones de ${DATABASE}: ${pending}"
     if grep -q Pending <<< "$pending"; then
         say "hay migraciones pendientes: respaldo previo"
         previous="$(backup_database)"
-        env_artisan migrate --force ||
-            fail "las migraciones fallaron${previous:+; para volver: entorno-local.sh restaurar ${ENVIRONMENT} ${previous}}"
+        if ! env_artisan migrate --force; then
+            container_down
+            echo "entorno-local: las migraciones fallaron y ${ENVIRONMENT} quedó detenido" >&2
+            recovery_hint "$previous" "$previous_ref" >&2
+            exit 1
+        fi
     fi
     env_artisan view:clear
     container_restart
@@ -283,30 +331,68 @@ cmd_actualizar() {
     say "${ENVIRONMENT} en $(git -C "$WORKTREE" log -1 --format='%h %s')"
 }
 
-# Lo que queda en el contenedor de Postgres si la restauración termina (bien o mal) antes de tiempo.
+# Pone la base restaurada en lugar de la del entorno; la de antes queda como <base>_anterior hasta que la nueva sirve.
+swap_in_database() {
+    local temp="$1" previous="$2"
+    psql_admin "drop database if exists ${previous} with (force)" >/dev/null
+    if database_exists "$DATABASE"; then
+        psql_admin "alter database ${DATABASE} rename to ${previous}" >/dev/null
+    fi
+    psql_admin "alter database ${temp} rename to ${DATABASE}" >/dev/null
+}
+
+# Vuelve a poner la base de antes si la nueva no sirvió (migraciones o /health).
+swap_back_database() {
+    local previous="$1"
+    database_exists "$previous" || return 0
+    psql_admin "drop database if exists ${DATABASE} with (force)" >/dev/null
+    psql_admin "alter database ${previous} rename to ${DATABASE}" >/dev/null
+}
+
+drop_previous_database() {
+    psql_admin "drop database if exists $1 with (force)" >/dev/null
+}
+
+# Al salir antes de tiempo: borra el archivo copiado y la base temporal, y si ya se había intercambiado y la nueva no
+# sirvió, regresa la de antes.
 restore_cleanup() {
+    local status=$?
     compose exec -T postgres rm -f "$RESTORE_REMOTE" >/dev/null 2>&1 || true
-    [[ -n "${RESTORE_SWAPPED:-}" ]] || psql_admin "drop database if exists $(temp_database)" >/dev/null 2>&1 || true
+    if [[ -z "${RESTORE_SWAPPED:-}" ]]; then
+        psql_admin "drop database if exists $(temp_database) with (force)" >/dev/null 2>&1 || true
+    elif [[ -z "${RESTORE_DONE:-}" ]]; then
+        container_down
+        if swap_back_database "$(previous_database)"; then
+            echo "entorno-local: se regresó la base de antes; ${ENVIRONMENT} quedó como estaba (detenido: entorno-local.sh iniciar ${ENVIRONMENT})" >&2
+        else
+            echo "entorno-local: no se pudo regresar la base de antes; el respaldo previo está en ${RESTORE_BACKUP:-ninguno}" >&2
+        fi
+    fi
+    return "$status"
 }
 
 cmd_restaurar() {
-    local file="$1" temp previous=""
+    local file="$1" temp previous
     temp="$(temp_database)"
+    previous="$(previous_database)"
     require_worktree
     guard_database "$DATABASE"
     guard_database "$temp"
+    guard_database "$previous"
 
     RESTORE_REMOTE="/tmp/entorno-local-${ENVIRONMENT}.dump"
     RESTORE_SWAPPED=""
+    RESTORE_DONE=""
+    RESTORE_BACKUP=""
     trap restore_cleanup EXIT
 
     say "copiando $(basename "$file") al contenedor de Postgres"
-    compose cp "$file" "postgres:${RESTORE_REMOTE}" >/dev/null
+    compose cp -L "$file" "postgres:${RESTORE_REMOTE}" >/dev/null
     compose exec -T postgres pg_restore --list "$RESTORE_REMOTE" >/dev/null ||
         fail "${file} no es un respaldo de pg_dump (formato custom); el entorno quedó como estaba"
 
     say "restaurando en ${temp} (tarda unos minutos)"
-    psql_admin "drop database if exists ${temp}" >/dev/null
+    psql_admin "drop database if exists ${temp} with (force)" >/dev/null
     compose exec -T postgres createdb -U nexus "$temp"
     compose exec -T postgres pg_restore -U nexus --no-owner --no-acl --exit-on-error -j 4 -d "$temp" "$RESTORE_REMOTE" ||
         fail "la restauración falló; ${ENVIRONMENT} quedó como estaba"
@@ -317,27 +403,24 @@ cmd_restaurar() {
         fail "no se pudo neutralizar la copia; ${ENVIRONMENT} quedó como estaba"
 
     say "respaldando la base actual de ${ENVIRONMENT}"
-    previous="$(backup_database)"
+    RESTORE_BACKUP="$(backup_database)"
 
-    say "reemplazando ${DATABASE}"
+    say "poniendo la copia en lugar de ${DATABASE}"
     container_down
-    psql_admin "drop database if exists ${DATABASE} with (force)" >/dev/null
-    psql_admin "alter database ${temp} rename to ${DATABASE}" >/dev/null
     RESTORE_SWAPPED=1
-    state_set restaurado_desde "$file"
-    state_set restaurado_en "$(date '+%Y-%m-%d %H:%M %Z')"
-    state_set respaldo_previo "${previous:-ninguno}"
+    swap_in_database "$temp" "$previous"
 
     say "migraciones del código de ${ENVIRONMENT}"
-    env_artisan migrate --force ||
-        fail "las migraciones fallaron y ${ENVIRONMENT} quedó detenido${previous:+; para volver: entorno-local.sh restaurar ${ENVIRONMENT} ${previous}}"
+    env_artisan migrate --force || fail "las migraciones fallaron con el código de ${ENVIRONMENT}"
     valkey_clear
-    if container_exists; then
-        container_restart
-    else
-        container_up
-    fi
+    container_restart
     health_wait
+    RESTORE_DONE=1
+    drop_previous_database "$previous"
+
+    state_set restaurado_desde "$file"
+    state_set restaurado_en "$(date '+%Y-%m-%d %H:%M %Z')"
+    state_set respaldo_previo "${RESTORE_BACKUP:-ninguno}"
 }
 
 cmd_estado() {

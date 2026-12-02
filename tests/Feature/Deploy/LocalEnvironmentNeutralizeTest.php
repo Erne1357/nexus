@@ -4,6 +4,7 @@ use App\Modules\Core\Models\HeldPositionMail;
 use App\Modules\Core\Models\MailConnection;
 use App\Modules\Core\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /*
 | La neutralización de una copia local de producción (1.90, docs/operacion/entornos-locales.md): el script
@@ -61,4 +62,14 @@ it('la neutralización corre dos veces sin error', function () {
     neutralizeLocalCopy();
 
     expect(MailConnection::query()->count())->toBe(0);
+});
+
+it('la neutralización salta las tablas que el respaldo todavía no tiene', function () {
+    seedProductionLeftovers();
+    Schema::drop('held_position_mails');
+
+    neutralizeLocalCopy();
+
+    expect(MailConnection::query()->count())->toBe(0)
+        ->and(DB::table('jobs')->count())->toBe(0);
 });

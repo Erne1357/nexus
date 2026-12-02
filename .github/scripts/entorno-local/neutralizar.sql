@@ -12,4 +12,15 @@
 --
 -- Usuarios, notificaciones, bitácora y todo lo demás se quedan: son los datos que se quieren probar.
 
-TRUNCATE TABLE mail_connections, held_position_mails, jobs, job_batches, failed_jobs, sessions, cache, cache_locks;
+-- Una tabla que el respaldo todavía no tiene (un respaldo viejo, o una tabla nueva de develop) se salta.
+DO $$
+DECLARE
+    tables text[] := array['mail_connections', 'held_position_mails', 'jobs', 'job_batches', 'failed_jobs', 'sessions', 'cache', 'cache_locks'];
+    present text[];
+BEGIN
+    SELECT array_agg(quote_ident(name)) INTO present FROM unnest(tables) AS name WHERE to_regclass(name) IS NOT NULL;
+    IF present IS NOT NULL THEN
+        EXECUTE 'TRUNCATE TABLE ' || array_to_string(present, ', ');
+    END IF;
+END
+$$;
