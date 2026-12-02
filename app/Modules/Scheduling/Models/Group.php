@@ -30,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * reticular donde se acomoda, su clave del SII, su docente vigente, su capacidad y su estado. Su departamento es el
  * de la materia.
  */
-#[Fillable(['term_id', 'campus_id', 'modality_id', 'subject_id', 'department_id', 'owner_career_id', 'study_plan_id', 'semester', 'code', 'teacher_id', 'capacity', 'status', 'proposal_item_id', 'package_id', 'package_number', 'notes', 'close_justification', 'close_justified_by', 'close_justified_at'])]
+#[Fillable(['term_id', 'campus_id', 'modality_id', 'subject_id', 'department_id', 'owner_career_id', 'study_plan_id', 'semester', 'code', 'code_is_manual', 'teacher_id', 'capacity', 'status', 'proposal_item_id', 'package_id', 'package_number', 'notes', 'close_justification', 'close_justified_by', 'close_justified_at'])]
 #[UseFactory(GroupFactory::class)]
 class Group extends Model
 {
@@ -46,6 +46,7 @@ class Group extends Model
             'semester' => 'integer',
             'capacity' => 'integer',
             'package_number' => 'integer',
+            'code_is_manual' => 'boolean',
             'status' => GroupStatus::class,
             'close_justified_at' => 'immutable_datetime',
         ];
