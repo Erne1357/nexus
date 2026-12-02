@@ -52,6 +52,9 @@ final class SessionTimeout
     /** Minutos que dura esa cookie si no llega al login. */
     public const int COOKIE_MINUTES = 10;
 
+    /** Minutos que sigue valiendo la cookie después de que el login la leyó (una segunda carga seguida todavía lleva el aviso). */
+    public const int COOKIE_GRACE_MINUTES = 1;
+
     public const string NOTICE = 'Tu sesión se cerró por inactividad. Vuelve a entrar.';
 
     public function __construct(private readonly Actor $actor) {}

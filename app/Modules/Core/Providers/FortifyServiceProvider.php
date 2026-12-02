@@ -91,11 +91,13 @@ final class FortifyServiceProvider extends ServiceProvider
         // La pantalla de acceso G (tarea 1.17): avisos del carrusel (LG-01) y atajos (LG-02).
         Fortify::loginView(function (Request $request) {
             $screen = app(LoginScreenQuery::class);
-            // AC-25: si volvió porque su sesión se cerró por inactividad (CloseIdleSession), lo dice una vez.
+            // AC-25: si volvió porque su sesión se cerró por inactividad (CloseIdleSession), lo dice. La cookie no se borra al
+            // leerla sino que se acorta a un minuto: la pestaña que se va al login hace a veces dos cargas seguidas (una petición
+            // de fondo que llegó sin sesión es redirigida al login y gasta la primera), y la última no debe quedarse sin aviso.
             $idle = $request->cookies->has(SessionTimeout::COOKIE);
 
             if ($idle) {
-                Cookie::queue(Cookie::forget(SessionTimeout::COOKIE));
+                Cookie::queue(SessionTimeout::COOKIE, '1', SessionTimeout::COOKIE_GRACE_MINUTES);
             }
 
             return view('core::auth.login', ['notices' => $screen->notices(), 'shortcuts' => $screen->shortcuts(), 'idle' => $idle]);

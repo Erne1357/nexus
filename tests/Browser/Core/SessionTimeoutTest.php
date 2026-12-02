@@ -27,6 +27,26 @@ function signInForIdle()
 }
 
 /**
+ * Espera a que la pestaña llegue al login con el aviso. `assertSee` y `waitForText` no esperan: miran la página de ese
+ * instante, y el aviso llega después de la pregunta al servidor y de la navegación, que el `script()` no aguarda. Se
+ * pregunta por el contenido hasta 15 segundos (y se tolera la página que está cambiando).
+ */
+function waitForIdleLogin($page): void
+{
+    for ($i = 0; $i < 75; $i++) {
+        try {
+            if (str_contains($page->content(), SessionTimeout::NOTICE)) {
+                return;
+            }
+        } catch (Throwable) {
+            // La navegación está en curso: se vuelve a preguntar.
+        }
+
+        $page->wait(0.2);
+    }
+}
+
+/**
  * Guarda en `window.__passive` la marca de fondo de cada petición de Livewire.
  */
 function watchLivewireRequests(): string
@@ -77,7 +97,9 @@ it('AC-25: al volver a la pestaña después del plazo sin actividad, va al login
     $this->travel(16)->minutes();
     $page->script("document.dispatchEvent(new Event('visibilitychange'))");
 
-    $page->waitForText(SessionTimeout::NOTICE)
+    waitForIdleLogin($page);
+
+    $page->assertSee(SessionTimeout::NOTICE)
         ->assertPathIs('/login')
         ->assertNoJavaScriptErrors();
 });
@@ -94,7 +116,9 @@ it('AC-25: una acción de Livewire después del plazo sin actividad va al login 
     // Sin esperar la respuesta: con el 419, la promesa de Livewire no se cumple.
     $page->script('setTimeout(() => '.REFRESH_FIRST_COMPONENT.', 0)');
 
-    $page->waitForText(SessionTimeout::NOTICE)
+    waitForIdleLogin($page);
+
+    $page->assertSee(SessionTimeout::NOTICE)
         ->assertPathIs('/login')
         ->assertDontSee('La página venció');
 });
