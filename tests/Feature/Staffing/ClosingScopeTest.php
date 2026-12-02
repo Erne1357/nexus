@@ -18,6 +18,8 @@ use Tests\Support\Staffing\ClosingWorld;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->world = ClosingWorld::create();
     $this->jefe = $this->world->head();
     $this->group = $this->world->group(teacher: false);

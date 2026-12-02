@@ -27,7 +27,7 @@
             <h1 class="flex flex-wrap items-center gap-3 text-[1.625rem] font-bold leading-tight md:text-3xl">
                 {{ $record->teacher->name }}
                 <span class="font-mono text-xl font-semibold text-neutral tabular-nums">{{ $record->teacher->rfc }}</span>
-                <x-core::status-badge :tone="$record->teacher->is_active ? 'success' : 'neutral'" :label="$record->teacher->is_active ? 'Activo' : 'Inactivo'" />
+                <x-core::status-badge :tone="$record->teacher->is_active ? 'success' : 'neutral'" :label="$record->teacher->statusLabel()" />
             </h1>
             <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-neutral">
                 @php($primary = $record->adscriptions->first())
@@ -361,7 +361,7 @@
                     </header>
 
                     @foreach ($record->adscriptions as $adscription)
-                        {{-- El nombre arriba y las acciones debajo: «Quitar de <Departamento>» lleva el nombre completo (D10) y no cabe a un lado. --}}
+                        {{-- El nombre arriba y las acciones debajo: «Desasignar de <Departamento>» lleva el nombre completo (D10) y no cabe a un lado. --}}
                         <div wire:key="adscription-{{ $adscription->id }}" class="space-y-1 border-b border-base-300 px-5 py-3 last:border-b-0">
                             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                 <span class="font-mono text-neutral">{{ $adscription->department?->code }}</span> <span class="font-semibold">{{ $adscription->department?->name }}</span>
@@ -381,10 +381,10 @@
                                 @endunless
 
                                 @if ($removal[$adscription->id] === null)
-                                    <x-button label="Quitar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start text-error" wire:click="confirmRemoveAdscription('{{ $adscription->id }}')" spinner="confirmRemoveAdscription('{{ $adscription->id }}')" :data-testid="'remove-adscription-'.$adscription->id" />
+                                    <x-button label="Desasignar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start text-error" wire:click="confirmRemoveAdscription('{{ $adscription->id }}')" spinner="confirmRemoveAdscription('{{ $adscription->id }}')" :data-testid="'remove-adscription-'.$adscription->id" />
                                 @else
                                     <span class="tooltip tooltip-right" data-tip="{{ $removal[$adscription->id] }}">
-                                        <x-button label="Quitar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start" disabled :data-testid="'remove-adscription-'.$adscription->id" aria-label="Quitar de {{ $adscription->department?->name }}: {{ $removal[$adscription->id] }}" />
+                                        <x-button label="Desasignar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start" disabled :data-testid="'remove-adscription-'.$adscription->id" aria-label="Desasignar de {{ $adscription->department?->name }}: {{ $removal[$adscription->id] }}" />
                                     </span>
                                 @endif
                             </div>
@@ -506,6 +506,9 @@
                 <div class="md:col-span-3">
                     @include('faculty::teachers.institutional-email-field', ['reason' => $institutionalEmailReason, 'domain' => $institutionalDomain])
                 </div>
+                <div class="md:col-span-6">
+                    @include('faculty::teachers.position-mailboxes', ['mailboxes' => $positionMailboxes])
+                </div>
                 <div class="md:col-span-3">
                     <x-input label="Correo personal" name="email" wire:model="email" type="email" />
                 </div>
@@ -563,14 +566,14 @@
         </x-form>
     </x-modal>
 
-    <x-modal wire:model="showRemoveAdscriptionModal" :title="$removing ? 'Quitar de '.$removing->department?->name : 'Quitar de un departamento'" box-class="max-w-lg" separator>
+    <x-modal wire:model="showRemoveAdscriptionModal" :title="$removing ? 'Desasignar de '.$removing->department?->name : 'Desasignar de un departamento'" box-class="max-w-lg" separator>
         @if ($removing)
             <p>{{ $removingWarning }}</p>
         @endif
 
         <x-slot:actions>
             <x-button label="Cancelar" @click="$wire.showRemoveAdscriptionModal = false" />
-            <x-button label="Quitar" icon="o-trash" class="btn-error" wire:click="removeAdscription" spinner="removeAdscription" data-testid="confirm-remove-adscription" />
+            <x-button label="Desasignar" icon="o-trash" class="btn-error" wire:click="removeAdscription" spinner="removeAdscription" data-testid="confirm-remove-adscription" />
         </x-slot:actions>
     </x-modal>
 

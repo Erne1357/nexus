@@ -16,7 +16,9 @@ use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Enums\OrgUnitKind;
@@ -69,6 +71,40 @@ pest()->extend(TestCase::class)->use(RefreshDatabase::class)->in('Feature', 'Bro
 function roomLoans(bool $enabled = true): void
 {
     $key = AgreementSettings::ROOM_LOANS_SETTING;
+
+    if ($enabled) {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
+    } else {
+        Setting::query()->where('key', $key)->delete();
+    }
+}
+
+/*
+| El jefe de departamento nace enfocado en validar (tarea 1.98, `core.department_heads_focused`, encendido por omisión): su menú
+| trae solo Mi espacio y lo que valida. Las pruebas que miran sus otras entradas del menú lo apagan con
+| `beforeEach(fn () => departmentHeadFocus(false))`; departmentHeadFocus(true) vuelve al valor por omisión.
+*/
+function departmentHeadFocus(bool $focused = true): void
+{
+    $key = DepartmentHeadFocus::SETTING;
+
+    if ($focused) {
+        Setting::query()->where('key', $key)->delete();
+    } else {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => false]);
+    }
+
+    app(DepartmentHeadFocus::class)->forget();
+}
+
+/*
+| Validar el catálogo de docentes ya no invita por omisión (tarea 1.96, `catalog_validation.invite_on_validation`). Las
+| pruebas de AC-09 y AC-07 lo encienden con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el
+| comportamiento por omisión llama invitationsOnValidation(false).
+*/
+function invitationsOnValidation(bool $enabled = true): void
+{
+    $key = TeacherAccessSettings::SETTING;
 
     if ($enabled) {
         Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);

@@ -19,7 +19,8 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  *
  * En una transacción relee el grupo con bloqueo. No toca un grupo cancelado ni el de un departamento cuya carga del
  * periodo y campus está publicada (supuesto por confirmar). Solo escribe si la clave cambia, y entonces deja la
- * bitácora con la anterior y la nueva. Si el índice único `groups_code_unique` rechaza la clave porque otra sesión se
+ * bitácora con la anterior y la nueva. Un grupo con nombre propio (`code_is_manual`, SetGroupCode, GN-01) no se recalcula;
+ * su clave cuenta como tomada para los demás. Si el índice único `groups_code_unique` rechaza la clave porque otra sesión se
  * adelantó, repite el cálculo una vez con lo que ya se guardó.
  */
 final class AssignGroupCode
@@ -40,7 +41,7 @@ final class AssignGroupCode
 
             $group->setRawAttributes($group->newQuery()->lockForUpdate()->findOrFail($group->getKey())->getAttributes(), sync: true);
 
-            if ($group->status === GroupStatus::Cancelled || $this->loadIsPublished($group)) {
+            if ($group->status === GroupStatus::Cancelled || $group->code_is_manual || $this->loadIsPublished($group)) {
                 return $group;
             }
 

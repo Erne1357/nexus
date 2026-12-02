@@ -201,10 +201,13 @@
             @if ($editingId !== null)
                 <div class="grid gap-4 md:grid-cols-6">
                     <div class="md:col-span-3">
-                        <x-input label="Correo" name="email" wire:model="email" type="email" />
+                        <x-input label="Correo personal" name="email" wire:model="email" type="email" />
                     </div>
                     <div class="md:col-span-3">
                         @include('faculty::teachers.institutional-email-field', ['reason' => $institutionalEmailReason, 'domain' => $institutionalDomain])
+                    </div>
+                    <div class="md:col-span-6">
+                        @include('faculty::teachers.position-mailboxes', ['mailboxes' => $positionMailboxes])
                     </div>
                     <div class="md:col-span-3">
                         <x-select label="Grado" name="degree" wire:model="degree" :options="$degrees" placeholder="Sin grado" />
@@ -216,7 +219,7 @@
             @elseif ($existingId === null)
                 <div class="grid gap-4 md:grid-cols-6">
                     <div class="md:col-span-4">
-                        <x-input label="Correo" name="email" wire:model="email" type="email" />
+                        <x-input label="Correo personal" name="email" wire:model="email" type="email" />
                     </div>
                     <div class="md:col-span-2">
                         <x-select label="Grado" name="degree" wire:model="degree" :options="$degrees" placeholder="Sin grado" />

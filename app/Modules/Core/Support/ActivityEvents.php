@@ -54,6 +54,7 @@ final class ActivityEvents
         'claimed' => 'Salones reclamados',
         'released' => 'Salón soltado',
         'discharged' => 'Salida del departamento',
+        'disabled' => 'Docente inhabilitado',
         'provisioned' => 'Usuario de docente',
         'deactivated' => 'Baja de la cuenta',
         'reactivated' => 'Reactivación de la cuenta',

@@ -21,6 +21,8 @@ use App\Modules\Demand\Models\DemandForecast;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $c1 = Campus::factory()->create(['code' => 'C1', 'name' => 'Campus I']);
     $c2 = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);

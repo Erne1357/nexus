@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Enums\ActivityEvent;
 
 /**
- * «Quitar de <Departamento>»: quita, con borrado lógico, una asignación de un docente (reglas-de-negocio.md,
+ * «Desasignar de <Departamento>»: quita, con borrado lógico, una asignación de un docente (reglas-de-negocio.md,
  * "Asignaciones"). Si era la principal, la principal pasa a la asignación más antigua que le quede (confirmado el
  * 30 de octubre de 2026). La más antigua es la de `created_at` menor y, a igual fecha, la de id menor. Cuando exista
  * la carga de la fase 3, pasará a la del departamento donde tenga más horas asignadas (confirmado el 30 de octubre

@@ -23,7 +23,7 @@
                     <input id="review-email-input" x-ref="emailInput" x-model="email.value" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="usuario" class="input join-item min-w-0 flex-1 font-mono max-md:h-11" aria-describedby="review-email-help review-email-error" data-testid="institutional-email">
                     <span class="join-item flex items-center border border-base-300 bg-base-200 px-2.5 font-mono text-[12.5px] text-neutral">{{ '@'.$emailDomain }}</span>
                 </div>
-                <p id="review-email-help" class="text-xs text-neutral"><span x-text="email.name"></span>. {{ $validated ? 'Al guardar le llega su invitación a Nexus, si todavía no tiene acceso.' : 'Le llega su invitación a Nexus al validar el catálogo; al guardar queda revisado.' }}</p>
+                <p id="review-email-help" class="text-xs text-neutral"><span x-text="email.name"></span>. {{ $invitesOnValidation ? ($validated ? 'Al guardar le llega su invitación a Nexus, si todavía no tiene acceso.' : 'Le llega su invitación a Nexus al validar el catálogo; al guardar queda revisado.') : ($validated ? 'Al guardar se actualiza su correo; el acceso lo da el admin.' : 'Al guardar queda revisado; el acceso lo da el admin.') }}</p>
                 <p id="review-email-error" class="text-sm text-error" role="alert" x-show="email.error" x-text="email.error" data-testid="email-error"></p>
             </div>
             <div class="flex justify-end gap-2">

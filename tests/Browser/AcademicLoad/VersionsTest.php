@@ -21,6 +21,8 @@ use Carbon\CarbonImmutable;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $term = Term::factory()->current()->create(['code' => '20273', 'name' => 'Ago-Dic 2027']);
     $basics = Department::factory()->create(['code' => 'CB', 'name' => 'Ciencias Básicas']);
     $isc = Career::factory()->create(['code' => 'ISC', 'name' => 'Ingeniería en Sistemas Computacionales']);

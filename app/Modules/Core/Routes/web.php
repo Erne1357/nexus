@@ -6,6 +6,7 @@ use App\Modules\Core\Http\Controllers\ChangePasswordPage;
 use App\Modules\Core\Http\Controllers\ForgotPasswordPage;
 use App\Modules\Core\Http\Controllers\MicrosoftMailCallback;
 use App\Modules\Core\Http\Controllers\ResetPasswordPage;
+use App\Modules\Core\Http\Controllers\SessionStatus;
 use App\Modules\Core\Http\Controllers\StaffPhoto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -57,6 +58,8 @@ Route::middleware('auth')->group(function () {
     // —saludo, bloque del puesto, calendario y tarjetas— queda como «Resumen» en Mi espacio.
     Route::livewire('/resumen', 'core::pages.home')->name('core.summary');
     Route::get('/user/password', ChangePasswordPage::class)->name('user-password.edit');
+    // AC-25: cuánto le queda a la sesión antes de cerrarse por inactividad; lo pregunta el navegador (resources/js/app.js).
+    Route::get('/sesion/estado', SessionStatus::class)->name('core.session.status');
     // AC-22: la pantalla «Aviso de privacidad» del alumno que no ha aceptado la versión vigente (EnsurePrivacyNoticeAccepted).
     Route::get('/aviso-de-privacidad/aceptar', [AcceptPrivacyNoticePage::class, 'show'])->name('privacy-notice.accept');
     Route::post('/aviso-de-privacidad/aceptar', [AcceptPrivacyNoticePage::class, 'accept'])->name('privacy-notice.accept.store');

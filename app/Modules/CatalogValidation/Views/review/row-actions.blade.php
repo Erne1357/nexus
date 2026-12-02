@@ -4,9 +4,9 @@
 
     - Docentes: la acción visible es «Marcar revisado», en la columna «Revisión». En «Acciones»: ficha, disponibilidad, el
       correo institucional (abre su recuadro, también con la revisión validada: CV-S2, D11), «Observaciones» (el drawer,
-      también en lectura), «Agregar observación», «Quitar «Revisado»» y, al final, «Quitar de <departamento>» (CV8, D8 y
-      D10), que abre el modal con la consecuencia y el motivo opcional; si no se puede (CV-S8: ocupa un puesto), queda
-      deshabilitado con su motivo escrito en su segundo renglón.
+      también en lectura), «Agregar observación», «Quitar «Revisado»» y, al final, «Desasignar de <departamento>» (CV8, D8 y
+      D10), que abre el modal con la consecuencia y el motivo opcional, «Inhabilitar» y «Fallecido» (CV19, inactivo en todo
+      el Tec); si no se puede (CV-S8: ocupa un puesto), quedan deshabilitados con su motivo escrito en su segundo renglón.
     - Lo demás: «Editar» visible (o «Ver» si el usuario no corrige), que abre el drawer; en «Acciones», «Agregar
       observación», «Quitar «Revisado»» y «Activar/Desactivar» (materias y salones) o su motivo.
 
@@ -88,17 +88,32 @@
         @endif
 
         @if ($teachers && ! $viewOnly && ! $inactive)
+            <div role="separator" class="my-1 border-t border-base-300"></div>
             @if ($row['dischargeReason'] === null)
                 <x-core::row-menu-item
-                    :label="'Quitar de '.$departmentName"
+                    :label="'Desasignar de '.$departmentName"
                     danger
                     wire:click="askDischarge('{{ $record->id }}')"
                     :spinner="'askDischarge(\''.$record->id.'\')'"
                     :data-testid="$inTable ? 'discharge-'.$code : null"
                 />
             @else
-                <x-core::row-menu-item :label="'Quitar de '.$departmentName" disabled :reason="$row['dischargeReason']" />
+                <x-core::row-menu-item :label="'Desasignar de '.$departmentName" disabled :reason="$row['dischargeReason']" />
             @endif
+            {{-- CV19: «Inhabilitar» (no se sabe qué pasó) y «Fallecido»: inactivo en todo el Tec. --}}
+            @foreach (['unknown' => ['Inhabilitar', 'disable'], 'deceased' => ['Fallecido', 'deceased']] as $kind => [$label, $testid])
+                @if ($row['disableReason'] === null)
+                    <x-core::row-menu-item
+                        :label="$label"
+                        danger
+                        wire:click="askDisable('{{ $record->id }}', '{{ $kind }}')"
+                        :spinner="'askDisable(\''.$record->id.'\', \''.$kind.'\')'"
+                        :data-testid="$inTable ? $testid.'-'.$code : null"
+                    />
+                @else
+                    <x-core::row-menu-item :label="$label" disabled :reason="$row['disableReason']" />
+                @endif
+            @endforeach
         @endif
 
         @if (isset($claims[$record->id]) && ! $viewOnly)

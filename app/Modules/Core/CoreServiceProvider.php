@@ -6,6 +6,7 @@ use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\AuthorizationSnapshots;
 use App\Modules\Core\Authorization\DefaultScopeLabels;
+use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Authorization\NoLoadStages;
@@ -14,6 +15,7 @@ use App\Modules\Core\Authorization\PermissionGrantRules;
 use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Authorization\RoleAccess;
 use App\Modules\Core\Authorization\ScopeLabels;
+use App\Modules\Core\Authorization\SessionTimeout;
 use App\Modules\Core\Console\MigrationPlanCommand;
 use App\Modules\Core\Console\ProvisionStaffCommand;
 use App\Modules\Core\Console\SeedDemo;
@@ -51,6 +53,7 @@ use App\Modules\Core\Jobs\RecordQueueHeartbeat;
 use App\Modules\Core\Jobs\ReleaseHeldPositionMailsJob;
 use App\Modules\Core\Listeners\ForgetAcademicLoadVisibility;
 use App\Modules\Core\Listeners\ForgetActiveRole;
+use App\Modules\Core\Listeners\ForgetDepartmentHeadFocus;
 use App\Modules\Core\Listeners\ForgetRoleAccess;
 use App\Modules\Core\Listeners\ForgetTermCalendar;
 use App\Modules\Core\Listeners\GuardMailRecipient;
@@ -90,6 +93,7 @@ use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
 use App\Modules\Core\View\Components\Drawer;
+use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Scheduling\Schedule;
@@ -171,6 +175,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // `scoped` por lo mismo: lee una vez por petición si el admin ocultó la carga académica (MN-05) y las etapas de la
         // carga de cada jefe y JPD (MN-06).
         $this->app->scoped(AcademicLoadVisibility::class);
+        $this->app->scoped(DepartmentHeadFocus::class);
 
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
@@ -227,6 +232,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // El x-drawer de MaryUI con id de casilla único en la página y estable entre renders (issue #754); registrado después del paquete, gana el alias.
         Blade::component('mary-drawer', Drawer::class);
         Blade::component(config('mary.prefix').'drawer', Drawer::class);
+        // AC-25: el límite de inactividad de la sesión para el navegador, en el <head> del layout.
+        Blade::component('session-timeout', SessionTimeoutMeta::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SeedDemo::class, SyncTermsFromData::class, MigrationPlanCommand::class, ProvisionStaffCommand::class]);
@@ -249,6 +256,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         Event::listen(TermCalendarChanged::class, ForgetTermCalendar::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetAcademicLoadVisibility::class);
+        Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetDepartmentHeadFocus::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetRoleAccess::class);
         Event::listen(NotificationSending::class, HoldAcademicLoadMail::class);
         // CE-02: el correo de un puesto sin buzón espera; va después de MN-05 y antes de la guardia de CE-01.
@@ -395,11 +403,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
     /**
      * El interruptor de la carga académica (MN-05), seguido del de los jefes y JPD por etapa (MN-06), y qué perfiles inician
-     * sesión (AC-21), que solo cambia el admin.
+     * sesión (AC-21), que solo cambia el admin; y, en su propia tarjeta «Sesión», el cierre por inactividad (AC-25).
      */
     public function settings(): array
     {
-        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), RoleAccess::definition()];
+        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition(), ...SessionTimeout::definitions()];
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Actions\SavePositionMailbox;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
@@ -26,7 +27,7 @@ use Spatie\Activitylog\Models\Activity;
 | asignación principal y otras, horas base del periodo activo, acceso y estado; filtros de departamento, tipo de
 | plaza y estado (por omisión, los activos), y los que no tienen correo institucional. Alta en un modal con el departamento de quien da de alta (el jefe, el suyo; el admin y la
 | Subdirección lo eligen); con un número que ya existe, el admin y la Subdirección pueden asignarlo y a los jefes
-| solo se les dice que está registrado (S9). En «Acciones»: «Quitar de <Departamento>»
+| solo se les dice que está registrado (S9). En «Acciones»: «Desasignar de <Departamento>»
 | por cada departamento que cubre (RemoveAdscription) y «Desactivar/Activar» (solo admin y Subdirección); nadie se
 | quita ni se da de baja a sí mismo. «Dar de alta usuarios» va en «Más acciones», es del admin y encola
 | ProvisionTeacherUsersJob.
@@ -189,6 +190,18 @@ describe('admin', function () {
         expect(Teacher::count())->toBe(5);
     });
 
+    it('1.99: «Editar docente» dice «Correo personal», muestra el institucional propio y el correo del puesto aparte', function () {
+        config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx', 'nexus.institutional_email_domains' => ['cdjuarez.tecnm.mx']]);
+        $this->dario->update(['institutional_email' => 'dario@cdjuarez.tecnm.mx']);
+        $this->dario->user->roleAssignments()->create(['role' => Role::JefeDepartamento, 'org_unit_id' => $this->cb->id, 'valid_from' => today()->subDay()->toDateString()]);
+        app(SavePositionMailbox::class)->handle(['role' => 'jefe_departamento', 'org_unit_id' => $this->cb->id, 'email' => 'jefatura_syc@cdjuarez.tecnm.mx'], null, $this->admin);
+
+        Livewire::actingAs($this->admin)->test('faculty::pages.teachers')
+            ->call('edit', $this->dario->id)
+            ->assertSee('Correo personal')->assertSee('Correo institucional')->assertSee('Correo del puesto')
+            ->assertSet('institutional_email', 'dario@cdjuarez.tecnm.mx')->assertSee('jefatura_syc@cdjuarez.tecnm.mx');
+    });
+
     it('el select de departamento marca los inactivos', function () {
         $this->ii->update(['is_active' => false]);
 
@@ -322,22 +335,22 @@ describe('admin', function () {
             ->and(lastToastOf($page))->title->toBe('Docente activado');
     });
 
-    it('«Acciones» de cada fila ofrece «Quitar de <Departamento>» por cada departamento que cubre y «Desactivar» o «Activar»', function () {
-        expect(textOf(teacherRowMenu($this->admin, 'PRUE000001AB1')))->toContain('Quitar de Ingeniería Industrial', 'Quitar de Sistemas y Computación', 'Desactivar')
+    it('«Acciones» de cada fila ofrece «Desasignar de <Departamento>» por cada departamento que cubre y «Desactivar» o «Activar»', function () {
+        expect(textOf(teacherRowMenu($this->admin, 'PRUE000001AB1')))->toContain('Desasignar de Ingeniería Industrial', 'Desasignar de Sistemas y Computación', 'Desactivar')
             ->and(textOf(teacherRowMenu($this->admin, 'PRUE000003AB1', inactiveToo: true)))->toContain('Activar')
             // Sin departamento no hay nada que quitar.
-            ->and(textOf(teacherRowMenu($this->admin, 'PRUE000005AB1')))->not->toContain('Quitar');
+            ->and(textOf(teacherRowMenu($this->admin, 'PRUE000005AB1')))->not->toContain('Desasignar');
     });
 
-    it('en la fila de su propio docente, «Quitar de <Departamento>» y «Desactivar» salen deshabilitados con su motivo', function (string $viewer) {
+    it('en la fila de su propio docente, «Desasignar de <Departamento>» y «Desactivar» salen deshabilitados con su motivo', function (string $viewer) {
         $user = $this->{$viewer};
         $own = Teacher::factory()->adscribedTo($this->sc)->create(['rfc' => 'PRUE000009AB1', 'user_id' => $user->id]);
         $items = collect(teacherRowMenu($user, 'PRUE000009AB1')->querySelectorAll('[role="menuitem"]'));
-        $remove = $items->first(fn ($item): bool => str_starts_with(textOf($item), 'Quitar de Sistemas y Computación'));
+        $remove = $items->first(fn ($item): bool => str_starts_with(textOf($item), 'Desasignar de Sistemas y Computación'));
         $deactivate = $items->first(fn ($item): bool => str_starts_with(textOf($item), 'Desactivar'));
 
         expect($remove->getAttribute('aria-disabled'))->toBe('true')
-            ->and(textOf($remove))->toBe('Quitar de Sistemas y Computación No te puedes quitar a ti mismo de un departamento.')
+            ->and(textOf($remove))->toBe('Desasignar de Sistemas y Computación No te puedes desasignar a ti mismo de un departamento.')
             ->and($remove->hasAttribute('wire:click'))->toBeFalse()
             ->and($deactivate->getAttribute('aria-disabled'))->toBe('true')
             ->and(textOf($deactivate))->toBe('Desactivar No te puedes dar de baja a ti mismo.')
@@ -352,12 +365,12 @@ describe('admin', function () {
 
         expect($this->ana->adscriptions()->sole())->department_id->toBe($this->sc->id)->is_primary->toBeTrue()
             ->and($this->ana->fresh()->is_active)->toBeTrue()
-            ->and(lastToastOf($page))->title->toBe('Docente quitado de Ingeniería Industrial')->description->toBe('PRUE000001AB1 · Ana Pérez; su asignación principal pasa a SC');
+            ->and(lastToastOf($page))->title->toBe('Docente desasignado de Ingeniería Industrial')->description->toBe('PRUE000001AB1 · Ana Pérez; su asignación principal pasa a SC');
     });
 
     it('el aviso de quitar la principal dice qué principal queda', function () {
         $menu = teacherRowMenu($this->admin, 'PRUE000001AB1');
-        $item = collect($menu->querySelectorAll('[role="menuitem"]'))->first(fn ($item): bool => str_starts_with(textOf($item), 'Quitar de Ingeniería Industrial'));
+        $item = collect($menu->querySelectorAll('[role="menuitem"]'))->first(fn ($item): bool => str_starts_with(textOf($item), 'Desasignar de Ingeniería Industrial'));
 
         expect($item->getAttribute('x-confirm'))->toContain('su asignación principal pasa a Sistemas y Computación');
     });
@@ -541,11 +554,11 @@ describe('jefe de departamento de SC, de todo el Tec', function () {
         expect($this->beto->adscriptions()->count())->toBe(1);
     });
 
-    it('en «Acciones» solo ofrece «Quitar de Sistemas y Computación»; «Desactivar» queda deshabilitado con su motivo', function () {
+    it('en «Acciones» solo ofrece «Desasignar de Sistemas y Computación»; «Desactivar» queda deshabilitado con su motivo', function () {
         $menu = teacherRowMenu($this->jefe, 'PRUE000001AB1');
         $deactivate = collect($menu->querySelectorAll('[role="menuitem"]'))->first(fn ($item): bool => str_starts_with(textOf($item), 'Desactivar'));
 
-        expect(textOf($menu))->toContain('Quitar de Sistemas y Computación')->not->toContain('Quitar de Ingeniería Industrial')
+        expect(textOf($menu))->toContain('Desasignar de Sistemas y Computación')->not->toContain('Desasignar de Ingeniería Industrial')
             ->and($deactivate->getAttribute('aria-disabled'))->toBe('true')
             ->and(textOf($deactivate))->toBe('Desactivar Solo el administrador y la Subdirección dan de baja a un docente.')
             ->and($deactivate->hasAttribute('wire:click'))->toBeFalse();
@@ -644,7 +657,7 @@ describe('jefe de proyecto docente de SC en C2', function () {
             ->call('removeAdscription', $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole()->id);
 
         expect($this->ana->adscriptions()->sole())->department_id->toBe($this->ii->id)->is_primary->toBeTrue()
-            ->and(lastToastOf($page))->title->toBe('Docente quitado de Sistemas y Computación')->description->toBe('PRUE000001AB1 · Ana Pérez');
+            ->and(lastToastOf($page))->title->toBe('Docente desasignado de Sistemas y Computación')->description->toBe('PRUE000001AB1 · Ana Pérez');
     });
 
     it('recibe 403 al quitar a un docente de otro departamento', function () {
@@ -711,7 +724,7 @@ describe('otros roles e invitados', function () {
 });
 
 describe('menú', function () {
-    it('la entrada Docentes, en Recursos humanos, la ven el admin, la Subdirección, los jefes y los JPD, y no el coordinador ni el docente', function () {
+    it('la entrada Docentes, en Recursos humanos, la ven el admin, la Subdirección y los JPD, y no el jefe de departamento (MN-08), el coordinador ni el docente', function () {
         $item = collect(app(Navigation::class)->items())->firstWhere('label', 'Docentes');
         $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->c2->id, 'department_id' => $this->sc->id])->create();
         $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->c2->id, 'career_id' => careerKey(20)])->create();
@@ -721,7 +734,7 @@ describe('menú', function () {
             ->and(route('faculty.teachers', absolute: false))->toBe('/faculty/teachers')
             ->and(seesTeachersMenu($this->admin))->toBeTrue()
             ->and(seesTeachersMenu($this->subdireccion))->toBeTrue()
-            ->and(seesTeachersMenu($this->jefe))->toBeTrue()
+            ->and(seesTeachersMenu($this->jefe))->toBeFalse()
             ->and(seesTeachersMenu($jpd))->toBeTrue()
             ->and(seesTeachersMenu($coordinador))->toBeFalse()
             ->and(seesTeachersMenu($docente))->toBeFalse();
