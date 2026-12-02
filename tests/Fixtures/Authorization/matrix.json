@@ -121,6 +121,7 @@
             "students.student.view"
         ],
         "jefe_proyecto_docente": [
+            "academic.subject.set_space",
             "academic_load.agreement.view",
             "academic_load.demand.view_department",
             "academic_load.load.export",
@@ -135,7 +136,11 @@
             "faculty.teacher_department.remove",
             "faculty.teacher_department.set_primary",
             "faculty.teacher_qualification.manage",
+            "scheduling.group.manage",
+            "scheduling.quota.manage",
+            "scheduling.room.assign",
             "scheduling.schedule.view",
+            "scheduling.session.edit",
             "staffing.change_request.view",
             "staffing.ranking.view",
             "staffing.selection.view",

@@ -71,14 +71,22 @@ it('SEL-17: el jefe no edita, da de alta ni desactiva los demás datos de la mat
     'desactivar' => fn () => ['toggleActive', [$this->redes->id]],
 ]);
 
-it('SEL-17: el jefe de proyecto docente y el docente no ven el catálogo ni cambian el tipo', function (Role $role) {
-    $user = User::factory()->withRole($role, ['department_id' => $this->sis->id])->create();
-    actingAsRole($user, $role);
+it('SEL-17: el docente no ve el catálogo ni cambia el tipo', function () {
+    $user = User::factory()->withRole(Role::Docente, ['department_id' => $this->sis->id])->create();
+    actingAsRole($user, Role::Docente);
 
     expect($user->can('viewAny', Subject::class))->toBeFalse()
         ->and($user->can('setSpace', $this->redes))->toBeFalse();
     $this->get(route('academic.subjects'))->assertForbidden();
-})->with([Role::JefeProyectoDocente, Role::Docente]);
+});
+
+it('VC-05: el jefe de proyecto docente cambia el tipo de espacio de las materias de su departamento y no ve el catálogo completo', function () {
+    $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['department_id' => $this->sis->id])->create();
+
+    expect($jpd->can('setSpace', $this->redes))->toBeTrue()
+        ->and($jpd->can('setSpace', $this->circuitos))->toBeFalse()
+        ->and($jpd->can('viewCatalog', Subject::class))->toBeFalse();
+});
 
 it('SEL-17: el admin cambia el tipo de cualquier materia y filtra por tipo de espacio, incluido «Sin marcar»', function () {
     $admin = User::factory()->admin()->create();
