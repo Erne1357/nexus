@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Authorization\SessionTimeout;
 use Illuminate\Support\Str;
 
 return [
@@ -32,7 +33,9 @@ return [
     |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    // AC-25: la sesión dura por lo menos el tope del cierre por inactividad que se puede configurar, para que Laravel
+    // no la borre antes; el cierre por inactividad lo hace CloseIdleSession.
+    'lifetime' => max((int) env('SESSION_LIFETIME', SessionTimeout::MAX_MINUTES), SessionTimeout::MAX_MINUTES),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

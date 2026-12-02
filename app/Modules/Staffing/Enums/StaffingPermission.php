@@ -32,6 +32,8 @@ enum StaffingPermission: string implements Permission
     case SelectionView = 'staffing.selection.view';
     case SelectionPickOwn = 'staffing.selection.pick_own';
     case HonorariosAuthorize = 'staffing.honorarios.authorize';
+    case LoadValidationCareer = 'staffing.load_validation.career';
+    case LoadValidationDepartment = 'staffing.load_validation.department';
 
     public function label(): string
     {
@@ -51,6 +53,8 @@ enum StaffingPermission: string implements Permission
             self::SelectionView => 'Ver el orden de selección de carga de un departamento',
             self::SelectionPickOwn => 'Elegir mis grupos en mi turno de selección',
             self::HonorariosAuthorize => 'Autorizar las horas extra (honorarios) de los docentes de un departamento',
+            self::LoadValidationCareer => 'Validar la carga de su carrera',
+            self::LoadValidationDepartment => 'Validar la carga de un departamento',
         };
     }
 
@@ -62,8 +66,8 @@ enum StaffingPermission: string implements Permission
 
         return match ($this) {
             self::RankingView, self::TeacherLoadView, self::HonorariosAuthorize, self::ChangeRequestView, self::ChangeRequestDecide, self::SelectionManage, self::SelectionView => [Dimension::Modality, Dimension::Unit],
-            self::TeacherAssign, self::ChangeRequestApplyRoom => [Dimension::Modality, Dimension::Campus, Dimension::Unit],
-            self::ChangeRequestRequest, self::ChangeRequestApplySchedule => [Dimension::Modality, Dimension::Campus, Dimension::Career],
+            self::TeacherAssign, self::ChangeRequestApplyRoom, self::LoadValidationDepartment => [Dimension::Modality, Dimension::Campus, Dimension::Unit],
+            self::ChangeRequestRequest, self::ChangeRequestApplySchedule, self::LoadValidationCareer => [Dimension::Modality, Dimension::Campus, Dimension::Career],
             self::OfferView, self::MyLoadView, self::ChangeRequestRequestOwn, self::SelectionPickOwn => [],
         };
     }

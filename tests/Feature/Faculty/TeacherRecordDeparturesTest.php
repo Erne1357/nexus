@@ -43,19 +43,19 @@ function logDischarge(Teacher $teacher, User $by, Department $department, bool $
         ->log("Quitó al docente {$teacher->rfc} de {$department->name} en la validación de docentes");
 }
 
-describe('«Quitar de <Departamento>» (D10)', function () {
+describe('«Desasignar de <Departamento>» (D10)', function () {
     it('D10: el botón y el modal nombran el departamento y dicen la consecuencia', function () {
         $sc = $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole();
         $ii = $this->ana->adscriptions()->where('department_id', $this->ii->id)->sole();
 
         $page = Livewire::actingAs($this->admin)->test('faculty::pages.teacher', ['teacher' => $this->ana->id])
-            ->assertSee('Quitar de Sistemas y Computación')->assertSee('Quitar de Ingeniería Industrial')
-            ->assertDontSee('Quitar de SC')
+            ->assertSee('Desasignar de Sistemas y Computación')->assertSee('Desasignar de Ingeniería Industrial')
+            ->assertDontSee('Desasignar de SC')
             ->call('confirmRemoveAdscription', $ii->id)
-            ->assertSee('¿Quitar al docente PRUE000001AB1 de Ingeniería Industrial? Solo sale de Ingeniería Industrial: sigue activo y su asignación principal pasa a Sistemas y Computación. Queda en la bitácora.')
+            ->assertSee('¿Desasignar al docente PRUE000001AB1 de Ingeniería Industrial? Solo sale de Ingeniería Industrial: sigue activo y su asignación principal pasa a Sistemas y Computación. Queda en la bitácora.')
             ->call('removeAdscription');
 
-        expect(lastToastOf($page))->title->toBe('Quitado de Ingeniería Industrial');
+        expect(lastToastOf($page))->title->toBe('Desasignado de Ingeniería Industrial');
 
         $page->call('confirmRemoveAdscription', $sc->id)
             ->assertSee('Es su último departamento: queda dado de baja y su cuenta se inhabilita.');

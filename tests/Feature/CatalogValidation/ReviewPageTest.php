@@ -1242,10 +1242,10 @@ describe('revisión por registro (opción A)', function () {
             ->assertSee('También en Eléctrica-Electrónica')
             ->assertSee('Principal en Eléctrica-Electrónica')
             ->call('askDischarge', $alone->id)
-            ->assertSee('¿Quitar a Martha Ríos de Sistemas y Computación?')
+            ->assertSee('¿Desasignar a Martha Ríos de Sistemas y Computación?')
             ->assertSee('Es su único departamento: queda dado de baja y su cuenta se inhabilita.')
             ->call('askDischarge', $mainHere->id)
-            ->assertSee('¿Quitar a Eduardo Carrasco de Sistemas y Computación?')
+            ->assertSee('¿Desasignar a Eduardo Carrasco de Sistemas y Computación?')
             ->assertSee('Sigue como docente de Eléctrica-Electrónica, que pasa a ser su asignación principal.')
             ->call('askDischarge', $mainThere->id)
             ->assertSee('Sigue como docente de Eléctrica-Electrónica, su asignación principal. Solo deja de aparecer en tu departamento')
@@ -1261,9 +1261,9 @@ describe('revisión por registro (opción A)', function () {
         Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'BBBB800101BB1', 'user_id' => User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create()->id]);
 
         $item = collect(iterator_to_array(domOf(reviewPage($this->jefe, ['catalogo' => 'teachers'])->html())->querySelectorAll('[role="menuitem"][aria-disabled="true"]')))
-            ->first(fn ($element): bool => str_contains(textOf($element), 'Quitar de Sistemas y Computación'));
+            ->first(fn ($element): bool => str_contains(textOf($element), 'Desasignar de Sistemas y Computación'));
 
-        expect(textOf($item))->toBe('Quitar de Sistemas y Computación Ocupa un puesto: lo quitan el administrador o la Subdirección.');
+        expect(textOf($item))->toBe('Desasignar de Sistemas y Computación Ocupa un puesto: lo quitan el administrador o la Subdirección.');
     });
 
     it('AC-06: el recuadro arma el correo con el dominio institucional, acepta el correo completo y devuelve el motivo si no se guarda', function () {

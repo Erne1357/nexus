@@ -232,7 +232,7 @@ describe('«Editar docente» con el correo institucional (AC-06)', function () {
     });
 });
 
-describe('«Quitar de <Departamento>» (D10)', function () {
+describe('«Desasignar de <Departamento>» (D10)', function () {
     it('D10: el menú «Acciones» nombra el departamento y la confirmación dice la consecuencia', function () {
         TeacherDepartment::factory()->for($this->sinUsuario)->for($this->ii)->create(['is_primary' => false, 'created_at' => now()->addSecond()]);
         $dom = domOf($this->actingAs($this->admin)->get(route('faculty.teachers'))->assertOk());
@@ -241,17 +241,17 @@ describe('«Quitar de <Departamento>» (D10)', function () {
             ->querySelector('[role="menu"]');
         $items = collect($menu->querySelectorAll('[role="menuitem"]'))->keyBy(fn ($item): string => textOf($item));
 
-        expect($items->keys()->all())->toContain('Quitar de Sistemas y Computación', 'Quitar de Ingeniería Industrial')
-            ->and(implode(' ', $items->keys()->all()))->not->toContain('Quitar de SC')
-            ->and($items['Quitar de Sistemas y Computación']->getAttribute('data-confirm-title'))->toBe('¿Quitar al docente PRUE000001AB1 de Sistemas y Computación?')
-            ->and($items['Quitar de Sistemas y Computación']->getAttribute('x-confirm'))->toBe('Solo sale de Sistemas y Computación: sigue activo y su asignación principal pasa a Ingeniería Industrial.')
-            ->and($items['Quitar de Ingeniería Industrial']->getAttribute('x-confirm'))->toBe('Solo sale de Ingeniería Industrial: sigue activo y su asignación principal no cambia.');
+        expect($items->keys()->all())->toContain('Desasignar de Sistemas y Computación', 'Desasignar de Ingeniería Industrial')
+            ->and(implode(' ', $items->keys()->all()))->not->toContain('Desasignar de SC')
+            ->and($items['Desasignar de Sistemas y Computación']->getAttribute('data-confirm-title'))->toBe('¿Desasignar al docente PRUE000001AB1 de Sistemas y Computación?')
+            ->and($items['Desasignar de Sistemas y Computación']->getAttribute('x-confirm'))->toBe('Solo sale de Sistemas y Computación: sigue activo y su asignación principal pasa a Ingeniería Industrial.')
+            ->and($items['Desasignar de Ingeniería Industrial']->getAttribute('x-confirm'))->toBe('Solo sale de Ingeniería Industrial: sigue activo y su asignación principal no cambia.');
 
         $only = collect(domOf($this->actingAs($this->admin)->get(route('faculty.teachers'))->assertOk())->querySelectorAll('table tbody tr'))
             ->first(fn ($row): bool => textOf($row->querySelector('td')) === 'PRUE000002AB1')
             ->querySelector('[role="menuitem"]');
 
-        expect(textOf($only))->toBe('Quitar de Sistemas y Computación')
+        expect(textOf($only))->toBe('Desasignar de Sistemas y Computación')
             ->and($only->getAttribute('x-confirm'))->toBe('Es su último departamento: queda dado de baja y su cuenta se inhabilita.');
     });
 

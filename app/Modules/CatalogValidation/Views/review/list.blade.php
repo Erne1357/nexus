@@ -22,7 +22,7 @@
     A quien solo mira (Subdirección, el admin; `$current['viewOnly']`) no se le muestran Validar, Reabrir, «Agregar
     docente» ni el candado del renglón: la cabecera ya dice que solo consulta (tarea 1.21).
 
-    El drawer del registro (catalog-validation::review.drawer), el de bajas, el de «Agregar docente» y el modal «Quitar de
+    El drawer del registro (catalog-validation::review.drawer), el de bajas, el de «Agregar docente» y el modal «Desasignar de
     <departamento>» (CV8, con el motivo opcional de D8) van al final.
 --}}
 @php($review = $current['review'])
@@ -394,7 +394,7 @@
     @endif
 
     @if ($isTeachers)
-        <x-modal wire:model="showDischarge" :title="$discharging['title'] ?? 'Quitar del departamento'" box-class="max-w-lg" separator data-testid="discharge-modal">
+        <x-modal wire:model="showDischarge" :title="$discharging['title'] ?? 'Desasignar del departamento'" box-class="max-w-lg" separator data-testid="discharge-modal">
             @if ($discharging !== null)
                 <div class="space-y-4 text-sm">
                     @error('discharge')
@@ -412,7 +412,28 @@
             <x-slot:actions>
                 <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
                     <x-button label="Cancelar" class="max-sm:h-11" wire:click="cancelDischarge" />
-                    <x-button :label="$discharging['button'] ?? 'Quitar'" icon="o-user-minus" class="btn-error max-sm:h-11" wire:click="dischargeTeacher" spinner="dischargeTeacher" data-testid="confirm-discharge" />
+                    <x-button :label="$discharging['button'] ?? 'Desasignar'" icon="o-user-minus" class="btn-error max-sm:h-11" wire:click="dischargeTeacher" spinner="dischargeTeacher" data-testid="confirm-discharge" />
+                </div>
+            </x-slot:actions>
+        </x-modal>
+
+        <x-modal wire:model="showDisable" :title="$disabling['title'] ?? 'Inhabilitar docente'" box-class="max-w-lg" separator data-testid="disable-modal">
+            @if ($disabling !== null)
+                <div class="space-y-4 text-sm">
+                    @error('disable')
+                        <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft text-sm" :title="$message" data-testid="disable-error" />
+                    @enderror
+                    @foreach ($disabling['lines'] as $line)
+                        <p>{{ $line }}</p>
+                    @endforeach
+                    <p class="text-neutral">Queda en la bitácora del docente.</p>
+                </div>
+            @endif
+
+            <x-slot:actions>
+                <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+                    <x-button label="Cancelar" class="max-sm:h-11" wire:click="cancelDisable" />
+                    <x-button :label="$disabling['button'] ?? 'Inhabilitar'" :icon="$disabling['icon'] ?? 'o-no-symbol'" class="btn-error max-sm:h-11" wire:click="disableTeacher" spinner="disableTeacher" data-testid="confirm-disable" />
                 </div>
             </x-slot:actions>
         </x-modal>

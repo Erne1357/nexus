@@ -82,7 +82,9 @@ it('CO-04: una URL vencida o alterada da 403', function () {
     $this->actingAs($this->head)->get($url.'x')->assertForbidden();
     $this->actingAs($this->head)->get(preg_replace('/signature=[a-f0-9]+/', 'signature=abc', $url))->assertForbidden();
 
+    // Cuatro horas después la sesión de antes ya se cerró por inactividad (AC-25): la URL se pide desde una nueva.
     $this->travel(4)->hours();
+    $this->flushSession();
     $this->actingAs($this->head)->get($url)->assertForbidden();
 });
 

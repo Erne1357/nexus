@@ -85,7 +85,10 @@ function seesPlansEntry(User $user): bool
         ->contains(fn (NavigationItem $item): bool => $item->label === 'Planes de estudio');
 }
 
-beforeEach(fn () => pendingFixture($this));
+beforeEach(function () {
+    departmentHeadFocus(false);
+    pendingFixture($this);
+});
 
 describe('pantalla del plan', function () {
     it('el jefe de Servicios Escolares y el admin ven el segmentado con cuántas materias hay por validar', function (string $who) {
@@ -498,12 +501,18 @@ function visibleEntryFor(User $user, string $route): ?NavigationItem
 }
 
 describe('Materias por colocar, en Servicios escolares (tarea 1.21)', function () {
-    it('MN-01: el jefe de Servicios Escolares y el admin la ven en el área Servicios escolares del menú', function (string $who) {
-        $entry = visibleEntryFor($this->{$who}, 'academic.placements');
+    it('MN-01: el admin la ve en el área Servicios escolares del menú', function () {
+        $entry = visibleEntryFor($this->admin, 'academic.placements');
 
         expect($entry?->label)->toBe('Materias por colocar')
             ->and($entry?->area)->toBe(NavigationArea::ServiciosEscolares);
-    })->with(['servicesHead', 'admin']);
+    });
+
+    it('MN-08: el jefe de Servicios Escolares no la ve en el menú, pero la pantalla abre por su enlace', function () {
+        expect(visibleEntryFor($this->servicesHead, 'academic.placements'))->toBeNull();
+
+        $this->actingAs($this->servicesHead)->get(route('academic.placements'))->assertOk();
+    });
 
     it('abre la lista de planes con el filtro «Por validar» puesto', function () {
         $page = domOf($this->actingAs($this->servicesHead)->get(route('academic.placements'))->assertOk());
@@ -539,11 +548,10 @@ describe('Materias por colocar, en Servicios escolares (tarea 1.21)', function (
             ->and(textOf(domOf($plans)->querySelector('nav[aria-label="Ruta"]')))->toBe('Administración Planes de estudio');
     });
 
-    it('IN-02: el Inicio del jefe de Servicios Escolares enlaza a ella', function () {
+    it('MN-08: el Inicio del jefe de Servicios Escolares ya no la enlaza', function () {
         $page = domOf($this->actingAs($this->servicesHead)->get(route('core.summary'))->assertOk());
-        $link = $page->querySelector('[data-testid="role-block"] a[href="'.route('academic.placements').'"]');
 
-        expect(textOf($link))->toBe('Materias por colocar');
+        expect($page->querySelector('[data-testid="role-block"] a[href="'.route('academic.placements').'"]'))->toBeNull();
     });
 
     it('IN-02: el coordinador y el jefe de un departamento académico no la ven, no entran y su Inicio no la enlaza', function (string $who) {

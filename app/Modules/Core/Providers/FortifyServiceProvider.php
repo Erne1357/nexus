@@ -8,6 +8,7 @@ use App\Modules\Core\Actions\UpdateUserPassword;
 use App\Modules\Core\Actions\UpgradePasswordHash;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\RoleAccess;
+use App\Modules\Core\Authorization\SessionTimeout;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Http\Responses\LoginResponse;
 use App\Modules\Core\Http\Responses\PasswordUpdateResponse;
@@ -21,6 +22,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -87,10 +89,18 @@ final class FortifyServiceProvider extends ServiceProvider
         Password::defaults(fn (): Password => Password::min(8)->letters()->numbers());
 
         // La pantalla de acceso G (tarea 1.17): avisos del carrusel (LG-01) y atajos (LG-02).
-        Fortify::loginView(function () {
+        Fortify::loginView(function (Request $request) {
             $screen = app(LoginScreenQuery::class);
+            // AC-25: si volvió porque su sesión se cerró por inactividad (CloseIdleSession), lo dice. La cookie no se borra al
+            // leerla sino que se acorta a un minuto: la pestaña que se va al login hace a veces dos cargas seguidas (una petición
+            // de fondo que llegó sin sesión es redirigida al login y gasta la primera), y la última no debe quedarse sin aviso.
+            $idle = $request->cookies->has(SessionTimeout::COOKIE);
 
-            return view('core::auth.login', ['notices' => $screen->notices(), 'shortcuts' => $screen->shortcuts()]);
+            if ($idle) {
+                Cookie::queue(SessionTimeout::COOKIE, '1', SessionTimeout::COOKIE_GRACE_MINUTES);
+            }
+
+            return view('core::auth.login', ['notices' => $screen->notices(), 'shortcuts' => $screen->shortcuts(), 'idle' => $idle]);
         });
         Fortify::confirmPasswordView(fn () => view('core::auth.confirm-password'));
         Fortify::authenticateUsing($this->authenticate(...));

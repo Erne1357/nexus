@@ -45,7 +45,7 @@ final class CampusBoundWrites
     }
 
     /**
-     * Asignar al docente y pedir o aplicar un cambio de un grupo, en el campus del grupo.
+     * Asignar al docente y pedir o aplicar un cambio de un grupo, en el campus del grupo; validar la carga (de una carrera o de un departamento) en el campus donde se valida.
      *
      * @return list<StaffingPermission>
      */
@@ -56,6 +56,8 @@ final class CampusBoundWrites
             StaffingPermission::ChangeRequestRequest,
             StaffingPermission::ChangeRequestApplySchedule,
             StaffingPermission::ChangeRequestApplyRoom,
+            StaffingPermission::LoadValidationCareer,
+            StaffingPermission::LoadValidationDepartment,
         ];
     }
 

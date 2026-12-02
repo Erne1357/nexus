@@ -25,6 +25,8 @@ use Tests\Support\Staffing\AssignmentWorld;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->world = AssignmentWorld::create();
     $this->isc = $this->world->career('ISC');
     $this->poo = $this->world->subject('SCC-1013', 'Programación Orientada a Objetos');
@@ -121,14 +123,11 @@ describe('edición', function () {
         $page->assertSeeHtml('data-testid="space-SCC-1013"');
     });
 
-    it('SEL-17: el JPD ve el control de solo lectura y llamar setSpace es 403', function () {
-        currentLoadPage($this->proyecto)
-            ->assertOk()
-            ->assertSeeHtml('disabled')
-            ->call('setSpace', $this->poo->id, 'laboratorio')
-            ->assertForbidden();
+    it('VC-05: el JPD cambia el tipo de espacio de la materia y aplica a todos sus grupos', function () {
+        $page = currentLoadPage($this->proyecto)->call('setSpace', $this->poo->id, 'laboratorio');
 
-        expect($this->poo->fresh()->required_space)->toBeNull();
+        expect($this->poo->fresh()->required_space)->toBe(RequiredSpace::Laboratorio)
+            ->and(lastToastOf($page))->type->toBe('success');
     });
 
     it('SEL-18: el jefe edita el cupo de un grupo y queda guardado', function () {
@@ -162,13 +161,14 @@ describe('edición', function () {
         expect($this->d->fresh()->capacity)->toBe(25);
     });
 
-    it('el JPD no edita cupos: llamar saveCapacity es 403', function () {
-        currentLoadPage($this->proyecto)
+    it('VC-05: el JPD edita el cupo de un grupo de su departamento y queda guardado', function () {
+        $page = currentLoadPage($this->proyecto)
             ->set("capacities.{$this->d->id}", '28')
             ->call('saveCapacity', $this->d->id)
-            ->assertForbidden();
+            ->assertHasNoErrors();
 
-        expect($this->d->fresh()->capacity)->toBe(25);
+        expect($this->d->fresh()->capacity)->toBe(28)
+            ->and(lastToastOf($page))->type->toBe('success');
     });
 });
 

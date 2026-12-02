@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     Storage::fake('imports');
     Notification::fake();
     $term = Term::factory()->current()->create();

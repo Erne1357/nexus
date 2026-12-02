@@ -39,6 +39,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
     $this->travelTo(CarbonImmutable::parse('2027-02-01 10:00', 'America/Ciudad_Juarez'));
     $this->c2 = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027', 'starts_on' => '2027-01-25', 'ends_on' => '2027-05-28']);
@@ -71,8 +72,8 @@ function menuOf(User $user): array
 }
 
 describe('AZ-02: menú', function () {
-    it('AZ-02: el jefe de Servicios Escolares no ve lo académico: solo Validar catálogos (CV15), Materias por colocar (MN-01) y Planes de estudio', function () {
-        expect(menuOf($this->servicesHead))->toBe(['Resumen', 'Validar catálogos', 'Materias por colocar', 'Planes de estudio']);
+    it('AZ-02: el jefe de Servicios Escolares no ve lo académico: solo Validar catálogos (CV15) y Planes de estudio; Materias por colocar la oculta el enfoque del jefe (MN-08)', function () {
+        expect(menuOf($this->servicesHead))->toBe(['Resumen', 'Validar catálogos', 'Planes de estudio']);
     });
 
     // Las listas van en el orden del menú (MN-01): Mi espacio (con «Resumen» para todo el que tiene puesto, 1.24.1), Académico (la validación), Carga académica por etapas (MN-05), Servicios escolares,
@@ -81,12 +82,12 @@ describe('AZ-02: menú', function () {
     it('AZ-S16: cada puesto ve su menú, en el orden de MN-01', function (Closure $user, array $menu) {
         expect(menuOf($user($this)))->toBe($menu);
     })->with([
-        'jefe de un departamento académico' => [fn ($test) => $test->academicHead, ['Resumen', 'Validar catálogos', 'Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Versiones publicadas', 'Horarios publicados', 'Alumnos', 'Docentes', 'Materias']],
+        'jefe de un departamento académico' => [fn ($test) => $test->academicHead, ['Resumen', 'Validar catálogos', 'Validar la carga', 'Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Versiones publicadas', 'Horarios publicados', 'Materias']],
         'subdirección' => [fn () => User::factory()->withRole(Role::Subdireccion)->create(), ['Resumen', 'Validación de catálogos', 'Avance de validación', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Avance del cierre', 'Versiones publicadas', 'Horarios publicados', 'Alumnos', 'Docentes', 'Campus', 'Modalidades', 'Periodos', 'Edificios', 'Salones', 'Parámetros']],
-        'jefe de proyecto docente' => [fn ($test) => User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $test->c2->id, 'department_id' => $test->systems->id])->create(), ['Resumen', 'Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados', 'Docentes']],
-        'coordinador' => [fn ($test) => User::factory()->withRole(Role::Coordinador, ['campus_id' => $test->c2->id, 'career_id' => $test->isc->id])->create(), ['Resumen', 'Propuesta de carrera', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Corridas del motor', 'Solicitudes de cambio', 'Horarios publicados', 'Alumnos']],
+        'jefe de proyecto docente' => [fn ($test) => User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $test->c2->id, 'department_id' => $test->systems->id])->create(), ['Resumen', 'Validar la carga', 'Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados', 'Docentes', 'Materias']],
+        'coordinador' => [fn ($test) => User::factory()->withRole(Role::Coordinador, ['campus_id' => $test->c2->id, 'career_id' => $test->isc->id])->create(), ['Resumen', 'Validar la carga', 'Propuesta de carrera', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Corridas del motor', 'Solicitudes de cambio', 'Horarios publicados', 'Alumnos']],
         'docente' => [fn () => User::factory()->withRole(Role::Docente)->create(), ['Resumen', 'Mi carga', 'Oferta']],
-        'admin' => [fn () => User::factory()->admin()->create(), ['Resumen', 'Validación de catálogos', 'Avance de validación', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Avance del cierre', 'Re-análisis de la carga', 'Versiones publicadas', 'Horarios publicados', 'Alumnos', 'Materias por colocar', 'Personal', 'Fotos del personal', 'Fotos de alumnos', 'Solicitudes de credencial', 'Docentes', 'Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Importaciones', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']],
+        'admin' => [fn () => User::factory()->admin()->create(), ['Resumen', 'Validación de catálogos', 'Avance de validación', 'Validar la carga', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Avance del cierre', 'Re-análisis de la carga', 'Versiones publicadas', 'Horarios publicados', 'Alumnos', 'Materias por colocar', 'Personal', 'Fotos del personal', 'Fotos de alumnos', 'Solicitudes de credencial', 'Docentes', 'Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Importaciones', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']],
     ]);
 });
 

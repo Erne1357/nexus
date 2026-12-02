@@ -136,18 +136,18 @@ describe('sesiones y salones', function () {
         expect($session->fresh()->room_id)->toBe($this->room->id);
     });
 
-    it('el JPD ve las sesiones de solo lectura y llamar los métodos es 403', function () {
+    it('VC-05: el JPD cambia el horario de una sesión desde el cajón', function () {
         $session = $this->d->sessions()->orderBy('day')->first();
 
-        loadDrawer($this->proyecto)
-            ->assertSeeHtml('data-testid="sessions-reason"')
-            ->assertDontSeeHtml('data-testid="edit-session"')
-            ->call('edit', $session->id)->assertSet('editing', $session->id)
-            ->call('saveSession')->assertForbidden();
+        $drawer = loadDrawer($this->proyecto)
+            ->call('edit', $session->id)
+            ->set('startsAt', '11:00')->set('endsAt', '12:00')
+            ->call('saveSession')
+            ->assertHasNoErrors()
+            ->assertDispatched('current-load-changed');
 
-        loadDrawer($this->proyecto)->call('startAdding')->assertForbidden();
-        loadDrawer($this->proyecto)->call('removeSession', $session->id)->assertForbidden();
-        expect($this->d->sessions()->count())->toBe(2);
+        expect(substr((string) $session->fresh()->starts_at, 0, 5))->toBe('11:00')
+            ->and(lastToastOf($drawer))->type->toBe('success');
     });
 
     it('1.62: con la carga en borrador el jefe edita, agrega y quita sesiones y elige salón, pero no asigna docente', function () {

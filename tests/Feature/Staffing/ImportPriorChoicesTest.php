@@ -4,6 +4,7 @@ use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
+use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
@@ -51,6 +52,9 @@ beforeEach(function () {
     AcademicLoad::factory()->create(['term_id' => $this->term->id, 'modality_id' => $this->pres->id, 'department_id' => $this->department->id, 'status' => LoadStatus::Draft]);
     $this->prog = Subject::factory()->create(['code' => 'AID-2501', 'department_id' => $this->department->id, 'credits' => 5, 'required_space' => null]);
     $this->redes = Subject::factory()->create(['code' => 'XYZ-9999', 'department_id' => $this->department->id, 'credits' => 4, 'required_space' => RequiredSpace::Laboratorio]);
+    foreach ([[$this->prog, 1], [$this->redes, 5]] as [$subject, $semester]) {
+        StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => $subject->id, 'semester' => $semester]);
+    }
     $this->luna = Teacher::factory()->adscribedTo($this->department)->create(['name' => 'Luna Ana']);
     $this->actor = User::factory()->admin()->create();
     $this->run = function (array $lines, bool $dry = false): array {
@@ -149,6 +153,7 @@ it('un docente ambiguo, uno sin coincidencia y un grupo que no existe son error 
 
 it('HC-01: dos grupos del mismo maestro a la misma hora se reportan, también en --dry-run', function () {
     $otra = Subject::factory()->create(['code' => 'CBD-2415', 'department_id' => $this->department->id, 'credits' => 5, 'required_space' => RequiredSpace::Aula]);
+    StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => $otra->id, 'semester' => 1]);
     $lines = [
         priorLine('LUNA ANA', 'AID-2501', 'C', '9 - 10'),
         priorLine('LUNA ANA', 'CBD-2415', 'C', '9 - 10'),
@@ -202,6 +207,7 @@ it('el comando reporta y falla si hay renglones con error', function () {
 
 it('decisión del 25 de noviembre de 2026: SALA DE COMPUTO y AULA y LABORATORIO DE REDES se mapean a su tipo de espacio', function () {
     $aula = Subject::factory()->create(['code' => 'CBD-2415', 'department_id' => $this->department->id, 'credits' => 5, 'required_space' => null]);
+    StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => $aula->id, 'semester' => 1]);
     $redes = Subject::factory()->create(['code' => 'CBD-2416', 'department_id' => $this->department->id, 'credits' => 5, 'required_space' => null]);
     $this->redes->update(['required_space' => null]);
 
