@@ -1,11 +1,13 @@
 {{--
     Oferta del departamento (HC-17, tarea 3.10), maqueta B «Fichas por semestre»: encabezado (departamento, periodo,
     cuántos grupos tiene asignados y, con la carga publicada, «Publicado el … · vN»; P8), pestañas por departamento (si
-    tiene varios), la barra (materia, semestre y el filtro
-    segmentado «Todos · Sin docente · Entre tus 3 primeros» con sus cifras) y cada semestre con una fila por materia:
-    «tu mejor lugar» y las fichas de sus grupos. Las marcas de una ficha van como icono y texto, sin insignia, para que no
-    pesen más que el grupo. Al tocar una ficha, el panel de la derecha muestra el grupo y SOLO el desglose del propio
-    docente. Todo viene de TeacherOfferQuery.
+    tiene varios), la barra (materia, semestre y el filtro segmentado «Todos · Sin docente» con sus cifras) y cada
+    semestre con una fila por materia y las fichas de sus grupos. Las marcas de una ficha van como icono y texto, sin
+    insignia, para que no pesen más que el grupo. Al tocar una ficha, el panel de la derecha muestra el grupo y SOLO lo
+    del propio docente. Todo viene de TeacherOfferQuery.
+
+    Su lugar en el ranking (SEL-21): solo con $showRanking, el lugar en cada ficha, «Tu mejor lugar» por materia, el
+    segmento «Entre tus 3 primeros» y, en el panel, su lugar y su desglose. «Asignado a ti» y las marcas van siempre.
 
     Con una orden de selección viva a la vista (tarea 1.33), la pantalla es su horario: offer/selection/page.
 --}}
@@ -68,7 +70,7 @@
                 @include('staffing::shared.segmented-filter', [
                     'label' => 'Grupos',
                     'property' => 'state',
-                    'options' => ['todos' => 'Todos', 'sin' => 'Sin docente', 'top' => 'Entre tus 3 primeros'],
+                    'options' => ['todos' => 'Todos', 'sin' => 'Sin docente'] + ($showRanking ? ['top' => 'Entre tus 3 primeros'] : []),
                     'current' => $state,
                     'counts' => $counts,
                     'testid' => 'offer-state',
@@ -94,15 +96,17 @@
                 </div>
                 <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
                     @foreach ($inSemester->groupBy('subject_code') as $subjectCode => $ofSubject)
-                        @php($best = $ofSubject->filter(fn ($g) => $g['rank'] !== null)->sortBy('rank')->first() ?? $ofSubject->first())
                         <div class="grid gap-x-5 gap-y-2 border-t border-base-300 px-4 py-3.5 first:border-t-0 xl:grid-cols-[14.5rem_minmax(0,1fr)]" wire:key="subj-{{ $number }}-{{ $subjectCode }}" data-testid="offer-subject-{{ $subjectCode }}">
                             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 xl:block">
                                 <b class="block text-base leading-snug">{{ $ofSubject->first()['subject_name'] }}</b>
                                 <span class="font-mono text-sm text-neutral">{{ $subjectCode }}</span>
-                                <div class="flex flex-wrap items-center gap-1.5 xl:mt-2" data-testid="offer-best-{{ $subjectCode }}">
-                                    <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu mejor lugar</span>
-                                    @include('staffing::offer.position', ['group' => $best])
-                                </div>
+                                @if ($showRanking)
+                                    @php($best = $ofSubject->filter(fn ($g) => $g['rank'] !== null)->sortBy('rank')->first() ?? $ofSubject->first())
+                                    <div class="flex flex-wrap items-center gap-1.5 xl:mt-2" data-testid="offer-best-{{ $subjectCode }}">
+                                        <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu mejor lugar</span>
+                                        @include('staffing::offer.position', ['group' => $best])
+                                    </div>
+                                @endif
                             </div>
                             <div class="grid gap-2 min-[430px]:grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(13.25rem,1fr))]">
                                 @foreach ($ofSubject as $group)
@@ -116,7 +120,9 @@
                                         <span class="flex items-center gap-2">
                                             <b class="font-mono text-base">{{ $group['code'] }}</b>
                                             <span class="text-sm text-neutral">{{ $group['career'] }}</span>
-                                            <span class="ml-auto">@include('staffing::offer.position', ['group' => $group])</span>
+                                            @if ($showRanking || $group['is_mine'])
+                                                <span class="ml-auto">@include('staffing::offer.position', ['group' => $group])</span>
+                                            @endif
                                         </span>
                                         <span class="text-sm">
                                             @forelse ($group['schedule'] as $line)
@@ -168,7 +174,7 @@
 
         <x-drawer wire:model.live="showDrawer" right close-on-escape class="w-full max-w-md p-0!" role="dialog" aria-modal="true" aria-labelledby="offer-drawer-title" data-testid="offer-drawer">
             @if ($selected !== null)
-                @include('staffing::offer.panel', ['group' => $selected])
+                @include('staffing::offer.panel', ['group' => $selected, 'showRanking' => $showRanking])
             @endif
         </x-drawer>
     @endif

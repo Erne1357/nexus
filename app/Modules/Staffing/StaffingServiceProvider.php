@@ -86,6 +86,7 @@ use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
+use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -252,8 +253,9 @@ final class StaffingServiceProvider extends ModuleServiceProvider
      */
     /**
      * Los parámetros de `settings` que lee Asignación docente (CF-S7): los pesos y las ventanas del ranking, y los topes
-     * de horas y de traslado que revisan las reglas de horarios (TeacherHourLimit, CampusTravel). Los valores por
-     * omisión y los límites son los de las clases que los leen.
+     * de horas y de traslado que revisan las reglas de horarios (TeacherHourLimit, CampusTravel), y si la Oferta le
+     * muestra al docente su lugar en el ranking (SEL-21). Los valores por omisión y los límites son los de las clases
+     * que los leen.
      *
      * @return list<SettingDefinition>
      */
@@ -288,6 +290,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('staffing.min_campus_travel_minutes', ...$module, label: 'Minutos mínimos para cambiar de campus',
                 help: 'El tiempo que necesita un docente entre dos clases seguidas en campus distintos. Con menos, Nexus avisa del traslado (no bloquea).',
                 type: SettingType::Integer, default: CampusTravel::DEFAULT_MINUTES, rules: ['min:0', 'max:240'], unit: 'minutos'),
+            OfferRankingVisibility::definition(),
         ];
     }
 
