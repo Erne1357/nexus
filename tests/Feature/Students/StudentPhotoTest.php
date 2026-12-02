@@ -123,7 +123,9 @@ it('la URL firmada de la foto del alumno sirve a quien la pide y vencida da 403'
 
     $this->actingAs($this->by)->get($url)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
 
+    // Cuatro horas después la sesión de antes ya se cerró por inactividad (AC-25): la URL se pide desde una nueva.
     $this->travel(4)->hours();
+    $this->flushSession();
     $this->actingAs($this->by)->get($url)->assertForbidden();
 });
 
