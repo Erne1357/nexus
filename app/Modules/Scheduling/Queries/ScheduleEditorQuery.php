@@ -336,7 +336,7 @@ final class ScheduleEditorQuery
             'hard' => array_map(self::plain(...), array_values(array_filter($mine, self::isHard(...)))),
             'soft' => array_map(self::plain(...), array_values(array_filter([...$mine, ...$groupWide], fn (Violation $violation): bool => ! self::isHard($violation)))),
             'editReason' => $blocked ?? ($gate->allows('editSessions', $group) ? null : $this->readOnlyReason($group->ownerCareer?->code ?? 'su carrera', $department, $editCampuses)),
-            'roomReason' => $blocked === null && $gate->allows('assignRoom', $group) ? null : "Lo asigna el jefe de {$department}",
+            'roomReason' => $blocked === null && $gate->allows('assignRoom', $group) ? null : "Lo asigna el jefe o el jefe de proyecto docente de {$department}",
             'days' => array_map(fn (array $day): array => ['id' => (string) $day['day'], 'name' => $day['name']], $grid->days),
             'starts' => $this->timeOptions(array_column($grid->blocks, 'starts_at'), Clock::of($session->starts_at)),
             'ends' => $this->timeOptions(array_column($grid->blocks, 'ends_at'), Clock::of($session->ends_at)),

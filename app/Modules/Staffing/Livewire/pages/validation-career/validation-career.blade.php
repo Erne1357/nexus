@@ -31,7 +31,7 @@
         @endif
 
         <x-alert icon="o-information-circle" class="alert-info alert-soft text-sm" data-testid="validation-note">
-            Revisa que la carga traiga lo que propusiste. Si falta o sobra algo, márcalo con una observación: la atiende el jefe de proyecto docente. Validar no detiene la orden de selección.
+            Revisa que la carga traiga lo que propusiste. Si falta o sobra algo, márcalo con una observación: la atienden el jefe y el jefe de proyecto docente del departamento que imparte la materia. Validar no detiene la orden de selección.
         </x-alert>
 
         <div class="grid gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_21rem] min-[1100px]:items-start">
@@ -182,7 +182,7 @@
 
                 <section class="rounded-box border border-base-300 bg-base-100 p-4" aria-labelledby="validate-title" data-testid="validate-card">
                     <h2 id="validate-title" class="text-base font-bold">Validar la carga</h2>
-                    <p class="mt-2 text-sm">Validas lo que ves hoy: {{ count($board->subjects) }} materias, {{ $board->groups() }} grupos, {{ $board->seats() }} lugares, con {{ $pending }} observaciones pendientes.</p>
+                    <p class="mt-2 text-sm">Validas lo que ves hoy: {{ count($board->subjects) }} materias, {{ $board->groups() }} grupos, {{ $board->seats() }} lugares, con {{ $pending }} {{ $pending === 1 ? 'observación pendiente' : 'observaciones pendientes' }}.</p>
                     <x-button :label="$validation ? 'Validar de nuevo' : 'Validar la carga'" icon="o-check" class="btn-primary mt-3 w-full max-md:h-11" wire:click="confirmValidate" data-testid="validate" />
                     <p class="mt-2 text-sm text-neutral">Si después cambia, puedes volver a validar.</p>
                 </section>
@@ -259,7 +259,7 @@
 
         <x-modal wire:model="showValidate" title="Validar la carga" box-class="max-w-lg" separator data-testid="validate-modal">
             <div class="space-y-3 text-sm">
-                <p>Vas a validar la carga de <strong>{{ $board->career->name }}</strong>: {{ count($board->subjects) }} materias, {{ $board->groups() }} grupos y {{ $board->seats() }} lugares, con {{ $pending }} observaciones pendientes.</p>
+                <p>Vas a validar la carga de <strong>{{ $board->career->name }}</strong>: {{ count($board->subjects) }} materias, {{ $board->groups() }} grupos y {{ $board->seats() }} lugares, con {{ $pending }} {{ $pending === 1 ? 'observación pendiente' : 'observaciones pendientes' }}.</p>
                 <p class="text-neutral">Se avisa a los jefes de departamento y a los jefes de proyecto docente. Si después cambia, puedes volver a validar.</p>
             </div>
             <x-slot:actions>

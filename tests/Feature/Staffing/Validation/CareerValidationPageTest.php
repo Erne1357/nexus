@@ -83,7 +83,8 @@ it('el jefe, el docente y el alumno no la abren (403)', function (Role $role) {
     })->create();
 
     $this->actingAs($user)->get(route('staffing.validation.career'))->assertForbidden();
-    expect(validationMenuOf($user))->toBe([]);
+    // El jefe tiene su propia página (1.94); el docente y el alumno no ven la entrada.
+    expect(validationMenuOf($user))->toBe($role === Role::JefeDepartamento ? ['Validar la carga|academico'] : []);
 })->with([
     'jefe' => [Role::JefeDepartamento],
     'docente' => [Role::Docente],
@@ -106,7 +107,7 @@ it('VC-02: agrega, edita y retira una observación desde el cajón', function ()
         ->and($observation->quantity)->toBe(2)
         ->and($observation->department_id)->toBe($this->world->department->id);
 
-    $page->assertSee('Validas lo que ves hoy: 1 materias, 2 grupos, 60 lugares, con 1 observaciones pendientes.')
+    $page->assertSee('Validas lo que ves hoy: 1 materias, 2 grupos, 60 lugares, con 1 observación pendiente.')
         ->call('editObservation', $observation->id)
         ->assertSet('kind', 'missing_group')
         ->set('kind', 'extra_group')

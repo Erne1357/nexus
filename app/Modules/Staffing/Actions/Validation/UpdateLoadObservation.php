@@ -43,7 +43,7 @@ final class UpdateLoadObservation
                 }
             }
 
-            $fresh->update(['kind' => $kind, 'quantity' => $quantity, 'note' => $note]);
+            $fresh->update(['kind' => $kind, 'quantity' => $quantity, 'note' => $note, 'group_id' => $kind === LoadObservationKind::ChangeSeats ? $fresh->group_id : null]);
 
             activity()
                 ->performedOn($fresh)

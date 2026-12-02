@@ -107,12 +107,12 @@ new class extends Component
     }
 
     #[On('open-load-group')]
-    public function open(string $id, CurrentLoadQuery $query): void
+    public function open(string $id, CurrentLoadQuery $query, ?string $tab = null): void
     {
         $group = $this->groupOrFail($query, $id);
 
         $this->groupId = $group->id;
-        $this->tab = 'sesiones';
+        $this->tab = $tab === 'docente' ? 'docente' : 'sesiones';
         $this->resetForms();
         $this->show = true;
     }
@@ -122,7 +122,7 @@ new class extends Component
     public function roomSaved(): void
     {
         if ($this->show) {
-            $this->dispatch('current-load-changed');
+            $this->dispatch('current-load-changed', groupId: $this->groupId);
         }
     }
 
@@ -191,7 +191,7 @@ new class extends Component
         }
 
         $this->resetForms();
-        $this->dispatch('current-load-changed');
+        $this->dispatch('current-load-changed', groupId: $this->groupId);
 
         if ($result->roomDropped) {
             $this->warning('Sesión guardada sin salón', e($this->labelOf($result->session)." Quitamos el salón {$room}: estaba ocupado a esa hora."));
@@ -220,7 +220,7 @@ new class extends Component
         }
 
         $this->resetForms();
-        $this->dispatch('current-load-changed');
+        $this->dispatch('current-load-changed', groupId: $this->groupId);
         $this->success('Sesión agregada', e($this->labelOf($result->session)));
     }
 
@@ -239,7 +239,7 @@ new class extends Component
         }
 
         $this->resetForms();
-        $this->dispatch('current-load-changed');
+        $this->dispatch('current-load-changed', groupId: $this->groupId);
         $this->success('Sesión quitada', e($label));
     }
 
@@ -336,7 +336,7 @@ new class extends Component
 
         $this->unassigning = false;
         $this->unassignReason = '';
-        $this->dispatch('current-load-changed');
+        $this->dispatch('current-load-changed', groupId: $this->groupId);
         $this->success(e("Quitaste a {$name}"), e("{$group->code} queda sin docente."));
     }
 
@@ -421,7 +421,7 @@ new class extends Component
 
         $blocked = app(LoadEditability::class)->blockedReasons([$group])[$group->id];
 
-        return $blocked ?? ($allowed ? null : 'Solo lectura: acomoda las sesiones el jefe del departamento.');
+        return $blocked ?? ($allowed ? null : 'Solo lectura: acomodan las sesiones el jefe o el jefe de proyecto docente del departamento.');
     }
 
     /**
@@ -464,7 +464,7 @@ new class extends Component
 
         $this->pending = null;
         $this->reason = '';
-        $this->dispatch('current-load-changed');
+        $this->dispatch('current-load-changed', groupId: $this->groupId);
         $this->success(e("Asignaste a {$teacher->name}"), e("{$group->code}. {$place}."));
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing\Actions\Validation;
 
+use App\Modules\Scheduling\Rules\QuotaRules;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use Illuminate\Validation\ValidationException;
 
@@ -30,6 +31,10 @@ trait ValidatesObservation
 
         if ($kind->needsQuantity() && ($quantity === null || $quantity < 1)) {
             throw ValidationException::withMessages(['quantity' => 'Indica la cantidad, mayor que cero.']);
+        }
+
+        if ($kind->needsQuantity() && $quantity > QuotaRules::MAX_SEATS) {
+            throw ValidationException::withMessages(['quantity' => 'La cantidad no puede pasar de '.QuotaRules::MAX_SEATS.'.']);
         }
 
         return [$kind->needsQuantity() ? $quantity : null, $note];

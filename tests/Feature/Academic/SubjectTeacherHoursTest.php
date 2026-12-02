@@ -11,8 +11,8 @@ use Spatie\Activitylog\Models\Activity;
 
 /*
 | PL-02 (tarea 1.73): si las horas de una materia cuentan en la carga del docente lo marcan el jefe de su departamento y
-| el admin desde el catálogo de Materias, con el permiso del tipo de espacio (`academic.subject.set_space`, alcance: el
-| departamento de la materia), con bitácora.
+| el admin desde el catálogo de Materias, con su propio permiso (`academic.subject.set_teacher_hours`, alcance: el
+| departamento de la materia; el jefe de proyecto docente no lo tiene), con bitácora.
 */
 
 beforeEach(function () {

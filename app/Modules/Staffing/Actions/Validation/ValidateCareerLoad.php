@@ -3,6 +3,7 @@
 namespace App\Modules\Staffing\Actions\Validation;
 
 use App\Modules\Academic\Models\Career;
+use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Actions\NotifyHolders;
 use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Models\Campus;
@@ -69,9 +70,11 @@ final class ValidateCareerLoad
             // holdersByKey() da cada persona una sola vez por departamento (el primer puesto que cubre).
             $targets = $departments->mapWithKeys(fn (string $departmentId): array => [$departmentId => Target::of(campus: $campuses, modality: $modalityId, unit: $departmentId)])->all();
 
+            $codes = Department::query()->withTrashed()->whereIn('id', $departments->all())->pluck('code', 'id');
+
             foreach ($this->recipients->holdersByKey(StaffingPermission::LoadValidationDepartment, $targets) as $departmentId => $holders) {
                 $own = count(array_filter($board->observations, fn ($observation): bool => $observation->isPending() && (string) $observation->department_id === (string) $departmentId));
-                $this->notifyHolders->handle($holders, new CareerLoadValidated($termId, $modalityId, $career->code, $own));
+                $this->notifyHolders->handle($holders, new CareerLoadValidated($termId, $modalityId, $career->code, $own, (string) ($codes[$departmentId] ?? '')));
             }
 
             return $validation;

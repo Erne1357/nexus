@@ -62,7 +62,7 @@ it('el jefe del departamento que imparte ve el panel con la dueña, la barra y �
         ->set('newCareer', $this->foreign->id)
         ->assertSee('Proponer a Sistemas')
         ->assertSee('Es de otro departamento: se propone en este momento al jefe de Sistemas y sus lugares quedan apartados mientras decide.')
-        ->assertDontSee('Los cupos los reparte');
+        ->assertDontSee('Los cupos los reparten');
 });
 
 it('«Agregar carrera» ofrece cada carrera con su clave y su nombre, no en blanco (ensayo 8.11, E-13)', function () {
@@ -251,7 +251,7 @@ it('el coordinador de la carrera dueña lo ve en solo lectura con el motivo', fu
         ->assertOk()
         ->assertSee('ISC')
         ->assertSeeText('20 de 40 lugares repartidos')
-        ->assertSee('Los cupos los reparte el jefe de Ciencias Básicas.')
+        ->assertSee('Los cupos los reparten el jefe o el jefe de proyecto docente de Ciencias Básicas.')
         ->call('save')
         ->assertForbidden();
 
