@@ -98,7 +98,7 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
         ->assertSee('4 de 7 revisados')
         ->click('table [aria-label="Acciones de EEEE800101EE1"]')
         ->click('@discharge-EEEE800101EE1')
-        ->waitForText('¿Quitar a Elena Saucedo de Sistemas y Computación?')
+        ->waitForText('¿Desasignar a Elena Saucedo de Sistemas y Computación?')
         ->assertSee('Es su único departamento: queda dado de baja y su cuenta se inhabilita.')
         ->select('select[data-testid="discharge-kind"]', 'retirement')
         ->click('@confirm-discharge')
