@@ -4,10 +4,13 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
+use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Enums\NavigationArea;
+use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -215,6 +218,29 @@ describe('MN-09: el jefe enfocado', function () {
 
         $focus->forget();
         expect($focus->isFocused())->toBeFalse();
+    });
+
+    it('MN-09: el enfoque es solo para el jefe de departamentos académicos: el de un departamento que no es académico conserva su menú, salvo MN-08', function () {
+        $office = OrgUnit::factory()->create([
+            'code' => 'COM', 'name' => 'Departamento de Comunicación y Difusión', 'kind' => OrgUnitKind::Departamento,
+            'parent_id' => app(OrgTree::class)->idOf(OrgTree::ROOT),
+        ]);
+        $head = User::factory()->withRole(Role::JefeDepartamento, ['org_unit_id' => $office->id])->create();
+
+        actingAsRole($head, Role::JefeDepartamento);
+        $focused = focusLabels();
+        expect(app(DepartmentHeadFocus::class)->headsOnlyAcademicDepartments(app(Actor::class)))->toBeFalse();
+
+        departmentHeadFocus(false);
+        app()->forgetScopedInstances();
+        actingAsRole($head, Role::JefeDepartamento);
+
+        expect($focused)->toBe(focusLabels())
+            ->and($focused)->not->toContain('Docentes', 'Alumnos', 'Materias por colocar');
+
+        app()->forgetScopedInstances();
+        actingAsRole($this->jefe, Role::JefeDepartamento);
+        expect(app(DepartmentHeadFocus::class)->headsOnlyAcademicDepartments(app(Actor::class)))->toBeTrue();
     });
 
     it('MN-09: solo se oculta: la ficha del docente y la lista de materias abren por su enlace al jefe enfocado', function () {

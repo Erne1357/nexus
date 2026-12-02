@@ -4,8 +4,10 @@ namespace App\Modules\Core\Authorization;
 
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\NavigationArea;
+use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingDefinition;
@@ -21,7 +23,7 @@ use App\Modules\Core\Settings\SettingType;
  * recientes, todos por NavigationItem::isVisibleTo. Las rutas no se bloquean: la validación de catálogos enlaza a la ficha
  * del docente, a su disponibilidad y a la lista, y abren con su permiso.
  *
- * El jefe enfocado (MN-09, tarea 1.98): con `core.department_heads_focused` encendido (por omisión), el jefe de departamento ve
+ * El jefe enfocado (MN-09, tarea 1.98): con `core.department_heads_focused` encendido (por omisión), el jefe de departamentos académicos ve
  * en el menú solo Mi espacio y las entradas de FOCUS_ROUTES (Validar catálogos y la validación de la carga de su
  * departamento); con el parámetro apagado, ve todo lo de su puesto salvo las áreas de MN-08. Inicio no es una entrada del
  * menú y no se toca.
@@ -57,8 +59,16 @@ final class DepartmentHeadFocus
     private ?bool $focused = null;
 
     /**
-     * Si el enfoque oculta la entrada al usuario del contexto: su perfil activo es jefe de departamento y, enfocado, la
-     * entrada no es de Mi espacio ni de FOCUS_ROUTES (MN-09); sin enfoque, es de un área oculta (MN-08).
+     * Si las unidades de un jefe son todas departamentos académicos, por llave de unidades (una lectura por petición).
+     *
+     * @var array<string, bool>
+     */
+    private array $academicOnly = [];
+
+    /**
+     * Si el enfoque oculta la entrada al usuario del contexto: su perfil activo es jefe de departamento y, enfocado y jefe
+     * solo de departamentos académicos, la entrada no es de Mi espacio ni de FOCUS_ROUTES (MN-09); si no, es de un área
+     * oculta (MN-08).
      */
     public function hides(Actor $context, NavigationItem $item): bool
     {
@@ -66,7 +76,7 @@ final class DepartmentHeadFocus
             return false;
         }
 
-        if ($this->isFocused()) {
+        if ($this->isFocused() && $this->headsOnlyAcademicDepartments($context)) {
             return $item->area !== NavigationArea::MiEspacio && ! in_array($item->route, self::FOCUS_ROUTES, true);
         }
 
@@ -95,6 +105,25 @@ final class DepartmentHeadFocus
     public function forget(): void
     {
         $this->focused = null;
+        $this->academicOnly = [];
+    }
+
+    /**
+     * Si el jefe de departamento del contexto lo es solo de departamentos académicos (`org_units.kind` =
+     * `departamento_academico`): el enfoque de MN-09 es para ellos, como lo pidió el usuario («los jefes de departamento
+     * académico entren a validar»). El jefe de Servicios Escolares, de Comunicación y Difusión o de otro departamento que
+     * no es académico conserva su menú, salvo las áreas de MN-08.
+     */
+    public function headsOnlyAcademicDepartments(Actor $context): bool
+    {
+        $units = $context->heldScopes(Role::JefeDepartamento)->pluck('org_unit_id')->filter()->unique()->sort()->values()->all();
+
+        if ($units === []) {
+            return false;
+        }
+
+        return $this->academicOnly[implode(',', $units)]
+            ??= OrgUnit::query()->whereIn('id', $units)->where('kind', OrgUnitKind::DepartamentoAcademico)->count() === count($units);
     }
 
     /**
@@ -107,7 +136,7 @@ final class DepartmentHeadFocus
             'core',
             'Módulos',
             label: 'Jefes de departamento enfocados en validar',
-            help: 'Con Sí, el jefe de departamento ve en el menú solo Inicio, Mi espacio y lo que tiene que validar (Validar catálogos y la validación de la carga de su departamento). Con No, ve todo lo de su puesto salvo Recursos humanos y Servicios escolares (MN-08). Las pantallas siguen abriendo por enlace.',
+            help: 'Con Sí, el jefe de un departamento académico ve en el menú solo Inicio, Mi espacio y lo que tiene que validar (Validar catálogos y la validación de la carga de su departamento). Con No, ve todo lo de su puesto salvo Recursos humanos y Servicios escolares (MN-08). Las pantallas siguen abriendo por enlace.',
             type: SettingType::Boolean,
             default: self::DEFAULT_FOCUSED,
             permission: CorePermission::AcademicLoadToggle,
