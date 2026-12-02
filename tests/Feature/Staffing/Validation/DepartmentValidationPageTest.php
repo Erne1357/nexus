@@ -202,7 +202,7 @@ it('VC-03: validar con pendientes pide confirmación y guarda el resumen', funct
     expect($validation->summary)->toBe(['groups' => 3, 'reviewed' => 1, 'pending_observations' => 1]);
 });
 
-it('el jefe cambia el espacio y el cupo desde la página; el JPD no', function () {
+it('el jefe cambia el espacio y el cupo desde la página', function () {
     departmentValidationPage($this->jefe)
         ->call('setSpace', $this->poo->id, RequiredSpace::Aula->value)
         ->set("capacities.{$this->b->id}", '28')
@@ -210,10 +210,33 @@ it('el jefe cambia el espacio y el cupo desde la página; el JPD no', function (
 
     expect($this->poo->fresh()->required_space)->toBe(RequiredSpace::Aula)
         ->and($this->b->fresh()->capacity)->toBe(28);
+});
 
+it('VC-05: el JPD cambia el tipo de espacio y el cupo de su departamento', function () {
     departmentValidationPage($this->proyecto)
         ->call('setSpace', $this->poo->id, RequiredSpace::Laboratorio->value)
-        ->assertForbidden();
+        ->assertOk()
+        ->set("capacities.{$this->c->id}", '27')
+        ->call('saveCapacity', $this->c->id)
+        ->assertHasNoErrors();
+
+    expect($this->poo->fresh()->required_space)->toBe(RequiredSpace::Laboratorio)
+        ->and($this->c->fresh()->capacity)->toBe(27);
+});
+
+it('VC-05: el JPD de otro departamento no cambia el espacio ni el cupo de Sistemas', function () {
+    $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
+    $other = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->world->campus->id, 'department_id' => $cea->id])->create();
+
+    departmentValidationPage($other, ['depto' => 'CEA'])
+        ->call('setSpace', $this->poo->id, RequiredSpace::Aula->value)
+        ->assertNotFound();
+    departmentValidationPage($other, ['depto' => 'CEA'])
+        ->call('saveCapacity', $this->b->id)
+        ->assertNotFound();
+
+    expect($this->poo->fresh()->required_space)->toBeNull()
+        ->and($this->b->fresh()->capacity)->toBe(30);
 });
 
 it('el menú le muestra «Validar la carga» al jefe y al JPD, no al coordinador', function () {

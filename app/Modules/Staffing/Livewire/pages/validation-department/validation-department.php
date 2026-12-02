@@ -213,12 +213,12 @@ new #[Title('Validar la carga')] class extends Component
         $this->success('Tipo de espacio guardado', e("{$subject->code} · {$choice->label()}. Aplica a todos sus grupos."));
     }
 
-    /** Guarda el cupo de un grupo (HC-05, HC-07), con la autorización de «Carga actual». */
+    /** Guarda el cupo de un grupo (HC-05, HC-07; GroupPolicy::setCapacity, VC-05), con la autorización de «Carga actual». */
     public function saveCapacity(string $groupId, CurrentLoadQuery $query, SetGroupCapacity $action, DepartmentLoadReviewQuery $scope): void
     {
         $this->authorizedScope($scope);
         $group = $query->groupOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $groupId, null);
-        $this->authorize('manage', $group);
+        $this->authorize('setCapacity', $group);
 
         $this->resetErrorBag("capacities.{$group->id}");
         $value = trim((string) ($this->capacities[$group->id] ?? ''));
@@ -320,7 +320,7 @@ new #[Title('Validar la carga')] class extends Component
 
         foreach ($rows as $line) {
             $spaceAllowed[$line['subject']->subject->getKey()] ??= $gate->allows('setSpace', $line['subject']->subject);
-            $manageAllowed[$line['row']->group->getKey()] = $gate->allows('manage', $line['row']->group);
+            $manageAllowed[$line['row']->group->getKey()] = $gate->allows('setCapacity', $line['row']->group);
             $this->capacities[$line['row']->group->getKey()] ??= (string) $line['row']->group->capacity;
         }
 
