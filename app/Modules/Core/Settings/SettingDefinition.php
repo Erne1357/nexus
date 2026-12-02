@@ -13,6 +13,8 @@ use InvalidArgumentException;
  * de validación de Laravel del valor. Con un tipo de tabla (`SettingType::*Table`), `fields` da cada campo y su etiqueta, y
  * `rules` vale para cada campo. En una tabla de opciones, `options` da cada opción (lo que se guarda) y su etiqueta, y
  * cada campo solo acepta una de ellas. Con `nullable`, vacío es «sin valor» y equivale al valor por omisión, que es null.
+ * Con `optionalFields`, cada campo de una tabla puede ir vacío (null, «sin valor»): lo usa el cierre por inactividad por
+ * perfil y por puesto (AC-25), donde un campo vacío deja que valga el valor siguiente.
  *
  * El valor por omisión y las reglas salen de cómo lo lee la clase del módulo (`fromValue()`, sus constantes): esta
  * definición no cambia cómo se lee, solo dice qué se puede guardar. Inmutable: se comparte entre peticiones (Octane).
@@ -33,6 +35,7 @@ final readonly class SettingDefinition
      * @param  bool  $permissionOnly  solo `permission` deja cambiarlo: `core.setting.update` no basta (el interruptor de la carga académica, MN-05)
      * @param  string|null  $savedNotice  aviso que se suma al de «Parámetros guardados» cuando este parámetro cambia (por ejemplo, que se recalcula en segundo plano)
      * @param  array<string, string>  $options  opción => etiqueta, solo en las tablas de opciones
+     * @param  bool  $optionalFields  cada campo de la tabla admite quedar vacío (null); solo en las tablas
      */
     public function __construct(
         public string $key,
@@ -50,6 +53,7 @@ final readonly class SettingDefinition
         public ?string $savedNotice = null,
         public array $options = [],
         public bool $permissionOnly = false,
+        public bool $optionalFields = false,
     ) {
         if (preg_match('/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/', $key) !== 1) {
             throw new InvalidArgumentException("La llave de parámetro «{$key}» no tiene la forma modulo.nombre.");
@@ -61,6 +65,10 @@ final readonly class SettingDefinition
 
         if (($type === SettingType::ChoiceTable) === ($options === [])) {
             throw new InvalidArgumentException("El parámetro «{$key}»: solo las tablas de opciones llevan opciones, y todas las necesitan.");
+        }
+
+        if ($optionalFields && ! $type->isTable()) {
+            throw new InvalidArgumentException("El parámetro «{$key}»: solo las tablas pueden tener campos opcionales.");
         }
 
         if ($permissionOnly && $permission === null) {
@@ -134,7 +142,7 @@ final readonly class SettingDefinition
         $rules = ['value' => ['required', 'array:'.implode(',', array_keys($this->fields))]];
 
         foreach (array_keys($this->fields) as $field) {
-            $rules["value.{$field}"] = ['required', ...$type, ...$this->rules];
+            $rules["value.{$field}"] = [$this->optionalFields ? 'nullable' : 'required', ...$type, ...$this->rules];
         }
 
         return $rules;
@@ -198,7 +206,8 @@ final readonly class SettingDefinition
         $table = [];
 
         foreach (array_keys($this->fields) as $field) {
-            $table[$field] = $one($value[$field]);
+            $item = $value[$field] ?? null;
+            $table[$field] = $this->optionalFields && ($item === null || $item === '') ? null : $one($item);
         }
 
         return $table;

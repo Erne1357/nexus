@@ -2,7 +2,8 @@
     Layout de la aplicación para toda página MFC (config/livewire.php, component_layout). Con sesión,
     el shell de DESIGN.md: la banda con la liebre, la ruta y la credencial (core::components.band), el
     menú que se transforma (core::components.navigation) y el contenido a su derecha. Sin sesión, solo
-    el contenido. Los datos salen de los componentes de Core, no de consultas aquí.
+    el contenido. Los datos salen de los componentes de Core, no de consultas aquí. Con sesión, el <head>
+    lleva el límite de inactividad de la sesión para el navegador (<x-session-timeout />, AC-25).
 
     <body> lleva el estado del shell, que cambia el componente Alpine nexusShell (resources/js/app.js):
     data-menu="closed|open". También declara la geometría por ancho, que la banda, el menú y el
@@ -15,6 +16,7 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <x-session-timeout />
 
         <title>{{ isset($title) ? $title.' · '.config('app.name') : config('app.name') }}</title>
         <x-core::favicon />

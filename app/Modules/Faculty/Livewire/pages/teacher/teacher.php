@@ -16,6 +16,7 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\PeopleQuery;
+use App\Modules\Core\Queries\PositionMailboxQuery;
 use App\Modules\Core\Support\PasswordResetTokens;
 use App\Modules\Faculty\Actions\AddExternalLoad;
 use App\Modules\Faculty\Actions\AddPosition;
@@ -234,7 +235,7 @@ new #[Title('Ficha del docente')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(TeacherQuery $teachers, TeacherRecordQuery $records, Actor $context, PeopleQuery $people, AvailabilityGridQuery $grids, TeacherAccessQuery $access, PasswordResetTokens $tokens, TeacherWeeklyLoad $weeklyLoad): array
+    public function with(TeacherQuery $teachers, TeacherRecordQuery $records, Actor $context, PeopleQuery $people, AvailabilityGridQuery $grids, TeacherAccessQuery $access, PasswordResetTokens $tokens, TeacherWeeklyLoad $weeklyLoad, PositionMailboxQuery $mailboxes): array
     {
         $teacher = $teachers->findOrFail($this->teacherId);
         $this->authorize('view', $teacher);
@@ -306,6 +307,7 @@ new #[Title('Ficha del docente')] class extends Component
             'resetMinutes' => $tokens->minutes(),
             'institutionalDomain' => config('nexus.institutional_email_domain'),
             'institutionalEmailReason' => $this->showDataModal ? $this->institutionalEmailReason($teacher) : null,
+            'positionMailboxes' => $this->showDataModal && $teacher->user !== null ? $mailboxes->forUser($teacher->user) : [],
             'departures' => $this->tab === 'datos' && $context->allows(FacultyPermission::TeacherDeactivate) ? $records->departures($teacher) : collect(),
             'canDeactivate' => Gate::allows('deactivate', $teacher),
             'deactivateReason' => $context->allows(FacultyPermission::TeacherDeactivate)
