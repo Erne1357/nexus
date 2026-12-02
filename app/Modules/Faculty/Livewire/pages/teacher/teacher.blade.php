@@ -27,7 +27,7 @@
             <h1 class="flex flex-wrap items-center gap-3 text-[1.625rem] font-bold leading-tight md:text-3xl">
                 {{ $record->teacher->name }}
                 <span class="font-mono text-xl font-semibold text-neutral tabular-nums">{{ $record->teacher->rfc }}</span>
-                <x-core::status-badge :tone="$record->teacher->is_active ? 'success' : 'neutral'" :label="$record->teacher->is_active ? 'Activo' : 'Inactivo'" />
+                <x-core::status-badge :tone="$record->teacher->is_active ? 'success' : 'neutral'" :label="$record->teacher->statusLabel()" />
             </h1>
             <p class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-neutral">
                 @php($primary = $record->adscriptions->first())

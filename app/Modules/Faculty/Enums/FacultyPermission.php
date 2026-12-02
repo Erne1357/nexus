@@ -28,6 +28,7 @@ enum FacultyPermission: string implements Permission
     case TeacherManageExternalLoads = 'faculty.teacher.manage_external_loads';
     case TeacherAdscribe = 'faculty.teacher.adscribe';
     case TeacherDeactivate = 'faculty.teacher.deactivate';
+    case TeacherDisable = 'faculty.teacher.disable';
     case TeacherQualificationManage = 'faculty.teacher_qualification.manage';
     case TeacherDepartmentRemove = 'faculty.teacher_department.remove';
     case TeacherDepartmentRemoveLast = 'faculty.teacher_department.remove_last';
@@ -48,6 +49,7 @@ enum FacultyPermission: string implements Permission
             self::TeacherManageExternalLoads => 'Administrar la carga académica en otra modalidad de un docente',
             self::TeacherAdscribe => 'Asignar a un docente que ya existe',
             self::TeacherDeactivate => 'Dar de baja o reactivar a un docente',
+            self::TeacherDisable => 'Inhabilitar a un docente (fallecido o sin saber qué pasó)',
             self::TeacherQualificationManage => 'Administrar la experiencia académica en materias de un docente',
             self::TeacherDepartmentRemove => 'Quitar a un docente de un departamento',
             self::TeacherDepartmentRemoveLast => 'Quitar a un docente de su último departamento (lo da de baja)',
@@ -67,6 +69,7 @@ enum FacultyPermission: string implements Permission
             self::TeacherManagePositions,
             self::TeacherManageAvailability,
             self::TeacherManageExternalLoads,
+            self::TeacherDisable,
             self::TeacherQualificationManage,
             self::TeacherDepartmentRemove,
             self::TeacherDepartmentRemoveLast,
