@@ -29,6 +29,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class InviteTeacherAccess
 {
+    /** Mientras la validación del catálogo no invita (tarea 1.96), el jefe tampoco: solo el admin da acceso. */
+    public const string ADMIN_ONLY = 'Por ahora el acceso lo da el admin.';
+
     public const string NOT_INVITED = 'Sale cuando su departamento valida el catálogo de docentes.';
 
     public const string HAS_ACCESS = 'Ya tiene acceso.';
@@ -181,6 +184,10 @@ final class InviteTeacherAccess
      */
     public function resend(Teacher $teacher, ?User $actor = null): bool
     {
+        if (! $this->releases->headsMayInvite()) {
+            throw ValidationException::withMessages(['access' => self::ADMIN_ONLY]);
+        }
+
         if ($teacher->user_id !== null && $teacher->user()->value('access_invited_at') === null && ! $this->releases->isReleased($teacher)) {
             throw ValidationException::withMessages(['access' => self::NOT_INVITED]);
         }

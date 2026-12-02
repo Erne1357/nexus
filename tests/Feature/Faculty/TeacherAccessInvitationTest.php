@@ -30,6 +30,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     Notification::fake();
     $this->sc = Department::factory()->create(['code' => 'SC']);
     $this->cb = Department::factory()->create(['code' => 'CB']);
@@ -356,4 +357,47 @@ it('AC-07: InviteTeacherAccess::resend manda la primera solo si un departamento 
 
     expect(app(InviteTeacherAccess::class)->resend($this->teacher, $this->jefe))->toBeTrue();
     Notification::assertSentOnDemandTimes(AccessInvitation::class, 1);
+});
+
+describe('sin invitar al validar (tarea 1.96)', function () {
+    beforeEach(function () {
+        invitationsOnValidation(false);
+        $this->teacher->update(['institutional_email' => 'ana.perez@cdjuarez.tecnm.mx']);
+        CatalogReview::factory()->validated()->create(['term_id' => Term::factory()->current()->create()->id, 'department_id' => $this->sc->id, 'catalog' => Catalog::Teachers]);
+    });
+
+    it('AC-07: al jefe «Enviar invitación» le sale deshabilitado con «Por ahora el acceso lo da el admin.» aunque su departamento ya validó', function () {
+        $item = domOf($this->actingAs($this->jefe)->get(route('faculty.teachers.show', $this->teacher->id))->assertOk())->querySelector('[data-testid="resend-invitation"]');
+
+        expect(textOf($item))->toBe('Enviar invitación Por ahora el acceso lo da el admin.');
+
+        Livewire::actingAs($this->jefe)->test('faculty::pages.teacher', ['teacher' => $this->teacher->id])->call('resendInvitation');
+
+        Notification::assertNothingSent();
+        expect($this->user->fresh()->access_invited_at)->toBeNull();
+    });
+
+    it('AC-07: al jefe «Reenviar invitación» también le sale deshabilitado, con el mismo motivo, y no manda nada', function () {
+        app(SendAccessInvitation::class)->handle($this->user, 'ana.perez@cdjuarez.tecnm.mx');
+        Notification::fake();
+
+        $item = domOf($this->actingAs($this->jefe)->get(route('faculty.teachers.show', $this->teacher->id))->assertOk())->querySelector('[data-testid="resend-invitation"]');
+
+        expect(textOf($item))->toBe('Reenviar invitación Por ahora el acceso lo da el admin.');
+
+        Livewire::actingAs($this->jefe)->test('faculty::pages.teacher', ['teacher' => $this->teacher->id])->call('resendInvitation');
+
+        Notification::assertNothingSent();
+    });
+
+    it('CF-07: el admin sí manda y reenvía la invitación desde la ficha', function () {
+        $item = domOf($this->actingAs($this->admin)->get(route('faculty.teachers.show', $this->teacher->id))->assertOk())->querySelector('[data-testid="resend-invitation"]');
+
+        expect(textOf($item))->toBe('Enviar invitación');
+
+        $page = Livewire::actingAs($this->admin)->test('faculty::pages.teacher', ['teacher' => $this->teacher->id])->call('resendInvitation');
+
+        expect(lastToastOf($page))->type->toBe('success');
+        Notification::assertSentOnDemandTimes(AccessInvitation::class, 1);
+    });
 });

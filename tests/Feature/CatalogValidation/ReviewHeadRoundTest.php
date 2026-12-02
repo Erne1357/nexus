@@ -41,6 +41,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     $this->term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
     $this->campus = Campus::factory()->create(['code' => 'C2']);
     $this->sis = Department::factory()->create(['code' => '110100', 'name' => 'Sistemas y Computación']);
