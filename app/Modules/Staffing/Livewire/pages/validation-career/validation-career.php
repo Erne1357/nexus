@@ -140,7 +140,7 @@ new #[Title('Validar la carga')] class extends Component
         $observation = $this->observationOrFail($id);
 
         if (! $observation->isPending()) {
-            $this->addError('observation', 'La observación ya no está pendiente.');
+            $this->error('La observación ya no está pendiente.');
 
             return;
         }
@@ -213,7 +213,7 @@ new #[Title('Validar la carga')] class extends Component
         try {
             $action->handle($observation, Auth::user());
         } catch (ValidationException $e) {
-            $this->addError('observation', (string) collect($e->errors())->flatten()->first());
+            $this->error((string) collect($e->errors())->flatten()->first());
 
             return;
         }
@@ -266,6 +266,7 @@ new #[Title('Validar la carga')] class extends Component
             'semesterOptions' => $semesters->map(fn (int $semester): array => ['id' => (string) $semester, 'name' => "Semestre {$semester}"])->prepend(['id' => '', 'name' => 'Todos los semestres'])->all(),
             'missing' => $missing,
             'kinds' => LoadObservationKind::cases(),
+            'needsQuantity' => LoadObservationKind::tryFrom($this->kind)?->needsQuantity() ?? false,
             'formSubject' => $kindSubject,
             'formDepartment' => $this->kind === LoadObservationKind::MissingSubject->value
                 ? $missing->firstWhere('id', $this->subjectId)?->department
@@ -291,7 +292,7 @@ new #[Title('Validar la carga')] class extends Component
     private function observationOrFail(string $id): LoadObservation
     {
         /** @var LoadObservation $observation */
-        $observation = KeyLookup::findOrFail(LoadObservation::query()->visible(), $id);
+        $observation = KeyLookup::findOrFail(LoadObservation::query()->visible()->where('term_id', $this->termId)->where('modality_id', $this->modalityId), $id);
         $this->authorize('update', $observation);
 
         return $observation;

@@ -34,12 +34,6 @@
             Revisa que la carga traiga lo que propusiste. Si falta o sobra algo, márcalo con una observación: la atiende el jefe de proyecto docente. Validar no detiene la orden de selección.
         </x-alert>
 
-        @foreach (['observation'] as $key)
-            @error($key)
-                <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft text-sm" :title="$message" data-testid="validation-error" />
-            @enderror
-        @endforeach
-
         <div class="grid gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_21rem] min-[1100px]:items-start">
             <section class="min-w-0 space-y-3" aria-label="Materias de la carga">
                 <div class="flex flex-wrap items-center gap-3">
@@ -55,15 +49,56 @@
                     </div>
                 </div>
 
-                <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
-                    <table class="table" data-testid="validation-table">
+                {{-- Desde md, la tabla; en celular cada materia es un bloque apilado (DESIGN.md, «Revisión por registro»). --}}
+                <ul class="space-y-3 md:hidden" data-testid="validation-cards">
+                    @foreach ($visible as $row)
+                        <li class="space-y-2 rounded-box border border-base-300 bg-base-100 p-3" wire:key="card-{{ $row->subject->id }}" data-subject="{{ $row->subject->code }}">
+                            <div class="flex items-start gap-3">
+                                <span class="font-mono text-sm tabular-nums text-neutral">Sem. {{ $row->semester }}</span>
+                                <div class="min-w-0">
+                                    <div class="font-semibold leading-snug">{{ $row->subject->name }}</div>
+                                    <div class="font-mono text-xs text-neutral">{{ $row->subject->code }}@if ((string) $row->department->getKey() !== (string) $majorityDepartment) · {{ $row->department->code }}@endif</div>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap gap-1.5">
+@foreach ($row->groups as $line)
+@forelse ($line['chips'] as $chip)
+<span class="whitespace-nowrap rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium"><b>{{ $line['group']->code }}</b> {{ $chip['label'] }}</span>
+@empty
+<span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 font-mono text-xs"><b>{{ $line['group']->code }}</b> Sin horario</span>
+@endforelse
+@endforeach
+                            </div>
+                            <p class="text-sm text-neutral"><span class="font-mono tabular-nums text-base-content">{{ $row->seats }}</span> lugares · {{ $row->subject->required_space?->label() ?? 'Sin marcar' }}</p>
+@if ($row->observation)
+<button type="button" class="btn btn-sm max-md:h-11 max-md:w-full {{ $row->observation->isPending() ? 'btn-warning btn-soft' : 'btn-success btn-soft' }}"
+@if ($row->observation->isPending()) wire:click="editObservation('{{ $row->observation->id }}')" @else wire:click="openObservation('{{ $row->subject->id }}')" @endif data-testid="observation-badge">
+<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />{{ $row->observation->kind->label() }}@unless ($row->observation->isPending()) · atendida @endunless
+</button>
+@else
+<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
+<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
+</button>
+@endif
+                        </li>
+                    @endforeach
+                    @if ($visible === [])
+                        <li class="rounded-box border border-base-300 bg-base-100 py-6 text-center text-neutral">No hay materias con ese filtro.</li>
+                    @endif
+                    <li>
+                        <button type="button" class="btn btn-sm btn-ghost w-full max-md:h-11" wire:click="openMissingSubject"><x-icon name="o-plus" class="h-4 w-4" aria-hidden="true" />Falta una materia que no está en la carga</button>
+                    </li>
+                </ul>
+
+                <div class="hidden overflow-x-auto rounded-box border border-base-300 bg-base-100 md:block">
+                    <table class="table table-sm" data-testid="validation-table">
                         <thead>
                             <tr class="bg-base-200 text-base-content">
                                 <th class="text-right">Sem.</th>
-                                <th>Materia</th>
+                                <th class="min-w-44">Materia</th>
                                 <th>Grupos</th>
                                 <th class="text-right">Lugares</th>
-                                <th>Espacio</th>
+                                <th class="whitespace-nowrap">Espacio</th>
                                 <th><span class="sr-only">Observación</span></th>
                             </tr>
                         </thead>
@@ -75,26 +110,28 @@
                                         <div class="font-semibold">{{ $row->subject->name }}</div>
                                         <div class="font-mono text-xs text-neutral">{{ $row->subject->code }}@if ((string) $row->department->getKey() !== (string) $majorityDepartment) · {{ $row->department->code }}@endif</div>
                                     </td>
-                                    <td>
-                                        <div class="flex flex-wrap gap-1.5">
-                                            @foreach ($row->groups as $line)
-                                                <span class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium">{{ $line['group']->code }} {{ $line['chips'][0]['label'] ?? 'Sin horario' }}</span>
-                                            @endforeach
-                                        </div>
-                                    </td>
+                                    <td><div class="flex flex-wrap gap-1.5">
+@foreach ($row->groups as $line)
+@forelse ($line['chips'] as $chip)
+<span class="whitespace-nowrap rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium"><b>{{ $line['group']->code }}</b> {{ $chip['label'] }}</span>
+@empty
+<span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 font-mono text-xs"><b>{{ $line['group']->code }}</b> Sin horario</span>
+@endforelse
+@endforeach
+                                    </div></td>
                                     <td class="text-right font-mono tabular-nums">{{ $row->seats }}</td>
-                                    <td>{{ $row->subject->required_space?->label() ?? 'Sin marcar' }}</td>
-                                    <td class="text-right">
-                                        @if ($row->observation)
-                                            <button type="button" class="btn btn-sm max-md:h-11 {{ $row->observation->isPending() ? 'btn-warning btn-soft' : 'btn-success btn-soft' }}"
-                                                @if ($row->observation->isPending()) wire:click="editObservation('{{ $row->observation->id }}')" @else wire:click="openObservation('{{ $row->subject->id }}')" @endif data-testid="observation-badge">
-                                                <x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />{{ $row->observation->kind->label() }}@unless ($row->observation->isPending()) · atendida @endunless
-                                            </button>
-                                        @else
-                                            <button type="button" class="btn btn-sm btn-ghost max-md:h-11" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
-                                                <x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
-                                            </button>
-                                        @endif
+                                    <td class="whitespace-nowrap">{{ $row->subject->required_space?->label() ?? 'Sin marcar' }}</td>
+                                    <td class="text-right whitespace-nowrap">
+@if ($row->observation)
+<button type="button" class="btn btn-sm max-md:h-11 max-md:w-full {{ $row->observation->isPending() ? 'btn-warning btn-soft' : 'btn-success btn-soft' }}"
+@if ($row->observation->isPending()) wire:click="editObservation('{{ $row->observation->id }}')" @else wire:click="openObservation('{{ $row->subject->id }}')" @endif data-testid="observation-badge">
+<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />{{ $row->observation->kind->label() }}@unless ($row->observation->isPending()) · atendida @endunless
+</button>
+@else
+<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
+<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
+</button>
+@endif
                                     </td>
                                 </tr>
                             @endforeach
@@ -103,7 +140,7 @@
                             @endif
                             <tr>
                                 <td colspan="6">
-                                    <button type="button" class="btn btn-sm btn-ghost max-md:h-11" wire:click="openMissingSubject" data-testid="missing-subject">
+                                    <button type="button" class="btn btn-sm btn-ghost" wire:click="openMissingSubject" data-testid="missing-subject">
                                         <x-icon name="o-plus" class="h-4 w-4" aria-hidden="true" />Falta una materia que no está en la carga
                                     </button>
                                 </td>
@@ -191,7 +228,7 @@
                         <x-select wire:model="groupId" label="Grupo" :options="collect($formSubject->groups)->map(fn ($line) => ['id' => $line['group']->id, 'name' => 'Grupo '.$line['group']->code.' · '.$line['group']->capacity.' lugares'])->prepend(['id' => '', 'name' => 'Todos los grupos'])->all()" data-testid="group-select" />
                     @endif
 
-                    @if (\App\Modules\Staffing\Enums\LoadObservationKind::tryFrom($kind)?->needsQuantity())
+                    @if ($needsQuantity)
                         <div>
                             <x-input wire:model="quantity" type="number" min="1" inputmode="numeric" class="font-mono"
                                 :label="match ($kind) {
