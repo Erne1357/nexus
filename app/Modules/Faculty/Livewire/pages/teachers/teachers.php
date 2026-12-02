@@ -5,6 +5,7 @@ use App\Modules\Academic\Queries\DepartmentQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Livewire\Concerns\ReturnsToValidation;
+use App\Modules\Core\Queries\PositionMailboxQuery;
 use App\Modules\Faculty\Actions\AddAdscription;
 use App\Modules\Faculty\Actions\CreateTeacher;
 use App\Modules\Faculty\Actions\DischargeTeacherFromDepartment;
@@ -129,7 +130,7 @@ new #[Title('Docentes')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(TeacherQuery $teachers, Actor $context): array
+    public function with(TeacherQuery $teachers, Actor $context, PositionMailboxQuery $mailboxes): array
     {
         $options = $teachers->filterOptions($context);
         $this->forgetFiltersOutside($options);
@@ -169,6 +170,7 @@ new #[Title('Docentes')] class extends Component
             ),
             'institutionalDomain' => config('nexus.institutional_email_domain'),
             'institutionalEmailReason' => $editing === null ? null : $this->institutionalEmailReason($editing),
+            'positionMailboxes' => $editing?->user === null ? [] : $mailboxes->forUser($editing->user),
             'canProvision' => Gate::allows('provisionUsers', Teacher::class),
             // La asignación y el acceso son las columnas descriptivas: se ocultan debajo de 1024 y de 1200 px.
             'headers' => [

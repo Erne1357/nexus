@@ -3,6 +3,7 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Actions\DeactivateUser;
+use App\Modules\Core\Actions\SavePositionMailbox;
 use App\Modules\Core\Actions\SetStaffPhoto;
 use App\Modules\Core\Enums\DeactivationReason;
 use App\Modules\Core\Enums\Role;
@@ -103,6 +104,24 @@ describe('ficha', function () {
             ->assertSeeInOrder(['Correo institucional', 'Correo personal'])
             ->call('editData')
             ->assertSeeInOrder(['Correo institucional', 'Correo personal']);
+    });
+
+    it('1.99: «Editar datos» separa el correo personal, el institucional propio y el del puesto (solo lectura)', function () {
+        config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx', 'nexus.institutional_email_domains' => ['cdjuarez.tecnm.mx']]);
+        $this->ana->update(['institutional_email' => 'ana@cdjuarez.tecnm.mx']);
+        $this->docente->roleAssignments()->create(['role' => Role::JefeDepartamento, 'org_unit_id' => $this->ii->id, 'valid_from' => today()->subDay()->toDateString()]);
+        app(SavePositionMailbox::class)->handle(['role' => 'jefe_departamento', 'org_unit_id' => $this->ii->id, 'email' => 'jefatura_ii@cdjuarez.tecnm.mx'], null, $this->admin);
+
+        $html = teacherRecord($this->admin, $this->ana)->call('editData')
+            ->assertSee('Correo personal')->assertSee('Correo institucional')->assertSee('Correo del puesto')
+            ->assertSee('jefatura_ii@cdjuarez.tecnm.mx')->assertSee('ana@cdjuarez.tecnm.mx')
+            ->html();
+
+        expect($html)->not->toContain('wire:model="position_mailbox"');
+    });
+
+    it('1.99: sin puesto con buzón dice que no tiene correo de puesto', function () {
+        teacherRecord($this->admin, $this->ana)->call('editData')->assertSee('Correo del puesto')->assertSee('No ocupa un puesto con buzón.');
     });
 
     it('recuerda la pestaña en la URL y una que no existe muestra Datos', function () {
