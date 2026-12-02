@@ -124,6 +124,7 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
 });
 
 it('el jefe valida en un paso los catálogos sin registros y, ya validados sus docentes, captura un correo desde «sin correo institucional»', function () {
+    invitationsOnValidation();
     $term = Term::factory()->current()->create();
     Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $cb = Department::factory()->create(['code' => '110100', 'name' => 'Ciencias Básicas']);

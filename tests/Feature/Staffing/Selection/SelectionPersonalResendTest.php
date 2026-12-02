@@ -21,6 +21,7 @@ use Tests\Support\Staffing\SelectionWorld;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     Notification::fake();
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx']);
     $this->world = SelectionWorld::create(SelectionStatus::Published);
@@ -84,4 +85,19 @@ it('SEL-13: en una selección cancelada ya no se ofrece el correo personal', fun
     Livewire::actingAs($this->jefe)->test('faculty::pages.teacher', ['teacher' => $this->ana->id])
         ->assertDontSeeHtml('data-testid="resend-personal-invitation"')
         ->assertSee('Falta su correo institucional');
+});
+
+it('SEL-13 (tarea 1.96): con «Invitar a los docentes al validar su catálogo» apagado, el jefe no ve ni usa «Reenviar al correo personal»; el admin sí', function () {
+    invitationsOnValidation(false);
+
+    $page = Livewire::actingAs($this->jefe)->test('faculty::pages.teacher', ['teacher' => $this->ana->id])
+        ->assertDontSeeHtml('data-testid="resend-personal-invitation"')
+        ->assertSee('Por ahora el acceso lo da el admin.')
+        ->call('resendToPersonal')
+        ->assertForbidden();
+
+    Notification::assertSentOnDemandTimes(AccessInvitation::class, 0);
+
+    Livewire::actingAs($this->world->admin)->test('faculty::pages.teacher', ['teacher' => $this->ana->id])
+        ->assertSeeHtml('data-testid="resend-personal-invitation"');
 });

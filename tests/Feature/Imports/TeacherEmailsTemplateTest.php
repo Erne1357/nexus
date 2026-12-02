@@ -38,6 +38,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     Storage::fake('imports');
     Notification::fake();
     $this->term = Term::factory()->current()->create();

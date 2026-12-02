@@ -460,10 +460,11 @@ new #[Title('Ficha del docente')] class extends Component
      * «Reenviar al correo personal» (SEL-13): el jefe de su departamento o el admin, al docente sin correo institucional
      * que está en la cola de una orden de selección (InviteTeacherAccess::resendToPersonal()). Un rechazo, en un toast.
      */
-    public function resendToPersonal(TeacherQuery $teachers, InviteTeacherAccess $inviteTeacherAccess, Actor $context): void
+    public function resendToPersonal(TeacherQuery $teachers, InviteTeacherAccess $inviteTeacherAccess, Actor $context, TeacherAccessQuery $access): void
     {
         $teacher = $teachers->findOrFail($this->teacherId);
         $this->authorize('inviteAccess', $teacher);
+        abort_unless($access->headsMayInvite() || ($teacher->user_id !== null && Gate::allows('invite', $teacher->user)), 403);
         $email = null;
 
         $sent = $this->attempt(function () use ($inviteTeacherAccess, $teacher, $context, &$email): void {
@@ -1000,7 +1001,8 @@ new #[Title('Ficha del docente')] class extends Component
                 ? $access->resetBlocker($teacher) ?? ''
                 : 'Solo el administrador restablece contraseñas.'),
             'inviteReason' => $panelDeactivated || $hasPassword ? null : $this->inviteReason($teacher, $access, $invited),
-            'personalInvite' => $panelDeactivated || $hasPassword || ! Gate::allows('inviteAccess', $teacher) ? null : $access->personalInvitationEmail($teacher),
+            'personalInvite' => $panelDeactivated || $hasPassword || ! Gate::allows('inviteAccess', $teacher)
+                || (! $access->headsMayInvite() && ! ($user !== null && Gate::allows('invite', $user))) ? null : $access->personalInvitationEmail($teacher),
             'invited' => $invited,
             'panelDeactivated' => $panelDeactivated,
         ];
