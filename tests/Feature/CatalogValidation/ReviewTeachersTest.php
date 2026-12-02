@@ -30,6 +30,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    invitationsOnValidation();
     $this->term = Term::factory()->current()->create();
     $this->sc = Department::factory()->create(['code' => 'SC']);
     $this->ii = Department::factory()->create(['code' => 'II']);
