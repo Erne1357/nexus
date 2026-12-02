@@ -2,6 +2,7 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Actions\SetStaffPhoto;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Enums\Role;
@@ -21,6 +22,8 @@ use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -217,4 +220,30 @@ it('el alumno sigue viendo su tablero y no el del docente', function () {
         ->assertOk()
         ->assertSee('data-testid="student-summary"', false)
         ->assertDontSee('data-testid="teacher-summary"', false);
+});
+
+it('CO-04 (1.103): el docente con foto la ve en su ficha del Resumen, con la URL firmada de su foto y sin iniciales', function () {
+    Storage::fake('staff_photos');
+    app(SetStaffPhoto::class)->handle($this->user, UploadedFile::fake()->image('laura.jpg', 700, 900), User::factory()->create());
+
+    tsumPanel($this->user)
+        ->assertSeeHtml('data-testid="summary-photo"')
+        ->assertSeeHtml('/personal/'.$this->user->id.'/foto/')
+        ->assertDontSeeHtml('data-testid="summary-initials"');
+});
+
+it('CO-04 (1.103): el docente sin foto ve sus iniciales', function () {
+    tsumPanel($this->user)
+        ->assertDontSeeHtml('data-testid="summary-photo"')
+        ->assertSeeHtml('data-testid="summary-initials"')
+        ->assertSee('LP');
+});
+
+it('CO-04 (1.103): la foto de otra persona no sale en el Resumen del docente', function () {
+    Storage::fake('staff_photos');
+    app(SetStaffPhoto::class)->handle($other = User::factory()->create(), UploadedFile::fake()->image('otra.jpg', 700, 900), User::factory()->create());
+
+    tsumPanel($this->user)
+        ->assertDontSeeHtml('data-testid="summary-photo"')
+        ->assertDontSeeHtml('/personal/'.$other->id.'/');
 });
