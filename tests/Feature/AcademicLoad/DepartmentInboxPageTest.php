@@ -33,6 +33,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->campus = Campus::factory()->create(['code' => 'C2']);
     $this->term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
     TermOpening::factory()->create(['term_id' => $this->term->id, 'modality_id' => modalityOf('PRES')->id]);

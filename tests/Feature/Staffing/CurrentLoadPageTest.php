@@ -25,6 +25,8 @@ use Tests\Support\Staffing\AssignmentWorld;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->world = AssignmentWorld::create();
     $this->isc = $this->world->career('ISC');
     $this->poo = $this->world->subject('SCC-1013', 'Programación Orientada a Objetos');

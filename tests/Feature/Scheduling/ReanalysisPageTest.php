@@ -27,6 +27,8 @@ use Tests\Support\Scheduling\ReanalysisWorld;
 */
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->world = ReanalysisWorld::create();
     $this->jefe = $this->world->head();
 });
