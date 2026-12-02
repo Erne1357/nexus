@@ -15,6 +15,7 @@ use App\Modules\Core\Authorization\PermissionGrantRules;
 use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Authorization\RoleAccess;
 use App\Modules\Core\Authorization\ScopeLabels;
+use App\Modules\Core\Authorization\SessionTimeout;
 use App\Modules\Core\Console\MigrationPlanCommand;
 use App\Modules\Core\Console\ProvisionStaffCommand;
 use App\Modules\Core\Console\SeedDemo;
@@ -92,6 +93,7 @@ use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
 use App\Modules\Core\View\Components\Drawer;
+use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Scheduling\Schedule;
@@ -230,6 +232,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // El x-drawer de MaryUI con id de casilla único en la página y estable entre renders (issue #754); registrado después del paquete, gana el alias.
         Blade::component('mary-drawer', Drawer::class);
         Blade::component(config('mary.prefix').'drawer', Drawer::class);
+        // AC-25: el límite de inactividad de la sesión para el navegador, en el <head> del layout.
+        Blade::component('session-timeout', SessionTimeoutMeta::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SeedDemo::class, SyncTermsFromData::class, MigrationPlanCommand::class, ProvisionStaffCommand::class]);
@@ -399,11 +403,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
     /**
      * El interruptor de la carga académica (MN-05), seguido del de los jefes y JPD por etapa (MN-06), y qué perfiles inician
-     * sesión (AC-21), que solo cambia el admin.
+     * sesión (AC-21), que solo cambia el admin; y, en su propia tarjeta «Sesión», el cierre por inactividad (AC-25).
      */
     public function settings(): array
     {
-        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition()];
+        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition(), ...SessionTimeout::definitions()];
     }
 
     /**
