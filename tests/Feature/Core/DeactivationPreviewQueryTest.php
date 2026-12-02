@@ -87,7 +87,7 @@ it('CF-09: si también es docente, lo dice con sus departamentos y no lista su n
     expect($preview->isTeacher())->toBeTrue()
         ->and($preview->assignments)->toBe([])
         ->and($preview->teacherDepartments)->toBe([['code' => 'II', 'name' => 'Ingeniería Industrial'], ['code' => 'SC', 'name' => 'Sistemas y Computación']])
-        ->and($preview->teacherNotice())->toBe('Sigue en el catálogo de docentes. Para darlo de baja como docente, usa «Quitar de II» y «Quitar de SC» en Docentes.');
+        ->and($preview->teacherNotice())->toBe('Sigue en el catálogo de docentes. Para darlo de baja como docente, usa «Desasignar de II» y «Desasignar de SC» en Docentes.');
 });
 
 it('CF-09: un docente sin departamento también sigue en el catálogo', function () {

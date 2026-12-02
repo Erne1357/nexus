@@ -28,7 +28,8 @@ it('el jefe de SC da de alta un docente y lo ve en su lista', function () {
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->click('[data-menu-area="recursos_humanos"] [data-menu-flip="icon"]')
+        ->assertNotPresent('[data-menu-area="recursos_humanos"]') // MN-08: Docentes no va en el menú del jefe, pero la ruta abre
+        ->navigate('/faculty/teachers')
         ->assertPathIs('/faculty/teachers')
         ->assertSee('Ana Pérez')
         ->press('Nuevo docente')

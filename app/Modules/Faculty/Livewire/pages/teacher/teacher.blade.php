@@ -361,7 +361,7 @@
                     </header>
 
                     @foreach ($record->adscriptions as $adscription)
-                        {{-- El nombre arriba y las acciones debajo: «Quitar de <Departamento>» lleva el nombre completo (D10) y no cabe a un lado. --}}
+                        {{-- El nombre arriba y las acciones debajo: «Desasignar de <Departamento>» lleva el nombre completo (D10) y no cabe a un lado. --}}
                         <div wire:key="adscription-{{ $adscription->id }}" class="space-y-1 border-b border-base-300 px-5 py-3 last:border-b-0">
                             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                                 <span class="font-mono text-neutral">{{ $adscription->department?->code }}</span> <span class="font-semibold">{{ $adscription->department?->name }}</span>
@@ -381,10 +381,10 @@
                                 @endunless
 
                                 @if ($removal[$adscription->id] === null)
-                                    <x-button label="Quitar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start text-error" wire:click="confirmRemoveAdscription('{{ $adscription->id }}')" spinner="confirmRemoveAdscription('{{ $adscription->id }}')" :data-testid="'remove-adscription-'.$adscription->id" />
+                                    <x-button label="Desasignar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start text-error" wire:click="confirmRemoveAdscription('{{ $adscription->id }}')" spinner="confirmRemoveAdscription('{{ $adscription->id }}')" :data-testid="'remove-adscription-'.$adscription->id" />
                                 @else
                                     <span class="tooltip tooltip-right" data-tip="{{ $removal[$adscription->id] }}">
-                                        <x-button label="Quitar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start" disabled :data-testid="'remove-adscription-'.$adscription->id" aria-label="Quitar de {{ $adscription->department?->name }}: {{ $removal[$adscription->id] }}" />
+                                        <x-button label="Desasignar de {{ $adscription->department?->name }}" icon="o-trash" class="btn-ghost btn-sm h-auto min-h-8 shrink whitespace-normal py-1 text-start" disabled :data-testid="'remove-adscription-'.$adscription->id" aria-label="Desasignar de {{ $adscription->department?->name }}: {{ $removal[$adscription->id] }}" />
                                     </span>
                                 @endif
                             </div>
@@ -563,14 +563,14 @@
         </x-form>
     </x-modal>
 
-    <x-modal wire:model="showRemoveAdscriptionModal" :title="$removing ? 'Quitar de '.$removing->department?->name : 'Quitar de un departamento'" box-class="max-w-lg" separator>
+    <x-modal wire:model="showRemoveAdscriptionModal" :title="$removing ? 'Desasignar de '.$removing->department?->name : 'Desasignar de un departamento'" box-class="max-w-lg" separator>
         @if ($removing)
             <p>{{ $removingWarning }}</p>
         @endif
 
         <x-slot:actions>
             <x-button label="Cancelar" @click="$wire.showRemoveAdscriptionModal = false" />
-            <x-button label="Quitar" icon="o-trash" class="btn-error" wire:click="removeAdscription" spinner="removeAdscription" data-testid="confirm-remove-adscription" />
+            <x-button label="Desasignar" icon="o-trash" class="btn-error" wire:click="removeAdscription" spinner="removeAdscription" data-testid="confirm-remove-adscription" />
         </x-slot:actions>
     </x-modal>
 

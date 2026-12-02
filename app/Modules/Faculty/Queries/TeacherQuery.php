@@ -288,8 +288,8 @@ final class TeacherQuery
     }
 
     /**
-     * Qué pasa si se quita al docente de esa asignación (D10, confirmado el 14 de noviembre de 2026), para la
-     * confirmación de «Quitar de <Departamento>» en la lista y en la ficha: si era su último departamento, queda dado
+     * Qué pasa si se desasigna al docente de esa asignación (D10, confirmado el 14 de noviembre de 2026), para la
+     * confirmación de «Desasignar de <Departamento>» en la lista y en la ficha: si era su último departamento, queda dado
      * de baja y su cuenta se inhabilita (CV8); si no, solo sale de ese departamento, y si era la principal dice cuál
      * queda, con la regla de RemoveAdscription (la más antigua de las que quedan: `$adscriptions` llegan en ese orden
      * detrás de la principal, con su departamento).
