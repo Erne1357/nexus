@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Modules\Staffing\Actions\Validation;
+
+use App\Modules\Staffing\Enums\LoadObservationKind;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * VC-02: las reglas de forma que comparten registrar y editar una observación (tipo, cantidad y nota).
+ */
+trait ValidatesObservation
+{
+    /**
+     * @return array{0: ?int, 1: ?string} la cantidad y la nota ya limpias
+     *
+     * @throws ValidationException
+     */
+    private function cleanKindFields(LoadObservationKind $kind, ?int $quantity, ?string $note): array
+    {
+        $note = $note === null ? null : trim($note);
+        $note = $note === '' ? null : $note;
+
+        if ($note !== null && mb_strlen($note) > 500) {
+            throw ValidationException::withMessages(['note' => 'La nota no puede pasar de 500 caracteres.']);
+        }
+
+        if ($kind === LoadObservationKind::Other && $note === null) {
+            throw ValidationException::withMessages(['note' => 'Escribe la nota de la observación.']);
+        }
+
+        if ($kind->needsQuantity() && ($quantity === null || $quantity < 1)) {
+            throw ValidationException::withMessages(['quantity' => 'Indica la cantidad, mayor que cero.']);
+        }
+
+        return [$kind->needsQuantity() ? $quantity : null, $note];
+    }
+}

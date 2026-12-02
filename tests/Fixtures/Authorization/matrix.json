@@ -17,6 +17,7 @@
             "solver.career_run.view",
             "staffing.change_request.apply_schedule",
             "staffing.change_request.request",
+            "staffing.load_validation.career",
             "students.student.view"
         ],
         "directivo": [
@@ -112,6 +113,7 @@
             "staffing.change_request.decide",
             "staffing.change_request.view",
             "staffing.honorarios.authorize",
+            "staffing.load_validation.department",
             "staffing.ranking.view",
             "staffing.selection.view",
             "staffing.teacher.assign",
@@ -137,6 +139,7 @@
             "faculty.teacher_qualification.manage",
             "scheduling.schedule.view",
             "staffing.change_request.view",
+            "staffing.load_validation.department",
             "staffing.ranking.view",
             "staffing.selection.view",
             "staffing.teacher.assign",
@@ -321,6 +324,8 @@
             "staffing.change_request.request",
             "staffing.change_request.view",
             "staffing.honorarios.authorize",
+            "staffing.load_validation.career",
+            "staffing.load_validation.department",
             "staffing.ranking.view",
             "staffing.selection.manage",
             "staffing.selection.view",
