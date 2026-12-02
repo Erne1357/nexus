@@ -312,6 +312,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 StaffingPermission::ChangeRequestDecide,
                 StaffingPermission::ChangeRequestApplyRoom,
                 StaffingPermission::HonorariosAuthorize,
+                StaffingPermission::LoadValidationDepartment,
             ],
             Role::JefeProyectoDocente->value => [
                 StaffingPermission::RankingView,
@@ -319,10 +320,12 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 StaffingPermission::TeacherLoadView,
                 StaffingPermission::ChangeRequestView,
                 StaffingPermission::SelectionView,
+                StaffingPermission::LoadValidationDepartment,
             ],
             Role::Coordinador->value => [
                 StaffingPermission::ChangeRequestRequest,
                 StaffingPermission::ChangeRequestApplySchedule,
+                StaffingPermission::LoadValidationCareer,
             ],
         ];
     }
