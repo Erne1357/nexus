@@ -37,7 +37,7 @@ function selectionNotices(): array
     $at = CarbonImmutable::parse('2027-01-04 09:00', 'America/Ciudad_Juarez');
 
     return [
-        'su turno al publicar' => [fn () => new SelectionTurnPublished('term', 'modality', 'Sistemas y Computación', $at, $at->addMinutes(30)), [], ['lunes 4 de enero', '9:00', '9:30', '«Oferta»']],
+        'su turno al publicar' => [fn () => new SelectionTurnPublished('term', 'modality', 'Sistemas y Computación', $at, $at->addMinutes(30)), [], ['lunes 4 de enero', '9:00', '9:30', '«Oferta Académica»']],
         '10 minutos antes' => [fn () => new SelectionTurnStarting('term', 'modality', $at, false, $at->addMinutes(30)), [], ['10 minutos', '9:00']],
         'al empezar' => [fn () => new SelectionTurnStarting('term', 'modality', $at, true, $at->addMinutes(30)), [], ['Empezó tu turno', '9:30']],
         'la ronda extra' => [fn () => new SelectionExtraRoundScheduled('term', 'modality', $at), [], ['ronda extra', 'lunes 4 de enero', '9:00']],

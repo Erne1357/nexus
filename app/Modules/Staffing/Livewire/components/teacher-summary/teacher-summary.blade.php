@@ -108,7 +108,7 @@
                     <span @class(['flex items-start gap-1 text-sm', 'text-warning' => $over, 'text-neutral' => ! $over])>@if ($over)<x-icon name="o-exclamation-triangle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />@endif{{ $planTile['band_text'] ?? $planTile['limit_label'] }}</span>
                 </div>
                 <div @class(['flex flex-col gap-1.5 border-base-300 border-l px-4 py-3.5 max-desktop:border-t md:px-5', 'max-desktop:border-l-0' => $tileCount === 3, 'text-warning' => $tiles['remaining']['over']])>
-                    <span @class([$label, 'text-warning!' => $tiles['remaining']['over']])>Restantes</span>
+                    <span @class([$label, 'text-warning!' => $tiles['remaining']['over']])>Actividades de Apoyo/Administración</span>
                     <span class="font-mono text-[26px] font-semibold leading-none tabular-nums" data-testid="tile-remaining">{{ $tiles['remaining']['hours'] }} <span class="font-sans text-base font-normal @if (! $tiles['remaining']['over']) text-neutral @endif">h</span></span>
                     <span @class(['text-sm', 'text-neutral' => ! $tiles['remaining']['over']])>{{ $tiles['remaining']['caption'] }}</span>
                 </div>
@@ -251,7 +251,7 @@
                                 <span class="text-sm text-neutral"><span class="font-mono">{{ count($planning['groups']) }}</span> {{ count($planning['groups']) === 1 ? 'grupo' : 'grupos' }}@if ($h['external'] > 0) · <span class="font-mono">{{ $h['external'] }}</span> h de otra modalidad @endif</span>
                             </div>
                             <div @class(['min-w-0 border-l border-base-300 px-3 py-2.5', 'bg-success/10 text-success' => $h['remaining'] >= 0, 'bg-warning/10 text-warning' => $h['remaining'] < 0])>
-                                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em]">Restantes</span>
+                                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em]">Actividades de Apoyo/Administración</span>
                                 <b class="block font-mono text-[26px] leading-tight">{{ $h['remaining'] }}<small class="font-sans text-sm font-normal"> h</small></b>
                                 <span class="text-sm">{{ $tiles['remaining']['caption'] }}</span>
                             </div>

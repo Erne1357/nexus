@@ -53,10 +53,10 @@ final class SelectionTurnStarting extends SelectionTeacherNotice
             ->subject($this->title())
             ->greeting(self::greetingFor($notifiable))
             ->line($this->started
-                ? "Empezó tu turno de selección: arrancó a las {$start}{$until}. Elige tus grupos y su salón en «Oferta»."
-                : "Tu turno de selección empieza en 10 minutos, a las {$start}{$until}. Abre «Oferta» para tener a la mano los grupos libres.")
+                ? "Empezó tu turno de selección: arrancó a las {$start}{$until}. Elige tus grupos y su salón en «Oferta Académica»."
+                : "Tu turno de selección empieza en 10 minutos, a las {$start}{$until}. Abre «Oferta Académica» para tener a la mano los grupos libres.")
             ->line('Cuando tengas tus grupos, usa «Terminar mi carga».')
-            ->action('Abrir Oferta', route('staffing.offer'));
+            ->action('Abrir Oferta Académica', route('staffing.offer'));
     }
 
     private function title(): string

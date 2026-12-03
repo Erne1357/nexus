@@ -289,7 +289,7 @@ describe('SEL-21: sin su lugar en el ranking', function () {
 
         expect($definition)->not->toBeNull()
             ->and($definition->default)->toBeFalse()
-            ->and($definition->label)->toBe('Mostrar al docente su lugar en el ranking (Oferta)')
+            ->and($definition->label)->toBe('Mostrar al docente su lugar en el ranking (Oferta Académica)')
             ->and(OfferRankingVisibility::shown())->toBeFalse();
 
         offerRanking();

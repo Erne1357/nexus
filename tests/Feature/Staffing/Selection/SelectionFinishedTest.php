@@ -173,7 +173,7 @@ it('un docente de otro departamento recibe 403 en el drawer de la selección ter
     Livewire::actingAs($other->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $this->world->selection->id])->assertForbidden();
 
     expect($this->group->fresh()->teacher_id)->toBe($this->dos->id)
-        ->and(myspaceOf($other->user))->toBe(['Resumen', 'Mi carga', 'Oferta']);
+        ->and(myspaceOf($other->user))->toBe(['Resumen', 'Mi carga', 'Oferta Académica']);
 });
 
 it('«Orden de selección» sale en Mi espacio solo con una selección a la vista, y no al admin ni al jefe de otro departamento', function () {

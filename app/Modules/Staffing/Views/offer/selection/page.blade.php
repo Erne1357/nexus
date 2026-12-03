@@ -19,7 +19,7 @@
 <div class="space-y-4" @if ($selection->status->isLive()) wire:poll.5s @endif data-testid="selection-offer">
     <div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $inQueue ? 'Oferta del departamento' : 'Orden de selección' }}</h1>
+            <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $inQueue ? 'Oferta Académica' : 'Orden de selección' }}</h1>
             <x-core::status-badge :tone="$tone" :icon="$icon" :label="$label" />
         </div>
         <p class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-neutral" data-testid="selection-meta">
