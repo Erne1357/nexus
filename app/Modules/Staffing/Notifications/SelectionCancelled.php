@@ -53,6 +53,6 @@ final class SelectionCancelled extends SelectionTeacherNotice
             ->greeting(self::greetingFor($notifiable))
             ->line("Se canceló la orden de selección de carga de {$this->department}{$when}.")
             ->line('Tu turno ya no corre. Si se vuelve a publicar, te llega por aquí tu nueva hora.')
-            ->action('Abrir Oferta', route('staffing.offer'));
+            ->action('Abrir Oferta Académica', route('staffing.offer'));
     }
 }

@@ -51,6 +51,6 @@ final class SelectionExtraRoundScheduled extends SelectionTeacherNotice
             ->greeting(self::greetingFor($notifiable))
             ->line('Tu carga quedó incompleta en tu turno, así que vuelves a elegir en la ronda extra, en el mismo orden.')
             ->line('Tu nuevo turno es el '.$start->translatedFormat('l j \d\e F').' a las '.$start->format('G:i').'. Lo que ya elegiste sigue a tu nombre.')
-            ->action('Ver mi turno en Oferta', route('staffing.offer'));
+            ->action('Ver mi turno en Oferta Académica', route('staffing.offer'));
     }
 }

@@ -733,7 +733,7 @@ Supuestos por confirmar:
 
 ## Lo que ve el docente con la carga publicada (P8)
 
-Con la carga de un departamento publicada, el docente ve lo publicado en «Mi carga» y en la «Oferta del departamento»; antes de publicar, lo vivo (confirmado el 10 de noviembre de 2026). Se decide carga por carga (periodo, campus y departamento), así que un docente puede ver a la vez una carga publicada y otra viva, en dos campus o en dos departamentos. Lo publicado es la última versión de la carga (`load_snapshots`), la misma que lee la consulta pública.
+Con la carga de un departamento publicada, el docente ve lo publicado en «Mi carga» y en la «Oferta del departamento» (en pantalla, «Oferta Académica» desde el 3 de diciembre de 2026, pedido del usuario del 3 de diciembre de 2026); antes de publicar, lo vivo (confirmado el 10 de noviembre de 2026). Se decide carga por carga (periodo, campus y departamento), así que un docente puede ver a la vez una carga publicada y otra viva, en dos campus o en dos departamentos. Lo publicado es la última versión de la carga (`load_snapshots`), la misma que lee la consulta pública.
 
 Supuestos por confirmar:
 

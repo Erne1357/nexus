@@ -67,7 +67,7 @@ use Mary\Traits\Toast;
  * `staffing.teacher.assign` sobre el grupo, asigna a mano. El docente sale siempre del usuario de la sesión. Filtros:
  * materia en `?q=` y «Todos · Libres · Míos» en `?grupos=`. Con varias selecciones a la vista, `?depto=` elige.
  */
-new #[Title('Oferta del departamento')] class extends Component
+new #[Title('Oferta Académica')] class extends Component
 {
     use Toast;
 
