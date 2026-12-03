@@ -158,11 +158,13 @@ const simplify=path=>{if(path.length<3)return path.slice();const s=[path[0]];let
 // conectores de acceso al pavimento
 {NET_DONE=true;}
 // árboles en áreas verdes
-{let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1);let n=0;
+{let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1);let n=0;const trunks=[],crowns=[];
   const blocked=(x,z,d)=>{const [ci,cj]=cellOf([x,z]);for(let dj=-d;dj<=d;dj++)for(let di=-d;di<=d;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=GW||j>=GH)return true;const k=j*GW+i;if(grid[k]||cost[k]!==30)return true}return false};
   for(let k=0;k<14000&&n<380;k++){const x=minX+rr()*(maxX-minX),z=minZ+rr()*(maxZ-minZ);const [ci,cj]=cellOf([x,z]);const green=cost[cj*GW+ci]===30;if(!green)continue;if(blocked(x,z,2))continue;
     if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;const sc=.7+rr()*.7;
-    const t=new THREE.Mesh(tg,MT.tronco);t.position.set(x,1.5,z);t.name='arbol_tronco_'+n;const c=new THREE.Mesh(cg,MT.copa);c.position.set(x,3+2.4*sc,z);c.scale.setScalar(sc);c.name='arbol_copa_'+n;root.add(t,c);n++}}
+    trunks.push(new THREE.Matrix4().makeTranslation(x,1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,3+2.4*sc,z));n++}
+  // Una malla instanciada por parte del árbol: 2 draw calls en lugar de dos por árbol (hasta 760), que pesaban en celulares.
+  for(const [geo,mat,ms,name] of [[tg,MT.tronco,trunks,'arboles_troncos'],[cg,MT.copa,crowns,'arboles_copas']]){const im=new THREE.InstancedMesh(geo,mat,ms.length);ms.forEach((m,i)=>im.setMatrixAt(i,m));im.name=name;root.add(im)}}
 
 stage.setObject(root);
 camera.near=1;camera.far=5000;camera.updateProjectionMatrix();
