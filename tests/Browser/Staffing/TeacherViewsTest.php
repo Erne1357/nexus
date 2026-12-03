@@ -51,7 +51,7 @@ it('el docente abre la oferta sin su lugar en el ranking (SEL-21), toca un grupo
         ->press('Entrar')
         ->assertPathIs('/')
         ->navigate('/mi-espacio/oferta')
-        ->assertSee('Oferta del departamento')
+        ->assertSee('Oferta Académica')
         ->assertSee('Semestre 1')
         ->assertSee('Fundamentos de Programación')
         ->assertSee('Asignado')
@@ -68,7 +68,7 @@ it('el docente abre la oferta sin su lugar en el ranking (SEL-21), toca un grupo
         ->assertSee('Mi carga')
         ->assertSee('Lunes')
         ->assertSee('7:00–9:00')
-        ->assertSee('Restantes')
+        ->assertSee('Actividades de Apoyo/Administración')
         ->assertNoJavaScriptErrors();
 });
 

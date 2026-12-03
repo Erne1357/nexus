@@ -102,12 +102,13 @@ it('la banda a la que llega la credencial tiene las medidas de la banda de la ap
     }
 });
 
-it('LG-03: el login muestra la diapositiva oficial con el nombre completo de Nexus, sin avisos y sin puntos', function () {
+it('LG-03: el login muestra la diapositiva oficial con el nombre completo de Nexus y el aviso de derechos, sin avisos y sin puntos', function () {
     $page = domOf($this->get('/login')->assertOk());
     $slide = $page->querySelector('[data-testid="login-official-slide"]');
 
     expect($slide)->not->toBeNull()
         ->and(textOf($slide))->toContain('Nexus — Sistema Integral de Información del ITCJ')
+        ->and(textOf($slide))->toContain('© 2026 Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo')
         ->and($slide->parentElement->parentElement->getAttribute('data-testid'))->toBe('login-placa')
         ->and($page->querySelector('[data-login-photos] img'))->not->toBeNull()
         ->and($page->querySelector('button[aria-label^="Diapositiva"]'))->toBeNull();
