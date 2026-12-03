@@ -3,8 +3,20 @@
     búsqueda y filtros, sin acción principal porque los alumnos llegan de la importación; tabla en una
     superficie blanca con filete, el número de control en Mono y el estatus con su insignia; al pie, el rango
     y la paginación. Debajo de 768 px, renglones apilados (control, nombre y estatus; luego el detalle).
+
+    Al abrir la ficha de un alumno guarda la posición del scroll; al volver a la lista (el enlace «Alumnos» de la ficha
+    o el menú, que también recuerda la página) regresa a ese punto. «Atrás» del navegador ya lo hace solo (wire:navigate).
+    El scroll va en un setTimeout porque Livewire sube a la cima en una microtarea que corre después de livewire:navigated.
 --}}
-<div>
+<div
+    x-data
+    x-init="const y = sessionStorage.getItem('nexus.alumnos.scroll');
+        if (y !== null) {
+            sessionStorage.removeItem('nexus.alumnos.scroll');
+            document.addEventListener('livewire:navigated', () => setTimeout(() => $el.isConnected && window.scrollTo(0, Number(y))), { once: true });
+        }"
+    x-on:click="$event.target.closest('[data-keeps-scroll]') && $event.button === 0 && ! ($event.ctrlKey || $event.metaKey || $event.shiftKey) && sessionStorage.setItem('nexus.alumnos.scroll', window.scrollY)"
+>
     <x-header title="Alumnos" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             Los alumnos que llegan del SII, con su avance en la retícula. Solo lectura: se actualizan con cada importación de alumnos y de kárdex.
@@ -71,7 +83,7 @@
                 @endscope
 
                 @scope('actions', $student)
-                    <a href="{{ route('students.show', $student) }}" wire:navigate class="btn btn-ghost btn-sm whitespace-nowrap" aria-label="Ver la ficha de {{ $student->control_number }}" data-testid="show-{{ $student->control_number }}">
+                    <a href="{{ route('students.show', $student) }}" wire:navigate data-keeps-scroll class="btn btn-ghost btn-sm whitespace-nowrap" aria-label="Ver la ficha de {{ $student->control_number }}" data-testid="show-{{ $student->control_number }}">
                         <x-icon name="o-eye" class="w-4 h-4" /><span class="whitespace-nowrap max-[1200px]:hidden">Ver ficha</span>
                     </a>
                 @endscope
@@ -93,7 +105,7 @@
                             <span class="font-mono">{{ $student->career->code }}</span> · semestre <span class="font-mono">{{ $student->current_semester ?? '—' }}</span>
                             @if ($student->progress) · <span class="font-mono">{{ $student->progress->credits_approved }}</span> créditos @endif
                         </div>
-                        <a href="{{ route('students.show', $student) }}" wire:navigate class="btn btn-ghost btn-sm -ml-3">
+                        <a href="{{ route('students.show', $student) }}" wire:navigate data-keeps-scroll class="btn btn-ghost btn-sm -ml-3">
                             <x-icon name="o-eye" class="w-4 h-4" />Ver ficha
                         </a>
                     </li>
