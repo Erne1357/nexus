@@ -14,7 +14,8 @@ use Livewire\WithPagination;
  * Listado de alumnos (tarea 1.6): solo lectura, de todos los campus del usuario (la credencial ya no elige campus, #415), con una columna «Campus» y un filtro de campus con «Todos» cuando trabaja en más de uno (WithCampusFilter). Lee con StudentQuery,
  * que deja ver lo mismo que StudentPolicy, y autoriza `viewAny` en mount(). Los filtros se recuerdan en la
  * sesión del usuario y vuelven a la primera página al cambiar (DESIGN.md, "Anatomía de una pantalla de
- * catálogo"). No hay acción principal: los alumnos llegan de la importación del SII.
+ * catálogo"); la página también se recuerda, para volver a ella desde la ficha de un alumno. No hay acción principal:
+ * los alumnos llegan de la importación del SII.
  */
 new #[Title('Alumnos')] class extends Component
 {
@@ -40,9 +41,24 @@ new #[Title('Alumnos')] class extends Component
     #[Session]
     public string $status = '';
 
+    /** La página de la tabla en la que estaba; sin `?page` en la dirección (el enlace «Alumnos» de la ficha) vuelve a ella. */
+    #[Session]
+    public int $listPage = 1;
+
     public function mount(): void
     {
         $this->authorize('viewAny', Student::class);
+
+        if (request()->has('page')) {
+            $this->listPage = $this->getPage();
+        } else {
+            $this->setPage($this->listPage);
+        }
+    }
+
+    public function updatedPage(int $page): void
+    {
+        $this->listPage = $page;
     }
 
     /**
@@ -55,10 +71,17 @@ new #[Title('Alumnos')] class extends Component
         $this->forgetFiltersOutside($options);
         $filters = array_filter(['career' => $this->career, 'plan' => $this->plan, 'semester' => $this->semester, 'status' => $this->status], fn (string $value): bool => $value !== '');
 
+        $page = $students->forTable($context, $campus, $filters, $this->search);
+        // La página recordada puede quedar después de la última si desde entonces hay menos alumnos: se va a la última.
+        if ($page->isEmpty() && $page->currentPage() > 1) {
+            $this->setPage($page->lastPage());
+            $page = $students->forTable($context, $campus, $filters, $this->search);
+        }
+
         return [
             'campusOptions' => $this->campusOptions(),
             'shownCampus' => $campus,
-            'students' => $students->forTable($context, $campus, $filters, $this->search),
+            'students' => $page,
             'options' => $options,
             'filtered' => $filters !== [] || trim($this->search) !== '',
             'statuses' => [

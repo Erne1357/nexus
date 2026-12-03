@@ -10,7 +10,7 @@
     ningún semestre no pinta la cuadrícula ni su leyenda: solo esa lista.
 --}}
 <div class="space-y-5">
-    <a href="{{ route('students.index') }}" wire:navigate class="inline-flex items-center gap-1.5 font-medium text-primary">
+    <a href="{{ route('students.index') }}" wire:navigate data-testid="back-to-students" class="inline-flex items-center gap-1.5 font-medium text-primary">
         <x-icon name="o-chevron-left" class="w-4 h-4" />Alumnos
     </a>
 

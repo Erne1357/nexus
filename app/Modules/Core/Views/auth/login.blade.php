@@ -282,9 +282,9 @@
             {{-- La placa (LG-03): chica, horizontal, abajo a la izquierda. La diapositiva oficial es la primera; los avisos la siguen --}}
             <div
                 data-testid="login-placa"
-                class="absolute inset-x-3 bottom-3 z-10 flex items-center overflow-hidden rounded-[10px] border-t-[3px] border-accent bg-primary text-primary-content shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.5)] ring-1 ring-primary-content/15 lg:inset-x-auto lg:bottom-[clamp(24px,5vh,48px)] lg:left-[clamp(24px,3.4vw,56px)] lg:w-[min(520px,calc(100%-2*clamp(24px,3.4vw,56px)))]"
+                class="absolute inset-x-3 bottom-3 z-10 flex items-center overflow-hidden rounded-[10px] border-t-[3px] border-accent bg-primary text-primary-content shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.5)] ring-1 ring-primary-content/15 lg:inset-x-auto lg:bottom-[clamp(24px,5vh,48px)] lg:left-[clamp(24px,3.4vw,56px)] lg:w-[min(800px,calc(100%-2*clamp(24px,3.4vw,56px)))]"
             >
-                <div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]" aria-live="off" x-ref="slides">
+                <div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center" aria-live="off" x-ref="slides">
                     <div
                         x-show="current === 0"
                         x-transition.opacity.duration.500ms
@@ -292,12 +292,15 @@
                         aria-roledescription="diapositiva"
                         aria-label="1 de {{ $slideCount }}"
                         data-testid="login-official-slide"
-                        class="col-start-1 row-start-1 flex h-14 items-center gap-3 ps-3 pe-2 lg:h-[62px] lg:ps-4"
+                        class="col-start-1 row-start-1 flex min-h-14 items-center gap-3 py-1.5 ps-3 pe-2 lg:min-h-[62px] lg:ps-4"
                     >
                         <span class="sr-only">Nexus — Sistema Integral de Información del ITCJ</span>
                         <x-core::login.mark reuse class="w-14 flex-none lg:w-[104px]" />
                         <span aria-hidden="true" class="h-7 w-px flex-none bg-primary-content/25 max-lg:hidden"></span>
-                        <span aria-hidden="true" class="max-lg:line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">Sistema Integral de Información del ITCJ</span>
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span aria-hidden="true" class="max-lg:line-clamp-2 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">Sistema Integral de Información del ITCJ</span>
+                            <small class="text-[10px] leading-[1.25] text-primary-content/75 lg:truncate lg:text-[11px]">© 2026 Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo</small>
+                        </div>
                     </div>
                     @foreach ($notices as $index => $notice)
                         <div

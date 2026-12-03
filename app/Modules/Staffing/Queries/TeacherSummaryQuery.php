@@ -231,7 +231,7 @@ final class TeacherSummaryQuery
                 'over' => $h['remaining'] < 0 && ! $h['no_plaza'],
                 'caption' => match (true) {
                     $h['no_plaza'] => TeacherHourLimit::NO_PLAZA_LABEL,
-                    $h['remaining'] < 0 => $h['administrative'] !== null ? 'Pasas del tope de tu plaza' : 'Pasas de tu banda',
+                    $h['remaining'] < 0 => $h['administrative'] !== null ? 'Pasas del tope de tu plaza' : 'Pasas de tu carga',
                     $h['remaining'] === 0 => 'Llegas a tu tope',
                     default => 'Para llegar a tu tope',
                 },
@@ -471,7 +471,7 @@ final class TeacherSummaryQuery
             $h['administrative'] !== null => 'Tope con tu plaza administrativa',
             $h['honorarios_cap'] !== null => 'Tope de honorarios',
             $h['limit'] > $h['band_limit'] => 'Autorizadas',
-            default => 'Tope de tu banda',
+            default => 'Tope de tu carga',
         };
     }
 
@@ -486,7 +486,7 @@ final class TeacherSummaryQuery
             $h['no_plaza'] => TeacherHourLimit::NO_PLAZA_LABEL,
             $h['administrative'] !== null => "{$h['administrative_cap']} h − plaza administrativa {$h['administrative']} h",
             $h['honorarios_cap'] !== null => null,
-            default => "frente a grupo {$h['teaching']} h ({$h['band_from']} a {$h['band_to']})".($h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '').($h['limit'] > $h['band_limit'] ? ' · con tu casilla' : ''),
+            default => "Frente a grupo {$h['teaching']} h ({$h['band_from']} a {$h['band_to']})".($h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '').($h['limit'] > $h['band_limit'] ? ' · con tu casilla' : ''),
         };
     }
 

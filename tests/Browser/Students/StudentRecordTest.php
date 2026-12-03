@@ -232,3 +232,29 @@ it('en celular la leyenda de cadenas va plegada y se abre con un toque; en escri
         ->assertScript($hidden($chip), false)
         ->assertScript($hidden($toggle), true);
 });
+
+it('al volver de la ficha por «Alumnos», la lista regresa al punto del scroll donde estaba', function () {
+    $plan = StudyPlan::where('code', 'ISIC-2010-224')->sole();
+    $campus = Campus::where('code', 'C2')->sole();
+    foreach (range(1, 24) as $i) {
+        Student::factory()->for($plan)->create(['control_number' => sprintf('2412%04d', $i), 'campus_id' => $campus->id]);
+    }
+
+    $page = visit('/login')
+        ->fill('username', '19110002')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/students')
+        ->assertSee('24120024');
+    $page->script('document.querySelector("[data-testid=show-24120024]").scrollIntoView({ block: "center" })');
+    $saved = $page->script('window.scrollY');
+    expect($saved)->toBeGreaterThan(100);
+
+    $page->click('@show-24120024')
+        ->click('@back-to-students')
+        ->waitForText('24120024')
+        ->wait(0.5)
+        ->assertScript("Math.abs(window.scrollY - {$saved}) < 2", true)
+        ->assertNoJavaScriptErrors();
+});

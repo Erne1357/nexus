@@ -158,11 +158,13 @@ const simplify=path=>{if(path.length<3)return path.slice();const s=[path[0]];let
 // conectores de acceso al pavimento
 {NET_DONE=true;}
 // árboles en áreas verdes
-{let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1);let n=0;
+{let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1);let n=0;const trunks=[],crowns=[];
   const blocked=(x,z,d)=>{const [ci,cj]=cellOf([x,z]);for(let dj=-d;dj<=d;dj++)for(let di=-d;di<=d;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=GW||j>=GH)return true;const k=j*GW+i;if(grid[k]||cost[k]!==30)return true}return false};
   for(let k=0;k<14000&&n<380;k++){const x=minX+rr()*(maxX-minX),z=minZ+rr()*(maxZ-minZ);const [ci,cj]=cellOf([x,z]);const green=cost[cj*GW+ci]===30;if(!green)continue;if(blocked(x,z,2))continue;
     if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;const sc=.7+rr()*.7;
-    const t=new THREE.Mesh(tg,MT.tronco);t.position.set(x,1.5,z);t.name='arbol_tronco_'+n;const c=new THREE.Mesh(cg,MT.copa);c.position.set(x,3+2.4*sc,z);c.scale.setScalar(sc);c.name='arbol_copa_'+n;root.add(t,c);n++}}
+    trunks.push(new THREE.Matrix4().makeTranslation(x,1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,3+2.4*sc,z));n++}
+  // Una malla instanciada por parte del árbol: 2 draw calls en lugar de dos por árbol (hasta 760), que pesaban en celulares.
+  for(const [geo,mat,ms,name] of [[tg,MT.tronco,trunks,'arboles_troncos'],[cg,MT.copa,crowns,'arboles_copas']]){const im=new THREE.InstancedMesh(geo,mat,ms.length);ms.forEach((m,i)=>im.setMatrixAt(i,m));im.name=name;root.add(im)}}
 
 stage.setObject(root);
 camera.near=1;camera.far=5000;camera.updateProjectionMatrix();
@@ -179,7 +181,8 @@ const home=()=>MOB()?HOME_M:HOME;camera.position.copy(home().pos);controls.targe
 
 // ---------- extras (no exportados) ----------
 const fx=new THREE.Group();scene.add(fx);
-const pinM=new THREE.MeshStandardMaterial({color:'#092d48',roughness:.4});
+const pinM=new THREE.MeshStandardMaterial({color:'#F5A623',roughness:.4});
+const PIN_LIFT=8; // el globo flota sobre los techos de un edificio de dos pisos (FH=6) en lugar de hundirse en ellos
 const pin=new THREE.Group();{const c=new THREE.Mesh(new THREE.ConeGeometry(2,6,24),pinM);c.rotation.x=Math.PI;c.position.y=4.2;const s=new THREE.Mesh(new THREE.SphereGeometry(2.8,24,16),pinM);s.position.y=8.6;pin.add(c,s)}fx.add(pin);
 const placePin=()=>pin.position.set(S.origin[0],0,S.origin[1]);placePin();
 const ring=new THREE.Mesh(new THREE.RingGeometry(1,1.1,64),new THREE.MeshBasicMaterial({color:'#092d48',transparent:true,opacity:.8,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.3;ring.visible=false;fx.add(ring);
@@ -259,7 +262,7 @@ function computeRoute(bid,sid){S.door=null;S.steps=null;if(!bid||!S.route){route
 // ---------- etiquetas ----------
 const labelsEl=$('#labels');const LBL={};
 for(const b of D.BUILDINGS){const el=document.createElement('div');el.className='ut-lbl';el.innerHTML=`<span class="ut-dot">${esc(b.code)}</span><span class="ut-occ"></span><span class="ut-nm">${esc(b.name)}</span>`;labelsEl.appendChild(el);LBL[b.id]=el}
-const pinEl=document.createElement('div');pinEl.id='pin';pinEl.textContent='Estás aquí';labelsEl.appendChild(pinEl);
+const pinEl=document.createElement('div');pinEl.id='pin';pinEl.textContent='Usted está aquí';labelsEl.appendChild(pinEl);
 let RL=[];
 function buildRoomLabels(){RL.forEach(r=>r.el.remove());RL=[];if(!S.open)return;
   for(const s of spacesOf(S.open,S.floor)){if(s.kind===4||s.kind===14)continue;const g=KIND_GLYPH[s.kind];const el=document.createElement('div');el.className='ut-rl'+(g?' ut-g':'');el.textContent=g||(s.kind===3?s.raw:s.name);if(s.id===S.selRoom)el.classList.add('ut-sel');labelsEl.appendChild(el);
@@ -321,14 +324,14 @@ function loop(now){if(!alive)return;rafId=requestAnimationFrame(loop);
     top.color.lerp(sel?SELC:f?new THREE.Color(AC(s.owner)):me.userData.base,.15);top.emissive.copy(top.color).multiplyScalar(sel?.25+.15*Math.sin(t*4):hov?.25:0);me.position.y=(s.floor-1)*FH+.5+(sel?.6+.3*Math.sin(t*4):hov?.3:0)}}
   if(HL.sel&&!S.open){const st=BLD[HL.sel];ring.visible=true;ring.position.x=st.center.x;ring.position.z=st.center.z;const p=(t*14)%12;ring.scale.setScalar(st.r+4+p);ring.material.opacity=.85*(1-p/12)}else ring.visible=false;
   if(routeCurve){const L=routeCurve.getLength();const n=Math.min(dots.length,Math.max(8,Math.round(L/4)));dots.forEach((d,i)=>{if(i>=n){d.visible=false;return}const u=((i/n)+t*(10/L))%1;routeCurve.getPointAt(u,d.position);d.position.y+=Math.abs(Math.sin(u*L/3+t*5))*.35;d.visible=true});goalM.rotation.z=t*2;}
-  pin.position.y=Math.abs(Math.sin(t*2.4))*1.6;
+  pin.position.y=PIN_LIFT+Math.abs(Math.sin(t*2.4))*1.6;
   for(const m of doorM){const on=S.door===m.userData.door;const vis=on||S.open===m.userData.door.b||HL.sel===m.userData.door.b;m.visible=vis;m.scale.setScalar(on?1.3+.25*Math.sin(t*5):1)}
   const w=rootEl.clientWidth,h=rootEl.clientHeight;const any=HL.focus.size>0||HL.sel;
   for(const id in BLD){const st=BLD[id],el=LBL[id];v3.copy(st.center);v3.y=st.H+4;v3.project(camera);if(v3.z>1||(S.open===id)){el.style.opacity=0;continue}
     el.style.transform=`translate(${(v3.x*.5+.5)*w-12}px,${(-v3.y*.5+.5)*h-12}px)`;el.style.opacity='';const f=HL.focus.get(id);el.classList.toggle('ut-on',!!f||HL.sel===id);if(f){el.style.setProperty('--c',f);el.style.setProperty('--on',onC(f))}else{el.style.removeProperty('--c');el.style.removeProperty('--on')}
     el.classList.toggle('ut-sel',HL.sel===id);el.classList.toggle('ut-dim',!!any&&!f&&HL.sel!==id&&HL.hover!==id||(!!S.open));el.classList.toggle('ut-show',HL.sel===id||HL.hover===id||!!HL.hoverSet?.has(id))}
   if(RL.length){const dist=camera.position.distanceTo(controls.target);const placed=[];const order=RL.slice().sort((a,b)=>(b.s.id===S.selRoom)-(a.s.id===S.selRoom)||b.area-a.area);for(const r of order){v3.copy(r.v).project(camera);const x=(v3.x*.5+.5)*w,y=(-v3.y*.5+.5)*h;let show=r.s.id===S.selRoom||r.area*(260/Math.max(60,dist))**2>14||dist<70;if(show){r.bw??=r.el.offsetWidth||40;r.bh??=r.el.offsetHeight||16;const bx=[x-r.bw/2-2,y-r.bh/2-2,x+r.bw/2+2,y+r.bh/2+2];if(r.s.id!==S.selRoom&&placed.some(q=>bx[0]<q[2]&&bx[2]>q[0]&&bx[1]<q[3]&&bx[3]>q[1]))show=false;else placed.push(bx)}r.el.style.opacity=show?1:0;r.el.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px)`}}
-  v3.copy(pin.position).setY(14).project(camera);pinEl.style.transform=`translate(${(v3.x*.5+.5)*w+8}px,${(-v3.y*.5+.5)*h-8}px)`;
+  v3.copy(pin.position).setY(PIN_LIFT+14).project(camera);pinEl.style.transform=`translate(${(v3.x*.5+.5)*w+8}px,${(-v3.y*.5+.5)*h-8}px)`;
   const az=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);const nd=$('#compass .ut-nd'),nl=$('#compass .ut-nl');nd.style.transform=`rotate(${-az}rad)`;nl.style.transform=`translate(${Math.sin(-az)*11}px,${-Math.cos(-az)*11}px)`;}
 rafId=requestAnimationFrame(loop);
 
@@ -527,7 +530,7 @@ $('#compass').onclick=()=>{const t=controls.target.clone();const d=camera.positi
 const lights=scene.children.filter(o=>o.isLight);const DAYL=lights.map(l=>l.intensity);
 function setNight(on){S.night=on;$('#vnight').classList.toggle('ut-on',on);$('#vnight').setAttribute('aria-pressed',on);rootEl.classList.toggle('ut-night',on);stage.style.setProperty('--stage-bg',on?'#151821':'#E9E4DC');
   lights.forEach((l,i)=>{l.intensity=DAYL[i]*(on?(l.isHemisphereLight?.35:.22):1);if(l.isHemisphereLight)l.color.set(on?'#8FA3D9':'#ffffff')});
-  MT.vidrio.emissive.set(on?'#FFC46B':'#000000');MT.vidrio.emissiveIntensity=on?1.1:0;MT.azotea.color.set(on?'#9A9488':'#E2D9CC');dotM.color.set(on?'#7FD3FF':'#092d48');pinM.emissive.set(on?'#2B5C9A':'#000000')}
+  MT.vidrio.emissive.set(on?'#FFC46B':'#000000');MT.vidrio.emissiveIntensity=on?1.1:0;MT.azotea.color.set(on?'#9A9488':'#E2D9CC');dotM.color.set(on?'#7FD3FF':'#092d48');pinM.emissive.set(on?'#7A4300':'#000000')}
 $('#vnight').onclick=()=>setNight(!S.night);
 
 // ---------- hoja inferior (móvil) ----------

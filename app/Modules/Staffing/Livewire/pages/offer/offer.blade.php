@@ -19,7 +19,7 @@
         @include('staffing::offer.selection.page')
     @else
     <div>
-        <h1 class="text-2xl font-bold leading-tight md:text-3xl">Oferta del departamento</h1>
+        <h1 class="text-2xl font-bold leading-tight md:text-3xl">Oferta Académica</h1>
         @if ($term)
             <p class="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-neutral" data-testid="offer-meta">
                 @if (count($departments) === 1)
