@@ -13,7 +13,7 @@
 	metrics
 }
 
-# Métricas de Caddy para Prometheus. El puerto no se publica en compose: solo se alcanza por la red backend.
+# Métricas de Caddy para Prometheus. El puerto no se publica en compose: Prometheus lo lee por la red nexus_metrics, y lo alcanza cualquier red que Caddy comparta (frontend, backend y metrics).
 # La API admin se queda en su valor por omisión (localhost:2019, dentro del contenedor).
 :9180 {
 	metrics
