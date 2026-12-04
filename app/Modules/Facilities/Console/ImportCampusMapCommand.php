@@ -35,6 +35,7 @@ final class ImportCampusMapCommand extends Command
             ['Omitidos (ya existían)', $report['skipped']],
             ['Salones sin registro en el catálogo', count($report['unlinked'])],
             ['Edificios sin registro en el catálogo', count($report['missing_buildings'])],
+            ['Elementos omitidos por estar en uno de ellos', $report['omitted']],
             ['Hash publicado', $report['published']],
         ]);
 

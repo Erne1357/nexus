@@ -28,7 +28,10 @@ use Throwable;
  *
  * Es idempotente: un elemento que ya existe (campus, tipo, edificio del catálogo y llave; el terreno, campus y tipo) no
  * se toca y cuenta en `skipped`. Todo va en una transacción que con `$dryRun` se revierte; entonces `published` trae el
- * hash que se publicaría. Una falta de las reglas de captura en un elemento aborta todo y dice cuál.
+ * hash que se publicaría. Una falta de las reglas de captura, o cualquier otro fallo, en un elemento aborta todo y dice
+ * cuál.
+ *
+ * @phpstan-type Report array{created: array<string, int>, skipped: int, unlinked: list<string>, missing_buildings: list<string>, omitted: int, published: ?string}
  */
 final class ImportCampusMap
 {
@@ -40,9 +43,9 @@ final class ImportCampusMap
     ) {}
 
     /**
-     * @return array{created: array<string, int>, skipped: int, unlinked: list<string>, missing_buildings: list<string>, published: ?string}
-     *                                                                                                                                       `created` por valor de tipo; `unlinked`, los `map_key` de salones y laboratorios sin registro en el catálogo;
-     *                                                                                                                                       `missing_buildings`, las llaves de los edificios del mapa sin registro; `published`, el hash
+     * @return Report `created` por valor de tipo; `skipped`, los que ya existían; `unlinked`, los `map_key` de salones y
+     *                laboratorios sin registro en el catálogo; `missing_buildings`, las llaves de los edificios del mapa sin
+     *                registro; `omitted`, los elementos que no se importaron por estar en uno de ellos; `published`, el hash
      *
      * @throws RuntimeException sin los archivos del mapa, sin el campus o si un elemento rompe las reglas de captura
      */
@@ -55,7 +58,7 @@ final class ImportCampusMap
         $campus = Campus::query()->where('code', $campusCode)->first()
             ?? throw new RuntimeException("No existe el campus {$campusCode}.");
 
-        $report = ['created' => [], 'skipped' => 0, 'unlinked' => [], 'missing_buildings' => [], 'published' => null];
+        $report = ['created' => [], 'skipped' => 0, 'unlinked' => [], 'missing_buildings' => [], 'omitted' => 0, 'published' => null];
 
         DB::beginTransaction();
 
@@ -75,7 +78,7 @@ final class ImportCampusMap
     }
 
     /**
-     * @param  array{created: array<string, int>, skipped: int, unlinked: list<string>, missing_buildings: list<string>, published: ?string}  $report
+     * @param  Report  $report
      */
     private function importElements(Campus $campus, array &$report): void
     {
@@ -89,9 +92,7 @@ final class ImportCampusMap
             $buildingId = $buildings[$isBuilding ? $item->key : $item->buildingKey] ?? null;
 
             if (($isBuilding || $item->buildingKey !== null) && $buildingId === null) {
-                if ($isBuilding) {
-                    $report['missing_buildings'][] = $item->key;
-                }
+                $isBuilding ? $report['missing_buildings'][] = $item->key : $report['omitted']++;
 
                 continue;
             }
@@ -133,8 +134,10 @@ final class ImportCampusMap
                 'points' => $item->points,
                 'attributes' => array_filter($item->attributes, fn (mixed $value): bool => $value !== null && $value !== []),
             ]);
-        } catch (ValidationException $exception) {
-            throw new RuntimeException("{$item->kind->label()} «{$item->key}»: ".implode(' ', array_merge(...array_values($exception->errors()))), 0, $exception);
+        } catch (Throwable $exception) {
+            $reason = $exception instanceof ValidationException ? implode(' ', array_merge(...array_values($exception->errors()))) : $exception->getMessage();
+
+            throw new RuntimeException("{$item->kind->label()} «{$item->key}»: {$reason}", 0, $exception);
         }
     }
 
