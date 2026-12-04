@@ -2,9 +2,11 @@
 
 namespace App\Modules\Facilities\Actions;
 
+use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Events\MapElementUpdated;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Rules\MapElementRules;
 use BackedEnum;
@@ -19,16 +21,16 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * solo las claves que recibe. El campus, el edificio, el estacionamiento y la `key` no cambian después del alta; si
  * llegan, se ignoran. Quién puede lo decide la policy antes de llamarla.
  *
- * - `points` es una lista de pares de números, como en CreateMapElement.
- * - `kind` solo cambia entre tipos de espacio; entre otros tipos se ignora. Un espacio con salón del catálogo
- *   (`room_id`) solo cambia entre salón y laboratorio.
+ * - `points` es una lista de pares de números (`MapElementRules::normalizePoints`), como en CreateMapElement.
+ * - `kind` solo cambia entre tipos de espacio, y un espacio con salón del catálogo (`room_id`) solo entre salón y
+ *   laboratorio. El mismo tipo no es un cambio.
  * - `attributes` se mezcla llave por llave con lo guardado; una llave en null se quita.
  * - Guardarle coordenadas a una entrada estimada la deja de marcar como estimada.
  * - Lo que queda (lo guardado más los cambios) cumple las reglas de MapElementRules contra su terreno y su contenedor
  *   (MP-08, MP-10, MP-11). Cambiar el contorno de un edificio, de un estacionamiento o del terreno no revisa lo de
  *   adentro: eso lo hace publicar. Ocultar no se revisa, para poder sacar del mapa lo que quedó fuera de regla.
  * - A un edificio no se le bajan los pisos por debajo del piso de un espacio activo suyo.
- * - Un salón del catálogo va en un solo elemento.
+ * - El salón nuevo (`room_id`) es del catálogo de este campus y no está en otro elemento.
  *
  * En una transacción vuelve a leer el elemento con bloqueo (`lockForUpdate`), así el valor anterior de la bitácora es
  * el confirmado aunque `$element` llegue viejo, y lo deja en `$element`. Si nada cambió, no escribe, no registra ni
@@ -52,7 +54,7 @@ final class UpdateMapElement
         $data = Arr::only($data, self::FIELDS);
 
         if (array_key_exists('points', $data)) {
-            $data['points'] = $this->points($data['points']);
+            $data['points'] = $this->rules->normalizePoints($data['points']);
         }
 
         return DB::transaction(function () use ($element, $data): MapElement {
@@ -66,13 +68,13 @@ final class UpdateMapElement
                 return $element->unsetRelations();
             }
 
+            if (in_array('room_id', $changed, true) && $element->room_id !== null) {
+                $this->ensureRoom($element);
+            }
+
             // Ocultar siempre se puede: es la salida para un elemento que quedó fuera de su contenedor (MP-07).
             if ($changed !== ['is_active'] || $element->is_active) {
                 $this->ensureRules($element, $old);
-            }
-
-            if (in_array('room_id', $changed, true) && $element->room_id !== null && MapElement::query()->where('room_id', $element->room_id)->whereKeyNot($element->getKey())->exists()) {
-                throw $this->roomTaken();
             }
 
             try {
@@ -103,38 +105,21 @@ final class UpdateMapElement
     }
 
     /**
-     * Los puntos como pares de float, que es como los esperan las reglas.
-     *
-     * @return list<array{0: float, 1: float}>
-     *
-     * @throws ValidationException si no son una lista de pares de números
-     */
-    private function points(mixed $points): array
-    {
-        $isPair = fn (mixed $point): bool => is_array($point) && array_is_list($point) && count($point) === 2
-            && array_all($point, fn (mixed $number): bool => (is_int($number) || is_float($number)) && is_finite($number));
-
-        if (! is_array($points) || ! array_is_list($points) || ! array_all($points, $isPair)) {
-            throw ValidationException::withMessages(['points' => 'Las coordenadas no son válidas.']);
-        }
-
-        return array_map(fn (array $point): array => [(float) $point[0], (float) $point[1]], $points);
-    }
-
-    /**
-     * Lo que se le va a poner al elemento: `$data` con el tipo solo si puede cambiar y los atributos ya mezclados.
+     * Lo que se le va a poner al elemento: `$data` con los atributos ya mezclados.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      *
-     * @throws ValidationException si saca de salón o laboratorio a un espacio con salón del catálogo
+     * @throws ValidationException si cambia el tipo de algo que no es un espacio, o saca de salón o laboratorio a un espacio con salón del catálogo
      */
     private function merged(MapElement $element, array $data): array
     {
         if (array_key_exists('kind', $data) && $data['kind'] !== $element->kind) {
             if (! $element->kind->isInterior() || ! $data['kind']->isInterior()) {
-                unset($data['kind']);
-            } elseif ($element->room_id !== null && ! $data['kind']->hasCatalogRoom()) {
+                throw ValidationException::withMessages(['kind' => 'El tipo de este elemento no se puede cambiar.']);
+            }
+
+            if ($element->room_id !== null && ! $data['kind']->hasCatalogRoom()) {
                 throw ValidationException::withMessages(['kind' => 'Este espacio tiene un salón del catálogo. Ocúltalo y crea otro.']);
             }
         }
@@ -174,6 +159,23 @@ final class UpdateMapElement
 
         if ($floor !== null) {
             throw ValidationException::withMessages(['attributes.floors' => "Hay espacios activos en el piso {$floor} de este edificio."]);
+        }
+    }
+
+    /**
+     * El salón nuevo del elemento. Su id llega de un formulario: el que no es uuid, no existe, está borrado o es de otro
+     * campus es una falta de `room_id`, no un error de la base (ADR-0014).
+     *
+     * @throws ValidationException si el salón no es del catálogo de este campus o ya está en otro elemento
+     */
+    private function ensureRoom(MapElement $element): void
+    {
+        if (KeyLookup::find(Room::query()->where('campus_id', $element->campus_id), $element->room_id) === null) {
+            throw ValidationException::withMessages(['room_id' => 'El salón no existe en este campus.']);
+        }
+
+        if (MapElement::query()->where('room_id', $element->room_id)->whereKeyNot($element->getKey())->exists()) {
+            throw $this->roomTaken();
         }
     }
 

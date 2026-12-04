@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  * - MP-10: una fila de cajones queda dentro de su estacionamiento (0.5 m de tolerancia) y sus cajones miden de 0.8 a 4 m.
  * - Atributos: andador de 0.5 a 20 m de ancho; edificio de 1 o 2 pisos y altura vacía o de 2 a 60 m.
  *
- * `check` espera los puntos ya como pares de números: quien lo llama valida primero la forma de la entrada.
+ * `check` espera los puntos ya como pares de números: quien recibe la entrada la pasa primero por `normalizePoints()`.
  *
  * `check` devuelve la primera falta de cada campo, en este orden para `points`: número de puntos, área, terreno,
  * contenedor. Sin contenedor se omiten las reglas del contenedor: quien guarda rechaza el edificio o estacionamiento faltante.
@@ -40,6 +40,25 @@ final class MapElementRules
 
     /** Absorbe el ruido de la ida y vuelta lat/lng a metros: un punto a 100 m exactos cuenta como a 100 m. */
     private const float EPSILON = 1e-6;
+
+    /**
+     * Los puntos que llegan de fuera, como pares de float: la forma que esperan `check` y la columna `points`.
+     *
+     * @return list<array{0: float, 1: float}>
+     *
+     * @throws ValidationException sobre `points` si no son una lista de pares de números
+     */
+    public function normalizePoints(mixed $points): array
+    {
+        $isPair = fn (mixed $point): bool => is_array($point) && array_is_list($point) && count($point) === 2
+            && array_all($point, fn (mixed $number): bool => (is_int($number) || is_float($number)) && is_finite($number));
+
+        if (! is_array($points) || ! array_is_list($points) || ! array_all($points, $isPair)) {
+            throw ValidationException::withMessages(['points' => 'Las coordenadas no son válidas.']);
+        }
+
+        return array_map(fn (array $point): array => [(float) $point[0], (float) $point[1]], $points);
+    }
 
     /**
      * Las faltas de un elemento contra sus reglas, por campo (`points`, `floor`, `attributes.<llave>`). Vacío si cumple.

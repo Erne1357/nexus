@@ -6,7 +6,9 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Events\MapElementCreated;
+use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Rules\MapElementRules;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -20,20 +22,22 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * formularios del editor y la carga inicial. Las reglas de cada tipo son las de MapElementRules (MP-08, MP-10, MP-11);
  * aquí va lo que es igual para todos, y cada falta es una ValidationException sobre su campo:
  *
- * - `points` es una lista de pares de números; se guardan como float.
+ * - `points` es una lista de pares de números (`MapElementRules::normalizePoints`); se guardan como float.
  * - El lugar que pide el tipo: un espacio lleva edificio y piso; una entrada, edificio; una fila de cajones,
  *   estacionamiento. Una cancha o un estacionamiento llevan edificio y piso (son interiores) o ninguno de los dos.
- * - El edificio (`building_id`, el del catálogo) ya tiene su elemento en el mapa de este campus, y el estacionamiento
- *   (`parent_id`) es un elemento de este campus: la base no liga a ninguno de los dos con el campus.
+ * - El edificio (`building_id`) y el salón (`room_id`) son del catálogo de este campus.
+ * - El edificio de un espacio, una entrada o un área interior ya tiene su elemento en el mapa de este campus, y el
+ *   estacionamiento (`parent_id`) es un elemento de este campus: la base no liga a ninguno de los dos con el campus.
  * - Un terreno por campus, un elemento por edificio del catálogo y uno por salón.
  *
  * La `key` sale de `key`, de `name` o, sin ninguno, del valor del tipo más un consecutivo (`walkway-385`), siempre por
  * `MapElementRules::freeKey`; la del terreno es `terrain`. Nace activo y al final del orden del campus (`position`). Un
  * atributo en null no se guarda.
  *
- * En una transacción revisa, escribe y deja bitácora; si otra sesión gana la carrera de un repetido, el índice único
- * de la base responde con el mismo error. Después del commit avisa con MapElementCreated. Quién puede lo decide la
- * policy antes de llamarla.
+ * En una transacción bloquea el campus (un alta a la vez por campus, para que dos no tomen la misma posición ni la
+ * misma llave), revisa, escribe y deja bitácora; si otra sesión gana la carrera de un repetido, el índice único de la
+ * base responde con el mismo error. Después del commit avisa con MapElementCreated. Quién puede lo decide la policy
+ * antes de llamarla.
  */
 final class CreateMapElement
 {
@@ -58,7 +62,7 @@ final class CreateMapElement
             'room_id' => $data['room_id'] ?? null,
             // Solo una fila de cajones tiene estacionamiento.
             'parent_id' => $kind === MapElementKind::StallRow ? ($data['parent_id'] ?? null) : null,
-            'points' => $this->points($data['points'] ?? null),
+            'points' => $this->rules->normalizePoints($data['points'] ?? null),
             'attributes' => array_filter($data['attributes'] ?? [], fn (mixed $value): bool => $value !== null),
             'is_active' => true,
         ];
@@ -66,6 +70,10 @@ final class CreateMapElement
         $this->ensurePlaced($kind, $values);
 
         return DB::transaction(function () use ($campus, $kind, $data, $values): MapElement {
+            // Un alta a la vez por campus: dos a la vez leerían la misma posición y la misma llave libre.
+            Campus::withTrashed()->lockForUpdate()->find($campus->getKey());
+
+            $this->ensureInCatalog($values);
             $this->ensureNotTaken($kind, $values);
 
             $terrain = $kind === MapElementKind::Terrain ? null : $this->elements->terrain($campus->getKey());
@@ -98,22 +106,23 @@ final class CreateMapElement
     }
 
     /**
-     * Los puntos como pares de float, que es como los esperan las reglas.
+     * Los ids llegan de un formulario: el que no es uuid, no existe, está borrado o es de otro campus es una falta de
+     * su campo, no un error de la base (ADR-0014).
      *
-     * @return list<array{0: float, 1: float}>
+     * @param  array<string, mixed>  $values
      *
-     * @throws ValidationException si no son una lista de pares de números
+     * @throws ValidationException si el edificio o el salón no son del catálogo de este campus
      */
-    private function points(mixed $points): array
+    private function ensureInCatalog(array $values): void
     {
-        $isPair = fn (mixed $point): bool => is_array($point) && array_is_list($point) && count($point) === 2
-            && array_all($point, fn (mixed $number): bool => (is_int($number) || is_float($number)) && is_finite($number));
+        $missing = array_filter([
+            'building_id' => $values['building_id'] !== null && KeyLookup::find(Building::query()->where('campus_id', $values['campus_id']), $values['building_id']) === null ? 'El edificio no existe en este campus.' : null,
+            'room_id' => $values['room_id'] !== null && KeyLookup::find(Room::query()->where('campus_id', $values['campus_id']), $values['room_id']) === null ? 'El salón no existe en este campus.' : null,
+        ]);
 
-        if (! is_array($points) || ! array_is_list($points) || ! array_all($points, $isPair)) {
-            throw ValidationException::withMessages(['points' => 'Las coordenadas no son válidas.']);
+        if ($missing !== []) {
+            throw ValidationException::withMessages($missing);
         }
-
-        return array_map(fn (array $point): array => [(float) $point[0], (float) $point[1]], $points);
     }
 
     /**

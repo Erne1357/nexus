@@ -10,7 +10,9 @@ use App\Modules\Facilities\Events\MapElementUpdated;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
@@ -99,18 +101,70 @@ it('rechaza coordenadas que no son una lista de pares de números, al dar de alt
 });
 
 it('rechaza un edificio o un estacionamiento que no está en el mapa de este campus', function () {
-    $elsewhere = Campus::factory()->create(['code' => 'C2']);
-    $foreignBuilding = MapElement::factory()->for($elsewhere)->building()->create();
-    $foreignParking = MapElement::factory()->for($elsewhere)->parking()->create();
+    $foreignParking = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->parking()->create();
     $unmapped = Building::factory()->create(['campus_id' => $this->campus->id]);
     $parking = MapElement::factory()->for($this->campus)->parking()->create();
     $row = fn (string $parentId): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::StallRow, ['parent_id' => $parentId, 'points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10]]);
 
-    expect(fn () => ($this->office)(['building_id' => $foreignBuilding->building_id]))->toThrow(ValidationException::class, 'El edificio no está en el mapa de este campus.')
-        ->and(fn () => ($this->office)(['building_id' => $unmapped->id]))->toThrow(ValidationException::class, 'El edificio no está en el mapa de este campus.')
-        ->and(fn () => $row($foreignParking->id))->toThrow(ValidationException::class, 'El estacionamiento no está en el mapa de este campus.')
-        ->and(fn () => $row($this->building->id))->toThrow(ValidationException::class, 'El estacionamiento no está en el mapa de este campus.')
-        ->and($row($parking->id)->fresh())->parent_id->toBe($parking->id)->key->toBe('stall_row-1');
+    expect(fn () => ($this->office)(['building_id' => $unmapped->id]))->toThrow(ValidationException::class, 'El edificio no está en el mapa de este campus.');
+
+    foreach ([$foreignParking->id, $this->building->id, fakeKey(404), 'no-es-uuid'] as $parentId) {
+        expect(fn () => $row($parentId))->toThrow(ValidationException::class, 'El estacionamiento no está en el mapa de este campus.');
+    }
+
+    expect($row($parking->id)->fresh())->parent_id->toBe($parking->id)->key->toBe('stall_row-1');
+});
+
+it('rechaza un edificio que no es del catálogo de este campus, en un espacio y en un elemento de tipo edificio', function () {
+    $foreign = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
+    $deleted = Building::factory()->create(['campus_id' => $this->campus->id]);
+    $deleted->delete();
+    $before = MapElement::query()->count();
+
+    foreach ([$foreign->building_id, $deleted->id, fakeKey(404), 'no-es-uuid'] as $buildingId) {
+        expect(fn () => ($this->office)(['building_id' => $buildingId]))->toThrow(ValidationException::class, 'El edificio no existe en este campus.')
+            ->and(fn () => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Building, ['name' => 'Otro', 'building_id' => $buildingId, 'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]])]))->toThrow(ValidationException::class, 'El edificio no existe en este campus.');
+    }
+
+    expect(MapElement::query()->count())->toBe($before);
+});
+
+it('rechaza un salón que no es de este campus, al dar de alta y al editar', function () {
+    $foreign = Room::factory()->create();
+    $classroom = fn (?string $roomId): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Classroom, ['building_id' => $this->building->building_id, 'floor' => 1, 'room_id' => $roomId, 'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]])]);
+    $unlinked = $classroom(null);
+    $before = MapElement::query()->count();
+
+    foreach ([$foreign->id, fakeKey(404), 'no-es-uuid'] as $roomId) {
+        expect(fn () => $classroom($roomId))->toThrow(ValidationException::class, 'El salón no existe en este campus.')
+            ->and(fn () => app(UpdateMapElement::class)->handle($unlinked, ['room_id' => $roomId]))->toThrow(ValidationException::class, 'El salón no existe en este campus.');
+    }
+
+    expect(MapElement::query()->count())->toBe($before)->and($unlinked->fresh()->room_id)->toBeNull();
+});
+
+it('no cambia el tipo de un elemento que no es un espacio, y el mismo tipo no es un cambio', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $before = Activity::count();
+
+    expect(fn () => app(UpdateMapElement::class)->handle($walkway, ['kind' => MapElementKind::Green]))->toThrow(ValidationException::class, 'El tipo de este elemento no se puede cambiar.')
+        ->and(app(UpdateMapElement::class)->handle($walkway, ['kind' => MapElementKind::Walkway])->fresh()->kind)->toBe(MapElementKind::Walkway)
+        ->and(Activity::count())->toBe($before);
+});
+
+it('bloquea el campus antes de leer la posición y la llave libres', function () {
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    ($this->office)();
+
+    $first = fn (string $needle): ?int => array_find_key($queries, fn (string $sql): bool => str_contains($sql, $needle));
+
+    expect($first('from "campuses"'))->not->toBeNull()
+        ->and($queries[$first('from "campuses"')])->toContain('for update')
+        ->and($first('from "campuses"'))->toBeLessThan($first('max("position")'))->toBeLessThan($first(' like '));
 });
 
 it('exige edificio y piso a un espacio, edificio a una entrada y estacionamiento a una fila de cajones', function () {
