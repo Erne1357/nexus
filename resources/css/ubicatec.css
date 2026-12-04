@@ -197,11 +197,15 @@
 #ubicatec-root .ut-empty b{font-size:14px;color:var(--ink)}
 #ubicatec-root .ut-empty.ut-mine{border-left:3px solid var(--g);border-radius:4px 12px 12px 4px}
 #ubicatec-root #ut-loading{position:absolute;inset:0;display:grid;place-items:center;z-index:1;pointer-events:none;font-size:14px;font-weight:600;color:var(--ink2);transition:opacity .4s}
-#ubicatec-root #ut-loading span{background:var(--paper);padding:10px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(9,45,72,.14)}
+#ubicatec-root #ut-loading>*{background:var(--paper);padding:10px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(9,45,72,.14)}
 #ubicatec-root.ut-ready #ut-loading{opacity:0}
-#ubicatec-root #ut-loading .ut-fail{display:none}
+#ubicatec-root #ut-loading .ut-fail{display:none;max-width:min(34rem,calc(100% - 32px));font-weight:500;line-height:1.5;pointer-events:auto;user-select:text}
+#ubicatec-root #ut-loading .ut-fail b{color:var(--ink)}
+#ubicatec-root #ut-loading .ut-fail p{margin:8px 0 0}
+#ubicatec-root #ut-loading .ut-detail{font-size:11px;overflow-wrap:anywhere}
 #ubicatec-root.ut-failed #ut-loading .ut-wait{display:none}
 #ubicatec-root.ut-failed #ut-loading .ut-fail{display:block}
+#ubicatec-root.ut-failed :is(#panel,#ctl,#compass){display:none}
 @media (prefers-reduced-motion:reduce){#ubicatec-root *{animation:none!important;transition:none!important}}
 
 /* Modo «elegir» (selector de salón de un cajón, scheduling::components.map-picker): sin panel, cajón ni ocupación; solo el mapa,

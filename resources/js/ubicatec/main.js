@@ -12,9 +12,36 @@ function start() {
             if (api) root.__ubicatec = api;
         })
         .catch((err) => {
-            root.classList.add('ut-failed');
             console.error('[UbicaTec]', err);
+            root.classList.add('ut-failed');
+            explain(root, err);
         });
+}
+
+// El aviso de falla dice el motivo concreto: qué WebGL ofrece el navegador, su GPU y lo que respondió al negarse.
+function explain(root, err) {
+    const probe = (type) => document.createElement('canvas').getContext(type);
+    const gl2 = probe('webgl2');
+    const gl1 = probe('webgl');
+    const gpu = gl1?.getExtension('WEBGL_debug_renderer_info');
+    const message = String(err?.message ?? err);
+    root.querySelector('.ut-why').textContent = !message.startsWith('Error creating WebGL context')
+        ? 'No se pudo descargar o arrancar el visor 3D; revisa la conexión y recarga la página.'
+        : gl2
+          ? 'La tarjeta de video no respondió al crear el mapa; recarga la página.'
+          : gl1
+            ? 'El navegador solo ofrece WebGL 1 y el mapa necesita WebGL 2: el navegador o el controlador de video son muy antiguos.'
+            : 'El navegador no permite gráficos 3D (WebGL): la aceleración de gráficos está apagada, el controlador de video está bloqueado o la tarjeta de video falló.';
+    root.querySelector('.ut-detail').textContent = [
+        message,
+        root.querySelector('three-d-stage')?._webglReason,
+        `WebGL 2: ${gl2 ? 'sí' : 'no'}, WebGL 1: ${gl1 ? 'sí' : 'no'}`,
+        gpu && `GPU: ${gl1.getParameter(gpu.UNMASKED_RENDERER_WEBGL)}`,
+        navigator.userAgent,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+    [gl1, gl2].forEach((gl) => gl?.getExtension('WEBGL_lose_context')?.loseContext());
 }
 
 function stop() {

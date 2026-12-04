@@ -108,18 +108,6 @@
       color: rgba(26, 25, 21, 0.55);
       user-select: none;
     }
-    .err {
-      position: absolute;
-      inset: 0;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      font: 500 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #8a2f20;
-      text-align: center;
-      white-space: pre-line;
-    }
   `;
 
   function download(blob, filename) {
@@ -153,9 +141,6 @@
       const style = document.createElement('style');
       style.textContent = stylesheet;
       root.appendChild(style);
-      this._err = document.createElement('div');
-      this._err.className = 'err';
-      root.appendChild(this._err);
       const note = document.createElement('div');
       note.className = 'note';
       note.textContent = 'Drag to orbit · scroll to zoom · right-drag to pan';
@@ -194,12 +179,8 @@
       }
       this._booted = true;
       this._boot().catch((err) => {
-        this._err.style.display = 'flex';
-        this._err.textContent =
-          'three.js failed to load.\n' +
-          'Check that the pinned <script type="importmap"> from the usage ' +
-          'notes is in <head> before any module script.\n\n' +
-          String(err && err.message ? err.message : err);
+        // El marco del mapa explica la falla en español (main.js); aquí solo se quitan los controles en inglés.
+        this.shadowRoot.querySelectorAll('.note, .toolbar').forEach((el) => el.remove());
         this._readyReject(err);
       });
     }
@@ -215,7 +196,13 @@
       // preserveDrawingBuffer keeps the last frame readable after
       // compositing (toDataURL / drawImage) — it's what lets the
       // screenshot tools capture the scene instead of a blank canvas.
+      const canvas = document.createElement('canvas');
+      // El motivo que da el navegador cuando se niega a crear WebGL; main.js lo muestra en el aviso.
+      canvas.addEventListener('webglcontextcreationerror', (e) => {
+        this._webglReason = e.statusMessage;
+      });
       const renderer = new THREE.WebGLRenderer({
+        canvas,
         antialias: true,
         alpha: true,
         preserveDrawingBuffer: true,
@@ -224,7 +211,7 @@
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       this._renderer = renderer;
-      this.shadowRoot.insertBefore(renderer.domElement, this._err);
+      this.shadowRoot.prepend(renderer.domElement);
 
       const scene = new THREE.Scene();
       this._scene = scene;
