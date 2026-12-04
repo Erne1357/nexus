@@ -34,7 +34,7 @@ Las del plan 1, más:
 
 ## Modelos por tarea
 
-`fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión de cada PR la hace `fable`.
+`fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.
 
 | Tarea | Modelo |
 |---|---|
@@ -70,7 +70,7 @@ Las del plan 1, más:
 
 ---
 
-## Etapa 3 — El editor, con edificios (PR 1.105.4 y 1.105.5)
+## Etapa 3 — El editor, con edificios (1.105.4 y 1.105.5)
 
 ### Task 1: Coordenadas tecleadas
 
@@ -625,7 +625,7 @@ En `tests/Browser/Facilities/MapEditorTest.php`, el flujo crítico del admin: ab
 
 ---
 
-## Etapa 4 — Espacios interiores (PR 1.105.6)
+## Etapa 4 — Espacios interiores (1.105.6)
 
 ### Task 8: Guardar un espacio con su salón
 
@@ -786,7 +786,7 @@ En `MapEditorPageTest.php`: la pestaña `spaces` con `buildingFilter` y `floorFi
 
 ---
 
-## Etapa 5 — Entradas, andadores y áreas (PR 1.105.7)
+## Etapa 5 — Entradas, andadores y áreas (1.105.7)
 
 ### Task 10: Entradas, andadores y áreas
 
@@ -891,7 +891,7 @@ it('elige el andador, el área o la entrada que corresponde a la pestaña', func
 
 ---
 
-## Etapa 6 — Cajones (PR 1.105.8)
+## Etapa 6 — Cajones (1.105.8)
 
 ### Task 12: Filas de cajones
 

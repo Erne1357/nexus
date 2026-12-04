@@ -286,7 +286,7 @@ Se agregan a `docs/dominio/reglas-de-negocio.md` con los siguientes ids libres d
 
 ## 7. Etapas
 
-Cada etapa es uno o más PR al riel `riel/editor-mapa`.
+El trabajo de cada etapa se commitea directo en el riel `riel/editor-mapa`, que está publicado. El único PR es el del riel hacia `develop` (#1025).
 
 | Etapa | Qué entrega | Se ve |
 |---|---|---|

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Todo comando corre en el contenedor, dentro del worktree de la tarea. En este plan `dx` abrevia `docker compose exec -w /app/.worktrees/<rama> app`.
+- Todo comando corre en el contenedor. En este plan `dx` abrevia `docker compose exec app`; cada comando de Docker va solo, sin encadenarlo con otros.
 - Módulo Facilities. Escrituras solo por Actions (transacción, bitácora con `activity()`, evento `ShouldDispatchAfterCommit`); lecturas de pantallas por Queries; Policies con `AuthorizesActor`.
 - Llaves UUIDv7 (`HasUuids`, `default uuidv7()`), `is_active` y `SoftDeletes`. Nada se borra físicamente.
 - Sin dependencias nuevas de Composer ni de npm.
@@ -21,7 +21,7 @@
 - Pruebas con Pest contra PostgreSQL. `phpunit.xml` apaga el visor 3D (`CAMPUS_MAP_3D=false`); una prueba que lo necesite lo enciende con `config(['nexus.campus_map_3d' => true])`.
 - Las funciones auxiliares de un archivo de Pest son globales: cada una lleva un nombre único (`tests/Arch/TestHelpersTest.php`).
 - Pint antes de cada commit: `dx ./vendor/bin/pint`.
-- Cada PR va al riel `riel/editor-mapa` con squash, de preferencia con menos de 400 líneas netas.
+- El trabajo se commitea directo en el riel `riel/editor-mapa` y se publica. El único PR es el del riel hacia `develop` (#1025).
 - Valores del diseño, sin cambiarlos:
   - Proyección: `LAT0 = 31.719543`, `LNG0 = -106.421424`, `KX = 111320 · cos(LAT0)`, `KZ = 110540`. `x = (lng − LNG0) · KX`, `z = −(lat − LAT0) · KZ`.
   - Metros con 2 decimales en la publicación.
@@ -43,7 +43,7 @@ Cinco condiciones que el diseño implica y que ninguna prueba cubriría por sí 
 
 ## Modelos por tarea
 
-El diseño pide asignar el modelo según la tarea. En el campo **Modelo** de cada tarea: `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión de cada PR la hace `fable`.
+El diseño pide asignar el modelo según la tarea. En el campo **Modelo** de cada tarea: `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.
 
 | Tarea | Modelo |
 |---|---|
@@ -63,22 +63,10 @@ El diseño pide asignar el modelo según la tarea. En el campo **Modelo** de cad
 
 ## Antes de empezar
 
-Ya está hecho (4 de diciembre de 2026):
-
-- El riel `riel/editor-mapa` existe, sale de `develop` y trae el diseño y los dos planes.
+- El riel `riel/editor-mapa` sale de `develop` y está publicado. El trabajo se commitea directo en él y se publica; no hay ramas ni PR por tarea.
+- El único PR es el del riel hacia `develop`: #1025.
 - La tarea **1.105 Editor del mapa del campus** está registrada en `docs/plan/fase-1-catalogos-importacion.md`. Sus subtareas: 1.105.1 (el visor lee un solo JSON, tareas 1 a 6), 1.105.2 (tablas, reglas, acciones y publicación, tareas 7 a 10 y 13) y 1.105.3 (carga inicial y normalización, tareas 11 y 12). Las del plan 2 siguen la numeración.
-
-Falta, y lo decide una persona:
-
-1. Abrir un issue por subtarea y avisar en el de 1.105.3 a quien lleva Imports: cambia lo que hace el paso `mapa` de `imports:migrate-sii`.
-2. Por cada PR, su worktree, como dice CONTRIBUTING.md:
-
-```bash
-git worktree add -b feature/<issue>-<slug> .worktrees/feature-<issue>-<slug> origin/riel/editor-mapa
-cp .env .worktrees/feature-<issue>-<slug>/.env
-docker compose exec -w /app/.worktrees/feature-<issue>-<slug> app composer install
-docker compose exec -w /app/.worktrees/feature-<issue>-<slug> vite npm install
-```
+- Antes de la tarea 12, avisar a quien lleva Imports: cambia lo que hace el paso `mapa` de `imports:migrate-sii`.
 
 ## Estructura de archivos
 
@@ -103,7 +91,7 @@ docker compose exec -w /app/.worktrees/feature-<issue>-<slug> vite npm install
 
 ---
 
-## Etapa 1 — El visor lee un solo JSON (PR 1.105.1)
+## Etapa 1 — El visor lee un solo JSON (1.105.1) · hecha
 
 ### Task 1: Proyección y geometría
 
@@ -783,7 +771,7 @@ it('el visor arma el mapa completo desde la publicación', function () {
 
 ---
 
-## Etapa 2 — Tablas, reglas, acciones y publicación (PR 1.105.2 y 1.105.3)
+## Etapa 2 — Tablas, reglas, acciones y publicación (1.105.2 y 1.105.3)
 
 ### Task 7: Tablas y modelos
 
