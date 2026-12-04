@@ -5,7 +5,9 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
 use App\Modules\Facilities\Support\LegacyCampusMap;
 use App\Modules\Facilities\Support\MapGeometry;
@@ -131,6 +133,19 @@ it('el Inicio le da al visor la dirección de la publicación del mapa', functio
     $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
     $url = app(CampusMapPublicationQuery::class)->url();
 
+    actingAsRole($user, Role::Docente)->get('/')->assertOk()->assertSee('data-map="'.$url.'"', false);
+});
+
+it('MP-05: el Inicio usa la publicación viva del campus del mapa', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $building = Building::factory()->for($this->campus)->create(['map_key' => 'Edificio Sistemas']);
+    MapElement::factory()->for($this->campus)->terrain()->create();
+    MapElement::factory()->for($this->campus)->building($building)->create();
+    $publication = app(PublishCampusMap::class)->handle($this->campus);
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+    $url = app(CampusMapPublicationQuery::class)->url($this->campus->id);
+
+    expect($url)->toEndWith("/{$publication->hash}.json");
     actingAsRole($user, Role::Docente)->get('/')->assertOk()->assertSee('data-map="'.$url.'"', false);
 });
 

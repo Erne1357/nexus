@@ -1,6 +1,9 @@
 <?php
 
+use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\PublishCampusMap;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
 use App\Modules\Facilities\Support\CampusMapPayload;
 use App\Modules\Facilities\Support\LegacyCampusMap;
@@ -34,6 +37,19 @@ it('MP-05: entrega la publicación vigente con caché para siempre', function ()
 
     $response->assertOk()->assertHeader('Content-Type', 'application/json')->assertJsonPath('v', 1)->assertJsonCount(25, 'b');
     expect($response->headers->get('Cache-Control'))->toContain('private')->toContain('max-age=31536000')->toContain('immutable');
+});
+
+it('MP-05: entrega una publicación guardada por su hash, también la que ya no está viva', function () {
+    $campus = Campus::factory()->create();
+    MapElement::factory()->for($campus)->terrain()->create();
+    $first = app(PublishCampusMap::class)->handle($campus);
+    MapElement::factory()->for($campus)->create();
+    $second = app(PublishCampusMap::class)->handle($campus);
+
+    $this->actingAs($this->user)->get("/mapa/{$second->hash}.json")->assertOk()->assertContent($second->payload);
+    $this->actingAs($this->user)->get("/mapa/{$first->hash}.json")->assertOk()->assertContent($first->payload);
+
+    expect($first->fresh()->is_live)->toBeFalse()->and($first->hash)->not->toBe($second->hash);
 });
 
 it('responde 404 a un hash que no existe', function () {
