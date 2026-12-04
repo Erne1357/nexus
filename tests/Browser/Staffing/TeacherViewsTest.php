@@ -14,8 +14,9 @@ use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Staffing\Models\StaffingRanking;
 
 /*
-| Vista docente en el navegador (tarea 3.10): el docente abre «Oferta del departamento», toca un grupo, ve su propio
-| desglose en el panel y pasa a «Mi carga».
+| Vista docente en el navegador (tarea 3.10): el docente abre «Oferta del departamento», toca un grupo, ve el panel y pasa
+| a «Mi carga». Por omisión no ve su lugar en el ranking ni su desglose (SEL-21, tarea 1.104); con el parámetro encendido,
+| sí.
 */
 
 beforeEach(function () {
@@ -40,7 +41,7 @@ beforeEach(function () {
         'breakdown' => ['base_hours' => 40, 'history_count' => 9, 'qualification' => 'preferente', 'evaluation' => 5.0, 'remaining_hours' => 4, 'flags' => []]]);
 });
 
-it('el docente abre la oferta, ve su lugar y desglose en el panel y pasa a Mi carga', function () {
+it('el docente abre la oferta sin su lugar en el ranking (SEL-21), toca un grupo y pasa a Mi carga', function () {
     // Mi carga muestra el periodo en curso (P9, TP-03): el día cae en Ene-Jun 2027, el de su carga.
     $this->travelTo('2027-02-01 10:00:00');
 
@@ -50,21 +51,42 @@ it('el docente abre la oferta, ve su lugar y desglose en el panel y pasa a Mi ca
         ->press('Entrar')
         ->assertPathIs('/')
         ->navigate('/mi-espacio/oferta')
-        ->assertSee('Oferta del departamento')
+        ->assertSee('Oferta Académica')
         ->assertSee('Semestre 1')
         ->assertSee('Fundamentos de Programación')
-        ->assertSee('2 de 2')
         ->assertSee('Asignado')
+        ->assertDontSee('Tu mejor lugar')
+        ->assertDontSee('Entre tus 3 primeros')
+        ->assertDontSee('2 de 2')
         ->assertDontSee('Óscar Nájera')
         ->click('[data-testid="offer-group-'.$this->open->id.'"]')
-        ->waitForText('Tu desglose')
-        ->assertSee('Tu lugar')
-        ->assertSee('Preferente')
+        ->waitForText('Carrera dueña')
+        ->assertDontSee('Tu lugar')
+        ->assertDontSee('Tu desglose')
         ->assertDontSee('99.5')
         ->navigate('/mi-espacio/mi-carga')
         ->assertSee('Mi carga')
         ->assertSee('Lunes')
         ->assertSee('7:00–9:00')
-        ->assertSee('Restantes')
+        ->assertSee('Actividades de Apoyo/Administración')
+        ->assertNoJavaScriptErrors();
+});
+
+it('con el parámetro encendido (SEL-21) el docente ve su lugar y su desglose en el panel', function () {
+    offerRanking();
+
+    visit('/login')
+        ->fill('username', 'marisol')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/mi-espacio/oferta')
+        ->assertSee('Tu mejor lugar')
+        ->assertSee('2 de 2')
+        ->click('[data-testid="offer-group-'.$this->open->id.'"]')
+        ->waitForText('Tu desglose')
+        ->assertSee('Tu lugar')
+        ->assertSee('Preferente')
+        ->assertDontSee('99.5')
         ->assertNoJavaScriptErrors();
 });

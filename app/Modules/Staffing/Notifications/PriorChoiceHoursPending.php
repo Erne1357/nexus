@@ -50,7 +50,7 @@ final class PriorChoiceHoursPending extends SelectionTeacherNotice
             ->subject('Confirma tus horas de carga')
             ->greeting(self::greetingFor($notifiable))
             ->line("Tus grupos de {$this->department} ya vienen escritos en la relación de materias y suman {$this->hours} h; tus horas frente a grupo son {$this->base} h.")
-            ->line('Como pasan de lo que te toca, necesitamos que confirmes en «Oferta» que estás de acuerdo con tener esas horas. Solo es marcar la casilla y confirmar.')
+            ->line('Como pasan de lo que te toca, necesitamos que confirmes en «Oferta Académica» que estás de acuerdo con tener esas horas. Solo es marcar la casilla y confirmar.')
             ->action('Confirmar mis horas', route('staffing.offer'));
     }
 }

@@ -41,12 +41,15 @@
         <div class="grid grid-cols-2 overflow-hidden rounded-box border border-base-300 bg-base-100 md:flex md:items-stretch" role="group" aria-label="Tus horas" data-testid="my-load-hours">
             {{-- HC-08 (tarea 1.50): el tope es el de su banda de horas frente a grupo (+2, art. 147), el de honorarios o lo que autorizó su casilla. --}}
             <div class="min-w-0 px-4 py-3 md:flex-1">
-                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $h['administrative'] !== null ? 'Tope con tu plaza administrativa' : ($h['honorarios_cap'] !== null ? 'Tope de honorarios' : ($h['limit'] > $h['band_limit'] ? 'Autorizadas' : 'Tope de tu banda')) }}</span>
+                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $h['no_plaza'] ? 'Sin plaza docente' : ($h['administrative'] !== null ? 'Tope con tu plaza administrativa' : ($h['honorarios_cap'] !== null ? 'Tope de honorarios' : ($h['limit'] > $h['band_limit'] ? 'Autorizadas' : 'Tope de tu carga'))) }}</span>
                 <b class="block font-mono text-3xl leading-tight" data-testid="hours-base">{{ $h['limit'] }}<small class="text-sm font-normal text-neutral"> h</small></b>
-                @if ($h['administrative'] !== null)
+                @if ($h['no_plaza'])
+                    {{-- PL-04 (tarea 1.83): sin plaza docente no hay banda; todas sus horas son de honorarios. --}}
+                    <span class="text-sm text-neutral" data-testid="hours-band">{{ \App\Modules\Scheduling\Rules\TeacherHourLimit::NO_PLAZA_LABEL }}</span>
+                @elseif ($h['administrative'] !== null)
                     <span class="text-sm text-neutral" data-testid="hours-band">{{ $h['administrative_cap'] }} h − plaza administrativa <span class="font-mono">{{ $h['administrative'] }}</span> h</span>
                 @elseif ($h['honorarios_cap'] === null)
-                    <span class="text-sm text-neutral" data-testid="hours-band">frente a grupo <span class="font-mono">{{ $h['teaching'] }}</span> h ({{ $h['band_from'] }} a {{ $h['band_to'] }}){{ $h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '' }}{{ $h['limit'] > $h['band_limit'] ? ' · con tu casilla' : '' }}</span>
+                    <span class="text-sm text-neutral" data-testid="hours-band">Frente a grupo <span class="font-mono">{{ $h['teaching'] }}</span> h ({{ $h['band_from'] }} a {{ $h['band_to'] }}){{ $h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '' }}{{ $h['limit'] > $h['band_limit'] ? ' · con tu casilla' : '' }}</span>
                 @endif
             </div>
             <div class="hidden items-center px-0.5 font-mono text-2xl text-neutral md:flex" aria-hidden="true">−</div>
@@ -66,13 +69,18 @@
                 <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Asignadas</span>
                 <b class="block font-mono text-3xl leading-tight" data-testid="hours-assigned">{{ $h['assigned'] }}<small class="text-sm font-normal text-neutral"> h</small></b>
                 <span class="text-sm text-neutral">{{ count($load['groups']) }} {{ count($load['groups']) === 1 ? 'grupo' : 'grupos' }}</span>
+                {{-- PL-02: las materias que ocupan su horario sin contar en su carga (las tutorías) se nombran bajo sus asignadas. --}}
+                @php $notCounted = collect($load['groups'])->reject(fn (array $group): bool => $group['counts_teacher_hours'])->pluck('subject_name')->unique()->implode(', '); @endphp
+                @if ($notCounted !== '')
+                    <span class="block text-sm text-neutral" data-testid="hours-not-counted">Incluye {{ $notCounted }}, que no cuenta en tu carga</span>
+                @endif
             </div>
             <div class="hidden items-center px-0.5 font-mono text-2xl text-neutral md:flex" aria-hidden="true">=</div>
-            <div @class(['min-w-0 px-4 py-3 max-md:border-t max-md:border-base-300 md:flex-1', 'bg-success/10 text-success' => $h['remaining'] >= 0, 'bg-warning/10 text-warning' => $h['remaining'] < 0])>
-                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em]">Restantes</span>
+            <div @class(['min-w-0 px-4 py-3 max-md:border-t max-md:border-base-300 md:flex-1 lg:flex-none', 'bg-success/10 text-success' => $h['remaining'] >= 0, 'bg-warning/10 text-warning' => $h['remaining'] < 0])>
+                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] lg:whitespace-nowrap">Actividades de Apoyo/<wbr>Administración</span>
                 <b class="block font-mono text-3xl leading-tight" data-testid="hours-remaining">{{ $h['remaining'] }}<small class="text-sm font-normal"> h</small></b>
-                @if ($h['remaining'] < 0)
-                    <span class="text-sm">{{ $h['administrative'] !== null ? 'Pasas del tope de tu plaza' : 'Pasas de tu banda' }}</span>
+                @if ($h['remaining'] < 0 && ! $h['no_plaza'])
+                    <span class="text-sm">{{ $h['administrative'] !== null ? 'Pasas del tope de tu plaza' : 'Pasas de tu carga' }}</span>
                 @endif
             </div>
         </div>

@@ -24,6 +24,7 @@ use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
+use App\Modules\Core\Support\HomePanels;
 use App\Modules\Faculty\Events\AdscriptionChanged;
 use App\Modules\Faculty\Events\AvailabilityChanged;
 use App\Modules\Faculty\Events\ExternalLoadChanged;
@@ -50,6 +51,7 @@ use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
 use App\Modules\Staffing\Console\AdvanceSelectionsCommand;
 use App\Modules\Staffing\Console\ImportPriorChoicesCommand;
+use App\Modules\Staffing\Console\OpenLoadWithoutSelection;
 use App\Modules\Staffing\Console\RankTerm;
 use App\Modules\Staffing\Console\RefreshTeacherLoadsCommand;
 use App\Modules\Staffing\Database\Seeders\ChangeRequestsDemoSeeder;
@@ -71,17 +73,20 @@ use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
 use App\Modules\Staffing\Listeners\RerankOnSubjectTeacherHours;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Models\TeacherTermLoad;
 use App\Modules\Staffing\Notifications\SelectionTeacherNotice;
 use App\Modules\Staffing\Policies\ChangeRequestPolicy;
+use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
+use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +125,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     protected array $policies = [
         ChangeRequest::class => ChangeRequestPolicy::class,
         Selection::class => SelectionPolicy::class,
+        LoadObservation::class => LoadObservationPolicy::class,
     ];
 
     /**
@@ -140,12 +146,15 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         parent::boot();
 
+        // IN-03 (1.85): el Resumen del docente es el tablero de Staffing (Core no lo conoce: lo pinta con HomePanels).
+        $this->app->make(HomePanels::class)->register('docente', 'staffing::components.teacher-summary', 'Tus clases de hoy, tu carga y lo que necesita tu atención.');
+
         foreach (self::REFRESH_LOADS_ON as $event) {
             Event::listen($event, QueueTeacherLoadRefresh::class);
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RankTerm::class, RefreshTeacherLoadsCommand::class, AdvanceSelectionsCommand::class, ImportPriorChoicesCommand::class]);
+            $this->commands([RankTerm::class, RefreshTeacherLoadsCommand::class, AdvanceSelectionsCommand::class, ImportPriorChoicesCommand::class, OpenLoadWithoutSelection::class]);
         }
 
         Event::listen(LoadTransitioning::class, BlockClosingWithPendingChangeRequests::class);
@@ -195,9 +204,14 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::SelectionManage)),
             new NavigationItem('Carga por docente', 'staffing.teacher-loads', 'o-user-group', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::TeacherLoadView)),
+            new NavigationItem('Validar la carga', 'staffing.validation.career', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationCareer)
+                    && ! $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
+            new NavigationItem('Validar la carga', 'staffing.validation.department', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Mi carga', 'staffing.my-load', 'o-calendar-days', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::MyLoadView)),
-            new NavigationItem('Oferta', 'staffing.offer', 'o-squares-2x2', NavigationArea::MiEspacio,
+            new NavigationItem('Oferta Académica', 'staffing.offer', 'o-squares-2x2', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::OfferView)),
             new NavigationItem('Orden de selección', 'staffing.offer', 'o-queue-list', NavigationArea::MiEspacio, whyUnavailable: $selectionOnScreen,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::SelectionView)
@@ -239,8 +253,9 @@ final class StaffingServiceProvider extends ModuleServiceProvider
      */
     /**
      * Los parámetros de `settings` que lee Asignación docente (CF-S7): los pesos y las ventanas del ranking, y los topes
-     * de horas y de traslado que revisan las reglas de horarios (TeacherHourLimit, CampusTravel). Los valores por
-     * omisión y los límites son los de las clases que los leen.
+     * de horas y de traslado que revisan las reglas de horarios (TeacherHourLimit, CampusTravel), y si la Oferta le
+     * muestra al docente su lugar en el ranking (SEL-21). Los valores por omisión y los límites son los de las clases
+     * que los leen.
      *
      * @return list<SettingDefinition>
      */
@@ -275,6 +290,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('staffing.min_campus_travel_minutes', ...$module, label: 'Minutos mínimos para cambiar de campus',
                 help: 'El tiempo que necesita un docente entre dos clases seguidas en campus distintos. Con menos, Nexus avisa del traslado (no bloquea).',
                 type: SettingType::Integer, default: CampusTravel::DEFAULT_MINUTES, rules: ['min:0', 'max:240'], unit: 'minutos'),
+            OfferRankingVisibility::definition(),
         ];
     }
 
@@ -308,6 +324,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 StaffingPermission::ChangeRequestDecide,
                 StaffingPermission::ChangeRequestApplyRoom,
                 StaffingPermission::HonorariosAuthorize,
+                StaffingPermission::LoadValidationDepartment,
             ],
             Role::JefeProyectoDocente->value => [
                 StaffingPermission::RankingView,
@@ -315,10 +332,12 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 StaffingPermission::TeacherLoadView,
                 StaffingPermission::ChangeRequestView,
                 StaffingPermission::SelectionView,
+                StaffingPermission::LoadValidationDepartment,
             ],
             Role::Coordinador->value => [
                 StaffingPermission::ChangeRequestRequest,
                 StaffingPermission::ChangeRequestApplySchedule,
+                StaffingPermission::LoadValidationCareer,
             ],
         ];
     }

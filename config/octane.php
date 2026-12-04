@@ -190,6 +190,8 @@ return [
         'database/**/*.php',
         'public/**/*.php',
         'resources/**/*.php',
+        // Vite guarda el manifiesto en memoria del worker: sin esto, tras `vite build --watch` la página pide un JS que ya no existe (404).
+        'public/build/*.json',
         'routes',
         'composer.lock',
         '.env',

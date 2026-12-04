@@ -253,7 +253,8 @@ describe('admin', function () {
         // 10 medidas: constante con el número de planes (sesión, auth, carreras, página, conteo, relaciones,
         // cuántos planes tienen materias por validar, y el menú, si la carga académica está oculta, MN-05; las de cada
         // plan van en la consulta de la página). La credencial ya no consulta campus (#415) y sí los dos periodos, el de consulta y el de carga (TP-04).
-        expect($queries)->toBe(10);
+        // Y el límite de inactividad de la sesión para el navegador (AC-25).
+        expect($queries)->toBe(11);
     });
 });
 

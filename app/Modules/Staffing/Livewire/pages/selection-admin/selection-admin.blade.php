@@ -350,7 +350,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta», y les llega el aviso a la campana. Los turnos quedan fijos. La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
+                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta Académica», y les llega el aviso a la campana. Los turnos quedan fijos. La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
                     <div class="mt-4 flex flex-wrap gap-2">
                         <x-button label="Publicar el orden" icon="o-paper-airplane" class="btn-primary" wire:click="$set('showPublish', true)" />
                         <x-button label="Cancelar la selección" class="btn-ghost" wire:click="$set('showCancel', true)" />

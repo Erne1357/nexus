@@ -54,6 +54,14 @@ it('SEL-17: el jefe de departamento abre el catálogo solo para cambiar el tipo 
         ->and($jefe->can('setSpace', $other))->toBeFalse();
 });
 
+it('VC-05: el JPD cambia el tipo de espacio de las materias de su departamento', function () {
+    $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['department_id' => $this->subject->department_id])->create();
+    $other = Subject::factory()->create();
+
+    expect($jpd->can('setSpace', $this->subject))->toBeTrue()
+        ->and($jpd->can('setSpace', $other))->toBeFalse();
+});
+
 it('niega todo a un admin desactivado', function () {
     $admin = User::factory()->admin()->create(['is_active' => false]);
 

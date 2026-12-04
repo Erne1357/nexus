@@ -44,6 +44,8 @@ use PHPUnit\Framework\Assert;
 const VERSIONS_PAGE = 'academic-load::pages.versions';
 
 beforeEach(function () {
+    departmentHeadFocus(false);
+
     $this->term = Term::factory()->current()->create(['code' => '20273', 'name' => 'Ago-Dic 2027']);
     $this->campus = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $this->basics = Department::factory()->create(['code' => 'CB', 'name' => 'Ciencias Básicas']);

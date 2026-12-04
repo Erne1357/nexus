@@ -11,8 +11,8 @@ use Spatie\Activitylog\Models\Activity;
 
 /*
 | PL-02 (tarea 1.73): si las horas de una materia cuentan en la carga del docente lo marcan el jefe de su departamento y
-| el admin desde el catálogo de Materias, con el permiso del tipo de espacio (`academic.subject.set_space`, alcance: el
-| departamento de la materia), con bitácora.
+| el admin desde el catálogo de Materias, con su propio permiso (`academic.subject.set_teacher_hours`, alcance: el
+| departamento de la materia; el jefe de proyecto docente no lo tiene), con bitácora.
 */
 
 beforeEach(function () {
@@ -20,6 +20,9 @@ beforeEach(function () {
     $this->ele = Department::factory()->create(['code' => 'ELE']);
     $this->tutoring = Subject::factory()->create(['code' => 'TUT-2024', 'name' => 'Tutorías', 'department_id' => $this->sis->id, 'theory_hours' => 1, 'practice_hours' => 0]);
     $this->circuits = Subject::factory()->create(['code' => 'AEF-1002', 'department_id' => $this->ele->id]);
+
+    placeInActivePlan($this->tutoring);
+    placeInActivePlan($this->circuits);
 
     $this->jefeSis = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sis->id])->create();
     $this->jefeEle = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create();
@@ -90,7 +93,7 @@ it('PL-02: una página abierta por el admin no deja guardar al jefe de otro depa
     expect($this->tutoring->fresh()->counts_teacher_hours)->toBeTrue();
 });
 
-it('PL-02: el jefe de proyecto docente y el docente no la marcan', function (Role $role) {
+it('PL-02, VC-05: el jefe de proyecto docente (que sí cambia el tipo de espacio) y el docente no marcan las horas', function (Role $role) {
     $user = User::factory()->withRole($role, ['department_id' => $this->sis->id])->create();
 
     expect($user->can('setTeacherHours', $this->tutoring))->toBeFalse();

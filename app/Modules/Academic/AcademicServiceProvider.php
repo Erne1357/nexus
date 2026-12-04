@@ -6,6 +6,9 @@ use App\Modules\Academic\Authorization\AcademicScopeLabels;
 use App\Modules\Academic\Console\ExcludeTeacherHoursCommand;
 use App\Modules\Academic\Console\MarkCurrentSpecialtiesCommand;
 use App\Modules\Academic\Console\PositionMailboxesFromDepartmentsCommand;
+use App\Modules\Academic\Console\PositionMailboxesFromOrgChartCommand;
+use App\Modules\Academic\Contracts\ActiveStudyPlans;
+use App\Modules\Academic\Contracts\AllStudyPlansActive;
 use App\Modules\Academic\Database\Seeders\AcademicDemoSeeder;
 use App\Modules\Academic\Database\Seeders\DemoStaffSeeder;
 use App\Modules\Academic\Enums\AcademicPermission;
@@ -40,6 +43,9 @@ final class AcademicServiceProvider extends ModuleServiceProvider
 
         // Los códigos de carrera para el resumen de puestos de la credencial (reemplaza el de Core).
         $this->app->bind(ScopeLabels::class, AcademicScopeLabels::class);
+
+        // SEL-19: sin Students todas las retículas cuentan; Students lo reemplaza en su register().
+        $this->app->bindIf(ActiveStudyPlans::class, AllStudyPlansActive::class);
     }
 
     public function boot(): void
@@ -47,7 +53,7 @@ final class AcademicServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class]);
+            $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class, PositionMailboxesFromOrgChartCommand::class]);
         }
     }
 
@@ -70,7 +76,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
                 AcademicPermission::SubjectView,
                 AcademicPermission::StudyPlanView,
             ],
-            Role::JefeDepartamento->value => [AcademicPermission::PlacementValidate, AcademicPermission::SubjectSpaceSet],
+            Role::JefeDepartamento->value => [AcademicPermission::PlacementValidate, AcademicPermission::SubjectSpaceSet, AcademicPermission::SubjectTeacherHoursSet],
+            Role::JefeProyectoDocente->value => [AcademicPermission::SubjectSpaceSet],
         ];
     }
 

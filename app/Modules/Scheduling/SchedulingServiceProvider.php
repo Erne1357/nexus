@@ -45,6 +45,7 @@ use App\Modules\Faculty\Events\TeachingHoursChanged;
 use App\Modules\Scheduling\Actions\SyncScheduleConflicts;
 use App\Modules\Scheduling\Console\ImportLoadProjectionCommand;
 use App\Modules\Scheduling\Console\RecomputeConflicts;
+use App\Modules\Scheduling\Console\SetGroupCodeCommand;
 use App\Modules\Scheduling\Database\Seeders\CleanScheduleDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\ReanalysisChangesDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\SchedulingAgreementsDemoSeeder;
@@ -156,7 +157,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         Event::listen(ParallelGroupsArranged::class, NotifyCareersOnParallelGroupsArranged::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RecomputeConflicts::class, ImportLoadProjectionCommand::class]);
+            $this->commands([RecomputeConflicts::class, ImportLoadProjectionCommand::class, SetGroupCodeCommand::class]);
         }
     }
 
@@ -233,6 +234,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             ],
             Role::JefeProyectoDocente->value => [
                 SchedulingPermission::ScheduleView,
+                SchedulingPermission::SessionEdit,
+                SchedulingPermission::RoomAssign,
+                SchedulingPermission::QuotaManage,
             ],
             Role::Coordinador->value => [
                 SchedulingPermission::ScheduleView,

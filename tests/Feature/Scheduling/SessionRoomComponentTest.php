@@ -196,7 +196,7 @@ it('el coordinador de la carrera dueña lo ve de solo lectura con el motivo y no
     sessionRoomAs($coordinador)
         ->assertOk()
         ->assertSee('CC-05')
-        ->assertSee('Lo asigna el jefe de Sistemas y Computación.')
+        ->assertSee('Lo asigna el jefe o el jefe de proyecto docente de Sistemas y Computación.')
         ->call('assign', $this->free->id)
         ->assertForbidden();
 

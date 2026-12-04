@@ -386,7 +386,7 @@ it('MN-01: el admin ve Académico con la validación, Carga académica por etapa
     $admin = User::factory()->admin()->create();
 
     expect(navigationGroupsFor($admin, NavigationArea::Academico))->toBe([
-        'validacion' => ['Validación de catálogos', 'Avance de validación'],
+        'validacion' => ['Validación de catálogos', 'Avance de validación', 'Validar la carga'],
     ])->and(navigationGroupsFor($admin, NavigationArea::CargaAcademica))->toBe([
         'propuesta' => ['Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección'],
         'horarios' => ['Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor'],
@@ -504,7 +504,7 @@ describe('menú', function () {
 
         $page = domOf(Livewire::test('core::components.navigation'));
 
-        expect(menuAreasIn($page))->toBe(['Mi espacio' => ['Resumen'], 'Carga académica' => ['Propuesta de carrera', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Corridas del motor', 'Solicitudes de cambio', 'Re-análisis de la carga', 'Horarios publicados'], 'Servicios escolares' => ['Alumnos', 'Saludo']])
+        expect(menuAreasIn($page))->toBe(['Mi espacio' => ['Resumen'], 'Académico' => ['Validar la carga'], 'Carga académica' => ['Propuesta de carrera', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Corridas del motor', 'Solicitudes de cambio', 'Re-análisis de la carga', 'Horarios publicados'], 'Servicios escolares' => ['Alumnos', 'Saludo']])
             ->and($page->querySelector('a[data-menu-entry][href="'.route('demo-catalog.greeting').'"]')?->hasAttribute('wire:navigate'))->toBeTrue()
             ->and($page->querySelector('a[href="'.route('demo-catalog.ping').'"]'))->toBeNull();
     });
@@ -514,7 +514,7 @@ describe('menú', function () {
         $this->actingAs(User::factory()->admin()->create());
 
         expect(menuAreasIn(domOf(Livewire::test('core::components.navigation'))))
-            ->{'Académico'}->toBe(['Validación de catálogos', 'Avance de validación'])
+            ->{'Académico'}->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga'])
             ->{'Carga académica'}->toContain('Propuesta de carrera', 'Horarios publicados')->not->toContain('Campus', 'Materias', 'Validación de catálogos')
             ->{'Servicios escolares'}->toContain('Alumnos', 'Saludo')
             ->{'Recursos humanos'}->toContain('Docentes', 'Elementos')
@@ -527,7 +527,7 @@ describe('menú', function () {
         Teacher::factory()->create(['user_id' => $docente->id]);
         $this->actingAs($docente);
 
-        expect(menuAreasIn(domOf(Livewire::test('core::components.navigation'))))->toBe(['Mi espacio' => ['Resumen', 'Mi carga', 'Oferta']]);
+        expect(menuAreasIn(domOf(Livewire::test('core::components.navigation'))))->toBe(['Mi espacio' => ['Resumen', 'Mi carga', 'Oferta Académica']]);
     });
 
     it('Inicio va aparte, primero en la franja y fuera de las áreas, para cualquier usuario activo', function () {
@@ -633,7 +633,7 @@ describe('menú', function () {
         $page = domOf(Livewire::test('core::components.navigation'));
 
         // Académico, con un solo grupo, es una lista plana; Carga académica lleva sus encabezados.
-        expect(menuRowsIn($page, 'academico'))->toBe(['Validación de catálogos', 'Avance de validación'])
+        expect(menuRowsIn($page, 'academico'))->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga'])
             ->and(menuRowsIn($page, 'carga_academica'))->toBe([
                 'Propuesta', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección',
                 'Horarios', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor',
@@ -723,7 +723,7 @@ describe('menú', function () {
         $current = $page->querySelectorAll('#nexus-menu [role="group"][data-menu-area][data-current]');
 
         expect($current)->toHaveCount(1)
-            ->and($current->item(0)->getAttribute('aria-label'))->toBe('Carga académica')
+            ->and($current->item(0)->getAttribute('aria-label'))->toBe('Académico')
             ->and($page->querySelector('[aria-current="page"]'))->toBeNull();
     });
 

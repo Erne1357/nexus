@@ -4,6 +4,7 @@ namespace App\Modules\Faculty\Models;
 
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Database\Factories\TeacherFactory;
+use App\Modules\Faculty\Enums\TeacherDeactivationReason;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -38,7 +39,20 @@ class Teacher extends Model
             'degree' => TeacherDegree::class,
             'hired_on' => 'immutable_date',
             'is_active' => 'boolean',
+            'deactivation_reason' => TeacherDeactivationReason::class,
         ];
+    }
+
+    /**
+     * La palabra del estado de un docente inactivo: «Fallecido» o «Inhabilitado» si lo inhabilitó un jefe (CV19), y
+     * «Inactivo» si no. Activo: «Activo».
+     */
+    public function statusLabel(): string
+    {
+        return match (true) {
+            $this->is_active => 'Activo',
+            default => $this->deactivation_reason?->label() ?? 'Inactivo',
+        };
     }
 
     /**

@@ -16,7 +16,9 @@ use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Enums\OrgUnitKind;
@@ -33,6 +35,8 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Staffing\Rules\OfferRankingVisibility;
+use App\Modules\Students\Models\Student;
 use Database\Seeders\DemoSeeder;
 use Dom\Element;
 use Dom\HTMLDocument;
@@ -70,6 +74,56 @@ function roomLoans(bool $enabled = true): void
     $key = AgreementSettings::ROOM_LOANS_SETTING;
 
     if ($enabled) {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
+    } else {
+        Setting::query()->where('key', $key)->delete();
+    }
+}
+
+/*
+| El jefe de departamento nace enfocado en validar (tarea 1.98, `core.department_heads_focused`, encendido por omisión): su menú
+| trae solo Mi espacio y lo que valida. Las pruebas que miran sus otras entradas del menú lo apagan con
+| `beforeEach(fn () => departmentHeadFocus(false))`; departmentHeadFocus(true) vuelve al valor por omisión.
+*/
+function departmentHeadFocus(bool $focused = true): void
+{
+    $key = DepartmentHeadFocus::SETTING;
+
+    if ($focused) {
+        Setting::query()->where('key', $key)->delete();
+    } else {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => false]);
+    }
+
+    app(DepartmentHeadFocus::class)->forget();
+}
+
+/*
+| Validar el catálogo de docentes ya no invita por omisión (tarea 1.96, `catalog_validation.invite_on_validation`). Las
+| pruebas de AC-09 y AC-07 lo encienden con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el
+| comportamiento por omisión llama invitationsOnValidation(false).
+*/
+function invitationsOnValidation(bool $enabled = true): void
+{
+    $key = TeacherAccessSettings::SETTING;
+
+    if ($enabled) {
+        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
+    } else {
+        Setting::query()->where('key', $key)->delete();
+    }
+}
+
+/*
+| La Oferta ya no le muestra al docente su lugar en el ranking (tarea 1.104, SEL-21, `staffing.offer_shows_ranking`,
+| apagado por omisión). Las pruebas que miran su lugar, su desglose o «Entre tus 3 primeros» lo encienden con
+| offerRanking(), y offerRanking(false) vuelve al valor por omisión.
+*/
+function offerRanking(bool $shown = true): void
+{
+    $key = OfferRankingVisibility::SETTING;
+
+    if ($shown) {
         Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
     } else {
         Setting::query()->where('key', $key)->delete();
@@ -356,6 +410,19 @@ function fixedKeyOf(string $model, int $number): string
 function placeInPlan(StudyPlan $plan, Subject $subject, int $semester = 1, ?Specialty $specialty = null): StudyPlanSubject
 {
     return StudyPlanSubject::factory()->for($plan)->for($subject)->create(['semester' => $semester, 'specialty_id' => $specialty?->id]);
+}
+
+/**
+ * Pone la materia en la retícula de un plan con un alumno activo (SEL-19): la lista de Materias del jefe solo trae las
+ * de retículas activas. Devuelve el plan.
+ */
+function placeInActivePlan(Subject $subject): StudyPlan
+{
+    $plan = StudyPlan::factory()->create();
+    placeInPlan($plan, $subject);
+    Student::factory()->for($plan)->create(['career_id' => $plan->career_id, 'status' => 'activo']);
+
+    return $plan;
 }
 
 /**

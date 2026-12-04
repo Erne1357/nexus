@@ -18,6 +18,7 @@ use App\Modules\Staffing\Queries\SelectionOrderQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\TeacherOfferQuery;
 use App\Modules\Staffing\Rules\LoadBand;
+use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Support\PublishedStamps;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
@@ -30,17 +31,20 @@ use Livewire\Component;
 use Mary\Traits\Toast;
 
 /**
- * Oferta del departamento (HC-17, tarea 3.10): lo que un docente ve de los departamentos donde está adscrito, con su
- * propio lugar y desglose en cada grupo (maqueta B «Fichas por semestre»). Lo ve quien tiene el permiso personal
- * `staffing.offer.view` (el puesto de docente) y una ficha de docente con su usuario; sin la ficha, un aviso. Los
- * filtros (materia en `?q=`, semestre y «Todos · Sin docente · Entre tus 3 primeros» en `?estado=`, cada uno con su
- * cifra) solo ocultan fichas en pantalla: la consulta trae todo y no hay forma de esconder un grupo.
+ * Oferta del departamento (HC-17, tarea 3.10): lo que un docente ve de los departamentos donde está adscrito (maqueta B
+ * «Fichas por semestre»). Lo ve quien tiene el permiso personal `staffing.offer.view` (el puesto de docente) y una
+ * ficha de docente con su usuario; sin la ficha, un aviso. Los filtros (materia en `?q=`, semestre y «Todos · Sin
+ * docente» en `?estado=`, cada uno con su cifra) solo ocultan fichas en pantalla: la consulta trae todo y no hay forma
+ * de esconder un grupo.
  *
- * «Entre tus 3 primeros» son los grupos que no son suyos donde ocupa del lugar 1 al 3 sin una marca que lo baje al
- * bloque final ni a «Pasan su banda» (pasa su banda, choque, no disponible; reglas-de-negocio.md, «Oferta del
- * departamento», supuesto por confirmar): la cifra del filtro cuenta exactamente lo que muestra. Las marcas de cada ficha son las de la asignación
- * (RankingMark). El panel muestra solo el desglose del propio docente y, con la marca «choque», con cuál de sus grupos
- * y a qué hora choca (TeacherOfferQuery::clashesWith).
+ * **Su lugar en el ranking** (SEL-21, tarea 1.104): solo con «Mostrar al docente su lugar en el ranking (Oferta)»
+ * encendido (OfferRankingVisibility, apagado por omisión) ve su lugar en cada ficha, «Tu mejor lugar» por materia, el
+ * filtro «Entre tus 3 primeros» (`?estado=top`) y, en el panel, su lugar y su desglose. Apagado, `?estado=top` vuelve a
+ * «Todos» y el panel deja sus avisos y sus horas. «Entre tus 3 primeros» son los grupos que no son suyos donde ocupa del
+ * lugar 1 al 3 sin una marca (pasa su banda, choque, no disponible; reglas-de-negocio.md, «Oferta del departamento»,
+ * supuesto por confirmar): la cifra del filtro cuenta exactamente lo que muestra. Las marcas de cada ficha son las de la
+ * asignación (RankingMark) y se ven siempre, con el parámetro o sin él. El panel muestra solo lo del propio docente y,
+ * con la marca «choque», con cuál de sus grupos y a qué hora choca (TeacherOfferQuery::clashesWith).
  *
  * Con la carga del departamento publicada, las fichas son las de su última versión publicada (P8) y el encabezado lo
  * dice en una línea discreta, «Publicado el 8 dic. 2026 · v2» (PublishedStamps); si la pestaña junta cargas de varios
@@ -63,11 +67,11 @@ use Mary\Traits\Toast;
  * `staffing.teacher.assign` sobre el grupo, asigna a mano. El docente sale siempre del usuario de la sesión. Filtros:
  * materia en `?q=` y «Todos · Libres · Míos» en `?grupos=`. Con varias selecciones a la vista, `?depto=` elige.
  */
-new #[Title('Oferta del departamento')] class extends Component
+new #[Title('Oferta Académica')] class extends Component
 {
     use Toast;
 
-    /** Valores de `?estado=`. */
+    /** Valores de `?estado=`; 'top' solo con el lugar en el ranking a la vista (SEL-21). */
     private const array STATES = ['todos', 'sin', 'top'];
 
     /** Valores de `?grupos=` en el horario de selección. */
@@ -87,7 +91,7 @@ new #[Title('Oferta del departamento')] class extends Component
     #[Url(as: 'semestre')]
     public string $semester = '';
 
-    /** 'todos', 'sin' (sin docente) o 'top' (entre sus 3 primeros). */
+    /** 'todos', 'sin' (sin docente) o, con el lugar a la vista (SEL-21), 'top' (entre sus 3 primeros). */
     #[Url(as: 'estado')]
     public string $state = 'todos';
 
@@ -121,6 +125,9 @@ new #[Title('Oferta del departamento')] class extends Component
 
     private ?SelectionEntry $entryMemo = null;
 
+    /** Si ve su lugar en el ranking (SEL-21), una vez por petición. */
+    private ?bool $rankingMemo = null;
+
     public function mount(Actor $context): void
     {
         abort_unless($context->allowsAny(StaffingPermission::OfferView) || $context->allowsAny(StaffingPermission::SelectionView), 403);
@@ -131,7 +138,7 @@ new #[Title('Oferta del departamento')] class extends Component
 
     public function updatedState(): void
     {
-        $this->state = in_array($this->state, self::STATES, true) ? $this->state : 'todos';
+        $this->state = in_array($this->state, $this->states(), true) ? $this->state : 'todos';
     }
 
     public function updatedPicks(): void
@@ -265,12 +272,13 @@ new #[Title('Oferta del departamento')] class extends Component
         $teacher = Teacher::query()->where('user_id', $user->getKey())->where('is_active', true)->first();
 
         if ($term === null || $teacher === null) {
-            return ['selection' => null, 'term' => $term, 'teacher' => $teacher, 'offer' => null, 'departments' => [], 'current' => null, 'groups' => [], 'visible' => [], 'semesters' => [], 'counts' => [], 'mine' => 0, 'published' => [], 'selected' => null, 'clashes' => []];
+            return ['selection' => null, 'term' => $term, 'teacher' => $teacher, 'offer' => null, 'departments' => [], 'current' => null, 'groups' => [], 'visible' => [], 'semesters' => [], 'counts' => [], 'mine' => 0, 'published' => [], 'selected' => null, 'clashes' => [], 'showRanking' => false];
         }
 
+        $showRanking = $this->showsRanking();
         $offer = $query->forTeacher($teacher, $term);
         $all = array_map(fn (array $group): array => $group + ['marks' => RankingMark::fromFlags($group['flags'])], $offer['groups']);
-        $all = array_map(fn (array $group): array => $group + ['top' => self::isTopThree($group)], $all);
+        $all = array_map(fn (array $group): array => $group + ['top' => $showRanking && self::isTopThree($group)], $all);
         $departments = $offer['departments'];
         $current = collect($departments)->firstWhere('code', $this->department) ?? ($departments[0] ?? null);
         $groups = $current === null ? [] : array_values(array_filter($all, fn (array $group): bool => $group['department_id'] === $current['id']));
@@ -281,8 +289,7 @@ new #[Title('Oferta del departamento')] class extends Component
         $byState = [
             'todos' => $matching,
             'sin' => array_values(array_filter($matching, fn (array $group): bool => ! $group['taken'])),
-            'top' => array_values(array_filter($matching, fn (array $group): bool => $group['top'])),
-        ];
+        ] + ($showRanking ? ['top' => array_values(array_filter($matching, fn (array $group): bool => $group['top']))] : []);
         $selected = $this->groupId === null ? null : collect($all)->firstWhere('id', $this->groupId);
 
         return [
@@ -293,14 +300,33 @@ new #[Title('Oferta del departamento')] class extends Component
             'departments' => $departments,
             'current' => $current,
             'groups' => $groups,
-            'visible' => $byState[$this->state],
+            'visible' => $byState[$this->state] ?? $byState['todos'],
             'semesters' => array_values(array_unique(array_column($groups, 'semester'))),
             'counts' => array_map(count(...), $byState),
             'mine' => count(array_filter($groups, fn (array $group): bool => $group['is_mine'])),
             'published' => PublishedStamps::of(array_map(fn (array $group): array => ['department' => $current['name'], 'campus' => $group['campus_code'], 'published' => $group['published']], $groups)),
             'selected' => $selected,
             'clashes' => $selected !== null && in_array(RankingMark::Clash, $selected['marks'], true) ? $query->clashesWith($teacher, $term, $selected['id']) : [],
+            'showRanking' => $showRanking,
         ];
+    }
+
+    /**
+     * Si el docente ve su lugar en el ranking (SEL-21): el parámetro, una vez por petición.
+     */
+    private function showsRanking(): bool
+    {
+        return $this->rankingMemo ??= OfferRankingVisibility::shown();
+    }
+
+    /**
+     * Los valores de `?estado=` que valen: sin su lugar a la vista, no hay «Entre tus 3 primeros».
+     *
+     * @return list<string>
+     */
+    private function states(): array
+    {
+        return $this->showsRanking() ? self::STATES : array_values(array_diff(self::STATES, ['top']));
     }
 
     /**

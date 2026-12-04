@@ -96,6 +96,9 @@
 
                                     @if (session('status') === 'password-reset')
                                         <x-alert title="Tu contraseña quedó lista. Entra con ella." icon="o-check-circle" class="alert-success" />
+                                    @elseif ($idle ?? false)
+                                        {{-- AC-25: volvió al login porque su sesión se cerró por inactividad (CloseIdleSession) --}}
+                                        <x-alert :title="\App\Modules\Core\Authorization\SessionTimeout::NOTICE" icon="o-clock" class="alert-info" data-testid="login-idle-notice" />
                                     @endif
 
                                     <div role="alert" x-show="error" x-cloak class="alert alert-error alert-soft items-start text-[14px]">
@@ -249,83 +252,102 @@
             x-on:focusin="hold(true)"
             x-on:focusout="hold($el.contains($event.relatedTarget))"
         >
-            <div class="grid lg:absolute lg:inset-0 lg:block" aria-live="off" x-ref="slides">
-                {{-- LG-03: la diapositiva oficial, siempre la primera; no es un aviso --}}
-                <article
+            {{-- La foto de cada diapositiva: solo imagen; lo que se lee vive en la placa de abajo --}}
+            <div class="grid lg:absolute lg:inset-0 lg:block" aria-hidden="true">
+                <img
                     x-show="current === 0"
                     x-transition.opacity.duration.700ms
-                    role="group"
-                    aria-roledescription="diapositiva"
-                    aria-label="1 de {{ $slideCount }}"
-                    data-testid="login-official-slide"
-                    class="col-start-1 row-start-1 flex flex-col lg:absolute lg:inset-0"
-                >
-                    <img src="{{ $fallbackPhoto }}" alt="Edificio del Instituto Tecnológico de Ciudad Juárez" class="aspect-[16/11] w-full object-cover lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" />
-                    <div class="border-t-[3px] border-accent bg-primary px-5 pt-4 pb-5 text-primary-content lg:absolute lg:top-[clamp(24px,3.4vw,56px)] lg:left-[clamp(24px,3.4vw,56px)] lg:max-w-[min(calc(100%-2*clamp(24px,3.4vw,56px)),620px)] lg:rounded-[12px] lg:px-[clamp(20px,2vw,32px)] lg:pt-[clamp(16px,1.6vw,24px)] lg:pb-[clamp(18px,1.8vw,28px)] lg:shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.42)]">
-                        <p class="flex flex-col gap-2.5 lg:gap-3">
-                            <span class="sr-only">Nexus — Sistema Integral de Información del ITCJ</span>
-                            <x-core::login.mark reuse class="w-[min(60%,230px)] lg:w-[clamp(180px,17vw,300px)]" />
-                            <span aria-hidden="true" class="text-[clamp(17px,4.6vw,21px)] leading-[1.2] font-bold tracking-[-0.01em] text-balance lg:text-[clamp(18px,1.6vw,26px)]">Sistema Integral de Información del ITCJ</span>
-                        </p>
-                    </div>
-                </article>
+                    src="{{ $fallbackPhoto }}"
+                    alt=""
+                    class="col-start-1 row-start-1 aspect-[16/11] w-full object-cover lg:absolute lg:inset-0 lg:aspect-auto lg:h-full"
+                />
                 @foreach ($notices as $index => $notice)
-                    <article
+                    <div
                         x-show="current === {{ $index + 1 }}"
                         x-cloak
                         x-transition.opacity.duration.700ms
-                        role="group"
-                        aria-roledescription="aviso"
-                        aria-label="{{ $index + 2 }} de {{ $slideCount }}"
                         class="col-start-1 row-start-1 flex flex-col lg:absolute lg:inset-0"
                     >
                         @if ($notice['image_url'])
                             <img src="{{ $notice['image_url'] }}" alt="" class="aspect-[16/11] w-full object-cover lg:absolute lg:inset-0 lg:aspect-auto lg:h-full" />
                         @else
-                            <div class="relative aspect-[16/11] overflow-hidden bg-primary lg:absolute lg:inset-0 lg:aspect-auto" aria-hidden="true">
+                            <div class="relative aspect-[16/11] overflow-hidden bg-primary lg:absolute lg:inset-0 lg:aspect-auto">
                                 <x-core::login.blade class="absolute top-[10%] -right-[12%] w-[118%] -rotate-[8deg]" />
                             </div>
                         @endif
-                        <div
-                            @class([
-                                'px-5 pt-4 pb-4 lg:absolute lg:top-[clamp(24px,3.4vw,56px)] lg:right-[clamp(24px,3.4vw,56px)] lg:max-w-[calc(100%-2*clamp(24px,3.4vw,56px))] lg:rounded-[12px] lg:px-[clamp(16px,1.6vw,24px)] lg:py-[clamp(12px,1.1vw,16px)] lg:shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.42)] lg:backdrop-blur-md',
-                                'lg:bg-base-200/60' => $notice['image_url'],
-                                'lg:bg-white/12 lg:text-white' => ! $notice['image_url'],
-                            ])
-                        >
-                            <h3 class="text-[clamp(22px,6vw,28px)] leading-[1.12] font-bold tracking-[-0.015em] text-balance lg:text-[clamp(19px,1.6vw,26px)]">
-                                @if ($notice['link_url'])
-                                    <a href="{{ $notice['link_url'] }}" target="_blank" rel="noopener" class="hover:underline">{{ $notice['title'] }}<span class="sr-only"> (se abre en otra pestaña)</span></a>
-                                @else
-                                    {{ $notice['title'] }}
-                                @endif
-                            </h3>
-                        </div>
-                    </article>
+                    </div>
                 @endforeach
             </div>
 
-            @if ($slideCount > 1)
-                <div
-                    class="mb-3.5 ml-3 inline-flex items-center gap-0.5 rounded-full px-2.5 py-1 lg:absolute lg:top-[calc(clamp(24px,3.4vw,56px)+clamp(60px,4.6vw,70px))] lg:right-[clamp(24px,3.4vw,56px)] lg:z-10 lg:m-0 lg:bg-base-200/60 lg:shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.42)] lg:backdrop-blur-md"
-                >
-                    @for ($index = 0; $index < $slideCount; $index++)
-                        <button
-                            type="button"
-                            class="group grid h-9 place-items-center transition-[width] duration-300"
-                            x-bind:class="current === {{ $index }} ? 'w-[46px]' : 'w-6'"
-                            x-bind:aria-current="current === {{ $index }}"
-                            aria-label="Diapositiva {{ $index + 1 }} de {{ $slideCount }}"
-                            x-on:click="go({{ $index }})"
+            {{-- La placa (LG-03): chica, horizontal, abajo a la izquierda. La diapositiva oficial es la primera; los avisos la siguen --}}
+            <div
+                data-testid="login-placa"
+                class="absolute inset-x-3 bottom-3 z-10 flex items-center overflow-hidden rounded-[10px] border-t-[3px] border-accent bg-primary text-primary-content shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.5)] ring-1 ring-primary-content/15 lg:inset-x-auto lg:bottom-[clamp(24px,5vh,48px)] lg:left-[clamp(24px,3.4vw,56px)] lg:w-[min(800px,calc(100%-2*clamp(24px,3.4vw,56px)))]"
+            >
+                <div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center" aria-live="off" x-ref="slides">
+                    <div
+                        x-show="current === 0"
+                        x-transition.opacity.duration.500ms
+                        role="group"
+                        aria-roledescription="diapositiva"
+                        aria-label="1 de {{ $slideCount }}"
+                        data-testid="login-official-slide"
+                        class="col-start-1 row-start-1 flex min-h-14 items-center gap-3 py-1.5 ps-3 pe-2 lg:min-h-[62px] lg:ps-4"
+                    >
+                        <span class="sr-only">Nexus — Sistema Integral de Información del ITCJ</span>
+                        <x-core::login.mark reuse class="w-14 flex-none lg:w-[104px]" />
+                        <span aria-hidden="true" class="h-7 w-px flex-none bg-primary-content/25 max-lg:hidden"></span>
+                        <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span aria-hidden="true" class="max-lg:line-clamp-2 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">Sistema Integral de Información del ITCJ</span>
+                            <small class="text-[10px] leading-[1.25] text-primary-content/75 lg:truncate lg:text-[11px]">© 2026 Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo</small>
+                        </div>
+                    </div>
+                    @foreach ($notices as $index => $notice)
+                        <div
+                            x-show="current === {{ $index + 1 }}"
+                            x-cloak
+                            x-transition.opacity.duration.500ms
+                            role="group"
+                            aria-roledescription="aviso"
+                            aria-label="{{ $index + 2 }} de {{ $slideCount }}"
+                            class="col-start-1 row-start-1 flex h-14 items-center gap-3 ps-3 pe-2 lg:h-[62px] lg:ps-4"
                         >
-                            <i
-                                class="block h-2 overflow-hidden rounded-full transition-[width,background-color] duration-300"
-                                x-bind:class="current === {{ $index }} ? 'w-[34px] bg-base-300' : 'w-2 bg-neutral group-hover:bg-primary'"
-                            ><span data-progress class="block h-full w-full origin-left scale-x-0 bg-primary"></span></i>
-                        </button>
-                    @endfor
+                            <span class="grid size-[34px] flex-none place-items-center rounded-lg bg-primary-content/15" aria-hidden="true">
+                                <x-icon name="o-megaphone" class="h-5 w-5" />
+                            </span>
+                            @if ($notice['link_url'])
+                                <a href="{{ $notice['link_url'] }}" target="_blank" rel="noopener" class="group flex min-h-11 min-w-0 flex-1 items-center gap-3">
+                                    <span class="max-lg:line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">{{ $notice['title'] }}</span>
+                                    <span aria-hidden="true" class="flex flex-none items-center gap-0.5 text-[13px] font-medium underline underline-offset-[3px] max-lg:hidden">Ver más<x-icon name="o-chevron-right" class="h-4 w-4" /></span>
+                                    <span class="sr-only">(se abre en otra pestaña)</span>
+                                </a>
+                            @else
+                                <span class="max-lg:line-clamp-2 min-w-0 flex-1 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">{{ $notice['title'] }}</span>
+                            @endif
+                        </div>
+                    @endforeach
                 </div>
-            @endif
+
+                @if ($slideCount > 1)
+                    <div class="flex flex-none items-center gap-0.5 pe-2">
+                        @for ($index = 0; $index < $slideCount; $index++)
+                            <button
+                                type="button"
+                                class="group grid h-11 place-items-center transition-[width] duration-300"
+                                x-bind:class="current === {{ $index }} ? 'w-[34px]' : 'w-[22px]'"
+                                x-bind:aria-current="current === {{ $index }}"
+                                aria-label="Diapositiva {{ $index + 1 }} de {{ $slideCount }}"
+                                x-on:click="go({{ $index }})"
+                            >
+                                <i
+                                    class="block h-2 overflow-hidden rounded-full transition-[width,background-color] duration-300"
+                                    x-bind:class="current === {{ $index }} ? 'w-[26px] bg-primary-content/35' : 'w-2 bg-primary-content/45 group-hover:bg-primary-content'"
+                                ><span data-progress class="block h-full w-full origin-left scale-x-0 bg-primary-content"></span></i>
+                            </button>
+                        @endfor
+                    </div>
+                @endif
+            </div>
 
             @if ($hasShortcuts)
                 <button
@@ -333,7 +355,7 @@
                     x-ref="shortcutsButton"
                     x-on:click="openShortcuts"
                     aria-controls="login-shortcuts"
-                    class="absolute top-[calc(100cqw*11/16-60px)] left-3 z-10 flex min-h-12 items-center gap-3 rounded-[12px] bg-white/90 px-3.5 py-2 text-primary shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.42)] backdrop-blur-md transition hover:-translate-y-px hover:bg-white lg:top-auto lg:bottom-[max(24px,calc(clamp(48px,17vh,170px)-58px))] lg:left-[clamp(24px,3.4vw,56px)] lg:min-h-[52px]"
+                    class="absolute top-3 left-3 z-10 flex min-h-12 items-center gap-3 rounded-[12px] bg-white/90 px-3.5 py-2 text-primary shadow-[0_2px_4px_rgb(0_0_0/0.08),0_18px_40px_-18px_rgb(0_0_0/0.42)] backdrop-blur-md transition hover:-translate-y-px hover:bg-white lg:top-[clamp(24px,3.4vw,56px)] lg:left-[clamp(24px,3.4vw,56px)] lg:min-h-[52px]"
                 >
                     <x-icon name="o-squares-2x2" class="h-5 w-5" />
                     <span class="font-bold">Atajos</span>

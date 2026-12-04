@@ -4,6 +4,7 @@ namespace App\Modules\Core\Navigation;
 
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use Closure;
@@ -35,6 +36,9 @@ use InvalidArgumentException;
  * Las entradas del área Carga académica, además, solo las ve quien no tiene cerrada su pantalla (AcademicLoadVisibility::
  * closesFor): con la carga oculta, solo el admin (MN-05) y el jefe y el JPD en las de su etapa; con ella visible, el jefe
  * y el JPD también solo las de su etapa (MN-06).
+ *
+ * Con el perfil activo de jefe de departamento no se ven las de Recursos humanos ni Servicios escolares (DepartmentHeadFocus,
+ * MN-08); solo se ocultan, las rutas abren.
  */
 final readonly class NavigationItem
 {
@@ -80,7 +84,7 @@ final readonly class NavigationItem
 
     /**
      * Si el usuario del contexto tiene permiso de verla y, si es de Carga académica, no tiene cerrada su pantalla (MN-05,
-     * MN-06); si está disponible en el periodo lo decide Navigation con `whyUnavailable`.
+     * MN-06) ni la oculta el enfoque del jefe de departamento (MN-08); si está disponible en el periodo lo decide Navigation con `whyUnavailable`.
      */
     public function isVisibleTo(Actor $context): bool
     {
@@ -91,6 +95,10 @@ final readonly class NavigationItem
         }
 
         if ($this->area === NavigationArea::CargaAcademica && app(AcademicLoadVisibility::class)->closesFor($context, $this->route)) {
+            return false;
+        }
+
+        if (app(DepartmentHeadFocus::class)->hides($context, $this)) {
             return false;
         }
 

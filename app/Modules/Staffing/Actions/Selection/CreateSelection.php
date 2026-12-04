@@ -2,16 +2,13 @@
 
 namespace App\Modules\Staffing\Actions\Selection;
 
-use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
-use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
-use App\Modules\Scheduling\Enums\GroupStatus;
-use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
+use App\Modules\Staffing\Queries\LoadsOfDepartmentQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -49,21 +46,7 @@ final class CreateSelection
                 'created_by' => $actor->getKey(),
             ]);
 
-            $feeders = Group::query()
-                ->where('term_id', $term->getKey())
-                ->where('modality_id', $modality->getKey())
-                ->where('status', '!=', GroupStatus::Cancelled->value)
-                ->whereIn('owner_career_id', Career::query()->where('department_id', $department->getKey())->select('id'))
-                ->select('department_id');
-
-            $loadIds = AcademicLoad::query()
-                ->where('term_id', $term->getKey())
-                ->where('modality_id', $modality->getKey())
-                ->where(fn ($query) => $query
-                    ->where('department_id', $department->getKey())
-                    ->orWhereIn('department_id', $feeders))
-                ->pluck('id')
-                ->all();
+            $loadIds = app(LoadsOfDepartmentQuery::class)->handle($term, $modality, $department)->pluck('id')->all();
 
             $selection->loads()->sync($loadIds);
 

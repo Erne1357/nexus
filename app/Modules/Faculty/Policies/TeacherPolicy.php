@@ -89,6 +89,22 @@ final class TeacherPolicy
         return $this->actor($user)->allows(FacultyPermission::TeacherDeactivate) && ! $this->isSelf($user, $teacher->user_id);
     }
 
+    /**
+     * «Inhabilitar» y «Fallecido» (CV19, tarea 1.95, confirmado el 2 de diciembre de 2026): el docente queda inactivo en
+     * todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Sin Recursos Humanos, el jefe de
+     * departamento puede (`faculty.teacher.disable` sobre un departamento del docente), y la Subdirección y el admin.
+     * El jefe de proyecto docente no (supuesto por confirmar). Valen CV-S8 (a quien ocupa un puesto solo lo
+     * inhabilitan el admin o la Subdirección), que nadie lo haga sobre sí mismo y CV14 (un inactivo no se vuelve a
+     * inhabilitar).
+     */
+    public function disable(User $user, Teacher $teacher): bool
+    {
+        return $teacher->is_active
+            && $this->coversTeacher($this->actor($user), $teacher, FacultyPermission::TeacherDisable)
+            && ! $this->isSelf($user, $teacher->user_id)
+            && ! $this->staffOnlyForDeactivators($user, $teacher->user_id);
+    }
+
     public function managePositions(User $user, Teacher $teacher): bool
     {
         return $this->coversTeacher($this->actor($user), $teacher, FacultyPermission::TeacherManagePositions);
@@ -119,7 +135,7 @@ final class TeacherPolicy
     }
 
     /**
-     * «Quitar de <Departamento>», en Docentes y en la validación del catálogo de docentes (D10, confirmado el 14 de
+     * «Desasignar de <Departamento>», en Docentes y en la validación del catálogo de docentes (D10, confirmado el 14 de
      * noviembre de 2026): quitar la última adscripción da de baja al docente (CV8, confirmado el 12 de noviembre de 2026;
      * DischargeTeacherFromDepartment). A un docente cuyo usuario ocupa un puesto vigente o por empezar (un jefe, un
      * coordinador, la Subdirección…) solo lo quitan quienes dan de baja docentes, el admin y la Subdirección (CV-S8,

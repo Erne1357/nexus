@@ -116,6 +116,37 @@ describe('admin', function () {
             ->assertSee('Ningún alumno coincide con la búsqueda.');
     });
 
+    it('recuerda la página en la sesión: al volver de la ficha de un alumno sigue en la que estaba', function () {
+        $plan = StudyPlan::factory()->for($this->isc)->create(['code' => 'ISC-2020']);
+        foreach (range(1, 60) as $i) {
+            Student::factory()->for($plan)->create(['control_number' => sprintf('2412%04d', $i), 'campus_id' => $this->campus->id]);
+        }
+
+        studentsPageAs($this->admin)->call('gotoPage', 3)->assertSet('paginators.page', 3);
+
+        studentsPageAs($this->admin)
+            ->assertSet('paginators.page', 3)
+            ->assertViewHas('students', fn ($students): bool => $students->currentPage() === 3)
+            ->set('search', '2412')
+            ->assertSet('paginators.page', 1);
+
+        studentsPageAs($this->admin)->assertSet('paginators.page', 1);
+    });
+
+    it('si la página recordada ya no existe porque hay menos alumnos, muestra la última', function () {
+        $plan = StudyPlan::factory()->for($this->isc)->create(['code' => 'ISC-2020']);
+        foreach (range(1, 60) as $i) {
+            Student::factory()->for($plan)->create(['control_number' => sprintf('2412%04d', $i), 'campus_id' => $this->campus->id]);
+        }
+        studentsPageAs($this->admin)->call('gotoPage', 3);
+
+        Student::query()->where('control_number', 'like', '2412%')->limit(40)->delete();
+
+        studentsPageAs($this->admin)
+            ->assertSet('paginators.page', 1)
+            ->assertViewHas('students', fn ($students): bool => $students->isNotEmpty());
+    });
+
     it('al cambiar de campus vuelve a la primera página', function () {
         $plan = StudyPlan::factory()->for($this->isc)->create(['code' => 'ISC-2020']);
         foreach (range(1, 30) as $i) {

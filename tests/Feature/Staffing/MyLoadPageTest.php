@@ -113,7 +113,7 @@ it('HC-08: muestra la ecuación de horas: el tope de su banda frente a grupo, ex
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
         ->assertSeeHtml('data-testid="hours-base"')
-        ->assertSeeInOrder(['Tope de tu banda', '22', 'frente a grupo', '20', 'h (18 a 22)', 'Otra modalidad', '3', 'Colegio Bachilleres', 'Asignadas', '8', '2 grupos', 'Restantes', '11'])
+        ->assertSeeInOrder(['Tope de tu carga', '22', 'Frente a grupo', '20', 'h (18 a 22)', 'Otra modalidad', '3', 'Colegio Bachilleres', 'Asignadas', '8', '2 grupos', 'Actividades de Apoyo/', 'Administración', '11'])
         ->assertDontSeeHtml('data-testid="hours-notice"');
 });
 
@@ -123,12 +123,12 @@ it('HC-08: si pasa su banda, ve que su oficio de conformidad está pendiente', f
     TeacherPosition::factory()->asignatura(1)->create(['teacher_id' => $this->me->id]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Pasas de tu banda')
+        ->assertSee('Pasas de tu carga')
         ->assertSee('Te pasas de tus horas de nombramiento: ')
         ->assertSee('h extra · honorarios por autorizar (jefe de depto).');
 });
 
-it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga» y no suma en sus asignadas', function () {
+it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga», no suma en sus asignadas y se nombra bajo ellas', function () {
     myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
     $tutoring = myLoadGroup($this->c2, 'TUT', 'Tutorías', [[2, '07:00', '08:00']]);
     $tutoring->subject->update(['counts_teacher_hours' => false]);
@@ -140,7 +140,8 @@ it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga» y no 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
         ->assertSeeHtml('data-testid="block-'.$tutoring->id.'"')
         ->assertSeeHtml('data-testid="no-teacher-hours-'.$tutoring->id.'"')
-        ->assertSee('no cuenta en tu carga');
+        ->assertSee('no cuenta en tu carga')
+        ->assertSeeInOrder(['Asignadas', '4', '2 grupos', 'data-testid="hours-not-counted"', 'Incluye Tutorías, que no cuenta en tu carga'], false);
 });
 
 it('un docente sin grupos igual ve base y externas con asignadas en 0', function () {

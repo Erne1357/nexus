@@ -4,12 +4,12 @@
     botones quedan solo con su icono entre 768 y 1199 px y «Editar» lleva el data-testid del browser test; en el
     celular siempre llevan su texto y no repiten el data-testid.
 
-    `$actions` (del componente, ya decidido con TeacherPolicy): un «Quitar de <Departamento>» por cada asignación a un
+    `$actions` (del componente, ya decidido con TeacherPolicy): un «Desasignar de <Departamento>» por cada asignación a un
     departamento que cubre, con su consecuencia (D10: solo sale de ahí, o queda dado de baja; las de otros
     departamentos no se muestran), y el
     motivo por el que «Desactivar/Activar» está deshabilitado, o null. No hay «Borrar»: un docente se da de baja.
 --}}
-<div @class(['flex gap-1', 'justify-end' => $inTable, '-ms-3' => ! $inTable])>
+<div @class(['flex gap-1', 'justify-end whitespace-nowrap' => $inTable, '-ms-3' => ! $inTable])>
     <a
         href="{{ route('faculty.teachers.show', $teacher->id) }}"
         wire:navigate
@@ -40,7 +40,7 @@
                     wire:click="removeAdscription('{{ $removal['id'] }}')"
                     x-confirm="{{ $removal['confirm'] }}"
                     data-confirm-title="{{ $removal['title'] }}"
-                    data-confirm-button="Quitar"
+                    data-confirm-button="Desasignar"
                     data-confirm-tone="error"
                     :spinner="'removeAdscription(\''.$removal['id'].'\')'"
                 />
