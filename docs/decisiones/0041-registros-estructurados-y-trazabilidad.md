@@ -6,7 +6,7 @@
 Laravel escribía a `stderr` en texto libre y Caddy tenía su propio registro de accesos. No había forma de seguir una petición de punta a punta: ni de unir la línea de Caddy con lo que hizo la aplicación, ni de saber qué petición encoló un job que luego falló, ni de ver cuánto de una respuesta lenta fue base de datos o llamadas externas. Además un stack de observabilidad aparte lee los logs por el socket de Docker y necesita líneas que pueda interpretar sin adivinar el formato.
 
 ## Decisión
-- **JSON por línea.** En producción `compose.prod.yaml` fija `LOG_STDERR_FORMATTER=Monolog\Formatter\JsonFormatter`. El contexto compartido (`Context`) aparece en `extra`. Ejemplo real (la ruta de la traza se acorta):
+- **JSON por línea.** En producción `compose.prod.yaml` fija `LOG_STDERR_FORMATTER=Monolog\Formatter\JsonFormatter`. El contexto compartido (`Context`) aparece en `extra`. El canal `stderr` pide `includeStacktraces`, así que una excepción registrada lleva su `trace` (el ejemplo lo omite). Ejemplo real (la ruta de la traza se acorta):
 
   ```json
   {"message":"prueba","context":{"exception":{"class":"RuntimeException","message":"prueba","code":0,"file":"/app/vendor/psy/psysh/src/ExecutionClosure.php(41) : eval()'d code:2"}},"level":400,"level_name":"ERROR","channel":"local","datetime":"2026-11-28T02:07:03.693125-07:00","extra":{"request_id":"r-1"}}
