@@ -44,7 +44,7 @@ final class CampusMapStep implements SiiStep
         ];
 
         if ($report['follows_editor'] ?? false) {
-            $notes[] = 'El mapa ya se administra en el editor: solo se regresaron a su lugar los salones movidos.';
+            $notes[] = 'El mapa ya se administra en el editor: no se creó ni se renombró nada desde el dataset; solo se regresaron a su lugar los salones movidos.';
         }
 
         if ($unmatched > 0) {

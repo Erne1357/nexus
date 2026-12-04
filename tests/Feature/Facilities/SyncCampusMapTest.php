@@ -279,6 +279,119 @@ it('en un ensayo no salen los eventos de las Actions', function () {
     expect($created)->toBe(0)->and(Room::query()->count())->toBe(0);
 });
 
+/**
+ * Un mapa mínimo en el editor: el terreno del campus (UpdateMapElement lo pide) y un edificio con su elemento.
+ */
+function editorBuilding(Campus $campus): MapElement
+{
+    MapElement::factory()->for($campus)->terrain()->create();
+
+    return MapElement::factory()->for($campus)->building()->create();
+}
+
+/**
+ * Un salón del catálogo con su elemento en el mapa del editor, ya en su lugar: en el edificio del elemento y con su `map_key`.
+ */
+function mappedClassroom(MapElement $building, string $key): MapElement
+{
+    $room = oldRoom($building->building, $key, ['map_key' => "{$building->key}|{$key}"]);
+
+    return MapElement::factory()->space($building)->create(['kind' => MapElementKind::Classroom, 'key' => $key, 'room_id' => $room->id]);
+}
+
+it('MP-13: con solo el terreno en el editor sigue con el dataset: crea sus edificios y no desactiva ninguno', function () {
+    MapElement::factory()->for($this->c1)->terrain()->create();
+
+    $report = app(SyncCampusMap::class)->handle();
+
+    expect($report)->not->toHaveKey('follows_editor')
+        ->and($report['buildings_created'])->toBe(25)->and($report['buildings_deactivated'])->toBe(0)
+        ->and(Building::query()->where('campus_id', $this->c1->id)->where('is_active', true)->count())->toBe(25);
+
+    $this->artisan('facilities:sync-campus-map', ['--dry-run' => true])->doesntExpectOutputToContain('editor')->assertSuccessful();
+});
+
+it('MP-13: con un edificio en el mapa del editor, aunque esté oculto, ya sigue al editor', function () {
+    $building = MapElement::factory()->for($this->c1)->building()->hidden()->create();
+
+    $report = ($this->sync)();
+
+    expect($report['follows_editor'])->toBeTrue()
+        ->and($report['buildings_created'])->toBe(0)->and($report['rooms_created'])->toBe(0)
+        ->and(Building::count())->toBe(1)->and($building->building->fresh()->is_active)->toBeTrue();
+
+    $this->artisan('facilities:sync-campus-map', ['--dry-run' => true])
+        ->expectsOutputToContain('El mapa ya se administra en el editor: se siguió el mapa, no el dataset.')
+        ->expectsOutputToContain('Salones que soltaron un lugar del mapa que es de otro salón')
+        ->assertSuccessful();
+});
+
+it('MP-13: un elemento ligado a otro salón le pasa su lugar: el anterior suelta la llave y el nuevo la recibe', function () {
+    $building = editorBuilding($this->c1);
+    $space = mappedClassroom($building, '101');
+    $old = $space->room;
+    $new = oldRoom(oldBuilding($this->c1, 'VIEJO'), 'NUEVO');
+    app(UpdateMapElement::class)->handle($space, ['room_id' => $new->id]);
+
+    $report = ($this->sync)();
+
+    expect($new->fresh())->map_key->toBe("{$building->key}|101")->building_id->toBe($building->building_id)
+        ->and($old->fresh()->map_key)->toBeNull()
+        ->and($report['rooms_unlinked'])->toBe(1)->and($report['rooms_moved'])->toBe(1)->and($report['conflicts'])->toBe([]);
+
+    $again = ($this->sync)();
+
+    expect(array_filter($again, fn (mixed $value): bool => is_int($value) && $value !== 0))->toBe([])
+        ->and($again['conflicts'])->toBe([])
+        ->and($new->fresh()->map_key)->toBe("{$building->key}|101")->and($old->fresh()->map_key)->toBeNull();
+});
+
+it('MP-13: dos elementos que intercambian sus salones quedan bien en una sola corrida', function () {
+    $building = editorBuilding($this->c1);
+    [$one, $two] = [mappedClassroom($building, '101'), mappedClassroom($building, '102')];
+    [$first, $second] = [$one->room, $two->room];
+    app(UpdateMapElement::class)->handle($one, ['room_id' => null]);
+    app(UpdateMapElement::class)->handle($two, ['room_id' => $first->id]);
+    app(UpdateMapElement::class)->handle($one, ['room_id' => $second->id]);
+
+    $report = ($this->sync)();
+
+    expect($first->fresh()->map_key)->toBe("{$building->key}|102")
+        ->and($second->fresh()->map_key)->toBe("{$building->key}|101")
+        ->and($report['conflicts'])->toBe([]);
+});
+
+it('MP-13: si el lugar del salón lo tiene un salón borrado, no lo mueve y lo dice en conflicts', function () {
+    $building = editorBuilding($this->c1);
+    $space = mappedClassroom($building, '101');
+    $deleted = $space->room;
+    $new = oldRoom(oldBuilding($this->c1, 'VIEJO'), 'NUEVO');
+    app(UpdateMapElement::class)->handle($space, ['room_id' => $new->id]);
+    $deleted->delete();
+    $before = $new->fresh()->only(['building_id', 'map_key']);
+
+    $report = ($this->sync)();
+
+    expect($new->fresh()->only(['building_id', 'map_key']))->toBe($before)
+        ->and($deleted->fresh())->map_key->toBe("{$building->key}|101")->deleted_at->not->toBeNull()
+        ->and($report['rooms_moved'])->toBe(0)->and($report['rooms_unlinked'])->toBe(0)
+        ->and($report['conflicts'])->toBe(["Salón NUEVO: su lugar en el mapa ({$building->key}|101) lo tiene el salón borrado 101; no se movió."]);
+});
+
+it('MP-13: con el mapa en el editor no restaura un edificio borrado: el salón que regresaría a él va a conflicts', function () {
+    $building = editorBuilding($this->c1);
+    $room = mappedClassroom($building, '101')->room;
+    $stray = oldBuilding($this->c1, 'VIEJO');
+    app(UpdateRoom::class)->handle($room, ['building_id' => $stray->id]);
+    $building->building->delete();
+
+    $report = ($this->sync)();
+
+    expect($room->fresh()->building_id)->toBe($stray->id)
+        ->and($building->building->fresh()->trashed())->toBeTrue()
+        ->and($report['conflicts'])->toBe(['Salón 101: El edificio no existe.']);
+});
+
 describe('MP-13: con el mapa en el editor', function () {
     beforeEach(function () {
         $this->campusOne = $this->c1;

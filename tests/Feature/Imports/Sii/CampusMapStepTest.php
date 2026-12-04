@@ -65,7 +65,7 @@ it('en un ensayo no escribe nada y reporta lo que haría', function () {
 });
 
 it('MP-13: con el mapa en el editor lo dice en una nota y ya no crea salones desde el dataset', function () {
-    $note = 'El mapa ya se administra en el editor: solo se regresaron a su lugar los salones movidos.';
+    $note = 'El mapa ya se administra en el editor: no se creó ni se renombró nada desde el dataset; solo se regresaron a su lugar los salones movidos.';
     $this->actingAs(User::factory()->admin()->create());
 
     [$before] = campusMapStepRun(dry: true);

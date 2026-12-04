@@ -19,10 +19,11 @@ use Throwable;
  * Normaliza edificios, salones y departamentos con el mapa del Campus I (tarea 1.24.2). Idempotente: corrida otra
  * vez no cambia nada. Todo lo escribe con las Actions de siempre (bitácora y eventos incluidos), en una transacción.
  *
- * El campus del mapa (`C1`) se normaliza de una de dos formas, según tenga o no elementos en `map_elements` (basta uno
- * sin borrar, de cualquier tipo, activo u oculto).
+ * El campus del mapa (`C1`) se normaliza de una de dos formas, según tenga o no edificios en el mapa del editor: al
+ * menos un elemento de tipo edificio en `map_elements`, sin borrar y ligado a su edificio del catálogo; uno oculto
+ * también cuenta. Un terreno, un andador o cualquier otro elemento suelto no cambia de modo.
  *
- * Sin elementos, con el dataset `Database/Seeders/data/campus-map-c1.php`:
+ * Sin edificios en el mapa del editor, con el dataset `Database/Seeders/data/campus-map-c1.php`:
  *  a. Cada edificio del mapa se busca por `map_key` y, si no, por clave; se crea o se renombra (clave y nombre del
  *     mapa) y se reactiva.
  *  b. Cada salón del mapa se busca por `map_key`, luego por los alias del SII (clave del SII => `map_key`, solo con
@@ -35,21 +36,28 @@ use Throwable;
  *     20 de noviembre de 2026).
  *  e. Un edificio de C1 que no es del mapa y se quedó sin salones activos se desactiva (nunca se borra).
  *
- * Con elementos manda el editor (MP-13): el mapa ya se administra en la base y el dataset dejó de saber la verdad. Los
- * pasos a–e no corren: del dataset no se crean, renombran ni reactivan edificios o salones, y sus alias no se usan.
- * Queda arreglar lo que deshace una corrida nueva de la migración del SII (el paso `aulas` puede regresar salones a la
- * clave vieja de su edificio), y el reporte lleva `follows_editor`:
- *  1. Cada elemento activo con salón (`room_id`), si su edificio tiene elemento, dice dónde va el salón: en el edificio
- *     del elemento (`building_id`) y con `map_key` `<key del elemento del edificio>|<key del elemento>`. El que no está
- *     así se corrige con UpdateRoom y cuenta en `rooms_moved`. El salón de un elemento oculto se deja como está.
- *  2. Un edificio es del mapa si tiene su elemento de tipo edificio, aunque esté oculto. Solo se desactiva el que no lo
+ * Con edificios en el mapa del editor manda el editor (MP-13): el mapa ya se administra en la base y el dataset dejó de
+ * saber la verdad. Los pasos a–e no corren: del dataset no se crean, renombran ni reactivan edificios o salones, y sus
+ * alias no se usan. Queda arreglar lo que deshace una corrida nueva de la migración del SII (el paso `aulas` puede
+ * regresar salones a la clave vieja de su edificio). El reporte lleva entonces `follows_editor` en true; esa llave solo
+ * existe en este modo.
+ *  1. Cada elemento activo con salón (`room_id`), si su edificio tiene elemento, dice el lugar del salón: el edificio
+ *     del elemento (`building_id`) y el `map_key` `<key del elemento del edificio>|<key del elemento>`. El salón de un
+ *     elemento oculto se deja como está.
+ *  2. Antes de asignar un `map_key` se suelta: el salón sin borrar del campus que tiene uno que el mapa le da a otro
+ *     salón lo pierde y cuenta en `rooms_unlinked`. Pasa cuando un elemento se liga a otro salón o dos elementos
+ *     intercambian los suyos, y sin soltarlo el índice único de `rooms.map_key` no dejaría asignarlo. Si lo tiene un
+ *     salón borrado no se puede soltar: el salón al que le toca no se mueve y va a `conflicts`.
+ *  3. El salón que no está en su lugar se corrige con UpdateRoom y cuenta en `rooms_moved`; lo que UpdateRoom rechace va
+ *     a `conflicts` con la clave del salón.
+ *  4. Un edificio es del mapa si tiene su elemento de tipo edificio, aunque esté oculto. Solo se desactiva el que no lo
  *     tiene y se quedó sin salones activos: uno creado en el editor no se desactiva.
  *
  * Campus II (`C2`): los salones del edificio CAMPUSII cuya clave es una letra y números (A2, B9, D3) pasan al edificio
  * de esa letra («Edificio A»), que se crea si falta; los demás se quedan (supuesto por confirmar, decisión D1).
  *
  * Departamentos: la ubicación y el contacto del mapa, con UpdateDepartmentContact; la clave y el nombre del SII no
- * cambian. Los dueños de los salones no se tocan. Campus II y los departamentos van igual con o sin elementos; los
+ * cambian. Los dueños de los salones no se tocan. Campus II y los departamentos van igual en los dos modos; los
  * departamentos salen siempre del dataset.
  *
  * Borrados: un salón borrado que cruza se deja borrado (no se restaura ni se crea otro con su clave) y va a `conflicts`;
@@ -69,7 +77,7 @@ final class SyncCampusMap
 
     private const array ZERO = [
         'buildings_created' => 0, 'buildings_updated' => 0, 'buildings_deactivated' => 0,
-        'rooms_moved' => 0, 'rooms_linked' => 0, 'rooms_created' => 0,
+        'rooms_moved' => 0, 'rooms_linked' => 0, 'rooms_unlinked' => 0, 'rooms_created' => 0,
         'c2_buildings_created' => 0, 'c2_rooms_moved' => 0, 'departments_updated' => 0,
     ];
 
@@ -83,13 +91,13 @@ final class SyncCampusMap
     ) {}
 
     /**
-     * `follows_editor` solo viene en el reporte, en true, cuando el campus del mapa siguió al editor (MP-13); sin
-     * elementos el reporte es el de siempre.
+     * `follows_editor` solo viene en el reporte, en true, cuando el campus del mapa siguió al editor (MP-13); con el
+     * dataset la llave no existe. `rooms_unlinked` solo se mueve de 0 en ese modo.
      *
      * @param  array<string, mixed>|null  $map  el dataset; por omisión el versionado
      * @param  string  $campusCode  el campus del mapa
      * @param  string|null  $splitCampusCode  el campus cuyo edificio CAMPUSII se reparte por letra; null no lo reparte
-     * @return array{buildings_created: int, buildings_updated: int, buildings_deactivated: int, rooms_moved: int, rooms_linked: int, rooms_created: int, rooms_unmatched: list<string>, conflicts: list<string>, c2_buildings_created: int, c2_rooms_moved: int, departments_updated: int, follows_editor?: true}
+     * @return array{buildings_created: int, buildings_updated: int, buildings_deactivated: int, rooms_moved: int, rooms_linked: int, rooms_unlinked: int, rooms_created: int, rooms_unmatched: list<string>, conflicts: list<string>, c2_buildings_created: int, c2_rooms_moved: int, departments_updated: int, follows_editor?: true}
      */
     public function handle(bool $dryRun = false, ?array $map = null, string $campusCode = 'C1', ?string $splitCampusCode = 'C2'): array
     {
@@ -125,9 +133,13 @@ final class SyncCampusMap
             return;
         }
 
-        if (MapElement::query()->where('campus_id', $campus->getKey())->exists()) {
+        $onMap = MapElement::query()->where('campus_id', $campus->getKey())
+            ->where('kind', MapElementKind::Building)->whereNotNull('building_id')->pluck('key', 'building_id');
+
+        if ($onMap->isNotEmpty()) {
             $report['follows_editor'] = true;
-            $this->closeCampus($campus, 'id', $this->returnRooms($campus, $report), $report);
+            $this->returnRooms($campus, $onMap, $report);
+            $this->closeCampus($campus, 'id', $onMap->keys()->all(), $report);
 
             return;
         }
@@ -180,45 +192,76 @@ final class SyncCampusMap
     }
 
     /**
-     * Con el mapa en el editor (MP-13): cada elemento activo con salón, si su edificio tiene elemento, dice dónde va el
-     * salón (edificio y `map_key`); el que no está así se corrige. Un salón borrado se deja borrado y va a `conflicts`,
-     * igual que el que UpdateRoom rechaza (su edificio está borrado, por ejemplo).
+     * Con el mapa en el editor (MP-13): cada elemento activo con salón, si su edificio tiene elemento, dice el lugar
+     * del salón (edificio y `map_key`). Primero se sueltan los `map_key` que tiene otro salón y luego se pone cada salón
+     * en su lugar. Un salón borrado se deja borrado y va a `conflicts`.
      *
+     * @param  Collection<string, string>  $buildingKeys  la `key` del elemento de cada edificio del catálogo que lo tiene
      * @param  array<string, mixed>  $report
-     * @return list<string> los ids de los edificios del catálogo que tienen elemento de tipo edificio, activo u oculto
      */
-    private function returnRooms(Campus $campus, array &$report): array
+    private function returnRooms(Campus $campus, Collection $buildingKeys, array &$report): void
     {
-        $elements = fn () => MapElement::query()->where('campus_id', $campus->getKey());
-        $buildingKeys = $elements()->where('kind', MapElementKind::Building)->whereNotNull('building_id')->pluck('key', 'building_id');
-
-        $spaces = $elements()->with(['room' => fn ($room) => $room->withTrashed()])
-            ->where('is_active', true)->whereNotNull('room_id')->whereIn('building_id', $buildingKeys->keys())
+        $spaces = MapElement::query()->with(['room' => fn ($room) => $room->withTrashed()])
+            ->where('campus_id', $campus->getKey())->where('is_active', true)->whereNotNull('room_id')
+            ->whereIn('building_id', $buildingKeys->keys())
             ->orderBy('position')->orderBy('id')->get();
 
+        /** @var array<string, array{0: Room, 1: string}> $places el salón y el edificio de cada `map_key` del mapa */
+        $places = [];
+
         foreach ($spaces as $space) {
-            $room = $space->room;
             $mapKey = "{$buildingKeys[$space->building_id]}|{$space->key}";
 
-            if ($room->trashed()) {
-                $report['conflicts'][] = "Salón {$room->code}: está borrado y cruza con {$mapKey}; se deja borrado.";
-
-                continue;
-            }
-
-            if ($room->building_id === $space->building_id && $room->map_key === $mapKey) {
-                continue;
-            }
-
-            try {
-                $this->updateRoom->handle($room, ['building_id' => $space->building_id, 'map_key' => $mapKey]);
-                $report['rooms_moved']++;
-            } catch (ValidationException $exception) {
-                $report['conflicts'][] = "Salón {$room->code}: ".implode(' ', array_merge(...array_values($exception->errors())));
+            if ($space->room->trashed()) {
+                $report['conflicts'][] = "Salón {$space->room->code}: está borrado y cruza con {$mapKey}; se deja borrado.";
+            } else {
+                $places[$mapKey] = [$space->room, $space->building_id];
             }
         }
 
-        return $buildingKeys->keys()->all();
+        $holders = Room::withTrashed()->where('campus_id', $campus->getKey())->whereIn('map_key', array_keys($places))->orderBy('code')->get();
+
+        foreach ($holders as $holder) {
+            $room = $places[$holder->map_key][0];
+
+            if ($holder->is($room)) {
+                continue;
+            }
+
+            if ($holder->trashed()) {
+                $report['conflicts'][] = "Salón {$room->code}: su lugar en el mapa ({$holder->map_key}) lo tiene el salón borrado {$holder->code}; no se movió.";
+                unset($places[$holder->map_key]);
+            } elseif ($this->updateMapRoom($holder, ['map_key' => null], $report)) {
+                $report['rooms_unlinked']++;
+            }
+        }
+
+        foreach ($places as $mapKey => [$room, $buildingId]) {
+            $inPlace = $room->building_id === $buildingId && $room->map_key === $mapKey;
+
+            if (! $inPlace && $this->updateMapRoom($room, ['building_id' => $buildingId, 'map_key' => $mapKey], $report)) {
+                $report['rooms_moved']++;
+            }
+        }
+    }
+
+    /**
+     * UpdateRoom con el mapa en el editor: lo que rechace va a `conflicts` con la clave del salón, y el sync sigue.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $report
+     */
+    private function updateMapRoom(Room $room, array $data, array &$report): bool
+    {
+        try {
+            $this->updateRoom->handle($room, $data);
+
+            return true;
+        } catch (ValidationException $exception) {
+            $report['conflicts'][] = "Salón {$room->code}: ".implode(' ', array_merge(...array_values($exception->errors())));
+
+            return false;
+        }
     }
 
     /**

@@ -19,7 +19,9 @@ use Throwable;
  * (LegacyCampusMap), a los elementos del borrador (`map_elements`), liga cada edificio y cada salón o laboratorio con su
  * registro del catálogo (MP-09) y lo publica (MP-05), de modo que desde entonces el mapa vive en la base y se ve igual.
  *
- * 1. Corre SyncCampusMap, que crea y liga los edificios y salones del catálogo con su `map_key`.
+ * 1. Corre SyncCampusMap, que en la primera corrida crea y liga los edificios y salones del catálogo con su `map_key`.
+ *    En una corrida posterior el campus ya tiene sus edificios en el mapa del editor y SyncCampusMap sigue al mapa
+ *    (MP-13): ya no crea ni liga nada desde el dataset.
  * 2. Da de alta cada elemento, en el orden de LegacyCampusMap, con CreateMapElement y su llave. Un espacio o una entrada
  *    lleva el edificio de su polígono; un salón o laboratorio, el salón con `map_key` `<polígono>|<llave>`, y sin él se
  *    importa sin liga y su `map_key` va a `unlinked`. Un edificio sin registro en el catálogo no se puede importar: se
