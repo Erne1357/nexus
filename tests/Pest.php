@@ -34,6 +34,7 @@ use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Support\MapElementData;
 use App\Modules\Facilities\Support\MapProjection;
@@ -731,6 +732,16 @@ function mapMeters(MapElementData $element): array
         fn (array $point): array => array_map(fn (float $meters): float => round($meters, 2), $projection->toMeters(...$point)),
         $element->points,
     );
+}
+
+/**
+ * Los puntos de un elemento del borrador del mapa (el modelo), en metros [x, z] con 2 decimales; ver mapMeters().
+ *
+ * @return list<array{0: float, 1: float}>
+ */
+function mapMetersOf(MapElement $element): array
+{
+    return mapMeters(new MapElementData($element->kind, $element->key, points: $element->points));
 }
 
 /**

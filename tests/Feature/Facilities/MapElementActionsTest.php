@@ -1,0 +1,181 @@
+<?php
+
+use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\CreateMapElement;
+use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Events\MapElementCreated;
+use App\Modules\Facilities\Events\MapElementUpdated;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\Room;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
+use Spatie\Activitylog\Models\Activity;
+
+/*
+| Actions del borrador del mapa: la única puerta por la que se escribe un elemento. Las reglas de cada tipo son las de
+| MapElementRules (su prueba es MapElementRulesTest); aquí va lo que hacen las Actions alrededor: llave, posición,
+| lugar según el tipo, contenedor del mismo campus, repetidos, bitácora y avisos.
+*/
+
+beforeEach(function () {
+    $this->campus = Campus::factory()->create(['code' => 'C1']);
+    $this->terrain = MapElement::factory()->for($this->campus)->terrain()->create();
+    $this->building = MapElement::factory()->for($this->campus)->building()->create();
+    $this->actingAs($this->admin = User::factory()->admin()->create());
+    $this->office = fn (array $overrides = []): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Office, [
+        'name' => 'Cubículo 1', 'building_id' => $this->building->building_id, 'floor' => 1,
+        'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]), ...$overrides,
+    ]);
+});
+
+it('da de alta un elemento activo, con su llave, su posición y su bitácora', function () {
+    Event::fake([MapElementCreated::class]);
+    $first = ($this->office)();
+    $second = ($this->office)();
+
+    expect($first->fresh())->key->toBe('Cubículo 1')->is_active->toBeTrue()->kind->toBe(MapElementKind::Office)
+        ->and($second->key)->toBe('Cubículo 1#2')
+        ->and($second->position)->toBe($first->position + 1)
+        ->and(Activity::query()->where('subject_id', $first->id)->sole()->description)->toBe('Dio de alta en el mapa: Oficina Cubículo 1');
+    Event::assertDispatched(MapElementCreated::class, 2);
+});
+
+it('MP-08: no da de alta un espacio fuera de su edificio ni sin edificio', function () {
+    expect(fn () => ($this->office)(['points' => mapLatLng([[50, 2], [56, 2], [56, 10], [50, 10]])]))->toThrow(ValidationException::class, 'queda fuera del contorno del edificio')
+        ->and(fn () => ($this->office)(['building_id' => null]))->toThrow(ValidationException::class)
+        ->and(MapElement::query()->where('kind', MapElementKind::Office)->count())->toBe(0);
+});
+
+it('MP-07: ocultar y mostrar no borra el elemento y queda en la bitácora', function () {
+    $office = ($this->office)();
+    app(UpdateMapElement::class)->handle($office, ['is_active' => false]);
+    app(UpdateMapElement::class)->handle($office, ['is_active' => true]);
+
+    expect($office->fresh())->is_active->toBeTrue()->deleted_at->toBeNull()
+        ->and(Activity::query()->where('subject_id', $office->id)->orderBy('id')->pluck('description')->all())
+        ->toBe(['Dio de alta en el mapa: Oficina Cubículo 1', 'Ocultó del mapa: Oficina Cubículo 1', 'Mostró en el mapa: Oficina Cubículo 1']);
+});
+
+it('cambia el contorno de un edificio aunque deje espacios fuera, pero no le baja los pisos con espacios arriba', function () {
+    $building = app(UpdateMapElement::class)->handle($this->building, ['attributes' => ['floors' => 2]]);
+    ($this->office)(['floor' => 2]);
+    app(UpdateMapElement::class)->handle($building, ['points' => mapLatLng([[100, 100], [140, 100], [140, 120], [100, 120]])]);
+
+    expect(mapMetersOf($building->fresh())[0])->toBe([100.0, 100.0])
+        ->and(fn () => app(UpdateMapElement::class)->handle($building, ['attributes' => ['floors' => 1]]))->toThrow(ValidationException::class, 'Hay espacios activos en el piso 2 de este edificio.');
+});
+
+it('no cambia el edificio de un espacio ni saca de salón a uno con catálogo', function () {
+    $room = Room::factory()->for($this->campus)->for($this->building->building)->create();
+    $classroom = app(CreateMapElement::class)->handle($this->campus, MapElementKind::Classroom, ['key' => '910', 'building_id' => $this->building->building_id, 'floor' => 1, 'room_id' => $room->id, 'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]])]);
+    $other = MapElement::factory()->for($this->campus)->building()->create();
+
+    app(UpdateMapElement::class)->handle($classroom, ['building_id' => $other->building_id, 'kind' => MapElementKind::Laboratory]);
+
+    expect($classroom->fresh())->building_id->toBe($this->building->building_id)->kind->toBe(MapElementKind::Laboratory)
+        ->and(fn () => app(UpdateMapElement::class)->handle($classroom, ['kind' => MapElementKind::Office]))->toThrow(ValidationException::class, 'Este espacio tiene un salón del catálogo. Ocúltalo y crea otro.');
+});
+
+it('una entrada deja de ser estimada cuando se le guardan coordenadas, y sin cambios no se escribe nada', function () {
+    $door = MapElement::factory()->for($this->campus)->entrance($this->building)->create(['attributes' => ['estimated' => true]]);
+    app(UpdateMapElement::class)->handle($door, ['points' => mapLatLng([[20, 21]])]);
+    $before = Activity::count();
+    app(UpdateMapElement::class)->handle($door, ['points' => mapLatLng([[20, 21]])]);
+
+    expect($door->fresh()->attributes['estimated'])->toBeFalse()->and(Activity::count())->toBe($before);
+});
+
+it('rechaza coordenadas que no son una lista de pares de números, al dar de alta y al editar', function () {
+    $office = ($this->office)();
+
+    foreach (['x', [[31.7]], [[31.7, -106.4, 0]], [[31.7, '-106.4']], [['lat' => 31.7, 'lng' => -106.4]], [31.7, -106.4]] as $points) {
+        expect(fn () => ($this->office)(['points' => $points]))->toThrow(ValidationException::class, 'Las coordenadas no son válidas.')
+            ->and(fn () => app(UpdateMapElement::class)->handle($office, ['points' => $points]))->toThrow(ValidationException::class, 'Las coordenadas no son válidas.');
+    }
+});
+
+it('rechaza un edificio o un estacionamiento que no está en el mapa de este campus', function () {
+    $elsewhere = Campus::factory()->create(['code' => 'C2']);
+    $foreignBuilding = MapElement::factory()->for($elsewhere)->building()->create();
+    $foreignParking = MapElement::factory()->for($elsewhere)->parking()->create();
+    $unmapped = Building::factory()->create(['campus_id' => $this->campus->id]);
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    $row = fn (string $parentId): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::StallRow, ['parent_id' => $parentId, 'points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10]]);
+
+    expect(fn () => ($this->office)(['building_id' => $foreignBuilding->building_id]))->toThrow(ValidationException::class, 'El edificio no está en el mapa de este campus.')
+        ->and(fn () => ($this->office)(['building_id' => $unmapped->id]))->toThrow(ValidationException::class, 'El edificio no está en el mapa de este campus.')
+        ->and(fn () => $row($foreignParking->id))->toThrow(ValidationException::class, 'El estacionamiento no está en el mapa de este campus.')
+        ->and(fn () => $row($this->building->id))->toThrow(ValidationException::class, 'El estacionamiento no está en el mapa de este campus.')
+        ->and($row($parking->id)->fresh())->parent_id->toBe($parking->id)->key->toBe('stall_row-1');
+});
+
+it('exige edificio y piso a un espacio, edificio a una entrada y estacionamiento a una fila de cajones', function () {
+    $create = fn (MapElementKind $kind, array $data): Closure => fn (): MapElement => app(CreateMapElement::class)->handle($this->campus, $kind, ['points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]), ...$data]);
+
+    expect($create(MapElementKind::Office, ['floor' => 1]))->toThrow(ValidationException::class, 'Elige el edificio.')
+        ->and($create(MapElementKind::Office, ['building_id' => $this->building->building_id]))->toThrow(ValidationException::class, 'Elige el piso.')
+        ->and($create(MapElementKind::Entrance, ['points' => mapLatLng([[20, 0]])]))->toThrow(ValidationException::class, 'Elige el edificio.')
+        ->and($create(MapElementKind::StallRow, ['points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10]]))->toThrow(ValidationException::class, 'Elige el estacionamiento.')
+        ->and($create(MapElementKind::Court, ['building_id' => $this->building->building_id]))->toThrow(ValidationException::class, 'Elige el piso.')
+        ->and($create(MapElementKind::Court, ['floor' => 1]))->toThrow(ValidationException::class, 'Elige el edificio.')
+        ->and($create(MapElementKind::Court, ['name' => 'Cancha'])()->fresh())->building_id->toBeNull()->floor->toBeNull();
+});
+
+it('un segundo terreno, un edificio repetido o un salón ya ligado son errores de validación', function () {
+    $room = Room::factory()->for($this->campus)->for($this->building->building)->create();
+    $create = fn (MapElementKind $kind, array $data): Closure => fn (): MapElement => app(CreateMapElement::class)->handle($this->campus, $kind, $data);
+    $classroom = fn (?string $roomId): Closure => $create(MapElementKind::Classroom, ['building_id' => $this->building->building_id, 'floor' => 1, 'room_id' => $roomId, 'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]])]);
+    $classroom($room->id)();
+
+    expect($create(MapElementKind::Terrain, ['points' => $this->terrain->points]))->toThrow(ValidationException::class, 'Este campus ya tiene terreno.')
+        ->and($create(MapElementKind::Building, ['building_id' => $this->building->building_id, 'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]])]))->toThrow(ValidationException::class, 'Ese edificio ya está en el mapa.')
+        ->and($classroom($room->id))->toThrow(ValidationException::class, 'Ese salón ya está en el mapa.')
+        ->and(fn () => app(UpdateMapElement::class)->handle($classroom(null)(), ['room_id' => $room->id]))->toThrow(ValidationException::class, 'Ese salón ya está en el mapa.');
+});
+
+it('si otra sesión gana la carrera, el índice único responde con el mismo error de validación', function () {
+    // «Otra sesión» guarda el mismo elemento entre la revisión de la Action y su insert.
+    MapElement::creating(fn (MapElement $element) => MapElement::query()->insert(Arr::except($element->getAttributes(), 'id')));
+    $unmapped = Building::factory()->create(['campus_id' => $this->campus->id]);
+    $room = Room::factory()->for($this->campus)->for($this->building->building)->create();
+    $create = fn (Campus $campus, MapElementKind $kind, array $data): Closure => fn (): MapElement => app(CreateMapElement::class)->handle($campus, $kind, $data);
+
+    expect($create(Campus::factory()->create(['code' => 'C2']), MapElementKind::Terrain, ['points' => $this->terrain->points]))->toThrow(ValidationException::class, 'Este campus ya tiene terreno.')
+        ->and($create($this->campus, MapElementKind::Building, ['building_id' => $unmapped->id, 'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]])]))->toThrow(ValidationException::class, 'Ese edificio ya está en el mapa.')
+        ->and($create($this->campus, MapElementKind::Classroom, ['building_id' => $this->building->building_id, 'floor' => 1, 'room_id' => $room->id, 'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]])]))->toThrow(ValidationException::class, 'Ese salón ya está en el mapa.')
+        ->and(MapElement::query()->count())->toBe(2);
+});
+
+it('sin llave ni nombre numera la llave con el tipo, y la del terreno es terrain', function () {
+    $walkway = fn (): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Walkway, ['points' => mapLatLng([[0, -5], [100, -5]]), 'attributes' => ['width' => 3]]);
+    $terrain = app(CreateMapElement::class)->handle(Campus::factory()->create(['code' => 'C2']), MapElementKind::Terrain, ['name' => 'Suelo', 'points' => $this->terrain->points]);
+
+    expect($walkway()->key)->toBe('walkway-1')
+        ->and($walkway()->key)->toBe('walkway-2')
+        ->and($terrain)->key->toBe('terrain')->name->toBe('Suelo');
+});
+
+it('mezcla los atributos con lo guardado, quita los que llegan en null y deja en la bitácora lo anterior y lo nuevo', function () {
+    Event::fake([MapElementUpdated::class]);
+
+    app(UpdateMapElement::class)->handle($this->building, ['name' => 'Edificio nuevo', 'attributes' => ['description' => 'Aulas', 'category' => null]]);
+
+    expect($this->building->fresh())->name->toBe('Edificio nuevo')->attributes->toEqual(['floors' => 1, 'description' => 'Aulas'])
+        ->and(Activity::query()->where('subject_id', $this->building->id)->sole())->description->toBe('Actualizó en el mapa: Edificio Edificio nuevo')
+        ->and(Activity::query()->where('subject_id', $this->building->id)->sole()->attribute_changes->toArray()['old']['attributes'])->toEqual(['category' => 'Salones', 'floors' => 1]);
+    Event::assertDispatched(MapElementUpdated::class, fn (MapElementUpdated $event): bool => $event->element->is($this->building) && $event->changed === ['name', 'attributes']);
+});
+
+it('oculta un espacio que quedó fuera de su edificio, pero no lo muestra ni lo edita mientras siga fuera', function () {
+    $office = ($this->office)();
+    app(UpdateMapElement::class)->handle($this->building, ['points' => mapLatLng([[100, 100], [140, 100], [140, 120], [100, 120]])]);
+
+    expect(app(UpdateMapElement::class)->handle($office, ['is_active' => false])->fresh()->is_active)->toBeFalse()
+        ->and(fn () => app(UpdateMapElement::class)->handle($office, ['is_active' => true]))->toThrow(ValidationException::class, 'queda fuera del contorno del edificio')
+        ->and(fn () => app(UpdateMapElement::class)->handle($office, ['name' => 'Cubículo 2']))->toThrow(ValidationException::class, 'queda fuera del contorno del edificio')
+        ->and($office->fresh())->is_active->toBeFalse()->name->toBe('Cubículo 1');
+});

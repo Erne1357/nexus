@@ -18,9 +18,11 @@ use App\Modules\Facilities\Console\SetRoomTypesCommand;
 use App\Modules\Facilities\Console\SyncCampusMapCommand;
 use App\Modules\Facilities\Database\Seeders\FacilitiesDemoSeeder;
 use App\Modules\Facilities\Enums\FacilitiesPermission;
+use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Listeners\BlockDepartmentDeletionWithRooms;
 use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
 use Illuminate\Support\Facades\Event;
@@ -121,6 +123,7 @@ final class FacilitiesServiceProvider extends ModuleServiceProvider
         return [
             Room::class => ['type' => ['Tipo de salón', RoomType::class], 'name' => 'Nombre'],
             RoomBlock::class => ['reason' => 'Motivo del bloqueo'],
+            MapElement::class => ['name' => 'Nombre', 'kind' => ['Tipo', MapElementKind::class]],
         ];
     }
 }
