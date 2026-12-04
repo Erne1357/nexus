@@ -45,7 +45,8 @@ final class PublishCampusMap
     {
         return DB::transaction(function () use ($campus): MapPublication {
             $campusId = $campus->getKey();
-            Campus::withTrashed()->lockForUpdate()->find($campusId);
+            // FOR NO KEY UPDATE: el mismo candado de CreateMapElement, que no detiene las llaves foráneas al campus.
+            Campus::withTrashed()->lock('for no key update')->find($campusId);
 
             // La hora se toma antes de leer: lo que se edite después de esta lectura cuenta como cambio sin publicar.
             $readAt = now();

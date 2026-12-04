@@ -29,7 +29,8 @@ final class ActivateMapPublication
     {
         return DB::transaction(function () use ($publication): MapPublication {
             $campusId = $publication->campus_id;
-            Campus::withTrashed()->lockForUpdate()->find($campusId);
+            // FOR NO KEY UPDATE: el mismo candado de CreateMapElement, que no detiene las llaves foráneas al campus.
+            Campus::withTrashed()->lock('for no key update')->find($campusId);
             $publication->refresh();
 
             if ($publication->is_live) {

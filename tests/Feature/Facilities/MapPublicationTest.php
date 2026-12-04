@@ -66,7 +66,8 @@ it('MP-12: no publica un borrador que rompe una regla y dice qué elemento falla
 });
 
 it('no publica sin terreno', function () {
-    app(UpdateMapElement::class)->handle($this->terrain, ['is_active' => false]);
+    // UpdateMapElement no oculta el terreno: para un campus sin terreno se quita directo del borrador.
+    $this->terrain->delete();
 
     expect($this->publish)->toThrow(ValidationException::class, 'Falta el terreno del campus.');
 });

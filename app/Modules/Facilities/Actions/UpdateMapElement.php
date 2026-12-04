@@ -22,6 +22,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * llegan, se ignoran. Quién puede lo decide la policy antes de llamarla.
  *
  * - `points` es una lista de pares de números (`MapElementRules::normalizePoints`), como en CreateMapElement.
+ * - El terreno del campus no se oculta: sin él no hay contra qué medir ni qué publicar.
  * - `kind` solo cambia entre tipos de espacio, y un espacio con salón del catálogo (`room_id`) solo entre salón y
  *   laboratorio. El mismo tipo no es un cambio.
  * - `attributes` se mezcla llave por llave con lo guardado; una llave en null se quita.
@@ -110,10 +111,14 @@ final class UpdateMapElement
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      *
-     * @throws ValidationException si cambia el tipo de algo que no es un espacio, o saca de salón o laboratorio a un espacio con salón del catálogo
+     * @throws ValidationException si oculta el terreno, cambia el tipo de algo que no es un espacio, o saca de salón o laboratorio a un espacio con salón del catálogo
      */
     private function merged(MapElement $element, array $data): array
     {
+        if ($element->kind === MapElementKind::Terrain && ($data['is_active'] ?? true) === false) {
+            throw ValidationException::withMessages(['is_active' => 'El terreno del campus no se oculta.']);
+        }
+
         if (array_key_exists('kind', $data) && $data['kind'] !== $element->kind) {
             if (! $element->kind->isInterior() || ! $data['kind']->isInterior()) {
                 throw ValidationException::withMessages(['kind' => 'El tipo de este elemento no se puede cambiar.']);

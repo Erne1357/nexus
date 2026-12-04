@@ -16,7 +16,8 @@ use Illuminate\Validation\ValidationException;
  *
  * - Número de puntos según la forma del tipo; un polígono necesita al menos 0.5 m² de área.
  * - MP-11: cada punto queda dentro del terreno del campus o a 100 m o menos; el terreno, a 1.5 km o menos del origen.
- * - MP-08: un espacio queda dentro del contorno de su edificio (0.5 m de tolerancia) y en un piso que el edificio tiene.
+ * - MP-08: un espacio queda dentro del contorno de su edificio (0.5 m de tolerancia) y en un piso que el edificio tiene;
+ *   igual la cancha o el estacionamiento que tiene edificio.
  * - Una entrada queda a 10 m o menos del contorno de su edificio.
  * - MP-10: una fila de cajones queda dentro de su estacionamiento (0.5 m de tolerancia) y sus cajones miden de 0.8 a 4 m.
  * - Atributos: andador de 0.5 a 20 m de ancho; edificio de 1 o 2 pisos y altura vacía o de 2 a 60 m.
@@ -79,7 +80,10 @@ final class MapElementRules
             $errors['points'] = $points;
         }
 
-        if ($kind->isInterior()) {
+        // Una cancha o un estacionamiento con edificio también es interior y lleva piso.
+        $inBuilding = $container !== null && in_array($kind, [MapElementKind::Court, MapElementKind::Parking], true);
+
+        if ($kind->isInterior() || $inBuilding) {
             $floors = $container === null ? 2 : (int) ($container->attributes['floors'] ?? 1);
             $floor = $data['floor'] ?? null;
 
@@ -111,14 +115,21 @@ final class MapElementRules
     }
 
     /**
-     * La `key` libre para un elemento nuevo: `$base`, o `$base#2`, `#3`… Con edificio, la llave es única entre todos
-     * sus elementos, sea cual sea su tipo; sin él, entre los del mismo tipo del campus. Los borrados cuentan como tomados.
+     * La `key` libre para un elemento nuevo: `$base`, o `$base#2`, `#3`… La de un edificio, o la de un elemento sin
+     * edificio, es única entre los elementos de su tipo en el campus: la de un edificio es el `id` de su contorno en la
+     * publicación y el principio del `map_key` de sus salones, así que dos edificios con el mismo nombre no la comparten.
+     * La de lo que está dentro de un edificio es única entre todos los elementos de ese edificio, sea cual sea su tipo.
+     * Los borrados cuentan como tomados.
      */
     public function freeKey(string $campusId, MapElementKind $kind, ?string $buildingId, string $base): string
     {
         $taken = MapElement::withTrashed()
             ->where('campus_id', $campusId)
-            ->when($buildingId !== null, fn ($query) => $query->where('building_id', $buildingId), fn ($query) => $query->where('kind', $kind))
+            ->when(
+                $kind === MapElementKind::Building || $buildingId === null,
+                fn ($query) => $query->where('kind', $kind),
+                fn ($query) => $query->where('building_id', $buildingId),
+            )
             ->where('key', 'like', addcslashes($base, '%_\\').'%')
             ->pluck('key')
             ->all();

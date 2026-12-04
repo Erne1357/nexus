@@ -163,7 +163,8 @@ it('bloquea el campus antes de leer la posición y la llave libres', function ()
     $first = fn (string $needle): ?int => array_find_key($queries, fn (string $sql): bool => str_contains($sql, $needle));
 
     expect($first('from "campuses"'))->not->toBeNull()
-        ->and($queries[$first('from "campuses"')])->toContain('for update')
+        // FOR NO KEY UPDATE: un alta a la vez por campus, sin detener a quien inserta una fila que apunta al campus.
+        ->and($queries[$first('from "campuses"')])->toContain('for no key update')
         ->and($first('from "campuses"'))->toBeLessThan($first('max("position")'))->toBeLessThan($first(' like '));
 });
 
@@ -211,6 +212,31 @@ it('sin llave ni nombre numera la llave con el tipo, y la del terreno es terrain
     expect($walkway()->key)->toBe('walkway-1')
         ->and($walkway()->key)->toBe('walkway-2')
         ->and($terrain)->key->toBe('terrain')->name->toBe('Suelo');
+});
+
+it('dos edificios con el mismo nombre no comparten llave: la del segundo lleva #2', function () {
+    $create = fn (array $meters): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Building, [
+        'name' => 'Edificio Central',
+        'building_id' => Building::factory()->create(['campus_id' => $this->campus->id, 'name' => 'Edificio Central'])->id,
+        'points' => mapLatLng($meters),
+    ]);
+
+    expect($create([[200, 0], [240, 0], [240, 20], [200, 20]])->key)->toBe('Edificio Central')
+        ->and($create([[200, 100], [240, 100], [240, 120], [200, 120]])->key)->toBe('Edificio Central#2');
+});
+
+it('una llave nunca lleva «|»: se cambia por «/», venga del nombre o de la llave', function () {
+    expect(($this->office)(['name' => 'A|B'])->key)->toBe('A/B')
+        ->and(($this->office)(['name' => 'Otro', 'key' => 'C|D|E'])->key)->toBe('C/D/E')
+        ->and(($this->office)(['name' => 'A|B']))->key->toBe('A/B#2')->name->toBe('A|B');
+});
+
+it('el terreno del campus no se oculta', function () {
+    expect(fn () => app(UpdateMapElement::class)->handle($this->terrain, ['is_active' => false]))
+        ->toThrow(function (ValidationException $exception) {
+            expect($exception->errors())->toBe(['is_active' => ['El terreno del campus no se oculta.']]);
+        })
+        ->and($this->terrain->fresh()->is_active)->toBeTrue();
 });
 
 it('mezcla los atributos con lo guardado, quita los que llegan en null y deja en la bitácora lo anterior y lo nuevo', function () {

@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Rules\MapElementRules;
 use Illuminate\Validation\ValidationException;
@@ -77,6 +78,42 @@ it('da una llave libre y numera la repetida dentro del mismo edificio', function
 
     expect($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Baños'))->toBe('Baños#2')
         ->and($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Bodega'))->toBe('Bodega');
+});
+
+it('numera con #3 la llave cuando #2 ya está tomada, y un elemento borrado cuenta como tomado', function () {
+    MapElement::factory()->for($this->campus)->space($this->building)->create(['key' => 'Baños']);
+    MapElement::factory()->for($this->campus)->space($this->building)->create(['key' => 'Baños#2']);
+    MapElement::factory()->for($this->campus)->space($this->building)->create(['key' => 'Bodega'])->delete();
+
+    expect($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Baños'))->toBe('Baños#3')
+        ->and($this->rules->freeKey($this->campus->id, MapElementKind::Storage, $this->building->building_id, 'Bodega'))->toBe('Bodega#2');
+});
+
+it('sin edificio, la llave es única entre los elementos del mismo tipo del campus', function () {
+    MapElement::factory()->for($this->campus)->walkway()->create(['key' => 'paso']);
+
+    expect($this->rules->freeKey($this->campus->id, MapElementKind::Walkway, null, 'paso'))->toBe('paso#2')
+        ->and($this->rules->freeKey($this->campus->id, MapElementKind::Green, null, 'paso'))->toBe('paso')
+        ->and($this->rules->freeKey(Campus::factory()->create(['code' => 'C2'])->id, MapElementKind::Walkway, null, 'paso'))->toBe('paso');
+});
+
+it('la llave de un edificio es única entre los edificios del campus, no solo dentro del suyo', function () {
+    $other = Building::factory()->create(['campus_id' => $this->campus->id]);
+
+    expect($this->rules->freeKey($this->campus->id, MapElementKind::Building, $other->id, $this->building->key))->toBe("{$this->building->key}#2")
+        ->and($this->rules->freeKey($this->campus->id, MapElementKind::Building, $other->id, 'Otro'))->toBe('Otro');
+});
+
+it('MP-08: una cancha o un estacionamiento dentro de un edificio lleva un piso que el edificio tiene', function () {
+    $check = fn (MapElementKind $kind, ?int $floor, ?MapElement $container): array => $this->rules->check($kind, ['points' => ($this->box)(2, 2), 'floor' => $floor], $this->terrain, $container);
+    $fault = ['floor' => 'El piso es 1 o 2 y no puede pasar de los pisos del edificio.'];
+
+    expect($check(MapElementKind::Court, 1, $this->building))->toBe([])
+        ->and($check(MapElementKind::Court, 2, $this->building))->toBe($fault)
+        ->and($check(MapElementKind::Parking, 3, $this->building))->toBe($fault)
+        ->and($check(MapElementKind::Parking, null, $this->building))->toBe($fault)
+        // Al aire libre no lleva piso.
+        ->and($check(MapElementKind::Court, null, null))->toBe([]);
 });
 
 it('MP-10: acepta cajones de exactamente 0.8 y 4 m de ancho y rechaza los de 0.79 y 4.01 m', function () {

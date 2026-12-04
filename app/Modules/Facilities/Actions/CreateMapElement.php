@@ -31,8 +31,8 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - Un terreno por campus, un elemento por edificio del catálogo y uno por salón.
  *
  * La `key` sale de `key`, de `name` o, sin ninguno, del valor del tipo más un consecutivo (`walkway-385`), siempre por
- * `MapElementRules::freeKey`; la del terreno es `terrain`. Nace activo y al final del orden del campus (`position`). Un
- * atributo en null no se guarda.
+ * `MapElementRules::freeKey` y nunca con `|`, que se cambia por `/`; la del terreno es `terrain`. Nace activo y al final
+ * del orden del campus (`position`). Un atributo en null no se guarda.
  *
  * En una transacción bloquea el campus (un alta a la vez por campus, para que dos no tomen la misma posición ni la
  * misma llave), revisa, escribe y deja bitácora; si otra sesión gana la carrera de un repetido, el índice único de la
@@ -70,8 +70,9 @@ final class CreateMapElement
         $this->ensurePlaced($kind, $values);
 
         return DB::transaction(function () use ($campus, $kind, $data, $values): MapElement {
-            // Un alta a la vez por campus: dos a la vez leerían la misma posición y la misma llave libre.
-            Campus::withTrashed()->lockForUpdate()->find($campus->getKey());
+            // Un alta a la vez por campus: dos a la vez leerían la misma posición y la misma llave libre. FOR NO KEY
+            // UPDATE no detiene a quien inserta una fila que apunta al campus (su llave foránea pide FOR KEY SHARE).
+            Campus::withTrashed()->lock('for no key update')->find($campus->getKey());
 
             $this->ensureInCatalog($values);
             $this->ensureNotTaken($kind, $values);
@@ -217,6 +218,7 @@ final class CreateMapElement
         $base = array_find([$data['key'] ?? null, $values['name']], fn (?string $value): bool => $value !== null && $value !== '')
             ?? $kind->value.'-'.(MapElement::withTrashed()->where('campus_id', $values['campus_id'])->where('kind', $kind)->count() + 1);
 
-        return $this->rules->freeKey($values['campus_id'], $kind, $values['building_id'], $base);
+        // El `map_key` de un salón es `<llave del edificio>|<llave del espacio>` y se parte en el primer `|`.
+        return $this->rules->freeKey($values['campus_id'], $kind, $values['building_id'], str_replace('|', '/', $base));
     }
 }
