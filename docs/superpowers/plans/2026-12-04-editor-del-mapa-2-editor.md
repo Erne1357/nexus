@@ -32,6 +32,50 @@ Las del plan 1, más:
 4. **El editor se abre antes de la carga inicial** (sin elementos en la base). Muestra un aviso con el comando a correr, no una vista previa rota. Tarea 4.
 5. **Dos admins editan el mismo elemento.** El segundo guardado no pisa en silencio al primero: avisa y pide volver a abrir. Tarea 5.
 
+## Ajustes tras la etapa 2
+
+La etapa 2 (plan 1, tareas 7 a 13) ya está construida y su revisión final dejó estos ajustes para este plan. Mandan sobre el texto de las tareas donde difieran.
+
+**Lo que ya existe y cómo se llama** (leer el código antes de usarlo):
+
+- `MapElementRules`: `check()`, `ensure()`, `freeKey()` y `normalizePoints(mixed $points): array`. Una llave nunca lleva `|`; la de un edificio es única entre los edificios del campus.
+- `CreateMapElement` y `UpdateMapElement` también producen errores en `building_id`, `room_id`, `parent_id`, `kind` e `is_active`, además de `points`, `floor` y `attributes.<llave>`. El formulario los pasa a su campo.
+- El terreno del campus no se oculta: `UpdateMapElement` lo rechaza en `is_active`. En la tarea 10, la prueba del terreno espera ese error de validación, no un 403.
+- `MapElementQuery`: `terrain()`, `buildingElement()`, `containerOf()`, `publishable($campusId)`, `draftOf($publishable, $withIds)`, `violationsOf($publishable)`, `draft()`, `violations()`, `unpublishedCount()`.
+- `PublishCampusMap` devuelve la publicación viva sin crear otra cuando el borrador no cambió. `ActivateMapPublication` lanza `ModelNotFoundException` si la publicación ya se depuró.
+- La publicación ya emite `st` con las llaves `a`, `b`, `n`, `t`, `side`, `depth`.
+- En las pruebas de navegador, `->script()` devuelve el valor y no se puede encadenar: se evalúa con `assertScript()`.
+
+**Tarea nueva, antes de la 1 — Normalizar atributos** (modelo `sonnet`):
+
+Las reglas solo revisan `floors`, `height`, `width` y `count`. Antes de que exista el primer formulario, `MapElementRules` gana `normalizeAttributes(MapElementKind $kind, array $attributes): array`, que las dos Actions llaman junto a `normalizePoints()`:
+
+- convierte a número lo numérico (`floors`, `height`, `width`, `count`, `depth`) y a entero el piso;
+- quita las llaves con `''` o `null`;
+- exige lista de textos en `departments`, y valores de su catálogo en `category`, `sport`, `stall` y `side`;
+- exige booleano en `estimated` y texto en `description`, `phone`, `synonyms` y `photo`;
+- una llave que no es de ese tipo de elemento se descarta.
+
+Cada falta es una `ValidationException` en `attributes.<llave>`. Sin esto, un `departments` que no sea lista tumba el visor de todos los usuarios al publicar.
+
+**Por tarea:**
+
+| Tarea | Ajuste |
+|---|---|
+| 2 y 8 | La `key` se calcula dentro del candado del campus. El registro del catálogo se crea sin `map_key`, luego el elemento, y al final se escribe `map_key` con la `key` que quedó. |
+| 2, 5 y 8 | El formulario mapea también `building_id`, `room_id`, `parent_id`, `kind` e `is_active` a sus campos. |
+| 4 | La ruta del borrador y la página autorizan sobre el campus del mapa, no con `viewAny` a secas, y aquí va la prueba negativa de otro campus (con una concesión hecha a mano, porque el admin cubre todos). |
+| 4 | El marco del visor (`scheduling::map.stage`) lo incluye una página de Facilities: se mueve la vista a Facilities, o la página del editor vive en Scheduling. Facilities no depende de Scheduling. Y «el campus del mapa» tiene una sola definición, no `mapCampus()` más `CampusMapQuery::mapCampusId()`. |
+| 5 | Para no pisar el cambio de otra persona, `UpdateMapElement` gana un argumento opcional con el `updated_at` esperado y lo compara bajo su candado. No se compara en el componente. |
+| 5 | El formulario manda `points` solo cuando el texto de alguna coordenada cambió. Las coordenadas importadas tienen más de 6 decimales: reenviarlas redondeadas movería cada elemento unos centímetros al primer guardado. |
+| 6 y 8 | El visor une los salones con el catálogo por la `key` del espacio (`s.k`), no por su nombre crudo. Así renombrar una oficina no le quita su departamento. Tres salones del dataset con `#2` empiezan a mostrar su horario: se avisa al usuario. |
+| 7 | «Fuera de regla: N» cuenta elementos distintos, revisa primero que haya terreno y no se calcula en cada render. |
+| 7 | «Publicar» queda habilitado aunque N sea 0: publicar sin cambios no crea nada y pone el contador al día. |
+| 7 | Activar una publicación ya depurada se avisa con un mensaje, no con un error. |
+| 7 | La expresión «etiqueta nombre» existe tres veces (`PublishCampusMap`, `CreateMapElement`, `UpdateMapElement`): se extrae al necesitarla en la lista. |
+| 8 | `SaveMapSpace` revisa que el salón sea del edificio del espacio y que un `room_id` solo vaya en salón o laboratorio. |
+| Etapa 4 | `map_elements` no tiene llave compuesta con el campus como `rooms`: se valora agregarla con su migración. |
+
 ## Modelos por tarea
 
 `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.

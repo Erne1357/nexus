@@ -13,8 +13,8 @@ use App\Modules\Imports\Sii\SiiStep;
  * `aulas.csv` aún puede traer la clave vieja de un edificio y el paso `aulas` la crea otra vez.
  *
  * No pasa por el motor de importación: escribe por su cuenta (con las Actions de Facilities y Academic) y entrega un
- * reporte (plantilla `campus_map`): creados son los salones que salen del mapa; cambios, los que se mueven o se ligan al
- * mapa. En un ensayo (`dryRun`) SyncCampusMap revierte todo y el reporte dice lo que haría. Los salones del SII que no
+ * reporte (plantilla `campus_map`): creados son los salones que salen del mapa; cambios, los que se mueven, se ligan al
+ * mapa o lo sueltan (MP-13). En un ensayo (`dryRun`) SyncCampusMap revierte todo y el reporte dice lo que haría. Los salones del SII que no
  * tienen lugar en el mapa no son error: van como nota con su número, sin listar las claves.
  */
 final class CampusMapStep implements SiiStep

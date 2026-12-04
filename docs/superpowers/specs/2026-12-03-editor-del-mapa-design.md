@@ -331,7 +331,7 @@ Pedido del usuario: el plan asigna a cada tarea el modelo que le corresponde.
 
 El usuario las puede corregir:
 
-- **`SyncCampusMap` sigue al editor** una vez que hay elementos (6.6). Es la que más conviene revisar: toca lo que pasa en el corte oficial del SII.
+- **`SyncCampusMap` sigue al editor** una vez que hay edificios en el mapa del editor (6.6). Es la que más conviene revisar: toca lo que pasa en el corte oficial del SII.
 - **Publicar se niega** si el borrador rompe una regla; cambiar un contorno sí se guarda aunque deje elementos fuera (6.3).
 - Después del primer guardado: cambiar la clave renombra el registro del catálogo; el edificio de un espacio no se cambia; un espacio con salón del catálogo no puede pasar a un tipo sin catálogo (6.3).
 - La carga inicial corre primero `SyncCampusMap`; lo que no encuentre su salón se importa sin liga y se reporta (6.6).
