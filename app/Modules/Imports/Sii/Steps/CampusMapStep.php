@@ -43,6 +43,10 @@ final class CampusMapStep implements SiiStep
             "Departamentos con ubicación y contacto actualizados: {$report['departments_updated']}.",
         ];
 
+        if ($report['follows_editor'] ?? false) {
+            $notes[] = 'El mapa ya se administra en el editor: solo se regresaron a su lugar los salones movidos.';
+        }
+
         if ($unmatched > 0) {
             $notes[] = "{$unmatched} salones del SII sin lugar en el mapa se dejaron como estaban.";
         }

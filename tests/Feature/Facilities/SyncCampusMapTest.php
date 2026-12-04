@@ -2,10 +2,17 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\ImportCampusMap;
 use App\Modules\Facilities\Actions\SyncCampusMap;
+use App\Modules\Facilities\Actions\UpdateBuilding;
+use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Actions\UpdateRoom;
+use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Events\RoomCreated;
 use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use Illuminate\Support\Facades\Event;
 use Spatie\Activitylog\Models\Activity;
@@ -270,4 +277,97 @@ it('en un ensayo no salen los eventos de las Actions', function () {
     ($this->sync)(true);
 
     expect($created)->toBe(0)->and(Room::query()->count())->toBe(0);
+});
+
+describe('MP-13: con el mapa en el editor', function () {
+    beforeEach(function () {
+        $this->campusOne = $this->c1;
+        $this->actingAs(User::factory()->admin()->create());
+        app(ImportCampusMap::class)->handle('C1');
+    });
+
+    it('no desactiva un edificio creado en el editor ni le regresa el nombre a uno renombrado', function () {
+        $new = MapElement::factory()->for($this->campusOne)->building()->create();
+        $renamed = Building::query()->where('campus_id', $this->campusOne->id)->firstWhere('code', 'Y');
+        app(UpdateBuilding::class)->handle($renamed, ['name' => 'Mecatrónica']);
+
+        $report = app(SyncCampusMap::class)->handle();
+
+        expect($report['follows_editor'])->toBeTrue()
+            ->and($new->building->fresh()->is_active)->toBeTrue()
+            ->and($renamed->fresh()->name)->toBe('Mecatrónica')
+            ->and($report['buildings_updated'])->toBe(0)->and($report['rooms_created'])->toBe(0);
+    });
+
+    it('regresa a su edificio y a su map_key el salón que una migración movió', function () {
+        $room = Room::query()->firstWhere('map_key', 'Edificio Rivera Lara|105');
+        $stray = Building::factory()->for($this->campusOne)->create(['code' => 'VIEJO']);
+        app(UpdateRoom::class)->handle($room, ['building_id' => $stray->id, 'map_key' => null]);
+
+        $report = app(SyncCampusMap::class)->handle();
+
+        expect($room->fresh())->map_key->toBe('Edificio Rivera Lara|105')
+            ->and($room->fresh()->building->code)->toBe('RL')
+            ->and($report['rooms_moved'])->toBe(1)
+            ->and($stray->fresh()->is_active)->toBeFalse();
+    });
+
+    it('un edificio con su elemento oculto sigue en el mapa y no se desactiva; uno sin elemento ni salones activos, sí', function () {
+        $hidden = MapElement::factory()->for($this->campusOne)->building()->hidden()->create();
+        $offMap = Building::factory()->for($this->campusOne)->create();
+
+        $report = app(SyncCampusMap::class)->handle();
+
+        expect($hidden->building->fresh()->is_active)->toBeTrue()
+            ->and($offMap->fresh()->is_active)->toBeFalse()
+            ->and($report['buildings_deactivated'])->toBe(1)->and($report['rooms_moved'])->toBe(0);
+    });
+
+    it('solo regresa los salones de elementos activos cuyo edificio tiene elemento; el salón borrado se deja borrado y va a conflicts', function () {
+        $stray = Building::factory()->for($this->campusOne)->create();
+        $ofHidden = Room::query()->firstWhere('map_key', 'Edificio Rivera Lara|105');
+        app(UpdateMapElement::class)->handle(MapElement::query()->where('room_id', $ofHidden->id)->sole(), ['is_active' => false]);
+        $orphan = Room::query()->firstWhere('code', 'Y-LI');
+        MapElement::query()->where('kind', MapElementKind::Building)->where('building_id', $orphan->building_id)->sole()->delete();
+        app(UpdateRoom::class)->handle($ofHidden, ['building_id' => $stray->id]);
+        app(UpdateRoom::class)->handle($orphan, ['building_id' => $stray->id]);
+        $deleted = Room::query()->firstWhere('map_key', 'Edificio Rivera Lara|106');
+        $deleted->delete();
+
+        $report = app(SyncCampusMap::class)->handle();
+
+        expect($ofHidden->fresh()->building_id)->toBe($stray->id)
+            ->and($orphan->fresh()->building_id)->toBe($stray->id)
+            ->and($deleted->fresh()->trashed())->toBeTrue()
+            ->and($report['rooms_moved'])->toBe(0)
+            ->and($report['conflicts'])->toBe(['Salón 106: está borrado y cruza con Edificio Rivera Lara|106; se deja borrado.']);
+    });
+
+    it('en un ensayo reporta lo mismo que la corrida real y no escribe nada', function () {
+        $room = Room::query()->firstWhere('map_key', 'Edificio Rivera Lara|105');
+        $stray = Building::factory()->for($this->campusOne)->create();
+        app(UpdateRoom::class)->handle($room, ['building_id' => $stray->id, 'map_key' => null]);
+        $activity = Activity::count();
+
+        $dry = app(SyncCampusMap::class)->handle(dryRun: true);
+
+        expect($dry['follows_editor'])->toBeTrue()->and($dry['rooms_moved'])->toBe(1)->and($dry['buildings_deactivated'])->toBe(1)
+            ->and($room->fresh())->building_id->toBe($stray->id)->map_key->toBeNull()
+            ->and($stray->fresh()->is_active)->toBeTrue()
+            ->and(Activity::count())->toBe($activity)
+            ->and(app(SyncCampusMap::class)->handle())->toEqual($dry);
+    });
+
+    it('es idempotente: la segunda corrida no cambia nada', function () {
+        $room = Room::query()->firstWhere('map_key', 'Edificio Rivera Lara|105');
+        app(UpdateRoom::class)->handle($room, ['building_id' => Building::factory()->for($this->campusOne)->create()->id, 'map_key' => null]);
+        app(SyncCampusMap::class)->handle();
+        $snapshot = fn (): array => [Building::withTrashed()->orderBy('id')->get()->toArray(), Room::withTrashed()->orderBy('id')->get()->toArray(), Activity::count()];
+        $first = $snapshot();
+
+        $report = app(SyncCampusMap::class)->handle();
+
+        expect($snapshot())->toEqual($first)
+            ->and(array_filter($report, fn (mixed $value): bool => is_int($value) && $value !== 0))->toBe([]);
+    });
 });
