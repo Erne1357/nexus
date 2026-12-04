@@ -7,6 +7,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Events\JobReleasedAfterException;
+use Illuminate\Queue\Events\JobTimedOut;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Context;
@@ -179,4 +180,27 @@ it('queue_wait_ms se mide al tomar el job y no incluye lo que tarda en correr', 
 
     expect($calls)->toHaveCount(1)
         ->and($calls[0]['context']['queue_wait_ms'])->toBeLessThan(1000);
+});
+
+it('un intento cortado por timeout con reintentos pendientes deja job.retry', function () {
+    $calls = jobLines();
+    $job = Mockery::mock(Job::class);
+    $job->allows(['payload' => [], 'resolveName' => JobLogBoom::class, 'getQueue' => 'default', 'attempts' => 1, 'hasFailed' => false]);
+
+    Event::dispatch(new JobTimedOut('redis', $job, 60));
+
+    expect($calls)->toHaveCount(1)
+        ->and($calls[0]['message'])->toBe('job.retry')
+        ->and($calls[0]['level'])->toBe('warning')
+        ->and($calls[0]['context']['outcome'])->toBe('retry');
+});
+
+it('un timeout de un job que ya quedó fallido no suma otra línea', function () {
+    $calls = jobLines();
+    $job = Mockery::mock(Job::class);
+    $job->allows(['payload' => [], 'resolveName' => JobLogBoom::class, 'getQueue' => 'default', 'attempts' => 3, 'hasFailed' => true]);
+
+    Event::dispatch(new JobTimedOut('redis', $job, 60));
+
+    expect($calls)->toBeEmpty();
 });

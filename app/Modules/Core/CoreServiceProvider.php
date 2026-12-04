@@ -111,6 +111,7 @@ use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\JobReleasedAfterException;
+use Illuminate\Queue\Events\JobTimedOut;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Context;
@@ -359,6 +360,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Event::listen(JobProcessed::class, [LogJobOutcome::class, 'processed']);
         Event::listen(JobFailed::class, [LogJobOutcome::class, 'failed']);
         Event::listen(JobReleasedAfterException::class, [LogJobOutcome::class, 'retry']);
+        Event::listen(JobTimedOut::class, [LogJobOutcome::class, 'timedOut']);
 
         // Se arma cuando ya arrancaron todos los módulos y antes de la primera petición, para que
         // Octane lo cree una vez por worker y no en cada petición.

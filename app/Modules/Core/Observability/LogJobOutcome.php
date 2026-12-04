@@ -6,6 +6,7 @@ use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Events\JobReleasedAfterException;
+use Illuminate\Queue\Events\JobTimedOut;
 use Illuminate\Support\Facades\Context;
 
 /**
@@ -47,6 +48,15 @@ final class LogJobOutcome
     {
         // Un intento que lanza con reintentos pendientes no dispara JobProcessed ni JobFailed: sin esto no deja línea.
         if ($event->connectionName !== 'sync') {
+            app(CanonicalLog::class)->job($event->job, 'retry');
+        }
+    }
+
+    public function timedOut(JobTimedOut $event): void
+    {
+        // El worker marca el job como fallido (y dispara JobFailed) antes de JobTimedOut solo si ya no quedan intentos;
+        // si quedan, mata el proceso sin JobProcessed ni JobFailed y este intento no dejaría línea: es un reintento.
+        if ($event->connectionName !== 'sync' && ! $event->job->hasFailed()) {
             app(CanonicalLog::class)->job($event->job, 'retry');
         }
     }
