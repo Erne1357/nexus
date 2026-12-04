@@ -732,3 +732,16 @@ function mapMeters(MapElementData $element): array
         $element->points,
     );
 }
+
+/**
+ * Convierte puntos en metros [x, z] a pares [lat, lng], para escribir las pruebas del mapa en metros.
+ *
+ * @param  list<array{0: float|int, 1: float|int}>  $meters
+ * @return list<array{0: float, 1: float}>
+ */
+function mapLatLng(array $meters): array
+{
+    $projection = new MapProjection;
+
+    return array_map(fn (array $point): array => $projection->toLatLng(...$point), $meters);
+}
