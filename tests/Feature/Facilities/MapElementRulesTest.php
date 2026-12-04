@@ -4,6 +4,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Rules\MapElementRules;
+use Illuminate\Validation\ValidationException;
 
 /*
 | Reglas de captura de un elemento del mapa (MP-08, MP-10, MP-11): `check` es puro y `freeKey` es lo único que consulta.
@@ -76,4 +77,41 @@ it('da una llave libre y numera la repetida dentro del mismo edificio', function
 
     expect($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Baños'))->toBe('Baños#2')
         ->and($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Bodega'))->toBe('Bodega');
+});
+
+it('MP-10: acepta cajones de exactamente 0.8 y 4 m de ancho y rechaza los de 0.79 y 4.01 m', function () {
+    $big = MapElement::factory()->for($this->campus)->parking()->create(['key' => 'grande', 'points' => mapLatLng([[100, 0], [300, 0], [300, 50], [100, 50]])]);
+    $row = fn (float $length, int $count): array => $this->rules->check(MapElementKind::StallRow, ['points' => mapLatLng([[105, 5], [105 + $length, 5]]), 'attributes' => ['count' => $count]], $this->terrain, $big);
+
+    expect($row(80, 100))->toBe([])
+        ->and($row(40, 10))->toBe([])
+        ->and($row(79, 100))->toBe(['attributes.count' => 'Cada cajón quedaría de 0.79 m de ancho; debe medir entre 0.8 y 4 m.'])
+        ->and($row(40.1, 10))->toBe(['attributes.count' => 'Cada cajón quedaría de 4.01 m de ancho; debe medir entre 0.8 y 4 m.']);
+});
+
+it('MP-10: rechaza la fila que cruza la muesca de un estacionamiento cóncavo aunque sus extremos queden dentro', function () {
+    $lShape = MapElement::factory()->for($this->campus)->parking()->create(['key' => 'ele', 'points' => mapLatLng([[100, 0], [160, 0], [160, 10], [110, 10], [110, 40], [100, 40]])]);
+    $row = fn (array $meters): array => $this->rules->check(MapElementKind::StallRow, ['points' => mapLatLng($meters), 'attributes' => ['count' => 50]], $this->terrain, $lShape);
+
+    expect($row([[105, 35], [155, 5]]))->toBe(['points' => 'La fila de cajones se sale de su estacionamiento.'])
+        ->and($row([[105, 5], [155, 5]]))->toBe([]);
+});
+
+it('exige exactamente 1 coordenada en una entrada y 2 en una fila de cajones', function () {
+    expect($this->rules->check(MapElementKind::Entrance, ['points' => mapLatLng([[20, 28], [20, 29]])], $this->terrain, $this->building))->toBe(['points' => 'Captura exactamente 1 coordenada(s).'])
+        ->and($this->rules->check(MapElementKind::StallRow, ['points' => mapLatLng([[105, 5], [110, 5], [115, 5]]), 'attributes' => ['count' => 5]], $this->terrain, $this->parking))->toBe(['points' => 'Captura exactamente 2 coordenada(s).']);
+});
+
+it('ensure lanza una ValidationException con los mensajes de check y no lanza si cumple', function () {
+    $data = ['points' => ($this->box)(2, 2), 'floor' => 3];
+
+    expect(fn () => $this->rules->ensure(MapElementKind::Office, $data, $this->terrain, $this->building))->toThrow(ValidationException::class);
+
+    try {
+        $this->rules->ensure(MapElementKind::Office, $data, $this->terrain, $this->building);
+    } catch (ValidationException $e) {
+        expect($e->errors())->toBe(['floor' => ['El piso es 1 o 2 y no puede pasar de los pisos del edificio.']]);
+    }
+
+    $this->rules->ensure(MapElementKind::Office, ['points' => ($this->box)(2, 2), 'floor' => 1], $this->terrain, $this->building);
 });

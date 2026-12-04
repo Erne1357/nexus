@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
  * - MP-10: una fila de cajones queda dentro de su estacionamiento (0.5 m de tolerancia) y sus cajones miden de 0.8 a 4 m.
  * - Atributos: andador de 0.5 a 20 m de ancho; edificio de 1 o 2 pisos y altura vacía o de 2 a 60 m.
  *
+ * `check` espera los puntos ya como pares de números: quien lo llama valida primero la forma de la entrada.
+ *
  * `check` devuelve la primera falta de cada campo, en este orden para `points`: número de puntos, área, terreno,
  * contenedor. Sin contenedor se omiten las reglas del contenedor: quien guarda rechaza el edificio o estacionamiento faltante.
  */
@@ -168,8 +170,14 @@ final class MapElementRules
         }
 
         if ($kind === MapElementKind::StallRow) {
-            foreach ($points as $point) {
-                if ($geometry->distanceOutside($outline, $point) > self::CONTAINER_TOLERANCE + self::EPSILON) {
+            [$from, $to] = $points;
+            $steps = max(1, (int) ceil(hypot($to[0] - $from[0], $to[1] - $from[1])));
+
+            // Un punto por metro a lo largo de la fila: un contorno cóncavo puede tener una muesca entre los extremos.
+            for ($i = 0; $i <= $steps; $i++) {
+                $sample = [$from[0] + ($to[0] - $from[0]) * $i / $steps, $from[1] + ($to[1] - $from[1]) * $i / $steps];
+
+                if ($geometry->distanceOutside($outline, $sample) > self::CONTAINER_TOLERANCE + self::EPSILON) {
                     return 'La fila de cajones se sale de su estacionamiento.';
                 }
             }
@@ -177,6 +185,7 @@ final class MapElementRules
             return null;
         }
 
+        // Una cancha o estacionamiento con edificio es interior (la «Cancha Principal», el «Parque Vehicular»).
         if (! $kind->isInterior() && $kind !== MapElementKind::Court && $kind !== MapElementKind::Parking) {
             return null;
         }
@@ -210,7 +219,7 @@ final class MapElementRules
         [$from, $to] = $this->toMeters($latLngs);
         $width = hypot($to[0] - $from[0], $to[1] - $from[1]) / (int) $count;
 
-        if ($width < 0.8 || $width > 4) {
+        if ($width < 0.8 - self::EPSILON || $width > 4 + self::EPSILON) {
             $shown = rtrim(rtrim(number_format($width, 2, '.', ''), '0'), '.');
 
             return ['attributes.count' => "Cada cajón quedaría de {$shown} m de ancho; debe medir entre 0.8 y 4 m."];
