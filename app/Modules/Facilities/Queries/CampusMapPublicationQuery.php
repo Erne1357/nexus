@@ -9,12 +9,18 @@ use Illuminate\Support\Facades\Cache;
 /**
  * La publicación del mapa del campus que lee el visor (1.105, MP-05): cuál es la vigente, su JSON por hash y su dirección.
  *
- * Mientras no haya publicaciones guardadas, la vigente es la que sale de los archivos actuales (LegacyCampusMap): se arma
- * una vez y se guarda en caché para siempre con la huella de esos archivos en la llave, así que un archivo que cambia
- * estrena llave. `$campusId` todavía no decide nada: los archivos actuales son de un solo campus.
+ * Mientras no haya publicaciones guardadas, la vigente es la que sale de los archivos actuales (LegacyCampusMap). Se arma
+ * una vez y queda en caché para siempre en dos llaves: el hash, por la huella de esos archivos (un archivo que cambia
+ * estrena llave), y el JSON, por su hash (el mismo contenido nunca ocupa dos entradas). Así la dirección sale de leer
+ * solo el hash: el Inicio no carga el JSON. `$campusId` todavía no decide nada: los archivos actuales son de un solo
+ * campus.
  */
 final class CampusMapPublicationQuery
 {
+    private const string HASH_KEY = 'facilities:campus-map:legacy:';
+
+    private const string JSON_KEY = 'facilities:campus-map:pub:';
+
     public function __construct(private readonly LegacyCampusMap $legacy, private readonly CampusMapPayload $payload) {}
 
     /**
@@ -24,34 +30,70 @@ final class CampusMapPublicationQuery
      */
     public function current(?string $campusId = null): ?array
     {
+        $hash = $this->currentHash();
+
+        if ($hash === null) {
+            return null;
+        }
+
+        $json = Cache::get(self::JSON_KEY.$hash);
+
+        return $json === null ? $this->rebuild() : ['hash' => $hash, 'json' => $json];
+    }
+
+    /**
+     * El JSON de una publicación por su hash, o null. Una que ya no es la vigente se sigue entregando mientras esté en la
+     * caché; la vigente se vuelve a armar si su JSON ya no está.
+     */
+    public function find(string $hash): ?string
+    {
+        $json = Cache::get(self::JSON_KEY.$hash);
+
+        if ($json !== null || $hash !== $this->currentHash()) {
+            return $json;
+        }
+
+        $current = $this->rebuild();
+
+        return $current['hash'] === $hash ? $current['json'] : null;
+    }
+
+    /**
+     * Ruta relativa `/mapa/<hash>.json` de la vigente, o null. Solo lee el hash, no el JSON.
+     */
+    public function url(?string $campusId = null): ?string
+    {
+        $hash = $this->currentHash();
+
+        return $hash === null ? null : route('facilities.map.publication', ['hash' => $hash], false);
+    }
+
+    /**
+     * El hash de la vigente, o null si no están los archivos actuales.
+     */
+    private function currentHash(): ?string
+    {
         if (! $this->legacy->exists()) {
             return null;
         }
 
-        return Cache::rememberForever('facilities:campus-map:legacy:'.$this->legacy->signature(), function (): array {
-            $json = $this->payload->encode($this->payload->build($this->legacy->elements()));
-
-            return ['hash' => $this->payload->hash($json), 'json' => $json];
-        });
+        return Cache::get(self::HASH_KEY.$this->legacy->signature()) ?? $this->rebuild()['hash'];
     }
 
     /**
-     * El JSON de una publicación por su hash, o null.
+     * Arma la publicación de los archivos actuales y la deja en caché: primero el JSON y luego el hash, para que nunca
+     * haya un hash sin su JSON.
+     *
+     * @return array{hash: string, json: string}
      */
-    public function find(string $hash): ?string
+    private function rebuild(): array
     {
-        $current = $this->current();
+        $json = $this->payload->encode($this->payload->build($this->legacy->elements()));
+        $hash = $this->payload->hash($json);
 
-        return $current !== null && $current['hash'] === $hash ? $current['json'] : null;
-    }
+        Cache::forever(self::JSON_KEY.$hash, $json);
+        Cache::forever(self::HASH_KEY.$this->legacy->signature(), $hash);
 
-    /**
-     * Ruta relativa `/mapa/<hash>.json` de la vigente, o null.
-     */
-    public function url(?string $campusId = null): ?string
-    {
-        $current = $this->current($campusId);
-
-        return $current === null ? null : route('facilities.map.publication', ['hash' => $current['hash']], false);
+        return ['hash' => $hash, 'json' => $json];
     }
 }
