@@ -4,7 +4,7 @@
     Recibe `$map` (CampusMapQuery), `$mapUrl` (dirección de la publicación del mapa, que va en `data-map`), `$lugar` (lugar
     inicial), `$class` (clases del contenedor) y `$testid`.
 --}}
-<div id="ubicatec-root" wire:ignore data-base="{{ asset('ubicatec') }}/" data-map="{{ $mapUrl }}" data-initial="{{ $lugar }}" data-testid="{{ $testid }}" class="{{ $class }}">
+<div id="ubicatec-root" wire:ignore data-map="{{ $mapUrl }}" data-initial="{{ $lugar }}" data-testid="{{ $testid }}" class="{{ $class }}">
     <script type="application/json" id="ubicatec-data">@json($map)</script>
     <three-d-stage name="ubicatec-campus" background="#E9E4DC"></three-d-stage>
     <div id="ut-loading" role="status"><span class="ut-wait">Cargando el mapa…</span><span class="ut-fail">No se pudo mostrar el mapa en 3D en este navegador. Recarga la página o prueba con otro navegador.</span></div>
