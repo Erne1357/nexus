@@ -3,6 +3,7 @@
 namespace App\Modules\Facilities\Actions;
 
 use App\Modules\Core\Models\Campus;
+use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Events\CampusMapPublished;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\MapPublication;
@@ -20,15 +21,16 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * se edita se ve antes (MP-05). Quién puede lo decide la policy antes de llamarla.
  *
  * - Sin terreno activo no publica.
- * - MP-12: si algún elemento de los que se publicarían rompe una regla (`MapElementQuery::violations`), no publica y
- *   dice cuáles: un mensaje «<etiqueta> <nombre>: <falta>» por cada falta.
- * - Si el JSON es igual al de la publicación viva no hay nada que publicar: devuelve la viva, sin escribir, registrar
- *   ni avisar.
+ * - MP-12: si algún elemento de los que se publicarían rompe una regla (`MapElementQuery::violationsOf`), no publica
+ *   y dice cuáles: un mensaje «<etiqueta> <nombre>: <falta>» por cada falta.
+ * - Si el JSON es igual al de la publicación viva no hay nada que publicar: devuelve la viva y solo le anota que el
+ *   borrador está al día con ella (`synced_at`, de donde sale «Cambios sin publicar»), sin registrar ni avisar.
  * - Conserva las 20 publicaciones más nuevas del campus y borra las demás; la viva no se borra nunca.
  *
  * En una transacción bloquea el campus (una publicación o activación a la vez por campus: el índice único parcial solo
- * deja una viva), revisa, guarda y deja bitácora. Después del commit olvida de la caché el hash de la viva del campus y
- * avisa con CampusMapPublished.
+ * deja una viva) y lee el borrador una sola vez (`MapElementQuery::publishable`): de esa lectura salen el terreno, las
+ * faltas y lo que se publica, así nada se publica sin revisar aunque alguien edite mientras tanto. Luego guarda y deja
+ * bitácora. Después del commit olvida de la caché el hash de la viva del campus y avisa con CampusMapPublished.
  */
 final class PublishCampusMap
 {
@@ -45,11 +47,16 @@ final class PublishCampusMap
             $campusId = $campus->getKey();
             Campus::withTrashed()->lockForUpdate()->find($campusId);
 
-            if ($this->elements->terrain($campusId) === null) {
+            // La hora se toma antes de leer: lo que se edite después de esta lectura cuenta como cambio sin publicar.
+            $readAt = now();
+            $publishable = $this->elements->publishable($campusId);
+            $draft = $this->elements->draftOf($publishable);
+
+            if (! $draft->contains('kind', MapElementKind::Terrain)) {
                 throw ValidationException::withMessages(['map' => 'Falta el terreno del campus.']);
             }
 
-            $violations = $this->elements->violations($campusId);
+            $violations = $this->elements->violationsOf($publishable);
 
             if ($violations !== []) {
                 throw ValidationException::withMessages(['map' => array_map(
@@ -58,13 +65,15 @@ final class PublishCampusMap
                 )]);
             }
 
-            $draft = $this->elements->draft($campusId);
             $json = $this->payload->encode($this->payload->build($draft));
             $hash = $this->payload->hash($json);
             $live = MapPublication::query()->where('campus_id', $campusId)->where('is_live', true);
             $unchanged = (clone $live)->where('hash', $hash)->first();
 
             if ($unchanged !== null) {
+                // Solo cambia `synced_at`: ni `updated_at` se mueve.
+                MapPublication::withoutTimestamps(fn (): bool => $unchanged->update(['synced_at' => $readAt]));
+
                 return $unchanged;
             }
 
@@ -76,6 +85,7 @@ final class PublishCampusMap
                 'payload' => $json,
                 'published_by' => auth()->id(),
                 'is_live' => true,
+                'synced_at' => $readAt,
             ]);
 
             MapPublication::query()

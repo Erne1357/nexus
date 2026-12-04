@@ -127,6 +127,7 @@ it('la dirección de la publicación viva sale de leer solo su hash, y cambia al
     DB::enableQueryLog();
     expect($query->url($this->campus->id))->toBe("/mapa/{$first->hash}.json");
     $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
 
     expect($queries)->toHaveCount(1)
         ->and($queries[0])->toStartWith('select "hash" from "map_publications"')
@@ -172,4 +173,109 @@ it('activar deja bitácora con la fecha y hora de la publicación; activar la qu
     app(ActivateMapPublication::class)->handle($first->fresh());
     expect(Activity::query()->where('subject_id', $first->id)->orderBy('id')->pluck('description')->all())
         ->toBe(['Publicó el mapa del campus C1 (2 elementos)', 'Activó la publicación del mapa del 04/12/2026 18:30']);
+});
+
+it('la dirección de un campus sin publicación viva consulta la base una vez, no en cada llamada, y publicar la cambia', function () {
+    $query = app(CampusMapPublicationQuery::class);
+    $legacy = $query->url();
+
+    DB::enableQueryLog();
+    expect($query->url($this->campus->id))->toBe($legacy)
+        ->and($query->url($this->campus->id))->toBe($legacy);
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    expect($queries)->toHaveCount(1)
+        ->and($queries[0])->toStartWith('select "hash" from "map_publications"');
+
+    $publication = ($this->publish)();
+    expect($query->url($this->campus->id))->toBe("/mapa/{$publication->hash}.json");
+});
+
+it('publicar un borrador igual a lo publicado no crea otra publicación y deja los cambios sin publicar en 0', function () {
+    $space = MapElement::factory()->for($this->campus)->space($this->building)->create();
+    app(UpdateMapElement::class)->handle($this->building, ['is_active' => false]);
+    $this->travel(1)->minutes();
+    $first = ($this->publish)();
+    $this->travel(1)->minutes();
+    // El espacio ya estaba fuera de la publicación (su edificio está oculto): ocultarlo no cambia el JSON.
+    app(UpdateMapElement::class)->handle($space, ['is_active' => false]);
+
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(1);
+
+    $this->travel(1)->minutes();
+
+    expect(($this->publish)()->id)->toBe($first->id)
+        ->and(MapPublication::count())->toBe(1)
+        ->and(Activity::query()->where('subject_id', $first->id)->count())->toBe(1)
+        ->and(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(0);
+});
+
+it('un elemento oculto que se editó cuenta como cambio sin publicar', function () {
+    $hidden = MapElement::factory()->for($this->campus)->hidden()->create();
+    $this->travel(1)->minutes();
+    ($this->publish)();
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($hidden, ['name' => 'Jardín']);
+
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(1);
+});
+
+it('al volver a una publicación anterior vuelve a contar lo editado desde que estuvo al día', function () {
+    $hidden = MapElement::factory()->for($this->campus)->hidden()->create();
+    $this->travel(1)->minutes();
+    $first = ($this->publish)();
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($hidden, ['name' => 'Jardín']);
+    $this->travel(1)->minutes();
+    // Sin cambios en el JSON: la primera publicación queda al día con el borrador a esta hora.
+    ($this->publish)();
+    $this->travel(1)->minutes();
+    MapElement::factory()->for($this->campus)->create();
+    ($this->publish)();
+
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(0);
+
+    app(ActivateMapPublication::class)->handle($first->fresh());
+
+    // Cuenta el elemento que se agregó después; el oculto se editó antes de que la primera quedara al día.
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(1);
+});
+
+it('una publicación viva sin fecha de al día cuenta los cambios desde que se creó', function () {
+    MapPublication::factory()->for($this->campus)->live()->create(['synced_at' => null, 'created_at' => now()->addMinute()]);
+
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(0);
+});
+
+it('MP-12: la falta de un elemento sin nombre lo nombra por su llave', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create(['attributes' => ['width' => 30]]);
+
+    expect($this->publish)->toThrow(function (ValidationException $exception) use ($walkway) {
+        expect($exception->errors()['map'])->toBe(["Andador {$walkway->key}: El ancho del andador va de 0.5 a 20 m."]);
+    });
+});
+
+it('MP-05: las filas de cajones de un estacionamiento que no se publica tampoco se publican', function () {
+    $hidden = MapElement::factory()->for($this->campus)->parking()->hidden()->create();
+    $inside = MapElement::factory()->for($this->campus)->parking()->create(['building_id' => $this->building->building_id, 'floor' => 1]);
+    MapElement::factory()->for($this->campus)->stallRow($hidden)->create();
+    MapElement::factory()->for($this->campus)->stallRow($inside)->create();
+    // El estacionamiento interior sigue activo, pero sale de la publicación con su edificio.
+    app(UpdateMapElement::class)->handle($this->building, ['is_active' => false]);
+
+    $payload = json_decode(($this->publish)()->payload, true);
+
+    expect($payload['st'])->toBe([])->and($payload['sp'])->toBe([])->and($payload['g'])->toBe([]);
+});
+
+it('MP-12: publicar lee el borrador una sola vez, así lo que revisa es lo que publica', function () {
+    MapElement::factory()->for($this->campus)->space($this->building)->create();
+
+    DB::enableQueryLog();
+    ($this->publish)();
+    $reads = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'from "map_elements"'));
+    DB::disableQueryLog();
+
+    expect($reads)->toHaveCount(1);
 });

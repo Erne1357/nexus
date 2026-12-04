@@ -12,7 +12,8 @@ use Spatie\Activitylog\Enums\ActivityEvent;
 
 /**
  * Vuelve viva una publicación anterior del mapa de su campus y apaga la que lo estaba (MP-05): el mapa público regresa
- * a esa versión. El borrador no cambia. Quién puede lo decide la policy antes de llamarla.
+ * a esa versión. El borrador no cambia, ni la fecha en que estuvo al día con esa publicación (`synced_at`): lo editado
+ * desde entonces vuelve a contar como sin publicar. Quién puede lo decide la policy antes de llamarla.
  *
  * En una transacción bloquea el campus (una publicación o activación a la vez por campus) y vuelve a leer la
  * publicación, así decide con lo confirmado aunque `$publication` llegue vieja. Si ya es la viva no escribe ni

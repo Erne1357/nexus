@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\Cache;
  *
  * En la caché el hash va aparte del JSON, así la dirección sale de leer solo un hash: el Inicio nunca carga el JSON.
  *
- * - `facilities:campus-map:live:<campus>`: el hash de la viva del campus, 60 segundos. Quien publica o activa lo olvida
- *   después del commit (`liveKey()`); el plazo acota lo que dura un hash viejo si una lectura le gana a ese olvido.
+ * - `facilities:campus-map:live:<campus>`: el hash de la viva del campus, o `none` si no tiene (así un campus sin
+ *   publicación no consulta la base en cada Inicio), 60 segundos. Quien publica o activa lo olvida después del commit
+ *   (`liveKey()`); el plazo acota lo que dura un dato viejo si una lectura le gana a ese olvido.
  * - `facilities:campus-map:legacy:v<VERSION>:<huella>`: el hash de la de los archivos, para siempre (un archivo o un
  *   armador que cambia estrena llave).
  * - `facilities:campus-map:pub:<hash>`: el JSON, 30 días (el mismo contenido nunca ocupa dos entradas). Si ya no está,
@@ -30,6 +31,9 @@ final class CampusMapPublicationQuery
     private const string HASH_KEY = 'facilities:campus-map:legacy:';
 
     private const string JSON_KEY = 'facilities:campus-map:pub:';
+
+    /** Lo que guarda la llave de la viva cuando el campus no tiene publicación; un hash son 16 caracteres hexadecimales. */
+    private const string NO_LIVE = 'none';
 
     private const int LIVE_TTL_SECONDS = 60;
 
@@ -88,21 +92,17 @@ final class CampusMapPublicationQuery
 
     /**
      * El hash de la publicación viva del campus, o null: el de la caché o, si no, el de su fila, sin leer el `payload`.
+     * Que no haya viva también queda en caché.
      */
     private function liveHash(string $campusId): ?string
     {
-        $key = self::liveKey($campusId);
-        $hash = Cache::get($key);
+        $hash = Cache::remember(
+            self::liveKey($campusId),
+            self::LIVE_TTL_SECONDS,
+            fn (): string => MapPublication::query()->where('campus_id', $campusId)->where('is_live', true)->value('hash') ?? self::NO_LIVE,
+        );
 
-        if ($hash === null) {
-            $hash = MapPublication::query()->where('campus_id', $campusId)->where('is_live', true)->value('hash');
-
-            if ($hash !== null) {
-                Cache::put($key, $hash, self::LIVE_TTL_SECONDS);
-            }
-        }
-
-        return $hash;
+        return $hash === self::NO_LIVE ? null : $hash;
     }
 
     /**
@@ -155,8 +155,8 @@ final class CampusMapPublicationQuery
     }
 
     /**
-     * Arma la publicación de los archivos actuales y la deja en caché: primero el JSON y luego el hash, para que nunca
-     * haya un hash sin su JSON.
+     * Arma la publicación de los archivos actuales y la deja en caché: el JSON, 30 días, y su hash, para siempre. El
+     * hash puede quedarse sin su JSON cuando este vence; quien lo pide entonces lo vuelve a armar (`json()`).
      *
      * @return array{hash: string, json: string}
      */

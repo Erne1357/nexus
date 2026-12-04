@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Cada JSON publicado del mapa de un campus. Solo una publicación está viva por campus (MP-05, índice parcial).
+ * `synced_at` es la última vez que el borrador quedó igual a la publicación: al crearla y al publicar sin cambios.
  */
 return new class extends Migration
 {
@@ -19,6 +20,7 @@ return new class extends Migration
             $table->longText('payload');
             $table->foreignUuid('published_by')->nullable()->constrained('users');
             $table->boolean('is_live')->default(false);
+            $table->timestampTz('synced_at')->nullable();
             $table->timestampsTz();
 
             $table->index('hash');

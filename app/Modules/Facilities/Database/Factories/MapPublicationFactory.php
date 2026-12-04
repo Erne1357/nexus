@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\Attributes\UseModel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Publicación vacía, no viva, sin quien la publicó.
+ * Publicación vacía, no viva, sin quien la publicó y al día con el borrador desde que se creó.
  *
  * @extends Factory<MapPublication>
  */
@@ -26,6 +26,7 @@ class MapPublicationFactory extends Factory
             'payload' => '{}',
             'published_by' => null,
             'is_live' => false,
+            'synced_at' => fn (array $attributes): mixed => $attributes['created_at'] ?? now(),
         ];
     }
 

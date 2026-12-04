@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * JSON publicado del mapa de un campus; `payload` es el texto exacto que se sirve. Solo una está viva por campus (MP-05).
+ * `synced_at` es la última vez que el borrador quedó igual a esta publicación: al crearla y al publicar sin cambios.
  */
-#[Fillable(['campus_id', 'hash', 'payload', 'published_by', 'is_live'])]
+#[Fillable(['campus_id', 'hash', 'payload', 'published_by', 'is_live', 'synced_at'])]
 #[UseFactory(MapPublicationFactory::class)]
 class MapPublication extends Model
 {
@@ -27,7 +28,7 @@ class MapPublication extends Model
      */
     protected function casts(): array
     {
-        return ['is_live' => 'boolean'];
+        return ['is_live' => 'boolean', 'synced_at' => 'datetime'];
     }
 
     /**
