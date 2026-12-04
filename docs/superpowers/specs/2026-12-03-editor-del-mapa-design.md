@@ -251,8 +251,8 @@ Después del primer guardado, el elemento queda ligado al mismo registro del cat
   3. Un salón o laboratorio que aun así no encuentre su registro (un salón borrado, una clave ocupada) se importa sin liga y sale en el reporte del comando. La regla de «todo salón del mapa tiene catálogo» aplica a lo que se captura en el editor.
   4. Publica.
 
-  Idempotente: un elemento que ya existe (por tipo, edificio y `key`; para lo que no tiene `key` propia, por sus puntos) no se duplica. Se corre una vez en producción después de un respaldo y se anota en «Comandos de una sola vez».
-- **`SyncCampusMap` después de la carga.** Esa Action corre en cada `imports:migrate-sii` (paso `mapa`), y esa migración se repite en el corte oficial. Hoy reescribe el catálogo desde un dataset fijo: renombra y reactiva edificios, regresa salones a su edificio, crea los que falten y desactiva los edificios de Campus I que no están en el dataset y no tienen salones activos, lo que incluiría uno recién creado en el editor. Con el editor eso ya no vale. **Cuando el campus tiene elementos de mapa, manda el editor:**
+  Idempotente: un elemento que ya existe (por tipo, edificio y `key`; para lo que no tiene `key` propia, por sus puntos) no se duplica. Una corrida posterior no publica un borrador que el admin no haya publicado: solo publica si dio de alta algún elemento o si el campus aún no tiene publicación viva. Se corre una vez en producción después de un respaldo y se anota en «Comandos de una sola vez».
+- **`SyncCampusMap` después de la carga.** Esa Action corre en cada `imports:migrate-sii` (paso `mapa`), y esa migración se repite en el corte oficial. Hoy reescribe el catálogo desde un dataset fijo: renombra y reactiva edificios, regresa salones a su edificio, crea los que falten y desactiva los edificios de Campus I que no están en el dataset y no tienen salones activos, lo que incluiría uno recién creado en el editor. Con el editor eso ya no vale. **Cuando el campus tiene edificios en el mapa del editor, manda el editor:**
   - no renombra, crea ni reactiva edificios o salones a partir del dataset;
   - solo regresa a su edificio y a su `map_key` los salones ligados a un elemento, que es lo que una corrida nueva del paso `aulas` deshace;
   - «edificio del mapa» pasa a ser «edificio con elemento»: uno creado en el editor no se desactiva.
@@ -282,7 +282,7 @@ Se agregan a `docs/dominio/reglas-de-negocio.md` con los siguientes ids libres d
 6. Una fila de cajones cae dentro de su estacionamiento.
 7. Toda coordenada del mapa cae dentro del terreno del campus o a no más de 100 m de su contorno.
 8. No se publica un borrador con algún elemento activo que rompa una regla.
-9. Con elementos de mapa en el campus, la normalización del catálogo (`SyncCampusMap`) sigue al editor y no al dataset fijo.
+9. Con edificios en el mapa del editor, la normalización del catálogo (`SyncCampusMap`) sigue al editor y no al dataset fijo.
 
 ## 7. Etapas
 

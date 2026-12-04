@@ -1393,7 +1393,7 @@ it('con --dry-run dice lo que haría y no escribe nada', function () {
 
 **Interfaces:**
 - Consumes: `MapElement`, `ImportCampusMap`.
-- Produces: `SyncCampusMap::handle()` conserva firma y llaves del reporte. Agrega al reporte `'follows_editor' => bool`.
+- Produces: `SyncCampusMap::handle()` conserva firma y llaves del reporte. Agrega al reporte `'follows_editor' => true`, que solo está presente en modo editor (con el dataset la llave no existe), y `'rooms_unlinked' => int`.
 
 Comportamiento cuando el campus del mapa tiene al menos un elemento en `map_elements` (MP-13):
 
