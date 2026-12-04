@@ -1,12 +1,13 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
 use App\Modules\Scheduling\Queries\CampusMapQuery;
 use Livewire\Component;
 
 /**
  * Selector de salón sobre el mapa 3D del campus (tarea 14 de la orden de selección, diseño §6.5). Es el mismo mapa del
- * Inicio (CampusMapQuery del periodo de consulta, ADR-0030) en modo «elegir»: `enablePick` resalta los salones
+ * Inicio (CampusMapQuery del periodo de consulta y la publicación vigente del mapa, ADR-0030) en modo «elegir»: `enablePick` resalta los salones
  * elegibles, apaga los demás con su motivo y, al tocar uno elegible, emite el evento de ventana `room-picked` con
  * `{key}` (la `map_key` del salón). No sabe nada de quien lo usa: solo recibe llaves y motivos.
  *
@@ -24,8 +25,11 @@ new class extends Component
 
     public ?string $campusId = null;
 
-    public function with(CampusMapQuery $query, Actor $context): array
+    /**
+     * @return array{map: array<string, mixed>, mapUrl: ?string}
+     */
+    public function with(CampusMapQuery $query, CampusMapPublicationQuery $publications, Actor $context): array
     {
-        return ['map' => $query->forActor($context)];
+        return ['map' => $query->forActor($context), 'mapUrl' => $publications->url($query->mapCampusId())];
     }
 };

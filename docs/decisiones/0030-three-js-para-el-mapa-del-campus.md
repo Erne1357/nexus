@@ -10,6 +10,7 @@ El usuario entregó el 20 de noviembre de 2026 un mapa del Campus I (UbicaTec) p
 - El mapa tiene sus propias entradas de Vite (`resources/js/ubicatec/main.js` y `resources/css/ubicatec.css`), que solo carga la página del mapa; las demás páginas no descargan three.js.
 - `build.target` pasa a `es2022` porque el mapa usa `await` de nivel superior e importaciones dinámicas de three.js. Los navegadores con los que se usa Nexus (Chrome, Edge, Firefox y Safari recientes) lo soportan.
 - Los datos del mapa (edificios, salones, departamentos, docentes, materias, grupos y clases del periodo en curso) se embeben en la página como JSON desde una Query de Scheduling; no hay API para la UI (CLAUDE.md §3).
+- La geometría del mapa (terreno, edificios, espacios, áreas, andadores y entradas) se sirve como un recurso versionado por hash, `/mapa/<hash>.json`, solo con sesión (tarea 1.105). Equivale a los `geo/*.json` estáticos: un archivo que no cambia mientras no cambie su dirección y que el navegador guarda para siempre. No es una API de la interfaz: no recibe parámetros, no depende de quién la pide y los datos de la página siguen embebidos como dice el punto anterior.
 
 ## Consecuencias
 - El bundle del mapa pesa lo que three.js (~600 KB sin comprimir) y solo se baja en el Inicio.

@@ -1,9 +1,10 @@
 {{--
     El marco del mapa del campus (ADR-0030): el Inicio (pages.map) y el selector de salón (components.map-picker) lo comparten. El visor 3D
     y su panel los arma resources/js/ubicatec con los datos de #ubicatec-data; wire:ignore evita que Livewire los vuelva a pintar.
-    Recibe `$map` (CampusMapQuery), `$lugar` (lugar inicial), `$class` (clases del contenedor) y `$testid`.
+    Recibe `$map` (CampusMapQuery), `$mapUrl` (dirección de la publicación del mapa, que va en `data-map`), `$lugar` (lugar
+    inicial), `$class` (clases del contenedor) y `$testid`.
 --}}
-<div id="ubicatec-root" wire:ignore data-base="{{ asset('ubicatec') }}/" data-initial="{{ $lugar }}" data-testid="{{ $testid }}" class="{{ $class }}">
+<div id="ubicatec-root" wire:ignore data-base="{{ asset('ubicatec') }}/" data-map="{{ $mapUrl }}" data-initial="{{ $lugar }}" data-testid="{{ $testid }}" class="{{ $class }}">
     <script type="application/json" id="ubicatec-data">@json($map)</script>
     <three-d-stage name="ubicatec-campus" background="#E9E4DC"></three-d-stage>
     <div id="ut-loading" role="status"><span class="ut-wait">Cargando el mapa…</span><span class="ut-fail">No se pudo mostrar el mapa en 3D en este navegador. Recarga la página o prueba con otro navegador.</span></div>

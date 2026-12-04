@@ -6,6 +6,10 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
+use App\Modules\Facilities\Support\LegacyCampusMap;
+use App\Modules\Facilities\Support\MapGeometry;
+use App\Modules\Facilities\Support\MapProjection;
 
 /*
 | El Inicio es el mapa del campus (tarea 1.24.1): `/` con nombre `home`, para todo el que tiene sesión (D6 del usuario,
@@ -120,4 +124,22 @@ it('MP-02: el mapa de un periodo pasado o futuro lleva su tiempo y su aviso; el 
 
     actingAsRole($user, Role::Docente)->withSession([Actor::VIEW_TERM => $future->id])->get('/')
         ->assertOk()->assertSee('"time":"future"', false)->assertSee('Periodo por empezar');
+});
+
+it('el Inicio le da al visor la dirección de la publicación del mapa', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+    $url = app(CampusMapPublicationQuery::class)->url();
+
+    actingAsRole($user, Role::Docente)->get('/')->assertOk()->assertSee('data-map="'.$url.'"', false);
+});
+
+it('sin publicación del mapa el Inicio muestra el marcador estático', function () {
+    config(['nexus.campus_map_3d' => true]);
+    // LegacyCampusMap es final (Mockery no la imita): una instancia real que apunta a una carpeta que no existe.
+    $this->app->instance(LegacyCampusMap::class, new LegacyCampusMap(app(MapProjection::class), app(MapGeometry::class), '/no/existe'));
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    actingAsRole($user, Role::Docente)->get('/')->assertOk()
+        ->assertSee('data-testid="campus-map-static"', false)->assertDontSee('id="ubicatec-root"', false);
 });

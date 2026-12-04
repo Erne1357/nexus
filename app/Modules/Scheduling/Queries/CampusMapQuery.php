@@ -141,7 +141,7 @@ final class CampusMapQuery
     /**
      * El campus del mapa: el de los edificios con `map_key`.
      */
-    private function mapCampusId(): ?string
+    public function mapCampusId(): ?string
     {
         return DB::table('buildings')->whereNotNull('map_key')->whereNull('deleted_at')->value('campus_id');
     }
