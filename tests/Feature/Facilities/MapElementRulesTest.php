@@ -1,0 +1,79 @@
+<?php
+
+use App\Modules\Core\Models\Campus;
+use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Rules\MapElementRules;
+
+/*
+| Reglas de captura de un elemento del mapa (MP-08, MP-10, MP-11): `check` es puro y `freeKey` es lo único que consulta.
+*/
+
+beforeEach(function () {
+    $this->campus = Campus::factory()->create(['code' => 'C1']);
+    $this->terrain = MapElement::factory()->for($this->campus)->terrain()->create();          // 600 × 600 m
+    $this->building = MapElement::factory()->for($this->campus)->building()->create();        // [0,0] a [40,20], 1 piso
+    $this->parking = MapElement::factory()->for($this->campus)->parking()->create();          // [100,0] a [160,30]
+    $this->rules = app(MapElementRules::class);
+    $this->box = fn (float $x, float $z, float $w = 6, float $d = 8): array => mapLatLng([[$x, $z], [$x + $w, $z], [$x + $w, $z + $d], [$x, $z + $d]]);
+});
+
+it('MP-08: acepta un espacio dentro del edificio con 0.5 m de tolerancia y rechaza el que se sale', function () {
+    $check = fn (array $points): array => $this->rules->check(MapElementKind::Office, ['points' => $points, 'floor' => 1], $this->terrain, $this->building);
+
+    expect($check(($this->box)(2, 2)))->toBe([])
+        ->and($check(($this->box)(-0.4, 2)))->toBe([])
+        ->and($check(($this->box)(-0.7, 2)))->toBe(['points' => 'La esquina 1 queda fuera del contorno del edificio.']);
+});
+
+it('rechaza un piso que el edificio no tiene', function () {
+    $check = fn (int $floor): array => $this->rules->check(MapElementKind::Office, ['points' => ($this->box)(2, 2), 'floor' => $floor], $this->terrain, $this->building);
+
+    expect($check(2))->toBe(['floor' => 'El piso es 1 o 2 y no puede pasar de los pisos del edificio.'])
+        ->and($check(3))->toHaveKey('floor')
+        ->and($check(1))->toBe([]);
+});
+
+it('MP-11: rechaza una coordenada a más de 100 m del terreno y acepta la que queda a 90 m', function () {
+    $check = fn (float $x): array => $this->rules->check(MapElementKind::Green, ['points' => ($this->box)($x, 0, 5, 5)], $this->terrain);
+
+    expect($check(385))->toBe([])                       // el terreno llega a x = 300; la esquina más lejana queda a 90 m
+        ->and($check(400))->toBe(['points' => 'La coordenada 2 queda a más de 100 m del terreno del campus.'])
+        ->and($this->rules->check(MapElementKind::Green, ['points' => ($this->box)(0, 0)], null))->toBe(['points' => 'Primero captura el terreno del campus.']);
+});
+
+it('revisa el terreno contra el origen del campus, no contra sí mismo', function () {
+    expect($this->rules->check(MapElementKind::Terrain, ['points' => ($this->box)(-300, -300, 600, 600)], null))->toBe([])
+        ->and($this->rules->check(MapElementKind::Terrain, ['points' => ($this->box)(1400, 0, 200, 200)], null))->toBe(['points' => 'La esquina 2 queda a más de 1.5 km del origen del campus.']);
+});
+
+it('rechaza un contorno con menos de 3 esquinas, con más de 60 o sin área', function () {
+    $line = mapLatLng([[0, 0], [5, 5], [10, 10]]);
+
+    expect($this->rules->check(MapElementKind::Green, ['points' => array_slice(($this->box)(0, 0), 0, 2)], $this->terrain))->toBe(['points' => 'Un contorno lleva de 3 a 60 esquinas.'])
+        ->and($this->rules->check(MapElementKind::Green, ['points' => array_fill(0, 61, mapLatLng([[0, 0]])[0])], $this->terrain))->toHaveKey('points')
+        ->and($this->rules->check(MapElementKind::Green, ['points' => $line], $this->terrain))->toBe(['points' => 'Las esquinas no forman un contorno: están repetidas o en línea recta.']);
+});
+
+it('revisa entradas, andadores y edificios', function () {
+    expect($this->rules->check(MapElementKind::Entrance, ['points' => mapLatLng([[20, 28]])], $this->terrain, $this->building))->toBe([])
+        ->and($this->rules->check(MapElementKind::Entrance, ['points' => mapLatLng([[20, 31]])], $this->terrain, $this->building))->toBe(['points' => 'La entrada queda a más de 10 m del contorno de su edificio.'])
+        ->and($this->rules->check(MapElementKind::Walkway, ['points' => mapLatLng([[0, 30], [50, 30]]), 'attributes' => ['width' => 0.3]], $this->terrain))->toBe(['attributes.width' => 'El ancho del andador va de 0.5 a 20 m.'])
+        ->and($this->rules->check(MapElementKind::Building, ['points' => ($this->box)(200, 0, 30, 30), 'attributes' => ['floors' => 3, 'height' => 80]], $this->terrain))->toBe(['attributes.floors' => 'Un edificio tiene 1 o 2 pisos.', 'attributes.height' => 'La altura va de 2 a 60 m.']);
+});
+
+it('MP-10: la fila de cajones cae dentro de su estacionamiento y sus cajones miden de 0.8 a 4 m', function () {
+    $row = fn (array $meters, int $count): array => $this->rules->check(MapElementKind::StallRow, ['points' => mapLatLng($meters), 'attributes' => ['count' => $count, 'stall' => 'normal', 'side' => 'left', 'depth' => 5]], $this->terrain, $this->parking);
+
+    expect($row([[105, 5], [130, 5]], 10))->toBe([])
+        ->and($row([[95, 5], [130, 5]], 10))->toBe(['points' => 'La fila de cajones se sale de su estacionamiento.'])
+        ->and($row([[105, 5], [130, 5]], 0))->toBe(['attributes.count' => 'Una fila lleva de 1 a 200 cajones.'])
+        ->and($row([[105, 5], [130, 5]], 50))->toBe(['attributes.count' => 'Cada cajón quedaría de 0.5 m de ancho; debe medir entre 0.8 y 4 m.']);
+});
+
+it('da una llave libre y numera la repetida dentro del mismo edificio', function () {
+    MapElement::factory()->for($this->campus)->space($this->building)->create(['key' => 'Baños']);
+
+    expect($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Baños'))->toBe('Baños#2')
+        ->and($this->rules->freeKey($this->campus->id, MapElementKind::Restroom, $this->building->building_id, 'Bodega'))->toBe('Bodega');
+});
