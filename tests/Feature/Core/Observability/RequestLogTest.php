@@ -8,6 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -200,3 +201,21 @@ class SyncProbeJob implements ShouldQueue
         DB::select('select 1');
     }
 }
+
+it('no consulta al usuario al terminar si la petición no lo resolvió', function () {
+    $user = User::factory()->admin()->create();
+    // Solo sesión: el grupo web trae middleware que resuelven al usuario por su cuenta.
+    Route::middleware(StartSession::class)->get('/_obs/sin-auth', fn () => 'ok');
+    $calls = captureLog();
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    // Sesión con el id, sin `actingAs`: el guard no resolvió al usuario durante la petición.
+    $this->withSession([auth()->guard()->getName() => $user->getKey()])->get('/_obs/sin-auth')->assertOk();
+
+    $context = doneLines($calls)[0]['context'];
+    expect($context['user_id'])->toBeNull()
+        ->and(array_filter($queries, fn (string $sql): bool => str_contains($sql, '"users"')))->toBeEmpty();
+});

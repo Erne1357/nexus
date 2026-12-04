@@ -19,7 +19,7 @@ Laravel escribía a `stderr` en texto libre y Caddy tenía su propio registro de
 - **`module`.** Sale del módulo de la ruta o, en Livewire, del componente: `hydrate` etiqueta la petición Livewire con el componente (sin pisar un `.método` ya puesto) y `call` agrega `.método`, solo si parece un identificador (el nombre es entrada del cliente). `TagModule` va antes del grupo `web` en la ruta del módulo: así también lo llevan las respuestas que ese grupo o `auth` cortan antes (redirección de invitado, 419, 404).
 - **Los tiempos salen de la petición en curso.** `OperationMetrics` se resuelve del contenedor de la petición actual, no de uno guardado: con Octane los workers viven muchas peticiones y un acumulador compartido mezclaría los números de una con otra.
 - **Métricas de Caddy, internas.** `metrics` global y un bloque `:9180 { metrics }` que no se publica; la API admin (`:2019`) nunca sale del contenedor. El stack de observabilidad las lee dentro de la red de Docker.
-- **Sin datos personales.** El registro de accesos de Caddy quita la query string completa y las cabeceras `Referer` y `Location` (llevan tokens y números de control). Las listas blancas solo admiten identificadores: `user_id` y `role`, nunca nombre, correo ni parámetros.
+- **Sin datos personales.** El registro de accesos de Caddy quita la query string completa y las cabeceras `Referer` y `Location` (llevan tokens y números de control). Las listas blancas solo admiten identificadores: `user_id` (solo si la petición ya resolvió al usuario; no se consulta para llenarlo) y `role`, nunca nombre, correo ni parámetros.
 
 ## Consecuencias
 - Seguir una petición es buscar su `request_id` en los logs (ver [Operación cotidiana](../operacion/despliegue.md#operación-cotidiana)).

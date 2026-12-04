@@ -55,7 +55,8 @@ final class CanonicalLog
             'db_ms' => round($metrics->dbMs(), 2),
             'db_queries' => $metrics->dbQueries(),
             'external_ms' => round($metrics->externalMs(), 2),
-            'user_id' => auth()->id(),
+            // Sin `hasUser()`, `id()` carga al usuario con una consulta tras la respuesta si nadie lo resolvió.
+            'user_id' => auth()->hasUser() ? auth()->id() : null,
             // Directo de la sesión: Actor::activeRole() consulta la base y escribe la sesión.
             'role' => $request->hasSession() ? $request->session()->get('core.active_role') : null,
             'release' => config('health.release'),
