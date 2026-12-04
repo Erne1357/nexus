@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Cache;
  * La publicación del mapa del campus que lee el visor (1.105, MP-05): cuál es la vigente, su JSON por hash y su dirección.
  *
  * Mientras no haya publicaciones guardadas, la vigente es la que sale de los archivos actuales (LegacyCampusMap). Se arma
- * una vez y queda en caché para siempre en dos llaves: el hash, por la huella de esos archivos (un archivo que cambia
- * estrena llave), y el JSON, por su hash (el mismo contenido nunca ocupa dos entradas). Así la dirección sale de leer
+ * una vez y queda en caché para siempre en dos llaves: el hash, por la versión del armador y la huella de esos archivos (un
+ * archivo o un armador que cambia estrena llave), y el JSON, por su hash (el mismo contenido nunca ocupa dos entradas). Así la dirección sale de leer
  * solo el hash: el Inicio no carga el JSON. `$campusId` todavía no decide nada: los archivos actuales son de un solo
  * campus.
  */
@@ -69,6 +69,14 @@ final class CampusMapPublicationQuery
     }
 
     /**
+     * La llave del hash: `facilities:campus-map:legacy:v<VERSION>:<huella>`.
+     */
+    private function hashKey(): string
+    {
+        return self::HASH_KEY.'v'.CampusMapPayload::VERSION.':'.$this->legacy->signature();
+    }
+
+    /**
      * El hash de la vigente, o null si no están los archivos actuales.
      */
     private function currentHash(): ?string
@@ -77,7 +85,7 @@ final class CampusMapPublicationQuery
             return null;
         }
 
-        return Cache::get(self::HASH_KEY.$this->legacy->signature()) ?? $this->rebuild()['hash'];
+        return Cache::get($this->hashKey()) ?? $this->rebuild()['hash'];
     }
 
     /**
@@ -92,7 +100,7 @@ final class CampusMapPublicationQuery
         $hash = $this->payload->hash($json);
 
         Cache::forever(self::JSON_KEY.$hash, $json);
-        Cache::forever(self::HASH_KEY.$this->legacy->signature(), $hash);
+        Cache::forever($this->hashKey(), $hash);
 
         return ['hash' => $hash, 'json' => $json];
     }

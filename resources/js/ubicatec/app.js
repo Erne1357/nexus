@@ -64,8 +64,8 @@ const offsetPoly=(poly,d)=>{const n=poly.length;let area=0;for(let i=0;i<n;i++){
   return poly.map((p,i)=>{const a=poly[(i-1+n)%n],b=poly[(i+1)%n];const e1=[p[0]-a[0],p[1]-a[1]],e2=[b[0]-p[0],b[1]-p[1]];const l1=Math.hypot(...e1)||1,l2=Math.hypot(...e2)||1;
     const n1=[e1[1]/l1*sg,-e1[0]/l1*sg],n2=[e2[1]/l2*sg,-e2[0]/l2*sg];let m=[n1[0]+n2[0],n1[1]+n2[1]];const ml=Math.hypot(...m)||1;m=[m[0]/ml,m[1]/ml];const k=Math.min(3,1/Math.max(.35,(m[0]*n1[0]+m[1]*n1[1])));return[p[0]-m[0]*d*k,p[1]-m[1]*d*k]})};
 function extrude(poly,h,m,y,name,parent=root){const g=new THREE.ExtrudeGeometry(shapeOf(poly),{depth:h,bevelEnabled:false});const me=new THREE.Mesh(g,m);me.rotation.x=-Math.PI/2;me.position.y=y;me.name=name;parent.add(me);return me}
-// terreno y centro: los trae la publicación
 function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of pts.reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}return lo.slice(0,-1).concat(up.slice(0,-1))}
+// terreno y centro: los trae la publicación
 const hullOut=D.TERRAIN,Hc=D.CENTER;
 extrude(hullOut,1,MT.base,-1,'terreno');extrude(offsetPoly(hullOut,-3),.98,MT.borde,-1.0,'acera');
 MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');

@@ -27,7 +27,7 @@ export function readServer(){try{const el=document.getElementById('ubicatec-data
 
 export async function load(srv=readServer(),url){
   // La publicación ya trae los puntos en metros [x, z], girados, y los textos de cada edificio y espacio.
-  const M=await fetch(url).then(r=>r.json());
+  const M=await fetch(url,{headers:{'X-Requested-With':'XMLHttpRequest'}}).then(r=>{if(!r.ok)throw new Error('mapa '+r.status);return r.json()});
   // ---- departamentos (= áreas) ----
   const AREAS={};
   const addArea=(id,name)=>{if(!id||AREAS[id])return;const st=DEPT_STYLE[id]||{};AREAS[id]={name:name||'Departamento '+id,short:st.short||name||id,abbr:st.abbr||'·',color:(st.color||NEUTRAL.color),alias:norm((st.alias||'')+' '+(name||''))}};

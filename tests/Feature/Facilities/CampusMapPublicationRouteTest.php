@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
+use App\Modules\Facilities\Support\CampusMapPayload;
 use App\Modules\Facilities\Support\LegacyCampusMap;
 use App\Modules\Facilities\Support\MapGeometry;
 use App\Modules\Facilities\Support\MapProjection;
@@ -22,6 +23,12 @@ it('sin sesión no entrega la publicación', function () {
     $this->get("/mapa/{$this->current['hash']}.json")->assertRedirect(route('login'));
 });
 
+it('sin sesión, una petición XHR recibe 401 sin redirigir ni guardar la dirección a la que volver', function () {
+    // fetch manda Accept: */*, no el Accept de página del cliente de pruebas.
+    $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest', 'Accept' => '*/*'])->get("/mapa/{$this->current['hash']}.json")
+        ->assertUnauthorized()->assertSessionMissing('url.intended');
+});
+
 it('MP-05: entrega la publicación vigente con caché para siempre', function () {
     $response = $this->actingAs($this->user)->get(app(CampusMapPublicationQuery::class)->url());
 
@@ -36,7 +43,7 @@ it('responde 404 a un hash que no existe', function () {
 it('guarda el hash por la huella de los archivos y el JSON por su hash', function () {
     Cache::flush();
     $url = app(CampusMapPublicationQuery::class)->url();
-    $hash = Cache::get('facilities:campus-map:legacy:'.app(LegacyCampusMap::class)->signature());
+    $hash = Cache::get('facilities:campus-map:legacy:v'.CampusMapPayload::VERSION.':'.app(LegacyCampusMap::class)->signature());
 
     expect($hash)->toBeString()->toBe($this->current['hash'])
         ->and($url)->toBe("/mapa/{$hash}.json")
