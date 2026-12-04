@@ -10,6 +10,9 @@ dependencies = [
     "uvicorn==0.54.0",
     "pydantic==2.14.3",
     "ortools==9.15.6755",
+    # Transitiva de fastapi 0.163.2, que llama a `get_logger` con argumentos posicionales; la 1.46.0 ya no los acepta
+    # y toda petición termina en TypeError. Se quita al subir fastapi a una versión que soporte la 1.46.
+    "opentelemetry-api==1.45.3",
 ]
 
 [project.optional-dependencies]
