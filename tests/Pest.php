@@ -35,6 +35,8 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Facilities\Support\MapElementData;
+use App\Modules\Facilities\Support\MapProjection;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Students\Models\Student;
 use Database\Seeders\DemoSeeder;
@@ -713,4 +715,20 @@ function settledStudentUser(User $user): User
     ])->save();
 
     return $user;
+}
+
+/**
+ * Los puntos [lat, lng] de un elemento del mapa del campus, proyectados a metros [x, z] con 2 decimales: como los
+ * dibuja el visor y como salen en la publicación.
+ *
+ * @return list<array{0: float, 1: float}>
+ */
+function mapMeters(MapElementData $element): array
+{
+    $projection = new MapProjection;
+
+    return array_map(
+        fn (array $point): array => array_map(fn (float $meters): float => round($meters, 2), $projection->toMeters(...$point)),
+        $element->points,
+    );
 }
