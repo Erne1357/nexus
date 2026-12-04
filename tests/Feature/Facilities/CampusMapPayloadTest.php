@@ -55,6 +55,8 @@ it('no pesa más que los cuatro archivos de hoy y su hash solo depende del conte
 
     expect(strlen(gzencode($json, 9)))->toBeLessThan(28500)
         ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
+        // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
+        ->and($this->builder->hash($json))->toBe('66ccabac08b03f65')
         ->and($this->builder->hash($this->builder->encode($this->builder->build(app(LegacyCampusMap::class)->elements()))))->toBe($this->builder->hash($json));
 });
 
