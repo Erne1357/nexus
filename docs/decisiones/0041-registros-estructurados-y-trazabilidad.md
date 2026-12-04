@@ -26,7 +26,7 @@ Laravel escribía a `stderr` en texto libre y Caddy tenía su propio registro de
 - Los nombres de las claves de las listas blancas son un contrato: los tableros y alertas del stack aparte los consultarán. Renombrar o quitar una clave los rompe; agregar una nueva es seguro.
 - Cada petición suma una línea de log; `/health` queda fuera para no inundarlo.
 - `queue_wait_ms` no sirve para esperas menores a un segundo.
-- Docker rota 5 archivos de 10 MB por servicio: si el lector de logs se cae más de un par de horas en pico, se pierden líneas.
+- Docker rota 5 archivos de 50 MB por servicio (hasta unos 2.5 GB entre todos): el lector de logs puede caerse unas 5 a 10 horas en pico antes de perder líneas. Con 10 MB el margen era de un par de horas (decisión del usuario, 3 de diciembre de 2026).
 - Lo que no sea JSON (arranque de PHP, FrankenPHP) sigue saliendo como texto y el lector debe tolerarlo.
 
 ## Alternativas descartadas

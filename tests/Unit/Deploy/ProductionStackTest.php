@@ -255,6 +255,19 @@ it('expone las métricas de Caddy solo por la red interna y nunca la API admin',
         ->toBe(['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443', '${HTTPS_PORT:-443}:443/udp']);
 });
 
+it('rota los registros con margen para que el lector de logs pueda caerse unas horas sin perder líneas', function () {
+    $file = deployFile('compose.prod.yaml');
+
+    // Con 5 × 10 MB, un par de horas de pico sin Alloy perdían líneas (ADR-0041).
+    expect($file['x-logging']['options'])->toBe(['max-size' => '50m', 'max-file' => '5']);
+
+    foreach ($file['services'] as $name => $service) {
+        if (isset($service['logging'])) {
+            expect($service['logging'])->toBe($file['x-logging'], "{$name} rota sus registros con otra configuración");
+        }
+    }
+});
+
 it('une Caddy a la red nexus_metrics y a ningun otro servicio, para que Prometheus no entre a backend', function () {
     $file = deployFile('compose.prod.yaml');
 

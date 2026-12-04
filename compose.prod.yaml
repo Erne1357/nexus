@@ -18,7 +18,7 @@ name: nexus
 x-logging: &logging
   driver: json-file
   options:
-    max-size: "10m"
+    max-size: "50m"
     max-file: "5"
 
 # Valores que producción siempre fuerza, aunque el .env traiga los de desarrollo.
