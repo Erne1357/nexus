@@ -56,3 +56,22 @@ it('MP-05: las publicaciones que no están vivas no tienen tope', function () {
 
     expect(MapPublication::factory()->for($this->campus)->create(['is_live' => false])->exists)->toBeTrue();
 });
+
+it('cada estado de la factory arma un elemento con los atributos del contrato', function () {
+    $building = MapElement::factory()->for($this->campus)->building()->create();
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    $stallRow = MapElement::factory()->for($this->campus)->stallRow($parking)->create();
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $entrance = MapElement::factory()->for($this->campus)->entrance($building)->create();
+    $space = MapElement::factory()->for($this->campus)->space($building)->create();
+    $loose = MapElement::factory()->building()->create();
+
+    expect($stallRow->attributes)->toBe(['count' => 10, 'stall' => 'normal', 'side' => 'left', 'depth' => 5])
+        ->and($stallRow->parent_id)->toBe($parking->id)
+        ->and($walkway->attributes['width'])->toBe(3)
+        ->and($entrance->attributes['estimated'])->toBeFalse()
+        ->and($entrance->building_id)->toBe($building->building_id)
+        ->and($space->kind)->toBe(MapElementKind::Office)
+        ->and($building->attributes)->toHaveKeys(['category', 'floors'])
+        ->and($loose->campus_id)->toBe($loose->building->campus_id);
+});

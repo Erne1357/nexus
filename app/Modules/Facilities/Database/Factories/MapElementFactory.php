@@ -55,24 +55,31 @@ class MapElementFactory extends Factory
      */
     public function building(?Building $building = null): static
     {
-        return $this->state(fn (array $attributes): array => [
-            'kind' => MapElementKind::Building,
-            'building_id' => ($building ??= Building::factory()->create(['campus_id' => $attributes['campus_id']]))->id,
-            'key' => $building->code,
-            'name' => $building->name,
-            'points' => self::latLng([[0, 0], [40, 0], [40, 20], [0, 20]]),
-            'attributes' => ['floors' => 1],
-        ]);
+        return $this->state(function (array $attributes) use ($building): array {
+            // Con `for()` campus_id ya es un id; sin él todavía es la fábrica: se crea una vez para los dos.
+            $campusId = $attributes['campus_id'] instanceof Factory ? $attributes['campus_id']->create()->id : $attributes['campus_id'];
+            $building ??= Building::factory()->create(['campus_id' => $campusId]);
+
+            return [
+                'campus_id' => $campusId,
+                'kind' => MapElementKind::Building,
+                'building_id' => $building->id,
+                'key' => $building->code,
+                'name' => $building->name,
+                'points' => self::latLng([[0, 0], [40, 0], [40, 20], [0, 20]]),
+                'attributes' => ['category' => 'Salones', 'floors' => 1],
+            ];
+        });
     }
 
     /**
-     * Salón de 6 × 8 m dentro del edificio, en el piso dado; toma el edificio y el campus del elemento del edificio.
+     * Oficina de 6 × 8 m (un salón exige salón del catálogo, MP-09: pasa `kind` y `room_id`) dentro del edificio, en el piso dado; toma el edificio y el campus del elemento del edificio.
      */
     public function space(MapElement $building, int $floor = 1): static
     {
         return $this->state([
             'campus_id' => $building->campus_id,
-            'kind' => MapElementKind::Classroom,
+            'kind' => MapElementKind::Office,
             'building_id' => $building->building_id,
             'floor' => $floor,
             'points' => self::latLng([[2, 2], [8, 2], [8, 10], [2, 10]]),
@@ -92,6 +99,7 @@ class MapElementFactory extends Factory
         return $this->state([
             'kind' => MapElementKind::Walkway,
             'points' => self::latLng([[0, -5], [100, -5]]),
+            'attributes' => ['width' => 3],
         ]);
     }
 
@@ -105,6 +113,7 @@ class MapElementFactory extends Factory
             'kind' => MapElementKind::Entrance,
             'building_id' => $building->building_id,
             'points' => self::latLng([[20, 0]]),
+            'attributes' => ['estimated' => false],
         ]);
     }
 
@@ -118,7 +127,7 @@ class MapElementFactory extends Factory
             'kind' => MapElementKind::StallRow,
             'parent_id' => $parking->id,
             'points' => self::latLng([[105, 5], [130, 5]]),
-            'attributes' => ['stalls' => 10],
+            'attributes' => ['count' => 10, 'stall' => 'normal', 'side' => 'left', 'depth' => 5],
         ]);
     }
 
