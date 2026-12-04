@@ -4,11 +4,13 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\ImportCampusMap;
 use App\Modules\Facilities\Actions\SyncCampusMap;
+use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Support\CampusMapPayload;
 use App\Modules\Facilities\Support\LegacyCampusMap;
 use App\Modules\Facilities\Support\MapGeometry;
@@ -24,13 +26,17 @@ it('MP-05: la carga inicial publica el mismo mapa que hoy sale de los archivos',
     $report = ($this->import)();
     $live = json_decode(MapPublication::query()->where('is_live', true)->sole()->payload, true);
     // Por JSON, como lo recibe el visor: un -65.0 viaja como -65 y `toBe` distingue int de float.
-    $legacy = json_decode(json_encode(app(CampusMapPayload::class)->build(app(LegacyCampusMap::class)->elements())), true);
+    $payload = app(CampusMapPayload::class);
+    $legacyJson = $payload->encode($payload->build(app(LegacyCampusMap::class)->elements()));
+    $legacy = json_decode($legacyJson, true);
 
     expect($report['created'])->toMatchArray(['terrain' => 1, 'building' => 25, 'walkway' => 384, 'entrance' => 44, 'green' => 5])
         ->and(array_sum($report['created']))->toBe(964)
         ->and($report['unlinked'])->toBe([])
         ->and($report['missing_buildings'])->toBe([])->and($report['omitted'])->toBe(0)
         ->and($report['published'])->toBe(MapPublication::query()->where('is_live', true)->value('hash'))
+        // La publicación guardada es, byte por byte, la que sale de los archivos.
+        ->and($report['published'])->toBe($payload->hash($legacyJson))
         ->and($live['t'])->toBe($legacy['t'])->and($live['c'])->toBe($legacy['c'])->and($live['s'])->toBe($legacy['s'])
         ->and(array_column($live['b'], 'p', 'k'))->toBe(array_column($legacy['b'], 'p', 'k'))
         ->and(array_column($live['sp'], 'p'))->toBe(array_column($legacy['sp'], 'p'))
@@ -58,8 +64,41 @@ it('correrla otra vez no duplica ni vuelve a publicar', function () {
         ->and(MapPublication::count())->toBe(1);
 });
 
-it('con --dry-run dice lo que haría y no escribe nada', function () {
-    $this->artisan('facilities:import-campus-map', ['--dry-run' => true])->expectsOutputToContain('Simulación')->assertSuccessful();
+it('MP-05: correrla otra vez no publica el borrador que el admin no ha publicado', function () {
+    $published = ($this->import)()['published'];
+    $this->travel(1)->minutes();
+    $building = MapElement::query()->where('kind', MapElementKind::Building)->orderBy('position')->firstOrFail();
+    app(UpdateMapElement::class)->handle($building, ['attributes' => ['description' => 'En remodelación']]);
+    $this->travel(1)->minutes();
+
+    $report = ($this->import)();
+
+    expect(array_sum($report['created']))->toBe(0)
+        ->and($report['published'])->toBe($published)
+        ->and(MapPublication::query()->where('is_live', true)->sole()->hash)->toBe($published)
+        ->and(MapPublication::count())->toBe(1)
+        ->and(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBeGreaterThan(0);
+});
+
+it('MP-12: un borrador que rompe una regla detiene la carga con un error limpio, también en la simulación', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create(['attributes' => ['width' => 30]]);
+    $message = "El mapa no se puede publicar: Andador {$walkway->key}: El ancho del andador va de 0.5 a 20 m. No se importó nada.";
+
+    expect(fn () => ($this->import)(true))->toThrow(RuntimeException::class, $message);
+
+    $this->artisan('facilities:import-campus-map')->expectsOutputToContain($message)->assertFailed();
+
+    expect(MapElement::count())->toBe(1)->and(MapPublication::count())->toBe(0)->and(Building::count())->toBe(0);
+});
+
+it('con --dry-run dice lo que haría, con la etiqueta de cada tipo y la normalización del catálogo, y no escribe nada', function () {
+    $this->artisan('facilities:import-campus-map', ['--dry-run' => true])
+        ->expectsOutputToContain('Simulación')
+        ->expectsOutputToContain('Creados: Terreno del campus')
+        ->doesntExpectOutputToContain('Creados: terrain')
+        ->expectsOutputToContain('Normalización del catálogo:')
+        ->expectsOutputToContain('Edificios creados')
+        ->assertSuccessful();
 
     expect(MapElement::count())->toBe(0)->and(MapPublication::count())->toBe(0)->and(Building::count())->toBe(0);
 });
@@ -85,7 +124,7 @@ it('MP-09: un salón borrado del catálogo se importa sin liga y se reporta', fu
         ->and(MapPublication::query()->where('is_live', true)->count())->toBe(1);
 });
 
-it('un edificio del mapa sin registro en el catálogo se omite con lo que tiene dentro y se cuenta', function () {
+it('con un edificio del mapa sin registro en el catálogo, la simulación lo lista y la corrida real no importa nada', function () {
     $dir = sys_get_temp_dir().'/mapa-'.uniqid();
     mkdir($dir);
 
@@ -104,13 +143,14 @@ it('un edificio del mapa sin registro en el catálogo se omite con lo que tiene 
         $add('piso1.json', ['kind' => 6, 'name' => 'Oficina fantasma', 'building' => 'Edificio Fantasma'], $square(-106.42278, 31.72162));
         app()->instance(LegacyCampusMap::class, new LegacyCampusMap(app(MapProjection::class), app(MapGeometry::class), $dir));
 
-        $report = ($this->import)();
+        $dry = ($this->import)(true);
 
-        expect($report['missing_buildings'])->toBe(['Edificio Fantasma'])
-            ->and($report['omitted'])->toBe(1)
-            ->and(array_sum($report['created']))->toBe(964)
-            ->and(MapElement::query()->whereIn('key', ['Edificio Fantasma', 'Oficina fantasma'])->count())->toBe(0)
-            ->and(MapPublication::query()->where('is_live', true)->count())->toBe(1);
+        expect($dry['missing_buildings'])->toBe(['Edificio Fantasma'])
+            ->and($dry['omitted'])->toBe(1)
+            ->and(array_sum($dry['created']))->toBe(964)
+            ->and($dry['published'])->not->toBeNull()
+            ->and(fn () => ($this->import)())->toThrow(RuntimeException::class, 'Faltan en el catálogo los edificios: Edificio Fantasma. No se importó nada.')
+            ->and(MapElement::count())->toBe(0)->and(MapPublication::count())->toBe(0)->and(Building::count())->toBe(0);
     } finally {
         array_map('unlink', glob("{$dir}/*"));
         rmdir($dir);

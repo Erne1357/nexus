@@ -43,6 +43,22 @@ it('MP-05: publicar guarda el JSON del borrador como la publicación viva y deja
         ->and(Activity::query()->where('subject_id', $publication->id)->sole()->description)->toBe('Publicó el mapa del campus C1 (2 elementos)');
 });
 
+it('MP-05: lo que se edita después de publicar no se ve hasta volver a publicar', function () {
+    $query = app(CampusMapPublicationQuery::class);
+    $first = ($this->publish)();
+    app(UpdateMapElement::class)->handle($this->building, ['attributes' => ['description' => 'Aulas nuevas']]);
+
+    $live = $query->current($this->campus->id);
+
+    expect($live['hash'])->toBe($first->hash)->and($live['json'])->not->toContain('Aulas nuevas');
+
+    $second = ($this->publish)();
+    $live = $query->current($this->campus->id);
+
+    expect($second->hash)->not->toBe($first->hash)
+        ->and($live['hash'])->toBe($second->hash)->and($live['json'])->toContain('Aulas nuevas');
+});
+
 it('MP-05: lo oculto y lo de adentro de un edificio oculto no se publican', function () {
     MapElement::factory()->for($this->campus)->space($this->building)->create();
     MapElement::factory()->for($this->campus)->hidden()->create();

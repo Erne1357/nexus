@@ -6,6 +6,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Support\LegacyCampusMap;
 use App\Modules\Facilities\Support\MapElementData;
@@ -21,19 +22,22 @@ use Throwable;
  *
  * 1. Corre SyncCampusMap, que en la primera corrida crea y liga los edificios y salones del catálogo con su `map_key`.
  *    En una corrida posterior el campus ya tiene sus edificios en el mapa del editor y SyncCampusMap sigue al mapa
- *    (MP-13): ya no crea ni liga nada desde el dataset.
+ *    (MP-13): ya no crea ni liga nada desde el dataset. Su reporte va en `sync`.
  * 2. Da de alta cada elemento, en el orden de LegacyCampusMap, con CreateMapElement y su llave. Un espacio o una entrada
  *    lleva el edificio de su polígono; un salón o laboratorio, el salón con `map_key` `<polígono>|<llave>`, y sin él se
- *    importa sin liga y su `map_key` va a `unlinked`. Un edificio sin registro en el catálogo no se puede importar: se
- *    omite con todo lo que tiene dentro y su llave va a `missing_buildings`.
- * 3. Publica con PublishCampusMap.
+ *    importa sin liga y su `map_key` va a `unlinked`. Un edificio sin registro en el catálogo no se puede importar: su
+ *    llave va a `missing_buildings` y lo que tiene dentro cuenta en `omitted`. Con alguno, la corrida real no importa
+ *    nada (el mapa saldría con un hueco); la simulación sigue y los lista.
+ * 3. Publica con PublishCampusMap, solo si esta corrida dio de alta algún elemento o el campus aún no tiene publicación
+ *    viva. Si no, la viva se queda como está y `published` es su hash: una corrida posterior no publica el borrador que
+ *    el admin no ha publicado (MP-05).
  *
  * Es idempotente: un elemento que ya existe (campus, tipo, edificio del catálogo y llave; el terreno, campus y tipo) no
  * se toca y cuenta en `skipped`. Todo va en una transacción que con `$dryRun` se revierte; entonces `published` trae el
  * hash que se publicaría. Una falta de las reglas de captura, o cualquier otro fallo, en un elemento aborta todo y dice
- * cuál.
+ * cuál; igual un borrador que no se puede publicar (MP-12).
  *
- * @phpstan-type Report array{created: array<string, int>, skipped: int, unlinked: list<string>, missing_buildings: list<string>, omitted: int, published: ?string}
+ * @phpstan-type Report array{created: array<string, int>, skipped: int, unlinked: list<string>, missing_buildings: list<string>, omitted: int, published: ?string, sync: array<string, mixed>}
  */
 final class ImportCampusMap
 {
@@ -48,8 +52,10 @@ final class ImportCampusMap
      * @return Report `created` por valor de tipo; `skipped`, los que ya existían; `unlinked`, los `map_key` de salones y
      *                laboratorios sin registro en el catálogo; `missing_buildings`, las llaves de los edificios del mapa sin
      *                registro; `omitted`, los elementos que no se importaron por estar en uno de ellos; `published`, el hash
+     *                de la publicación viva al terminar; `sync`, el reporte de SyncCampusMap
      *
-     * @throws RuntimeException sin los archivos del mapa, sin el campus o si un elemento rompe las reglas de captura
+     * @throws RuntimeException sin los archivos del mapa, sin el campus, si un elemento rompe las reglas de captura, si
+     *                          en una corrida real falta un edificio en el catálogo o si el borrador no se puede publicar
      */
     public function handle(string $campusCode = 'C1', bool $dryRun = false): array
     {
@@ -60,14 +66,19 @@ final class ImportCampusMap
         $campus = Campus::query()->where('code', $campusCode)->first()
             ?? throw new RuntimeException("No existe el campus {$campusCode}.");
 
-        $report = ['created' => [], 'skipped' => 0, 'unlinked' => [], 'missing_buildings' => [], 'omitted' => 0, 'published' => null];
+        $report = ['created' => [], 'skipped' => 0, 'unlinked' => [], 'missing_buildings' => [], 'omitted' => 0, 'published' => null, 'sync' => []];
 
         DB::beginTransaction();
 
         try {
-            $this->sync->handle(false, null, $campusCode);
+            $report['sync'] = $this->sync->handle(false, null, $campusCode);
             $this->importElements($campus, $report);
-            $report['published'] = $this->publish->handle($campus)->hash;
+
+            if (! $dryRun && $report['missing_buildings'] !== []) {
+                throw new RuntimeException('Faltan en el catálogo los edificios: '.implode(', ', $report['missing_buildings']).'. No se importó nada.');
+            }
+
+            $report['published'] = $this->publishOrKeep($campus, $report['created'] !== []);
         } catch (Throwable $exception) {
             DB::rollBack();
 
@@ -137,10 +148,39 @@ final class ImportCampusMap
                 'attributes' => array_filter($item->attributes, fn (mixed $value): bool => $value !== null && $value !== []),
             ]);
         } catch (Throwable $exception) {
-            $reason = $exception instanceof ValidationException ? implode(' ', array_merge(...array_values($exception->errors()))) : $exception->getMessage();
+            $reason = $exception instanceof ValidationException ? $this->messages($exception) : $exception->getMessage();
 
             throw new RuntimeException("{$item->kind->label()} «{$item->key}»: {$reason}", 0, $exception);
         }
+    }
+
+    /**
+     * El hash de la publicación viva al terminar. Publica solo si esta corrida dio de alta algo o el campus no tiene
+     * publicación viva; si no, deja la viva como está, con lo que el admin lleve sin publicar (MP-05).
+     *
+     * @throws RuntimeException si el borrador rompe una regla (MP-12), con sus faltas
+     */
+    private function publishOrKeep(Campus $campus, bool $created): string
+    {
+        $live = $created ? null : MapPublication::query()->where('campus_id', $campus->getKey())->where('is_live', true)->value('hash');
+
+        if ($live !== null) {
+            return $live;
+        }
+
+        try {
+            return $this->publish->handle($campus)->hash;
+        } catch (ValidationException $exception) {
+            throw new RuntimeException("El mapa no se puede publicar: {$this->messages($exception)} No se importó nada.", 0, $exception);
+        }
+    }
+
+    /**
+     * Los mensajes de una ValidationException en una línea, para quien corre el comando.
+     */
+    private function messages(ValidationException $exception): string
+    {
+        return implode(' ', array_merge(...array_values($exception->errors())));
     }
 
     private function identity(MapElementKind $kind, ?string $buildingId, string $key): string

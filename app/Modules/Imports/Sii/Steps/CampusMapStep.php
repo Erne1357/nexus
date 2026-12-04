@@ -32,7 +32,7 @@ final class CampusMapStep implements SiiStep
     public function batches(SiiMigration $migration): iterable
     {
         $report = $this->sync->handle($migration->dryRun());
-        $changed = $report['rooms_moved'] + $report['rooms_linked'];
+        $changed = $report['rooms_moved'] + $report['rooms_linked'] + $report['rooms_unlinked'];
         $rows = $report['rooms_created'] + $changed;
         $unmatched = count($report['rooms_unmatched']);
 
