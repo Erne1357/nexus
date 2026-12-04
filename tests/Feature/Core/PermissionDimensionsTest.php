@@ -83,6 +83,7 @@ function dimensionTables(): array
         'academic.placement' => 'study_plan_subject_pendings',
         'facilities.building' => 'buildings',
         'facilities.room' => 'rooms',
+        'facilities.map' => 'map_elements',
         'faculty.teacher' => 'teachers',
         'faculty.teacher_qualification' => 'teacher_subject_qualifications',
         'faculty.teacher_department' => 'teacher_departments',

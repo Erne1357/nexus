@@ -55,7 +55,11 @@ final class FacilitiesServiceProvider extends ModuleServiceProvider
     {
         return [
             Role::Directivo->value => [FacilitiesPermission::BuildingView, FacilitiesPermission::RoomView],
-            Role::Subdireccion->value => FacilitiesPermission::cases(),
+            // MP-06: MapEdit no se concede a ningún puesto de fábrica; solo el admin (todos los permisos declarados) lo tiene.
+            Role::Subdireccion->value => [
+                FacilitiesPermission::BuildingView, FacilitiesPermission::BuildingCreate, FacilitiesPermission::BuildingUpdate,
+                FacilitiesPermission::RoomView, FacilitiesPermission::RoomCreate, FacilitiesPermission::RoomUpdate,
+            ],
         ];
     }
 
