@@ -25,7 +25,8 @@ final class LogJobOutcome
         }
 
         // Resuelve al ejecutar y no captura `$this->app`: en Octane el listener sobrevive a la petición que lo registró.
-        app(OperationMetrics::class)->start();
+        $createdAt = $event->job->payload()['createdAt'] ?? null;
+        app(OperationMetrics::class)->start($createdAt === null ? null : (int) round((now()->getTimestamp() - $createdAt) * 1000));
         // El framework hidrata antes el Context del request que lo despachó (con su `module` y `livewire`); el módulo
         // del job es el de su clase, así que se sobrescribe aquí.
         Context::add('module', CanonicalLog::moduleOf($event->job->resolveName()));

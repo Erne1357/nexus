@@ -8,6 +8,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -153,4 +154,29 @@ it('un job por la conexión sync corre dentro de quien lo llama y no escribe lí
     expect(fn () => JobLogBoom::dispatch())->toThrow(RuntimeException::class);
 
     expect($calls)->toBeEmpty();
+});
+
+class JobLogTravels implements ShouldQueue
+{
+    use Dispatchable, Queueable;
+
+    public function handle(): void
+    {
+        // Avanza el reloj 5 s durante la ejecución: el tiempo corrido no es espera en cola.
+        Carbon::setTestNow(now()->addSeconds(5));
+    }
+}
+
+it('queue_wait_ms se mide al tomar el job y no incluye lo que tarda en correr', function () {
+    $calls = jobLines();
+    Carbon::setTestNow(Carbon::parse('2026-12-01 10:00:00'));
+
+    try {
+        JobLogTravels::dispatch()->onConnection('inline');
+    } finally {
+        Carbon::setTestNow();
+    }
+
+    expect($calls)->toHaveCount(1)
+        ->and($calls[0]['context']['queue_wait_ms'])->toBeLessThan(1000);
 });

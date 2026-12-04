@@ -72,13 +72,13 @@ final class CanonicalLog
     }
 
     /**
-     * `queue_wait_ms` sale del `createdAt` del payload, que Laravel guarda en segundos: resolución de 1 s, y `null` si
-     * el payload no lo trae. En un reintento incluye el retraso o backoff que esperó el job.
+     * `queue_wait_ms` es la espera hasta que un worker tomó el job (se mide en `processing()`, no aquí: al terminar
+     * incluiría la ejecución). Sale del `createdAt` del payload, que Laravel guarda en segundos: resolución de 1 s, y
+     * `null` si el payload no lo trae. En un reintento incluye el retraso o backoff que esperó el job.
      */
     public function job(Job $job, string $outcome): void
     {
         $metrics = app(OperationMetrics::class);
-        $createdAt = $job->payload()['createdAt'] ?? null;
         $duration = round($metrics->elapsedMs(), 2);
 
         // El nivel sale solo del resultado: la regla de más de 1 s es de las peticiones, un job lento no es una alerta.
@@ -87,7 +87,7 @@ final class CanonicalLog
             'job' => $job->resolveName(),
             'queue' => $job->getQueue(),
             'attempt' => $job->attempts(),
-            'queue_wait_ms' => $createdAt === null ? null : (int) round((now()->getTimestamp() - $createdAt) * 1000),
+            'queue_wait_ms' => $metrics->queueWaitMs(),
             'duration_ms' => $duration,
             'db_ms' => round($metrics->dbMs(), 2),
             'module' => Context::get('module', 'core'),

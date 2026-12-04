@@ -25,8 +25,12 @@ final class OperationMetrics
         $this->startedAt = hrtime(true);
     }
 
-    public function start(): void
+    private ?int $queueWaitMs = null;
+
+    /** `$queueWaitMs`: lo que esperó el job en la cola, medido al tomarlo (después ya incluiría su propia ejecución). */
+    public function start(?int $queueWaitMs = null): void
     {
+        $this->queueWaitMs = $queueWaitMs;
         $this->startedAt = hrtime(true);
         $this->stoppedMs = null;
         $this->dbMs = 0.0;
@@ -54,6 +58,11 @@ final class OperationMetrics
     public function elapsedMs(): float
     {
         return $this->stoppedMs ?? (hrtime(true) - $this->startedAt) / 1e6;
+    }
+
+    public function queueWaitMs(): ?int
+    {
+        return $this->queueWaitMs;
     }
 
     public function dbMs(): float
