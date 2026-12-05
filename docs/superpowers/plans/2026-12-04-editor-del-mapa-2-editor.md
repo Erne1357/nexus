@@ -164,6 +164,22 @@ Lo que la etapa 5 dejó distinto de lo que este plan suponía. Manda sobre el te
 | 12 | Un estacionamiento dentro de un edificio no lleva filas de cajones: la pestaña lista solo los exteriores. |
 | 13 | En la pestaña `parkings`, `elementAt` devuelve primero la fila cuya línea de frente queda a 1.5 m o menos y después el estacionamiento. `stalls.js` no entra al Inicio si no hay filas. |
 
+## Ajustes tras la etapa 6
+
+Con la etapa 6 el editor tiene sus seis pestañas. Lo que sigue manda sobre el texto de la tarea 14 (limpieza), que no se corre hasta que la carga inicial haya corrido en producción.
+
+- **Cajones:** la pestaña Estacionamientos acota sus filas por estacionamiento exterior (`parkingFilter`); un estacionamiento dentro de un edificio no lleva filas (lo rechaza también `CreateMapElement`). El fondo de un cajón va de 1 a 15 m. Estas dos reglas las puso quien ejecutó el plan y están en MP-10: falta que el dueño las confirme.
+- **El dibujo:** `resources/js/ubicatec/stalls.js` es un archivo aparte que el Inicio pide solo cuando el mapa trae filas (`D.STALLS`); dibuja todo en dos mallas como máximo. `app.js` tiene el enganche y la sonda `window.UbicaTec.stalls()`. Las tablas `KEY2SID` y `SID2KEY` ya no existen.
+- **Pruebas de navegador del editor:** están partidas por tema en `tests/Browser/Facilities/MapEditor*Test.php`, con su mundo y sus atajos en `tests/Support/Facilities/MapEditorSupport.php`. Un archivo de navegador que pase de unos 2 minutos en el CI se parte y sus tiempos se anotan en `tests/.pest/shards.json` (testing.md, «Shards»).
+
+**Por tarea:**
+
+| Tarea | Ajuste |
+|---|---|
+| 14 | `tests/Browser/Scheduling/CampusMapStallsTest.php` prueba «sin filas no se descarga nada» sobre el mapa que sale de los archivos (25 edificios). Al borrar esos archivos, ese caso publica su propio mapa sin filas. |
+| 14 | Los tiempos de `MapEditorStallsTest` y `CampusMapStallsTest` en `tests/.pest/shards.json` son estimados: se reemplazan con los de una corrida del CI (`merge-shard-timings.py`). |
+| 14 | Queda por decidir con el dueño el texto «(declarado en el repo)» que las rutas del Inicio muestran para cada entrada confirmada (`app.js`). |
+
 ## Modelos por tarea
 
 `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.
