@@ -102,7 +102,7 @@ final class MapElementQuery
             ->where('campus_id', $campusId)->where('kind', MapElementKind::Parking)->whereNull('building_id')
             ->orderBy('position')->orderBy('id')
             ->get()
-            ->map(fn (MapElement $parking): array => ['id' => $parking->id, 'name' => $parking->listLabel])
+            ->map(fn (MapElement $parking): array => ['id' => $parking->id, 'name' => $parking->listLabel.(! $parking->is_active ? ' (oculto)' : '')])
             ->all();
     }
 

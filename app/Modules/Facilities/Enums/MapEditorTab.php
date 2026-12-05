@@ -81,9 +81,9 @@ enum MapEditorTab: string
     }
 
     /**
-     * El botón y el encabezado de un alta; null en una pestaña que todavía no se edita (hoy ninguna).
+     * El botón y el encabezado de un alta.
      */
-    public function newLabel(): ?string
+    public function newLabel(): string
     {
         return match ($this) {
             self::Buildings => 'Nuevo edificio',

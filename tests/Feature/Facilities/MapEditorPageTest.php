@@ -155,7 +155,7 @@ it('abrir un edificio o un alta pone el formulario en la columna izquierda, y gu
         ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
 });
 
-it('la pestaña de edificios ofrece «Nuevo edificio», que abre el formulario de alta; las que todavía no se editan, no', function () {
+it('la pestaña de edificios ofrece «Nuevo edificio», que abre el formulario de alta; la de Estacionamientos no, hasta que se elige un estacionamiento', function () {
     Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
         ->assertSeeHtml('data-testid="map-editor-new"')->assertSeeHtml('wire:click="startCreating"')->assertSee('Nuevo edificio')
         ->set('tab', 'parkings')->assertDontSeeHtml('data-testid="map-editor-new"')
@@ -426,6 +426,12 @@ describe('pestaña Estacionamientos', function () {
         ($this->parkings)()->assertSee('Fila 1')->assertSee('Fila 2')
             ->set('parkingFilter', $this->south->id)->assertDontSee('Fila 1')->assertSee('Fila 2')
             ->set('parkingFilter', '')->assertSet('parkingFilter', null)->assertSee('Fila 1')->assertSee('Fila 2');
+    });
+
+    it('el filtro marca con «(oculto)» al estacionamiento oculto', function () {
+        $this->south->update(['is_active' => false]);
+
+        ($this->parkings)()->assertViewHas('parkingOptions', fn (array $options): bool => ! str_ends_with($options[0]['name'], '(oculto)') && str_ends_with($options[1]['name'], ' (oculto)'));
     });
 
     it('el filtro ofrece solo los estacionamientos de afuera de este campus, y uno que no lo es en la dirección se ignora', function () {

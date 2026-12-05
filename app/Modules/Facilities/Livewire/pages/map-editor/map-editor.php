@@ -117,7 +117,6 @@ new #[Title('Editor del mapa')] class extends Component
                 floor: $this->floorFilter,
                 inBuilding: $tab->inBuilding(),
             ),
-            'editable' => $new !== null,
             // Donde el alta cuelga de un contenedor, pide primero el del filtro.
             'newLabel' => $container !== null && $this->containerId() === null ? null : $new,
             'containerId' => $this->containerId(),

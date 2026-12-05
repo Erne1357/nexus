@@ -4,8 +4,7 @@
     con la dirección del borrador). Sin la bandera `nexus.campus_map_3d` queda un aviso en lugar del visor. Sin mapa en la
     base, el aviso del comando que lo carga.
 
-    Cada pestaña que ya se edita aquí lleva su botón de alta (`$newLabel`) y su formulario (`$editable`); las demás, una
-    nota. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio;
+    Cada pestaña lleva su botón de alta (`$newLabel`) y su formulario. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio;
     la de Estacionamientos, su filtro de estacionamiento (`$parkingOptions`), y su alta pide primero el estacionamiento.
 
     Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña,
@@ -85,11 +84,7 @@
                 @if ($editingId !== null || $creating)
                     <div data-testid="map-editor-form-slot">
                         <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
-                        @if ($editable)
-                            <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
-                        @else
-                            <p class="rounded-box border border-base-300 bg-base-100 p-4 text-sm text-neutral">Esta pestaña todavía no se edita aquí.</p>
-                        @endif
+                        <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
                     </div>
                 @else
                     <div class="mb-3 flex flex-wrap items-center gap-3">
