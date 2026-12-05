@@ -152,16 +152,19 @@ it('Review Focus 5: al recargar a mitad del turno conserva lo tomado y la hora d
         ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Tú')->toContain('A1');
 });
 
-it('la ficha del grupo que tomó el docente va en lila (standing-seleccionada) con «Tú»; la de otro, no', function () {
+it('toda ficha de un grupo asignado va en lila (standing-seleccionada): la del docente con barra y «Tú», la de otro con «Asignado»; la libre, no', function () {
+    $free = $this->world->group('X', [[2, '11:00', '12:00']]);
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
     $mine = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
-    $theirs = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
+    $page = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->html());
+    $theirs = $page->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
 
-    expect($mine->getAttribute('class'))->toContain('bg-standing-seleccionada')
+    expect($mine->getAttribute('class'))->toContain('bg-standing-seleccionada')->toContain('border-s-4')
         ->and(preg_replace('/\s+/u', ' ', $mine->textContent))->toContain('Tú')
-        ->and($theirs->getAttribute('class'))->not->toContain('bg-standing-seleccionada')
-        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->toContain('Asignado');
+        ->and($theirs->getAttribute('class'))->toContain('bg-standing-seleccionada')->not->toContain('border-s-4')
+        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->toContain('Asignado')->not->toContain('Tú')
+        ->and($page->querySelector('[data-testid="selection-card-'.$free->id.'"]')->getAttribute('class'))->not->toContain('bg-standing-seleccionada');
 });
 
 it('con más de una hora de turno, la cuenta regresiva lleva las horas', function () {
