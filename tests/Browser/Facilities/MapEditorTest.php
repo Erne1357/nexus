@@ -288,3 +288,30 @@ it('el admin cambia la descripción de un edificio, la publica y el Inicio la mu
 
     $page->navigate('/')->wait(3)->assertScript('window.UbicaTec.data.BUILDINGS[0].desc', 'Laboratorios renovados');
 });
+
+it('el admin da de alta un edificio con «Nuevo edificio» y la lista lo muestra', function () {
+    $page = ($this->editor)();
+    $page->script($this->listen);
+    $page->script('window.__click("[data-testid=map-editor-new]")');
+    $page->wait(2)->assertValue('[data-testid="map-form-code"]', '');
+
+    $page->script('window.__type("[data-testid=map-form-code]", "Z")');
+    $page->script('window.__type("[data-testid=map-form-name]", "Edificio Z")');
+    foreach (['form.category' => 'Salones', 'form.floors' => '1'] as $model => $value) {
+        $page->script('(() => { const field = document.querySelector(\'select[wire\\\\:model="'.$model.'"]\'); field.value = "'.$value.'"; field.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
+    }
+    // 40 × 20 m a 200 m del origen, dentro del terreno.
+    foreach (['31.719543, -106.419312', '31.719543, -106.418890', '31.719362, -106.418890', '31.719362, -106.419312'] as $index => $corner) {
+        $page->script('window.__type(\'[aria-label="Coordenada '.($index + 1).'"]\', "'.$corner.'")');
+    }
+
+    // El visor dibuja las cuatro esquinas tecleadas; al guardar, la lista y el visor traen el edificio nuevo.
+    $page->wait(3)->assertScript('window.UbicaTec.state.preview.points.length', 4);
+    $page->script('window.__click("[data-testid=map-form-save]")');
+    $page->wait(4)->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 2)
+        ->assertSee('Edificio Z')
+        ->assertScript('window.UbicaTec.data.BUILDINGS.length', 2)
+        ->assertNoJavaScriptErrors();
+
+    expect(Building::query()->where('code', 'Z')->sole()->name)->toBe('Edificio Z');
+});

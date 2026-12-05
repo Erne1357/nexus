@@ -139,3 +139,11 @@ it('abrir un edificio o un alta pone el formulario en la columna izquierda, y gu
         ->dispatch('map-element-saved')->assertSet('editingId', null)->assertDontSeeLivewire('facilities::components.map-element-form')
         ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
 });
+
+it('la pestaña de edificios ofrece «Nuevo edificio», que abre el formulario de alta; las que todavía no se editan, no', function () {
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
+        ->assertSeeHtml('data-testid="map-editor-new"')->assertSeeHtml('wire:click="startCreating"')->assertSee('Nuevo edificio')
+        ->set('tab', 'walkways')->assertDontSeeHtml('data-testid="map-editor-new"')
+        ->set('tab', 'buildings')->call('startCreating')->assertSet('creating', true)
+        ->assertSeeLivewire('facilities::components.map-element-form')->assertDontSeeHtml('data-testid="map-editor-new"');
+});

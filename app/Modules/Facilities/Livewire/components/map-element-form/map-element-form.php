@@ -28,8 +28,9 @@ use Livewire\WithFileUploads;
  * como «latitud, longitud», un renglón por punto (no se dibuja). Hoy solo trae la pestaña de edificios; cada pestaña
  * nueva es una fila de TABS (tipo, vista de campos, llaves de `attributes`), un caso de `rules()` y uno de `persist()`.
  *
- * El componente valida la forma de lo que se teclea, llama a las Actions y pinta; las reglas del mapa son de las Actions
- * y sus errores caen en el campo del formulario (`failWith`). Cada método autoriza con MapElementPolicy: `create` sobre
+ * El componente valida la forma de lo que se teclea (campos, coordenadas y foto en una sola vuelta: con cualquier falta
+ * no escribe nada), llama a las Actions y pinta; las reglas del mapa son de las Actions y sus errores caen en el campo
+ * del formulario (`failWith`). Cada método autoriza con MapElementPolicy: `create` sobre
  * el campus del mapa en un alta, `update` sobre el elemento en lo demás (MP-06). Guardar manda el `updated_at` que se vio
  * al abrir: si otra sesión cambió el elemento, la Action no guarda. Los puntos solo se mandan si el texto de alguna
  * coordenada cambió, para no redondear a 6 decimales los que se importaron. Avisa al visor con `map-editor-preview`
@@ -134,21 +135,14 @@ new class extends Component
     public function saveElement(): void
     {
         $element = $this->guard();
-        $this->resetErrorBag();
-        $this->validate($this->rules(), $this->messages());
-        $this->validatePhoto();
-
-        $points = $this->parsePoints();
-
-        if ($points === null || $this->getErrorBag()->isNotEmpty()) {
-            return;
-        }
+        // Campos, coordenadas y foto en una sola vuelta: con cualquier falta no se escribe nada.
+        $this->validate($this->rules() + ($this->photo === null ? [] : ['photo' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']]), $this->messages());
 
         $data = ['code' => (string) $this->form['code'], 'name' => (string) $this->form['name'], 'attributes' => $this->attributeValues()];
 
         // Sin cambios en los textos, `points` no viaja y los guardados quedan exactos.
         if ($element === null || $this->form['points'] !== $this->loadedPoints) {
-            $data['points'] = $points;
+            $data['points'] = array_map(MapCoordinate::parse(...), array_values($this->form['points']));
         }
 
         try {
@@ -318,6 +312,11 @@ new class extends Component
                 'form.departments' => ['array'],
                 'form.departments.*' => ['string'],
                 'form.points' => ['array'],
+                'form.points.*' => ['bail', 'required', 'string', function (string $attribute, string $value, Closure $fail): void {
+                    if (MapCoordinate::parse($value) === null) {
+                        $fail(self::POINT_MESSAGE);
+                    }
+                }],
             ],
         };
     }
@@ -334,47 +333,13 @@ new class extends Component
             'string' => 'Escribe un texto.',
             'in' => 'Elige una opción de la lista.',
             'max' => 'Es demasiado largo.',
+            'form.points.*.required' => self::POINT_MESSAGE,
+            'form.points.*.string' => self::POINT_MESSAGE,
+            'photo.image' => 'Elige una imagen.',
+            'photo.mimes' => 'Solo jpg, png o webp.',
+            'photo.max' => 'La foto pesa más de 10 MB.',
+            'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
         ];
-    }
-
-    /**
-     * Las coordenadas del formulario como pares [lat, lng]; un renglón ilegible es un error en `form.points.<i>`.
-     *
-     * @return list<array{0: float, 1: float}>|null null si alguno no se pudo leer
-     */
-    private function parsePoints(): ?array
-    {
-        $points = [];
-
-        foreach (array_values($this->form['points']) as $index => $text) {
-            $point = MapCoordinate::parse((string) $text);
-
-            if ($point === null) {
-                $this->addError("form.points.{$index}", self::POINT_MESSAGE);
-            }
-
-            $points[] = $point;
-        }
-
-        return in_array(null, $points, true) ? null : $points;
-    }
-
-    private function validatePhoto(): void
-    {
-        if ($this->photo === null) {
-            return;
-        }
-
-        try {
-            $this->validate(['photo' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [
-                'photo.image' => 'Elige una imagen.',
-                'photo.mimes' => 'Solo jpg, png o webp.',
-                'photo.max' => 'La foto pesa más de 10 MB.',
-                'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
-            ]);
-        } catch (ValidationException) {
-            // Los mensajes ya quedaron en el error bag.
-        }
     }
 
     /**

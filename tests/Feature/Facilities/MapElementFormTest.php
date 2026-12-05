@@ -126,10 +126,29 @@ it('un elemento de otro campus es 404', function () {
 it('una foto que no es imagen es un error en photo y no se guarda nada', function () {
     $element = MapElement::factory()->for($this->campus)->building()->create();
 
-    ($this->form)($element->id)->set('photo', UploadedFile::fake()->createWithContent('nota.txt', 'hola'))
-        ->call('saveElement')->assertHasErrors('photo');
+    ($this->form)($element->id)->set('form.description', 'No debe quedar')->set('photo', UploadedFile::fake()->createWithContent('nota.txt', 'hola'))
+        ->call('saveElement')->assertHasErrors('photo')->assertNotDispatched('map-element-saved');
 
-    expect(Storage::disk('map_photos')->allFiles())->toBe([]);
+    expect(Storage::disk('map_photos')->allFiles())->toBe([])->and($element->fresh()->attributes)->not->toHaveKey('description');
+});
+
+it('MP-09: un alta con una foto que no pasa no crea el edificio ni su elemento, y marca la foto', function (Closure $photo) {
+    ($this->fill)(($this->form)())->set('form.points', $this->corners)->set('photo', $photo())
+        ->call('saveElement')->assertHasErrors('photo')->assertNotDispatched('map-element-saved');
+
+    expect(Building::count())->toBe(0)->and(MapElement::query()->where('kind', MapElementKind::Building)->count())->toBe(0);
+})->with([
+    'un archivo de texto' => [fn () => UploadedFile::fake()->createWithContent('nota.txt', 'hola')],
+    'una foto de más de 10 MB' => [fn () => UploadedFile::fake()->image('grande.jpg', 100, 100)->size(15000)],
+]);
+
+it('los errores de forma llegan en una sola vuelta: campos, coordenadas y foto', function () {
+    ($this->fill)(($this->form)())->set('form.name', '')
+        ->set('form.points', [$this->corners[0], '-106.418890, 31.719543', $this->corners[2], ''])
+        ->set('photo', UploadedFile::fake()->createWithContent('nota.txt', 'hola'))
+        ->call('saveElement')->assertHasErrors(['form.name', 'form.points.1', 'form.points.3', 'photo']);
+
+    expect(Building::count())->toBe(0);
 });
 
 it('avisa al visor en metros y la deja vacía mientras no haya 3 esquinas legibles', function () {

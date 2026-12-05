@@ -84,6 +84,9 @@
                     <div class="mb-3 flex flex-wrap items-center gap-3">
                         <x-input wire:model.live.debounce.300ms="search" placeholder="Buscar por nombre o llave" aria-label="Buscar elementos" icon="o-magnifying-glass" clearable class="flex-1" />
                         <x-checkbox wire:model.live="withHidden" label="Con ocultos" />
+                        @if ($tab === 'buildings')
+                            <x-button label="Nuevo edificio" icon="o-plus" class="btn-outline btn-sm" wire:click="startCreating" spinner="startCreating" data-testid="map-editor-new" />
+                        @endif
                     </div>
 
                     <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
