@@ -1,0 +1,82 @@
+<?php
+
+use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\SaveMapBuilding;
+use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
+use Illuminate\Validation\ValidationException;
+
+/*
+| MP-09: el edificio del catálogo y su contorno en el mapa se guardan juntos o no se guarda nada.
+*/
+
+beforeEach(function () {
+    $this->campus = Campus::factory()->create(['code' => 'C1']);
+    MapElement::factory()->for($this->campus)->terrain()->create();
+    $this->actingAs(User::factory()->admin()->create());
+    $this->data = fn (array $overrides = []): array => ['code' => 'Z', 'name' => 'Edificio Z', 'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]),
+        'attributes' => ['category' => 'Salones', 'floors' => 1], ...$overrides];
+    $this->save = fn (?MapElement $element = null, array $overrides = []): MapElement => app(SaveMapBuilding::class)->handle($this->campus, $element, ($this->data)($overrides));
+});
+
+it('MP-09: da de alta el edificio en el catálogo y en el mapa a la vez', function () {
+    $element = ($this->save)();
+
+    expect($element->kind)->toBe(MapElementKind::Building)->and($element->key)->toBe('Edificio Z')
+        ->and($element->building)->code->toBe('Z')->name->toBe('Edificio Z')->map_key->toBe('Edificio Z')->is_active->toBeTrue();
+});
+
+it('MP-09: liga un edificio del catálogo que no estaba en el mapa, y rechaza uno que ya está', function () {
+    $existing = Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Viejo', 'map_key' => 'Otra']);
+    $element = ($this->save)();
+
+    expect($element->building_id)->toBe($existing->id)->and($existing->fresh()->name)->toBe('Edificio Z')
+        ->and($existing->fresh()->map_key)->toBe($element->key)
+        ->and(Building::query()->where('campus_id', $this->campus->id)->count())->toBe(1)
+        ->and(fn () => ($this->save)())->toThrow(ValidationException::class, 'El edificio Z ya está en el mapa.');
+});
+
+it('MP-09: restaura y liga un edificio borrado del catálogo', function () {
+    $deleted = Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Viejo']);
+    $deleted->delete();
+
+    $element = ($this->save)();
+
+    expect($element->building_id)->toBe($deleted->id)->and($deleted->fresh()->trashed())->toBeFalse()
+        ->and($deleted->fresh()->name)->toBe('Edificio Z')->and(Building::withTrashed()->count())->toBe(1);
+});
+
+it('MP-09: un segundo edificio con el mismo nombre recibe la llave con #2 y la deja en su map_key', function () {
+    ($this->save)();
+    $second = ($this->save)(null, ['code' => 'Y', 'points' => mapLatLng([[260, 0], [290, 0], [290, 20], [260, 20]])]);
+
+    expect($second->key)->toBe('Edificio Z#2')->and($second->building->fresh()->map_key)->toBe('Edificio Z#2');
+});
+
+it('MP-09: si el contorno no pasa, no queda un edificio del catálogo a medias', function () {
+    expect(fn () => ($this->save)(null, ['points' => mapLatLng([[900, 0], [940, 0], [940, 20], [900, 20]])]))->toThrow(ValidationException::class, 'a más de 100 m del terreno')
+        ->and(Building::count())->toBe(0)->and(MapElement::query()->where('kind', MapElementKind::Building)->count())->toBe(0);
+});
+
+it('MP-09: un atributo inválido se reporta en su campo y no deja edificio del catálogo', function () {
+    try {
+        ($this->save)(null, ['attributes' => ['floors' => 3]]);
+        $this->fail('Debió lanzar ValidationException.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('attributes.floors');
+    }
+
+    expect(Building::count())->toBe(0);
+});
+
+it('MP-09: al editar renombra el mismo edificio y conserva su llave', function () {
+    $element = ($this->save)();
+    ($this->save)($element, ['code' => 'ZZ', 'name' => 'Edificio Zeta', 'attributes' => ['description' => 'Nuevo']]);
+
+    expect($element->fresh()->key)->toBe('Edificio Z')->and($element->fresh()->attributes['description'])->toBe('Nuevo')
+        ->and($element->fresh()->name)->toBe('Edificio Zeta')
+        ->and($element->building->fresh())->code->toBe('ZZ')->name->toBe('Edificio Zeta')->map_key->toBe('Edificio Z')
+        ->and(Building::count())->toBe(1);
+});
