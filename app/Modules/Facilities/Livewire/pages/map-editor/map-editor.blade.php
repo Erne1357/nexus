@@ -28,8 +28,13 @@
         <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
             <div data-testid="map-editor-left">
                 @if ($editingId !== null || $creating)
-                    <div class="rounded-box border border-base-300 bg-base-100 p-4" data-testid="map-editor-form-slot">
-                        <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm" wire:click="closeForm" />
+                    <div data-testid="map-editor-form-slot">
+                        <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
+                        @if ($tab === 'buildings')
+                            <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :key="'form-'.$tab.'-'.($editingId ?? 'new')" />
+                        @else
+                            <p class="rounded-box border border-base-300 bg-base-100 p-4 text-sm text-neutral">Esta pestaña todavía no se edita aquí.</p>
+                        @endif
                     </div>
                 @else
                     <div class="mb-3 flex flex-wrap items-center gap-3">

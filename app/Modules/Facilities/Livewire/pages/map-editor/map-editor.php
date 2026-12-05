@@ -8,6 +8,7 @@ use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Support\MapCoordinate;
 use App\Modules\Facilities\Support\MapProjection;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Session;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -18,7 +19,7 @@ use Livewire\WithPagination;
  * El editor del mapa del campus (MP-06): pestañas por grupo de elementos, la lista de la pestaña a la izquierda y, a la
  * derecha, el visor leyendo el borrador con los ids. Lo usa quien tiene `facilities.map.edit` en el campus del mapa
  * (MapElementPolicy); sin mapa en la base solo dice qué comando correr. Aquí no se escribe: el formulario (`editingId` o
- * `creating`), el modo de edición del visor y la publicación llegan después. Lee con MapElementQuery.
+ * `creating`, con el componente map-element-form), el modo de edición del visor y la publicación llegan después. Lee con MapElementQuery.
  */
 new #[Title('Editor del mapa')] class extends Component
 {
@@ -110,6 +111,7 @@ new #[Title('Editor del mapa')] class extends Component
         $this->open($id, $elements);
     }
 
+    #[On('map-element-saved')]
     public function closeForm(): void
     {
         $this->editingId = null;

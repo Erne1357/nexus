@@ -117,3 +117,10 @@ it('el campus del mapa es el de los elementos y, sin ellos, el de los edificios 
     Building::factory()->for($other)->create(['map_key' => 'edificio-z']);
     expect($query->mapCampus())->toBeNull()->and($query->mapCampusId())->toBe($other->id);
 });
+
+it('abrir un edificio o un alta pone el formulario en la columna izquierda, y guardar lo cierra', function () {
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
+        ->call('edit', $this->building->id)->assertSeeLivewire('facilities::components.map-element-form')
+        ->dispatch('map-element-saved')->assertSet('editingId', null)->assertDontSeeLivewire('facilities::components.map-element-form')
+        ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
+});

@@ -1,0 +1,152 @@
+<?php
+
+use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+/*
+| El formulario del editor del mapa (MP-06), pestaña de edificios: coordenadas tecleadas como «lat, lng», un solo guardado
+| con el catálogo (MP-09), errores de las Actions sobre el campo del formulario y aviso al visor en metros.
+*/
+
+beforeEach(function () {
+    Storage::fake('map_photos');
+    $this->campus = Campus::factory()->create(['code' => 'C1']);
+    MapElement::factory()->for($this->campus)->terrain()->create();
+    $this->admin = User::factory()->admin()->create();
+    $this->corners = ['31.719543, -106.419312', '31.719543, -106.418890', '31.719362, -106.418890', '31.719362, -106.419312'];   // 40 × 20 m a 200 m del origen
+    $this->form = fn (?string $id = null): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'buildings', 'elementId' => $id]);
+    $this->fill = fn (Testable $form): Testable => $form->set('form.code', 'Z')->set('form.name', 'Edificio Z')->set('form.category', 'Salones')->set('form.floors', 1);
+});
+
+it('un alta de edificio abre con 4 esquinas y deja agregar y quitar', function () {
+    ($this->form)()->assertCount('form.points', 4)
+        ->call('addPoint')->assertCount('form.points', 5)
+        ->call('removePoint', 4)->call('removePoint', 3)->call('removePoint', 2)->assertCount('form.points', 3);
+});
+
+it('MP-09: guarda un edificio nuevo con su catálogo y avisa al visor', function () {
+    ($this->fill)(($this->form)())
+        ->set('form.description', 'Aulas nuevas')->set('form.points', $this->corners)
+        ->assertDispatched('map-editor-preview', fn (string $name, array $detail): bool => $detail['shape'] === 'polygon' && count($detail['points']) === 4)
+        ->call('saveElement')->assertHasNoErrors()
+        ->assertDispatched('map-element-saved')->assertDispatched('map-editor-reload');
+
+    $element = MapElement::query()->where('kind', MapElementKind::Building)->sole();
+    expect($element->building->code)->toBe('Z')->and($element->attributes)->toMatchArray(['category' => 'Salones', 'floors' => 1, 'description' => 'Aulas nuevas']);
+});
+
+it('marca el renglón de una coordenada que no se puede leer y no guarda', function () {
+    ($this->fill)(($this->form)())
+        ->set('form.points', [$this->corners[0], '-106.418890, 31.719543', $this->corners[2], $this->corners[3]])
+        ->call('saveElement')->assertHasErrors('form.points.1');
+
+    expect(Building::count())->toBe(0);
+});
+
+it('MP-11: una esquina fuera del campus es un error en las coordenadas', function () {
+    ($this->fill)(($this->form)())
+        ->set('form.points', ['31.719543, -106.411000', '31.719543, -106.410500', '31.719362, -106.410500', '31.719362, -106.411000'])
+        ->call('saveElement')->assertHasErrors('form.points');
+});
+
+it('edita, cambia la foto, la quita, oculta y vuelve a mostrar', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+
+    ($this->form)($element->id)->assertSet('form.code', $element->building->code)
+        ->set('photo', UploadedFile::fake()->image('frente.jpg', 2000, 1500))->call('saveElement')->assertHasNoErrors();
+    expect($element->fresh()->attributes['photo'])->toStartWith("/mapa/foto/{$element->id}/");
+
+    ($this->form)($element->id)->call('removePhoto')->call('hideElement');
+    expect($element->fresh())->is_active->toBeFalse()->and($element->fresh()->attributes)->not->toHaveKey('photo');
+
+    ($this->form)($element->id)->call('showElement');
+    expect($element->fresh()->is_active)->toBeTrue();
+});
+
+it('no pisa el cambio de otra persona', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+    $form = ($this->form)($element->id);
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($element, ['attributes' => ['description' => 'De otra sesión']]);
+
+    $form->set('form.description', 'La mía')->call('saveElement')->assertHasErrors('form.points');
+    expect($element->fresh()->attributes['description'])->toBe('De otra sesión');
+});
+
+it('editar solo la descripción deja los puntos importados exactamente como estaban', function () {
+    $points = [[31.71954312345678, -106.41931212345678], [31.71954312345678, -106.41889012345678], [31.71936212345678, -106.41889012345678], [31.71936212345678, -106.41931212345678]];
+    $element = MapElement::factory()->for($this->campus)->building()->create(['points' => $points]);
+
+    ($this->form)($element->id)->set('form.description', 'Nueva')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->fresh()->points)->toBe($points)->and($element->fresh()->attributes['description'])->toBe('Nueva');
+});
+
+it('el error de un atributo en la Action llega al campo del formulario', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+
+    ($this->form)($element->id)->set('form.floors', 3)->call('saveElement')->assertHasErrors('form.floors');
+});
+
+it('MP-06: sin el permiso el formulario es 403 al montar y al guardar', function () {
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+
+    Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'buildings', 'elementId' => $element->id])->assertForbidden();
+    Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'buildings', 'elementId' => null])->assertForbidden();
+});
+
+it('MP-06: quien pierde el permiso con el formulario abierto no guarda', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+    $form = ($this->form)($element->id);
+    $other = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    $this->actingAs($other);
+    $form->set('form.description', 'X')->call('saveElement')->assertForbidden();
+    expect($element->fresh()->attributes)->not->toHaveKey('description');
+});
+
+it('un elemento de otro campus es 404', function () {
+    $other = Campus::factory()->create(['code' => 'C2']);
+    $foreign = MapElement::factory()->for($other)->building()->create();
+
+    ($this->form)($foreign->id)->assertNotFound();
+});
+
+it('una foto que no es imagen es un error en photo y no se guarda nada', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+
+    ($this->form)($element->id)->set('photo', UploadedFile::fake()->createWithContent('nota.txt', 'hola'))
+        ->call('saveElement')->assertHasErrors('photo');
+
+    expect(Storage::disk('map_photos')->allFiles())->toBe([]);
+});
+
+it('avisa al visor en metros y la deja vacía mientras no haya 3 esquinas legibles', function () {
+    ($this->form)()
+        ->set('form.points', [$this->corners[0], $this->corners[1], 'x', ''])
+        ->assertDispatched('map-editor-preview', fn (string $name, array $detail): bool => $detail['points'] === [])
+        ->set('form.points', $this->corners)
+        ->assertDispatched('map-editor-preview', fn (string $name, array $detail): bool => count($detail['points']) === 4
+            && abs($detail['points'][0][0] - 200) < 0.5 && abs($detail['points'][0][1]) < 0.5);
+});
+
+it('elige los departamentos activos por clave y los guarda como lista de claves', function () {
+    Department::factory()->create(['code' => 'SIS', 'is_active' => true]);
+    Department::factory()->create(['code' => 'OFF', 'is_active' => false]);
+
+    ($this->fill)(($this->form)())->set('form.points', $this->corners)->set('form.departments', ['SIS'])
+        ->call('saveElement')->assertHasNoErrors();
+
+    expect(MapElement::query()->where('kind', MapElementKind::Building)->sole()->attributes['departments'])->toBe(['SIS']);
+});
