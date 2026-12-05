@@ -79,9 +79,9 @@ function mergeGeoms(list){let n=0;const g2=list.map(g=>{const q=g.index?g.toNonI
   const m1=new THREE.Mesh(mergeGeoms(parts),MT.camino);m1.name='andadores';m1.receiveShadow=true;root.add(m1);
   const m2=new THREE.Mesh(mergeGeoms(edge),MT.guarnicion);m2.name='guarnicion_andadores';m2.receiveShadow=true;root.add(m2);}
 D.GROUNDS.filter(g=>g.kind===7).forEach(g=>{extrude(g.poly,.06,MT.estac,0,'estacionamiento_'+norm(g.name).replace(/\W+/g,'_'))});
-// Cajones de las filas de un estacionamiento (stalls.js): la geometría y sus dos mallas viajan en su propio trozo, que solo se pide cuando el mapa trae filas; sin filas no se descarga ni se crea nada. `y` es la altura de la losa de los estacionamientos (la línea de arriba). ST es lo que contesta la sonda window.UbicaTec.stalls(): ceros hasta que el trozo dibujó.
+// Cajones de las filas de un estacionamiento (stalls.js): la geometría y sus dos mallas viajan en su propio trozo, que solo se pide cuando el mapa trae filas; sin filas no se descarga ni se crea nada. Si el trozo no baja, el mapa sigue sin cajones y el rechazo queda a la vista a propósito: no esperes el import. `y` es la altura de la losa de los estacionamientos (la línea de arriba). ST es lo que contesta la sonda window.UbicaTec.stalls(): ceros hasta que el trozo dibujó.
 let ST={rows:0,lines:0,fills:0,meshes:0};
-if(D.STALLS.length)import('./stalls.js').then(m=>{if(alive)ST=m.default({THREE,rows:D.STALLS,parent:root,mergeGeoms,line:MT.linea,y:.06})});
+if(D.STALLS?.length)import('./stalls.js').then(m=>{if(alive)ST=m.default({THREE,rows:D.STALLS,parent:root,mergeGeoms,line:MT.linea,y:.06})});
 function strip3(p1,p2,w,m,y,name){const dx=p2[0]-p1[0],dz=p2[1]-p1[1],L=Math.hypot(dx,dz);if(L<.01)return;const me=new THREE.Mesh(new THREE.BoxGeometry(L,.04,w),m);me.position.set((p1[0]+p2[0])/2,y,(p1[1]+p2[1])/2);me.rotation.y=-Math.atan2(dz,dx);me.name=name;root.add(me);return me}
 function ringAt(p,r,w,m,y,name,seg=48){const me=new THREE.Mesh(new THREE.RingGeometry(r-w/2,r+w/2,seg),m);me.rotation.x=-Math.PI/2;me.position.set(p[0],y,p[1]);me.name=name;root.add(me)}
 function discAt(p,r,m,y,name){const me=new THREE.Mesh(new THREE.CircleGeometry(r,32),m);me.rotation.x=-Math.PI/2;me.position.set(p[0],y,p[1]);me.name=name;root.add(me)}
