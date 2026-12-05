@@ -79,6 +79,9 @@ function mergeGeoms(list){let n=0;const g2=list.map(g=>{const q=g.index?g.toNonI
   const m1=new THREE.Mesh(mergeGeoms(parts),MT.camino);m1.name='andadores';m1.receiveShadow=true;root.add(m1);
   const m2=new THREE.Mesh(mergeGeoms(edge),MT.guarnicion);m2.name='guarnicion_andadores';m2.receiveShadow=true;root.add(m2);}
 D.GROUNDS.filter(g=>g.kind===7).forEach(g=>{extrude(g.poly,.06,MT.estac,0,'estacionamiento_'+norm(g.name).replace(/\W+/g,'_'))});
+// Cajones de las filas de un estacionamiento (stalls.js): la geometría y sus dos mallas viajan en su propio trozo, que solo se pide cuando el mapa trae filas; sin filas no se descarga ni se crea nada. `y` es la altura de la losa de los estacionamientos (la línea de arriba). ST es lo que contesta la sonda window.UbicaTec.stalls(): ceros hasta que el trozo dibujó.
+let ST={rows:0,lines:0,fills:0,meshes:0};
+if(D.STALLS.length)import('./stalls.js').then(m=>{if(alive)ST=m.default({THREE,rows:D.STALLS,parent:root,mergeGeoms,line:MT.linea,y:.06})});
 function strip3(p1,p2,w,m,y,name){const dx=p2[0]-p1[0],dz=p2[1]-p1[1],L=Math.hypot(dx,dz);if(L<.01)return;const me=new THREE.Mesh(new THREE.BoxGeometry(L,.04,w),m);me.position.set((p1[0]+p2[0])/2,y,(p1[1]+p2[1])/2);me.rotation.y=-Math.atan2(dz,dx);me.name=name;root.add(me);return me}
 function ringAt(p,r,w,m,y,name,seg=48){const me=new THREE.Mesh(new THREE.RingGeometry(r-w/2,r+w/2,seg),m);me.rotation.x=-Math.PI/2;me.position.set(p[0],y,p[1]);me.name=name;root.add(me)}
 function discAt(p,r,m,y,name){const me=new THREE.Mesh(new THREE.CircleGeometry(r,32),m);me.rotation.x=-Math.PI/2;me.position.set(p[0],y,p[1]);me.name=name;root.add(me)}
@@ -280,10 +283,9 @@ function targetFor(id){const st=BLD[id];if(PK.on){const hv=HL.hover===id;return{
 // con el acento, los demás se apagan (tocar o pasar el cursor sobre uno rechazado dice por qué) y tocar uno elegible emite
 // `room-picked` en window con {key} (la map_key). Sin enablePick el mapa se comporta como siempre.
 const PK={on:false,el:new Set(),rej:new Map(),bEl:new Set(),bAll:new Set(),acc:new THREE.Color('#1f6f4f'),grey:new THREE.Color('#B9B8B8')};
-const SID2KEY={},KEY2SID={};for(const s of D.SPACES){const k=s.id;if(!(k in KEY2SID)){KEY2SID[k]=s.id;SID2KEY[s.id]=k}}
 const pickLegend=document.createElement('div');pickLegend.id='pklg';pickLegend.innerHTML='<span><i class="ut-pk-on"></i>Disponible</span><span><i class="ut-pk-off"></i>No disponible</span><small>Toca un edificio para ver sus salones</small>';rootEl.appendChild(pickLegend);
 function enablePick(o){const el=o?.eligible||[],rj=o?.rejected||{};
-  PK.el=new Set(el.map(k=>KEY2SID[k]).filter(Boolean));PK.rej=new Map(Object.entries(rj).filter(([k])=>KEY2SID[k]).map(([k,r])=>[KEY2SID[k],String(r)]));
+  PK.el=new Set(el.filter(k=>SP[k]));PK.rej=new Map(Object.entries(rj).filter(([k])=>SP[k]).map(([k,r])=>[k,String(r)]));
   PK.bEl=new Set([...PK.el].map(i=>SP[i].building));PK.bAll=new Set([...PK.bEl,...[...PK.rej.keys()].map(i=>SP[i].building)]);
   {const cs=getComputedStyle(rootEl),tok=n=>{try{return new THREE.Color(cs.getPropertyValue(n).trim())}catch(e){return null}};
     const ok=cs.getPropertyValue('--color-success').trim();if(ok)try{PK.acc.set(ok)}catch(e){}
@@ -293,7 +295,7 @@ function enablePick(o){const el=o?.eligible||[],rj=o?.rejected||{};
   if(S.selRoom&&!PK.el.has(S.selRoom))S.selRoom=null}
 function disablePick(){if(!PK.on)return;PK.on=false;HL.hover=HL.hoverRoom=HL.hoverSet=null;PK.el=new Set();PK.rej=new Map();PK.bEl=new Set();PK.bAll=new Set();rootEl.classList.remove('ut-pickmode');S.selRoom=null;tip.style.opacity=0}
 function pickTap({bid,sid}){
-  if(sid){const s=SP[sid];if(PK.el.has(sid)){S.selRoom=sid;{const n=performance.now();if(PK.last&&PK.last.sid===sid&&n-PK.last.t<300)return;PK.last={sid,t:n}}window.dispatchEvent(new CustomEvent('room-picked',{detail:{key:SID2KEY[sid]}}))}else toast(PK.rej.has(sid)?`${s.name}: ${PK.rej.get(sid)}`:`${s.name} no está entre los salones disponibles`);return}
+  if(sid){const s=SP[sid];if(PK.el.has(sid)){S.selRoom=sid;{const n=performance.now();if(PK.last&&PK.last.sid===sid&&n-PK.last.t<300)return;PK.last={sid,t:n}}window.dispatchEvent(new CustomEvent('room-picked',{detail:{key:sid}}))}else toast(PK.rej.has(sid)?`${s.name}: ${PK.rej.get(sid)}`:`${s.name} no está entre los salones disponibles`);return}
   if(bid){if(!PK.bAll.has(bid)){toast(`${B[bid].name}: sin salones para elegir`);return}
     const fl=[...PK.el,...PK.rej.keys()].map(i=>SP[i]).filter(s=>s.building===bid).map(s=>s.floor).sort()[0]||1;openInterior(bid,fl)}}
 
@@ -553,9 +555,9 @@ addEventListener('hashchange',()=>{const k=dec(location.hash.slice(1));if(EK[k]&
 function destroy(){if(!alive)return;alive=false;cancelAnimationFrame(rafId);ac.abort();rootRO.disconnect();stage.removeEventListener('ubicatec:stage-dispose',destroy);if(window.UbicaTec===api)delete window.UbicaTec;stage.dispose?.()}
 stage.addEventListener('ubicatec:stage-dispose',destroy);
 // Sonda para las pruebas de navegador: abre el edificio del salón y da dónde está en pantalla (coordenadas de cliente).
-function probe(key){const sid=KEY2SID[key],s=sid&&SP[sid];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
+function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
-const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,destroy};
+const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,destroy};
 // Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open) y los clics van a ED.tap.
 const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH});
 if(ED)Object.assign(api,ED.api);

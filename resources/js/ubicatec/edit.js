@@ -99,7 +99,8 @@ const least=(items,score,max=()=>1/0)=>{let best=null,bs=1/0;for(const it of ite
 //   entrances  la entrada más cercana, a 3 m o menos
 //   areas      el estacionamiento, la cancha o el área verde que contiene el punto (si son varios, el más chico) o, si
 //              ninguno, el terreno cuando lo contiene
-//   parkings   el estacionamiento que contiene el punto
+//   parkings   la fila de cajones cuya línea de frente queda a 1.5 m o menos (si son varias, la más cercana) y, si
+//              ninguna, el estacionamiento que contiene el punto
 // En las demás decide `h`, lo que el rayo del clic tocó (hit()): el espacio, con el interior de su edificio abierto, o el
 // edificio. Se publica tal cual como window.UbicaTec.elementAt({x, z}, tab), la sonda de las pruebas de navegador, que no
 // trae rayo: en esas pestañas contesta null.
@@ -108,6 +109,8 @@ function elementAt(p,tab,h={}){
   if(!p)return null;
   if(tab==='walkways')return least(D.WALKS,w=>Math.min(...w.p.slice(1).map((b,i)=>segDist(p,w.p[i],b))),w=>w.w/2+1.5);
   if(tab==='entrances')return least(D.DOORS,d=>Math.hypot(p.x-d.c[0],p.z-d.c[1]),()=>3);
+  // Una fila del borrador trae su id como `id` (data.js no la toca); `least` lo lee de `eid`.
+  const row=tab==='parkings'?least(D.STALLS.map(s=>({eid:s.id,a:s.a,b:s.b})),s=>segDist(p,s.a,s.b),()=>1.5):null;if(row)return row;
   // Un área verde es su lista de puntos; un estacionamiento (tipo 7) o una cancha la llevan en `poly` (data.js).
   const poly=a=>a.poly||a,over=(tab==='areas'?[...D.GROUNDS,...D.GREENS]:D.GROUNDS.filter(g=>g.kind===7)).filter(a=>inPoly(poly(a),p));
   return least(over,a=>area(poly(a)))??(tab==='areas'&&inPoly(D.TERRAIN,p)&&D.TERRAIN_ID||null)}
