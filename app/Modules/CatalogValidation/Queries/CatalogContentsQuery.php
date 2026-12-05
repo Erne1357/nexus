@@ -185,6 +185,18 @@ final class CatalogContentsQuery
     }
 
     /**
+     * Los registros de la revisión con esos ids, que llegan del navegador, en una sola consulta: los que no son de la
+     * revisión, o no son un id, no vienen.
+     *
+     * @param  array<int, mixed>  $ids
+     * @return Collection<int, Model>
+     */
+    public function findMany(CatalogReview $review, array $ids): Collection
+    {
+        return $this->query($review)->whereKey(array_values(array_filter($ids, Str::isUuid(...))))->get();
+    }
+
+    /**
      * Los registros de la revisión como consulta, por clave, sin los borrados: la base de records(), contains() y
      * de la lista paginada de la pantalla (CatalogRecordsQuery).
      *

@@ -3,6 +3,7 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\CatalogValidation\Actions\CreateTermReviews;
 use App\Modules\CatalogValidation\Actions\DisableReviewTeacher;
+use App\Modules\CatalogValidation\Actions\DisableReviewTeachers;
 use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
@@ -172,4 +173,71 @@ describe('la revisión de docentes (CV19)', function () {
 
         disablePage($viewer, ['department' => $this->sis->id])->assertDontSeeHtml('askDisable');
     })->with(['admin', 'subdirección']);
+});
+
+describe('DisableReviewTeachers (CV19, en bloque)', function () {
+    it('CV19: inhabilita a varios con el motivo «Inhabilitado» y bitácora, y omite al que ya no se puede sin detener a los demás', function () {
+        $first = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
+        $second = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'BBBB800101BB2']);
+        $inactive = Teacher::factory()->adscribedTo($this->sis)->inactive()->create(['rfc' => 'CCCC800101CC3']);
+
+        $result = app(DisableReviewTeachers::class)->handle($this->review, collect([$first, $inactive, $second]), $this->jefe);
+
+        expect($result['disabled'])->toBe([$first->id, $second->id])
+            ->and($result['skipped'])->toBe(['CCCC800101CC3: Los docentes inactivos no se validan: solo se pueden ver.'])
+            ->and($first->fresh()->deactivation_reason)->toBe(TeacherDeactivationReason::Unknown)
+            ->and($second->fresh()->is_active)->toBeFalse()
+            ->and(Activity::query()->where('event', 'disabled')->count())->toBe(2)
+            ->and($this->review->fresh()->status)->toBe(ReviewStatus::InReview);
+    });
+});
+
+describe('«Inhabilitar N» en la revisión de docentes (CV19)', function () {
+    it('CV19: un docente activo ya revisado también se elige y la barra de selección trae «Inhabilitar»', function () {
+        $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
+        app(MarkRecordsReviewed::class)->handle($this->review, [$teacher->id], $this->jefe);
+
+        $dom = domOf(disablePage(query: ['revision' => 'todos'])->html());
+
+        expect($dom->querySelector('[data-testid="select-AAAA800101AA1"]'))->not->toBeNull()
+            ->and($dom->querySelector('[data-testid="selection-bar"] [data-testid="disable-selected"]'))->not->toBeNull();
+    });
+
+    it('CV19: confirmar inhabilita a los elegidos, avisa cuántos y omite, con aviso, a quien ocupa un puesto (CV-S8)', function () {
+        $first = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
+        $second = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'BBBB800101BB2']);
+        $holder = Teacher::factory()->adscribedTo($this->sis)->create([
+            'rfc' => 'HHHH800101HH1',
+            'user_id' => User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create()->id,
+        ]);
+
+        $component = disablePage()
+            ->call('askDisableSelected', [$first->id, $second->id, $holder->id])
+            ->assertSet('showDisableSelected', true)
+            ->assertSee('¿Inhabilitar a 3 docentes?')
+            ->call('disableSelected')
+            ->assertHasNoErrors()
+            ->assertSet('showDisableSelected', false)
+            ->assertDispatched('review-teachers-disabled', ids: [$first->id, $second->id]);
+
+        expect($first->fresh()->is_active)->toBeFalse()
+            ->and($second->fresh()->is_active)->toBeFalse()
+            ->and($holder->fresh()->is_active)->toBeTrue()
+            ->and(lastToastOf($component)['title'])->toBe('Se omitió 1 docente')
+            ->and(lastToastOf($component)['description'])->toContain('HHHH800101HH1');
+    });
+
+    it('sin elegidos válidos no abre el modal', function () {
+        disablePage()->call('askDisableSelected', ['no-es-un-id'])->assertHasErrors('selected.0')->assertSet('showDisableSelected', false);
+        disablePage()->call('askDisableSelected', [])->assertHasErrors('selected')->assertSet('showDisableSelected', false);
+    });
+
+    it('negativo de alcance: el jefe de otro departamento no inhabilita a mis docentes', function () {
+        $teacher = Teacher::factory()->adscribedTo($this->sis)->create();
+        $other = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create();
+
+        disablePage($other)->call('askDisableSelected', [$teacher->id])->call('disableSelected');
+
+        expect($teacher->fresh()->is_active)->toBeTrue();
+    });
 });
