@@ -1,10 +1,13 @@
 <?php
 
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Scheduling\Queries\GroupClosingFlags;
 use App\Modules\Scheduling\Queries\GroupClosingFlagsQuery;
+use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use Tests\Support\Staffing\ClosingWorld;
 
 /*
@@ -80,4 +83,18 @@ it('de todo el periodo da los grupos activos de cada campus y departamento', fun
         $own->id => "{$this->world->campus->id}|{$this->world->department->id}",
         $other->id => "{$c1->id}|{$this->world->department->id}",
     ])->sortKeys()->all());
+});
+
+it('HC-15 (5 de diciembre de 2026): un HC-03 o un HC-12 guardado no detiene el cierre mientras el parámetro esté encendido', function () {
+    [$typical, $hours, $room] = [$this->world->group(), $this->world->group(), $this->world->group()];
+    foreach (['HC-03' => $typical, 'HC-12' => $hours, 'HC-02' => $room] as $rule => $group) {
+        ScheduleConflict::factory()->create(['rule' => $rule, 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
+    }
+    $stored = fn (): array => $this->flags->ofLoad($this->world->load)->map(fn (GroupClosingFlags $flags): bool => $flags->storedHardConflict)->all();
+
+    expect($stored())->toEqual([$typical->id => false, $hours->id => false, $room->id => true]);
+
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
+
+    expect($stored())->toEqual([$typical->id => true, $hours->id => true, $room->id => true]);
 });
