@@ -46,8 +46,9 @@ class MapElement extends Model
     /**
      * Cómo se nombra el elemento en un mensaje o en la lista: la etiqueta de su tipo y su nombre o, sin nombre, su
      * llave («Oficina Cubículo 9»). El terreno es solo su etiqueta; un edificio lleva el nombre de su edificio del
-     * catálogo si lo tiene (quien lista carga `building` antes); y si el texto ya empieza con la etiqueta, no se
-     * repite («Edificio Rivera Lara», no «Edificio Edificio Rivera Lara»).
+     * catálogo si lo tiene; un salón o laboratorio, la clave de su salón del catálogo; y una entrada, su nombre y el de su
+     * edificio del catálogo («Entrada · Edificio Sistemas»). Quien lista carga `building` y `room` antes. Si el texto ya empieza con la etiqueta,
+     * no se repite («Edificio Rivera Lara», no «Edificio Edificio Rivera Lara»).
      *
      * @return Attribute<string, never>
      */
@@ -60,9 +61,37 @@ class MapElement extends Model
                 return $kind;
             }
 
-            $name = ($this->kind === MapElementKind::Building ? $this->building?->name : null) ?? $this->name ?? $this->key;
+            $name = match ($this->kind) {
+                MapElementKind::Building => $this->building?->name ?? $this->name,
+                MapElementKind::Classroom, MapElementKind::Laboratory => $this->room?->code ?? $this->name,
+                default => $this->name,
+            };
+
+            if ($this->kind === MapElementKind::Entrance) {
+                $label = $name === null ? $kind : (mb_stripos($name, $kind) === 0 ? $name : "{$kind} {$name}");
+
+                return $this->building === null ? $label : "{$label} · {$this->building->name}";
+            }
+
+            $name ??= $this->key;
 
             return mb_stripos($name, $kind) === 0 ? $name : "{$kind} {$name}";
+        });
+    }
+
+    /**
+     * Lo que dice el renglón de la lista: la etiqueta, y un andador o un área verde sin nombre llevan su tipo y el número
+     * con que termina su llave («Andador 12», no «Andador walk-12»). Los mensajes de las Actions y de publicar siguen
+     * con la llave completa (`label`).
+     *
+     * @return Attribute<string, never>
+     */
+    protected function listLabel(): Attribute
+    {
+        return Attribute::get(function (): string {
+            $numbered = $this->name === null && in_array($this->kind, [MapElementKind::Walkway, MapElementKind::Green], true) && preg_match('/\d+$/', $this->key, $number) === 1;
+
+            return $numbered ? "{$this->kind->label()} {$number[0]}" : $this->label;
         });
     }
 

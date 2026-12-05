@@ -8,13 +8,15 @@
 
     @include("facilities::map-editor.fields.{$view}")
 
-    @include('facilities::map-editor.fields.photo')
+    @if ($hasPhoto)
+        @include('facilities::map-editor.fields.photo')
+    @endif
 
     @include('facilities::map-editor.fields.points')
 
     <div class="flex flex-wrap items-center gap-2 pt-2">
         <x-button label="Guardar" type="submit" class="btn-primary" spinner="saveElement" data-testid="map-form-save" />
-        @unless ($creating)
+        @unless ($creating || ! $hideable)
             @if ($isActive)
                 <x-button label="Ocultar del mapa" icon="o-eye-slash" class="btn-ghost" wire:click="hideElement" spinner="hideElement" />
             @else

@@ -11,7 +11,9 @@
             @endif
         </div>
     @endforeach
-    @error('form.points') <p class="text-sm text-error">{{ $message }}</p> @enderror
+    @foreach ($errors->get('form.points') as $message)
+        <p class="text-sm text-error">{{ $message }}</p>
+    @endforeach
     @if ($canAddPoint)
         <x-button label="Agregar coordenada" icon="o-plus" class="btn-ghost btn-sm" wire:click="addPoint" />
     @endif

@@ -10,7 +10,9 @@ use App\Modules\Facilities\Actions\UpdateRoom;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -156,7 +158,7 @@ it('abrir un edificio o un alta pone el formulario en la columna izquierda, y gu
 it('la pestaña de edificios ofrece «Nuevo edificio», que abre el formulario de alta; las que todavía no se editan, no', function () {
     Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
         ->assertSeeHtml('data-testid="map-editor-new"')->assertSeeHtml('wire:click="startCreating"')->assertSee('Nuevo edificio')
-        ->set('tab', 'walkways')->assertDontSeeHtml('data-testid="map-editor-new"')
+        ->set('tab', 'parkings')->assertDontSeeHtml('data-testid="map-editor-new"')
         ->set('tab', 'buildings')->call('startCreating')->assertSet('creating', true)
         ->assertSeeLivewire('facilities::components.map-element-form')->assertDontSeeHtml('data-testid="map-editor-new"');
 });
@@ -198,6 +200,72 @@ it('la lista de edificios trae los nombres del catálogo sin una consulta por re
 
     // Una al revisar el borrador (MP-12) y una para la lista.
     expect($reads)->toHaveCount(2);
+});
+
+/*
+| Las pestañas Entradas, Andadores y Áreas (tarea 1.105.7): su lista, su alta, lo que dice cada renglón y qué busca la búsqueda.
+*/
+
+it('Entradas: lista las entradas con su nombre y el de su edificio, y la búsqueda mira el edificio', function () {
+    MapElement::factory()->for($this->campus)->entrance($this->building)->create(['name' => 'Entrada']);
+    MapElement::factory()->for($this->campus)->walkway()->create(['key' => 'walk-12']);
+
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'entrances')
+        ->assertSee('Entrada · Edificio Y')->assertDontSee('Andador 12')->assertSee('Nueva entrada')
+        ->set('search', 'edificio y')->assertSee('Entrada · Edificio Y')
+        ->set('search', 'otro')->assertDontSee('Entrada · Edificio Y')
+        ->set('search', '')->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
+});
+
+it('Andadores: un andador sin nombre se lista con su tipo y el número de su llave', function () {
+    MapElement::factory()->for($this->campus)->walkway()->create(['key' => 'walk-12']);
+
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'walkways')
+        ->assertSee('Andador 12')->assertDontSee('walk-12')->assertSee('Nuevo andador')
+        ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
+});
+
+it('Áreas: el terreno va primero, una cancha con edificio no sale, y el alta no ofrece el terreno', function () {
+    MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur']);
+    MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Green, 'key' => 'green-3']);
+    MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
+
+    $rows = Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'areas')
+        ->assertSee('Cancha Sur')->assertSee('Área verde 3')->assertDontSee('Cancha Principal')->assertSee('Nueva área')
+        ->viewData('rows');
+
+    expect($rows->first()->kind)->toBe(MapElementKind::Terrain);
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'areas')->call('edit', $this->terrain->id)->assertSeeLivewire('facilities::components.map-element-form')
+        ->call('closeForm')->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
+});
+
+it('decisión 9: un salón se lista con la clave de su salón del catálogo, sin una consulta por renglón', function () {
+    $this->actingAs($this->admin);
+
+    foreach (['101', '102', '103'] as $code) {
+        app(SaveMapSpace::class)->handle($this->campus, null, ['kind' => MapElementKind::Classroom, 'building_id' => $this->building->building_id,
+            'floor' => 1, 'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]), 'room' => ['code' => $code, 'type' => 'aula', 'capacity' => 30]]);
+    }
+
+    app(UpdateRoom::class)->handle(Room::query()->where('code', '101')->sole(), ['code' => 'LAB1']);
+    MapElement::factory()->for($this->campus)->entrance($this->building)->create(['name' => 'Entrada']);
+
+    DB::enableQueryLog();
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'spaces')->assertSee('Salón LAB1')->assertSee('Salón 102')
+        ->set('tab', 'entrances')->assertSee('Entrada · Edificio Y');
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    expect(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "rooms"')))->toHaveCount(1);
+});
+
+it('decisión 10: el nombre del edificio no lista todos sus espacios, pero sí su renglón y sus entradas', function () {
+    MapElement::factory()->space($this->building)->create(['name' => 'Cubículo 1']);
+
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'spaces')
+        ->set('search', 'Edificio Y')->assertDontSee('Cubículo 1')
+        ->set('search', 'cubículo')->assertSee('Cubículo 1')
+        ->set('search', 'Edificio Y')->set('tab', 'buildings')->assertSee('Edificio Y');
 });
 
 /*
@@ -253,7 +321,7 @@ describe('pestaña Espacios', function () {
         Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
             ->set('search', 'cómputo')->assertSee('Centro de Cómputo')->assertDontSee('Edificio Z')
             ->set('search', 'cc9')->assertSee('Centro de Cómputo')->assertDontSee('Edificio Z')
-            ->set('tab', 'spaces')->set('search', 'lab7')->assertSee('Salón 910')->assertDontSee('Cubículo Z1');
+            ->set('tab', 'spaces')->set('search', 'lab7')->assertSee('Salón LAB7')->assertDontSee('Cubículo Z1');
     });
 
     it('«Nuevo espacio» sale solo con un edificio elegido y abre el formulario con ese edificio y ese piso', function () {

@@ -9,6 +9,7 @@ use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Queries\RoomQuery;
+use App\Modules\Facilities\Rules\MapElementRules;
 use App\Modules\Facilities\Rules\RoomRules;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -49,8 +50,10 @@ trait EditsMapSpaces
     {
         return [
             'view' => 'space',
+            'photo' => true,
+            'hideable' => fn (): bool => true,
             'fields' => ['building_id', 'floor', 'kind', 'name', 'room_code', 'room_type', 'capacity', 'department_id'],
-            'attributes' => ['description', 'synonyms'],
+            'attributes' => ['description', 'synonyms', 'sport'],
             'errors' => [
                 'room.code' => 'form.room_code',
                 'room.type' => 'form.room_type',
@@ -150,6 +153,7 @@ trait EditsMapSpaces
             'form.kind' => ['required', Rule::in(array_column(MapElementKind::insideBuilding(), 'value'))],
             'form.description' => ['nullable', 'string'],
             'form.synonyms' => ['nullable', 'string'],
+            'form.sport' => ['nullable', Rule::in(array_keys(MapElementRules::SPORTS))],
         ];
 
         if (! $this->spaceHasRoom()) {
@@ -185,6 +189,8 @@ trait EditsMapSpaces
             'floorOptions' => [['id' => 1, 'name' => 'Piso 1'], ['id' => 2, 'name' => 'Piso 2']],
             'kindOptions' => array_map(fn (MapElementKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], MapElementKind::insideBuilding()),
             'withRoom' => $withRoom,
+            'withSport' => $this->kind() === MapElementKind::Court,
+            'sportOptions' => $this->sportOptions(),
             'roomTypeOptions' => $rooms->typeOptions(),
             // Los departamentos activos como «clave · nombre» y el dueño guardado aunque ya no lo esté; guardan el id, que es lo que lleva el salón.
             'ownerOptions' => $withRoom ? $rooms->ownerOptions($this->loaded['department_id'] ?? null) : [],
@@ -202,7 +208,7 @@ trait EditsMapSpaces
     private function spaceData(?MapElement $element): array
     {
         $kind = $this->kind();
-        $data = ['kind' => $kind, 'attributes' => Arr::only($this->form, ['description', 'synonyms'])]
+        $data = ['kind' => $kind, 'attributes' => Arr::only($this->form, ['description', 'synonyms', 'sport'])]
             + ($element === null ? Arr::only($this->form, ['building_id', 'floor']) : $this->changed(['floor']));
 
         if (! $kind->hasCatalogRoom()) {

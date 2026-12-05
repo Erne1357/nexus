@@ -3,14 +3,19 @@
 use App\Modules\Core\Exceptions\InvalidPhoto;
 use App\Modules\Core\Exceptions\PhotoNotSaved;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Facilities\Actions\CreateMapElement;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapEditorTab;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\MapShape;
+use App\Modules\Facilities\Livewire\Concerns\EditsMapAreas;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapBuildings;
+use App\Modules\Facilities\Livewire\Concerns\EditsMapEntrances;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapSpaces;
+use App\Modules\Facilities\Livewire\Concerns\EditsMapWalkways;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use App\Modules\Facilities\Rules\MapElementRules;
 use App\Modules\Facilities\Support\MapCoordinate;
 use App\Modules\Facilities\Support\MapPhotos;
 use App\Modules\Facilities\Support\MapProjection;
@@ -46,7 +51,7 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
-    use EditsMapBuildings, EditsMapSpaces, WithFileUploads;
+    use EditsMapAreas, EditsMapBuildings, EditsMapEntrances, EditsMapSpaces, EditsMapWalkways, WithFileUploads;
 
     private const string POINT_MESSAGE = 'Escribe la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
 
@@ -80,6 +85,10 @@ new class extends Component
     #[Locked]
     public bool $isActive = true;
 
+    /** Si el elemento abierto se puede ocultar (`hideable` de la pestaña): el terreno del campus no. */
+    #[Locked]
+    public bool $hideable = true;
+
     /** Lo que se edita: la etiqueta del elemento o, en un alta, la de la pestaña («Nuevo edificio», «Nuevo espacio»). */
     #[Locked]
     public string $heading = '';
@@ -110,7 +119,8 @@ new class extends Component
             || ($inBuilding !== null && $inBuilding !== ($element->building_id !== null))), 404);
 
         $this->form = array_fill_keys([...$definition['fields'], ...$definition['attributes']], null);
-        $this->heading = $element?->label ?? $editorTab->newLabel();
+        $this->heading = $element?->listLabel ?? $editorTab->newLabel();
+        $this->hideable = $definition['hideable']($element);
 
         if ($element !== null) {
             $this->form = [...$this->form, ...Arr::only($element->attributes, $definition['attributes'])];
@@ -169,6 +179,8 @@ new class extends Component
     {
         $element = $this->guard();
         $definition = $this->tab();
+        // Una pestaña sin foto no la recibe.
+        $this->photo = $definition['photo'] ? $this->photo : null;
         // Campos, coordenadas y foto en una sola vuelta: con cualquier falta no se escribe nada.
         $this->validate($definition['rules']() + $this->pointRules() + ($this->photo === null ? [] : ['photo' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']]), $this->messages());
 
@@ -179,8 +191,13 @@ new class extends Component
             $data['points'] = $this->points($element);
         }
 
+        $authorize = $definition['authorize'] ?? null;
+
         try {
-            $definition['authorize']($element, $data);
+            if ($authorize !== null) {
+                $authorize($element, $data);
+            }
+
             $saved = $definition['save']($this->campus(), $element, $data, $element === null ? null : $this->loadedAtDate());
         } catch (ValidationException $e) {
             $this->failWith($e);
@@ -211,6 +228,7 @@ new class extends Component
     public function removePhoto(): void
     {
         $element = $this->guard();
+        abort_unless($this->tab()['photo'], 403);
 
         if ($element === null) {
             return;
@@ -239,6 +257,7 @@ new class extends Component
 
         return $definition['options']() + [
             'view' => $definition['view'],
+            'hasPhoto' => $definition['photo'],
             'creating' => $this->elementId === null,
             'canAddPoint' => count($this->form['points']) < $shape->maxPoints(),
             'canRemovePoint' => count($this->form['points']) > $shape->minPoints(),
@@ -250,19 +269,20 @@ new class extends Component
      * Lo que la pestaña sabe, en un solo lugar (su trait):
      *
      * - `view`: el parcial de sus campos (Views/map-editor/fields);
+     * - `photo`: si lleva foto, y `hideable`: si el elemento abierto se puede ocultar (el terreno del campus no);
      * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario;
      * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió (`parentId` y el piso);
      * - `updated` (opcional): lo que hace cuando el admin cambia uno de sus campos;
      * - `rules`: la forma de sus campos, y `options`: lo que su parcial lista;
      * - `data`: lo que manda a su Action, sin las coordenadas;
-     * - `authorize`: la policy del catálogo que su guardado escribe;
+     * - `authorize` (opcional): la policy del catálogo que su guardado escribe; sin catálogo, no hay nada que pedir;
      * - `save`: su Action, con el campus, el elemento, los datos y el `updated_at` que se vio;
      * - `errors`: llave del error de la Action => campo del formulario, para las que no se llaman como su campo.
      *
-     * @return array{view: string, fields: list<string>, attributes: list<string>,
+     * @return array{view: string, photo: bool, hideable: Closure(?MapElement): bool, fields: list<string>, attributes: list<string>,
      *     errors: array<string, string>, load: Closure(?MapElement, ?int): void, updated?: Closure(string): void, rules: Closure(): array<string, mixed>,
      *     options: Closure(): array<string, mixed>, data: Closure(?MapElement): array<string, mixed>,
-     *     authorize: Closure(?MapElement, array<string, mixed>): void,
+     *     authorize?: Closure(?MapElement, array<string, mixed>): void,
      *     save: Closure(Campus, ?MapElement, array<string, mixed>, ?Carbon): MapElement}
      */
     private function tab(): array
@@ -270,6 +290,9 @@ new class extends Component
         return match ($this->editorTab()) {
             MapEditorTab::Buildings => $this->buildingsTab(),
             MapEditorTab::Spaces => $this->spacesTab(),
+            MapEditorTab::Entrances => $this->entrancesTab(),
+            MapEditorTab::Walkways => $this->walkwaysTab(),
+            MapEditorTab::Areas => $this->areasTab(),
             default => abort(404),
         };
     }
@@ -289,6 +312,28 @@ new class extends Component
     private function changed(array $keys): array
     {
         return array_diff_assoc(Arr::only($this->form, $keys), $this->loaded);
+    }
+
+    /**
+     * El nombre, como lo mandan las pestañas que lo llevan: lo que cambió, y vacío es ninguno (null).
+     *
+     * @return array{name?: ?string}
+     */
+    private function changedName(): array
+    {
+        return array_map(fn (mixed $name): ?string => filled($name) ? trim($name) : null, $this->changed(['name']));
+    }
+
+    /**
+     * El guardado de las pestañas que no escriben catálogo: CreateMapElement en un alta, UpdateMapElement en una edición.
+     *
+     * @return Closure(Campus, ?MapElement, array<string, mixed>, ?Carbon): MapElement
+     */
+    private function plainSave(): Closure
+    {
+        return fn (Campus $campus, ?MapElement $element, array $data, ?Carbon $expected): MapElement => $element === null
+            ? app(CreateMapElement::class)->handle($campus, $this->kind(), $data)
+            : app(UpdateMapElement::class)->handle($element, $data, $expected);
     }
 
     /**
@@ -377,6 +422,16 @@ new class extends Component
     }
 
     /**
+     * Los deportes de una cancha como opciones de x-select.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function sportOptions(): array
+    {
+        return array_map(fn (string $id, string $name): array => ['id' => $id, 'name' => $name], array_keys(MapElementRules::SPORTS), MapElementRules::SPORTS);
+    }
+
+    /**
      * Los puntos que viajan: el renglón cuyo texto sigue como se abrió lleva el punto guardado, con todos sus
      * decimales; el que cambió o se agregó, lo tecleado.
      *
@@ -434,7 +489,7 @@ new class extends Component
     private function adopt(MapElement $element): void
     {
         $this->elementId = $element->id;
-        $this->heading = $element->label;
+        $this->heading = $element->listLabel;
         $this->loadedAt = $element->updated_at?->toIso8601String();
         $this->loadedPoints = $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
         $this->loaded = Arr::only($this->form, $this->tab()['fields']);
@@ -447,6 +502,8 @@ new class extends Component
         if ($element === null) {
             return;
         }
+
+        abort_unless($this->hideable, 403);
 
         try {
             app(UpdateMapElement::class)->handle($element, ['is_active' => $active], $this->loadedAtDate());

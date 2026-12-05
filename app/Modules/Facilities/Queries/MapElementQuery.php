@@ -81,10 +81,10 @@ final class MapElementQuery
     }
 
     /**
-     * La lista de una pestaña del editor: elementos de `$kinds`, con los ocultos si se piden y con el nombre de su
-     * edificio del catálogo, que es el que muestra la etiqueta de un edificio. La búsqueda mira el nombre y la llave del
-     * elemento y lo que el catálogo dice de él: el nombre y la clave de su edificio y la clave de su salón (un edificio
-     * renombrado en Edificios se encuentra por su nombre de hoy). `$inBuilding` separa los que van dentro de un edificio
+     * La lista de una pestaña del editor: elementos de `$kinds`, con los ocultos si se piden y con el edificio y el salón
+     * del catálogo, que son los que muestra su etiqueta. La búsqueda mira el nombre y la llave del
+     * elemento y lo que el catálogo dice de él: el nombre y la clave de su edificio, en un edificio y en una entrada, y la
+     * clave de su salón (un edificio renombrado en Edificios se encuentra por su nombre de hoy). `$inBuilding` separa los que van dentro de un edificio
      * (true) de los de afuera (false); `$buildingId`, `$floor` y `$parentId` acotan por edificio, piso y estacionamiento.
      *
      * @param  list<MapElementKind>  $kinds
@@ -93,17 +93,21 @@ final class MapElementQuery
     public function forList(string $campusId, array $kinds, string $search = '', bool $withHidden = true, ?string $buildingId = null, ?int $floor = null, ?string $parentId = null, ?bool $inBuilding = null): LengthAwarePaginator
     {
         return MapElement::query()
-            ->with('building:id,name')
+            ->with(['building:id,name', 'room:id,code'])
             ->where('campus_id', $campusId)
             ->whereIn('kind', $kinds)
             ->when(trim($search) !== '', fn ($query) => $query->where(fn ($query) => TextSearch::apply($query, ['name', 'key'], $search)
-                ->orWhereHas('building', fn ($building) => TextSearch::apply($building, ['name', 'code'], $search))
+                // El edificio del catálogo cuenta donde la etiqueta lo muestra (su renglón y sus entradas), no en sus espacios.
+                ->orWhere(fn ($query) => $query->whereIn('kind', [MapElementKind::Building, MapElementKind::Entrance])
+                    ->whereHas('building', fn ($building) => TextSearch::apply($building, ['name', 'code'], $search)))
                 ->orWhereHas('room', fn ($room) => TextSearch::apply($room, ['code'], $search))))
             ->when(! $withHidden, fn ($query) => $query->where('is_active', true))
             ->when($inBuilding !== null, fn ($query) => $inBuilding ? $query->whereNotNull('building_id') : $query->whereNull('building_id'))
             ->when($buildingId !== null, fn ($query) => $query->where('building_id', $buildingId))
             ->when($floor !== null, fn ($query) => $query->where('floor', $floor))
             ->when($parentId !== null, fn ($query) => $query->where('parent_id', $parentId))
+            // El terreno del campus va primero en Áreas.
+            ->orderByRaw('kind = ? desc', [MapElementKind::Terrain->value])
             ->orderBy('position')
             ->orderBy('id')
             ->paginate(15);

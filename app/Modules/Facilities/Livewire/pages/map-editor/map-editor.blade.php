@@ -113,7 +113,7 @@
                         @forelse ($rows as $element)
                             <li data-testid="map-element-row" wire:key="element-{{ $element->id }}">
                                 <button type="button" wire:click="edit('{{ $element->id }}')" @class(['flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-base-200', 'text-neutral' => ! $element->is_active])>
-                                    <span class="min-w-0 truncate">{{ $element->label }}</span>
+                                    <span class="min-w-0 truncate">{{ $element->listLabel }}</span>
                                     <span class="flex shrink-0 items-center gap-1">
                                         @if (in_array($element->id, $violationIds, true))
                                             <x-core::status-badge tone="error" label="Fuera de regla" />

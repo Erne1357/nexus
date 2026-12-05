@@ -14,9 +14,12 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Support\MapCoordinate;
+use App\Modules\Facilities\Support\MapProjection;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -583,5 +586,160 @@ describe('pestaña Espacios', function () {
         ($this->spaces)()->assertSeeHtml('<h2 class="text-lg font-semibold">Nuevo espacio</h2>')->assertSeeHtml('wire:model="form.building_id"');
         ($this->spaces)($office->id)->assertSeeHtml('<h2 class="text-lg font-semibold">Oficina Cubículo 9</h2>')->assertDontSeeHtml('wire:model="form.building_id"')
             ->assertViewHas('buildingName', $this->building->building->name);
+    });
+});
+
+/*
+| Las pestañas Entradas, Andadores y Áreas del mismo formulario (tarea 1.105.7): se guardan con CreateMapElement y
+| UpdateMapElement y mandan solo lo que cambió; no llevan foto, y el terreno del campus no se oculta.
+*/
+
+describe('pestañas Entradas, Andadores y Áreas', function () {
+    beforeEach(function () {
+        $this->building = MapElement::factory()->for($this->campus)->building()->create(['key' => 'Edificio Y']);
+        $this->texts = fn (array $meters): array => array_map(fn (array $point): string => MapCoordinate::format(...$point), mapLatLng($meters));
+        $this->tab = fn (string $tab, ?string $id = null, ?string $parent = null, ?User $user = null): Testable => Livewire::actingAs($user ?? $this->admin)
+            ->test('facilities::components.map-element-form', ['tab' => $tab, 'elementId' => $id, 'parentId' => $parent]);
+    });
+
+    it('da de alta una entrada, un andador y una cancha desde su pestaña', function () {
+        $building = MapElement::factory()->for($this->campus)->building()->create();
+        $at = fn (array $meters): array => collect($meters)->map(fn (array $m): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$m)))->all();
+        $form = fn (string $tab, ?string $parent = null): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => $tab, 'elementId' => null, 'parentId' => $parent]);
+
+        $form('entrances', $building->building_id)->assertSet('form.name', 'Entrada')->assertCount('form.points', 1)->set('form.points', $at([[20, 21]]))->call('saveElement')->assertHasNoErrors();
+        $form('walkways')->assertSet('form.width', 3)->assertCount('form.points', 2)->set('form.points', $at([[0, 30], [50, 30]]))->call('saveElement')->assertHasNoErrors();
+        $form('areas')->set('form.kind', 'court')->set('form.name', 'Cancha nueva')->set('form.sport', 'basketball')->set('form.points', $at([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::Entrance)->sole()->attributes['estimated'])->toBeFalse()
+            ->and(MapElement::query()->where('kind', MapElementKind::Walkway)->sole()->attributes['width'])->toEqual(3)
+            ->and(MapElement::query()->where('kind', MapElementKind::Court)->sole()->attributes['sport'])->toBe('basketball');
+    });
+
+    it('una entrada lejos de su edificio y un andador demasiado angosto son errores en su campo', function () {
+        $building = MapElement::factory()->for($this->campus)->building()->create();
+        $at = fn (array $meters): array => collect($meters)->map(fn (array $m): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$m)))->all();
+        $form = fn (string $tab, ?string $parent = null): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => $tab, 'elementId' => null, 'parentId' => $parent]);
+
+        $form('entrances', $building->building_id)->set('form.points', $at([[20, 35]]))->call('saveElement')->assertHasErrors('form.points');
+        $form('walkways')->set('form.width', 0.3)->set('form.points', $at([[0, 30], [50, 30]]))->call('saveElement')->assertHasErrors('form.width');
+    });
+
+    it('el terreno del campus se edita pero no se oculta ni se da de alta otro', function () {
+        $terrain = MapElement::query()->where('kind', MapElementKind::Terrain)->sole();
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $terrain->id])
+            ->assertDontSee('Ocultar del mapa')->call('hideElement')->assertForbidden();
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => null])
+            ->assertDontSee('Terreno del campus');
+    });
+
+    it('el formulario del terreno solo tiene sus esquinas y se guarda', function () {
+        $terrain = MapElement::query()->where('kind', MapElementKind::Terrain)->sole();
+        $corners = ($this->texts)([[-300, -300], [310, -300], [300, 300], [-300, 300]]);
+
+        ($this->tab)('areas', $terrain->id)->assertDontSee('Nombre')->assertDontSee('Tipo')->assertSeeHtml('data-testid="map-form-point"')
+            ->set('form.points', $corners)->call('saveElement')->assertHasNoErrors();
+
+        expect($terrain->fresh()->points[1][1])->toBe(MapCoordinate::parse($corners[1])[1]);
+    });
+
+    it('decisión 5: guardar una entrada manda estimated en false aunque nada cambie; el edificio es de solo lectura', function () {
+        $entrance = MapElement::factory()->for($this->campus)->entrance($this->building)->create(['attributes' => ['estimated' => true]]);
+
+        ($this->tab)('entrances', $entrance->id)->assertDontSeeHtml('wire:model="form.building_id"')->assertSeeHtml('data-testid="map-form-building"')
+            ->call('saveElement')->assertHasNoErrors();
+
+        expect($entrance->fresh()->attributes['estimated'])->toBeFalse();
+    });
+
+    it('decisión 5: una entrada sin edificio es un error en el edificio', function () {
+        ($this->tab)('entrances')->set('form.points', ($this->texts)([[20, 0]]))->set('form.building_id', null)->call('saveElement')->assertHasErrors('form.building_id');
+    });
+
+    it('decisión 5: el edificio de la entrada llega preseleccionado con parentId y se elige entre los del mapa', function () {
+        ($this->tab)('entrances', null, $this->building->building_id)->assertSet('form.building_id', $this->building->building_id)
+            ->assertViewHas('buildingOptions', fn (array $options): bool => array_column($options, 'id') === [$this->building->building_id]);
+    });
+
+    it('decisión 7: el tipo del área es de solo lectura al editar y el terreno nunca se ofrece', function () {
+        $court = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur', 'attributes' => ['sport' => 'soccer']]);
+
+        ($this->tab)('areas', $court->id)->assertSet('form.sport', 'soccer')->assertDontSeeHtml('wire:model.live="form.kind"')
+            ->set('form.kind', 'green')->set('form.sport', 'basketball')->call('saveElement')->assertHasNoErrors();
+        expect($court->fresh())->kind->toBe(MapElementKind::Court)->and($court->fresh()->attributes['sport'])->toBe('basketball');
+
+        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green'])
+            ->set('form.kind', 'terrain')->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasErrors('form.kind');
+    });
+
+    it('decisión 7: un área verde no lleva nombre y el deporte es solo de la cancha', function () {
+        ($this->tab)('areas')->assertViewHas('withName', true)->assertViewHas('withSport', false)
+            ->set('form.kind', 'court')->assertViewHas('withSport', true)
+            ->set('form.kind', 'green')->assertViewHas('withName', false)->assertViewHas('withSport', false)
+            ->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::Green)->sole()->name)->toBeNull();
+    });
+
+    it('decisión 8: una cancha dentro de un edificio también elige su deporte en el formulario de Espacios', function () {
+        $court = MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
+        $office = MapElement::factory()->space($this->building)->create(['name' => 'Cubículo 1']);
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => $court->id])
+            ->assertSeeHtml('wire:model="form.sport"')->set('form.sport', 'basketball')->call('saveElement')->assertHasNoErrors();
+        expect($court->fresh()->attributes['sport'])->toBe('basketball');
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => $office->id])
+            ->assertDontSeeHtml('wire:model="form.sport"');
+    });
+
+    it('decisión 4: el 404 mira también el lugar: Espacios no abre lo de afuera, Áreas no abre lo de adentro, y Estacionamientos no abre', function () {
+        $outside = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur']);
+        $inside = MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => $outside->id])->assertNotFound();
+        ($this->tab)('areas', $inside->id)->assertNotFound();
+        ($this->tab)('areas', $outside->id)->assertOk();
+        ($this->tab)('parkings')->assertNotFound();
+        ($this->tab)('entrances', $this->building->id)->assertNotFound();
+    });
+
+    it('decisión 2: ni entradas, andadores ni áreas llevan foto; un andador se oculta y se vuelve a mostrar', function () {
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+
+        foreach (['entrances', 'walkways', 'areas'] as $tab) {
+            ($this->tab)($tab)->assertDontSeeHtml('wire:model="photo"');
+        }
+
+        ($this->tab)('walkways', $walkway->id)->assertSee('Ocultar del mapa')->call('hideElement');
+        expect($walkway->fresh()->is_active)->toBeFalse();
+        ($this->tab)('walkways', $walkway->id)->assertSee('Mostrar en el mapa');
+        ($this->tab)('buildings')->assertSeeHtml('wire:model="photo"');
+    });
+
+    it('MP-06: sin el permiso, ninguno de los tres formularios abre ni guarda', function (string $tab) {
+        $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+        $element = MapElement::factory()->for($this->campus)->walkway()->create();
+
+        ($this->tab)($tab, null, null, $user)->assertForbidden();
+        Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'walkways', 'elementId' => $element->id])->assertForbidden();
+    })->with(['entrances', 'walkways', 'areas']);
+
+    it('MP-06: quien pierde el permiso con el formulario de un andador abierto no guarda', function () {
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+        $form = ($this->tab)('walkways', $walkway->id);
+        $this->actingAs(User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create());
+
+        $form->set('form.width', 5)->call('saveElement')->assertForbidden();
+        expect($walkway->fresh()->attributes['width'])->toEqual(3);
+    });
+
+    it('decisión 11: las coordenadas muestran todos sus errores, no solo el primero', function () {
+        $errors = (new ViewErrorBag)->put('default', new MessageBag(['form.points' => ['Primer error.', 'Segundo error.']]));
+        view()->share('errors', $errors);
+        $html = view('facilities::map-editor.fields.points', ['form' => ['points' => ['']], 'canRemovePoint' => false, 'canAddPoint' => false])->render();
+
+        expect($html)->toContain('Primer error.')->toContain('Segundo error.');
     });
 });
