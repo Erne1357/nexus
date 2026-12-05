@@ -157,6 +157,27 @@ it('volver a una versión que ya no está guardada avisa al admin y no cambia na
         ->and(MapPublication::query()->where('campus_id', $this->campus->id)->where('is_live', true)->count())->toBe(1);
 });
 
+it('«Publicar» avisa, sin impedirlo, cuando el punto de partida quedaría en el origen: ningún estacionamiento visible se llama «principal»', function () {
+    $parking = MapElement::factory()->for($this->campus)->parking()->create(['name' => 'Estacionamiento principal']);
+    $form = fn (): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $parking->id]);
+    $warning = 'quedarán en el origen del mapa';
+
+    // Como se importó, no hay aviso.
+    ($this->page)()->set('showPublish', true)->assertDontSee($warning);
+
+    // Renombrado desde su formulario: el aviso sale, y solo con el modal abierto.
+    $form()->set('form.name', 'Estacionamiento de alumnos')->call('saveElement')->assertHasNoErrors();
+    ($this->page)()->assertDontSee($warning)->set('showPublish', true)->assertSee($warning);
+
+    // Con su nombre de vuelta pero oculto, también; y publicar sigue siendo posible.
+    $form()->set('form.name', 'Estacionamiento principal')->call('saveElement')->assertHasNoErrors();
+    ($this->page)()->set('showPublish', true)->assertDontSee($warning);
+    $form()->call('hideElement')->assertHasNoErrors();
+    ($this->page)()->set('showPublish', true)->assertSee($warning)->call('publishMap')->assertSet('showPublish', false);
+
+    expect(MapPublication::query()->where('is_live', true)->count())->toBe(1);
+});
+
 it('publicar con un formulario abierto no lo cierra', function () {
     ($this->page)()->call('edit', $this->building->id)->call('publishMap')
         ->assertSet('editingId', $this->building->id)->assertSeeHtml('wire:key="form-buildings-'.$this->building->id.'"');

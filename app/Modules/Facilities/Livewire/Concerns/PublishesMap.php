@@ -134,8 +134,9 @@ trait PublishesMap
     }
 
     /**
-     * Lo que pintan el encabezado, el modal y el cajón: cuántos cambios lleva el borrador sin publicar y, con el cajón
-     * abierto, las versiones guardadas.
+     * Lo que pintan el encabezado, el modal y el cajón: cuántos cambios lleva el borrador sin publicar; con el modal de
+     * «Publicar» abierto, si el punto de partida del mapa quedaría en el origen (un aviso, no impide publicar); y, con el
+     * cajón abierto, las versiones guardadas.
      *
      * @return array<string, mixed>
      */
@@ -143,6 +144,7 @@ trait PublishesMap
     {
         return [
             'unpublished' => $campus === null ? 0 : $elements->unpublishedCount($campus->id),
+            'startAtOrigin' => $campus !== null && $this->showPublish && $elements->startsAtOrigin($campus->id),
             'publications' => $campus === null || ! $this->showVersions ? collect() : $elements->publications($campus->id),
         ];
     }

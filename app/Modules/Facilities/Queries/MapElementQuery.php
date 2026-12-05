@@ -10,6 +10,7 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Rules\MapElementRules;
+use App\Modules\Facilities\Support\CampusMapPayload;
 use App\Modules\Facilities\Support\MapElementData;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -23,7 +24,7 @@ use Illuminate\Support\Str;
  */
 final class MapElementQuery
 {
-    public function __construct(private readonly MapElementRules $rules) {}
+    public function __construct(private readonly MapElementRules $rules, private readonly CampusMapPayload $payload) {}
 
     /**
      * El campus que tiene mapa en la base (hoy uno solo), o null si todavía no se importa.
@@ -233,6 +234,17 @@ final class MapElementQuery
     public function draft(string $campusId, bool $withIds = false): Collection
     {
         return $this->draftOf($this->publishable($campusId), $withIds);
+    }
+
+    /**
+     * Si lo que se publicaría dejaría el punto de partida (el origen de las rutas y «Usted está aquí») en el origen del
+     * mapa. Es donde lo deja CampusMapPayload cuando ningún estacionamiento activo de afuera lleva «principal» en su
+     * nombre; se le pregunta a ella, que es la dueña de esa regla, para no escribirla dos veces. Una lectura del borrador.
+     */
+    public function startsAtOrigin(string $campusId): bool
+    {
+        // La publicación sale con [0, 0] en enteros solo si nadie le dio punto de partida: uno calculado va en decimales.
+        return $this->payload->build($this->draft($campusId))['s'] === [0, 0];
     }
 
     /**
