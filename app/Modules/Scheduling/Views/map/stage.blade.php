@@ -6,7 +6,7 @@
 <div id="ubicatec-root" wire:ignore data-base="{{ asset('ubicatec') }}/" data-initial="{{ $lugar }}" data-testid="{{ $testid }}" class="{{ $class }}">
     <script type="application/json" id="ubicatec-data">@json($map)</script>
     <three-d-stage name="ubicatec-campus" background="#E9E4DC"></three-d-stage>
-    <div id="ut-loading" role="status"><span class="ut-wait">Cargando el mapa…</span><span class="ut-fail">No se pudo mostrar el mapa en 3D en este navegador. Recarga la página o prueba con otro navegador.</span></div>
+    <div id="ut-loading" role="status"><span class="ut-wait">Cargando el mapa…</span><div class="ut-fail"><b>No se pudo mostrar el mapa en 3D en este navegador.</b><p class="ut-why"></p><p>Cierra todas las ventanas del navegador y vuelve a abrirlo, o prueba con otro navegador. En Chrome o Edge, revisa en Configuración → Sistema que esté activa «Usar aceleración de gráficos cuando esté disponible». Si sigue igual, toma una captura de este aviso y compártela con el equipo de Nexus.</p><p class="ut-detail ut-mono"></p></div></div>
     <div id="labels"></div>
     <div id="tip"></div>
     <aside id="panel">
