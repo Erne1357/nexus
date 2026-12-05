@@ -164,3 +164,34 @@ it('landscape rechaza más de 10 MB y lo que no es imagen', function () {
     file_put_contents($path, 'notas');
     expect(fn () => (new PhotoNormalizer)->landscape($path))->toThrow(InvalidPhoto::class);
 });
+
+it('landscape no agota la memoria con una foto grande de cámara con orientación 6 y la deja derecha', function () {
+    // 6000×4000: mitad izquierda roja, derecha azul, con orientación 6 (girar 90° a la derecha): queda 4000×6000 y 853×1280.
+    $image = imagecreatetruecolor(6000, 4000);
+    imagefilledrectangle($image, 0, 0, 2999, 3999, imagecolorallocate($image, 250, 0, 0));
+    imagefilledrectangle($image, 3000, 0, 5999, 3999, imagecolorallocate($image, 0, 0, 250));
+    ob_start();
+    imagejpeg($image, null, 60);
+    $jpeg = (string) ob_get_clean();
+    unset($image);
+
+    $tiff = 'II'.pack('v', 42).pack('V', 8).pack('v', 1).pack('vvVv', 0x0112, 3, 1, 6).pack('v', 0).pack('V', 0);
+    $app1 = "\xFF\xE1".pack('n', 2 + 6 + strlen($tiff))."Exif\0\0".$tiff;
+    $path = tempnam(sys_get_temp_dir(), 'ph');
+    file_put_contents($path, substr($jpeg, 0, 2).$app1.substr($jpeg, 2));
+    unset($jpeg);
+
+    memory_reset_peak_usage();
+    $before = memory_get_usage();
+    $bytes = (new PhotoNormalizer)->landscape($path);
+    $growth = memory_get_peak_usage() - $before;
+    unlink($path);
+
+    $result = imagecreatefromstring($bytes);
+
+    expect($growth)->toBeLessThan(128 * 1024 * 1024)
+        ->and(imagesx($result))->toBeLessThanOrEqual(1280)
+        ->and(imagesx($result) < imagesy($result))->toBeTrue()
+        ->and((imagecolorat($result, intdiv(imagesx($result), 2), 20) >> 16) & 0xFF)->toBeGreaterThan(180)
+        ->and(imagecolorat($result, intdiv(imagesx($result), 2), imagesy($result) - 20) & 0xFF)->toBeGreaterThan(180);
+});

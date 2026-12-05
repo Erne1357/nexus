@@ -77,12 +77,11 @@ final class PhotoNormalizer
     public function landscape(string $sourcePath, int $maxWidth = 1280): string
     {
         $bytes = $this->read($sourcePath);
-        $image = $this->upright($this->decode($bytes), $bytes);
-        $width = imagesx($image);
 
-        if ($width > $maxWidth) {
-            $image = imagescale($image, $maxWidth, max(1, intdiv(imagesy($image) * $maxWidth, $width)), IMG_BILINEAR_FIXED) ?: $image;
-        }
+        // Se achica primero (el lado largo a `$maxWidth`, porque girar 90° cambia ancho por alto) y se endereza después:
+        // girar la imagen completa de una cámara duplicaría su memoria. Después de girar se vuelve a topar el ancho.
+        $image = $this->limit($this->decode($bytes), $maxWidth, $maxWidth);
+        $image = $this->limit($this->upright($image, $bytes), $maxWidth, PHP_INT_MAX);
 
         $flat = imagecreatetruecolor(imagesx($image), imagesy($image));
         imagefill($flat, 0, 0, (int) imagecolorallocate($flat, 255, 255, 255));
@@ -90,8 +89,38 @@ final class PhotoNormalizer
 
         ob_start();
         imagejpeg($flat, null, 82);
+        $jpeg = (string) ob_get_clean();
 
-        return (string) ob_get_clean();
+        if ($jpeg === '') {
+            throw new InvalidPhoto('No se pudo procesar la imagen.');
+        }
+
+        return $jpeg;
+    }
+
+    /**
+     * Achica la imagen, con su proporción, para que quepa en `$maxWidth` × `$maxHeight`; nunca la agranda.
+     *
+     * @throws InvalidPhoto si no se puede escalar
+     */
+    private function limit(GdImage $image, int $maxWidth, int $maxHeight): GdImage
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        if ($width <= $maxWidth && $height <= $maxHeight) {
+            return $image;
+        }
+
+        $scaled = $width * $maxHeight > $height * $maxWidth
+            ? imagescale($image, $maxWidth, max(1, intdiv($height * $maxWidth, $width)), IMG_BILINEAR_FIXED)
+            : imagescale($image, max(1, intdiv($width * $maxHeight, $height)), $maxHeight, IMG_BILINEAR_FIXED);
+
+        if (! $scaled instanceof GdImage) {
+            throw new InvalidPhoto('No se pudo procesar la imagen.');
+        }
+
+        return $scaled;
     }
 
     /**

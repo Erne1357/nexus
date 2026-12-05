@@ -93,3 +93,7 @@ it('un elemento borrado, desconocido o una versión que no es de 14 dígitos es 
     $this->element->delete();
     $this->actingAs($admin)->get($path)->assertNotFound();
 });
+
+it('un elemento que no es un UUID es 404', function () {
+    $this->actingAs(User::factory()->admin()->create())->get('/mapa/foto/abc/20260101000000')->assertNotFound();
+});
