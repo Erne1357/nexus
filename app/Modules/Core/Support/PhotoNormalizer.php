@@ -55,6 +55,81 @@ final class PhotoNormalizer
      */
     public function normalizeBytes(string $bytes): array
     {
+        $source = $this->decode($bytes);
+
+        // Se achica primero y se endereza después: girar la imagen completa de una cámara duplicaría su memoria.
+        $source = $this->upright($this->shrink($source), $bytes);
+
+        $normal = $this->fit($source, self::WIDTH, self::HEIGHT);
+        $thumb = $this->fit($normal, self::THUMB_WIDTH, self::THUMB_HEIGHT);
+
+        return ['normal' => $this->jpeg($normal), 'thumb' => $this->jpeg($thumb)];
+    }
+
+    /**
+     * Una foto horizontal para el mapa: la misma lectura y los mismos topes que normalize(), sin recorte. Se endereza,
+     * se aplana sobre blanco, se achica a `$maxWidth` de ancho como máximo (nunca se agranda) y sale como JPEG de calidad 82.
+     *
+     * @return string los bytes del JPEG
+     *
+     * @throws InvalidPhoto
+     */
+    public function landscape(string $sourcePath, int $maxWidth = 1280): string
+    {
+        $bytes = $this->read($sourcePath);
+
+        // Se achica primero (el lado largo a `$maxWidth`, porque girar 90° cambia ancho por alto) y se endereza después:
+        // girar la imagen completa de una cámara duplicaría su memoria. Después de girar se vuelve a topar el ancho.
+        $image = $this->limit($this->decode($bytes), $maxWidth, $maxWidth);
+        $image = $this->limit($this->upright($image, $bytes), $maxWidth, PHP_INT_MAX);
+
+        $flat = imagecreatetruecolor(imagesx($image), imagesy($image));
+        imagefill($flat, 0, 0, (int) imagecolorallocate($flat, 255, 255, 255));
+        imagecopy($flat, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
+
+        ob_start();
+        imagejpeg($flat, null, 82);
+        $jpeg = (string) ob_get_clean();
+
+        if ($jpeg === '') {
+            throw new InvalidPhoto('No se pudo procesar la imagen.');
+        }
+
+        return $jpeg;
+    }
+
+    /**
+     * Achica la imagen, con su proporción, para que quepa en `$maxWidth` × `$maxHeight`; nunca la agranda.
+     *
+     * @throws InvalidPhoto si no se puede escalar
+     */
+    private function limit(GdImage $image, int $maxWidth, int $maxHeight): GdImage
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        if ($width <= $maxWidth && $height <= $maxHeight) {
+            return $image;
+        }
+
+        $scaled = $width * $maxHeight > $height * $maxWidth
+            ? imagescale($image, $maxWidth, max(1, intdiv($height * $maxWidth, $width)), IMG_BILINEAR_FIXED)
+            : imagescale($image, max(1, intdiv($width * $maxHeight, $height)), $maxHeight, IMG_BILINEAR_FIXED);
+
+        if (! $scaled instanceof GdImage) {
+            throw new InvalidPhoto('No se pudo procesar la imagen.');
+        }
+
+        return $scaled;
+    }
+
+    /**
+     * Valida los bytes (tamaño, tipo y dimensiones declaradas) y los decodifica.
+     *
+     * @throws InvalidPhoto
+     */
+    private function decode(string $bytes): GdImage
+    {
         $this->guard($bytes);
         $size = @getimagesizefromstring($bytes);
 
@@ -72,13 +147,7 @@ final class PhotoNormalizer
             throw new InvalidPhoto('No se pudo leer la imagen. Solo jpg, png o webp.');
         }
 
-        // Se achica primero y se endereza después: girar la imagen completa de una cámara duplicaría su memoria.
-        $source = $this->upright($this->shrink($source), $bytes);
-
-        $normal = $this->fit($source, self::WIDTH, self::HEIGHT);
-        $thumb = $this->fit($normal, self::THUMB_WIDTH, self::THUMB_HEIGHT);
-
-        return ['normal' => $this->jpeg($normal), 'thumb' => $this->jpeg($thumb)];
+        return $source;
     }
 
     /**

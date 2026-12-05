@@ -34,7 +34,10 @@ use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Facilities\Support\MapElementData;
+use App\Modules\Facilities\Support\MapProjection;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Students\Models\Student;
 use Database\Seeders\DemoSeeder;
@@ -713,4 +716,43 @@ function settledStudentUser(User $user): User
     ])->save();
 
     return $user;
+}
+
+/**
+ * Los puntos [lat, lng] de un elemento del mapa del campus, proyectados a metros [x, z] con 2 decimales: como los
+ * dibuja el visor y como salen en la publicación.
+ *
+ * @return list<array{0: float, 1: float}>
+ */
+function mapMeters(MapElementData $element): array
+{
+    $projection = new MapProjection;
+
+    return array_map(
+        fn (array $point): array => array_map(fn (float $meters): float => round($meters, 2), $projection->toMeters(...$point)),
+        $element->points,
+    );
+}
+
+/**
+ * Los puntos de un elemento del borrador del mapa (el modelo), en metros [x, z] con 2 decimales; ver mapMeters().
+ *
+ * @return list<array{0: float, 1: float}>
+ */
+function mapMetersOf(MapElement $element): array
+{
+    return mapMeters(new MapElementData($element->kind, $element->key, points: $element->points));
+}
+
+/**
+ * Convierte puntos en metros [x, z] a pares [lat, lng], para escribir las pruebas del mapa en metros.
+ *
+ * @param  list<array{0: float|int, 1: float|int}>  $meters
+ * @return list<array{0: float, 1: float}>
+ */
+function mapLatLng(array $meters): array
+{
+    $projection = new MapProjection;
+
+    return array_map(fn (array $point): array => $projection->toLatLng(...$point), $meters);
 }

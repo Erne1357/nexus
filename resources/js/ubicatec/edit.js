@@ -1,0 +1,135 @@
+// Modo de edición del visor del mapa (MP-06). Solo lo pide el marco del editor del mapa (.ut-editor) y viaja en su propio
+// trozo, para que el Inicio no lo descargue. app.js le pasa en un solo objeto lo que usa del visor y publica en
+// window.UbicaTec lo que devuelve en `api`:
+//   enableEdit({tab, selected, building, floor})
+//                                enciende el modo para una pestaña del editor. `selected` es lo que el formulario tiene
+//                                abierto: el id de un elemento (se dibuja su contorno), otro valor en un alta o null sin
+//                                formulario; cuando cambia, la vista previa anterior se borra. La cámara va a lo que se
+//                                abre, salvo que lo haya elegido un toque en el visor: eso ya está a la vista y la cámara
+//                                se queda donde el admin la tiene. Con la pestaña `spaces` el
+//                                visor muestra un edificio por dentro: el del espacio abierto en el formulario, en su
+//                                piso, o, sin él, el del filtro de la lista (`building`, el id del elemento del edificio)
+//                                en el piso del filtro (`floor`). Sin edificio, o en otra pestaña, el interior se cierra.
+//                                Con la pestaña `entrances` marca dónde está cada entrada (abajo, «entradas»).
+//   disableEdit()                lo apaga: un clic ya no avisa nada.
+//   preview({shape, points})     dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
+//                                y lleva la cámara a él; sin puntos, o con algo que no sea una lista de pares de números,
+//                                lo borra. Llega también por el evento de ventana `map-editor-preview`, que manda el
+//                                formulario con cada coordenada tecleada.
+// Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo o, con un
+// edificio abierto por dentro, el del techo de los espacios del piso abierto; en metros con 2 decimales) y, si la pestaña
+// encendida elige ahí un elemento, `map-element-picked` con {id}: cuál, lo decide `elementAt` (abajo). Con la pestaña
+// `spaces` y sin formulario abierto, tocar un edificio además lo abre por dentro en el piso del filtro (la página, al
+// recibir su id, deja la lista en ese edificio); con el interior abierto, lo que se toca es un espacio. En este marco el
+// visor abre en 2D, sin el globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los
+// recientes (app.js). Después de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la
+// dejó el anterior.
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
+S.edit=null;S.preview=null;pin.visible=false;
+
+// ---------- vista previa ----------
+const accent=new THREE.Color('#c2201e');{const c=getComputedStyle(rootEl).getPropertyValue('--color-accent').trim();if(c)try{accent.set(c)}catch(e){}}
+// Se dibuja sobre todo lo demás: sin prueba de profundidad y al final.
+const over={depthTest:false,depthWrite:false,transparent:true};
+const lineM=new THREE.LineBasicMaterial({color:accent,...over}),fillM=new THREE.MeshBasicMaterial({color:accent,opacity:.3,side:THREE.DoubleSide,...over}),dotM=new THREE.MeshBasicMaterial({color:accent,...over});
+const dotG=new THREE.CircleGeometry(1,20);let pv=null;
+// `stay`: dibuja el contorno sin mover la cámara (lo que abrió un toque en el visor).
+function preview(o,stay){
+  if(pv){scene.remove(pv);pv.traverse(x=>{if(x.geometry&&x.geometry!==dotG)x.geometry.dispose()});pv=null}
+  // Solo se dibuja una lista de pares [x, z] de números finitos; cualquier otra cosa deja el visor sin vista previa.
+  const pts=Array.isArray(o?.points)&&o.points.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]))?o.points.map(p=>[p[0],p[1]]):[];
+  S.preview=pts.length?{shape:o.shape,points:pts}:null;if(!pts.length)return;
+  let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0;pts.forEach(([x,z])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)});const span=Math.max(x1-x0,z1-z0);
+  pv=new THREE.Group();const closed=o.shape==='polygon'&&pts.length>2;
+  if(closed){const m=new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)))),fillM);m.rotation.x=-Math.PI/2;pv.add(m)}
+  if(pts.length>1)pv.add(new (closed?THREE.LineLoop:THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map(([x,z])=>new THREE.Vector3(x,0,z))),lineM));
+  // un disco en cada punto tecleado: se ve cada esquina, y es todo el dibujo de un punto suelto
+  const r=Math.max(.6,Math.min(3,span*.02));pts.forEach(([x,z])=>{const d=new THREE.Mesh(dotG,dotM);d.rotation.x=-Math.PI/2;d.position.set(x,0,z);d.scale.setScalar(r);pv.add(d)});
+  // Con un edificio abierto por dentro el contorno va a la altura del piso que se ve, justo sobre sus espacios (que miden 1.9 m
+  // desde su losa): en el piso 2 queda 6 m arriba, donde están sus salones, y no en el suelo.
+  pv.name='vista_previa';pv.position.y=S.open?(S.floor-1)*FH+2.1:.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);if(stay)return;
+  // cámara: al centro del contorno, a la distancia que lo deja entero a la vista (en 2D, desde arriba)
+  const t=new THREE.Vector3((x0+x1)/2,0,(z0+z1)/2),dir=S.view==='2d'?new THREE.Vector3(0,1,.0001):camera.position.clone().sub(controls.target).normalize();if(dir.y<.6){dir.y=.6;dir.normalize()}
+  flyRaw(t.clone().add(dir.multiplyScalar(Math.min(1150,Math.max(70,span*1.6+40)))),t)}
+
+// ---------- entradas ----------
+// Una entrada no tiene malla que tocar (el marcador del Inicio solo sale con una ruta o con su edificio elegido): en su
+// pestaña cada una lleva un disco en su coordenada guardada, la que edita el formulario (ese marcador va pegado al muro),
+// gris la estimada y del color de acento la confirmada. Van bajo la vista previa y se quitan al salir de la pestaña.
+const estM=new THREE.MeshBasicMaterial({color:'#8A96A3',...over});let doors=null;
+function showDoors(on){if(on===!!doors)return;if(doors){scene.remove(doors);doors=null;return}
+  doors=new THREE.Group();doors.name='entradas';
+  D.DOORS.forEach(d=>{const m=new THREE.Mesh(dotG,d.declared?dotM:estM);m.rotation.x=-Math.PI/2;m.position.set(d.c[0],.6,d.c[1]);m.scale.setScalar(1.5);m.renderOrder=998;doors.add(m)});scene.add(doors)}
+
+// ---------- modo ----------
+// Contorno de cada elemento del borrador por su id: lo que el formulario abre se dibuja desde aquí.
+const OUT=new Map(),put=(id,shape,points)=>{if(id)OUT.set(id,{shape,points})};
+put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon',b.poly));D.SPACES.forEach(s=>put(s.eid,'polygon',s.poly));D.GROUNDS.forEach(g=>put(g.eid,'polygon',g.poly));D.GREENS.forEach(p=>put(p.eid,'polygon',p));
+D.WALKS.forEach(w=>put(w.eid,'line',w.p));D.DOORS.forEach(d=>put(d.eid,'point',[d.c]));D.STALLS.forEach(s=>put(s.id,'segment',[s.a,s.b]));
+// `tapped`: el id que el último toque eligió, hasta que la página conteste (enable): si es lo que abre, la cámara no se mueve.
+let selected,tapped=null;
+// El piso en que se puede abrir por dentro el edificio `bid`: `fl` o, si ese piso no tiene espacios, el primero que sí (el
+// visor no sabe mostrar un piso vacío); 0 si el edificio no tiene ningún espacio.
+const floorIn=(bid,fl)=>{const f=D.SPACES.filter(s=>s.building===bid).map(s=>s.floor);return f.includes(fl)?fl:f.length?Math.min(...f):0};
+// Deja abierto por dentro el edificio `bid` en ese piso; sin edificio, o si no tiene espacios, cierra el que esté abierto.
+function inside(bid,fl){const f=bid?floorIn(bid,fl):0;if(!f){if(S.open)closeInterior();return}if(S.open!==bid||S.floor!==f)openInterior(bid,f)}
+function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor:o?.floor||1};showDoors(tab==='entrances');
+  // Antes de la vista previa: el contorno se dibuja a la altura del piso que queda abierto.
+  const sp=tab==='spaces'?D.SPACES.find(s=>s.eid===id):null;
+  inside(sp?sp.building:tab==='spaces'?D.BUILDINGS.find(b=>b.eid===o.building)?.id:null,sp?sp.floor:S.edit.floor);
+  if(id!==selected){selected=id;preview(OUT.get(id),id===tapped)}tapped=null}
+function disable(){S.edit=null;showDoors(false)}
+
+// ---------- clic ----------
+// El plano que se lee es el que el admin ve: el suelo o, con un edificio abierto por dentro, el techo de los espacios del piso
+// abierto (app.js `interior`: la losa mide .5 m y los muros 1.4 m). Desde arriba, lo dibujado a esa altura cae en pantalla lejos
+// del suelo que tiene debajo: en el piso 2 son metros.
+const seenY=()=>S.open?(S.floor-1)*FH+1.9:0,seen=new THREE.Plane(new THREE.Vector3(0,1,0),0),r2=v=>Math.round(v*100)/100;
+const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
+// Geometría en el plano, con puntos [x, z] en metros y `p` como {x, z}: la distancia de `p` al tramo a–b, si `p` cae dentro
+// del polígono `q` y el área de `q`.
+const segDist=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/l)):0;return Math.hypot(p.x-a[0]-t*dx,p.z-a[1]-t*dz)};
+const inPoly=(q,p)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>p.z)!==(q[j][1]>p.z)&&p.x<(q[j][0]-q[i][0])*(p.z-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c};
+const area=q=>Math.abs(q.reduce((s,a,i)=>{const b=q[(i+1)%q.length];return s+a[0]*b[1]-b[0]*a[1]},0))/2;
+// El id del elemento con la menor medida (`score`) entre los que no pasan de su tope (`max`); null si ninguno.
+const least=(items,score,max=()=>1/0)=>{let best=null,bs=1/0;for(const it of items){const s=score(it);if(s<bs&&s<=max(it)){bs=s;best=it}}return best?.eid??null};
+// Qué elemento del borrador elige un clic, según la pestaña del editor. Andadores, entradas y áreas no tienen malla que
+// tocar: se buscan por `p`, el punto del plano que se lee, y ahí un edificio tocado no cuenta (manda la pestaña).
+//   walkways   el andador del tramo más cercano, entre los que quedan a no más de la mitad de su ancho más 1.5 m
+//   entrances  la entrada más cercana, a 3 m o menos
+//   areas      el estacionamiento, la cancha o el área verde que contiene el punto (si son varios, el más chico) o, si
+//              ninguno, el terreno cuando lo contiene
+//   parkings   la fila de cajones cuya línea de frente queda a 1.5 m o menos (si son varias, la más cercana) y, si
+//              ninguna, el estacionamiento que contiene el punto
+// En las demás decide `h`, lo que el rayo del clic tocó (hit()): el espacio, con el interior de su edificio abierto, o el
+// edificio. Se publica tal cual como window.UbicaTec.elementAt({x, z}, tab), la sonda de las pruebas de navegador, que no
+// trae rayo: en esas pestañas contesta null.
+function elementAt(p,tab,h={}){
+  if(!['walkways','entrances','areas','parkings'].includes(tab))return h.sid?SP[h.sid].eid:h.bid?B[h.bid].eid:null;
+  if(!p)return null;
+  if(tab==='walkways')return least(D.WALKS,w=>Math.min(...w.p.slice(1).map((b,i)=>segDist(p,w.p[i],b))),w=>w.w/2+1.5);
+  if(tab==='entrances')return least(D.DOORS,d=>Math.hypot(p.x-d.c[0],p.z-d.c[1]),()=>3);
+  // Una fila del borrador trae su id como `id` (data.js no la toca); `least` lo lee de `eid`.
+  const row=tab==='parkings'?least(D.STALLS.map(s=>({eid:s.id,a:s.a,b:s.b})),s=>segDist(p,s.a,s.b),()=>1.5):null;if(row)return row;
+  // Un área verde es su lista de puntos; un estacionamiento (tipo 7) o una cancha la llevan en `poly` (data.js).
+  const poly=a=>a.poly||a,over=(tab==='areas'?[...D.GROUNDS,...D.GREENS]:D.GROUNDS.filter(g=>g.kind===7)).filter(a=>inPoly(poly(a),p));
+  return least(over,a=>area(poly(a)))??(tab==='areas'&&inPoly(D.TERRAIN,p)&&D.TERRAIN_ID||null)}
+// Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto, antes de que el clic
+// abra otro interior.
+function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=ray.ray.intersectPlane(seen,new THREE.Vector3());
+  if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
+  // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
+  if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
+  const id=tapped=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id})}
+
+// Sonda para las pruebas de navegador: dónde cae en pantalla el punto [x, z] del plano que se lee (coordenadas de cliente).
+function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,seenY(),z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
+
+// La cámara sobrevive a un guardado: al soltarse el visor queda anotada en el marco (el mismo elemento antes y después) y
+// el visor que sigue arranca ahí, con su vista 2D o 3D y sin vuelo. El primer visor de la página abre en 2D.
+const kept=rootEl.__cam;setView(kept?kept[2]:'2d');
+if(kept){camera.position.fromArray(kept[0]);controls.target.fromArray(kept[1]);flyRaw(camera.position.clone(),controls.target.clone(),1)}
+stage.addEventListener('ubicatec:stage-dispose',()=>{rootEl.__cam=[camera.position.toArray(),controls.target.toArray(),S.view]},{once:true});
+addEventListener('map-editor-preview',e=>preview(e.detail),sig);
+return{tap,api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt}};
+}
