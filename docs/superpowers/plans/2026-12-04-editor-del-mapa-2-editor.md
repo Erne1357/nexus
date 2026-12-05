@@ -113,6 +113,34 @@ La etapa 3 (tareas 0 a 7) ya está construida y su revisión final dejó estos a
 | 12 | La pestaña `parkings` hoy lista solo filas (`StallRow`): el plan pide primero los estacionamientos y, al elegir uno, sus filas. `st` ya se publica: su prueba no tendrá rojo. |
 | 13 | `D.STALLS` trae `id`, no `eid`. `stalls.js` se importa solo cuando hay filas y se reporta cuánto pesa en el Inicio. Las tablas `KEY2SID` y `SID2KEY` de `app.js` ya son identidad: se quitan al tocar ese archivo. |
 
+## Ajustes tras la etapa 4
+
+Lo que la etapa 4 dejó distinto de lo que este plan suponía. Manda sobre el texto de las tareas 10 a 13.
+
+- **El formulario sirve a varias pestañas.** Cada pestaña tiene un trait en `app/Modules/Facilities/Livewire/Concerns/EditsMap<Pestaña>.php` con un método `<pestaña>Tab()` que devuelve su definición: `kinds`, `view`, `new`, `fields`, `attributes`, `load`, `updated` (opcional), `rules`, `options`, `data`, `authorize`, `save` y `errors`. El componente (`map-element-form.php`) guarda `TABS` (pestaña => método) y `tab()`, cuyo docblock es el contrato. Lo común se queda en el componente: coordenadas, foto, ocultar y mostrar, el guardado viejo (`loadedAt`), `guard()`, `failWith`, los eventos y `changed($llaves)` (los campos cuyo texto ya no es el que se abrió).
+- **Agregar una pestaña son cuatro pasos:** el trait con su `<pestaña>Tab()`; `use` y una fila en `TABS` del componente; su parcial `Views/map-editor/fields/<view>.blade.php`; y en la página (`map-editor.php`) su etiqueta de alta en `TABS`.
+- **Errores:** `failWith` manda cada error al campo de la pestaña que lo muestra (primero el mapa `errors` de la pestaña, luego sus `fields` y `attributes`); el que no tiene campo cae en `form.points`. `mount` responde 404 si el elemento no es de un tipo de la pestaña.
+- **`SaveMapSpace`:** el alta y el tomar un salón del catálogo lo pasan al edificio del espacio; una edición nunca mueve el salón (un guardado escribe solo lo que el admin cambió). Un lugar del mapa ocupado por otro salón, aunque esté borrado, es un error en `room.code`. El formulario pide la Policy de Salones solo cuando el guardado crea, toma o cambia un salón.
+- **La página:** filtros `#[Url] buildingFilter` y `floorFilter` (solo de Espacios; cambiar de pestaña los limpia), `interiorId` (el elemento del edificio del filtro, lo que el visor abre) y `normalizeFilters()`. Publicar y versiones viven en el trait `PublishesMap`. Las búsquedas por id pasan por `MapElementQuery::find()` y `findPublication()`; las opciones de edificio, por `buildingOptions()`. La búsqueda de la lista mira también el nombre y la clave del edificio del catálogo y la clave del salón.
+- **El visor:** `enableEdit({tab, selected, building, floor})`. `app.js` le pasa además `openInterior`, `closeInterior` y `FH`. Con un interior abierto, el punto leído y el contorno van a la altura del piso abierto (`seenY()` en `edit.js`); sin interior, al suelo. `main-*.js` pesa 83,772 bytes y `edit-*.js` 3,834.
+- **Pruebas de navegador:** los casos nuevos usan clics reales (`click`, `select`, `fill`); los toques sobre la escena 3D siguen por `window.__tap`. `MapEditorTest.php` tarda unos 6 minutos.
+- **Livewire:** un `''` que llega a una propiedad `?int` se guarda como `null` (lo convierte `IntSynth`); no hace falta tratarlo aparte.
+
+**Por tarea:**
+
+| Tarea | Ajuste |
+|---|---|
+| 10 | El bloque de la foto y «Ocultar del mapa» salen hoy en toda pestaña: cada pestaña dice si tiene foto y si se oculta (entradas, andadores y filas no llevan foto; el terreno no se oculta). |
+| 10 | `parentId` está cableado a `$buildingFilter`: las entradas necesitan su edificio (un `building_id` del catálogo) y las filas de cajones el id del estacionamiento. Cada pestaña dice de dónde sale su padre. |
+| 10 | La página y el componente dicen cada uno qué pestañas se editan (`TABS` en los dos, con la etiqueta de alta): queda en un solo lugar. |
+| 10 | El 404 de `mount` mira solo el tipo: el formulario de Espacios todavía abre por id una cancha o un estacionamiento exterior. Mira también si el elemento tiene edificio, como la lista (`inBuilding`). |
+| 10 | La etiqueta de la lista por tipo, también para salones: un aula muestra la clave de su salón del catálogo (hoy el nombre del elemento, que no sigue un cambio hecho en Salones). |
+| 10 | En Espacios, buscar el nombre de un edificio lista todos sus espacios: la coincidencia por edificio aplica solo a las filas de tipo edificio. |
+| 10 | Una cancha dentro de un edificio sale en Espacios y no tiene dónde elegir su deporte: el campo `sport` aparece para toda cancha, en la pestaña que sea. |
+| 10 | `fields/points.blade.php` muestra solo el primero de los errores que caen en `form.points`. |
+| 11 | Con un formulario abierto, un toque solo lee el punto (a la altura de `seenY()`): elegir elementos aplica cuando no hay formulario. |
+| 12 | El padre de una fila es el id del elemento estacionamiento, no un edificio del catálogo. |
+
 ## Modelos por tarea
 
 `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.
