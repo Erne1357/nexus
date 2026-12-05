@@ -72,6 +72,10 @@ new class extends Component
     #[Locked]
     public ?string $photoPath = null;
 
+    /** Las claves de departamento guardadas al abrir: se ofrecen aunque ya no estén en el catálogo. */
+    #[Locked]
+    public array $storedDepartments = [];
+
     #[Locked]
     public bool $isActive = true;
 
@@ -148,27 +152,14 @@ new class extends Component
         }
 
         try {
-            if ($element !== null && $this->photo !== null) {
-                $data['attributes']['photo'] = app(MapPhotos::class)->store($element, $this->photo->getRealPath());
-            }
-
             $saved = $this->persist($element, $data);
-
-            if ($element === null && $this->photo !== null) {
-                $this->elementId = $saved->id;
-                $saved = app(UpdateMapElement::class)->handle($saved, ['attributes' => ['photo' => app(MapPhotos::class)->store($saved, $this->photo->getRealPath())]]);
-            }
         } catch (ValidationException $e) {
             $this->failWith($e);
 
             return;
-        } catch (InvalidPhoto $e) {
-            $this->addError('photo', $e->getMessage());
+        }
 
-            return;
-        } catch (PhotoNotSaved) {
-            $this->addError('photo', 'No se pudo guardar la foto. Inténtalo otra vez.');
-
+        if ($this->photo !== null && ! $this->attachPhoto($saved)) {
             return;
         }
 
@@ -220,11 +211,30 @@ new class extends Component
             'creating' => $this->elementId === null,
             'categories' => array_map(fn (string $label, string $value): array => ['id' => $value, 'name' => $label], MapElementRules::CATEGORIES, array_keys(MapElementRules::CATEGORIES)),
             'floorOptions' => [['id' => 1, 'name' => '1 piso'], ['id' => 2, 'name' => '2 pisos']],
-            'departmentOptions' => array_map(fn (string $code): array => ['id' => $code, 'name' => $code], $departments->activeCodes()),
+            'departmentOptions' => $this->departmentOptions($departments),
             'canAddPoint' => count($this->form['points']) < $shape->maxPoints(),
             'canRemovePoint' => count($this->form['points']) > $shape->minPoints(),
             'preview' => $this->photo !== null && $this->photo->isPreviewable() ? $this->photo->temporaryUrl() : $this->photoPath,
         ];
+    }
+
+    /**
+     * Los departamentos activos como «clave · nombre» y, al final, los guardados que no están entre ellos.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    private function departmentOptions(DepartmentQuery $departments): array
+    {
+        $options = $departments->codeOptions();
+        $known = array_column($options, 'id');
+
+        foreach ($this->storedDepartments as $code) {
+            if (! in_array($code, $known, true)) {
+                $options[] = ['id' => $code, 'name' => "{$code} (inactivo o fuera del catálogo)"];
+            }
+        }
+
+        return $options;
     }
 
     /**
@@ -284,6 +294,7 @@ new class extends Component
         }
 
         $this->loadedPoints = $this->form['points'];
+        $this->storedDepartments = $this->form['departments'];
         $this->photoPath = $attributes['photo'] ?? null;
         $this->isActive = $element->is_active;
         $this->loadedAt = $element->updated_at?->toIso8601String();
@@ -384,6 +395,49 @@ new class extends Component
         };
     }
 
+    /**
+     * La foto va después de guardar el elemento (un rechazo no deja archivos) y su ruta se escribe con el `updated_at`
+     * que dejó el primer guardado. Si falla, se borra el archivo, el elemento ya guardado queda abierto en edición y
+     * la página se entera de que cambió.
+     */
+    private function attachPhoto(MapElement $saved): bool
+    {
+        $path = null;
+
+        try {
+            $path = app(MapPhotos::class)->store($saved, $this->photo->getRealPath());
+            $saved = app(UpdateMapElement::class)->handle($saved, ['attributes' => ['photo' => $path]], $saved->updated_at);
+
+            return true;
+        } catch (ValidationException $e) {
+            $this->failWith($e);
+        } catch (InvalidPhoto $e) {
+            $this->addError('photo', $e->getMessage());
+        } catch (PhotoNotSaved) {
+            $this->addError('photo', 'No se pudo guardar la foto. Inténtalo otra vez.');
+        }
+
+        if ($path !== null) {
+            app(MapPhotos::class)->delete($path);
+        }
+
+        $this->adopt($saved);
+        $this->dispatch('map-element-changed');
+        $this->dispatch('map-editor-reload');
+
+        return false;
+    }
+
+    /**
+     * Deja el formulario abierto en edición sobre el elemento recién guardado, con su `updated_at` y sus coordenadas.
+     */
+    private function adopt(MapElement $element): void
+    {
+        $this->elementId = $element->id;
+        $this->loadedAt = $element->updated_at?->toIso8601String();
+        $this->loadedPoints = $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
+    }
+
     private function toggleActive(bool $active): void
     {
         $element = $this->guard();
@@ -422,13 +476,14 @@ new class extends Component
     {
         foreach ($e->errors() as $key => $messages) {
             $field = match (true) {
-                str_starts_with($key, 'attributes.') => substr($key, 11),
-                in_array($key, ['name', 'code', 'kind', 'floor', 'building_id', 'room_id', 'parent_id', 'points'], true) => $key,
-                default => 'points',
+                $key === 'attributes.photo' => 'photo',
+                str_starts_with($key, 'attributes.') => 'form.'.substr($key, 11),
+                in_array($key, ['name', 'code', 'kind', 'floor', 'building_id', 'room_id', 'parent_id', 'points'], true) => "form.{$key}",
+                default => 'form.points',
             };
 
             foreach ($messages as $message) {
-                $this->addError("form.{$field}", $message);
+                $this->addError($field, $message);
             }
         }
     }

@@ -52,6 +52,22 @@ final class DepartmentQuery
     }
 
     /**
+     * Los departamentos activos y sin borrar como opciones de selección que guardan la clave: «SIS · Sistemas y
+     * Computación». Lo usa el editor del mapa, que guarda los departamentos de un edificio como lista de claves.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function codeOptions(): array
+    {
+        return Department::query()
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->get(['code', 'name'])
+            ->map(fn (Department $department): array => ['id' => $department->code, 'name' => "{$department->code} · {$department->name}"])
+            ->all();
+    }
+
+    /**
      * Los ids de los departamentos activos y sin borrar, por clave: sobre los que se crean las cargas y las
      * revisiones al abrir un periodo.
      *

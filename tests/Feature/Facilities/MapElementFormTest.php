@@ -150,3 +150,79 @@ it('elige los departamentos activos por clave y los guarda como lista de claves'
 
     expect(MapElement::query()->where('kind', MapElementKind::Building)->sole()->attributes['departments'])->toBe(['SIS']);
 });
+
+it('una edición con foto que las reglas rechazan no deja ningún archivo y conserva la foto anterior', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create(['attributes' => ['category' => 'Salones', 'floors' => 1, 'photo' => '/mapa/foto/vieja/20260101000000']]);
+
+    ($this->form)($element->id)
+        ->set('form.points', ['31.719543, -106.411000', '31.719543, -106.410500', '31.719362, -106.410500', '31.719362, -106.411000'])
+        ->set('photo', UploadedFile::fake()->image('frente.jpg', 800, 600))->call('saveElement')->assertHasErrors('form.points');
+
+    expect(Storage::disk('map_photos')->allFiles())->toBe([])->and($element->fresh()->attributes['photo'])->toBe('/mapa/foto/vieja/20260101000000');
+});
+
+it('una edición con foto sobre un cambio de otra sesión se rechaza sin dejar archivo', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+    $form = ($this->form)($element->id);
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($element, ['attributes' => ['description' => 'De otra sesión']]);
+
+    $form->set('photo', UploadedFile::fake()->image('frente.jpg', 800, 600))->call('saveElement')->assertHasErrors('form.points');
+
+    expect(Storage::disk('map_photos')->allFiles())->toBe([])->and($element->fresh()->attributes)->not->toHaveKey('photo');
+});
+
+it('un alta y una edición con foto guardan exactamente un archivo y dejan su ruta en attributes.photo', function () {
+    ($this->fill)(($this->form)())->set('form.points', $this->corners)->set('photo', UploadedFile::fake()->image('a.jpg', 800, 600))
+        ->call('saveElement')->assertHasNoErrors()->assertDispatched('map-element-saved');
+
+    $element = MapElement::query()->where('kind', MapElementKind::Building)->sole();
+    expect(Storage::disk('map_photos')->allFiles())->toHaveCount(1)->and($element->attributes['photo'])->toStartWith("/mapa/foto/{$element->id}/");
+
+    $this->travel(2)->seconds();
+    ($this->form)($element->id)->set('photo', UploadedFile::fake()->image('b.jpg', 800, 600))->call('saveElement')->assertHasNoErrors();
+
+    expect(Storage::disk('map_photos')->allFiles())->toHaveCount(2)->and($element->fresh()->attributes['photo'])->toStartWith("/mapa/foto/{$element->id}/");
+});
+
+it('un alta cuya foto no se guarda deja el elemento creado, avisa y sigue abierto en edición', function () {
+    failingDisk('map_photos', ['put']);
+
+    $form = ($this->fill)(($this->form)())->set('form.points', $this->corners)->set('photo', UploadedFile::fake()->image('a.jpg', 800, 600))
+        ->call('saveElement')->assertHasErrors('photo')->assertDispatched('map-editor-reload')->assertDispatched('map-element-changed')
+        ->assertNotDispatched('map-element-saved');
+
+    $element = MapElement::query()->where('kind', MapElementKind::Building)->sole();
+    $form->assertSet('elementId', $element->id)->assertSet('loadedAt', fn (?string $value): bool => $value !== null);
+    expect($element->building->code)->toBe('Z')->and($element->attributes)->not->toHaveKey('photo');
+
+    Storage::fake('map_photos');
+    $form->set('photo', UploadedFile::fake()->image('b.jpg', 800, 600))->call('saveElement')->assertHasNoErrors()->assertDispatched('map-element-saved');
+
+    expect($element->fresh()->attributes['photo'])->toStartWith("/mapa/foto/{$element->id}/")->and(MapElement::query()->where('kind', MapElementKind::Building)->count())->toBe(1);
+});
+
+it('ofrece los departamentos activos como «clave · nombre» y conserva los guardados que ya no están en el catálogo', function () {
+    Department::factory()->create(['code' => 'SIS', 'name' => 'Sistemas y Computación', 'is_active' => true]);
+    Department::factory()->create(['code' => 'OFF', 'name' => 'Cerrado', 'is_active' => false]);
+    $element = MapElement::factory()->for($this->campus)->building()->create(['attributes' => ['category' => 'Salones', 'floors' => 1, 'departments' => ['SIS', 'XXX']]]);
+
+    ($this->form)($element->id)
+        ->assertViewHas('departmentOptions', fn (array $options): bool => in_array(['id' => 'SIS', 'name' => 'SIS · Sistemas y Computación'], $options, true)
+            && in_array(['id' => 'XXX', 'name' => 'XXX (inactivo o fuera del catálogo)'], $options, true)
+            && ! in_array('OFF', array_column($options, 'id'), true))
+        ->set('form.description', 'Solo esto')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->fresh()->attributes['departments'])->toBe(['SIS', 'XXX']);
+});
+
+it('ocultar sobre un cambio de otra sesión se rechaza y el elemento sigue visible', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+    $form = ($this->form)($element->id);
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($element, ['attributes' => ['description' => 'De otra sesión']]);
+
+    $form->call('hideElement')->assertHasErrors('form.points');
+
+    expect($element->fresh()->is_active)->toBeTrue();
+});
