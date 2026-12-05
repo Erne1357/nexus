@@ -226,8 +226,11 @@
 #ubicatec-root.ut-pickmode #kindlg{display:none}
 #ubicatec-root.ut-pickmode #tip{display:block}
 
-/* Visor del editor del mapa (facilities::pages.map-editor; el marco lleva .ut-editor): sin panel, cajón de horario, ocupación ni
-   noche. Lo que se acomodaba junto al panel vuelve al borde. El modo de edición es de resources/js/ubicatec/edit.js. */
-#ubicatec-root.ut-editor :is(#panel,#drawer,#occbar,#vocc,#vnight){display:none}
+/* Visor del editor del mapa (facilities::pages.map-editor; el marco lleva .ut-editor): sin panel, cajón de horario, ocupación,
+   noche ni «Usted está aquí». Lo que se acomodaba junto al panel vuelve al borde, y no se guarda lugar para la hoja del panel:
+   en un marco angosto el visor anota `--peek` en el propio marco, por eso aquí lleva !important. El modo de edición es de
+   resources/js/ubicatec/edit.js. */
+#ubicatec-root.ut-editor{--peek:0px!important}
+#ubicatec-root.ut-editor :is(#panel,#drawer,#occbar,#vocc,#vnight,#pin){display:none}
 #ubicatec-root.ut-editor :is(#floors,#kindlg){margin-left:0}
 #ubicatec-root.ut-editor #compass{left:16px}

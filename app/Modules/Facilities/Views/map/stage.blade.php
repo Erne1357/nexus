@@ -1,6 +1,9 @@
 {{--
-    El marco del mapa del campus (ADR-0030): el Inicio (pages.map) y el selector de salón (components.map-picker) lo comparten. El visor 3D
-    y su panel los arma resources/js/ubicatec con los datos de #ubicatec-data; wire:ignore evita que Livewire los vuelva a pintar.
+    El marco del mapa del campus (ADR-0030): lo comparten el Inicio (pages.map), el selector de salón (components.map-picker) y el
+    editor del mapa (facilities::pages.map-editor, con la clase `ut-editor` y el borrador en `data-map`). El visor 3D y su panel los
+    arma resources/js/ubicatec con los datos de #ubicatec-data; wire:ignore evita que Livewire los vuelva a pintar. En el editor,
+    cada guardado (`map-editor-reload`, resources/js/ubicatec/main.js) suelta el visor y devuelve este marco al `innerHTML` y las
+    clases con que llegó antes de armar otro: lo que se ponga aquí debe poder insertarse otra vez tal cual.
     Recibe `$map` (CampusMapQuery), `$mapUrl` (dirección de la publicación del mapa, que va en `data-map`), `$lugar` (lugar
     inicial), `$class` (clases del contenedor) y `$testid`.
 --}}

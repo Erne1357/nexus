@@ -10,7 +10,9 @@ use App\Modules\Facilities\Models\MapElement;
 | El modo de edición del visor en el editor del mapa (MP-06): el visor dibuja el borrador con el id de cada elemento, la
 | vista previa de lo que se teclea y el contorno de lo que se abre; un clic avisa el punto del suelo y el elemento tocado
 | sin abrir fichas; al guardar se suelta entero y se arma otra vez. El visor corre sin GPU: se le pregunta a
-| window.UbicaTec y se le toca con eventos de puntero en el punto que da su sonda.
+| window.UbicaTec y se le toca con eventos de puntero en el punto que da su sonda. Los botones y campos de la página se
+| accionan desde el propio documento (`window.__click`, `window.__type`): con el visor dibujando sin GPU, un clic de
+| Playwright, que espera cuadros estables, llegó a pasar de su límite de 5 s con la máquina cargada.
 */
 
 beforeEach(function () {
@@ -22,7 +24,8 @@ beforeEach(function () {
     $this->building = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Y', 'name' => 'Edificio Y']))->create();
     $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
         ->assertPathIs('/')->navigate('/facilities/map')->wait(3);
-    // Anota lo que avisa el visor y deja `window.__tap(x, z)`: un clic en el punto del suelo [x, z] (metros).
+    // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros),
+    // `window.__click(selector)` y `window.__type(selector, texto)`.
     $this->listen = <<<'JS'
         (() => {
             window.__picked = [];
@@ -35,6 +38,16 @@ beforeEach(function () {
                 const o = { clientX: p.x, clientY: p.y, pointerType: 'mouse', bubbles: true };
                 stage.dispatchEvent(new PointerEvent('pointerdown', o));
                 stage.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: p.x + drag }));
+                return true;
+            };
+            window.__click = (selector) => {
+                document.querySelector(selector).click();
+                return true;
+            };
+            window.__type = (selector, text) => {
+                const field = document.querySelector(selector);
+                field.value = text;
+                field.dispatchEvent(new Event('input', { bubbles: true }));
                 return true;
             };
             return true;
@@ -66,6 +79,10 @@ it('el visor del editor dibuja el borrador y la vista previa de lo tecleado', fu
         ->assertScript('typeof window.UbicaTec.preview', 'function')
         ->assertScript('(window.UbicaTec.preview({shape: "polygon", points: [[200, 0], [240, 0], [240, 20], [200, 20]]}), window.UbicaTec.state.preview.points.length)', 4)
         ->assertScript('(window.UbicaTec.preview({shape: "polygon", points: []}), window.UbicaTec.state.preview)', null)
+        // Lo que no es una lista de pares [x, z] finitos borra la vista previa que había, sin error.
+        ->assertScript('(window.UbicaTec.preview({shape: "polygon", points: [[0, 0], [10, 0], [10, 10]]}), window.UbicaTec.preview({shape: "polygon", points: "x"}), window.UbicaTec.state.preview)', null)
+        ->assertScript('(window.UbicaTec.preview({shape: "polygon", points: [[0, 0], [10, 0], [10, 10]]}), window.UbicaTec.preview({shape: "polygon", points: [[0, 0], null]}), window.UbicaTec.state.preview)', null)
+        ->assertScript('(window.UbicaTec.preview({shape: "point", points: [[null, null]]}), window.UbicaTec.state.preview)', null)
         ->assertScript('(window.dispatchEvent(new CustomEvent("map-editor-preview", {detail: {shape: "line", points: [[0, -5], [100, -5]]}})), window.UbicaTec.state.preview.shape)', 'line')
         // Lo que el formulario abre se dibuja con su forma: una línea, un punto o los dos extremos de una fila de cajones.
         ->assertScript('(window.UbicaTec.enableEdit({tab: "walkways", selected: "'.$walkway->id.'"}), [window.UbicaTec.state.preview.shape, window.UbicaTec.state.preview.points.length])', ['line', 2])
@@ -112,13 +129,22 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
         ->assertScript('window.UbicaTec.state.preview.points.length', 4)
         ->assertSee('Punto leído');
     $page->script('(() => { navigator.clipboard.writeText = (text) => { window.__copied = text; return Promise.resolve(); }; return true; })()');
-    $page->click('[data-testid="map-editor-copy"]')
-        ->assertScript('window.__copied === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent', true)
+    $page->script('window.__click("[data-testid=map-editor-copy]")');
+    $page->assertScript('window.__copied === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent', true)
         ->assertSee('Copiado');
 
+    // Con el permiso negado o sin portapapeles (HTTP sin cifrar) la coordenada queda seleccionada para copiarla a mano.
+    $selected = 'window.getSelection().toString() === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent';
+    $page->script('(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denegado")); return true; })()');
+    $page->script('window.__click("[data-testid=map-editor-copy]")');
+    $page->assertScript($selected, true)->assertSee('Copia con Ctrl+C');
+    $page->script('(() => { window.getSelection().removeAllRanges(); Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); return true; })()');
+    $page->script('window.__click("[data-testid=map-editor-copy]")');
+    $page->assertScript($selected, true);
+
     // Lo que se teclea en una coordenada llega al visor como vista previa.
-    $page->fill('[aria-label="Coordenada 1"]', '31.720543, -106.421424')->wait(2)
-        ->assertScript('window.UbicaTec.state.preview.points[0][1] < -100', true);
+    $page->script('window.__type(\'[aria-label="Coordenada 1"]\', "31.720543, -106.421424")');
+    $page->wait(2)->assertScript('window.UbicaTec.state.preview.points[0][1] < -100', true);
 
     // Con el formulario abierto, un clic en otro edificio solo lee el punto: el formulario y lo tecleado siguen ahí.
     $page->script('(() => { window.__read = document.querySelector("[data-testid=map-editor-point] .font-mono").textContent; return window.__tap(220, 10); })()');
@@ -128,9 +154,10 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
         ->assertScript('document.querySelector("[data-testid=map-editor-point] .font-mono").textContent !== window.__read', true);
 
     // Al volver a la lista se borra la vista previa, y al cambiar de pestaña el visor se entera.
-    $page->click('Volver a la lista')->wait(1)->assertScript('window.UbicaTec.state.preview', null);
-    $page->click('[data-testid="tab-walkways"]')->wait(1)
-        ->assertScript('window.UbicaTec.state.edit.tab', 'walkways')
+    $page->script('window.__click("[data-testid=map-editor-form-slot] button")');
+    $page->wait(1)->assertPresent('[data-testid="map-element-row"]')->assertScript('window.UbicaTec.state.preview', null);
+    $page->script('window.__click("[data-testid=tab-walkways]")');
+    $page->wait(1)->assertScript('window.UbicaTec.state.edit.tab', 'walkways')
         // Con el modo apagado un clic ya no avisa nada.
         ->assertScript('(window.UbicaTec.disableEdit(), window.__tap(200, 100), window.__points.length)', 3)
         ->assertNoJavaScriptErrors();
@@ -146,6 +173,14 @@ it('con el interior de un edificio abierto, un clic en un espacio avisa el espac
     $page->wait(1)->script('window.__tap(5, 6)');
     $page->assertScript('window.__picked', [$space->id])
         ->assertScript('window.UbicaTec.state.stack.length', 0)
+        // El marco del editor no guarda lugar para el panel ni muestra «Usted está aquí» (ni su globo en la escena).
+        ->assertScript('getComputedStyle(document.querySelector("#ubicatec-root")).getPropertyValue("--peek").trim()', '0px')
+        ->assertScript('getComputedStyle(document.querySelector("#pin")).display', 'none')
+        ->assertScript('(() => { let cones = 0; document.querySelector("three-d-stage")._scene.traverseVisible((o) => { if (o.geometry?.type === "ConeGeometry") cones++; }); return cones; })()', 0)
+        // En un marco angosto el visor anota en el propio marco el lugar del panel: el del editor sigue en cero.
+        ->resize(1200, 800)->wait(1)
+        ->assertScript('document.querySelector("#ubicatec-root").style.getPropertyValue("--peek") !== ""', true)
+        ->assertScript('getComputedStyle(document.querySelector("#ubicatec-root")).getPropertyValue("--peek").trim()', '0px')
         ->assertNoJavaScriptErrors();
 });
 
@@ -153,7 +188,11 @@ it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nue
     $page = ($this->editor)();
     $page->script($this->listen);
     $page->assertScript('window.UbicaTec.data.BUILDINGS.length', 1);
-    $page->script('(() => { const stage = document.querySelector("three-d-stage"); window.__old = { api: window.UbicaTec, stage, gl: stage._renderer.getContext() }; return true; })()');
+
+    // El admin lleva la cámara a un lugar (aquí, con una vista previa) y pasa a 3D: después de guardar sigue ahí.
+    $page->script('(() => { window.UbicaTec.preview({shape: "polygon", points: [[200, 0], [240, 0], [240, 20], [200, 20]]}); return true; })()');
+    $page->wait(2)->script('(() => { document.querySelector("#v3").click(); return true; })()');
+    $page->wait(2)->script('(() => { window.UbicaTec.preview({shape: "polygon", points: []}); const stage = document.querySelector("three-d-stage"); window.__old = { api: window.UbicaTec, stage, gl: stage._renderer.getContext(), camera: stage._camera.position.toArray() }; return true; })()');
 
     app(SaveMapBuilding::class)->handle($this->campus, null, ['code' => 'Z', 'name' => 'Edificio Z',
         'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 1]]);
@@ -171,7 +210,9 @@ it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nue
         ->assertScript('window.__old.stage.isConnected === false && window.__old.stage._disposed === true && window.__old.stage._renderer === null', true)
         ->assertScript('window.__old.gl.isContextLost()', true)
         ->assertScript('document.querySelector("#ubicatec-root").dataset.map.includes("/facilities/map/draft.json?t=")', true)
-        ->assertScript('window.UbicaTec.state.edit.tab', 'buildings');
+        ->assertScript('window.UbicaTec.state.edit.tab', 'buildings')
+        ->assertScript('window.UbicaTec.state.view', '3d')
+        ->assertScript('(() => { const stage = document.querySelector("three-d-stage"), c = stage._camera.position, t = stage._controls.target, o = window.__old.camera; return Math.hypot(c.x - o[0], c.y - o[1], c.z - o[2]) < 0.5 && Math.hypot(t.x - 220, t.z - 10) < 0.5; })()', true);
 
     // Los oyentes del visor anterior ya no contestan: la vista previa solo le llega al nuevo.
     $page->assertScript('(window.dispatchEvent(new CustomEvent("map-editor-preview", {detail: {shape: "line", points: [[0, -5], [100, -5]]}})), [window.__old.api.state.preview, window.UbicaTec.state.preview.shape])', [null, 'line']);
@@ -180,8 +221,8 @@ it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nue
     $page->script('window.__tap(20, 10)');
     $page->assertScript('window.__picked', [$this->building->id])->assertScript('window.__points.length', 1);
     $page->script('(() => { window.__before = window.UbicaTec; return true; })()');
-    $page->wait(1)->click('[data-testid="map-form-save"]')->wait(4)
-        ->assertScript('window.UbicaTec !== window.__before && window.UbicaTec.data.BUILDINGS.length === 2', true)
+    $page->wait(1)->assertValue('[data-testid="map-form-name"]', 'Edificio Y')->script('window.__click("[data-testid=map-form-save]")');
+    $page->wait(4)->assertScript('window.UbicaTec !== window.__before && window.UbicaTec.data.BUILDINGS.length === 2', true)
         ->assertNoJavaScriptErrors();
 });
 
@@ -209,4 +250,28 @@ it('sin WebGL el editor dice por qué no hay visor, también después de guardar
         ->assertSee('No se pudo mostrar el mapa en 3D en este navegador.')
         ->assertSee('no permite gráficos 3D (WebGL)')
         ->assertSee('GPU bloqueada en la prueba');
+});
+
+it('la falla tardía de un arranque que un guardado ya reemplazó no tapa el visor nuevo', function () {
+    $page = visit('/login');
+    // La primera lectura del borrador falla 2.5 s después de pedirse; para entonces un guardado ya arrancó otro visor.
+    $page->page()->context()->addInitScript(<<<'JS'
+        const realFetch = window.fetch;
+        let first = true;
+        window.fetch = (url, ...rest) => {
+            if (first && String(url).includes('/facilities/map/draft.json')) {
+                first = false;
+                return new Promise((resolve, reject) => setTimeout(() => reject(new Error('red caída en la prueba')), 2500));
+            }
+            return realFetch(url, ...rest);
+        };
+        JS);
+
+    $page->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')->assertPathIs('/')
+        ->navigate('/facilities/map')->wait(1);
+    $page->script('window.dispatchEvent(new CustomEvent("map-editor-reload"))');
+    $page->wait(5)
+        ->assertScript('document.querySelector("#ubicatec-root").classList.contains("ut-failed")', false)
+        ->assertScript('window.UbicaTec.data.BUILDINGS.length', 1)
+        ->assertNoJavaScriptErrors();
 });

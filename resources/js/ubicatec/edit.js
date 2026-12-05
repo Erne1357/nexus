@@ -6,13 +6,15 @@
 //                                formulario; cuando cambia, la vista previa anterior se borra.
 //   disableEdit()                lo apaga: un clic ya no avisa nada.
 //   preview({shape, points})     dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
-//                                y lleva la cámara a él; sin puntos lo borra. Llega también por el evento de ventana
-//                                `map-editor-preview`, que manda el formulario con cada coordenada tecleada.
+//                                y lleva la cámara a él; sin puntos, o con algo que no sea una lista de pares de números,
+//                                lo borra. Llega también por el evento de ventana `map-editor-preview`, que manda el
+//                                formulario con cada coordenada tecleada.
 // Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo, y = 0, en
-// metros con 2 decimales) y, si tocó un elemento, `map-element-picked` con {id}. En este marco el visor abre en 2D y no
-// abre fichas, rutas ni el horario, ni toca la dirección ni los recientes (app.js).
-export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig}){
-S.edit=null;S.preview=null;
+// metros con 2 decimales) y, si tocó un elemento, `map-element-picked` con {id}. En este marco el visor abre en 2D, sin el
+// globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los recientes (app.js). Después
+// de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la dejó el anterior.
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin}){
+S.edit=null;S.preview=null;pin.visible=false;
 
 // ---------- vista previa ----------
 const accent=new THREE.Color('#c2201e');{const c=getComputedStyle(rootEl).getPropertyValue('--color-accent').trim();if(c)try{accent.set(c)}catch(e){}}
@@ -22,7 +24,8 @@ const lineM=new THREE.LineBasicMaterial({color:accent,...over}),fillM=new THREE.
 const dotG=new THREE.CircleGeometry(1,20);let pv=null;
 function preview(o){
   if(pv){scene.remove(pv);pv.traverse(x=>{if(x.geometry&&x.geometry!==dotG)x.geometry.dispose()});pv=null}
-  const pts=(o?.points||[]).map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+  // Solo se dibuja una lista de pares [x, z] de números finitos; cualquier otra cosa deja el visor sin vista previa.
+  const pts=Array.isArray(o?.points)&&o.points.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]))?o.points.map(p=>[p[0],p[1]]):[];
   S.preview=pts.length?{shape:o.shape,points:pts}:null;if(!pts.length)return;
   let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0;pts.forEach(([x,z])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)});const span=Math.max(x1-x0,z1-z0);
   pv=new THREE.Group();const closed=o.shape==='polygon'&&pts.length>2;
@@ -59,7 +62,11 @@ function tap(e){if(!S.edit)return;const h=hit(e),p=ray.ray.intersectPlane(ground
 // Sonda para las pruebas de navegador: dónde cae en pantalla el punto del suelo [x, z] (coordenadas de cliente).
 function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,0,z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
 
-setView('2d');
+// La cámara sobrevive a un guardado: al soltarse el visor queda anotada en el marco (el mismo elemento antes y después) y
+// el visor que sigue arranca ahí, con su vista 2D o 3D y sin vuelo. El primer visor de la página abre en 2D.
+const kept=rootEl.__cam;setView(kept?kept[2]:'2d');
+if(kept){camera.position.fromArray(kept[0]);controls.target.fromArray(kept[1]);flyRaw(camera.position.clone(),controls.target.clone(),1)}
+stage.addEventListener('ubicatec:stage-dispose',()=>{rootEl.__cam=[camera.position.toArray(),controls.target.toArray(),S.view]},{once:true});
 addEventListener('map-editor-preview',e=>preview(e.detail),sig);
 return{tap,api:{enableEdit:enable,disableEdit:disable,preview,screenOf}};
 }

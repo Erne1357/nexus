@@ -8,10 +8,20 @@
     y lo que el formulario tiene abierto cada vez que cambian y cada vez que el visor queda listo (`ubicatec:ready`, que
     se repite después de cada guardado); un clic en el visor llega como `map-element-picked` y `map-point-picked`. Con un
     formulario abierto el clic solo lee el punto: no abre el elemento tocado, para no perder lo tecleado.
+
+    «Copiar» escribe la coordenada leída en el portapapeles. Si el navegador no lo ofrece (página sin HTTPS) o niega el
+    permiso, deja la coordenada seleccionada para copiarla a mano y lo dice en el botón; nunca abre un diálogo.
 --}}
 <div
     x-data="{
-        copied: false,
+        copyLabel: 'Copiar',
+        copy() {
+            const point = this.$refs.point;
+            (navigator.clipboard?.writeText(point.textContent) ?? Promise.reject()).then(
+                () => { this.copyLabel = 'Copiado'; },
+                () => { window.getSelection().selectAllChildren(point); this.copyLabel = 'Copia con Ctrl+C'; },
+            );
+        },
         sync() {
             const mode = { tab: this.$wire.tab, selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null) };
             window.UbicaTec?.enableEdit?.(mode);
@@ -23,7 +33,7 @@
     x-effect="sync()"
     x-on:ubicatec:ready.window="sync()"
     x-on:map-element-picked.window="pick($event.detail.id)"
-    x-on:map-point-picked.window="copied = false; $wire.readPoint($event.detail.x, $event.detail.z)"
+    x-on:map-point-picked.window="copyLabel = 'Copiar'; $wire.readPoint($event.detail.x, $event.detail.z)"
 >
     <x-header title="Editor del mapa" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
@@ -83,9 +93,8 @@
                 @if ($pointRead !== null)
                     <p class="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="map-editor-point">
                         Punto leído: <span class="font-mono" x-ref="point">{{ $pointRead }}</span>
-                        <x-button class="btn-ghost btn-xs" icon="o-clipboard-document" data-testid="map-editor-copy"
-                            x-on:click="navigator.clipboard?.writeText($refs.point.textContent).then(() => copied = true)">
-                            <span x-text="copied ? 'Copiado' : 'Copiar'">Copiar</span>
+                        <x-button class="btn-ghost btn-xs" icon="o-clipboard-document" data-testid="map-editor-copy" x-on:click="copy()">
+                            <span x-text="copyLabel">Copiar</span>
                         </x-button>
                     </p>
                 @endif

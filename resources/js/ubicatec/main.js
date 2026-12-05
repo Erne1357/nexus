@@ -9,11 +9,14 @@ function start() {
     root.dataset.booted = '1';
     // El marco del editor del mapa se guarda como llegó: `map-editor-reload` lo deja así antes de armar otro visor.
     if (root.classList.contains('ut-editor')) root.__blank ??= [root.innerHTML, root.className];
+    const stage = root.querySelector('three-d-stage');
     boot(root)
         .then((api) => {
             if (api) root.__ubicatec = api;
         })
         .catch((err) => {
+            // Un arranque que `map-editor-reload` ya reemplazó (su escenario quedó liberado) no avisa su falla sobre el visor nuevo.
+            if (stage?._disposed) return;
             console.error('[UbicaTec]', err);
             root.classList.add('ut-failed');
             explain(root, err);
