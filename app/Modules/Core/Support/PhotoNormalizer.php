@@ -55,6 +55,52 @@ final class PhotoNormalizer
      */
     public function normalizeBytes(string $bytes): array
     {
+        $source = $this->decode($bytes);
+
+        // Se achica primero y se endereza después: girar la imagen completa de una cámara duplicaría su memoria.
+        $source = $this->upright($this->shrink($source), $bytes);
+
+        $normal = $this->fit($source, self::WIDTH, self::HEIGHT);
+        $thumb = $this->fit($normal, self::THUMB_WIDTH, self::THUMB_HEIGHT);
+
+        return ['normal' => $this->jpeg($normal), 'thumb' => $this->jpeg($thumb)];
+    }
+
+    /**
+     * Una foto horizontal para el mapa: la misma lectura y los mismos topes que normalize(), sin recorte. Se endereza,
+     * se aplana sobre blanco, se achica a `$maxWidth` de ancho como máximo (nunca se agranda) y sale como JPEG de calidad 82.
+     *
+     * @return string los bytes del JPEG
+     *
+     * @throws InvalidPhoto
+     */
+    public function landscape(string $sourcePath, int $maxWidth = 1280): string
+    {
+        $bytes = $this->read($sourcePath);
+        $image = $this->upright($this->decode($bytes), $bytes);
+        $width = imagesx($image);
+
+        if ($width > $maxWidth) {
+            $image = imagescale($image, $maxWidth, max(1, intdiv(imagesy($image) * $maxWidth, $width)), IMG_BILINEAR_FIXED) ?: $image;
+        }
+
+        $flat = imagecreatetruecolor(imagesx($image), imagesy($image));
+        imagefill($flat, 0, 0, (int) imagecolorallocate($flat, 255, 255, 255));
+        imagecopy($flat, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
+
+        ob_start();
+        imagejpeg($flat, null, 82);
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Valida los bytes (tamaño, tipo y dimensiones declaradas) y los decodifica.
+     *
+     * @throws InvalidPhoto
+     */
+    private function decode(string $bytes): GdImage
+    {
         $this->guard($bytes);
         $size = @getimagesizefromstring($bytes);
 
@@ -72,13 +118,7 @@ final class PhotoNormalizer
             throw new InvalidPhoto('No se pudo leer la imagen. Solo jpg, png o webp.');
         }
 
-        // Se achica primero y se endereza después: girar la imagen completa de una cámara duplicaría su memoria.
-        $source = $this->upright($this->shrink($source), $bytes);
-
-        $normal = $this->fit($source, self::WIDTH, self::HEIGHT);
-        $thumb = $this->fit($normal, self::THUMB_WIDTH, self::THUMB_HEIGHT);
-
-        return ['normal' => $this->jpeg($normal), 'thumb' => $this->jpeg($thumb)];
+        return $source;
     }
 
     /**

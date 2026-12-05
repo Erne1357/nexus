@@ -31,6 +31,8 @@ El deployer corre `docker compose` desde la carpeta de cada release (`/opt/nexus
 
 Los exportes de lo publicado (PDF, Excel y SII) viven en `storage/app/exports`, dentro del volumen `app-storage`. No hace falta respaldarlos: se vuelven a armar desde las versiones publicadas.
 
+Las fotos del editor del mapa viven en `storage/app/mapa`, dentro de ese mismo volumen, y no van en el respaldo de la base de datos: restaurar un respaldo sin esa carpeta deja esas fotos rotas.
+
 **Cabeceras de seguridad:** las pone la aplicación (middleware de Core, tarea 4.8), con o sin proxy. Caddy solo agrega HSTS, porque termina TLS, y quita `Server`.
 
 Volúmenes de Docker: `postgres-data`, `valkey-data`, `app-storage` (archivos compartidos entre los colores, la cola y el scheduler), `build-assets` (los assets de los últimos releases), `caddy-data` (certificados) y `caddy-config`. **Nunca ejecutes `docker compose down -v` en producción**: borra la base de datos y los certificados.

@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Facilities\Http\Controllers\CampusMapPublication;
+use App\Modules\Facilities\Http\Controllers\MapPhoto;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,3 +20,9 @@ Route::get('/mapa/{hash}.json', CampusMapPublication::class)
     ->middleware('auth')
     ->where('hash', '[a-f0-9]{16}')
     ->name('facilities.map.publication');
+
+// La foto de un elemento del mapa: con sesión, y la versión va en la dirección para que el navegador la guarde para siempre.
+Route::get('/mapa/foto/{element}/{version}', MapPhoto::class)
+    ->middleware('auth')
+    ->where('version', '\d{14}')
+    ->name('facilities.map.photo');

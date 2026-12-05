@@ -141,3 +141,26 @@ it('una foto grande de cámara con orientación 6 no agota la memoria y sale 600
         ->and((imagecolorat($normal, 300, 20) >> 16) & 0xFF)->toBeGreaterThan(180)
         ->and(imagecolorat($normal, 300, 780) & 0xFF)->toBeGreaterThan(180);
 });
+
+it('landscape conserva la proporción: 3000×2000 sale 1280×853', function () {
+    $bytes = (new PhotoNormalizer)->landscape(photoFixture(3000, 2000, 'png'));
+
+    expect(array_slice(getimagesizefromstring($bytes), 0, 2))->toBe([1280, 853])
+        ->and(getimagesizefromstring($bytes)['mime'])->toBe('image/jpeg');
+});
+
+it('landscape no agranda una imagen chica', function () {
+    $bytes = (new PhotoNormalizer)->landscape(photoFixture(800, 600));
+
+    expect(array_slice(getimagesizefromstring($bytes), 0, 2))->toBe([800, 600]);
+});
+
+it('landscape rechaza más de 10 MB y lo que no es imagen', function () {
+    $path = tempnam(sys_get_temp_dir(), 'ph');
+    file_put_contents($path, str_repeat('a', PhotoNormalizer::MAX_BYTES + 1));
+
+    expect(fn () => (new PhotoNormalizer)->landscape($path))->toThrow(InvalidPhoto::class, '10 MB');
+
+    file_put_contents($path, 'notas');
+    expect(fn () => (new PhotoNormalizer)->landscape($path))->toThrow(InvalidPhoto::class);
+});
