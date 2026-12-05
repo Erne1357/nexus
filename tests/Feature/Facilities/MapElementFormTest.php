@@ -17,6 +17,7 @@ use App\Modules\Facilities\Support\MapCoordinate;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -385,6 +386,64 @@ describe('pestaña Espacios', function () {
             ->set('form.kind', 'laboratory')->assertSet('form.room_type', 'laboratorio')
             ->set('form.room_type', 'taller')->set('form.kind', 'classroom')->assertSet('form.room_type', 'taller')
             ->set('form.kind', 'restroom')->assertViewHas('withRoom', false)->assertDontSeeHtml('wire:model="form.room_code"');
+    });
+
+    it('al cruzar entre las dos formas «Nombre» se vacía, y de vuelta en la forma con que se abrió trae el guardado', function () {
+        ($this->spaces)()->set('form.kind', 'office')->set('form.name', 'Cubículo 1')
+            ->set('form.kind', 'restroom')->assertSet('form.name', 'Cubículo 1')
+            ->set('form.kind', 'classroom')->assertSet('form.name', null)
+            ->set('form.name', 'Aula magna')->set('form.kind', 'laboratory')->assertSet('form.name', 'Aula magna')
+            ->set('form.kind', 'office')->assertSet('form.name', null);
+
+        $office = MapElement::factory()->for($this->campus)->space($this->building)->create(['name' => 'Cubículo 9']);
+        ($this->spaces)($office->id)->assertSet('form.name', 'Cubículo 9')
+            ->set('form.kind', 'classroom')->assertSet('form.name', null)
+            ->set('form.kind', 'office')->assertSet('form.name', 'Cubículo 9');
+    });
+
+    it('MP-09: una oficina que pasa a salón toma el salón del catálogo sin ponerle el nombre de la oficina', function () {
+        $office = MapElement::factory()->for($this->campus)->space($this->building)->create(['key' => 'Cubículo 1', 'name' => 'Cubículo 1']);
+        $room = Room::factory()->for($this->campus)->for(Building::factory()->for($this->campus)->create(), 'building')->create(['code' => '910', 'name' => 'Aula vieja', 'map_key' => null]);
+
+        ($this->spaces)($office->id)->set('form.kind', 'classroom')->set('form.room_code', '910')->set('form.capacity', 30)
+            ->call('saveElement')->assertHasNoErrors()->assertDispatched('map-element-saved');
+
+        expect($office->fresh())->kind->toBe(MapElementKind::Classroom)->key->toBe('Cubículo 1')->name->toBe('910')->room_id->toBe($room->id)
+            ->and($room->fresh())->name->toBe('Aula vieja')->capacity->toBe(30)->map_key->toBe('Edificio Y|Cubículo 1')->building_id->toBe($this->building->building_id);
+    });
+
+    it('el formulario de Espacios no abre un elemento que no es de su pestaña', function () {
+        ($this->spaces)($this->building->id)->assertNotFound();
+    });
+
+    it('MP-09: un salón borrado que ya ocupa el lugar del espacio en el mapa es un error a la vista, en la clave del salón', function () {
+        Room::factory()->for($this->campus)->for($this->building->building, 'building')->create(['code' => '900', 'map_key' => 'Edificio Y|X1'])->delete();
+        $legacy = MapElement::factory()->for($this->campus)->space($this->building)->create(['kind' => MapElementKind::Classroom, 'key' => 'X1', 'name' => 'X1']);
+
+        ($this->spaces)($legacy->id)->set('form.room_code', '920')->set('form.room_type', 'aula')->set('form.capacity', 30)
+            ->call('saveElement')->assertHasErrors('form.room_code')->assertSee('ya ocupa este lugar del mapa')->assertNotDispatched('map-element-saved');
+
+        expect(Room::count())->toBe(0)->and($legacy->fresh()->room_id)->toBeNull();
+    });
+
+    it('un error de la Action sobre un campo que la pestaña no muestra sale en las coordenadas: no se pierde', function () {
+        $office = MapElement::factory()->for($this->campus)->space($this->building)->create(['name' => 'Cubículo 9']);
+        $this->app->instance(SaveMapSpace::class, new class
+        {
+            public function handle(): never
+            {
+                throw ValidationException::withMessages(['code' => 'Falta de la clave.', 'building_id' => 'Falta del edificio.']);
+            }
+        });
+
+        // En una edición el edificio es de solo lectura: su error también va a las coordenadas.
+        $editing = ($this->spaces)($office->id)->set('form.description', 'Otra')->call('saveElement')
+            ->assertHasNoErrors(['form.code', 'form.building_id'])->assertSee('Falta de la clave.');
+        expect($editing->errors()->get('form.points'))->toBe(['Falta de la clave.', 'Falta del edificio.']);
+
+        // En un alta el edificio se elige: su error sale en su campo.
+        ($this->spaces)()->set('form.kind', 'office')->set('form.name', 'Cubículo 1')->set('form.points', $this->beside)->call('saveElement')
+            ->assertHasErrors(['form.points', 'form.building_id'])->assertHasNoErrors('form.code');
     });
 
     it('MP-09: cambiar solo la capacidad de un salón no regresa lo que Salones cambió con el formulario abierto', function () {

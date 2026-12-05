@@ -162,13 +162,22 @@ final class SaveMapSpace
     }
 
     /**
-     * Escribe el `map_key` del salón con la llave que el elemento recibió bajo el bloqueo del campus.
+     * Escribe el `map_key` del salón con la llave que el elemento recibió bajo el bloqueo del campus. Ese lugar del mapa
+     * es de un solo salón, contando los borrados (`rooms_map_key_unique`): si otro lo tiene, falla en `room.code`.
+     *
+     * @throws ValidationException
      */
     private function linkMapKey(Room $room, MapElement $element): Room
     {
         $building = $this->elements->buildingElement($element->building_id);
+        $mapKey = "{$building?->key}|{$element->key}";
+        $holder = Room::withTrashed()->where('map_key', $mapKey)->whereKeyNot($room->getKey())->first();
 
-        return $this->updateRoom->handle($room, ['map_key' => "{$building?->key}|{$element->key}"]);
+        if ($holder !== null) {
+            throw ValidationException::withMessages(['room.code' => 'El salón '.($holder->trashed() ? 'borrado ' : '')."{$holder->code} del catálogo ya ocupa este lugar del mapa ({$mapKey}). Hay que liberar ese lugar en el catálogo antes de ligar otro salón a este espacio."]);
+        }
+
+        return $this->updateRoom->handle($room, ['map_key' => $mapKey]);
     }
 
     /**

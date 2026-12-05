@@ -38,6 +38,10 @@ trait EditsMapSpaces
     #[Locked]
     public bool $roomTypeChosen = false;
 
+    /** «Nombre» es hoy el del salón (forma con catálogo) y no el del espacio: al cruzar de una forma a la otra no se hereda. */
+    #[Locked]
+    public bool $nameOfRoom = false;
+
     /**
      * @return array<string, mixed> lo que describe `tab()` en el componente
      */
@@ -57,6 +61,8 @@ trait EditsMapSpaces
                 'room.department_id' => 'form.department_id',
                 // Las reglas del dueño (RoomRules) salen sin el prefijo del salón.
                 'department_id' => 'form.department_id',
+                // En una edición el edificio es de solo lectura y no pinta su error: va a las coordenadas.
+                ...($this->elementId === null ? [] : ['building_id' => 'form.points']),
             ],
             'load' => $this->loadSpace(...),
             'updated' => $this->spaceFieldUpdated(...),
@@ -83,6 +89,7 @@ trait EditsMapSpaces
 
         $room = $element->room;
         $this->roomTypeChosen = $room !== null;
+        $this->nameOfRoom = $element->kind->hasCatalogRoom();
         $this->form = [
             ...$this->form,
             'building_id' => $element->building_id,
@@ -98,12 +105,20 @@ trait EditsMapSpaces
 
     /**
      * Al elegir el tipo se propone el tipo de salón (Aula para un salón, Laboratorio para un laboratorio) mientras el
-     * admin no haya elegido uno.
+     * admin no haya elegido uno. Y si el tipo cruza entre las dos formas, «Nombre» deja de ser el de antes (el del
+     * espacio en una, el del salón en la otra): queda vacío o, de vuelta en la forma con que se abrió, con el guardado,
+     * para que ir y volver no borre nada.
      */
     private function spaceFieldUpdated(string $key): void
     {
         if ($key === 'room_type') {
             $this->roomTypeChosen = true;
+        }
+
+        if ($key === 'kind' && $this->spaceHasRoom() !== $this->nameOfRoom) {
+            $this->nameOfRoom = ! $this->nameOfRoom;
+            $opened = MapElementKind::tryFrom((string) ($this->loaded['kind'] ?? ''))?->hasCatalogRoom() ?? false;
+            $this->form['name'] = $this->nameOfRoom === $opened ? $this->loaded['name'] ?? null : null;
         }
 
         if ($key === 'kind' && ! $this->roomTypeChosen) {

@@ -105,6 +105,8 @@ new class extends Component
         $this->parentId = $parentId;
         $element = $this->guard();
         $definition = $this->tab();
+        // Un elemento que no es de esta pestaña no se abre con su formulario.
+        abort_if($element !== null && ! in_array($element->kind, $definition['kinds'], true), 404);
 
         $this->form = array_fill_keys([...$definition['fields'], ...$definition['attributes']], null);
         $this->heading = $element?->label ?? $definition['new'];
@@ -460,18 +462,18 @@ new class extends Component
     }
 
     /**
-     * Cada error de las Actions cae en un campo del formulario: el que diga la pestaña (`errors`), la llave del atributo,
-     * el campo con su mismo nombre o, si no se conoce, las coordenadas (un error no se pierde).
+     * Cada error de las Actions cae en un campo del formulario: el que diga la pestaña (`errors`), el atributo o el campo
+     * de la pestaña con su mismo nombre o, si la pestaña no lo tiene, las coordenadas (un error no se pierde).
      */
     private function failWith(ValidationException $e): void
     {
-        $own = $this->tab()['errors'];
+        $definition = $this->tab();
 
         foreach ($e->errors() as $key => $messages) {
-            $field = $own[$key] ?? match (true) {
+            $field = $definition['errors'][$key] ?? match (true) {
                 $key === 'attributes.photo' => 'photo',
-                str_starts_with($key, 'attributes.') => 'form.'.substr($key, 11),
-                in_array($key, ['name', 'code', 'kind', 'floor', 'building_id', 'room_id', 'parent_id', 'points'], true) => "form.{$key}",
+                str_starts_with($key, 'attributes.') && in_array(substr($key, 11), $definition['attributes'], true) => 'form.'.substr($key, 11),
+                in_array($key, [...$definition['fields'], 'points'], true) => "form.{$key}",
                 default => 'form.points',
             };
 

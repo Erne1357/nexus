@@ -177,6 +177,18 @@ it('MP-09: un espacio con salón borrado del catálogo no se edita', function ()
     expect($errors)->toHaveKey('room.code')->and($errors['room.code'][0])->toContain('ya no existe');
 });
 
+it('MP-09: si otro salón del catálogo, aunque esté borrado, ya ocupa el lugar del espacio en el mapa, se rechaza en room.code y lo dice', function () {
+    Room::factory()->for($this->campus)->for($this->building->building, 'building')->create(['code' => '900', 'map_key' => 'Edificio Y|X1'])->delete();
+    $legacy = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Classroom, 'building_id' => $this->building->building_id, 'floor' => 1, 'key' => 'X1', 'points' => $this->points]);
+
+    $errors = ($this->errorsOf)(fn () => ($this->classroom)(['code' => '920'], $legacy));
+
+    expect($errors)->toHaveKey('room.code')->not->toHaveKey('code')
+        ->and($errors['room.code'][0])->toContain('900')->toContain('ya ocupa este lugar del mapa')
+        ->and(Room::query()->where('code', '920')->exists())->toBeFalse()
+        ->and($legacy->fresh()->room_id)->toBeNull();
+});
+
 it('los datos de salón mandados con un baño se ignoran', function () {
     $restroom = app(SaveMapSpace::class)->handle($this->campus, null, ['kind' => MapElementKind::Restroom, 'building_id' => $this->building->building_id, 'floor' => 1, 'name' => 'Baños', 'points' => $this->points, 'room' => ['code' => '910', 'type' => 'aula', 'capacity' => 35]]);
 
