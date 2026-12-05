@@ -259,3 +259,35 @@ it('oculta un espacio que quedó fuera de su edificio, pero no lo muestra ni lo 
         ->and(fn () => app(UpdateMapElement::class)->handle($office, ['name' => 'Cubículo 2']))->toThrow(ValidationException::class, 'queda fuera del contorno del edificio')
         ->and($office->fresh())->is_active->toBeFalse()->name->toBe('Cubículo 1');
 });
+
+it('da de alta un edificio con sus atributos ya en su tipo', function () {
+    $building = Building::factory()->for($this->campus)->create();
+    $element = app(CreateMapElement::class)->handle($this->campus, MapElementKind::Building, [
+        'name' => 'Edificio B', 'building_id' => $building->id, 'points' => mapLatLng([[50, 0], [90, 0], [90, 20], [50, 20]]),
+        'attributes' => ['floors' => '2', 'height' => '7.5', 'category' => 'Salones', 'departments' => ['SC']],
+    ]);
+
+    expect($element->fresh()->attributes)->toEqual(['floors' => 2, 'height' => 7.5, 'category' => 'Salones', 'departments' => ['SC']]);
+});
+
+it('rechaza al dar de alta un edificio con departments como texto y no guarda nada', function () {
+    $count = MapElement::query()->count();
+
+    expect(fn () => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Building, [
+        'name' => 'Edificio B', 'points' => mapLatLng([[50, 0], [90, 0], [90, 20], [50, 20]]), 'attributes' => ['departments' => 'SC'],
+    ]))->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toHaveKey('attributes.departments'));
+
+    expect(MapElement::query()->count())->toBe($count);
+});
+
+it('quita la foto con null o con texto vacío y deja las demás llaves', function (?string $empty) {
+    $this->building->update(['attributes' => ['floors' => 1, 'photo' => '/x.webp', 'code' => 'A']]);
+
+    app(UpdateMapElement::class)->handle($this->building, ['attributes' => ['photo' => $empty]]);
+
+    expect($this->building->fresh()->attributes)->toEqual(['floors' => 1, 'code' => 'A']);
+})->with([null, '']);
+
+it('un piso como texto entero se guarda como entero al dar de alta un espacio', function () {
+    expect(($this->office)(['floor' => '1'])->fresh()->floor)->toBe(1);
+});

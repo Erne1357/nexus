@@ -25,7 +25,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - El terreno del campus no se oculta: sin él no hay contra qué medir ni qué publicar.
  * - `kind` solo cambia entre tipos de espacio, y un espacio con salón del catálogo (`room_id`) solo entre salón y
  *   laboratorio. El mismo tipo no es un cambio.
- * - `attributes` se mezcla llave por llave con lo guardado; una llave en null se quita.
+ * - `attributes` se mezcla llave por llave con lo guardado y pasa por `MapElementRules::normalizeAttributes`; una llave en null o vacía se quita.
  * - Guardarle coordenadas a una entrada estimada la deja de marcar como estimada.
  * - Lo que queda (lo guardado más los cambios) cumple las reglas de MapElementRules contra su terreno y su contenedor
  *   (MP-08, MP-10, MP-11). Cambiar el contorno de un edificio, de un estacionamiento o del terreno no revisa lo de
@@ -56,6 +56,10 @@ final class UpdateMapElement
 
         if (array_key_exists('points', $data)) {
             $data['points'] = $this->rules->normalizePoints($data['points']);
+        }
+
+        if (array_key_exists('floor', $data)) {
+            $data['floor'] = $this->rules->normalizeFloor($data['floor']);
         }
 
         return DB::transaction(function () use ($element, $data): MapElement {
@@ -130,7 +134,7 @@ final class UpdateMapElement
         }
 
         if (array_key_exists('attributes', $data)) {
-            $data['attributes'] = array_filter([...$element->attributes, ...$data['attributes']], fn (mixed $value): bool => $value !== null);
+            $data['attributes'] = $this->rules->normalizeAttributes($data['kind'] ?? $element->kind, [...$element->attributes, ...$data['attributes']]);
         }
 
         $attributes = $data['attributes'] ?? $element->attributes;

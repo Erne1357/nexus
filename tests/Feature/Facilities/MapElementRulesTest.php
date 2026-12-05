@@ -152,3 +152,38 @@ it('ensure lanza una ValidationException con los mensajes de check y no lanza si
 
     $this->rules->ensure(MapElementKind::Office, ['points' => ($this->box)(2, 2), 'floor' => 1], $this->terrain, $this->building);
 });
+
+it('normalizeAttributes: un texto numérico pasa a número y un número queda con su tipo', function () {
+    expect($this->rules->normalizeAttributes(MapElementKind::Building, ['floors' => '2', 'height' => '7.5']))->toBe(['floors' => 2, 'height' => 7.5])
+        ->and($this->rules->normalizeAttributes(MapElementKind::Building, ['height' => 15]))->toBe(['height' => 15])
+        ->and($this->rules->normalizeAttributes(MapElementKind::Walkway, ['width' => 2.0]))->toBe(['width' => 2.0])
+        ->and($this->rules->normalizeAttributes(MapElementKind::StallRow, ['count' => '12', 'depth' => '5.0']))->toBe(['count' => 12, 'depth' => 5]);
+});
+
+it('normalizeAttributes: quita lo vacío y las llaves de otro tipo, y recorta los textos', function () {
+    $attributes = ['code' => '  A1 ', 'phone' => null, 'photo' => '  ', 'departments' => [], 'sport' => 'soccer', 'width' => 3];
+
+    expect($this->rules->normalizeAttributes(MapElementKind::Building, $attributes))->toBe(['code' => 'A1'])
+        ->and($this->rules->normalizeAttributes(MapElementKind::Classroom, ['description' => 'Aula', 'category' => 'Salones']))->toBe(['description' => 'Aula']);
+});
+
+it('normalizeAttributes: estimated acepta booleanos y 1 o 0', function () {
+    expect($this->rules->normalizeAttributes(MapElementKind::Entrance, ['estimated' => '1']))->toBe(['estimated' => true])
+        ->and($this->rules->normalizeAttributes(MapElementKind::Entrance, ['estimated' => 0]))->toBe(['estimated' => false]);
+});
+
+it('normalizeAttributes: rechaza un valor que no se puede leer, sobre su llave', function (MapElementKind $kind, string $key, mixed $value, string $message) {
+    expect(fn () => $this->rules->normalizeAttributes($kind, [$key => $value]))
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(["attributes.{$key}" => [$message]]));
+})->with([
+    'departments como texto' => [MapElementKind::Building, 'departments', 'SC', 'Los departamentos se eligen de la lista.'],
+    'departments con un no texto' => [MapElementKind::Building, 'departments', ['SC', 5], 'Los departamentos se eligen de la lista.'],
+    'category fuera del catálogo' => [MapElementKind::Building, 'category', 'Otra', 'Elige una opción de la lista.'],
+    'sport fuera del catálogo' => [MapElementKind::Court, 'sport', 'golf', 'Elige una opción de la lista.'],
+    'stall fuera del catálogo' => [MapElementKind::StallRow, 'stall', 'vip', 'Elige una opción de la lista.'],
+    'side fuera del catálogo' => [MapElementKind::StallRow, 'side', 'arriba', 'Elige una opción de la lista.'],
+    'estimated tal vez' => [MapElementKind::Entrance, 'estimated', 'tal vez', 'Elige una opción de la lista.'],
+    'floors dos' => [MapElementKind::Building, 'floors', 'dos', 'Escribe un número.'],
+    'floors 1.5' => [MapElementKind::Building, 'floors', '1.5', 'Escribe un número.'],
+    'description arreglo' => [MapElementKind::Building, 'description', ['x'], 'Escribe un texto.'],
+]);

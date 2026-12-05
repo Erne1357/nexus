@@ -7,6 +7,7 @@ use App\Modules\Facilities\Enums\MapShape;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Support\MapGeometry;
 use App\Modules\Facilities\Support\MapProjection;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -29,6 +30,24 @@ use Illuminate\Validation\ValidationException;
  */
 final class MapElementRules
 {
+    /** value => etiqueta. Los formularios del editor los listan. */
+    public const array CATEGORIES = ['Salones' => 'Salones', 'Departamentos' => 'Departamentos', 'Laboratorios' => 'Laboratorios',
+        'Administrativo' => 'Administrativo', 'Servicios' => 'Servicios', 'Deportes' => 'Deportes', 'Comida' => 'Comida'];
+
+    public const array SPORTS = ['soccer' => 'Fútbol', 'american_football' => 'Fútbol americano', 'baseball' => 'Béisbol', 'basketball' => 'Basquetbol'];
+
+    public const array STALLS = ['normal' => 'Normal', 'accessible' => 'Discapacitados', 'motorcycle' => 'Motos'];
+
+    public const array SIDES = ['left' => 'Izquierda', 'right' => 'Derecha', 'both' => 'Ambos'];
+
+    /** El tipo de cada atributo que la publicación lee; `normalizeAttributes` solo deja estos, según el tipo del elemento. */
+    private const array ATTRIBUTE_TYPES = [
+        'code' => 'text', 'description' => 'text', 'phone' => 'text', 'photo' => 'text', 'synonyms' => 'text',
+        'category' => 'category', 'sport' => 'sport', 'stall' => 'stall', 'side' => 'side',
+        'floors' => 'integer', 'count' => 'integer', 'height' => 'number', 'width' => 'number', 'depth' => 'number',
+        'departments' => 'list', 'estimated' => 'boolean',
+    ];
+
     private const float TERRAIN_MARGIN = 100.0;
 
     private const float TERRAIN_RADIUS = 1500.0;
@@ -59,6 +78,114 @@ final class MapElementRules
         }
 
         return array_map(fn (array $point): array => [(float) $point[0], (float) $point[1]], $points);
+    }
+
+    /**
+     * El piso que llega de fuera: `1` y `'1'` son el entero 1; cualquier otra cosa es 0, que `check` rechaza como piso.
+     */
+    public function normalizeFloor(mixed $floor): ?int
+    {
+        if ($floor === null) {
+            return null;
+        }
+
+        $integer = is_int($floor) || is_string($floor) ? filter_var($floor, FILTER_VALIDATE_INT) : false;
+
+        return $integer === false ? 0 : $integer;
+    }
+
+    /**
+     * Los atributos de un elemento con sus tipos en orden, o la falta de cada uno que no se puede leer. Quita las llaves
+     * que no son de su tipo y las vacías (`null`, `''`, una lista de departamentos vacía): vacío es ausente.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException sobre `attributes.<llave>`
+     */
+    public function normalizeAttributes(MapElementKind $kind, array $attributes): array
+    {
+        $normalized = [];
+        $errors = [];
+
+        foreach (Arr::only($attributes, $this->attributeKeys($kind)) as $key => $value) {
+            $value = is_string($value) ? trim($value) : $value;
+
+            if ($value === null || $value === '' || ($key === 'departments' && $value === [])) {
+                continue;
+            }
+
+            $result = $this->normalizeAttribute($key, $value);
+
+            if ($result === null) {
+                $errors["attributes.{$key}"] = match (self::ATTRIBUTE_TYPES[$key]) {
+                    'integer', 'number' => 'Escribe un número.',
+                    'text' => 'Escribe un texto.',
+                    'list' => 'Los departamentos se eligen de la lista.',
+                    default => 'Elige una opción de la lista.',
+                };
+            } else {
+                $normalized[$key] = $result;
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Las llaves de `attributes` que lee la publicación para cada tipo.
+     *
+     * @return list<string>
+     */
+    private function attributeKeys(MapElementKind $kind): array
+    {
+        $texts = ['description', 'synonyms', 'photo'];
+
+        return match (true) {
+            $kind === MapElementKind::Building => ['code', 'category', 'floors', 'height', 'description', 'phone', 'synonyms', 'departments', 'photo'],
+            $kind === MapElementKind::Court => [...$texts, 'sport'],
+            $kind === MapElementKind::Walkway => ['width'],
+            $kind === MapElementKind::Entrance => ['estimated'],
+            $kind === MapElementKind::StallRow => ['count', 'stall', 'side', 'depth'],
+            $kind->isInterior(), $kind === MapElementKind::Parking, $kind === MapElementKind::Green => $texts,
+            default => [],
+        };
+    }
+
+    /**
+     * @return mixed el valor en su tipo; null si no se puede leer
+     */
+    private function normalizeAttribute(string $key, mixed $value): mixed
+    {
+        $catalog = match ($key) {
+            'category' => self::CATEGORIES, 'sport' => self::SPORTS, 'stall' => self::STALLS, 'side' => self::SIDES, default => null,
+        };
+
+        return match (self::ATTRIBUTE_TYPES[$key]) {
+            'text' => is_string($value) ? $value : null,
+            'list' => is_array($value) && array_is_list($value) && array_all($value, fn (mixed $item): bool => is_string($item) && trim($item) !== '') ? $value : null,
+            'boolean' => in_array($value, [true, 1, '1'], true) ? true : (in_array($value, [false, 0, '0'], true) ? false : null),
+            'integer' => is_int($number = $this->number($value)) ? $number : null,
+            'number' => $this->number($value),
+            default => is_string($value) && array_key_exists($value, $catalog) ? $value : null,
+        };
+    }
+
+    /**
+     * Un `int` o `float` queda igual; un texto numérico es `int` si no tiene parte decimal y `float` si la tiene.
+     */
+    private function number(mixed $value): int|float|null
+    {
+        if (is_string($value) && is_numeric($value)) {
+            $float = (float) $value;
+            $value = is_finite($float) && floor($float) === $float && abs($float) < PHP_INT_MAX ? (int) $float : $float;
+        }
+
+        return (is_int($value) || is_float($value)) && is_finite($value) ? $value : null;
     }
 
     /**

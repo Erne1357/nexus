@@ -32,7 +32,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  *
  * La `key` sale de `key`, de `name` o, sin ninguno, del valor del tipo más un consecutivo (`walkway-385`), siempre por
  * `MapElementRules::freeKey` y nunca con `|`, que se cambia por `/`; la del terreno es `terrain`. Nace activo y al final
- * del orden del campus (`position`). Un atributo en null no se guarda.
+ * del orden del campus (`position`). Los atributos pasan por `MapElementRules::normalizeAttributes`: los de otro tipo y los vacíos no se guardan.
  *
  * En una transacción bloquea el campus (un alta a la vez por campus, para que dos no tomen la misma posición ni la
  * misma llave), revisa, escribe y deja bitácora; si otra sesión gana la carrera de un repetido, el índice único de la
@@ -58,12 +58,12 @@ final class CreateMapElement
             'kind' => $kind,
             'name' => $data['name'] ?? null,
             'building_id' => $data['building_id'] ?? null,
-            'floor' => $data['floor'] ?? null,
+            'floor' => $this->rules->normalizeFloor($data['floor'] ?? null),
             'room_id' => $data['room_id'] ?? null,
             // Solo una fila de cajones tiene estacionamiento.
             'parent_id' => $kind === MapElementKind::StallRow ? ($data['parent_id'] ?? null) : null,
             'points' => $this->rules->normalizePoints($data['points'] ?? null),
-            'attributes' => array_filter($data['attributes'] ?? [], fn (mixed $value): bool => $value !== null),
+            'attributes' => $this->rules->normalizeAttributes($kind, $data['attributes'] ?? []),
             'is_active' => true,
         ];
 
