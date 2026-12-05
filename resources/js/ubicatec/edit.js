@@ -1,19 +1,25 @@
 // Modo de edición del visor del mapa (MP-06). Solo lo pide el marco del editor del mapa (.ut-editor) y viaja en su propio
 // trozo, para que el Inicio no lo descargue. app.js le pasa en un solo objeto lo que usa del visor y publica en
 // window.UbicaTec lo que devuelve en `api`:
-//   enableEdit({tab, selected})  enciende el modo para una pestaña del editor. `selected` es lo que el formulario tiene
+//   enableEdit({tab, selected, building, floor})
+//                                enciende el modo para una pestaña del editor. `selected` es lo que el formulario tiene
 //                                abierto: el id de un elemento (se dibuja su contorno), otro valor en un alta o null sin
-//                                formulario; cuando cambia, la vista previa anterior se borra.
+//                                formulario; cuando cambia, la vista previa anterior se borra. Con la pestaña `spaces` el
+//                                visor muestra un edificio por dentro: el del espacio abierto en el formulario, en su
+//                                piso, o, sin él, el del filtro de la lista (`building`, el id del elemento del edificio)
+//                                en el piso del filtro (`floor`). Sin edificio, o en otra pestaña, el interior se cierra.
 //   disableEdit()                lo apaga: un clic ya no avisa nada.
 //   preview({shape, points})     dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
 //                                y lleva la cámara a él; sin puntos, o con algo que no sea una lista de pares de números,
 //                                lo borra. Llega también por el evento de ventana `map-editor-preview`, que manda el
 //                                formulario con cada coordenada tecleada.
 // Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo, y = 0, en
-// metros con 2 decimales) y, si tocó un elemento, `map-element-picked` con {id}. En este marco el visor abre en 2D, sin el
+// metros con 2 decimales) y, si tocó un elemento, `map-element-picked` con {id}. Con la pestaña `spaces` y sin formulario
+// abierto, tocar un edificio además lo abre por dentro en el piso del filtro (la página, al recibir su id, deja la lista en
+// ese edificio); con el interior abierto, lo que se toca es un espacio. En este marco el visor abre en 2D, sin el
 // globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los recientes (app.js). Después
 // de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la dejó el anterior.
-export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin}){
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
 S.edit=null;S.preview=null;pin.visible=false;
 
 // ---------- vista previa ----------
@@ -33,7 +39,9 @@ function preview(o){
   if(pts.length>1)pv.add(new (closed?THREE.LineLoop:THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map(([x,z])=>new THREE.Vector3(x,0,z))),lineM));
   // un disco en cada punto tecleado: se ve cada esquina, y es todo el dibujo de un punto suelto
   const r=Math.max(.6,Math.min(3,span*.02));pts.forEach(([x,z])=>{const d=new THREE.Mesh(dotG,dotM);d.rotation.x=-Math.PI/2;d.position.set(x,0,z);d.scale.setScalar(r);pv.add(d)});
-  pv.position.y=.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);
+  // Con un edificio abierto por dentro el contorno va a la altura del piso que se ve, justo sobre sus espacios (que miden 1.9 m
+  // desde su losa): en el piso 2 queda 6 m arriba, donde están sus salones, y no en el suelo.
+  pv.name='vista_previa';pv.position.y=S.open?(S.floor-1)*FH+2.1:.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);
   // cámara: al centro del contorno, a la distancia que lo deja entero a la vista (en 2D, desde arriba)
   const t=new THREE.Vector3((x0+x1)/2,0,(z0+z1)/2),dir=S.view==='2d'?new THREE.Vector3(0,1,.0001):camera.position.clone().sub(controls.target).normalize();if(dir.y<.6){dir.y=.6;dir.normalize()}
   flyRaw(t.clone().add(dir.multiplyScalar(Math.min(1150,Math.max(70,span*1.6+40)))),t)}
@@ -44,7 +52,16 @@ const OUT=new Map(),put=(id,shape,points)=>{if(id)OUT.set(id,{shape,points})};
 put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon',b.poly));D.SPACES.forEach(s=>put(s.eid,'polygon',s.poly));D.GROUNDS.forEach(g=>put(g.eid,'polygon',g.poly));D.GREENS.forEach(p=>put(p.eid,'polygon',p));
 D.WALKS.forEach(w=>put(w.eid,'line',w.p));D.DOORS.forEach(d=>put(d.eid,'point',[d.c]));D.STALLS.forEach(s=>put(s.id,'segment',[s.a,s.b]));
 let selected;
-function enable(o){S.edit={tab:o?.tab||null};const id=o?.selected??null;if(id!==selected){selected=id;preview(OUT.get(id))}}
+// El piso en que se puede abrir por dentro el edificio `bid`: `fl` o, si ese piso no tiene espacios, el primero que sí (el
+// visor no sabe mostrar un piso vacío); 0 si el edificio no tiene ningún espacio.
+const floorIn=(bid,fl)=>{const f=D.SPACES.filter(s=>s.building===bid).map(s=>s.floor);return f.includes(fl)?fl:f.length?Math.min(...f):0};
+// Deja abierto por dentro el edificio `bid` en ese piso; sin edificio, o si no tiene espacios, cierra el que esté abierto.
+function inside(bid,fl){const f=bid?floorIn(bid,fl):0;if(!f){if(S.open)closeInterior();return}if(S.open!==bid||S.floor!==f)openInterior(bid,f)}
+function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor:o?.floor||1};
+  // Antes de la vista previa: el contorno se dibuja a la altura del piso que queda abierto.
+  const sp=tab==='spaces'?D.SPACES.find(s=>s.eid===id):null;
+  inside(sp?sp.building:tab==='spaces'?D.BUILDINGS.find(b=>b.eid===o.building)?.id:null,sp?sp.floor:S.edit.floor);
+  if(id!==selected){selected=id;preview(OUT.get(id))}}
 function disable(){S.edit=null}
 
 // ---------- clic ----------
@@ -57,6 +74,8 @@ function elementAt({bid,sid},p,tab){return sid?SP[sid].eid:bid?B[bid].eid:null}
 // Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto del suelo.
 function tap(e){if(!S.edit)return;const h=hit(e),p=ray.ray.intersectPlane(ground,new THREE.Vector3());
   if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
+  // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
+  if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
   const id=elementAt(h,p,S.edit.tab);if(id)emit('map-element-picked',{id})}
 
 // Sonda para las pruebas de navegador: dónde cae en pantalla el punto del suelo [x, z] (coordenadas de cliente).

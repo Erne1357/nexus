@@ -1,17 +1,12 @@
 <?php
 
 use App\Modules\Core\Models\Campus;
-use App\Modules\Core\Queries\KeyLookup;
-use App\Modules\Facilities\Actions\ActivateMapPublication;
-use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Livewire\Concerns\PublishesMap;
 use App\Modules\Facilities\Models\MapElement;
-use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Support\MapCoordinate;
 use App\Modules\Facilities\Support\MapProjection;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Session;
@@ -25,10 +20,12 @@ use Mary\Traits\Toast;
  * El editor del mapa del campus (MP-06): pestañas por grupo de elementos, la lista de la pestaña a la izquierda y, a la
  * derecha, el visor leyendo el borrador con los ids. Lo usa quien tiene `facilities.map.edit` en el campus del mapa
  * (MapElementPolicy); sin mapa en la base solo dice qué comando correr. El formulario (`editingId` o `creating`, con el
- * componente map-element-form) escribe el elemento; aquí solo se publica el borrador (PublishCampusMap, MP-05) y se vuelve
- * a una versión anterior (ActivateMapPublication), con `publish` de la policy sobre el campus del mapa. Las dos cambian el
- * Inicio de todos, así que las dos preguntan antes en un `x-modal`: volver a una versión guarda cuál en `activatingId`
- * (`askActivation`) y solo `activatePublication` la activa. Lee con MapElementQuery.
+ * componente map-element-form) escribe el elemento; publicar el borrador y volver a una versión anterior están en el
+ * trait PublishesMap. Lee con MapElementQuery.
+ *
+ * La pestaña Espacios acota su lista por edificio y piso (`buildingFilter`, `floorFilter`, en la dirección): el alta de
+ * un espacio pide primero el edificio, y el visor abre por dentro el edificio del filtro (`interiorId`). Los filtros son
+ * de esa pestaña: al cambiar a otra se quitan.
  *
  * Revisar todo el borrador contra las reglas de captura (MP-12) corre geometría sobre cientos de elementos, así que no se
  * hace en cada render: `checkDraft()` lo hace al abrir la pantalla, cuando el formulario avisa que guardó o cambió algo y
@@ -36,16 +33,19 @@ use Mary\Traits\Toast;
  */
 new #[Title('Editor del mapa')] class extends Component
 {
-    use Toast, WithPagination;
+    use PublishesMap, Toast, WithPagination;
 
-    /** Pestaña → etiqueta, tipos y si van dentro de un edificio (true), afuera (false) o da igual (null). */
+    /**
+     * Pestaña → etiqueta, tipos (null: los de `MapElementKind::insideBuilding()`), si van dentro de un edificio (true),
+     * afuera (false) o da igual (null), y el botón de alta de las que ya se editan aquí (null: todavía no).
+     */
     private const array TABS = [
-        'buildings' => ['Edificios', [MapElementKind::Building], null],
-        'spaces' => ['Espacios', [], true],
-        'entrances' => ['Entradas', [MapElementKind::Entrance], null],
-        'walkways' => ['Andadores', [MapElementKind::Walkway], null],
-        'areas' => ['Áreas', [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green], false],
-        'parkings' => ['Estacionamientos', [MapElementKind::StallRow], null],
+        'buildings' => ['Edificios', [MapElementKind::Building], null, 'Nuevo edificio'],
+        'spaces' => ['Espacios', null, true, 'Nuevo espacio'],
+        'entrances' => ['Entradas', [MapElementKind::Entrance], null, null],
+        'walkways' => ['Andadores', [MapElementKind::Walkway], null, null],
+        'areas' => ['Áreas', [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green], false, null],
+        'parkings' => ['Estacionamientos', [MapElementKind::StallRow], null, null],
     ];
 
     /** Uno de buildings, spaces, entrances, walkways, areas o parkings. */
@@ -58,6 +58,18 @@ new #[Title('Editor del mapa')] class extends Component
     #[Session]
     public bool $withHidden = true;
 
+    /** Espacios: el edificio del catálogo (`building_id`) cuyos espacios se listan y en el que se da de alta; null, todos. */
+    #[Url]
+    public ?string $buildingFilter = null;
+
+    /** Espacios: el piso que se lista y que el visor abre, 1 o 2; null, los dos. */
+    #[Url]
+    public ?int $floorFilter = null;
+
+    /** El elemento del edificio del filtro: el que el visor abre por dentro. El navegador no lo puede cambiar. */
+    #[Locked]
+    public ?string $interiorId = null;
+
     /** El elemento que se edita; el navegador no lo puede cambiar. */
     #[Locked]
     public ?string $editingId = null;
@@ -66,24 +78,6 @@ new #[Title('Editor del mapa')] class extends Component
 
     /** La última coordenada leída en el visor, como «lat, lng». */
     public ?string $pointRead = null;
-
-    public bool $showPublish = false;
-
-    public bool $showVersions = false;
-
-    public bool $showActivation = false;
-
-    /** La versión a la que se pidió volver y espera la confirmación; el navegador no la puede cambiar. */
-    #[Locked]
-    public ?string $activatingId = null;
-
-    /** Su fecha y hora, para la pregunta. */
-    #[Locked]
-    public ?string $activatingAt = null;
-
-    /** Las faltas con que `publishMap` se negó, un mensaje por cada una (MP-12). */
-    #[Locked]
-    public array $publishErrors = [];
 
     /** Cuántos elementos del borrador rompen una regla (no cuántos mensajes), en la última revisión. */
     #[Locked]
@@ -97,16 +91,13 @@ new #[Title('Editor del mapa')] class extends Component
     #[Locked]
     public bool $missingTerrain = false;
 
-    /** Lo que pasó al volver a una versión, si no se pudo. */
-    #[Locked]
-    public ?string $versionsNotice = null;
-
     public function mount(MapElementQuery $elements): void
     {
         $campus = $elements->mapCampus();
         $this->authorizeEditing($campus);
         $this->checkDraft($elements);
         $this->normalizeTab();
+        $this->normalizeFilters($elements);
     }
 
     /**
@@ -115,45 +106,44 @@ new #[Title('Editor del mapa')] class extends Component
     public function with(MapElementQuery $elements): array
     {
         $campus = $elements->mapCampus();
-        [, $kinds, $inBuilding] = self::TABS[$this->tab] ?? self::TABS['buildings'];
+        [, $kinds, $inBuilding, $new] = self::TABS[$this->tab] ?? self::TABS['buildings'];
+        $filtered = $this->filtersByBuilding();
 
-        return [
+        return $this->publishingData($campus, $elements) + [
             'campus' => $campus,
-            'unpublished' => $campus === null ? 0 : $elements->unpublishedCount($campus->id),
-            'publications' => $campus === null || ! $this->showVersions ? collect() : $elements->publications($campus->id),
             'tabs' => array_map(fn (array $tab): string => $tab[0], self::TABS),
             'rows' => $campus === null ? null : $elements->forList(
                 $campus->id,
-                $this->tab === 'spaces' ? [...array_filter(MapElementKind::cases(), fn (MapElementKind $kind): bool => $kind->isInterior()), MapElementKind::Parking, MapElementKind::Court] : $kinds,
+                $kinds ?? MapElementKind::insideBuilding(),
                 $this->search,
                 $this->withHidden,
+                buildingId: $this->buildingFilter,
+                floor: $this->floorFilter,
                 inBuilding: $inBuilding,
             ),
+            'editable' => $new !== null,
+            // Donde la lista se acota por edificio, el alta pide primero el edificio del filtro.
+            'newLabel' => $filtered && $this->buildingFilter === null ? null : $new,
+            // null en las pestañas sin filtros.
+            'buildingOptions' => $filtered && $campus !== null ? $elements->buildingOptions($campus->id) : null,
+            'formKey' => implode('-', array_filter(['form', $this->tab, $this->editingId ?? 'new', $this->buildingFilter, $this->floorFilter])),
         ];
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['tab', 'search', 'withHidden'], true)) {
+        if (in_array($property, ['tab', 'search', 'withHidden', 'buildingFilter', 'floorFilter'], true)) {
             $this->resetPage();
-        }
-
-        if ($property === 'showPublish') {
-            $this->publishErrors = [];
-        }
-
-        if ($property === 'showVersions') {
-            $this->versionsNotice = null;
-        }
-
-        // Cerrar la pregunta la olvida: una versión solo se activa con su pregunta a la vista.
-        if ($property === 'showActivation' && ! $this->showActivation) {
-            $this->reset('activatingId', 'activatingAt');
         }
 
         if ($property === 'tab') {
             $this->normalizeTab();
             $this->closeForm();
+            $this->reset('buildingFilter', 'floorFilter');
+        }
+
+        if (in_array($property, ['tab', 'buildingFilter', 'floorFilter'], true)) {
+            $this->normalizeFilters(app(MapElementQuery::class));
         }
     }
 
@@ -170,7 +160,7 @@ new #[Title('Editor del mapa')] class extends Component
      */
     public function edit(string $id, MapElementQuery $elements): void
     {
-        $this->open($id, $elements);
+        $this->open($this->editable($id, $elements));
     }
 
     /**
@@ -198,79 +188,6 @@ new #[Title('Editor del mapa')] class extends Component
         $this->violationCount = count($this->violationIds);
     }
 
-    /**
-     * Publica el borrador (MP-05). Si rompe una regla (MP-12) no publica: deja el modal abierto con las faltas. Con un
-     * formulario abierto no lo toca.
-     */
-    public function publishMap(MapElementQuery $elements, PublishCampusMap $publish): void
-    {
-        $campus = $this->publishingCampus($elements);
-
-        try {
-            $publish->handle($campus);
-        } catch (ValidationException $e) {
-            $this->publishErrors = array_values($e->errors()['map'] ?? []);
-            $this->showPublish = true;
-            $this->checkDraft($elements);
-
-            return;
-        }
-
-        $this->publishErrors = [];
-        $this->showPublish = false;
-        $this->violationIds = [];
-        $this->violationCount = 0;
-        $this->missingTerrain = false;
-        $this->success('Mapa publicado', 'El Inicio ya muestra esta versión.');
-    }
-
-    /**
-     * Pregunta antes de volver a una versión del campus del mapa: guarda cuál y abre el modal. Una que ya se borró (se
-     * guardan 20) o de otro campus es un aviso.
-     */
-    public function askActivation(string $id, MapElementQuery $elements): void
-    {
-        $campus = $this->publishingCampus($elements);
-        $publication = KeyLookup::find(MapPublication::query()->select(['id', 'created_at'])->where('campus_id', $campus->id), $id);
-
-        if ($publication === null) {
-            $this->versionsNotice = 'Esa versión ya no está guardada.';
-
-            return;
-        }
-
-        $this->activatingId = $publication->id;
-        $this->activatingAt = $publication->created_at->timezone(config('app.timezone'))->translatedFormat('j M Y, H:i');
-        $this->showActivation = true;
-    }
-
-    /**
-     * Vuelve viva la versión que se preguntó (`activatingId`); sin pregunta no hace nada. Si se borró entre la pregunta
-     * y la confirmación, es un aviso.
-     */
-    public function activatePublication(MapElementQuery $elements, ActivateMapPublication $activate): void
-    {
-        $campus = $this->publishingCampus($elements);
-        $id = $this->activatingId;
-        $this->reset('activatingId', 'activatingAt', 'showActivation');
-
-        if ($id === null) {
-            return;
-        }
-
-        try {
-            $activate->handle(KeyLookup::findOrFail(MapPublication::query()->where('campus_id', $campus->id), $id));
-        } catch (ModelNotFoundException) {
-            $this->versionsNotice = 'Esa versión ya no está guardada.';
-
-            return;
-        }
-
-        $this->versionsNotice = null;
-        $this->showVersions = false;
-        $this->success('Versión activada', 'El Inicio muestra de nuevo esa versión.');
-    }
-
     public function closeForm(): void
     {
         $this->editingId = null;
@@ -278,8 +195,9 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * El elemento que se tocó en el visor: cambia a su pestaña y lo abre. Con un formulario abierto no hace nada: ahí un
-     * clic en el mapa solo lee el punto (`readPoint`), para no perder lo tecleado.
+     * El elemento que se tocó en el visor: cambia a su pestaña y lo abre. En Espacios, tocar un edificio no abre su
+     * formulario: deja la lista en ese edificio, que es el que el visor acaba de abrir por dentro. Con un formulario
+     * abierto no hace nada: ahí un clic en el mapa solo lee el punto (`readPoint`), para no perder lo tecleado.
      */
     public function pickElement(string $id, MapElementQuery $elements): void
     {
@@ -287,10 +205,24 @@ new #[Title('Editor del mapa')] class extends Component
             return;
         }
 
-        $element = $this->open($id, $elements);
+        $element = $this->editable($id, $elements);
+
+        if ($this->filtersByBuilding() && $element?->kind === MapElementKind::Building) {
+            // Un contorno sin edificio del catálogo no tiene espacios que listar.
+            if ($element->building_id !== null) {
+                $this->buildingFilter = $element->building_id;
+                $this->normalizeFilters($elements);
+                $this->resetPage();
+            }
+
+            return;
+        }
+
+        $this->open($element);
 
         if ($element !== null && $this->tab !== $this->tabOf($element)) {
             $this->tab = $this->tabOf($element);
+            $this->reset('buildingFilter', 'floorFilter', 'interiorId');
             $this->resetPage();
         }
     }
@@ -303,30 +235,29 @@ new #[Title('Editor del mapa')] class extends Component
         $this->pointRead = MapCoordinate::format(...$projection->toLatLng($x, $z));
     }
 
-    private function open(string $id, MapElementQuery $elements): ?MapElement
+    /**
+     * El elemento del campus del mapa que quien llama puede editar; un id desconocido, mal formado o de otro campus es
+     * null.
+     */
+    private function editable(string $id, MapElementQuery $elements): ?MapElement
     {
         $campus = $elements->mapCampus();
         $this->authorizeEditing($campus);
-        $element = $campus === null ? null : KeyLookup::find(MapElement::query()->where('campus_id', $campus->id), $id);
+        $element = $campus === null ? null : $elements->find($campus->id, $id);
 
         if ($element !== null) {
             $this->authorize('update', $element);
-            $this->creating = false;
-            $this->editingId = $element->id;
         }
 
         return $element;
     }
 
-    /**
-     * El campus del mapa, para quien puede publicarlo (MP-06); sin mapa en la base es 404.
-     */
-    private function publishingCampus(MapElementQuery $elements): Campus
+    private function open(?MapElement $element): void
     {
-        $campus = $elements->mapCampus() ?? abort(404);
-        $this->authorize('publish', [MapElement::class, $campus]);
-
-        return $campus;
+        if ($element !== null) {
+            $this->creating = false;
+            $this->editingId = $element->id;
+        }
     }
 
     /**
@@ -337,6 +268,33 @@ new #[Title('Editor del mapa')] class extends Component
         if (! array_key_exists($this->tab, self::TABS)) {
             $this->tab = 'buildings';
         }
+    }
+
+    /**
+     * Si la lista de la pestaña se acota por edificio y piso: hoy, solo Espacios.
+     */
+    private function filtersByBuilding(): bool
+    {
+        return $this->tab === 'spaces';
+    }
+
+    /**
+     * Los filtros de Espacios llegan en la dirección o del navegador: un edificio que no está en el mapa de este campus
+     * y un piso que no es 1 o 2 se ignoran, y fuera de esa pestaña no hay filtros. Deja también el elemento de ese
+     * edificio, que es el que el visor abre por dentro.
+     */
+    private function normalizeFilters(MapElementQuery $elements): void
+    {
+        $filtered = $this->filtersByBuilding();
+        $building = $filtered && $this->buildingFilter !== null ? $elements->buildingElement($this->buildingFilter) : null;
+
+        if ($building !== null && $building->campus_id !== $elements->mapCampusId()) {
+            $building = null;
+        }
+
+        $this->buildingFilter = $building?->building_id;
+        $this->interiorId = $building?->id;
+        $this->floorFilter = $filtered && in_array($this->floorFilter, [1, 2], true) ? $this->floorFilter : null;
     }
 
     private function authorizeEditing(?Campus $campus): void

@@ -4,10 +4,14 @@ use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\SaveMapSpace;
+use App\Modules\Facilities\Actions\UpdateBuilding;
+use App\Modules\Facilities\Actions\UpdateRoom;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /*
@@ -194,4 +198,110 @@ it('la lista de edificios trae los nombres del catálogo sin una consulta por re
 
     // Una al revisar el borrador (MP-12) y una para la lista.
     expect($reads)->toHaveCount(2);
+});
+
+/*
+| La pestaña Espacios: la lista se acota por edificio y piso, el alta pide primero el edificio y el visor abre por dentro
+| el edificio del filtro. `$this->other` es un segundo edificio del mapa, con dos pisos.
+*/
+
+describe('pestaña Espacios', function () {
+    beforeEach(function () {
+        $this->other = MapElement::factory()->for($this->campus)->building(($this->catalog)('Edificio Z'))
+            ->create(['points' => mapLatLng([[100, 0], [140, 0], [140, 20], [100, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 2]]);
+        $this->office = fn (MapElement $building, string $name, int $floor = 1): MapElement => MapElement::factory()->space($building, $floor)->create(['name' => $name]);
+        $this->spaces = fn (array $query = []): Testable => Livewire::withQueryParams(['tab' => 'spaces', ...$query])->actingAs($this->admin)->test('facilities::pages.map-editor');
+    });
+
+    it('lista solo los espacios del edificio y del piso de los filtros', function () {
+        ($this->office)($this->building, 'Cubículo Y1');
+        ($this->office)($this->other, 'Cubículo Z1');
+        ($this->office)($this->other, 'Cubículo Z2', 2);
+
+        ($this->spaces)()->assertSee('Cubículo Y1')->assertSee('Cubículo Z1')->assertSee('Cubículo Z2')
+            ->set('buildingFilter', $this->other->building_id)->assertDontSee('Cubículo Y1')->assertSee('Cubículo Z1')->assertSee('Cubículo Z2')
+            ->set('floorFilter', 2)->assertDontSee('Cubículo Z1')->assertSee('Cubículo Z2')
+            ->set('buildingFilter', '')->assertSet('buildingFilter', null)->assertDontSee('Cubículo Y1')->assertSee('Cubículo Z2');
+    });
+
+    it('MP-08: una cancha con edificio sale en Espacios y no en Áreas; una sin edificio, al revés', function () {
+        MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
+        MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha de fútbol']);
+
+        ($this->spaces)()->assertSee('Cancha Principal')->assertDontSee('Cancha de fútbol')
+            ->set('tab', 'areas')->assertSee('Cancha de fútbol')->assertDontSee('Cancha Principal');
+    });
+
+    it('la búsqueda encuentra un edificio por el nombre y la clave del catálogo, y un salón por la clave de su salón', function () {
+        $this->actingAs($this->admin);
+        app(UpdateBuilding::class)->handle($this->building->building, ['name' => 'Centro de Cómputo', 'code' => 'CC9']);
+        $classroom = app(SaveMapSpace::class)->handle($this->campus, null, ['kind' => MapElementKind::Classroom, 'building_id' => $this->other->building_id,
+            'floor' => 1, 'points' => mapLatLng([[102, 2], [108, 2], [108, 10], [102, 10]]), 'room' => ['code' => '910', 'type' => 'aula', 'capacity' => 35]]);
+        // La clave cambió en Salones: el elemento conserva el nombre con que nació.
+        app(UpdateRoom::class)->handle($classroom->room, ['code' => 'LAB7']);
+        ($this->office)($this->other, 'Cubículo Z1');
+
+        Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
+            ->set('search', 'cómputo')->assertSee('Centro de Cómputo')->assertDontSee('Edificio Z')
+            ->set('search', 'cc9')->assertSee('Centro de Cómputo')->assertDontSee('Edificio Z')
+            ->set('tab', 'spaces')->set('search', 'lab7')->assertSee('Salón 910')->assertDontSee('Cubículo Z1');
+    });
+
+    it('«Nuevo espacio» sale solo con un edificio elegido y abre el formulario con ese edificio y ese piso', function () {
+        ($this->spaces)()->assertDontSeeHtml('data-testid="map-editor-new"')->assertSee('Elige un edificio para dar de alta un espacio.')
+            ->set('buildingFilter', $this->other->building_id)->set('floorFilter', 2)
+            ->assertSeeHtml('data-testid="map-editor-new"')->assertSee('Nuevo espacio')->assertDontSee('Elige un edificio para dar de alta un espacio.')
+            ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form')
+            ->assertSeeHtml('wire:key="form-spaces-new-'.$this->other->building_id.'-2"');
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'parentId' => $this->other->building_id, 'floor' => 2])
+            ->assertSet('form.building_id', $this->other->building_id)->assertSet('form.floor', 2);
+    });
+
+    it('un edificio de otro campus, uno que no está en el mapa o un piso que no es 1 o 2 en los filtros se ignoran', function () {
+        $foreign = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
+        $offMap = ($this->catalog)('Sin contorno');
+
+        ($this->spaces)(['buildingFilter' => $foreign->building_id, 'floorFilter' => 7])->assertSet('buildingFilter', null)->assertSet('floorFilter', null)->assertSet('interiorId', null)
+            ->set('buildingFilter', $offMap->id)->assertSet('buildingFilter', null)
+            ->set('buildingFilter', 'no-es-uuid')->assertSet('buildingFilter', null)
+            ->set('floorFilter', 3)->assertSet('floorFilter', null)
+            ->assertDontSeeHtml('data-testid="map-editor-new"');
+        ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 2])
+            ->assertSet('buildingFilter', $this->other->building_id)->assertSet('floorFilter', 2)->assertSet('interiorId', $this->other->id);
+    });
+
+    it('al tocar un edificio en el visor la lista pasa a sus espacios, y al tocar un espacio abre su formulario', function () {
+        $office = ($this->office)($this->other, 'Cubículo Z1');
+        ($this->office)($this->building, 'Cubículo Y1');
+        $unlinked = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta']);
+
+        ($this->spaces)()->call('gotoPage', 3)
+            ->call('pickElement', $this->other->id)
+            ->assertSet('tab', 'spaces')->assertSet('editingId', null)->assertSet('paginators.page', 1)
+            ->assertSet('buildingFilter', $this->other->building_id)->assertSet('interiorId', $this->other->id)
+            ->assertSee('Cubículo Z1')->assertDontSee('Cubículo Y1')
+            // Un contorno sin edificio del catálogo no tiene espacios: la lista se queda donde estaba.
+            ->call('pickElement', $unlinked->id)->assertSet('buildingFilter', $this->other->building_id)->assertSet('editingId', null)->assertSet('tab', 'spaces')
+            ->call('pickElement', $office->id)->assertSet('editingId', $office->id)->assertSet('tab', 'spaces')
+            ->assertSeeHtml('wire:key="form-spaces-'.$office->id.'-'.$this->other->building_id.'"');
+    });
+
+    it('los filtros son de la pestaña Espacios: al cambiar de pestaña se quitan', function () {
+        ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 2])
+            ->set('tab', 'buildings')->assertSet('buildingFilter', null)->assertSet('floorFilter', null)->assertSet('interiorId', null)
+            ->assertDontSeeHtml('data-testid="map-editor-filters"')
+            ->set('tab', 'spaces')->assertSeeHtml('data-testid="map-editor-filters"');
+    });
+
+    it('las opciones de edificio son los edificios del catálogo que están en el mapa de ese campus, por nombre', function () {
+        ($this->catalog)('Sin contorno');
+        MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
+        MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta']);
+
+        expect(app(MapElementQuery::class)->buildingOptions($this->campus->id))->toBe([
+            ['id' => $this->building->building_id, 'name' => 'Edificio Y'],
+            ['id' => $this->other->building_id, 'name' => 'Edificio Z'],
+        ]);
+    });
 });

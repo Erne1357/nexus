@@ -3,8 +3,10 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\SaveMapBuilding;
+use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Support\MapCoordinate;
 
 /*
 | El modo de edición del visor en el editor del mapa (MP-06): el visor dibuja el borrador con el id de cada elemento, la
@@ -314,4 +316,91 @@ it('el admin da de alta un edificio con «Nuevo edificio» y la lista lo muestra
         ->assertNoJavaScriptErrors();
 
     expect(Building::query()->where('code', 'Z')->sole()->name)->toBe('Edificio Z');
+});
+
+/*
+| La pestaña Espacios (MP-08, MP-09). Estos casos accionan la página con clics y teclas reales de Playwright.
+*/
+
+it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio abre su formulario', function () {
+    MapElement::factory()->space($this->building)->create(['key' => 'Oficina 1', 'name' => 'Oficina 1']);
+    $other = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Edificio Z']))
+        ->create(['points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 2]]);
+    // El único espacio de «Edificio Z» está en el piso 2, y es amplio: visto desde arriba, un piso alto se desplaza unos metros.
+    $upstairs = MapElement::factory()->space($other, 2)->create(['key' => 'Oficina 2', 'name' => 'Oficina 2', 'points' => mapLatLng([[205, 3], [235, 3], [235, 17], [205, 17]])]);
+    $page = ($this->editor)();
+    $page->script($this->listen);
+
+    // Sin edificio elegido no hay interior abierto; al elegirlo en el filtro, el visor lo abre y la lista se acota.
+    $page->click('[data-testid=tab-spaces]')->wait(2)
+        ->assertScript('window.UbicaTec.state.edit.tab', 'spaces')
+        ->assertScript('window.UbicaTec.state.open', null)
+        ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 2)
+        ->assertMissing('[data-testid=map-editor-new]');
+    $page->select('[data-testid=map-filter-building]', $this->building->building_id)->wait(2)
+        ->assertScript('window.UbicaTec.state.open', $this->building->key)
+        ->assertScript('window.UbicaTec.state.floor', 1)
+        ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 1)
+        ->assertPresent('[data-testid=map-editor-new]');
+
+    // Tocar otro edificio lo abre por dentro (en el piso que tiene espacios) y la lista pasa a ese edificio, sin abrir su formulario.
+    $page->script('window.__tap(220, 10)');
+    $page->wait(2)->assertScript('window.__picked', [$other->id])
+        ->assertScript('window.UbicaTec.state.open', $other->key)
+        ->assertScript('window.UbicaTec.state.floor', 2)
+        ->assertValue('[data-testid=map-filter-building]', $other->building_id)
+        ->assertSee('Oficina 2')->assertDontSee('Oficina 1')
+        ->assertMissing('[data-testid=map-element-form]');
+
+    // Tocar un espacio abre su formulario; su contorno se dibuja a la altura de su piso, sobre el interior abierto.
+    $page->script('window.__tap(222, 10)');
+    $page->wait(3)->assertScript('window.__picked', [$other->id, $upstairs->id])
+        ->assertValue('[data-testid="map-form-name"]', 'Oficina 2')
+        ->assertScript('window.UbicaTec.state.preview.points.length', 4)
+        ->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$other->key, 2])
+        ->assertScript('document.querySelector("three-d-stage")._scene.getObjectByName("vista_previa").position.y > 6', true);
+
+    // Con el formulario abierto un toque solo lee el punto: el interior y el formulario siguen como estaban.
+    $page->script('window.__tap(20, 10)');
+    $page->wait(2)->assertScript('window.UbicaTec.state.open', $other->key)
+        ->assertValue('[data-testid="map-form-name"]', 'Oficina 2')
+        ->assertSee('Punto leído');
+
+    // Al quitar el filtro o cambiar de pestaña el interior se cierra.
+    $page->click('Volver a la lista')->wait(2)->assertScript('window.UbicaTec.state.open', $other->key);
+    $page->select('[data-testid=map-filter-building]', '')->wait(2)->assertScript('window.UbicaTec.state.open', null);
+    $page->select('[data-testid=map-filter-building]', $this->building->building_id)->wait(2)->assertScript('window.UbicaTec.state.open', $this->building->key);
+    $page->click('[data-testid=tab-buildings]')->wait(2)
+        ->assertScript('window.UbicaTec.state.open', null)
+        ->assertScript('window.UbicaTec.state.edit.tab', 'buildings')
+        ->assertNoJavaScriptErrors();
+});
+
+it('el admin da de alta una oficina en Espacios y sale en la lista y en el borrador', function () {
+    $corners = array_map(fn (array $point): string => MapCoordinate::format(...$point), mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]));
+    $page = ($this->editor)();
+
+    $page->click('[data-testid=tab-spaces]')->wait(2);
+    $page->select('[data-testid=map-filter-building]', $this->building->building_id)->wait(2);
+    $page->select('[data-testid=map-filter-floor]', '1')->wait(2);
+    $page->click('[data-testid=map-editor-new]')->wait(2)
+        ->assertValue('[data-testid=map-form-building]', $this->building->building_id)
+        ->assertValue('[data-testid=map-form-floor]', '1');
+
+    $page->select('[data-testid=map-form-kind]', 'office')->wait(1);
+    $page->fill('[data-testid=map-form-name]', 'Cubículo 7');
+    foreach ($corners as $index => $corner) {
+        $page->fill('[aria-label="Coordenada '.($index + 1).'"]', $corner);
+    }
+
+    // El visor dibuja lo tecleado; al guardar, la lista y el borrador traen la oficina y el interior del edificio queda abierto.
+    $page->wait(3)->assertScript('window.UbicaTec.state.preview.points.length', 4);
+    $page->click('[data-testid=map-form-save]')->wait(4)
+        ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 1)
+        ->assertSee('Oficina Cubículo 7')
+        ->assertScript('window.UbicaTec.data.SPACES.map((s) => s.name)', ['Cubículo 7'])
+        ->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$this->building->key, 1])
+        ->assertNoJavaScriptErrors();
+
+    expect(MapElement::query()->where('kind', MapElementKind::Office)->sole())->name->toBe('Cubículo 7')->floor->toBe(1)->building_id->toBe($this->building->building_id);
 });

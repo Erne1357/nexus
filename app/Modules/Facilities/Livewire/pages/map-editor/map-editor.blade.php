@@ -4,10 +4,14 @@
     con la dirección del borrador). Sin la bandera `nexus.campus_map_3d` queda un aviso en lugar del visor. Sin mapa en la
     base, el aviso del comando que lo carga.
 
-    Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña
-    y lo que el formulario tiene abierto cada vez que cambian y cada vez que el visor queda listo (`ubicatec:ready`, que
-    se repite después de cada guardado); un clic en el visor llega como `map-element-picked` y `map-point-picked`. Con un
-    formulario abierto el clic solo lee el punto: no abre el elemento tocado, para no perder lo tecleado.
+    Cada pestaña que ya se edita aquí lleva su botón de alta (`$newLabel`) y su formulario (`$editable`); las demás, una
+    nota. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio.
+
+    Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña,
+    lo que el formulario tiene abierto y, en Espacios, el edificio y el piso de los filtros (el visor abre ese edificio por
+    dentro) cada vez que cambian y cada vez que el visor queda listo (`ubicatec:ready`, que se repite después de cada
+    guardado); un clic en el visor llega como `map-element-picked` y `map-point-picked`. Con un formulario abierto el clic
+    solo lee el punto: no abre el elemento tocado, para no perder lo tecleado.
 
     «Copiar» escribe la coordenada leída en el portapapeles. Si el navegador no lo ofrece (página sin HTTPS) o niega el
     permiso, deja la coordenada seleccionada para copiarla a mano y lo dice en el botón («Cópiala a mano», sin nombrar
@@ -24,7 +28,12 @@
             );
         },
         sync() {
-            const mode = { tab: this.$wire.tab, selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null) };
+            const mode = {
+                tab: this.$wire.tab,
+                selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null),
+                building: this.$wire.interiorId,
+                floor: this.$wire.floorFilter,
+            };
             window.UbicaTec?.enableEdit?.(mode);
         },
         pick(id) {
@@ -75,20 +84,30 @@
                 @if ($editingId !== null || $creating)
                     <div data-testid="map-editor-form-slot">
                         <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
-                        @if ($tab === 'buildings')
-                            <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :key="'form-'.$tab.'-'.($editingId ?? 'new')" />
+                        @if ($editable)
+                            <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$buildingFilter" :floor="$floorFilter" :key="$formKey" />
                         @else
                             <p class="rounded-box border border-base-300 bg-base-100 p-4 text-sm text-neutral">Esta pestaña todavía no se edita aquí.</p>
                         @endif
                     </div>
                 @else
                     <div class="mb-3 flex flex-wrap items-center gap-3">
-                        <x-input wire:model.live.debounce.300ms="search" placeholder="Buscar por nombre o llave" aria-label="Buscar elementos" icon="o-magnifying-glass" clearable class="flex-1" />
+                        <x-input wire:model.live.debounce.300ms="search" placeholder="Buscar por nombre o clave" aria-label="Buscar elementos" icon="o-magnifying-glass" clearable class="flex-1" />
                         <x-checkbox wire:model.live="withHidden" label="Con ocultos" />
-                        @if ($tab === 'buildings')
-                            <x-button label="Nuevo edificio" icon="o-plus" class="btn-outline btn-sm" wire:click="startCreating" spinner="startCreating" data-testid="map-editor-new" />
+                        @if ($newLabel !== null)
+                            <x-button :label="$newLabel" icon="o-plus" class="btn-outline btn-sm" wire:click="startCreating" spinner="startCreating" data-testid="map-editor-new" />
                         @endif
                     </div>
+
+                    @if ($buildingOptions !== null)
+                        <div class="mb-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]" data-testid="map-editor-filters">
+                            <x-select wire:model.live="buildingFilter" :options="$buildingOptions" placeholder="Todos los edificios" placeholder-value="" aria-label="Edificio" data-testid="map-filter-building" />
+                            <x-select wire:model.live="floorFilter" :options="[['id' => 1, 'name' => 'Piso 1'], ['id' => 2, 'name' => 'Piso 2']]" placeholder="Todos los pisos" placeholder-value="" aria-label="Piso" data-testid="map-filter-floor" />
+                        </div>
+                        @if ($newLabel === null)
+                            <p class="mb-3 text-sm text-neutral">Elige un edificio para dar de alta un espacio.</p>
+                        @endif
+                    @endif
 
                     <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
                         @forelse ($rows as $element)

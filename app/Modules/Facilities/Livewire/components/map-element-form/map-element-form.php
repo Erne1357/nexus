@@ -3,11 +3,11 @@
 use App\Modules\Core\Exceptions\InvalidPhoto;
 use App\Modules\Core\Exceptions\PhotoNotSaved;
 use App\Modules\Core\Models\Campus;
-use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\MapShape;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapBuildings;
+use App\Modules\Facilities\Livewire\Concerns\EditsMapSpaces;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Support\MapCoordinate;
@@ -43,11 +43,12 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
-    use EditsMapBuildings, WithFileUploads;
+    use EditsMapBuildings, EditsMapSpaces, WithFileUploads;
 
     /** Pestaña → el método de su trait que entrega lo que la pestaña sabe (`tab()`). */
     private const array TABS = [
         'buildings' => 'buildingsTab',
+        'spaces' => 'spacesTab',
     ];
 
     private const string POINT_MESSAGE = 'Escribe la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
@@ -59,6 +60,7 @@ new class extends Component
     #[Locked]
     public ?string $elementId = null;
 
+    /** De quién cuelga un alta: en Espacios, el edificio del catálogo (`building_id`) que la página tiene en su filtro. */
     #[Locked]
     public ?string $parentId = null;
 
@@ -81,7 +83,7 @@ new class extends Component
     #[Locked]
     public bool $isActive = true;
 
-    /** Lo que se edita: la etiqueta del elemento o, en un alta, la de la pestaña («Nuevo edificio»). */
+    /** Lo que se edita: la etiqueta del elemento o, en un alta, la de la pestaña («Nuevo edificio», «Nuevo espacio»). */
     #[Locked]
     public string $heading = '';
 
@@ -91,7 +93,10 @@ new class extends Component
     /** El archivo temporal de la foto nueva. */
     public $photo = null;
 
-    public function mount(string $tab, ?string $elementId = null, ?string $parentId = null): void
+    /**
+     * @param  ?int  $floor  el piso con que la página abre un alta (el de su filtro)
+     */
+    public function mount(string $tab, ?string $elementId = null, ?string $parentId = null, ?int $floor = null): void
     {
         abort_unless(array_key_exists($tab, self::TABS), 404);
 
@@ -112,7 +117,7 @@ new class extends Component
             $this->loadedAt = $element->updated_at?->toIso8601String();
         }
 
-        $definition['load']($element);
+        $definition['load']($element, $floor);
         // Después de `load`: en un alta, el tipo que la pestaña deja elegido decide cuántos renglones abren.
         $this->form['points'] ??= array_fill(0, $this->defaultRows(), '');
 
@@ -146,6 +151,14 @@ new class extends Component
     {
         if (str_starts_with($key, 'points')) {
             $this->previewPoints();
+
+            return;
+        }
+
+        $updated = $this->tab()['updated'] ?? null;
+
+        if ($updated !== null) {
+            $updated($key);
         }
     }
 
@@ -236,7 +249,8 @@ new class extends Component
      * - `kinds`: los tipos que edita; mientras el formulario no tenga uno elegido (`form.kind`), el primero;
      * - `view`: el parcial de sus campos (Views/map-editor/fields) y `new`: el encabezado de un alta;
      * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario;
-     * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió;
+     * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió (`parentId` y el piso);
+     * - `updated` (opcional): lo que hace cuando el admin cambia uno de sus campos;
      * - `rules`: la forma de sus campos, y `options`: lo que su parcial lista;
      * - `data`: lo que manda a su Action, sin las coordenadas;
      * - `authorize`: la policy del catálogo que su guardado escribe;
@@ -244,7 +258,7 @@ new class extends Component
      * - `errors`: llave del error de la Action => campo del formulario, para las que no se llaman como su campo.
      *
      * @return array{kinds: list<MapElementKind>, view: string, new: string, fields: list<string>, attributes: list<string>,
-     *     errors: array<string, string>, load: Closure(?MapElement): void, rules: Closure(): array<string, mixed>,
+     *     errors: array<string, string>, load: Closure(?MapElement, ?int): void, updated?: Closure(string): void, rules: Closure(): array<string, mixed>,
      *     options: Closure(): array<string, mixed>, data: Closure(?MapElement): array<string, mixed>,
      *     authorize: Closure(?MapElement, array<string, mixed>): void,
      *     save: Closure(Campus, ?MapElement, array<string, mixed>, ?Carbon): MapElement}
@@ -279,7 +293,7 @@ new class extends Component
             return null;
         }
 
-        $element = KeyLookup::find(MapElement::query()->where('campus_id', $campus->id)->with('building'), $this->elementId);
+        $element = app(MapElementQuery::class)->find($campus->id, $this->elementId);
         abort_if($element === null, 404);
         $this->authorize('update', $element);
 

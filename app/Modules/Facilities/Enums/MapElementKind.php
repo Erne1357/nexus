@@ -122,6 +122,17 @@ enum MapElementKind: string
     }
 
     /**
+     * Los tipos que pueden ir dentro de un edificio, en un piso: los interiores y, cuando llevan edificio, el
+     * estacionamiento y la cancha (MP-08). Son los de la pestaña Espacios del editor del mapa.
+     *
+     * @return list<self>
+     */
+    public static function insideBuilding(): array
+    {
+        return [...array_values(array_filter(self::cases(), fn (self $kind): bool => $kind->isInterior())), self::Parking, self::Court];
+    }
+
+    /**
      * Si lleva salón del catálogo de Facilities: salones y laboratorios.
      */
     public function hasCatalogRoom(): bool

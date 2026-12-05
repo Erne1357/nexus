@@ -3,8 +3,10 @@
 namespace App\Modules\Facilities\Queries;
 
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\TextSearch;
 use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Rules\MapElementRules;
@@ -43,9 +45,47 @@ final class MapElementQuery
     }
 
     /**
-     * La lista de una pestaña del editor: elementos de `$kinds` con búsqueda por nombre o llave, con los ocultos si se
-     * piden y con el nombre de su edificio del catálogo, que es el que muestra la etiqueta de un edificio. `$inBuilding` separa los que van dentro de un edificio (true) de los de afuera (false); `$buildingId`,
-     * `$floor` y `$parentId` acotan por edificio, piso y estacionamiento.
+     * El elemento del campus que se va a abrir o guardar, activo u oculto. El id llega del navegador: uno que no es
+     * uuid, no existe o es de otro campus es null (ADR-0014).
+     */
+    public function find(string $campusId, string $id): ?MapElement
+    {
+        return KeyLookup::find(MapElement::query()->where('campus_id', $campusId), $id);
+    }
+
+    /**
+     * La publicación guardada del campus con ese id, que llega del navegador (ADR-0014); null si ya se borró (se
+     * conservan 20) o es de otro campus. `$columns` evita traer el JSON cuando solo se pregunta por ella.
+     *
+     * @param  list<string>  $columns
+     */
+    public function findPublication(string $campusId, string $id, array $columns = ['*']): ?MapPublication
+    {
+        return KeyLookup::find(MapPublication::query()->select($columns)->where('campus_id', $campusId), $id);
+    }
+
+    /**
+     * Los edificios del catálogo que están en el mapa del campus (tienen su elemento, activo u oculto), por nombre, como
+     * opciones de x-select: el filtro de la pestaña Espacios del editor y el edificio de un espacio nuevo.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function buildingOptions(string $campusId): array
+    {
+        return Building::query()
+            ->whereIn('id', MapElement::query()->select('building_id')->where('campus_id', $campusId)->where('kind', MapElementKind::Building)->whereNotNull('building_id'))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Building $building): array => ['id' => $building->id, 'name' => $building->name])
+            ->all();
+    }
+
+    /**
+     * La lista de una pestaña del editor: elementos de `$kinds`, con los ocultos si se piden y con el nombre de su
+     * edificio del catálogo, que es el que muestra la etiqueta de un edificio. La búsqueda mira el nombre y la llave del
+     * elemento y lo que el catálogo dice de él: el nombre y la clave de su edificio y la clave de su salón (un edificio
+     * renombrado en Edificios se encuentra por su nombre de hoy). `$inBuilding` separa los que van dentro de un edificio
+     * (true) de los de afuera (false); `$buildingId`, `$floor` y `$parentId` acotan por edificio, piso y estacionamiento.
      *
      * @param  list<MapElementKind>  $kinds
      * @return LengthAwarePaginator<int, MapElement>
@@ -56,7 +96,9 @@ final class MapElementQuery
             ->with('building:id,name')
             ->where('campus_id', $campusId)
             ->whereIn('kind', $kinds)
-            ->tap(fn ($query) => TextSearch::apply($query, ['name', 'key'], $search))
+            ->when(trim($search) !== '', fn ($query) => $query->where(fn ($query) => TextSearch::apply($query, ['name', 'key'], $search)
+                ->orWhereHas('building', fn ($building) => TextSearch::apply($building, ['name', 'code'], $search))
+                ->orWhereHas('room', fn ($room) => TextSearch::apply($room, ['code'], $search))))
             ->when(! $withHidden, fn ($query) => $query->where('is_active', true))
             ->when($inBuilding !== null, fn ($query) => $inBuilding ? $query->whereNotNull('building_id') : $query->whereNull('building_id'))
             ->when($buildingId !== null, fn ($query) => $query->where('building_id', $buildingId))

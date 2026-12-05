@@ -23,3 +23,10 @@ it('dice la forma, si es interior y si lleva salón del catálogo', function () 
         ->and(MapElementKind::Office->hasCatalogRoom())->toBeFalse()
         ->and(MapElementKind::Terrain->label())->toBe('Terreno del campus');
 });
+
+it('MP-08: dentro de un edificio van los tipos interiores, el estacionamiento y la cancha, y nada de lo de afuera', function () {
+    $inside = MapElementKind::insideBuilding();
+
+    expect($inside)->toHaveCount(14)->toContain(MapElementKind::Classroom, MapElementKind::Lounge, MapElementKind::Parking, MapElementKind::Court)
+        ->not->toContain(MapElementKind::Building, MapElementKind::Terrain, MapElementKind::Green, MapElementKind::Entrance, MapElementKind::Walkway, MapElementKind::StallRow);
+});

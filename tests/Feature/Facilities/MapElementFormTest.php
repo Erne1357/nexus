@@ -5,11 +5,15 @@ use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\SaveMapSpace;
 use App\Modules\Facilities\Actions\UpdateBuilding;
 use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Actions\UpdateRoom;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\Room;
+use App\Modules\Facilities\Support\MapCoordinate;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -331,4 +335,172 @@ it('un nombre tan largo como el catálogo lo permite no impide guardar', functio
     ($this->form)($element->id)->set('form.description', 'Nueva')->call('saveElement')->assertHasNoErrors();
 
     expect($element->fresh()->attributes['description'])->toBe('Nueva');
+});
+
+/*
+| La pestaña Espacios del mismo formulario: un espacio interior y, si es salón o laboratorio, su salón del catálogo en un
+| solo guardado (SaveMapSpace, MP-08 y MP-09). `$this->spaces` abre el formulario sobre «Edificio Y» (40 × 20 m, un piso).
+*/
+
+describe('pestaña Espacios', function () {
+    beforeEach(function () {
+        $this->building = MapElement::factory()->for($this->campus)->building()->create(['key' => 'Edificio Y']);
+        $text = fn (array $meters): array => array_map(fn (array $point): string => MapCoordinate::format(...$point), mapLatLng($meters));
+        $this->inside = $text([[2, 2], [8, 2], [8, 10], [2, 10]]);
+        $this->beside = $text([[12, 2], [18, 2], [18, 10], [12, 10]]);
+        $this->spaces = fn (?string $id = null, ?User $user = null): Testable => Livewire::actingAs($user ?? $this->admin)
+            ->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => $id, 'parentId' => $this->building->building_id, 'floor' => 1]);
+        // Un salón ya guardado con su salón del catálogo, como lo deja el formulario.
+        $this->classroom = function (array $room = []): MapElement {
+            $this->actingAs($this->admin);
+
+            return app(SaveMapSpace::class)->handle($this->campus, null, ['kind' => MapElementKind::Classroom, 'building_id' => $this->building->building_id,
+                'floor' => 1, 'points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]), 'room' => ['code' => '910', 'type' => 'aula', 'capacity' => 35, ...$room]]);
+        };
+    });
+
+    it('MP-09: el formulario de un salón pide los datos del catálogo y lo da de alta en los dos lados', function () {
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => null, 'parentId' => $this->building->building_id])
+            ->assertSet('form.building_id', $this->building->building_id)
+            ->set('form.kind', 'classroom')->assertSet('form.room_type', 'aula')
+            ->set('form.floor', 1)->set('form.room_code', '910')->set('form.capacity', 35)->set('form.points', $this->inside)
+            ->call('saveElement')->assertHasNoErrors()->assertDispatched('map-element-saved');
+
+        expect(Room::query()->sole())->code->toBe('910')->map_key->toBe('Edificio Y|910')->capacity->toBe(35)->name->toBeNull()->department_id->toBeNull()
+            ->and(MapElement::query()->where('kind', MapElementKind::Classroom)->sole())->floor->toBe(1)->building_id->toBe($this->building->building_id);
+    });
+
+    it('MP-08: un espacio fuera de su edificio es un error en las coordenadas', function () {
+        ($this->spaces)()->assertSet('form.floor', 1)
+            ->set('form.kind', 'office')->set('form.name', 'Cubículo 1')
+            ->set('form.points', $this->corners)->call('saveElement')->assertHasErrors('form.points');
+
+        expect(MapElement::query()->where('kind', MapElementKind::Office)->count())->toBe(0);
+    });
+
+    it('el tipo cambia el formulario entre sus dos formas y propone el tipo de salón mientras el admin no elija otro', function () {
+        ($this->spaces)()
+            ->assertViewHas('withRoom', false)->assertSeeHtml('wire:model="form.name"')->assertDontSeeHtml('wire:model="form.room_code"')
+            ->set('form.kind', 'classroom')->assertViewHas('withRoom', true)->assertSet('form.room_type', 'aula')->assertSeeHtml('wire:model="form.room_code"')
+            ->set('form.kind', 'laboratory')->assertSet('form.room_type', 'laboratorio')
+            ->set('form.room_type', 'taller')->set('form.kind', 'classroom')->assertSet('form.room_type', 'taller')
+            ->set('form.kind', 'restroom')->assertViewHas('withRoom', false)->assertDontSeeHtml('wire:model="form.room_code"');
+    });
+
+    it('MP-09: cambiar solo la capacidad de un salón no regresa lo que Salones cambió con el formulario abierto', function () {
+        $space = ($this->classroom)(['name' => 'Aula uno']);
+        $form = ($this->spaces)($space->id)->assertSet('form.room_code', '910')->assertSet('form.capacity', 35)->assertSet('form.name', 'Aula uno')->assertSet('form.room_type', 'aula');
+        app(UpdateRoom::class)->handle($space->room()->first(), ['code' => '911', 'name' => 'Aula renombrada']);
+
+        $form->set('form.capacity', 40)->call('saveElement')->assertHasNoErrors();
+
+        expect($space->room()->first())->capacity->toBe(40)->code->toBe('911')->name->toBe('Aula renombrada')->map_key->toBe('Edificio Y|910');
+    });
+
+    it('editar solo la descripción de un salón deja sus puntos y su salón exactamente como estaban', function () {
+        $space = ($this->classroom)();
+        $points = $space->fresh()->points;
+        $room = $space->room()->first();
+        $this->travel(1)->minutes();
+
+        ($this->spaces)($space->id)->set('form.description', 'Con proyector')->call('saveElement')->assertHasNoErrors();
+
+        expect($space->fresh()->points)->toBe($points)->and($space->fresh()->attributes['description'])->toBe('Con proyector')
+            ->and($space->room()->first()->only(['code', 'name', 'type', 'capacity', 'department_id', 'map_key', 'updated_at']))
+            ->toEqual($room->only(['code', 'name', 'type', 'capacity', 'department_id', 'map_key', 'updated_at']));
+    });
+
+    it('MP-09: guardar un espacio sobre un cambio de otra sesión se rechaza y no toca su salón', function () {
+        $space = ($this->classroom)();
+        $form = ($this->spaces)($space->id);
+        $this->travel(1)->minutes();
+        app(UpdateMapElement::class)->handle($space, ['attributes' => ['description' => 'De otra sesión']]);
+
+        $form->set('form.capacity', 50)->call('saveElement')->assertHasErrors('form.points')->assertNotDispatched('map-element-saved');
+
+        expect($space->room()->first()->capacity)->toBe(35);
+    });
+
+    it('MP-06, MP-09: quien edita el mapa sin permiso sobre los salones guarda un baño y una descripción, pero no crea, toma ni cambia un salón', function () {
+        $space = ($this->classroom)();
+        Room::factory()->for($this->campus)->for(Building::factory()->for($this->campus)->create(), 'building')->create(['code' => '930', 'capacity' => 20, 'map_key' => null]);
+        DB::table('position_permissions')->insert(['role' => Role::Personal->value, 'permission' => 'facilities.map.edit']);
+        app(GrantTable::class)->refresh();
+        $user = User::factory()->withRole(Role::Personal, ['org_unit_id' => communicationUnit()->id, 'campus_id' => $this->campus->id])->create();
+        $newClassroom = fn (string $code): Testable => ($this->spaces)(null, $user)->set('form.kind', 'classroom')->set('form.room_code', $code)->set('form.capacity', 30)->set('form.points', $this->beside);
+
+        expect($user->can('update', $space))->toBeTrue()->and($user->can('update', $space->room()->first()))->toBeFalse();
+
+        ($this->spaces)(null, $user)->assertOk()->set('form.kind', 'restroom')->set('form.name', 'Baños')->set('form.points', $this->beside)->call('saveElement')->assertHasNoErrors();
+        ($this->spaces)($space->id, $user)->set('form.description', 'Sí puede')->call('saveElement')->assertHasNoErrors();
+        expect(MapElement::query()->where('kind', MapElementKind::Restroom)->count())->toBe(1)->and($space->fresh()->attributes['description'])->toBe('Sí puede');
+
+        ($this->spaces)($space->id, $user)->set('form.capacity', 50)->call('saveElement')->assertForbidden();
+        $newClassroom('920')->call('saveElement')->assertForbidden();
+        $newClassroom('930')->call('saveElement')->assertForbidden();
+
+        expect($space->room()->first()->capacity)->toBe(35)->and(Room::count())->toBe(2)
+            ->and(Room::query()->where('code', '930')->sole())->capacity->toBe(20)->map_key->toBeNull();
+
+        // Un salón que Salones sacó de su edificio volvería a él con cualquier guardado: también pide el permiso.
+        $elsewhere = Building::factory()->for($this->campus)->create();
+        app(UpdateRoom::class)->handle($space->room()->first(), ['building_id' => $elsewhere->id]);
+        ($this->spaces)($space->id, $user)->set('form.description', 'Otra')->call('saveElement')->assertForbidden();
+        expect($space->room()->first()->building_id)->toBe($elsewhere->id)->and($space->fresh()->attributes['description'])->toBe('Sí puede');
+    });
+
+    it('MP-08, MP-09: los errores de la Action caen en su campo: una clave que ya está en el mapa, un piso que el edificio no tiene, una capacidad en cero y un dueño desactivado', function () {
+        ($this->classroom)();
+        $closed = Department::factory()->create(['code' => 'OFF', 'is_active' => false]);
+
+        ($this->spaces)()->set('form.kind', 'classroom')->set('form.room_code', '910')->set('form.capacity', 30)->set('form.points', $this->beside)
+            ->call('saveElement')->assertHasErrors('form.room_code')->assertSee('El salón 910 ya está en el mapa.');
+        ($this->spaces)()->set('form.kind', 'office')->set('form.name', 'Cubículo 1')->set('form.floor', 2)->set('form.points', $this->beside)
+            ->call('saveElement')->assertHasErrors('form.floor');
+        ($this->spaces)()->set('form.kind', 'classroom')->set('form.room_code', '920')->set('form.capacity', 0)->set('form.points', $this->beside)
+            ->call('saveElement')->assertHasErrors('form.capacity');
+        ($this->spaces)()->set('form.kind', 'classroom')->set('form.room_code', '920')->set('form.capacity', 30)->set('form.department_id', $closed->id)->set('form.points', $this->beside)
+            ->call('saveElement')->assertHasErrors('form.department_id')->assertHasNoErrors('form.points');
+
+        expect(Room::count())->toBe(1)->and(MapElement::query()->where('kind', MapElementKind::Office)->count())->toBe(0);
+    });
+
+    it('MP-09: al tomar un salón del catálogo el formulario no le borra el nombre ni el dueño que el admin no llenó', function () {
+        $owner = Department::factory()->create(['code' => 'SIS']);
+        $room = Room::factory()->for($this->campus)->for(Building::factory()->for($this->campus)->create(), 'building')
+            ->create(['code' => '910', 'name' => 'Aula vieja', 'department_id' => $owner->id, 'map_key' => null]);
+
+        ($this->spaces)()->set('form.kind', 'classroom')->set('form.room_code', '910')->set('form.capacity', 30)->set('form.points', $this->inside)
+            ->call('saveElement')->assertHasNoErrors();
+
+        expect($room->fresh())->name->toBe('Aula vieja')->department_id->toBe($owner->id)->capacity->toBe(30)->map_key->toBe('Edificio Y|910')
+            ->building_id->toBe($this->building->building_id);
+    });
+
+    it('un salón heredado sin salón del catálogo guarda su descripción sin pedirlo', function () {
+        $legacy = MapElement::factory()->for($this->campus)->space($this->building)->create(['kind' => MapElementKind::Classroom, 'key' => '101', 'name' => '101']);
+
+        ($this->spaces)($legacy->id)->assertSet('form.room_code', null)->assertSet('form.name', null)
+            ->set('form.description', 'Heredado')->call('saveElement')->assertHasNoErrors();
+
+        expect($legacy->fresh())->room_id->toBeNull()->name->toBe('101')->and($legacy->fresh()->attributes['description'])->toBe('Heredado')->and(Room::count())->toBe(0);
+    });
+
+    it('una cancha interior se edita aquí sin campos de catálogo y conserva su deporte', function () {
+        $court = MapElement::factory()->for($this->campus)->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal', 'attributes' => ['sport' => 'basketball']]);
+
+        ($this->spaces)($court->id)->assertSet('form.kind', 'court')->assertViewHas('withRoom', false)
+            ->set('form.name', 'Cancha techada')->set('form.synonyms', 'duela')->call('saveElement')->assertHasNoErrors();
+
+        expect($court->fresh())->kind->toBe(MapElementKind::Court)->name->toBe('Cancha techada')
+            ->and($court->fresh()->attributes)->toEqual(['sport' => 'basketball', 'synonyms' => 'duela']);
+    });
+
+    it('el encabezado de un alta dice «Nuevo espacio» y el edificio de un espacio que ya existe es de solo lectura', function () {
+        $office = MapElement::factory()->for($this->campus)->space($this->building)->create(['name' => 'Cubículo 9']);
+
+        ($this->spaces)()->assertSeeHtml('<h2 class="text-lg font-semibold">Nuevo espacio</h2>')->assertSeeHtml('wire:model="form.building_id"');
+        ($this->spaces)($office->id)->assertSeeHtml('<h2 class="text-lg font-semibold">Oficina Cubículo 9</h2>')->assertDontSeeHtml('wire:model="form.building_id"')
+            ->assertViewHas('buildingName', $this->building->building->name);
+    });
 });
