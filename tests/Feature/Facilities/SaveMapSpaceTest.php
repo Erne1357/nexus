@@ -7,10 +7,12 @@ use App\Modules\Facilities\Actions\SaveMapSpace;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\RoomType;
+use App\Modules\Facilities\Events\RoomUpdated;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 
 /*
@@ -82,7 +84,7 @@ it('una oficina que pasa a ser salón recibe su salón del catálogo', function 
     $office = app(SaveMapSpace::class)->handle($this->campus, null, ['kind' => MapElementKind::Office, 'building_id' => $this->building->building_id, 'floor' => 1, 'name' => 'Cubículo 1', 'points' => $this->points]);
     $classroom = ($this->classroom)([], $office);
 
-    expect($classroom->fresh())->kind->toBe(MapElementKind::Classroom)->key->toBe('Cubículo 1')
+    expect($classroom->fresh())->kind->toBe(MapElementKind::Classroom)->key->toBe('Cubículo 1')->name->toBe('910')
         ->and($classroom->room->map_key)->toBe('Edificio Y|Cubículo 1');
 });
 
@@ -181,4 +183,56 @@ it('MP-09: el departamento dueño se asigna en el alta y al editar solo cuando l
 
     ($this->classroom)(['department_id' => $ele->id], $space);
     expect($space->room()->first()->department_id)->toBe($ele->id);
+});
+
+it('MP-08: si el espacio se rechaza, el salón tomado del catálogo queda exactamente como estaba', function (array $overrides) {
+    $sis = Department::factory()->create(['code' => 'SIS']);
+    $other = Building::factory()->for($this->campus)->create();
+    $room = Room::factory()->for($this->campus)->for($other, 'building')->create(['code' => '910', 'name' => 'Aula vieja', 'type' => 'aula', 'capacity' => 20, 'department_id' => $sis->id, 'map_key' => 'Otro|910']);
+    $before = $room->fresh()->only(['building_id', 'map_key', 'name', 'type', 'capacity', 'department_id']);
+    Event::fake([RoomUpdated::class]);
+
+    $call = fn () => app(SaveMapSpace::class)->handle($this->campus, null, [
+        'kind' => MapElementKind::Classroom, 'building_id' => $this->building->building_id, 'floor' => 1, 'points' => $this->points, ...$overrides,
+        'room' => ['code' => '910', 'name' => 'Aula nueva', 'type' => 'laboratorio', 'capacity' => 50, 'department_id' => null],
+    ]);
+
+    expect(($this->errorsOf)($call))->not->toBeEmpty()
+        ->and($room->fresh()->only(array_keys($before)))->toEqual($before)
+        ->and(MapElement::query()->where('room_id', $room->id)->exists())->toBeFalse();
+    Event::assertNotDispatched(RoomUpdated::class);
+})->with([
+    'puntos fuera del edificio' => [['points' => mapLatLng([[50, 2], [56, 2], [56, 10], [50, 10]])]],
+    'piso que el edificio no tiene' => [['floor' => 9]],
+]);
+
+it('al tomar un salón del catálogo no borra su nombre ni su dueño cuando no llegan', function () {
+    $sis = Department::factory()->create(['code' => 'SIS']);
+    $room = Room::factory()->for($this->campus)->for(Building::factory()->for($this->campus)->create(), 'building')->create(['code' => '910', 'name' => 'Aula vieja', 'department_id' => $sis->id]);
+
+    app(SaveMapSpace::class)->handle($this->campus, null, [
+        'kind' => MapElementKind::Classroom, 'building_id' => $this->building->building_id, 'floor' => 1, 'points' => $this->points,
+        'room' => ['code' => '910', 'name' => null, 'department_id' => null],
+    ]);
+
+    expect($room->fresh())->name->toBe('Aula vieja')->department_id->toBe($sis->id);
+});
+
+it('una edición solo de la descripción de un espacio heredado sin salón no pide salón', function () {
+    $legacy = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Classroom, 'building_id' => $this->building->building_id, 'floor' => 1, 'key' => 'X1', 'points' => $this->points]);
+
+    app(SaveMapSpace::class)->handle($this->campus, $legacy, ['kind' => MapElementKind::Classroom, 'attributes' => ['description' => 'Heredado']]);
+
+    expect($legacy->fresh())->room_id->toBeNull()->and($legacy->fresh()->attributes['description'])->toBe('Heredado')
+        ->and(Room::count())->toBe(0);
+});
+
+it('un salón no se convierte en oficina y su salón queda como estaba', function () {
+    $space = ($this->classroom)();
+    $room = $space->room()->first()->only(['code', 'building_id', 'map_key', 'name', 'type', 'capacity', 'department_id']);
+
+    $errors = ($this->errorsOf)(fn () => app(SaveMapSpace::class)->handle($this->campus, $space, ['kind' => MapElementKind::Office, 'name' => 'Cubículo']));
+
+    expect($errors)->not->toBeEmpty()->and($space->room()->first()->only(array_keys($room)))->toEqual($room)
+        ->and($space->fresh())->kind->toBe(MapElementKind::Classroom);
 });

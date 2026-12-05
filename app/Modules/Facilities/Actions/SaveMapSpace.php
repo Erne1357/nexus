@@ -93,9 +93,13 @@ final class SaveMapSpace
                 $changes['name'] = $this->requiredName($data['name']);
             }
         } elseif ($element->room_id === null) {
-            $room = $this->catalogRoom($campus, $data['room'] ?? [], $element->building_id);
-            $changes['room_id'] = $room->getKey();
-            $linking = true;
+            // Un espacio heredado sin salón que solo cambia otra cosa se guarda sin pedir el salón.
+            if (isset($data['room']) || $kind !== $element->kind) {
+                $room = $this->catalogRoom($campus, $data['room'] ?? [], $element->building_id);
+                $changes['room_id'] = $room->getKey();
+                $changes['name'] = $room->code;
+                $linking = true;
+            }
         } else {
             $room = Room::query()->find($element->room_id)
                 ?? throw ValidationException::withMessages(['room.code' => 'El salón de este espacio ya no existe en el catálogo.']);
@@ -142,6 +146,11 @@ final class SaveMapSpace
             }
 
             $values = Arr::only($data, ['name', 'type', 'capacity', 'department_id']);
+
+            // Un salón que se toma conserva su nombre y su dueño cuando no llegan.
+            if ($room !== null) {
+                $values = array_filter($values, fn (mixed $value, string $field): bool => $value !== null || ! in_array($field, ['name', 'department_id'], true), ARRAY_FILTER_USE_BOTH);
+            }
 
             // shortcut: un salón existente que se toma sin `type` o `capacity` conserva los suyos; subir a exigirlos si el formulario los deja vacíos.
             return $room === null
