@@ -3,6 +3,7 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Actions\CreateTermReviews;
+use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
@@ -30,6 +31,8 @@ use Spatie\Activitylog\Models\Activity;
 | (CV15), abre una materia con «Agregar observación», elige el tipo
 | y oprime «Guardar»: no guarda y le pide agregarla o quitarla (CV13); la agrega y entonces guarda. En la cuarta, en
 | celular, elige el tipo, sube a corregir el nombre y oprime «Guardar»: la vista baja al tipo, con su error y el foco.
+| En la quinta, el jefe elige a dos docentes, uno ya revisado, y los inhabilita juntos con «Inhabilitar 2» (CV19, en
+| bloque): salen de la lista y la selección se vacía.
 */
 
 it('el jefe revisa salones y docentes registro por registro, con teclado y en lote, y valida', function () {
@@ -254,4 +257,41 @@ it('CV13: en celular, «Guardar» con el tipo elegido y la vista arriba lleva la
 
     expect($subject->fresh()->name)->toBe('Programación Orientada a Objetos')
         ->and(CatalogReviewMark::query()->where('record_id', $subject->id)->exists())->toBeFalse();
+});
+
+it('CV19: el jefe elige a dos docentes, uno ya revisado, y los inhabilita juntos desde la barra de selección', function () {
+    $term = Term::factory()->current()->create();
+    Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
+    $sis = Department::factory()->create(['code' => 'SIS', 'name' => 'Sistemas y Computación']);
+    TermOpening::factory()->create(['term_id' => $term->id, 'modality_id' => modalityOf('PRES')->id]);
+    app(CreateTermReviews::class)->handle($term, Catalog::cases());
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $sis->id])->create(['username' => 'jefe']);
+    $review = CatalogReview::query()->where('catalog', Catalog::Teachers)->sole();
+
+    $adriana = Teacher::factory()->adscribedTo($sis)->create(['rfc' => 'AAAA800101AA1', 'name' => 'Adriana Beltrán']);
+    $beatriz = Teacher::factory()->adscribedTo($sis)->create(['rfc' => 'BBBB800101BB1', 'name' => 'Beatriz Olivas']);
+    $carlos = Teacher::factory()->adscribedTo($sis)->create(['rfc' => 'CCCC800101CC1', 'name' => 'Carlos Mendoza']);
+    app(MarkRecordsReviewed::class)->handle($review, [$beatriz->id], $jefe);
+
+    visit('/login')
+        ->fill('username', 'jefe')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/catalog-validation?catalogo=teachers&revision=todos')
+        ->waitForText('Carlos Mendoza')
+        ->click('@select-AAAA800101AA1')
+        ->click('@select-BBBB800101BB1')
+        ->assertSee('Inhabilitar 2')
+        ->click('@disable-selected')
+        ->waitForText('¿Inhabilitar a 2 docentes?')
+        ->click('@confirm-disable-selected')
+        ->waitForText('2 docentes inhabilitados')
+        ->assertDontSee('Adriana Beltrán')
+        ->assertMissing('@selection-bar')
+        ->assertNoJavaScriptErrors();
+
+    expect($adriana->fresh()->is_active)->toBeFalse()
+        ->and($beatriz->fresh()->is_active)->toBeFalse()
+        ->and($carlos->fresh()->is_active)->toBeTrue();
 });

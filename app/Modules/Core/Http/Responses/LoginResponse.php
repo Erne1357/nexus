@@ -40,7 +40,7 @@ final class LoginResponse implements LoginResponseContract
 
         $user = $request->user();
         $pending = $user instanceof User
-            && (AccessRequirements::mustChangePassword($user) || app(AccessRequirements::class)->mustAcceptPrivacyNotice($user));
+            && (AccessRequirements::mustChangePassword($user) || AccessRequirements::mustAcceptPrivacyNotice($user));
         $page = $pending ? null : app(PageTrailQuery::class)->forUrl($target->getTargetUrl(), app(Actor::class));
 
         return new JsonResponse([

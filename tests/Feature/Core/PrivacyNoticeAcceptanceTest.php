@@ -10,8 +10,8 @@ use Spatie\Activitylog\Models\Activity;
 
 /*
 | AC-12 (confirmado el 26 de noviembre de 2026): el alumno que entra con su NIP del SII tiene que cambiarlo en ese
-| momento. AC-22: al cambiarlo acepta el aviso de privacidad simplificado del TecNM, y el alumno que no ha aceptado la
-| versión vigente lo acepta antes de usar Nexus (supuesto por confirmar); el personal no lo acepta por ahora.
+| momento. AC-22: al cambiarlo acepta el aviso de privacidad simplificado del TecNM, y todo usuario que no ha aceptado la
+| versión vigente, alumno o personal (decisión del usuario del 4 de diciembre de 2026), lo acepta antes de usar Nexus.
 */
 
 beforeEach(function () {
@@ -136,20 +136,24 @@ it('AC-22: con la casilla cambia el NIP por una propia, guarda la aceptación co
     $this->get(route('core.summary'))->assertOk();
 });
 
-it('AC-22: el personal que cambia su contraseña no ve el aviso ni la casilla', function () {
+it('AC-22: el personal que cambia su contraseña en el primer acceso también ve el aviso y lo acepta con la casilla', function () {
     $staff = User::factory()->withRole(Role::Docente)->withoutPrivacyNotice()->create(['must_change_password' => true]);
 
     $this->actingAs($staff)
         ->get(route('user-password.edit'))
         ->assertOk()
-        ->assertDontSee('AVISO DE PRIVACIDAD SIMPLIFICADO')
-        ->assertDontSee('name="privacy_notice"', false);
+        ->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO')
+        ->assertSee('name="privacy_notice"', false);
 
     $this->from(route('user-password.edit'))
         ->put(route('user-password.update'), ['current_password' => 'password', 'password' => 'Propia-2027', 'password_confirmation' => 'Propia-2027'])
+        ->assertSessionHasErrors('privacy_notice');
+
+    $this->from(route('user-password.edit'))
+        ->put(route('user-password.update'), ['current_password' => 'password', 'password' => 'Propia-2027', 'password_confirmation' => 'Propia-2027', 'privacy_notice' => '1'])
         ->assertSessionHasNoErrors();
 
-    expect($staff->refresh()->privacy_notice_accepted_at)->toBeNull();
+    expect($staff->refresh()->privacy_notice_version)->toBe(PrivacyNotice::VERSION);
 });
 
 it('AC-22: el alumno con contraseña propia que no ha aceptado el aviso va a la pantalla del aviso', function () {
@@ -218,14 +222,18 @@ it('AC-22: una versión nueva del aviso pide aceptarlo otra vez', function () {
     $this->actingAs($student)->get(route('core.summary'))->assertRedirect(route('privacy-notice.accept'));
 });
 
-it('AC-22: al personal nunca se le muestra la pantalla del aviso, aunque no lo haya aceptado', function (User $user) {
-    $this->actingAs($user)->get(route('core.summary'))->assertOk();
-    $this->actingAs($user)->getJson(route('core.summary'))->assertOk();
-    $this->actingAs($user)->get(route('privacy-notice.accept'))->assertRedirect(route('home'));
-    $this->actingAs($user)->post(route('privacy-notice.accept.store'))->assertRedirect(route('home'));
+it('AC-22: el personal que no ha aceptado el aviso también va a la pantalla del aviso y, al aceptarlo, sigue sin detenerse', function (User $user) {
+    $this->actingAs($user)->get(route('core.summary'))->assertRedirect(route('privacy-notice.accept'));
+    $this->actingAs($user)->getJson(route('core.summary'))->assertForbidden();
+    $this->actingAs($user)->get(route('privacy-notice.accept'))->assertOk()->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO');
 
-    expect($user->refresh()->privacy_notice_accepted_at)->toBeNull()
-        ->and(activitySince()->where('event', 'privacy-notice-accepted')->exists())->toBeFalse();
+    $this->actingAs($user)->post(route('privacy-notice.accept.store'))->assertRedirect(route('core.summary'));
+
+    expect($user->refresh()->privacy_notice_version)->toBe(PrivacyNotice::VERSION)
+        ->and(activitySince()->where('event', 'privacy-notice-accepted')->where('subject_id', $user->id)->count())->toBe(1);
+
+    $this->actingAs($user)->get(route('core.summary'))->assertOk();
+    $this->actingAs($user)->get(route('privacy-notice.accept'))->assertRedirect(route('home'));
 })->with([
     'docente' => fn (): User => User::factory()->withRole(Role::Docente)->withoutPrivacyNotice()->create(),
     'admin' => fn (): User => User::factory()->admin()->withoutPrivacyNotice()->create(),

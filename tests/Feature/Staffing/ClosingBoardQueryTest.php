@@ -263,6 +263,7 @@ it('lee todo el Tec en pocas consultas, sin importar cuántas cargas haya', func
     DB::enableQueryLog();
     closingBoardOf();
 
-    // Ocho: una más desde la tarea 1.50 por los avisos de HC-08 de todas las cargas, también constante.
-    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(8);
+    // Nueve: una más desde la tarea 1.50 por los avisos de HC-08 de todas las cargas, y otra desde el 5 de diciembre de
+    // 2026 por el parámetro de los choques que no vetan el cierre (ClosingWaivedRules); las dos, constantes.
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(9);
 });
