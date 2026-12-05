@@ -1,0 +1,77 @@
+{{--
+    El editor del mapa (MP-06): encabezado, pestañas por grupo de elementos y dos columnas. Izquierda: la lista de la
+    pestaña (o, con `editingId` o `creating`, el lugar del formulario); derecha: el visor del borrador (facilities::map.stage
+    con la dirección del borrador). Sin la bandera `nexus.campus_map_3d` queda un aviso en lugar del visor. Sin mapa en la
+    base, el aviso del comando que lo carga.
+--}}
+<div>
+    <x-header title="Editor del mapa" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
+        <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
+            El borrador del mapa del campus: lo que se edita aquí no se ve en el Inicio hasta publicarlo.
+        </x-slot:subtitle>
+    </x-header>
+
+    @if ($campus === null)
+        <x-alert icon="o-information-circle" class="alert-warning" data-testid="map-editor-empty">
+            El mapa todavía no está en la base. Corre <code class="font-mono">php artisan facilities:import-campus-map</code> para cargarlo.
+        </x-alert>
+    @else
+        <div role="tablist" aria-label="Grupos de elementos del mapa" class="tabs tabs-border mb-4 flex-nowrap overflow-x-auto" data-testid="map-editor-tabs">
+            @foreach ($tabs as $key => $label)
+                <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" data-testid="tab-{{ $key }}"
+                    wire:click="$set('tab', '{{ $key }}')" @class(['tab shrink-0', 'tab-active font-bold' => $tab === $key])>
+                    {{ $label }}
+                </button>
+            @endforeach
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+            <div data-testid="map-editor-left">
+                @if ($editingId !== null || $creating)
+                    <div class="rounded-box border border-base-300 bg-base-100 p-4" data-testid="map-editor-form-slot">
+                        <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm" wire:click="closeForm" />
+                    </div>
+                @else
+                    <div class="mb-3 flex flex-wrap items-center gap-3">
+                        <x-input wire:model.live.debounce.300ms="search" placeholder="Buscar por nombre o llave" aria-label="Buscar elementos" icon="o-magnifying-glass" clearable class="flex-1" />
+                        <x-checkbox wire:model.live="withHidden" label="Con ocultos" />
+                    </div>
+
+                    <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100">
+                        @forelse ($rows as $element)
+                            <li data-testid="map-element-row" wire:key="element-{{ $element->id }}">
+                                <button type="button" wire:click="edit('{{ $element->id }}')" @class(['flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-base-200', 'text-neutral' => ! $element->is_active])>
+                                    <span class="min-w-0 truncate">{{ $element->label }}</span>
+                                    @unless ($element->is_active)
+                                        <x-core::status-badge tone="neutral" label="Oculto" />
+                                    @endunless
+                                </button>
+                            </li>
+                        @empty
+                            <li class="px-3 py-6 text-center text-sm text-neutral">No hay elementos en esta pestaña.</li>
+                        @endforelse
+                    </ul>
+
+                    <div class="mt-3">{{ $rows->links() }}</div>
+                @endif
+
+                @if ($pointRead !== null)
+                    <p class="mt-3 text-sm" data-testid="map-editor-point">Punto leído: <span class="font-mono">{{ $pointRead }}</span></p>
+                @endif
+            </div>
+
+            <div>
+                @if (config('nexus.campus_map_3d'))
+                    @assets
+                        @vite(['resources/css/ubicatec.css', 'resources/js/ubicatec/main.js'])
+                    @endassets
+                    @include('facilities::map.stage', ['map' => [], 'mapUrl' => route('facilities.map.draft'), 'lugar' => null, 'class' => 'ut-editor relative h-[70vh] min-h-96 w-full overflow-hidden rounded-box', 'testid' => 'map-editor-stage'])
+                @else
+                    <div data-testid="map-editor-static" class="flex h-48 items-center justify-center rounded-box bg-base-200 text-sm text-base-content/70">
+                        El mapa en 3D está apagado en este entorno.
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+</div>

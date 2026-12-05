@@ -101,7 +101,7 @@ final class UpdateMapElement
                     'attributes' => $this->loggable($element->only($changed)),
                     'old' => $this->loggable(Arr::only($old, $changed)),
                 ])
-                ->log("{$action}: {$element->kind->label()} ".($element->name ?? $element->key));
+                ->log("{$action}: {$element->label}");
 
             MapElementUpdated::dispatch($element, $changed);
 

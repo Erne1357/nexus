@@ -98,7 +98,7 @@ final class CreateMapElement
                 ->performedOn($element)
                 ->event(ActivityEvent::Created)
                 ->withChanges(['attributes' => array_filter([...$element->only(self::LOGGED), 'kind' => $kind->value], fn (mixed $value): bool => $value !== null)])
-                ->log("Dio de alta en el mapa: {$kind->label()} ".($element->name ?? $element->key));
+                ->log("Dio de alta en el mapa: {$element->label}");
 
             MapElementCreated::dispatch($element);
 

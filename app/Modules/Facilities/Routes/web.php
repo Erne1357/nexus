@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Facilities\Http\Controllers\CampusMapDraft;
 use App\Modules\Facilities\Http\Controllers\CampusMapPublication;
 use App\Modules\Facilities\Http\Controllers\MapPhoto;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->prefix('facilities')->name('facilities.')->group(function () {
     Route::livewire('/buildings', 'facilities::pages.buildings')->name('buildings');
     Route::livewire('/rooms', 'facilities::pages.rooms')->name('rooms');
+    Route::livewire('/map', 'facilities::pages.map-editor')->name('map');
+    Route::get('/map/draft.json', CampusMapDraft::class)->name('map.draft');
 });
 
 // La publicación del mapa que lee el visor (MP-05): la ve todo el que tiene sesión, como el Inicio. El hash va en la

@@ -5,7 +5,6 @@ namespace App\Modules\Facilities\Actions;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Events\CampusMapPublished;
-use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
 use App\Modules\Facilities\Queries\MapElementQuery;
@@ -61,7 +60,7 @@ final class PublishCampusMap
 
             if ($violations !== []) {
                 throw ValidationException::withMessages(['map' => array_map(
-                    fn (array $violation): string => $this->label($violation['element']).': '.$violation['message'],
+                    fn (array $violation): string => $violation['element']->label.': '.$violation['message'],
                     $violations,
                 )]);
             }
@@ -106,13 +105,5 @@ final class PublishCampusMap
 
             return $publication;
         });
-    }
-
-    /**
-     * Cómo se nombra un elemento en un mensaje: su etiqueta y su nombre o, sin nombre, su llave.
-     */
-    private function label(MapElement $element): string
-    {
-        return "{$element->kind->label()} ".($element->name ?? $element->key);
     }
 }

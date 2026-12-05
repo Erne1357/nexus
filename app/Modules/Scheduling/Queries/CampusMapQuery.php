@@ -5,6 +5,7 @@ namespace App\Modules\Scheduling\Queries;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Term;
+use App\Modules\Facilities\Queries\MapElementQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -139,11 +140,12 @@ final class CampusMapQuery
     }
 
     /**
-     * El campus del mapa: el de los edificios con `map_key`.
+     * El campus del mapa (MapElementQuery::mapCampusId): el de los elementos del borrador o, sin ellos, el de los
+     * edificios con `map_key`.
      */
     public function mapCampusId(): ?string
     {
-        return DB::table('buildings')->whereNotNull('map_key')->whereNull('deleted_at')->value('campus_id');
+        return app(MapElementQuery::class)->mapCampusId();
     }
 
     /**

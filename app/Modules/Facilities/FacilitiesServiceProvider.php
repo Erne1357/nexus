@@ -43,6 +43,8 @@ final class FacilitiesServiceProvider extends ModuleServiceProvider
                 ability: 'viewAny', arguments: [Building::class]),
             new NavigationItem('Salones', 'facilities.rooms', 'o-rectangle-stack', NavigationArea::Administracion, group: NavigationGroup::Catalogos,
                 ability: 'viewAny', arguments: [Room::class]),
+            new NavigationItem('Editor del mapa', 'facilities.map', 'o-map', NavigationArea::Administracion, group: NavigationGroup::Catalogos,
+                ability: 'viewAny', arguments: [MapElement::class]),
         ];
     }
 

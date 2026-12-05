@@ -7,6 +7,7 @@ use App\Modules\Facilities\Database\Factories\MapElementFactory;
 use App\Modules\Facilities\Enums\MapElementKind;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -40,6 +41,16 @@ class MapElement extends Model
             'position' => 'integer',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Cómo se nombra el elemento en un mensaje o en la lista: su etiqueta y su nombre o, sin nombre, su llave.
+     *
+     * @return Attribute<string, never>
+     */
+    protected function label(): Attribute
+    {
+        return Attribute::get(fn (): string => "{$this->kind->label()} ".($this->name ?? $this->key));
     }
 
     /**

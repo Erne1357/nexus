@@ -2,12 +2,16 @@
 
 namespace App\Modules\Facilities\Queries;
 
+use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Queries\TextSearch;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Rules\MapElementRules;
 use App\Modules\Facilities\Support\MapElementData;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -18,6 +22,49 @@ use Illuminate\Support\Str;
 final class MapElementQuery
 {
     public function __construct(private readonly MapElementRules $rules) {}
+
+    /**
+     * El campus que tiene mapa en la base (hoy uno solo), o null si todavía no se importa.
+     */
+    public function mapCampus(): ?Campus
+    {
+        return Campus::query()->whereIn('id', MapElement::query()->select('campus_id')->limit(1))->first();
+    }
+
+    /**
+     * El id del campus del mapa: el de `mapCampus()` y, sin elementos en la base, el de los edificios con `map_key` (los
+     * que sincroniza `facilities:sync-campus-map`); null si no hay ninguno. Dos lecturas de un solo renglón: lo llama
+     * cada carga del Inicio.
+     */
+    public function mapCampusId(): ?string
+    {
+        return MapElement::query()->value('campus_id')
+            ?? DB::table('buildings')->whereNotNull('map_key')->whereNull('deleted_at')->value('campus_id');
+    }
+
+    /**
+     * La lista de una pestaña del editor: elementos de `$kinds` con búsqueda por nombre o llave, con los ocultos si se
+     * piden. `$inBuilding` separa los que van dentro de un edificio (true) de los de afuera (false); `$buildingId`,
+     * `$floor` y `$parentId` acotan por edificio, piso y estacionamiento.
+     *
+     * @param  list<MapElementKind>  $kinds
+     * @return LengthAwarePaginator<int, MapElement>
+     */
+    public function forList(string $campusId, array $kinds, string $search = '', bool $withHidden = true, ?string $buildingId = null, ?int $floor = null, ?string $parentId = null, ?bool $inBuilding = null): LengthAwarePaginator
+    {
+        return MapElement::query()
+            ->where('campus_id', $campusId)
+            ->whereIn('kind', $kinds)
+            ->tap(fn ($query) => TextSearch::apply($query, ['name', 'key'], $search))
+            ->when(! $withHidden, fn ($query) => $query->where('is_active', true))
+            ->when($inBuilding !== null, fn ($query) => $inBuilding ? $query->whereNotNull('building_id') : $query->whereNull('building_id'))
+            ->when($buildingId !== null, fn ($query) => $query->where('building_id', $buildingId))
+            ->when($floor !== null, fn ($query) => $query->where('floor', $floor))
+            ->when($parentId !== null, fn ($query) => $query->where('parent_id', $parentId))
+            ->orderBy('position')
+            ->orderBy('id')
+            ->paginate(15);
+    }
 
     /**
      * El terreno activo del campus, contra el que se mide cada coordenada (MP-11); null si no se ha capturado o está oculto.

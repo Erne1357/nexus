@@ -7,7 +7,7 @@
     @assets
         @vite(['resources/css/ubicatec.css', 'resources/js/ubicatec/main.js'])
     @endassets
-@include('scheduling::map.stage', ['map' => $map, 'mapUrl' => $mapUrl, 'lugar' => $lugar, 'class' => 'absolute inset-0', 'testid' => 'campus-map'])
+@include('facilities::map.stage', ['map' => $map, 'mapUrl' => $mapUrl, 'lugar' => $lugar, 'class' => 'absolute inset-0', 'testid' => 'campus-map'])
 @else
 <div data-testid="campus-map-static" class="absolute inset-0 flex items-center justify-center bg-base-200">
     <div class="text-center">
