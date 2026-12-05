@@ -9,6 +9,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
@@ -329,6 +330,25 @@ it('HC-02: el jefe no le pone un salón que otro grupo ocupa a esa hora', functi
         ->assertHasErrors('roomId');
 
     expect(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(0);
+});
+
+it('SEL-01: el jefe no ve ni puede asignar un salón sin dueño o sin validar en la revisión de su departamento', function () {
+    $unowned = Room::factory()->create(['building_id' => $this->world->building->id, 'code' => 'SINDUENO', 'department_id' => null]);
+    $unvalidated = $this->world->room('SINVALIDAR', confirm: false);
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    $drawer = selectionDrawer($jefe)
+        ->call('open', $this->group->id)
+        ->assertSeeHtml('value="'.$this->room->id.'"')
+        ->assertDontSeeHtml('value="'.$unowned->id.'"')
+        ->assertDontSeeHtml('value="'.$unvalidated->id.'"');
+
+    foreach ([$unowned, $unvalidated] as $room) {
+        $drawer->set('teacherId', $this->dos->id)->set('roomId', $room->id)->call('assign')->assertHasErrors('roomId');
+    }
+
+    expect($this->group->fresh()->teacher_id)->toBeNull()
+        ->and(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(0);
 });
 
 it('SEL-07: con turno compartido nombra a todos los que están en turno', function () {
