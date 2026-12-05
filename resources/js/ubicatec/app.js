@@ -1,7 +1,8 @@
 import * as DD from './data.js';
 export async function boot(rootEl){
 const stage=rootEl.querySelector('three-d-stage');
-const [{THREE},D]=await Promise.all([stage.ready,DD.load(DD.readServer(),rootEl.dataset.map)]);
+// El modo de edición (edit.js) solo lo pide el marco del editor del mapa (.ut-editor) y llega en su propio trozo: el Inicio no lo descarga.
+const [{THREE},D,EM]=await Promise.all([stage.ready,DD.load(DD.readServer(),rootEl.dataset.map),rootEl.classList.contains('ut-editor')?import('./edit.js'):null]);
 // La página pudo cambiar mientras cargaban los datos (wire:navigate): no se arma nada sobre un nodo ya desconectado.
 if(!rootEl.isConnected||stage._disposed)return null;
 const {KINDS,KIND_COLORS,KIND_GLYPH,norm}=DD;const AREAS=D.AREAS;
@@ -279,7 +280,7 @@ function targetFor(id){const st=BLD[id];if(PK.on){const hv=HL.hover===id;return{
 // con el acento, los demás se apagan (tocar o pasar el cursor sobre uno rechazado dice por qué) y tocar uno elegible emite
 // `room-picked` en window con {key} (la map_key). Sin enablePick el mapa se comporta como siempre.
 const PK={on:false,el:new Set(),rej:new Map(),bEl:new Set(),bAll:new Set(),acc:new THREE.Color('#1f6f4f'),grey:new THREE.Color('#B9B8B8')};
-const SID2KEY={},KEY2SID={};for(const s of D.SPACES){const k=s.building+'|'+s.raw;if(!(k in KEY2SID)){KEY2SID[k]=s.id;SID2KEY[s.id]=k}}
+const SID2KEY={},KEY2SID={};for(const s of D.SPACES){const k=s.id;if(!(k in KEY2SID)){KEY2SID[k]=s.id;SID2KEY[s.id]=k}}
 const pickLegend=document.createElement('div');pickLegend.id='pklg';pickLegend.innerHTML='<span><i class="ut-pk-on"></i>Disponible</span><span><i class="ut-pk-off"></i>No disponible</span><small>Toca un edificio para ver sus salones</small>';rootEl.appendChild(pickLegend);
 function enablePick(o){const el=o?.eligible||[],rj=o?.rejected||{};
   PK.el=new Set(el.map(k=>KEY2SID[k]).filter(Boolean));PK.rej=new Map(Object.entries(rj).filter(([k])=>KEY2SID[k]).map(([k,r])=>[KEY2SID[k],String(r)]));
@@ -343,6 +344,7 @@ stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const
 stage.addEventListener('pointerleave',()=>{HL.hover=HL.hoverRoom=null;tip.style.opacity=0});
 stage.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 stage.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  if(ED){ED.tap(e);return}
   if(S.picking){setRay(e);const p=new THREE.Vector3();if(ray.ray.intersectPlane(gplane,p)){const [i,j]=freeNear([p.x,p.z]);S.origin=[cx2(i),cz2(j)];placePin();toast('Punto de partida actualizado')}S.picking=false;rootEl.classList.remove('ut-picking');rerouteCurrent();return}
   if(PK.on){pickTap(hit(e));return}
   const {bid,sid}=hit(e);if(sid){const s=SP[sid];if(EK['s:'+sid])open('s:'+sid);else toast(`${s.name} · ${KINDS[s.kind]} · P${s.floor}`)}else if(bid)open('b:'+bid)});
@@ -381,7 +383,7 @@ const liveTag=e=>e.sid&&nowIn(e.sid)?'<span class="ut-tag ut-live">En clase</spa
 const LS={get:k=>{try{const v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)?v:[]}catch(e){return[]}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let FAV=LS.get('ubicatec.fav'),REC=LS.get('ubicatec.recent');
 const syncHash=()=>{const k=S.stack[S.stack.length-1];history.replaceState(history.state,'',k?'#'+encodeURIComponent(k):location.pathname+location.search)};
-function open(k){if(!EK[k]||S.stack[S.stack.length-1]===k)return;S.stack.push(k);window.dispatchEvent(new CustomEvent('ubicatec:open',{detail:{key:k}}));HL.hoverSet=null;REC=[k,...REC.filter(x=>x!==k)].slice(0,8);LS.set('ubicatec.recent',REC);syncHash();render();snap('half')}
+function open(k){if(EM||!EK[k]||S.stack[S.stack.length-1]===k)return;S.stack.push(k);window.dispatchEvent(new CustomEvent('ubicatec:open',{detail:{key:k}}));HL.hoverSet=null;REC=[k,...REC.filter(x=>x!==k)].slice(0,8);LS.set('ubicatec.recent',REC);syncHash();render();snap('half')}
 function back(){S.stack.pop();closeDrawer();syncHash();render()}
 function toast(msg){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');rootEl.appendChild(t)}t.textContent=msg;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,1800)}
 
@@ -545,7 +547,7 @@ pb.addEventListener('click',e=>{if(e.target.closest('[data-act="origin"]')){S.pi
 const _routeBtn=routeBtn;
 
 // ---------- arranque ----------
-const dec=x=>{try{return decodeURIComponent(x)}catch(e){return''}};const hk=dec(location.hash.slice(1))||rootEl.dataset.initial||'';if(hk&&EK[hk]){S.stack=[hk];render()}else render();
+const dec=x=>{try{return decodeURIComponent(x)}catch(e){return''}};const hk=dec(location.hash.slice(1))||rootEl.dataset.initial||'';if(hk&&EK[hk]&&!EM){S.stack=[hk];render()}else render();
 addEventListener('hashchange',()=>{const k=dec(location.hash.slice(1));if(EK[k]&&S.stack[S.stack.length-1]!==k)open(k)},sig);
 // Liberación: corta el bucle, los oyentes de window y el renderer (un contexto WebGL por visita no se puede acumular).
 function destroy(){if(!alive)return;alive=false;cancelAnimationFrame(rafId);ac.abort();rootRO.disconnect();stage.removeEventListener('ubicatec:stage-dispose',destroy);if(window.UbicaTec===api)delete window.UbicaTec;stage.dispose?.()}
@@ -554,6 +556,9 @@ stage.addEventListener('ubicatec:stage-dispose',destroy);
 function probe(key){const sid=KEY2SID[key],s=sid&&SP[sid];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
 const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,destroy};
+// Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open) y los clics van a ED.tap.
+const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig});
+if(ED)Object.assign(api,ED.api);
 window.UbicaTec=api;
 addEventListener('ubicatec:focus',e=>{const k=e.detail?.key;if(k&&EK[k])open(k)},sig);
 rootEl.classList.add('ut-ready');

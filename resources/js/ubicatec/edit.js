@@ -1,0 +1,65 @@
+// Modo de edición del visor del mapa (MP-06). Solo lo pide el marco del editor del mapa (.ut-editor) y viaja en su propio
+// trozo, para que el Inicio no lo descargue. app.js le pasa en un solo objeto lo que usa del visor y publica en
+// window.UbicaTec lo que devuelve en `api`:
+//   enableEdit({tab, selected})  enciende el modo para una pestaña del editor. `selected` es lo que el formulario tiene
+//                                abierto: el id de un elemento (se dibuja su contorno), otro valor en un alta o null sin
+//                                formulario; cuando cambia, la vista previa anterior se borra.
+//   disableEdit()                lo apaga: un clic ya no avisa nada.
+//   preview({shape, points})     dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
+//                                y lleva la cámara a él; sin puntos lo borra. Llega también por el evento de ventana
+//                                `map-editor-preview`, que manda el formulario con cada coordenada tecleada.
+// Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo, y = 0, en
+// metros con 2 decimales) y, si tocó un elemento, `map-element-picked` con {id}. En este marco el visor abre en 2D y no
+// abre fichas, rutas ni el horario, ni toca la dirección ni los recientes (app.js).
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig}){
+S.edit=null;S.preview=null;
+
+// ---------- vista previa ----------
+const accent=new THREE.Color('#c2201e');{const c=getComputedStyle(rootEl).getPropertyValue('--color-accent').trim();if(c)try{accent.set(c)}catch(e){}}
+// Se dibuja sobre todo lo demás: sin prueba de profundidad y al final.
+const over={depthTest:false,depthWrite:false,transparent:true};
+const lineM=new THREE.LineBasicMaterial({color:accent,...over}),fillM=new THREE.MeshBasicMaterial({color:accent,opacity:.3,side:THREE.DoubleSide,...over}),dotM=new THREE.MeshBasicMaterial({color:accent,...over});
+const dotG=new THREE.CircleGeometry(1,20);let pv=null;
+function preview(o){
+  if(pv){scene.remove(pv);pv.traverse(x=>{if(x.geometry&&x.geometry!==dotG)x.geometry.dispose()});pv=null}
+  const pts=(o?.points||[]).map(p=>[+p[0],+p[1]]).filter(p=>isFinite(p[0])&&isFinite(p[1]));
+  S.preview=pts.length?{shape:o.shape,points:pts}:null;if(!pts.length)return;
+  let x0=1/0,x1=-1/0,z0=1/0,z1=-1/0;pts.forEach(([x,z])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)});const span=Math.max(x1-x0,z1-z0);
+  pv=new THREE.Group();const closed=o.shape==='polygon'&&pts.length>2;
+  if(closed){const m=new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x,z])=>new THREE.Vector2(x,-z)))),fillM);m.rotation.x=-Math.PI/2;pv.add(m)}
+  if(pts.length>1)pv.add(new (closed?THREE.LineLoop:THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map(([x,z])=>new THREE.Vector3(x,0,z))),lineM));
+  // un disco en cada punto tecleado: se ve cada esquina, y es todo el dibujo de un punto suelto
+  const r=Math.max(.6,Math.min(3,span*.02));pts.forEach(([x,z])=>{const d=new THREE.Mesh(dotG,dotM);d.rotation.x=-Math.PI/2;d.position.set(x,0,z);d.scale.setScalar(r);pv.add(d)});
+  pv.position.y=.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);
+  // cámara: al centro del contorno, a la distancia que lo deja entero a la vista (en 2D, desde arriba)
+  const t=new THREE.Vector3((x0+x1)/2,0,(z0+z1)/2),dir=S.view==='2d'?new THREE.Vector3(0,1,.0001):camera.position.clone().sub(controls.target).normalize();if(dir.y<.6){dir.y=.6;dir.normalize()}
+  flyRaw(t.clone().add(dir.multiplyScalar(Math.min(1150,Math.max(70,span*1.6+40)))),t)}
+
+// ---------- modo ----------
+// Contorno de cada elemento del borrador por su id: lo que el formulario abre se dibuja desde aquí.
+const OUT=new Map(),put=(id,shape,points)=>{if(id)OUT.set(id,{shape,points})};
+put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon',b.poly));D.SPACES.forEach(s=>put(s.eid,'polygon',s.poly));D.GROUNDS.forEach(g=>put(g.eid,'polygon',g.poly));D.GREENS.forEach(p=>put(p.eid,'polygon',p));
+D.WALKS.forEach(w=>put(w.eid,'line',w.p));D.DOORS.forEach(d=>put(d.eid,'point',[d.c]));D.STALLS.forEach(s=>put(s.id,'segment',[s.a,s.b]));
+let selected;
+function enable(o){S.edit={tab:o?.tab||null};const id=o?.selected??null;if(id!==selected){selected=id;preview(OUT.get(id))}}
+function disable(){S.edit=null}
+
+// ---------- clic ----------
+const ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),r2=v=>Math.round(v*100)/100;
+const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
+// Qué elemento del borrador hay en lo que se tocó, según la pestaña del editor. Hoy, en cualquier pestaña: el espacio tocado
+// (con el interior de su edificio abierto) o el edificio. Aquí va lo que falta: andadores, áreas, entradas y cajones se
+// buscan por el punto del suelo `p`, que no tienen malla que tocar.
+function elementAt({bid,sid},p,tab){return sid?SP[sid].eid:bid?B[bid].eid:null}
+// Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto del suelo.
+function tap(e){if(!S.edit)return;const h=hit(e),p=ray.ray.intersectPlane(ground,new THREE.Vector3());
+  if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
+  const id=elementAt(h,p,S.edit.tab);if(id)emit('map-element-picked',{id})}
+
+// Sonda para las pruebas de navegador: dónde cae en pantalla el punto del suelo [x, z] (coordenadas de cliente).
+function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,0,z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
+
+setView('2d');
+addEventListener('map-editor-preview',e=>preview(e.detail),sig);
+return{tap,api:{enableEdit:enable,disableEdit:disable,preview,screenOf}};
+}

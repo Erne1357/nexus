@@ -7,6 +7,8 @@ function start() {
     const root = document.getElementById('ubicatec-root');
     if (!root || root.dataset.booted) return;
     root.dataset.booted = '1';
+    // El marco del editor del mapa se guarda como llegó: `map-editor-reload` lo deja así antes de armar otro visor.
+    if (root.classList.contains('ut-editor')) root.__blank ??= [root.innerHTML, root.className];
     boot(root)
         .then((api) => {
             if (api) root.__ubicatec = api;
@@ -53,9 +55,24 @@ function stop() {
     }
 }
 
+// El editor del mapa guardó un elemento: el visor se suelta entero (bucle, oyentes, escena y contexto WebGL; también si
+// aún estaba arrancando), su marco vuelve a como llegó (con él se van las etiquetas y los oyentes del panel) y arranca
+// otro visor con el borrador recién leído.
+function reload() {
+    const root = document.getElementById('ubicatec-root');
+    if (!root?.__blank) return;
+    root.querySelector('three-d-stage')?.dispose?.();
+    root.__ubicatec = null;
+    [root.innerHTML, root.className] = root.__blank;
+    root.dataset.map = root.dataset.map.split('?')[0] + '?t=' + Date.now();
+    delete root.dataset.booted;
+    start();
+}
+
 document.addEventListener('DOMContentLoaded', start);
 document.addEventListener('livewire:navigated', start);
 document.addEventListener('livewire:navigating', stop);
 // El selector de salón (scheduling::components.map-picker) monta el mapa dentro de un cajón, después de la carga.
 window.addEventListener('ubicatec:mount', start);
+window.addEventListener('map-editor-reload', reload);
 if (document.readyState !== 'loading') start();

@@ -33,14 +33,15 @@ export async function load(srv=readServer(),url){
   const addArea=(id,name)=>{if(!id||AREAS[id])return;const st=DEPT_STYLE[id]||{};AREAS[id]={name:name||'Departamento '+id,short:st.short||name||id,abbr:st.abbr||'·',color:(st.color||NEUTRAL.color),alias:norm((st.alias||'')+' '+(name||''))}};
   srv.departments.forEach(d=>addArea(d.id,d.name));
   [...srv.subjects,...srv.groups,...srv.profs].forEach(x=>{if(x.area&&!AREAS[x.area])addArea(x.area,null)});
-  const BUILDINGS=M.b.map(b=>{const sv=srv.buildings[b.k]||{};return{id:b.k,name:sv.name||b.n,code:sv.code||b.c,cat:b.cat,floors:b.fl,h:b.h,desc:b.desc,img:b.img||null,phone:b.tel,syn:b.syn,areas:(b.deps||[]).filter(k=>AREAS[k]),poly:b.p,c:centroid(b.p)}});
-  const GROUNDS=M.g.map((g,i)=>({id:'g'+i,name:g.n,kind:g.t,poly:g.p,c:centroid(g.p),sport:g.sport})),SPACES=[];
+  const BUILDINGS=M.b.map(b=>{const sv=srv.buildings[b.k]||{};return{id:b.k,eid:b.id,name:sv.name||b.n,code:sv.code||b.c,cat:b.cat,floors:b.fl,h:b.h,desc:b.desc,img:b.img||null,phone:b.tel,syn:b.syn,areas:(b.deps||[]).filter(k=>AREAS[k]),poly:b.p,c:centroid(b.p)}});
+  const GROUNDS=M.g.map((g,i)=>({id:'g'+i,eid:g.id,name:g.n,kind:g.t,poly:g.p,c:centroid(g.p),sport:g.sport})),SPACES=[];
   const BK=Object.fromEntries(BUILDINGS.map(b=>[norm(b.id),b]));
   const SPKEY={};
   M.sp.forEach(s=>{const b=BK[norm(s.b)];if(!b)return;
     const name=s.t===3&&/^\d+$/.test(s.n)?'Salón '+s.n:s.n;
-    const key=`${b.id}|${s.n}`;const sv=srv.rooms[key]||null;
-    const sp={id:`${b.id}|${s.k}`,name:sv?.name||name,raw:s.n,kind:s.t,building:b.id,floor:s.f,poly:s.p,c:centroid(s.p),desc:s.desc,img:s.img||null,syn:s.syn};
+    // El salón del catálogo se une por la llave del espacio (su `map_key` es «edificio|llave»), no por el nombre: el segundo espacio con el mismo nombre en un edificio lleva otra llave (#2), y renombrar un espacio no lo desliga.
+    const key=`${b.id}|${s.k}`;const sv=srv.rooms[key]||null;
+    const sp={id:key,eid:s.id,name:sv?.name||name,raw:s.n,kind:s.t,building:b.id,floor:s.f,poly:s.p,c:centroid(s.p),desc:s.desc,img:s.img||null,syn:s.syn};
     // Solo lo que dice el servidor: sin datos no hay dueño, capacidad ni horario.
     if(sv){sp.sched=true;sp.code=sv.code||null;sp.type=sv.type||null;sp.cap=sv.capacity||null;sp.owner=sv.owner&&AREAS[sv.owner]?sv.owner:null}
     if(!(key in SPKEY))SPKEY[key]=sp.id;SPACES.push(sp);});
@@ -48,7 +49,7 @@ export async function load(srv=readServer(),url){
   const SUBJECTS=srv.subjects.map(s=>({id:s.id,name:s.name,area:s.area&&AREAS[s.area]?s.area:null,cred:s.cred??null}));
   const GROUPS=srv.groups.map(g=>({id:g.id,subject:g.subject,code:g.code,area:g.area&&AREAS[g.area]?g.area:null,career:g.career||null,turno:g.turno||null}));
   // ---- departamentos con oficina: solo los que tienen edificio se ubican en el mapa ----
-  const DEPTS=srv.departments.filter(d=>d.b&&BK[norm(d.b)]).map(d=>{const bb=BK[norm(d.b)];const sp=SPACES.find(s=>s.building===bb.id&&(s.raw===d.room||s.name===d.room));
+  const DEPTS=srv.departments.filter(d=>d.b&&BK[norm(d.b)]).map(d=>{const bb=BK[norm(d.b)];const sp=SPACES.find(s=>s.id===bb.id+'|'+d.room);
     return{id:d.id,name:d.name,area:d.id,b:bb.id,room:d.room,location:d.location||null,phone:d.phone||null,email:d.email||null,web:d.web||null,space:sp?.id||null,img:sp?.img||bb.img||null}});
   const DB=Object.fromEntries(DEPTS.map(d=>[d.area,d]));
   const PROFS=srv.profs.map(p=>{const d=DB[p.area];return{id:p.id,name:p.name,area:p.area&&AREAS[p.area]?p.area:null,email:p.email||null,building:d?.b||null,cub:d?.space||null,loc:d?(d.location||d.room||null):null}});
@@ -57,6 +58,8 @@ export async function load(srv=readServer(),url){
   const h0=Math.min(7,...srv.classes.map(c=>c.hour)),h1=Math.max(21,...srv.classes.map(c=>c.end));
   const CLASSES=srv.classes.map((c,i)=>({id:'C'+i,subject:c.subject,group:c.group,prof:c.prof||null,room:c.room&&SPKEY[c.room]||null,roomLabel:c.roomLabel||null,days:c.days,hour:c.hour,end:Math.max(c.end||0,c.hour+1)}));
   const HOURS=Array.from({length:h1-h0},(_,i)=>h0+i);
-  const DOORS=M.d.map(d=>({b:d.b,c:d.c,name:d.n,declared:!d.est}));
-  return {SRV:srv,AREAS,TERRAIN:M.t,CENTER:M.c,WALKS:M.w,STALLS:M.st,DOORS,GREENS:M.gr,BUILDINGS,GROUNDS,SPACES,SUBJECTS,GROUPS,PROFS,CLASSES,DEPTS,DAYS:DAYS_ALL.slice(0,nd),DAYS_LONG:LONG_ALL.slice(0,nd),HOURS,START:M.s};
+  const DOORS=M.d.map(d=>({b:d.b,c:d.c,name:d.n,declared:!d.est,eid:d.id}));
+  // El borrador del editor trae el `id` de cada elemento (aquí `eid`) y el del terreno; la publicación no. Un área verde llega como sus puntos en la publicación y como {id,p} en el borrador: aquí siempre queda como sus puntos.
+  const GREENS=M.gr.map(g=>g.p?Object.assign(g.p,{eid:g.id}):g),WALKS=M.w.map(w=>({...w,eid:w.id}));
+  return {SRV:srv,AREAS,TERRAIN:M.t,TERRAIN_ID:M.tid,CENTER:M.c,WALKS,STALLS:M.st,DOORS,GREENS,BUILDINGS,GROUNDS,SPACES,SUBJECTS,GROUPS,PROFS,CLASSES,DEPTS,DAYS:DAYS_ALL.slice(0,nd),DAYS_LONG:LONG_ALL.slice(0,nd),HOURS,START:M.s};
 }

@@ -3,8 +3,24 @@
     pestaña (o, con `editingId` o `creating`, el lugar del formulario); derecha: el visor del borrador (facilities::map.stage
     con la dirección del borrador). Sin la bandera `nexus.campus_map_3d` queda un aviso en lugar del visor. Sin mapa en la
     base, el aviso del comando que lo carga.
+
+    Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña
+    y lo que el formulario tiene abierto cada vez que cambian y cada vez que el visor queda listo (`ubicatec:ready`, que
+    se repite después de cada guardado); un clic en el visor llega como `map-element-picked` y `map-point-picked`.
 --}}
-<div>
+<div
+    x-data="{
+        copied: false,
+        sync() {
+            const mode = { tab: this.$wire.tab, selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null) };
+            window.UbicaTec?.enableEdit?.(mode);
+        },
+    }"
+    x-effect="sync()"
+    x-on:ubicatec:ready.window="sync()"
+    x-on:map-element-picked.window="$wire.pickElement($event.detail.id)"
+    x-on:map-point-picked.window="copied = false; $wire.readPoint($event.detail.x, $event.detail.z)"
+>
     <x-header title="Editor del mapa" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             El borrador del mapa del campus: lo que se edita aquí no se ve en el Inicio hasta publicarlo.
@@ -61,7 +77,13 @@
                 @endif
 
                 @if ($pointRead !== null)
-                    <p class="mt-3 text-sm" data-testid="map-editor-point">Punto leído: <span class="font-mono">{{ $pointRead }}</span></p>
+                    <p class="mt-3 flex flex-wrap items-center gap-2 text-sm" data-testid="map-editor-point">
+                        Punto leído: <span class="font-mono" x-ref="point">{{ $pointRead }}</span>
+                        <x-button class="btn-ghost btn-xs" icon="o-clipboard-document" data-testid="map-editor-copy"
+                            x-on:click="navigator.clipboard?.writeText($refs.point.textContent).then(() => copied = true)">
+                            <span x-text="copied ? 'Copiado' : 'Copiar'">Copiar</span>
+                        </x-button>
+                    </p>
                 @endif
             </div>
 
