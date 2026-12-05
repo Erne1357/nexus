@@ -456,6 +456,28 @@ describe('pestaña Espacios', function () {
         expect($space->room()->first())->capacity->toBe(40)->code->toBe('911')->name->toBe('Aula renombrada')->map_key->toBe('Edificio Y|910');
     });
 
+    it('MP-09: quitar el dueño de un salón ligado lo deja sin dueño y no toca lo demás', function () {
+        $owner = Department::factory()->create(['code' => 'SIS']);
+        $space = ($this->classroom)(['department_id' => $owner->id]);
+
+        // El select manda '' en «Sin dueño».
+        ($this->spaces)($space->id)->assertSet('form.department_id', $owner->id)
+            ->set('form.department_id', '')->call('saveElement')->assertHasNoErrors();
+
+        expect($space->room()->first())->department_id->toBeNull()->code->toBe('910')->capacity->toBe(35);
+    });
+
+    it('MP-08: cambiar el piso de un espacio lo pasa a ese piso y no toca lo demás', function () {
+        $tall = MapElement::factory()->for($this->campus)->building()->create(['attributes' => ['category' => 'Salones', 'floors' => 2]]);
+        $office = MapElement::factory()->space($tall)->create(['name' => 'Cubículo 9']);
+        $points = $office->fresh()->points;
+
+        // El select manda el piso como texto.
+        ($this->spaces)($office->id)->assertSet('form.floor', 1)->set('form.floor', '2')->call('saveElement')->assertHasNoErrors();
+
+        expect($office->fresh())->floor->toBe(2)->name->toBe('Cubículo 9')->points->toBe($points);
+    });
+
     it('editar solo la descripción de un salón deja sus puntos y su salón exactamente como estaban', function () {
         $space = ($this->classroom)();
         $points = $space->fresh()->points;

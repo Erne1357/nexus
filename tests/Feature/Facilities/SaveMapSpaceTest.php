@@ -78,6 +78,36 @@ it('al editar cambia la clave y la capacidad del mismo salón sin tocar su map_k
         ->and(Room::count())->toBe(1);
 });
 
+it('MP-09: una edición que manda solo la clave renombra el mismo salón y el nombre del espacio la sigue', function () {
+    $space = ($this->classroom)(['name' => 'Aula uno']);
+
+    app(SaveMapSpace::class)->handle($this->campus, $space, ['kind' => MapElementKind::Classroom, 'room' => ['code' => '911']]);
+
+    expect($space->fresh())->name->toBe('911')->key->toBe('910')
+        ->and($space->room()->first())->code->toBe('911')->name->toBe('Aula uno')->capacity->toBe(35)->map_key->toBe('Edificio Y|910')
+        ->and(Room::count())->toBe(1);
+});
+
+it('MP-09: un salón ligado que pasa a laboratorio cambia de tipo en el mapa; el tipo de su salón y su map_key quedan igual', function () {
+    $space = ($this->classroom)();
+    Event::fake([RoomUpdated::class]);
+
+    app(SaveMapSpace::class)->handle($this->campus, $space, ['kind' => MapElementKind::Laboratory]);
+
+    expect($space->fresh())->kind->toBe(MapElementKind::Laboratory)->key->toBe('910')->name->toBe('910')
+        ->and($space->room()->first())->type->toBe(RoomType::Aula)->map_key->toBe('Edificio Y|910');
+    Event::assertNotDispatched(RoomUpdated::class);
+});
+
+it('MP-09: la clave de un salón borrado del catálogo no se toma ni se repite: se rechaza en room.code', function () {
+    Room::factory()->for($this->campus)->for($this->building->building, 'building')->create(['code' => '910', 'map_key' => null])->delete();
+
+    $errors = ($this->errorsOf)(fn () => ($this->classroom)());
+
+    expect($errors)->toHaveKey('room.code')->and($errors['room.code'][0])->toContain('borrado')
+        ->and(Room::count())->toBe(0)->and(MapElement::query()->where('kind', MapElementKind::Classroom)->count())->toBe(0);
+});
+
 it('un baño vive solo en el mapa y pide nombre', function () {
     $save = fn (?string $name): MapElement => app(SaveMapSpace::class)->handle($this->campus, null, ['kind' => MapElementKind::Restroom, 'building_id' => $this->building->building_id, 'floor' => 1, 'name' => $name, 'points' => $this->points]);
 
