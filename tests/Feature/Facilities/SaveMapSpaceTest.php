@@ -5,6 +5,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\SaveMapSpace;
 use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Actions\UpdateRoom;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Events\RoomUpdated;
@@ -54,6 +55,19 @@ it('MP-09: liga un salón del catálogo que no estaba en el mapa y rechaza uno q
 
     expect($space->room_id)->toBe($room->id)->and($room->fresh())->map_key->toBe('Edificio Y|910')->building_id->toBe($this->building->building_id)
         ->and(fn () => ($this->classroom)())->toThrow(ValidationException::class, 'El salón 910 ya está en el mapa.');
+});
+
+it('MP-09: al tomar un salón del catálogo, un edificio de otro campus se rechaza en el edificio y el salón no se mueve', function () {
+    $room = Room::factory()->for($this->campus)->for(Building::factory()->for($this->campus)->create(), 'building')->create(['code' => '910', 'map_key' => null]);
+    $foreign = Building::factory()->for(Campus::factory()->create(['code' => 'C2']))->create();
+
+    $errors = ($this->errorsOf)(fn () => app(SaveMapSpace::class)->handle($this->campus, null, [
+        'kind' => MapElementKind::Classroom, 'building_id' => $foreign->id, 'floor' => 1, 'points' => $this->points,
+        'room' => ['code' => '910', 'type' => 'aula', 'capacity' => 35],
+    ]));
+
+    expect($errors)->toHaveKey('building_id')->not->toHaveKey('room.code')
+        ->and($room->fresh())->building_id->toBe($room->building_id)->campus_id->toBe($this->campus->id);
 });
 
 it('al editar cambia la clave y la capacidad del mismo salón sin tocar su map_key', function () {
@@ -122,6 +136,19 @@ it('una edición que manda solo una descripción no toca el salón', function ()
 
     expect($space->fresh()->attributes['description'])->toBe('Con proyector')
         ->and($space->room()->first()->updated_at->equalTo($room->updated_at))->toBeTrue();
+});
+
+it('MP-09: una edición del espacio no regresa a su edificio el salón que Salones movió a otro', function () {
+    $space = ($this->classroom)();
+    $elsewhere = Building::factory()->for($this->campus)->create();
+    app(UpdateRoom::class)->handle($space->room()->first(), ['building_id' => $elsewhere->id]);
+    Event::fake([RoomUpdated::class]);
+
+    app(SaveMapSpace::class)->handle($this->campus, $space, ['kind' => MapElementKind::Classroom, 'attributes' => ['description' => 'Con proyector']]);
+
+    expect($space->room()->first()->building_id)->toBe($elsewhere->id)
+        ->and($space->fresh()->attributes['description'])->toBe('Con proyector');
+    Event::assertNotDispatched(RoomUpdated::class);
 });
 
 it('MP-09: un segundo espacio del edificio con la misma clave de salón se rechaza en room.code y no crea otro salón', function () {

@@ -27,9 +27,9 @@ use Illuminate\Validation\ValidationException;
  *   (nace de la clave del salón, dentro del bloqueo del campus en CreateMapElement) se conoce hasta después, y entonces
  *   se escribe `map_key` = `<key del edificio>|<key del espacio>`, que es con lo que el visor las une.
  * - Edición: solo las claves que llegan se escriben (quien llama manda lo que cambió, para no regresar un cambio hecho
- *   en Salones); el `map_key` no cambia. Un espacio sin salón que pasa a tipo con catálogo recibe su salón como en un
- *   alta y conserva su `key`. El salón siempre queda en el edificio del espacio. Un cambio hecho solo al salón mueve el
- *   `updated_at` del elemento, para que otra sesión abierta lo note.
+ *   en Salones); el `map_key` no cambia, ni el edificio del salón: si Salones lo pasó a otro, ahí se queda. Un espacio
+ *   sin salón que pasa a tipo con catálogo recibe su salón como en un alta y conserva su `key`. Un cambio hecho solo al
+ *   salón mueve el `updated_at` del elemento, para que otra sesión abierta lo note.
  * - El departamento dueño va en el mismo UpdateRoom/CreateRoom, como en el formulario de Salones; solo escribe si cambia.
  *
  * Quién puede lo decide quien la llama, antes: MapElementPolicy y, por lo que escribe en el catálogo, RoomPolicy.
@@ -103,8 +103,7 @@ final class SaveMapSpace
         } else {
             $room = Room::query()->find($element->room_id)
                 ?? throw ValidationException::withMessages(['room.code' => 'El salón de este espacio ya no existe en el catálogo.']);
-            // El salón siempre queda en el edificio del espacio; sin esto una edición en Salones lo habría sacado de él.
-            $room = $this->forRoom(fn (): Room => $this->updateRoom->handle($room, [...Arr::only($data['room'] ?? [], ['code', 'name', 'type', 'capacity', 'department_id']), 'building_id' => $element->building_id]));
+            $room = $this->forRoom(fn (): Room => $this->updateRoom->handle($room, Arr::only($data['room'] ?? [], ['code', 'name', 'type', 'capacity', 'department_id'])));
 
             if (isset($data['room']['code'])) {
                 $changes['name'] = $room->code;
@@ -136,6 +135,9 @@ final class SaveMapSpace
         if ($buildingId === null) {
             throw ValidationException::withMessages(['building_id' => 'Elige el edificio.']);
         }
+
+        // Antes de tomar un salón: UpdateRoom lo pasaría al campus de cualquier edificio.
+        $this->rules->ensureBuildingBelongsToCampus($campus, $buildingId);
 
         return $this->forRoom(function () use ($campus, $data, $buildingId): Room {
             $code = $this->rules->normalizeCode($data['code'] ?? '');

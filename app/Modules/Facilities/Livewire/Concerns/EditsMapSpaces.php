@@ -212,8 +212,8 @@ trait EditsMapSpaces
     /**
      * Guardar un salón o un laboratorio también escribe el catálogo de Salones, así que además pide su policy (MP-06,
      * MP-09): `create` sobre el campus si el guardado va a crear un salón, y `update` sobre el salón si lo va a tomar
-     * del catálogo o le va a cambiar un dato (también el edificio, que SaveMapSpace iguala al del espacio). Lo que solo
-     * toca el mapa (un baño, una descripción) no pide nada del catálogo.
+     * del catálogo o le va a cambiar un dato. Lo que solo toca el mapa (un baño, una descripción) no pide nada del
+     * catálogo.
      *
      * @param  array<string, mixed>  $data
      */
@@ -229,7 +229,7 @@ trait EditsMapSpaces
         if ($element?->room_id !== null) {
             $room = $element->room;
 
-            if ($room !== null && (isset($data['room']) || $room->building_id !== $element->building_id)) {
+            if ($room !== null && isset($data['room'])) {
                 $this->authorize('update', $room);
             }
 

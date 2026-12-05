@@ -442,11 +442,11 @@ describe('pestaña Espacios', function () {
         expect($space->room()->first()->capacity)->toBe(35)->and(Room::count())->toBe(2)
             ->and(Room::query()->where('code', '930')->sole())->capacity->toBe(20)->map_key->toBeNull();
 
-        // Un salón que Salones sacó de su edificio volvería a él con cualquier guardado: también pide el permiso.
+        // Un salón que Salones pasó a otro edificio se queda ahí: una descripción no escribe el catálogo ni pide su permiso.
         $elsewhere = Building::factory()->for($this->campus)->create();
         app(UpdateRoom::class)->handle($space->room()->first(), ['building_id' => $elsewhere->id]);
-        ($this->spaces)($space->id, $user)->set('form.description', 'Otra')->call('saveElement')->assertForbidden();
-        expect($space->room()->first()->building_id)->toBe($elsewhere->id)->and($space->fresh()->attributes['description'])->toBe('Sí puede');
+        ($this->spaces)($space->id, $user)->set('form.description', 'Otra')->call('saveElement')->assertOk()->assertHasNoErrors();
+        expect($space->room()->first()->building_id)->toBe($elsewhere->id)->and($space->fresh()->attributes['description'])->toBe('Otra');
     });
 
     it('MP-08, MP-09: los errores de la Action caen en su campo: una clave que ya está en el mapa, un piso que el edificio no tiene, una capacidad en cero y un dueño desactivado', function () {
