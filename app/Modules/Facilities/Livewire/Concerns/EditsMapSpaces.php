@@ -48,9 +48,7 @@ trait EditsMapSpaces
     private function spacesTab(): array
     {
         return [
-            'kinds' => MapElementKind::insideBuilding(),
             'view' => 'space',
-            'new' => 'Nuevo espacio',
             'fields' => ['building_id', 'floor', 'kind', 'name', 'room_code', 'room_type', 'capacity', 'department_id'],
             'attributes' => ['description', 'synonyms'],
             'errors' => [

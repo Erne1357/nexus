@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Models\Campus;
+use App\Modules\Facilities\Enums\MapEditorTab;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Livewire\Concerns\PublishesMap;
 use App\Modules\Facilities\Models\MapElement;
@@ -34,19 +35,6 @@ use Mary\Traits\Toast;
 new #[Title('Editor del mapa')] class extends Component
 {
     use PublishesMap, Toast, WithPagination;
-
-    /**
-     * Pestaña → etiqueta, tipos (null: los de `MapElementKind::insideBuilding()`), si van dentro de un edificio (true),
-     * afuera (false) o da igual (null), y el botón de alta de las que ya se editan aquí (null: todavía no).
-     */
-    private const array TABS = [
-        'buildings' => ['Edificios', [MapElementKind::Building], null, 'Nuevo edificio'],
-        'spaces' => ['Espacios', null, true, 'Nuevo espacio'],
-        'entrances' => ['Entradas', [MapElementKind::Entrance], null, null],
-        'walkways' => ['Andadores', [MapElementKind::Walkway], null, null],
-        'areas' => ['Áreas', [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green], false, null],
-        'parkings' => ['Estacionamientos', [MapElementKind::StallRow], null, null],
-    ];
 
     /** Uno de buildings, spaces, entrances, walkways, areas o parkings. */
     #[Url]
@@ -106,20 +94,21 @@ new #[Title('Editor del mapa')] class extends Component
     public function with(MapElementQuery $elements): array
     {
         $campus = $elements->mapCampus();
-        [, $kinds, $inBuilding, $new] = self::TABS[$this->tab] ?? self::TABS['buildings'];
+        $tab = MapEditorTab::tryFrom($this->tab) ?? MapEditorTab::Buildings;
+        $new = $tab->newLabel();
         $filtered = $this->filtersByBuilding();
 
         return $this->publishingData($campus, $elements) + [
             'campus' => $campus,
-            'tabs' => array_map(fn (array $tab): string => $tab[0], self::TABS),
+            'tabs' => array_combine(array_column(MapEditorTab::cases(), 'value'), array_map(fn (MapEditorTab $tab): string => $tab->label(), MapEditorTab::cases())),
             'rows' => $campus === null ? null : $elements->forList(
                 $campus->id,
-                $kinds ?? MapElementKind::insideBuilding(),
+                $tab->kinds(),
                 $this->search,
                 $this->withHidden,
                 buildingId: $this->buildingFilter,
                 floor: $this->floorFilter,
-                inBuilding: $inBuilding,
+                inBuilding: $tab->inBuilding(),
             ),
             'editable' => $new !== null,
             // Donde la lista se acota por edificio, el alta pide primero el edificio del filtro.
@@ -265,9 +254,7 @@ new #[Title('Editor del mapa')] class extends Component
      */
     private function normalizeTab(): void
     {
-        if (! array_key_exists($this->tab, self::TABS)) {
-            $this->tab = 'buildings';
-        }
+        $this->tab = (MapEditorTab::tryFrom($this->tab) ?? MapEditorTab::Buildings)->value;
     }
 
     /**

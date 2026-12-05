@@ -4,6 +4,7 @@ use App\Modules\Core\Exceptions\InvalidPhoto;
 use App\Modules\Core\Exceptions\PhotoNotSaved;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Enums\MapEditorTab;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\MapShape;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapBuildings;
@@ -25,9 +26,11 @@ use Livewire\WithFileUploads;
  * como «latitud, longitud», un renglón por punto (no se dibuja).
  *
  * Lo que cada pestaña sabe (sus tipos, sus campos, cómo carga un elemento, qué manda, con qué Action guarda y dónde
- * caen sus errores) vive en un solo lugar: su trait de `Livewire/Concerns`, que lo entrega con la forma de `tab()`. Una
- * pestaña nueva es un trait y un renglón en TABS. Aquí queda lo que es igual para todas: las coordenadas, la foto,
- * ocultar y mostrar, el guardado sobre un cambio más nuevo, la autorización, la vista previa y los avisos.
+ * caen sus errores) vive en un solo lugar: su trait de `Livewire/Concerns`, que lo entrega con la forma de `tab()`. Qué
+ * pestañas hay, sus tipos, su lugar y el encabezado de su alta están en MapEditorTab, que también lee la página: una
+ * pestaña nueva es un caso ahí, un trait y un renglón en `tab()`. Aquí queda lo que es igual para todas: las
+ * coordenadas, la foto, ocultar y mostrar, el guardado sobre un cambio más nuevo, la autorización, la vista previa y los
+ * avisos.
  *
  * El componente valida la forma de lo que se teclea (campos, coordenadas y foto en una sola vuelta: con cualquier falta
  * no escribe nada), llama a las Actions y pinta; las reglas del mapa son de las Actions y sus errores caen en el campo
@@ -44,12 +47,6 @@ use Livewire\WithFileUploads;
 new class extends Component
 {
     use EditsMapBuildings, EditsMapSpaces, WithFileUploads;
-
-    /** Pestaña → el método de su trait que entrega lo que la pestaña sabe (`tab()`). */
-    private const array TABS = [
-        'buildings' => 'buildingsTab',
-        'spaces' => 'spacesTab',
-    ];
 
     private const string POINT_MESSAGE = 'Escribe la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
 
@@ -98,18 +95,22 @@ new class extends Component
      */
     public function mount(string $tab, ?string $elementId = null, ?string $parentId = null, ?int $floor = null): void
     {
-        abort_unless(array_key_exists($tab, self::TABS), 404);
+        // Estacionamientos todavía no se edita: sin botón de alta, el formulario no abre.
+        abort_if(MapEditorTab::tryFrom($tab)?->newLabel() === null, 404);
 
         $this->tab = $tab;
         $this->elementId = $elementId;
         $this->parentId = $parentId;
         $element = $this->guard();
         $definition = $this->tab();
-        // Un elemento que no es de esta pestaña no se abre con su formulario.
-        abort_if($element !== null && ! in_array($element->kind, $definition['kinds'], true), 404);
+        $editorTab = $this->editorTab();
+        // Un elemento que no es de esta pestaña, por su tipo o por su lugar (dentro de un edificio o afuera), no se abre con su formulario.
+        $inBuilding = $editorTab->inBuilding();
+        abort_if($element !== null && (! in_array($element->kind, $editorTab->kinds(), true)
+            || ($inBuilding !== null && $inBuilding !== ($element->building_id !== null))), 404);
 
         $this->form = array_fill_keys([...$definition['fields'], ...$definition['attributes']], null);
-        $this->heading = $element?->label ?? $definition['new'];
+        $this->heading = $element?->label ?? $editorTab->newLabel();
 
         if ($element !== null) {
             $this->form = [...$this->form, ...Arr::only($element->attributes, $definition['attributes'])];
@@ -248,8 +249,7 @@ new class extends Component
     /**
      * Lo que la pestaña sabe, en un solo lugar (su trait):
      *
-     * - `kinds`: los tipos que edita; mientras el formulario no tenga uno elegido (`form.kind`), el primero;
-     * - `view`: el parcial de sus campos (Views/map-editor/fields) y `new`: el encabezado de un alta;
+     * - `view`: el parcial de sus campos (Views/map-editor/fields);
      * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario;
      * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió (`parentId` y el piso);
      * - `updated` (opcional): lo que hace cuando el admin cambia uno de sus campos;
@@ -259,7 +259,7 @@ new class extends Component
      * - `save`: su Action, con el campus, el elemento, los datos y el `updated_at` que se vio;
      * - `errors`: llave del error de la Action => campo del formulario, para las que no se llaman como su campo.
      *
-     * @return array{kinds: list<MapElementKind>, view: string, new: string, fields: list<string>, attributes: list<string>,
+     * @return array{view: string, fields: list<string>, attributes: list<string>,
      *     errors: array<string, string>, load: Closure(?MapElement, ?int): void, updated?: Closure(string): void, rules: Closure(): array<string, mixed>,
      *     options: Closure(): array<string, mixed>, data: Closure(?MapElement): array<string, mixed>,
      *     authorize: Closure(?MapElement, array<string, mixed>): void,
@@ -267,7 +267,16 @@ new class extends Component
      */
     private function tab(): array
     {
-        return $this->{self::TABS[$this->tab]}();
+        return match ($this->editorTab()) {
+            MapEditorTab::Buildings => $this->buildingsTab(),
+            MapEditorTab::Spaces => $this->spacesTab(),
+            default => abort(404),
+        };
+    }
+
+    private function editorTab(): MapEditorTab
+    {
+        return MapEditorTab::from($this->tab);
     }
 
     /**
@@ -312,7 +321,7 @@ new class extends Component
      */
     private function kind(): MapElementKind
     {
-        $kinds = $this->tab()['kinds'];
+        $kinds = $this->editorTab()->kinds();
 
         return array_find($kinds, fn (MapElementKind $kind): bool => $kind->value === ($this->form['kind'] ?? null)) ?? $kinds[0];
     }

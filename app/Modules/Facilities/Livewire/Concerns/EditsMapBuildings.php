@@ -4,7 +4,6 @@ namespace App\Modules\Facilities\Livewire\Concerns;
 
 use App\Modules\Academic\Queries\DepartmentQuery;
 use App\Modules\Facilities\Actions\SaveMapBuilding;
-use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\BuildingQuery;
@@ -39,9 +38,7 @@ trait EditsMapBuildings
         $attributes = ['category', 'floors', 'height', 'description', 'phone', 'synonyms', 'departments'];
 
         return [
-            'kinds' => [MapElementKind::Building],
             'view' => 'building',
-            'new' => 'Nuevo edificio',
             'fields' => ['code', 'name'],
             'attributes' => $attributes,
             'errors' => [],
