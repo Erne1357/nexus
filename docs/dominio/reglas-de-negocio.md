@@ -792,7 +792,7 @@ Tarea 1.21 (14 de noviembre de 2026). Inicio saluda y muestra el bloque del perf
 | MP-06 | Solo quien tiene el permiso `facilities.map.edit` edita y publica el mapa del campus. De fábrica lo tiene únicamente el admin; no se concede a ningún otro puesto. Pedido del usuario del 3 de diciembre de 2026 (diseño: `docs/superpowers/specs/2026-12-03-editor-del-mapa-design.md`). | Facilities | R1 |
 | MP-07 | Un elemento del mapa no se borra: se oculta (`is_active` en falso) y se puede volver a mostrar. Ocultar un edificio deja fuera de la publicación a sus espacios y entradas; ocultar un estacionamiento, a sus filas de cajones. | Facilities | R1 |
 | MP-08 | Un espacio interior cae dentro del contorno de su edificio, con 0.5 m de tolerancia, y su piso es 1 o 2 sin pasar de los pisos del edificio. | Facilities | R1 |
-| MP-09 | Un salón o laboratorio capturado en el mapa tiene su salón en el catálogo de Salones. | Facilities | R1 |
+| MP-09 | Un edificio capturado en el mapa tiene su edificio en el catálogo de Edificios, y un salón o laboratorio, su salón en el catálogo de Salones. | Facilities | R1 |
 | MP-10 | Una fila de cajones cae completa dentro de su estacionamiento (0.5 m de tolerancia), lleva de 1 a 200 cajones y cada cajón mide de 0.8 a 4 m de ancho. | Facilities | R1 |
 | MP-11 | Toda coordenada del mapa cae dentro del terreno del campus o a no más de 100 m de su contorno. Las esquinas del propio terreno, a no más de 1.5 km del origen del campus. | Facilities | R1 |
 | MP-12 | No se publica un borrador sin terreno ni con algún elemento activo que rompa una regla; publicar dice cuáles. | Facilities | R1 |
