@@ -9,6 +9,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
@@ -149,6 +150,28 @@ it('Review Focus 5: al recargar a mitad del turno conserva lo tomado y la hora d
     expect($countdown->getAttribute('data-ends-at'))->toBe($endsAt->toIso8601String())
         ->and(trim($countdown->textContent))->toBe('15:00')
         ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Tú')->toContain('A1');
+});
+
+it('la ficha del grupo que tomó el docente va en lila (standing-seleccionada) con «Tú»; la de otro, no', function () {
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
+
+    $mine = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
+    $theirs = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
+
+    expect($mine->getAttribute('class'))->toContain('bg-standing-seleccionada')
+        ->and(preg_replace('/\s+/u', ' ', $mine->textContent))->toContain('Tú')
+        ->and($theirs->getAttribute('class'))->not->toContain('bg-standing-seleccionada')
+        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->toContain('Asignado');
+});
+
+it('con más de una hora de turno, la cuenta regresiva lleva las horas', function () {
+    $this->freezeTime();
+    $this->world->entryOf($this->uno)->update(['slot_ends_at' => now()->addHours(19)->addMinutes(50)]);
+
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer');
+    $countdown = domOf($page->html())->querySelector('[data-testid="selection-countdown"]');
+
+    expect(trim($countdown->textContent))->toBe('19:50:00');
 });
 
 it('todos ven el desglose de criterios del orden', function () {
@@ -329,6 +352,25 @@ it('HC-02: el jefe no le pone un salón que otro grupo ocupa a esa hora', functi
         ->assertHasErrors('roomId');
 
     expect(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(0);
+});
+
+it('SEL-01: el jefe no ve ni puede asignar un salón sin dueño o sin validar en la revisión de su departamento', function () {
+    $unowned = Room::factory()->create(['building_id' => $this->world->building->id, 'code' => 'SINDUENO', 'department_id' => null]);
+    $unvalidated = $this->world->room('SINVALIDAR', confirm: false);
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    $drawer = selectionDrawer($jefe)
+        ->call('open', $this->group->id)
+        ->assertSeeHtml('value="'.$this->room->id.'"')
+        ->assertDontSeeHtml('value="'.$unowned->id.'"')
+        ->assertDontSeeHtml('value="'.$unvalidated->id.'"');
+
+    foreach ([$unowned, $unvalidated] as $room) {
+        $drawer->set('teacherId', $this->dos->id)->set('roomId', $room->id)->call('assign')->assertHasErrors('roomId');
+    }
+
+    expect($this->group->fresh()->teacher_id)->toBeNull()
+        ->and(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(0);
 });
 
 it('SEL-07: con turno compartido nombra a todos los que están en turno', function () {

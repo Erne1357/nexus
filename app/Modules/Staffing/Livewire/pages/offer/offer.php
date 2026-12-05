@@ -458,7 +458,7 @@ new #[Title('Oferta Académica')] class extends Component
             'ends_at' => $turn['ends_at'],
             'ends_ms' => $endsAt?->getTimestampMs(),
             'now_ms' => $now->getTimestampMs(),
-            'left' => $left === null ? null : intdiv($left, 60).':'.str_pad((string) ($left % 60), 2, '0', STR_PAD_LEFT),
+            'left' => $left === null ? null : self::countdown($left),
             'mine_day' => $mySlot === null ? null : $mySlot->isoFormat('dddd D'),
             'mine_time' => $mySlot === null ? null : $mySlot->format('G:i').($mySlotEnds === null ? '' : '–'.$mySlotEnds->format('G:i')),
             'mine_in' => $mySlot === null || $mySlot->lessThanOrEqualTo($now) ? null : self::minutesFrom($now, $mySlot),
@@ -480,6 +480,18 @@ new #[Title('Oferta Académica')] class extends Component
      * Cuánto falta para su turno, como se dice: hoy, «en 43 min» o «en 2 h 10 min»; el día siguiente, «mañana» (la hora
      * va justo arriba); después, «en 3 días», por días de calendario.
      */
+    /**
+     * La cuenta regresiva del turno: «15:00» en minutos y segundos; desde una hora, con las horas («19:46:01»). La
+     * barra la sigue en el navegador con la misma forma.
+     */
+    private static function countdown(int $seconds): string
+    {
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        return $hours > 0 ? sprintf('%d:%02d:%02d', $hours, $minutes, $seconds % 60) : sprintf('%d:%02d', $minutes, $seconds % 60);
+    }
+
     private static function minutesFrom(CarbonImmutable $now, CarbonImmutable $then): string
     {
         $days = (int) round($now->startOfDay()->diffInDays($then->setTimezone($now->getTimezone())->startOfDay()));

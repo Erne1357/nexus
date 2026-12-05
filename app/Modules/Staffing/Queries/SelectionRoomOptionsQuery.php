@@ -32,10 +32,10 @@ final class SelectionRoomOptionsQuery
 
     /**
      * Los salones que el jefe o el JPD pueden ponerle al grupo a mano durante la selección (diseño 6.14): sin el filtro
-     * de SEL-02 a SEL-04, todos los activos del campus del grupo que son del departamento de la selección o no tienen
-     * dueño, de cualquier tipo (intencional: el usuario, 26 de noviembre de 2026, restringió solo lo que elige el docente, SEL-01 de
-     * forGroup; el jefe sigue pudiendo ofrecer salones sin dueño o aún sin confirmar). `recommended` son los elegibles de forGroup(); `others`, el resto, con el motivo por el
-     * que no se recomiendan si lo hay (ocupado, otro tipo, no cabe…). Las reglas de hoy (HC-02 duro; HC-05, HC-06 y
+     * de SEL-02 a SEL-04, todos los activos del campus del grupo, del departamento de la selección y confirmados en su
+     * revisión de salones (SEL-01, decisión del usuario del 4 de diciembre de 2026: ni sin dueño ni sin validar), de
+     * cualquier tipo. `recommended` son los elegibles de forGroup(); `others`, el resto, con el motivo por el que no se
+     * recomiendan si lo hay (ocupado, otro tipo, no cabe…). Las reglas de hoy (HC-02 duro; HC-05, HC-06 y
      * HC-11 como aviso) las aplica AssignSessionRoom al guardar. Sin sesiones presenciales no hay salón que poner.
      *
      * @return array{recommended: list<Option>, others: list<array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string, reason: ?string}>}
@@ -50,12 +50,14 @@ final class SelectionRoomOptionsQuery
 
         $recommended = array_column($options['eligible'], 'id');
         $reasons = array_column($options['rejected'], 'reason', 'id');
+        $confirmed = $this->confirmed->ids($selection->term_id, $selection->department_id, keepLastValidation: $selection->status->isLive()) ?? [];
 
         $others = Room::query()
             ->where('campus_id', $group->campus_id)
             ->where('is_active', true)
             ->whereNotIn('id', $recommended)
-            ->where(fn (Builder $query) => $query->whereNull('department_id')->orWhere('department_id', $selection->department_id))
+            ->where('department_id', $selection->department_id)
+            ->whereIn('id', $confirmed)
             ->with('building')
             ->orderBy('code')
             ->get()

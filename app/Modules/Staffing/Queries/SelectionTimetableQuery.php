@@ -234,6 +234,8 @@ final class SelectionTimetableQuery
         sort($days);
         sort($hours);
         ksort($cells, SORT_NATURAL);
+        // Su carga en el orden del día: de la clase más temprana a la más tarde.
+        usort($mine, fn (array $a, array $b): int => [$a['starts'], $a['subject_code'], $a['group_code']] <=> [$b['starts'], $b['subject_code'], $b['group_code']]);
 
         return [
             'days' => $days,
@@ -443,10 +445,11 @@ final class SelectionTimetableQuery
     }
 
     /**
-     * Lo que dice «Terminar mi carga» de un grupo: su horario en una línea y sus salones.
+     * Lo que dice «Terminar mi carga» de un grupo: su horario en una línea, sus salones y el minuto del día en que
+     * empieza su primera clase (`starts`, para ordenar; un grupo sin sesiones va al final).
      *
      * @param  array<string, mixed>  $card
-     * @return array{group_id: string, subject_code: string, group_code: string, subject_name: string, schedule: string, rooms: list<string>, hours: int}
+     * @return array{group_id: string, subject_code: string, group_code: string, subject_name: string, schedule: string, rooms: list<string>, hours: int, starts: int}
      */
     private function summary(Group $group, array $card): array
     {
@@ -460,6 +463,7 @@ final class SelectionTimetableQuery
             'schedule' => ScheduleSummary::of($sessions->map(fn (GroupSession $session): array => ['day' => $session->day, 'starts_at' => $session->starts_at, 'ends_at' => $session->ends_at]))->label(),
             'rooms' => $sessions->map(fn (GroupSession $session): ?string => $session->room?->code)->filter()->unique()->values()->all(),
             'hours' => $card['hours'],
+            'starts' => $sessions->min(fn (GroupSession $session): int => Minutes::of($session->starts_at)) ?? PHP_INT_MAX,
         ];
     }
 

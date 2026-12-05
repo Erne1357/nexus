@@ -1,6 +1,6 @@
 {{-- El formulario de cambio de contraseña dentro de la credencial (core::auth.change-password): manda a Fortify
 (`PUT /user/password`, UpdateUserPassword). Cada tecla revisa los requisitos (`nexusPassword`). Con `$privacyNotice`
-(alumno que no ha aceptado el aviso vigente, AC-22), antes de Guardar van el aviso simplificado en su recuadro y la
+(quien no ha aceptado el aviso vigente, AC-22), antes de Guardar van el aviso simplificado en su recuadro y la
 casilla obligatoria para aceptarlo. --}}
 <form method="POST" action="{{ route('user-password.update') }}" class="flex flex-col gap-3.5" x-on:input="check($el)">
     @csrf

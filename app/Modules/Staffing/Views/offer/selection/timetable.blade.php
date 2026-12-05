@@ -1,6 +1,6 @@
 {{--
     El horario por hora (maqueta A, «Franjas por hora»): un renglón por hora de 7:00 a 21:00 (SelectionTimetableQuery::
-    strips) con la hora, cuántos grupos y libres hay y «Tu hora» si tiene uno ahí; los grupos van como fichas lado a lado
+    strips) con la hora, cuántos grupos y libres hay y «Tu hora» si tiene uno ahí (en lila, como sus fichas); los grupos van como fichas lado a lado
     y los días como marcas en cada una. Una hora sin grupos, o sin ninguno con el filtro, es un renglón bajo. En celular
     la hora va arriba de sus fichas, en una columna. Espera $strips, $data y $inQueue.
 --}}
@@ -19,7 +19,7 @@
                     'flex items-baseline gap-2.5 border-base-300 px-3 md:grid md:content-start md:gap-0.5 md:border-e md:px-3.5',
                     'py-2 max-md:border-b md:py-3' => ! $empty,
                     'py-2' => $empty,
-                    'bg-info/10' => $strip['mine'],
+                    'border-s-4 border-s-standing-seleccionada-border bg-standing-seleccionada ps-2 md:ps-2.5' => $strip['mine'],
                     'bg-base-200/60' => ! $strip['mine'],
                 ])>
                     <p class="flex flex-wrap items-baseline gap-0.5">
@@ -35,7 +35,7 @@
                         </p>
                     @endunless
                     @if ($strip['mine'])
-                        <p class="inline-flex items-center gap-1 text-[12.5px] font-bold text-info max-md:ms-auto"><x-icon name="o-user" class="h-3.5 w-3.5" aria-hidden="true" />Tu hora</p>
+                        <p class="inline-flex items-center gap-1 text-[12.5px] font-bold text-standing-seleccionada-content max-md:ms-auto"><x-icon name="o-check-circle" class="h-3.5 w-3.5" aria-hidden="true" />Tu hora</p>
                     @endif
                 </div>
                 @if ($empty)
