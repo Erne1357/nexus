@@ -12,8 +12,8 @@ use Illuminate\Validation\Rule;
  * esa pestaña sabe está aquí, en `areasTab()`, con la forma que el componente describe en su `tab()`.
  *
  * Un área es un estacionamiento, una cancha o un área verde de afuera (nunca lleva edificio: lo de adentro es de
- * Espacios): tipo (se elige en un alta; después es de solo lectura), nombre (no para un área verde), esquinas y, en una
- * cancha, el deporte. No lleva foto ni catálogo. El terreno del campus sale en su lista, pero su formulario solo tiene
+ * Espacios): tipo (se elige en un alta; después es de solo lectura), nombre (obligatorio; no para un área verde),
+ * esquinas y, en una cancha, el deporte, también obligatorio. No lleva foto ni catálogo. El terreno del campus sale en su lista, pero su formulario solo tiene
  * las esquinas: no se da de alta otro, no se le cambia el tipo y no se oculta (sin él no hay contra qué medir).
  *
  * Usa del componente `form`, `loaded`, `elementId`, `kind()`, `changedName()`, `plainSave()` y `sportOptions()`.
@@ -62,12 +62,15 @@ trait EditsMapAreas
     }
 
     /**
+     * Una cancha pide su deporte: sin él la publicación la dibuja como cancha de fútbol con pista, 7 m más allá de su
+     * contorno.
+     *
      * @return array<string, mixed>
      */
     private function areaRules(): array
     {
         return [
-            'form.sport' => ['nullable', Rule::in(array_keys(MapElementRules::SPORTS))],
+            'form.sport' => [$this->areaKind() === MapElementKind::Court ? 'required' : 'nullable', Rule::in(array_keys(MapElementRules::SPORTS))],
             ...($this->elementId === null ? ['form.kind' => ['required', Rule::in(array_column(self::NEW_AREA_KINDS, 'value'))]] : []),
             ...($this->areaHasName() ? ['form.name' => ['required', 'string', 'max:255']] : []),
         ];

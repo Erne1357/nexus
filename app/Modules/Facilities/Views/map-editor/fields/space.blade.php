@@ -21,9 +21,6 @@
     @else
         <x-input label="Nombre" wire:model="form.name" data-testid="map-form-name" />
     @endif
-    @if ($withSport)
-        <x-select label="Deporte" wire:model="form.sport" :options="$sportOptions" placeholder="Sin deporte" placeholder-value="" data-testid="map-form-sport" />
-    @endif
 </div>
 <x-textarea label="Descripción" wire:model="form.description" rows="2" />
 <x-input label="Palabras de búsqueda" wire:model="form.synonyms" hint="Otros nombres con los que se busca este espacio." />

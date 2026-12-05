@@ -23,6 +23,7 @@ use Illuminate\Support\ViewErrorBag;
 use Illuminate\Validation\ValidationException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 /*
 | El formulario del editor del mapa (MP-06), pestaña de edificios: coordenadas tecleadas como «lat, lng», un solo guardado
@@ -573,7 +574,8 @@ describe('pestaña Espacios', function () {
     it('una cancha interior se edita aquí sin campos de catálogo y conserva su deporte', function () {
         $court = MapElement::factory()->for($this->campus)->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal', 'attributes' => ['sport' => 'basketball']]);
 
-        ($this->spaces)($court->id)->assertSet('form.kind', 'court')->assertViewHas('withRoom', false)
+        // Sin «Deporte»: la publicación no lo lleva para una cancha interior, y el guardado deja el que tenía.
+        ($this->spaces)($court->id)->assertSet('form.kind', 'court')->assertViewHas('withRoom', false)->assertDontSeeHtml('wire:model="form.sport"')
             ->set('form.name', 'Cancha techada')->set('form.synonyms', 'duela')->call('saveElement')->assertHasNoErrors();
 
         expect($court->fresh())->kind->toBe(MapElementKind::Court)->name->toBe('Cancha techada')
@@ -682,17 +684,81 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
         expect(MapElement::query()->where('kind', MapElementKind::Green)->sole()->name)->toBeNull();
     });
 
-    it('decisión 8: una cancha dentro de un edificio también elige su deporte en el formulario de Espacios', function () {
-        $court = MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
-        $office = MapElement::factory()->space($this->building)->create(['name' => 'Cubículo 1']);
+    it('una cancha de Áreas pide su deporte: sin elegirlo no se da de alta, y la que no lo tenía se guarda al elegirlo', function () {
+        ($this->tab)('areas')->set('form.kind', 'court')->assertDontSee('Sin deporte')
+            ->set('form.name', 'Cancha nueva')->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))
+            ->call('saveElement')->assertHasErrors('form.sport');
+        expect(MapElement::query()->where('kind', MapElementKind::Court)->count())->toBe(0);
 
-        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => $court->id])
-            ->assertSeeHtml('wire:model="form.sport"')->set('form.sport', 'basketball')->call('saveElement')->assertHasNoErrors();
-        expect($court->fresh()->attributes['sport'])->toBe('basketball');
-
-        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'spaces', 'elementId' => $office->id])
-            ->assertDontSeeHtml('wire:model="form.sport"');
+        $bare = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur']);
+        ($this->tab)('areas', $bare->id)->call('saveElement')->assertHasErrors('form.sport')
+            ->set('form.sport', 'soccer')->call('saveElement')->assertHasNoErrors();
+        expect($bare->fresh()->attributes['sport'])->toBe('soccer');
     });
+
+    it('el formulario de una entrada estimada dice, junto a «Guardar», que guardarla la confirma; el de una confirmada y el de un alta no', function () {
+        $estimated = MapElement::factory()->for($this->campus)->entrance($this->building)->create(['attributes' => ['estimated' => true]]);
+        $confirmed = MapElement::factory()->for($this->campus)->entrance($this->building)->create();
+
+        ($this->tab)('entrances', $estimated->id)->assertSee('Esta entrada es estimada')->assertSee('al guardar queda confirmada');
+        ($this->tab)('entrances', $confirmed->id)->assertDontSee('Esta entrada es estimada');
+        ($this->tab)('entrances', null, $this->building->building_id)->assertDontSee('Esta entrada es estimada');
+    });
+
+    it('guardar sin tocar nada no escribe nada: el elemento queda con su fecha y la bitácora no crece', function (string $tab, Closure $make) {
+        $element = $make($this->campus, $this->building);
+        $before = $element->fresh()->updated_at;
+        $logged = Activity::count();
+        $this->travel(1)->minutes();
+
+        ($this->tab)($tab, $element->id)->call('saveElement')->assertHasNoErrors()->assertDispatched('map-element-saved');
+
+        expect($element->fresh()->updated_at)->toEqual($before)->and(Activity::count())->toBe($logged);
+    })->with([
+        'una entrada confirmada' => ['entrances', fn (Campus $campus, MapElement $building): MapElement => MapElement::factory()->entrance($building)->create(['name' => 'Entrada'])],
+        'un andador' => ['walkways', fn (Campus $campus): MapElement => MapElement::factory()->for($campus)->walkway()->create()],
+        'un estacionamiento' => ['areas', fn (Campus $campus): MapElement => MapElement::factory()->for($campus)->parking()->create(['name' => 'Estacionamiento principal'])],
+        'una cancha' => ['areas', fn (Campus $campus): MapElement => MapElement::factory()->for($campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur', 'attributes' => ['sport' => 'soccer']])],
+        'un área verde' => ['areas', fn (Campus $campus): MapElement => MapElement::factory()->for($campus)->create()],
+        'el terreno' => ['areas', fn (Campus $campus): MapElement => MapElement::query()->where('campus_id', $campus->id)->where('kind', MapElementKind::Terrain)->sole()],
+    ]);
+
+    it('una pestaña sin foto no la recibe: quitarla es 403 y la que llega con el guardado no se guarda', function () {
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+
+        ($this->tab)('walkways', $walkway->id)->call('removePhoto')->assertForbidden();
+        ($this->tab)('walkways', $walkway->id)->set('photo', UploadedFile::fake()->image('frente.jpg', 800, 600))->set('form.width', 4)
+            ->call('saveElement')->assertHasNoErrors();
+
+        expect(Storage::disk('map_photos')->allFiles())->toBe([])
+            ->and($walkway->fresh()->attributes)->not->toHaveKey('photo')
+            ->and($walkway->fresh()->attributes['width'])->toEqual(4);
+    });
+
+    it('un estacionamiento y una cancha no se guardan sin nombre; el de una entrada se puede vaciar y queda sin nombre', function () {
+        $corners = ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]);
+
+        ($this->tab)('areas')->set('form.kind', 'parking')->set('form.points', $corners)->call('saveElement')->assertHasErrors('form.name');
+        ($this->tab)('areas')->set('form.kind', 'court')->set('form.sport', 'soccer')->set('form.name', '')->set('form.points', $corners)
+            ->call('saveElement')->assertHasErrors('form.name')->assertHasNoErrors('form.sport');
+        expect(MapElement::query()->whereIn('kind', [MapElementKind::Parking, MapElementKind::Court])->count())->toBe(0);
+
+        $entrance = MapElement::factory()->for($this->campus)->entrance($this->building)->create(['name' => 'Entrada norte']);
+        ($this->tab)('entrances', $entrance->id)->set('form.name', '')->call('saveElement')->assertHasNoErrors();
+        expect($entrance->fresh()->name)->toBeNull();
+    });
+
+    it('una entrada cuyo edificio es de otro campus o no está en el mapa es un error en el edificio', function (Closure $buildingId) {
+        $form = ($this->tab)('entrances')->set('form.building_id', $buildingId($this->campus))->set('form.points', ($this->texts)([[20, 0]]))
+            ->call('saveElement')->assertNotDispatched('map-element-saved');
+
+        expect($form->errors()->keys())->toBe(['form.building_id'])
+            ->and(MapElement::query()->where('kind', MapElementKind::Entrance)->count())->toBe(0);
+    })->with([
+        // Un edificio del catálogo de otro campus, sin elemento en el mapa: el mapa sigue siendo de un solo campus.
+        'de otro campus' => [fn (): string => Building::factory()->for(Campus::factory()->create(['code' => 'C2']))->create()->id],
+        'fuera del mapa' => [fn (Campus $campus): string => Building::factory()->for($campus)->create()->id],
+    ]);
 
     it('decisión 4: el 404 mira también el lugar: Espacios no abre lo de afuera, Áreas no abre lo de adentro, y Estacionamientos no abre', function () {
         $outside = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur']);
