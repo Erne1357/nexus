@@ -1,6 +1,6 @@
 {{--
-    «Aviso de privacidad» (AC-22, supuesto por confirmar; DESIGN.md, «Aviso de privacidad»): la pantalla a la que va el
-    alumno que no ha aceptado la versión vigente del aviso. Con la escena del login, como el primer acceso: la credencial
+    «Aviso de privacidad» (AC-22; DESIGN.md, «Aviso de privacidad»): la pantalla a la que va
+    todo usuario, alumno o personal, que no ha aceptado la versión vigente del aviso. Con la escena del login, como el primer acceso: la credencial
     ya impresa con su ficha, el aviso simplificado en su recuadro (core::privacy-notice.box), «Acepto» y «Salir» (cierra
     la sesión). Datos de AcceptPrivacyNoticePage.
 --}}
