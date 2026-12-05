@@ -58,6 +58,15 @@ enum MapEditorTab: string
     }
 
     /**
+     * Si un elemento de ese tipo, dentro de un edificio o afuera, es de la pestaña: lo que su formulario abre y lo que un
+     * toque en el visor elige.
+     */
+    public function holds(MapElementKind $kind, bool $inBuilding): bool
+    {
+        return in_array($kind, $this->kinds(), true) && in_array($this->inBuilding(), [null, $inBuilding], true);
+    }
+
+    /**
      * El botón y el encabezado de un alta; null en la pestaña que todavía no se edita.
      */
     public function newLabel(): ?string

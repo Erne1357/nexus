@@ -184,7 +184,8 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * El elemento que se tocó en el visor: cambia a su pestaña y lo abre. En Espacios, tocar un edificio no abre su
+     * El elemento que se tocó en el visor: lo abre si es de la pestaña activa (por su tipo y su lugar, como el
+     * formulario); el de otra pestaña no hace nada, y la pestaña nunca cambia. En Espacios, tocar un edificio no abre su
      * formulario: deja la lista en ese edificio, que es el que el visor acaba de abrir por dentro. Con un formulario
      * abierto no hace nada: ahí un clic en el mapa solo lee el punto (`readPoint`), para no perder lo tecleado.
      */
@@ -207,12 +208,8 @@ new #[Title('Editor del mapa')] class extends Component
             return;
         }
 
-        $this->open($element);
-
-        if ($element !== null && $this->tab !== $this->tabOf($element)) {
-            $this->tab = $this->tabOf($element);
-            $this->reset('buildingFilter', 'floorFilter', 'interiorId');
-            $this->resetPage();
+        if ($element !== null && MapEditorTab::from($this->tab)->holds($element->kind, $element->building_id !== null)) {
+            $this->open($element);
         }
     }
 
@@ -287,17 +284,5 @@ new #[Title('Editor del mapa')] class extends Component
     private function authorizeEditing(?Campus $campus): void
     {
         $campus === null ? $this->authorize('viewAny', MapElement::class) : $this->authorize('create', [MapElement::class, $campus]);
-    }
-
-    private function tabOf(MapElement $element): string
-    {
-        return match (true) {
-            $element->kind === MapElementKind::Building => 'buildings',
-            $element->kind === MapElementKind::Entrance => 'entrances',
-            $element->kind === MapElementKind::Walkway => 'walkways',
-            $element->kind === MapElementKind::StallRow => 'parkings',
-            $element->kind->isInterior(), $element->building_id !== null => 'spaces',
-            default => 'areas',
-        };
     }
 };

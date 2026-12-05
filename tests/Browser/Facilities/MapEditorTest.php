@@ -340,7 +340,8 @@ it('el admin da de alta un edificio con «Nuevo edificio» y la lista lo muestra
 });
 
 /*
-| La pestaña Espacios (MP-08, MP-09). Estos casos accionan la página con clics y teclas reales de Playwright.
+| La pestaña Espacios (MP-08, MP-09). Como los de arriba, estos casos accionan la página desde su propio documento
+| (`window.__click`, `window.__type`, `window.__select`), no con las acciones de Playwright.
 */
 
 it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio abre su formulario', function () {
@@ -486,4 +487,85 @@ it('el admin da de alta una oficina en Espacios y sale en la lista y en el borra
         ->assertNoJavaScriptErrors();
 
     expect(MapElement::query()->where('kind', MapElementKind::Office)->sole())->name->toBe('Cubículo 7')->floor->toBe(1)->building_id->toBe($this->building->building_id);
+});
+
+/*
+| Andadores, entradas y áreas no tienen malla que tocar: el visor elige el elemento de la pestaña activa por el punto del
+| suelo. `elementAt` solo lee: no necesita `mapEditorOnce()`.
+*/
+
+it('elige el andador, el área o la entrada que corresponde a la pestaña', function () {
+    $walk = MapElement::factory()->for($this->campus)->walkway()->create(['points' => mapLatLng([[0, 30], [50, 30]]), 'attributes' => ['width' => 3]]);
+    $green = MapElement::factory()->for($this->campus)->create(['points' => mapLatLng([[200, 200], [220, 200], [220, 220], [200, 220]])]);
+    $door = MapElement::factory()->for($this->campus)->entrance($this->building)->create(['points' => mapLatLng([[20, 21]])]);
+    $terrain = MapElement::query()->where('kind', MapElementKind::Terrain)->sole();
+
+    ($this->editor)()
+        ->assertScript('window.UbicaTec.elementAt({x: 25, z: 31.5}, "walkways")', $walk->id)
+        ->assertScript('window.UbicaTec.elementAt({x: 25, z: 36}, "walkways")', null)
+        ->assertScript('window.UbicaTec.elementAt({x: 210, z: 210}, "areas")', $green->id)
+        ->assertScript('window.UbicaTec.elementAt({x: -250, z: -250}, "areas")', $terrain->id)
+        ->assertScript('window.UbicaTec.elementAt({x: 21, z: 22}, "entrances")', $door->id)
+        ->assertNoJavaScriptErrors();
+});
+
+it('entre las áreas que contienen el punto gana la más chica y al final el terreno; el ancho del andador y los 3 m de la entrada deciden', function () {
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    $court = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha 1',
+        'points' => mapLatLng([[100, 100], [130, 100], [130, 120], [100, 120]]), 'attributes' => ['sport' => 'basketball']]);
+    // Una jardinera dentro del estacionamiento (que va de [100, 0] a [160, 30]).
+    $planter = MapElement::factory()->for($this->campus)->create(['points' => mapLatLng([[110, 10], [120, 10], [120, 20], [110, 20]])]);
+    $wide = MapElement::factory()->for($this->campus)->walkway()->create(['points' => mapLatLng([[0, 60], [50, 60]]), 'attributes' => ['width' => 6]]);
+    MapElement::factory()->for($this->campus)->walkway()->create(['points' => mapLatLng([[0, 90], [50, 90]]), 'attributes' => ['width' => 2]]);
+    $door = MapElement::factory()->entrance($this->building)->create();
+    $at = fn (float $x, float $z, string $tab): string => 'window.UbicaTec.elementAt({x: '.$x.', z: '.$z.'}, "'.$tab.'")';
+
+    ($this->editor)()
+        // Áreas: el estacionamiento y la cancha; dentro del estacionamiento (y del terreno) gana él, y dentro de la jardinera, ella.
+        ->assertScript($at(140, 15, 'areas'), $parking->id)
+        ->assertScript($at(115, 110, 'areas'), $court->id)
+        ->assertScript($at(115, 15, 'areas'), $planter->id)
+        ->assertScript($at(250, 250, 'areas'), $this->terrain->id)
+        ->assertScript($at(400, 400, 'areas'), null)
+        // Estacionamientos: solo el estacionamiento; ni la cancha, ni la jardinera, ni el terreno.
+        ->assertScript($at(140, 15, 'parkings'), $parking->id)
+        ->assertScript($at(115, 15, 'parkings'), $parking->id)
+        ->assertScript($at(115, 110, 'parkings'), null)
+        ->assertScript($at(250, 250, 'parkings'), null)
+        // Andadores: a 3 m del eje, el de 6 m de ancho se elige (3 + 1.5 m) y el de 2 m no (1 + 1.5 m).
+        ->assertScript($at(25, 63, 'walkways'), $wide->id)
+        ->assertScript($at(25, 93, 'walkways'), null)
+        // Entradas: la de [20, 0] se elige a menos de 3 m, y a más no.
+        ->assertScript($at(20, 2.9, 'entrances'), $door->id)
+        ->assertScript($at(20, 3.2, 'entrances'), null)
+        ->assertNoJavaScriptErrors();
+});
+
+it('un toque elige el elemento de la pestaña activa y nunca cambia de pestaña', function () {
+    $walk = MapElement::factory()->for($this->campus)->walkway()->create(['points' => mapLatLng([[0, 30], [50, 30]])]);
+    $page = ($this->editor)();
+    $page->script(mapEditorOnce($this->listen));
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-walkways]")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.edit.tab', 'walkways');
+
+    // En Andadores un toque sobre un edificio solo lee el punto: no avisa el edificio, no abre nada y la pestaña sigue ahí.
+    $page->script(mapEditorOnce('window.__tap(20, 10)'));
+    $page->wait(2)->assertScript('window.__points.length', 1)->assertScript('window.__picked.length', 0)
+        ->assertMissing('[data-testid=map-element-form]')
+        ->assertPresent('[data-testid=tab-walkways][aria-selected=true]');
+
+    // Un toque sobre el andador abre su formulario.
+    $page->script(mapEditorOnce('window.__tap(25, 30)'));
+    $page->wait(2)->assertScript('window.__picked', [$walk->id])
+        ->assertValue('[data-testid="map-form-width"]', '3')
+        ->assertPresent('[data-testid=tab-walkways][aria-selected=true]');
+
+    // En Áreas, el mismo punto del suelo es del terreno.
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-areas]")'));
+    $page->wait(2)->assertMissing('[data-testid=map-element-form]');
+    $page->script(mapEditorOnce('window.__tap(25, 30)'));
+    $page->wait(2)->assertScript('window.__picked', [$walk->id, $this->terrain->id])
+        ->assertScript('document.querySelector("[data-testid=map-element-form] h2").textContent.trim()', 'Terreno del campus')
+        ->assertPresent('[data-testid=tab-areas][aria-selected=true]')
+        ->assertNoJavaScriptErrors();
 });

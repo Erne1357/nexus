@@ -114,9 +114,7 @@ new class extends Component
         $definition = $this->tab();
         $editorTab = $this->editorTab();
         // Un elemento que no es de esta pestaña, por su tipo o por su lugar (dentro de un edificio o afuera), no se abre con su formulario.
-        $inBuilding = $editorTab->inBuilding();
-        abort_if($element !== null && (! in_array($element->kind, $editorTab->kinds(), true)
-            || ($inBuilding !== null && $inBuilding !== ($element->building_id !== null))), 404);
+        abort_if($element !== null && ! $editorTab->holds($element->kind, $element->building_id !== null), 404);
 
         $this->form = array_fill_keys([...$definition['fields'], ...$definition['attributes']], null);
         $this->heading = $element?->listLabel ?? $editorTab->newLabel();

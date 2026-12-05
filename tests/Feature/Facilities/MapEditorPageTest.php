@@ -74,26 +74,26 @@ it('lista los elementos de la pestaña, marca los ocultos y busca por nombre', f
         ->set('tab', 'areas')->assertSee('Terreno del campus')->assertDontSee('Edificio Y');
 });
 
-it('al tocar un elemento en el visor abre su formulario en su pestaña, y lee la coordenada de un punto', function () {
+it('al tocar en el visor un elemento de la pestaña abre su formulario, y lee la coordenada de un punto', function () {
     Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
         ->set('tab', 'areas')
-        ->call('pickElement', $this->building->id)->assertSet('tab', 'buildings')->assertSet('editingId', $this->building->id)
+        ->call('pickElement', $this->terrain->id)->assertSet('tab', 'areas')->assertSet('editingId', $this->terrain->id)
         ->call('readPoint', 0.0, -110.54)->assertSet('pointRead', '31.720543, -106.421424');
 });
 
 it('con un formulario abierto, tocar otro elemento en el visor solo lee el punto; sin formulario lo abre', function (string $open) {
-    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $other = MapElement::factory()->for($this->campus)->building(($this->catalog)('Edificio Z'))->create();
     $page = Livewire::actingAs($this->admin)->test('facilities::pages.map-editor');
     $open === 'edición' ? $page->call('edit', $this->building->id) : $page->call('startCreating');
 
-    $page->call('pickElement', $walkway->id)
+    $page->call('pickElement', $other->id)
         ->assertSet('editingId', $open === 'edición' ? $this->building->id : null)
         ->assertSet('creating', $open === 'alta')
         ->assertSet('tab', 'buildings')
         ->assertSeeHtml('wire:key="form-buildings-'.($open === 'edición' ? $this->building->id : 'new').'"')
         ->call('readPoint', 0.0, -110.54)->assertSet('pointRead', '31.720543, -106.421424')
         ->call('closeForm')
-        ->call('pickElement', $walkway->id)->assertSet('editingId', $walkway->id)->assertSet('tab', 'walkways');
+        ->call('pickElement', $other->id)->assertSet('editingId', $other->id)->assertSet('tab', 'buildings');
 })->with(['edición', 'alta']);
 
 it('un id desconocido, mal formado o de otro campus no abre nada ni da error', function () {
@@ -163,11 +163,23 @@ it('la pestaña de edificios ofrece «Nuevo edificio», que abre el formulario d
         ->assertSeeLivewire('facilities::components.map-element-form')->assertDontSeeHtml('data-testid="map-editor-new"');
 });
 
-it('tocar en el visor un elemento de otra pestaña deja la lista en su primera página', function () {
-    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
-        ->set('tab', 'areas')->call('gotoPage', 20)->assertSet('paginators.page', 20)
-        ->call('pickElement', $this->building->id)->assertSet('tab', 'buildings')->assertSet('paginators.page', 1)
-        ->call('closeForm')->assertSee('Edificio Y');
+it('tocar en el visor un elemento de otra pestaña no hace nada: ni abre su formulario ni cambia de pestaña o de página', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    // La cancha de adentro de un edificio es de Espacios: por su lugar, no de Áreas.
+    $inside = MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha techada']);
+
+    $page = Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
+        ->set('tab', 'areas')->call('gotoPage', 20)->assertSet('paginators.page', 20);
+
+    foreach ([$this->building, $walkway, $inside] as $element) {
+        $page->call('pickElement', $element->id)->assertSet('tab', 'areas')->assertSet('editingId', null)->assertSet('paginators.page', 20);
+    }
+
+    $page->call('pickElement', $parking->id)->assertSet('tab', 'areas')->assertSet('editingId', $parking->id)
+        ->call('closeForm')
+        ->set('tab', 'walkways')->call('pickElement', $parking->id)->assertSet('tab', 'walkways')->assertSet('editingId', null)
+        ->call('pickElement', $walkway->id)->assertSet('editingId', $walkway->id);
 });
 
 it('una pestaña desconocida que llega con la pantalla abierta es la de edificios', function () {

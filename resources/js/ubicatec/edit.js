@@ -14,12 +14,13 @@
 //                                lo borra. Llega también por el evento de ventana `map-editor-preview`, que manda el
 //                                formulario con cada coordenada tecleada.
 // Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo o, con un
-// edificio abierto por dentro, el del techo de los espacios del piso abierto; en metros con 2 decimales) y, si tocó un
-// elemento, `map-element-picked` con {id}. Con la pestaña `spaces` y sin formulario abierto, tocar un edificio además lo
-// abre por dentro en el piso del filtro (la página, al recibir su id, deja la lista en ese edificio); con el interior
-// abierto, lo que se toca es un espacio. En este marco el visor abre en 2D, sin el
-// globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los recientes (app.js). Después
-// de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la dejó el anterior.
+// edificio abierto por dentro, el del techo de los espacios del piso abierto; en metros con 2 decimales) y, si la pestaña
+// encendida elige ahí un elemento, `map-element-picked` con {id}: cuál, lo decide `elementAt` (abajo). Con la pestaña
+// `spaces` y sin formulario abierto, tocar un edificio además lo abre por dentro en el piso del filtro (la página, al
+// recibir su id, deja la lista en ese edificio); con el interior abierto, lo que se toca es un espacio. En este marco el
+// visor abre en 2D, sin el globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los
+// recientes (app.js). Después de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la
+// dejó el anterior.
 export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
 S.edit=null;S.preview=null;pin.visible=false;
 
@@ -71,17 +72,38 @@ function disable(){S.edit=null}
 // del suelo que tiene debajo: en el piso 2 son metros.
 const seenY=()=>S.open?(S.floor-1)*FH+1.9:0,seen=new THREE.Plane(new THREE.Vector3(0,1,0),0),r2=v=>Math.round(v*100)/100;
 const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
-// Qué elemento del borrador hay en lo que se tocó, según la pestaña del editor. Hoy, en cualquier pestaña: el espacio tocado
-// (con el interior de su edificio abierto) o el edificio. Aquí va lo que falta: andadores, áreas, entradas y cajones se
-// buscan por el punto del suelo `p`, que no tienen malla que tocar.
-function elementAt({bid,sid},p,tab){return sid?SP[sid].eid:bid?B[bid].eid:null}
+// Geometría en el plano, con puntos [x, z] en metros y `p` como {x, z}: la distancia de `p` al tramo a–b, si `p` cae dentro
+// del polígono `q` y el área de `q`.
+const segDist=(p,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((p.x-a[0])*dx+(p.z-a[1])*dz)/l)):0;return Math.hypot(p.x-a[0]-t*dx,p.z-a[1]-t*dz)};
+const inPoly=(q,p)=>{let c=false;for(let i=0,j=q.length-1;i<q.length;j=i++)if((q[i][1]>p.z)!==(q[j][1]>p.z)&&p.x<(q[j][0]-q[i][0])*(p.z-q[i][1])/(q[j][1]-q[i][1])+q[i][0])c=!c;return c};
+const area=q=>Math.abs(q.reduce((s,a,i)=>{const b=q[(i+1)%q.length];return s+a[0]*b[1]-b[0]*a[1]},0))/2;
+// El id del elemento con la menor medida (`score`) entre los que no pasan de su tope (`max`); null si ninguno.
+const least=(items,score,max=()=>1/0)=>{let best=null,bs=1/0;for(const it of items){const s=score(it);if(s<bs&&s<=max(it)){bs=s;best=it}}return best?.eid??null};
+// Qué elemento del borrador elige un clic, según la pestaña del editor. Andadores, entradas y áreas no tienen malla que
+// tocar: se buscan por `p`, el punto del plano que se lee, y ahí un edificio tocado no cuenta (manda la pestaña).
+//   walkways   el andador del tramo más cercano, entre los que quedan a no más de la mitad de su ancho más 1.5 m
+//   entrances  la entrada más cercana, a 3 m o menos
+//   areas      el estacionamiento, la cancha o el área verde que contiene el punto (si son varios, el más chico) o, si
+//              ninguno, el terreno cuando lo contiene
+//   parkings   el estacionamiento que contiene el punto
+// En las demás decide `h`, lo que el rayo del clic tocó (hit()): el espacio, con el interior de su edificio abierto, o el
+// edificio. Se publica tal cual como window.UbicaTec.elementAt({x, z}, tab), la sonda de las pruebas de navegador, que no
+// trae rayo: en esas pestañas contesta null.
+function elementAt(p,tab,h={}){
+  if(!['walkways','entrances','areas','parkings'].includes(tab))return h.sid?SP[h.sid].eid:h.bid?B[h.bid].eid:null;
+  if(!p)return null;
+  if(tab==='walkways')return least(D.WALKS,w=>Math.min(...w.p.slice(1).map((b,i)=>segDist(p,w.p[i],b))),w=>w.w/2+1.5);
+  if(tab==='entrances')return least(D.DOORS,d=>Math.hypot(p.x-d.c[0],p.z-d.c[1]),()=>3);
+  // Un área verde es su lista de puntos; un estacionamiento (tipo 7) o una cancha la llevan en `poly` (data.js).
+  const poly=a=>a.poly||a,over=(tab==='areas'?[...D.GROUNDS,...D.GREENS]:D.GROUNDS.filter(g=>g.kind===7)).filter(a=>inPoly(poly(a),p));
+  return least(over,a=>area(poly(a)))??(tab==='areas'&&inPoly(D.TERRAIN,p)&&D.TERRAIN_ID||null)}
 // Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto, antes de que el clic
 // abra otro interior.
 function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=ray.ray.intersectPlane(seen,new THREE.Vector3());
   if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
   // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
   if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
-  const id=elementAt(h,p,S.edit.tab);if(id)emit('map-element-picked',{id})}
+  const id=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id})}
 
 // Sonda para las pruebas de navegador: dónde cae en pantalla el punto [x, z] del plano que se lee (coordenadas de cliente).
 function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,seenY(),z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
@@ -92,5 +114,5 @@ const kept=rootEl.__cam;setView(kept?kept[2]:'2d');
 if(kept){camera.position.fromArray(kept[0]);controls.target.fromArray(kept[1]);flyRaw(camera.position.clone(),controls.target.clone(),1)}
 stage.addEventListener('ubicatec:stage-dispose',()=>{rootEl.__cam=[camera.position.toArray(),controls.target.toArray(),S.view]},{once:true});
 addEventListener('map-editor-preview',e=>preview(e.detail),sig);
-return{tap,api:{enableEdit:enable,disableEdit:disable,preview,screenOf}};
+return{tap,api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt}};
 }
