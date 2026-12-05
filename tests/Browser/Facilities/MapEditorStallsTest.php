@@ -18,17 +18,19 @@ it('dibuja todos los cajones en dos mallas', function () {
     $parking = MapElement::factory()->for($this->campus)->parking()->create();
     MapElement::factory()->for($this->campus)->stallRow($parking)->create(['attributes' => ['count' => 10, 'stall' => 'normal', 'side' => 'left', 'depth' => 5]]);
     $blue = MapElement::factory()->for($this->campus)->stallRow($parking)->create(['points' => mapLatLng([[105, 20], [113, 20]]), 'attributes' => ['count' => 2, 'stall' => 'accessible', 'side' => 'both', 'depth' => 5]]);
+    // Abre a la derecha (al sur): de [135, 22] a [145, 22], sus cajones llegan hasta z = 27.
+    MapElement::factory()->for($this->campus)->stallRow($parking)->create(['points' => mapLatLng([[135, 22], [145, 22]]), 'attributes' => ['count' => 5, 'stall' => 'normal', 'side' => 'right', 'depth' => 5]]);
     // De una malla de la escena: cuántos vértices tiene (6 por raya o relleno) y su caja, en centímetros [x0, z0, x1, z1, y].
     $mesh = fn (string $name): string => '(() => { const g = document.querySelector("three-d-stage")._scene.getObjectByName("'.$name.'").geometry; g.computeBoundingBox(); const { min, max } = g.boundingBox; return [g.attributes.position.count, ...[min.x, min.z, max.x, max.z, max.y].map((v) => Math.round(v * 100) + 0)]; })()';
 
     ($this->editor)()
-        ->assertScript('window.UbicaTec.stalls().rows', 2)
-        ->assertScript('window.UbicaTec.stalls().lines', 16)
+        ->assertScript('window.UbicaTec.stalls().rows', 3)
+        ->assertScript('window.UbicaTec.stalls().lines', 23)
         ->assertScript('window.UbicaTec.stalls().fills', 4)
         ->assertScript('window.UbicaTec.stalls().meshes', 2)
         // La fila de [105, 5] a [130, 5] abre sus cajones a la izquierda (al norte, hasta z = 0) y la azul a los dos lados
-        // de [105, 20]–[113, 20] (de z = 15 a z = 25). Las rayas miden 12 cm de ancho y van 3 cm sobre la losa (de 6 cm).
-        ->assertScript($mesh('cajones_lineas'), [96, 10494, 0, 13006, 2500, 9])
+        // de [105, 20]–[113, 20] (de z = 15 a z = 25); la tercera abre a la derecha, hasta z = 27. Las rayas miden 12 cm de ancho y van 3 cm sobre la losa (de 6 cm).
+        ->assertScript($mesh('cajones_lineas'), [138, 10494, 0, 14506, 2700, 9])
         ->assertScript($mesh('cajones_accesibles'), [24, 10500, 1500, 11300, 2500, 8])
         ->assertScript('window.UbicaTec.elementAt({x: 109, z: 20.5}, "parkings")', $blue->id)
         // La fila se elige hasta a 1.5 m de su línea de frente; más lejos, el estacionamiento que contiene el punto.
@@ -55,5 +57,6 @@ it('en Estacionamientos un toque en una fila abre su formulario y uno lejos de t
     $page->script(mapEditorOnce('window.__tap(120, 6)'));
     $page->assertScript('window.__picked', [$parking->id, $row->id])
         ->assertValue('[data-testid="map-form-count"]', '10')
+        ->assertScript('window.UbicaTec.state.preview.shape', 'segment')
         ->assertNoJavaScriptErrors();
 });
