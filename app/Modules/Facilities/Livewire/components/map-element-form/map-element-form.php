@@ -1,26 +1,20 @@
 <?php
 
-use App\Modules\Academic\Queries\DepartmentQuery;
 use App\Modules\Core\Exceptions\InvalidPhoto;
 use App\Modules\Core\Exceptions\PhotoNotSaved;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Queries\KeyLookup;
-use App\Modules\Facilities\Actions\SaveMapBuilding;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\MapShape;
-use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Livewire\Concerns\EditsMapBuildings;
 use App\Modules\Facilities\Models\MapElement;
-use App\Modules\Facilities\Queries\BuildingQuery;
 use App\Modules\Facilities\Queries\MapElementQuery;
-use App\Modules\Facilities\Rules\BuildingRules;
-use App\Modules\Facilities\Rules\MapElementRules;
 use App\Modules\Facilities\Support\MapCoordinate;
 use App\Modules\Facilities\Support\MapPhotos;
 use App\Modules\Facilities\Support\MapProjection;
 use Carbon\Carbon;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -28,33 +22,32 @@ use Livewire\WithFileUploads;
 
 /**
  * El formulario del editor del mapa (MP-06): alta o edición de un elemento de la pestaña, con sus coordenadas tecleadas
- * como «latitud, longitud», un renglón por punto (no se dibuja). Hoy solo trae la pestaña de edificios; cada pestaña
- * nueva es una fila de TABS (tipo, vista de campos, llaves de `attributes`), un caso de `rules()` y uno de `persist()`.
+ * como «latitud, longitud», un renglón por punto (no se dibuja).
+ *
+ * Lo que cada pestaña sabe (sus tipos, sus campos, cómo carga un elemento, qué manda, con qué Action guarda y dónde
+ * caen sus errores) vive en un solo lugar: su trait de `Livewire/Concerns`, que lo entrega con la forma de `tab()`. Una
+ * pestaña nueva es un trait y un renglón en TABS. Aquí queda lo que es igual para todas: las coordenadas, la foto,
+ * ocultar y mostrar, el guardado sobre un cambio más nuevo, la autorización, la vista previa y los avisos.
  *
  * El componente valida la forma de lo que se teclea (campos, coordenadas y foto en una sola vuelta: con cualquier falta
  * no escribe nada), llama a las Actions y pinta; las reglas del mapa son de las Actions y sus errores caen en el campo
  * del formulario (`failWith`). Cada método autoriza con MapElementPolicy: `create` sobre el campus del mapa en un alta,
- * `update` sobre el elemento en lo demás (MP-06); y como guardar un edificio también escribe el catálogo de Edificios,
- * `authorizeCatalog` pide además BuildingPolicy cuando el guardado va a crear, restaurar o renombrar un edificio (MP-09).
+ * `update` sobre el elemento en lo demás (MP-06); y la pestaña pide además la policy del catálogo que su guardado
+ * escribe (MP-09).
  *
  * Guardar manda el `updated_at` que se vio al abrir: si otra sesión cambió el elemento, la Action no guarda. Y manda solo
- * lo que el admin cambió: la clave y el nombre del catálogo viajan únicamente si su texto ya no es el que se abrió (un
- * cambio hecho en Edificios con el formulario abierto no se regresa), y de las coordenadas, el renglón que no se tocó
- * lleva el punto guardado con todos sus decimales y solo el tocado o agregado sale de lo tecleado (6 decimales). Avisa
- * al visor con `map-editor-preview` (en metros) y `map-editor-reload`, y a la página con `map-element-saved`.
+ * lo que el admin cambió: cada pestaña compara sus campos con `loaded` (`changed()`), y de las coordenadas, el renglón
+ * que no se tocó lleva el punto guardado con todos sus decimales y solo el tocado o agregado sale de lo tecleado (6
+ * decimales). Avisa al visor con `map-editor-preview` (en metros) y `map-editor-reload`, y a la página con
+ * `map-element-saved`.
  */
 new class extends Component
 {
-    use WithFileUploads;
+    use EditsMapBuildings, WithFileUploads;
 
-    /** Pestaña → tipo, vista de campos (Views/map-editor/fields), encabezado de un alta y llaves de `attributes` que lleva. */
+    /** Pestaña → el método de su trait que entrega lo que la pestaña sabe (`tab()`). */
     private const array TABS = [
-        'buildings' => [
-            'kind' => MapElementKind::Building,
-            'view' => 'building',
-            'new' => 'Nuevo edificio',
-            'attributes' => ['category', 'floors', 'height', 'description', 'phone', 'synonyms', 'departments'],
-        ],
+        'buildings' => 'buildingsTab',
     ];
 
     private const string POINT_MESSAGE = 'Escribe la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
@@ -77,17 +70,13 @@ new class extends Component
     #[Locked]
     public array $loadedPoints = [];
 
-    /** La clave y el nombre del catálogo tal como se abrieron; vacío en un alta. */
+    /** Los campos de la pestaña (`fields`) tal como se abrieron; vacío en un alta. */
     #[Locked]
-    public array $loadedCatalog = [];
+    public array $loaded = [];
 
     /** La ruta de la foto guardada. */
     #[Locked]
     public ?string $photoPath = null;
-
-    /** Las claves de departamento guardadas al abrir: se ofrecen aunque ya no estén en el catálogo. */
-    #[Locked]
-    public array $storedDepartments = [];
 
     #[Locked]
     public bool $isActive = true;
@@ -110,15 +99,26 @@ new class extends Component
         $this->elementId = $elementId;
         $this->parentId = $parentId;
         $element = $this->guard();
+        $definition = $this->tab();
 
-        $this->form = array_fill_keys(['name', 'code', 'category', 'floors', 'height', 'description', 'phone', 'synonyms', 'kind', 'building_id', 'floor',
-            'room_code', 'room_type', 'capacity', 'department_id', 'width', 'sport', 'count', 'stall', 'side', 'depth'], null);
-        $this->form['departments'] = [];
-        $this->form['points'] = array_fill(0, $this->defaultRows(), '');
-        $this->heading = $element?->label ?? self::TABS[$tab]['new'];
+        $this->form = array_fill_keys([...$definition['fields'], ...$definition['attributes']], null);
+        $this->heading = $element?->label ?? $definition['new'];
 
         if ($element !== null) {
-            $this->load($element);
+            $this->form = [...$this->form, ...Arr::only($element->attributes, $definition['attributes'])];
+            $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
+            $this->photoPath = $element->attributes['photo'] ?? null;
+            $this->isActive = $element->is_active;
+            $this->loadedAt = $element->updated_at?->toIso8601String();
+        }
+
+        $definition['load']($element);
+        // Después de `load`: en un alta, el tipo que la pestaña deja elegido decide cuántos renglones abren.
+        $this->form['points'] ??= array_fill(0, $this->defaultRows(), '');
+
+        if ($element !== null) {
+            $this->loadedPoints = $this->form['points'];
+            $this->loaded = Arr::only($this->form, $definition['fields']);
         }
     }
 
@@ -152,11 +152,11 @@ new class extends Component
     public function saveElement(): void
     {
         $element = $this->guard();
+        $definition = $this->tab();
         // Campos, coordenadas y foto en una sola vuelta: con cualquier falta no se escribe nada.
-        $this->validate($this->rules() + ($this->photo === null ? [] : ['photo' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']]), $this->messages());
+        $this->validate($definition['rules']() + $this->pointRules() + ($this->photo === null ? [] : ['photo' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']]), $this->messages());
 
-        // La clave y el nombre viajan solo si su texto cambió: lo que el admin no tocó se queda como esté en el catálogo.
-        $data = ['attributes' => $this->attributeValues()] + array_diff_assoc(Arr::only($this->form, ['code', 'name']), $this->loadedCatalog);
+        $data = $definition['data']($element);
 
         // Sin cambios en los textos, `points` no viaja y los guardados quedan exactos.
         if ($element === null || $this->form['points'] !== $this->loadedPoints) {
@@ -164,8 +164,8 @@ new class extends Component
         }
 
         try {
-            $this->authorizeCatalog($element, $data);
-            $saved = $this->persist($element, $data);
+            $definition['authorize']($element, $data);
+            $saved = $definition['save']($this->campus(), $element, $data, $element === null ? null : $this->loadedAtDate());
         } catch (ValidationException $e) {
             $this->failWith($e);
 
@@ -216,16 +216,14 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(DepartmentQuery $departments): array
+    public function with(): array
     {
         $shape = $this->shape();
+        $definition = $this->tab();
 
-        return [
-            'view' => self::TABS[$this->tab]['view'],
+        return $definition['options']() + [
+            'view' => $definition['view'],
             'creating' => $this->elementId === null,
-            'categories' => array_map(fn (string $label, string $value): array => ['id' => $value, 'name' => $label], MapElementRules::CATEGORIES, array_keys(MapElementRules::CATEGORIES)),
-            'floorOptions' => [['id' => 1, 'name' => '1 piso'], ['id' => 2, 'name' => '2 pisos']],
-            'departmentOptions' => $this->departmentOptions($departments),
             'canAddPoint' => count($this->form['points']) < $shape->maxPoints(),
             'canRemovePoint' => count($this->form['points']) > $shape->minPoints(),
             'preview' => $this->photo !== null && $this->photo->isPreviewable() ? $this->photo->temporaryUrl() : $this->photoPath,
@@ -233,22 +231,39 @@ new class extends Component
     }
 
     /**
-     * Los departamentos activos como «clave · nombre» y, al final, los guardados que no están entre ellos.
+     * Lo que la pestaña sabe, en un solo lugar (su trait):
      *
-     * @return list<array{id: string, name: string}>
+     * - `kinds`: los tipos que edita; mientras el formulario no tenga uno elegido (`form.kind`), el primero;
+     * - `view`: el parcial de sus campos (Views/map-editor/fields) y `new`: el encabezado de un alta;
+     * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario;
+     * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió;
+     * - `rules`: la forma de sus campos, y `options`: lo que su parcial lista;
+     * - `data`: lo que manda a su Action, sin las coordenadas;
+     * - `authorize`: la policy del catálogo que su guardado escribe;
+     * - `save`: su Action, con el campus, el elemento, los datos y el `updated_at` que se vio;
+     * - `errors`: llave del error de la Action => campo del formulario, para las que no se llaman como su campo.
+     *
+     * @return array{kinds: list<MapElementKind>, view: string, new: string, fields: list<string>, attributes: list<string>,
+     *     errors: array<string, string>, load: Closure(?MapElement): void, rules: Closure(): array<string, mixed>,
+     *     options: Closure(): array<string, mixed>, data: Closure(?MapElement): array<string, mixed>,
+     *     authorize: Closure(?MapElement, array<string, mixed>): void,
+     *     save: Closure(Campus, ?MapElement, array<string, mixed>, ?Carbon): MapElement}
      */
-    private function departmentOptions(DepartmentQuery $departments): array
+    private function tab(): array
     {
-        $options = $departments->codeOptions();
-        $known = array_column($options, 'id');
+        return $this->{self::TABS[$this->tab]}();
+    }
 
-        foreach ($this->storedDepartments as $code) {
-            if (! in_array($code, $known, true)) {
-                $options[] = ['id' => $code, 'name' => "{$code} (inactivo o fuera del catálogo)"];
-            }
-        }
-
-        return $options;
+    /**
+     * Los campos de `$keys` cuyo texto ya no es el que se abrió (en un alta, todos): es lo que viaja, para no regresar
+     * un cambio hecho en el catálogo con el formulario abierto.
+     *
+     * @param  list<string>  $keys
+     * @return array<string, mixed>
+     */
+    private function changed(array $keys): array
+    {
+        return array_diff_assoc(Arr::only($this->form, $keys), $this->loaded);
     }
 
     /**
@@ -276,9 +291,14 @@ new class extends Component
         return app(MapElementQuery::class)->mapCampus() ?? abort(404);
     }
 
+    /**
+     * El tipo que el formulario tiene elegido entre los de su pestaña; mientras no haya uno, el primero.
+     */
     private function kind(): MapElementKind
     {
-        return self::TABS[$this->tab]['kind'];
+        $kinds = $this->tab()['kinds'];
+
+        return array_find($kinds, fn (MapElementKind $kind): bool => $kind->value === ($this->form['kind'] ?? null)) ?? $kinds[0];
     }
 
     private function shape(): MapShape
@@ -295,52 +315,19 @@ new class extends Component
         };
     }
 
-    private function load(MapElement $element): void
-    {
-        $attributes = $element->attributes;
-
-        $this->form['name'] = $element->building?->name ?? $element->name;
-        $this->form['code'] = $element->building?->code;
-        $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
-
-        foreach (self::TABS[$this->tab]['attributes'] as $key) {
-            $this->form[$key] = $attributes[$key] ?? ($key === 'departments' ? [] : null);
-        }
-
-        $this->loadedPoints = $this->form['points'];
-        $this->loadedCatalog = Arr::only($this->form, ['code', 'name']);
-        $this->storedDepartments = $this->form['departments'];
-        $this->photoPath = $attributes['photo'] ?? null;
-        $this->isActive = $element->is_active;
-        $this->loadedAt = $element->updated_at?->toIso8601String();
-    }
-
     /**
      * @return array<string, mixed>
      */
-    private function rules(): array
+    private function pointRules(): array
     {
-        return match ($this->tab) {
-            'buildings' => [
-                'form.code' => ['required', 'string', 'max:20'],
-                // Los límites de la clave y el nombre son los del catálogo de Edificios.
-                'form.name' => ['required', 'string', 'max:255'],
-                'form.category' => ['required', Rule::in(array_keys(MapElementRules::CATEGORIES))],
-                'form.floors' => ['required', 'integer'],
-                'form.height' => ['nullable', 'numeric'],
-                'form.description' => ['nullable', 'string'],
-                'form.phone' => ['nullable', 'string'],
-                'form.synonyms' => ['nullable', 'string'],
-                'form.departments' => ['array'],
-                'form.departments.*' => ['string'],
-                'form.points' => ['array'],
-                'form.points.*' => ['bail', 'required', 'string', function (string $attribute, string $value, Closure $fail): void {
-                    if (MapCoordinate::parse($value) === null) {
-                        $fail(self::POINT_MESSAGE);
-                    }
-                }],
-            ],
-        };
+        return [
+            'form.points' => ['array'],
+            'form.points.*' => ['bail', 'required', 'string', function (string $attribute, string $value, Closure $fail): void {
+                if (MapCoordinate::parse($value) === null) {
+                    $fail(self::POINT_MESSAGE);
+                }
+            }],
+        ];
     }
 
     /**
@@ -381,55 +368,6 @@ new class extends Component
         }
 
         return $points;
-    }
-
-    /**
-     * Guardar un edificio también escribe el catálogo de Edificios, así que además pide su policy (MP-06, MP-09):
-     * `create` sobre el campus si el guardado va a crear o restaurar un edificio, y `update` sobre el edificio ligado
-     * si le va a cambiar la clave o el nombre. Lo que solo toca el mapa no pide nada del catálogo.
-     *
-     * @param  array<string, mixed>  $data
-     *
-     * @throws ValidationException si la clave o el nombre no pasan las reglas del catálogo
-     */
-    private function authorizeCatalog(?MapElement $element, array $data): void
-    {
-        $rules = app(BuildingRules::class);
-        $campus = $this->campus();
-        $building = $element === null ? app(BuildingQuery::class)->byCode($campus->id, $rules->normalizeCode($data['code'])) : $element->building;
-
-        if ($element === null && ($building === null || $building->trashed())) {
-            $this->authorize('create', [Building::class, $campus]);
-
-            return;
-        }
-
-        $renames = $building !== null && (
-            (isset($data['code']) && $rules->normalizeCode($data['code']) !== $building->code)
-            || (isset($data['name']) && $rules->normalizeName($data['name']) !== $building->name)
-        );
-
-        if ($renames) {
-            $this->authorize('update', $building);
-        }
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function attributeValues(): array
-    {
-        return Arr::only($this->form, self::TABS[$this->tab]['attributes']);
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private function persist(?MapElement $element, array $data): MapElement
-    {
-        return match ($this->tab) {
-            'buildings' => app(SaveMapBuilding::class)->handle($this->campus(), $element, $data, $element === null ? null : $this->loadedAtDate()),
-        };
     }
 
     /**
@@ -474,7 +412,7 @@ new class extends Component
         $this->heading = $element->label;
         $this->loadedAt = $element->updated_at?->toIso8601String();
         $this->loadedPoints = $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
-        $this->loadedCatalog = Arr::only($this->form, ['code', 'name']);
+        $this->loaded = Arr::only($this->form, $this->tab()['fields']);
     }
 
     private function toggleActive(bool $active): void
@@ -508,13 +446,15 @@ new class extends Component
     }
 
     /**
-     * Cada error de las Actions cae en un campo del formulario: la llave del atributo, el campo con su mismo nombre o,
-     * si no se conoce, las coordenadas (un error no se pierde).
+     * Cada error de las Actions cae en un campo del formulario: el que diga la pestaña (`errors`), la llave del atributo,
+     * el campo con su mismo nombre o, si no se conoce, las coordenadas (un error no se pierde).
      */
     private function failWith(ValidationException $e): void
     {
+        $own = $this->tab()['errors'];
+
         foreach ($e->errors() as $key => $messages) {
-            $field = match (true) {
+            $field = $own[$key] ?? match (true) {
                 $key === 'attributes.photo' => 'photo',
                 str_starts_with($key, 'attributes.') => 'form.'.substr($key, 11),
                 in_array($key, ['name', 'code', 'kind', 'floor', 'building_id', 'room_id', 'parent_id', 'points'], true) => "form.{$key}",

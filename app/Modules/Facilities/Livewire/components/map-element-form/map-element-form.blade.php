@@ -8,6 +8,8 @@
 
     @include("facilities::map-editor.fields.{$view}")
 
+    @include('facilities::map-editor.fields.photo')
+
     @include('facilities::map-editor.fields.points')
 
     <div class="flex flex-wrap items-center gap-2 pt-2">
