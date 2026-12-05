@@ -40,7 +40,6 @@ trait EditsMapBuildings
         return [
             'view' => 'building',
             'photo' => true,
-            'hideable' => fn (): bool => true,
             'fields' => ['code', 'name'],
             'attributes' => $attributes,
             'errors' => [],

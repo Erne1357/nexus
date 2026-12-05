@@ -4,7 +4,8 @@ namespace App\Modules\Facilities\Enums;
 
 /**
  * Las pestañas del editor del mapa (MP-06) y lo que cada una dice de sí misma, escrito una sola vez para la página y
- * para el formulario: su etiqueta, los tipos que lista y edita, si van dentro de un edificio y el botón de su alta. El
+ * para el formulario: su etiqueta, los tipos que lista y edita, si van dentro de un edificio, de qué cuelga su alta y el
+ * botón de ella. El
  * valor es el que viaja en la dirección (`?tab=`).
  */
 enum MapEditorTab: string
@@ -53,6 +54,18 @@ enum MapEditorTab: string
         return match ($this) {
             self::Spaces => true,
             self::Areas => false,
+            default => null,
+        };
+    }
+
+    /**
+     * El tipo de elemento del que cuelga un alta de la pestaña y por el que se acota su lista: el edificio en Espacios, el
+     * estacionamiento en Estacionamientos; null en las que no cuelgan de nada.
+     */
+    public function container(): ?MapElementKind
+    {
+        return match ($this) {
+            self::Spaces => MapElementKind::Building,
             default => null,
         };
     }

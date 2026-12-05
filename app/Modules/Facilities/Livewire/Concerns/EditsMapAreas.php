@@ -30,9 +30,8 @@ trait EditsMapAreas
     {
         return [
             'view' => 'area',
-            'photo' => false,
             'hideable' => fn (?MapElement $element): bool => $element?->kind !== MapElementKind::Terrain,
-            'fields' => ['kind', 'name', 'sport'],
+            'fields' => ['kind', 'name'],
             'attributes' => ['sport'],
             'errors' => [],
             'load' => $this->loadArea(...),

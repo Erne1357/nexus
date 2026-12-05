@@ -50,7 +50,6 @@ trait EditsMapSpaces
         return [
             'view' => 'space',
             'photo' => true,
-            'hideable' => fn (): bool => true,
             'fields' => ['building_id', 'floor', 'kind', 'name', 'room_code', 'room_type', 'capacity', 'department_id'],
             // Sin `sport`: una cancha interior se publica sin deporte (se dibuja como una losa), y el que tenga guardado se queda.
             'attributes' => ['description', 'synonyms'],

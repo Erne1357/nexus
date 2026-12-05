@@ -27,8 +27,6 @@ trait EditsMapEntrances
     {
         return [
             'view' => 'entrance',
-            'photo' => false,
-            'hideable' => fn (): bool => true,
             'fields' => ['building_id', 'name'],
             // Solo para decir que es estimada: el formulario no lo edita y el guardado manda siempre false.
             'attributes' => ['estimated'],

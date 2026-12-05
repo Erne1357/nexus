@@ -23,9 +23,7 @@ trait EditsMapWalkways
     {
         return [
             'view' => 'walkway',
-            'photo' => false,
-            'hideable' => fn (): bool => true,
-            'fields' => ['width'],
+            'fields' => [],
             'attributes' => ['width'],
             'errors' => [],
             'load' => $this->loadWalkway(...),
@@ -37,7 +35,7 @@ trait EditsMapWalkways
     }
 
     /**
-     * Un alta abre con el ancho por omisión, 3 m; un andador que ya existe trae el suyo (el componente lo lee de `attributes`; `fields` lo cuenta para saber qué cambió).
+     * Un alta abre con el ancho por omisión, 3 m; un andador que ya existe trae el suyo (el componente lo lee de `attributes`).
      */
     private function loadWalkway(?MapElement $element): void
     {

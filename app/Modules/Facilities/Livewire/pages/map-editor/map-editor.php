@@ -94,9 +94,9 @@ new #[Title('Editor del mapa')] class extends Component
     public function with(MapElementQuery $elements): array
     {
         $campus = $elements->mapCampus();
-        $tab = MapEditorTab::tryFrom($this->tab) ?? MapEditorTab::Buildings;
+        $tab = $this->editorTab();
         $new = $tab->newLabel();
-        $filtered = $this->filtersByBuilding();
+        $container = $tab->container();
 
         return $this->publishingData($campus, $elements) + [
             'campus' => $campus,
@@ -111,10 +111,11 @@ new #[Title('Editor del mapa')] class extends Component
                 inBuilding: $tab->inBuilding(),
             ),
             'editable' => $new !== null,
-            // Donde la lista se acota por edificio, el alta pide primero el edificio del filtro.
-            'newLabel' => $filtered && $this->buildingFilter === null ? null : $new,
-            // null en las pestañas sin filtros.
-            'buildingOptions' => $filtered && $campus !== null ? $elements->buildingOptions($campus->id) : null,
+            // Donde el alta cuelga de un contenedor, pide primero el del filtro.
+            'newLabel' => $container !== null && $this->containerId() === null ? null : $new,
+            'containerId' => $this->containerId(),
+            // null fuera de Espacios.
+            'buildingOptions' => $container === MapElementKind::Building && $campus !== null ? $elements->buildingOptions($campus->id) : null,
             'formKey' => implode('-', array_filter(['form', $this->tab, $this->editingId ?? 'new', $this->buildingFilter, $this->floorFilter])),
         ];
     }
@@ -196,20 +197,29 @@ new #[Title('Editor del mapa')] class extends Component
         }
 
         $element = $this->editable($id, $elements);
+        $tab = $this->editorTab();
 
-        if ($this->filtersByBuilding() && $element?->kind === MapElementKind::Building) {
-            // Un contorno sin edificio del catálogo no tiene espacios que listar.
-            if ($element->building_id !== null) {
-                $this->buildingFilter = $element->building_id;
-                $this->normalizeFilters($elements);
-                $this->resetPage();
-            }
+        if ($element !== null && $element->kind === $tab->container()) {
+            $this->pickContainer($element, $elements);
 
             return;
         }
 
-        if ($element !== null && MapEditorTab::from($this->tab)->holds($element->kind, $element->building_id !== null)) {
+        if ($element !== null && $tab->holds($element->kind, $element->building_id !== null)) {
             $this->open($element);
+        }
+    }
+
+    /**
+     * Un contenedor tocado en el visor queda en el filtro de la pestaña. Un edificio sin edificio del catálogo no tiene
+     * espacios que listar.
+     */
+    private function pickContainer(MapElement $container, MapElementQuery $elements): void
+    {
+        if ($container->building_id !== null) {
+            $this->buildingFilter = $container->building_id;
+            $this->normalizeFilters($elements);
+            $this->resetPage();
         }
     }
 
@@ -251,15 +261,24 @@ new #[Title('Editor del mapa')] class extends Component
      */
     private function normalizeTab(): void
     {
-        $this->tab = (MapEditorTab::tryFrom($this->tab) ?? MapEditorTab::Buildings)->value;
+        $this->tab = $this->editorTab()->value;
+    }
+
+    private function editorTab(): MapEditorTab
+    {
+        return MapEditorTab::tryFrom($this->tab) ?? MapEditorTab::Buildings;
     }
 
     /**
-     * Si la lista de la pestaña se acota por edificio y piso: hoy, solo Espacios.
+     * El contenedor que la pestaña tiene elegido en su filtro: el edificio del catálogo (`building_id`) en Espacios; null
+     * si no lo hay o la pestaña no cuelga de nada.
      */
-    private function filtersByBuilding(): bool
+    private function containerId(): ?string
     {
-        return $this->tab === 'spaces';
+        return match ($this->editorTab()->container()) {
+            MapElementKind::Building => $this->buildingFilter,
+            default => null,
+        };
     }
 
     /**
@@ -269,7 +288,7 @@ new #[Title('Editor del mapa')] class extends Component
      */
     private function normalizeFilters(MapElementQuery $elements): void
     {
-        $filtered = $this->filtersByBuilding();
+        $filtered = $this->editorTab()->container() === MapElementKind::Building;
         $building = $filtered && $this->buildingFilter !== null ? $elements->buildingElement($this->buildingFilter) : null;
 
         if ($building !== null && $building->campus_id !== $elements->mapCampusId()) {

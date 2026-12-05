@@ -85,7 +85,7 @@
                     <div data-testid="map-editor-form-slot">
                         <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
                         @if ($editable)
-                            <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$buildingFilter" :floor="$floorFilter" :key="$formKey" />
+                            <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
                         @else
                             <p class="rounded-box border border-base-300 bg-base-100 p-4 text-sm text-neutral">Esta pestaña todavía no se edita aquí.</p>
                         @endif

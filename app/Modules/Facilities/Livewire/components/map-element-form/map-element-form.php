@@ -74,7 +74,7 @@ new class extends Component
     #[Locked]
     public array $loadedPoints = [];
 
-    /** Los campos de la pestaña (`fields`) tal como se abrieron; vacío en un alta. */
+    /** Los campos y atributos de la pestaña (`fields` y `attributes`) tal como se abrieron; vacío en un alta. */
     #[Locked]
     public array $loaded = [];
 
@@ -134,7 +134,7 @@ new class extends Component
 
         if ($element !== null) {
             $this->loadedPoints = $this->form['points'];
-            $this->loaded = Arr::only($this->form, $definition['fields']);
+            $this->loaded = Arr::only($this->form, [...$definition['fields'], ...$definition['attributes']]);
         }
     }
 
@@ -267,8 +267,10 @@ new class extends Component
      * Lo que la pestaña sabe, en un solo lugar (su trait):
      *
      * - `view`: el parcial de sus campos (Views/map-editor/fields);
-     * - `photo`: si lleva foto, y `hideable`: si el elemento abierto se puede ocultar (el terreno del campus no);
-     * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario;
+     * - `photo` (opcional, por omisión no): si lleva foto, y `hideable` (opcional, por omisión sí): si el elemento abierto se
+     *   puede ocultar (el terreno del campus no);
+     * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario; de
+     *   los dos se guarda `loaded`, lo que se abrió;
      * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió (`parentId` y el piso);
      * - `updated` (opcional): lo que hace cuando el admin cambia uno de sus campos;
      * - `rules`: la forma de sus campos, y `options`: lo que su parcial lista y, si la tiene, `saveNote`, la línea que va
@@ -293,7 +295,7 @@ new class extends Component
             MapEditorTab::Walkways => $this->walkwaysTab(),
             MapEditorTab::Areas => $this->areasTab(),
             default => abort(404),
-        };
+        } + ['photo' => false, 'hideable' => fn (): bool => true];
     }
 
     private function editorTab(): MapEditorTab
@@ -491,7 +493,8 @@ new class extends Component
         $this->heading = $element->listLabel;
         $this->loadedAt = $element->updated_at?->toIso8601String();
         $this->loadedPoints = $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
-        $this->loaded = Arr::only($this->form, $this->tab()['fields']);
+        $definition = $this->tab();
+        $this->loaded = Arr::only($this->form, [...$definition['fields'], ...$definition['attributes']]);
     }
 
     private function toggleActive(bool $active): void
