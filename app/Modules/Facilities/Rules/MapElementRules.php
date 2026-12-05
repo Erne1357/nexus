@@ -38,6 +38,11 @@ final class MapElementRules
 
     public const array STALLS = ['normal' => 'Normal', 'accessible' => 'Discapacitados', 'motorcycle' => 'Motos'];
 
+    /** El fondo de un cajón, en metros (MP-10); la regla y la pista del formulario leen estos dos. */
+    public const float MIN_STALL_DEPTH = 1.0;
+
+    public const float MAX_STALL_DEPTH = 15.0;
+
     public const array SIDES = ['left' => 'Izquierda', 'right' => 'Derecha', 'both' => 'Ambos'];
 
     /** El tipo de cada atributo que la publicación lee; `normalizeAttributes` solo deja estos, según el tipo del elemento. */
@@ -375,6 +380,12 @@ final class MapElementRules
 
         if (! is_numeric($count) || $count < 1 || $count > 200 || (int) $count != $count) {
             return ['attributes.count' => 'Una fila lleva de 1 a 200 cajones.'];
+        }
+
+        $depth = $attributes['depth'] ?? null;
+
+        if ($depth !== null && (! is_numeric($depth) || $depth < self::MIN_STALL_DEPTH || $depth > self::MAX_STALL_DEPTH)) {
+            return ['attributes.depth' => 'El fondo de un cajón va de '.self::MIN_STALL_DEPTH.' a '.self::MAX_STALL_DEPTH.' m.'];
         }
 
         if (count($latLngs) !== 2) {

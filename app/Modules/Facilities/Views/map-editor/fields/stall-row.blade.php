@@ -8,6 +8,6 @@
         @endif
     </div>
     <x-select label="Tipo" wire:model.live="form.stall" :options="$stallOptions" data-testid="map-form-stall" />
-    <x-select label="Lado" wire:model="form.side" :options="$sideOptions" hint="Visto del inicio al fin." data-testid="map-form-side" />
-    <x-input label="Fondo (m)" wire:model="form.depth" inputmode="decimal" data-testid="map-form-depth" />
+    <x-select label="Lado" wire:model="form.side" :options="$sideOptions" hint="Visto del inicio (la primera coordenada) al fin (la segunda)." data-testid="map-form-side" />
+    <x-input label="Fondo (m)" wire:model="form.depth" inputmode="decimal" :hint="'De '.\App\Modules\Facilities\Rules\MapElementRules::MIN_STALL_DEPTH.' a '.\App\Modules\Facilities\Rules\MapElementRules::MAX_STALL_DEPTH.' m.'" data-testid="map-form-depth" />
 </div>

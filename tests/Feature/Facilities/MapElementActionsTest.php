@@ -115,6 +115,14 @@ it('rechaza un edificio o un estacionamiento que no está en el mapa de este cam
     expect($row($parking->id)->fresh())->parent_id->toBe($parking->id)->key->toBe('stall_row-1');
 });
 
+it('MP-10: una fila no cuelga de un estacionamiento dentro de un edificio', function () {
+    $inside = MapElement::factory()->for($this->campus)->parking()->create(['building_id' => $this->building->building_id, 'floor' => 1]);
+
+    expect(fn () => app(CreateMapElement::class)->handle($this->campus, MapElementKind::StallRow, ['parent_id' => $inside->id, 'points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10]]))
+        ->toThrow(ValidationException::class, 'Una fila de cajones va en un estacionamiento de afuera.');
+    expect(MapElement::query()->where('kind', MapElementKind::StallRow)->count())->toBe(0);
+});
+
 it('rechaza un edificio que no es del catálogo de este campus, en un espacio y en un elemento de tipo edificio', function () {
     $foreign = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
     $deleted = Building::factory()->create(['campus_id' => $this->campus->id]);

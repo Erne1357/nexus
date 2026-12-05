@@ -190,8 +190,12 @@ final class CreateMapElement
     private function container(MapElementKind $kind, array $values): ?MapElement
     {
         if ($kind === MapElementKind::StallRow) {
-            return KeyLookup::find(MapElement::query()->where('campus_id', $values['campus_id'])->where('kind', MapElementKind::Parking), $values['parent_id'])
+            $parking = KeyLookup::find(MapElement::query()->where('campus_id', $values['campus_id'])->where('kind', MapElementKind::Parking), $values['parent_id'])
                 ?? throw ValidationException::withMessages(['parent_id' => 'El estacionamiento no está en el mapa de este campus.']);
+
+            return $parking->building_id === null
+                ? $parking
+                : throw ValidationException::withMessages(['parent_id' => 'Una fila de cajones va en un estacionamiento de afuera.']);
         }
 
         if ($kind === MapElementKind::Building || $values['building_id'] === null) {
