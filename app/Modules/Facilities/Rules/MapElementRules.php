@@ -169,10 +169,18 @@ final class MapElementRules
             'text' => is_string($value) ? $value : null,
             'list' => is_array($value) && array_is_list($value) && array_all($value, fn (mixed $item): bool => is_string($item) && trim($item) !== '') ? $value : null,
             'boolean' => in_array($value, [true, 1, '1'], true) ? true : (in_array($value, [false, 0, '0'], true) ? false : null),
-            'integer' => is_int($number = $this->number($value)) ? $number : null,
+            'integer' => $this->wholeNumber($this->number($value)),
             'number' => $this->number($value),
             default => is_string($value) && array_key_exists($value, $catalog) ? $value : null,
         };
+    }
+
+    /**
+     * Un entero, o un float sin parte decimal dentro del rango de `int`, como `int`; lo demás, null.
+     */
+    private function wholeNumber(int|float|null $number): ?int
+    {
+        return is_float($number) && floor($number) === $number && abs($number) < PHP_INT_MAX ? (int) $number : (is_int($number) ? $number : null);
     }
 
     /**

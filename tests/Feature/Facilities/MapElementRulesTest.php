@@ -187,3 +187,13 @@ it('normalizeAttributes: rechaza un valor que no se puede leer, sobre su llave',
     'floors 1.5' => [MapElementKind::Building, 'floors', '1.5', 'Escribe un número.'],
     'description arreglo' => [MapElementKind::Building, 'description', ['x'], 'Escribe un texto.'],
 ]);
+
+it('normalizeAttributes: un float entero en floors o count pasa a int', function () {
+    expect($this->rules->normalizeAttributes(MapElementKind::Building, ['floors' => 2.0]))->toBe(['floors' => 2])
+        ->and($this->rules->normalizeAttributes(MapElementKind::StallRow, ['count' => 10.0]))->toBe(['count' => 10]);
+});
+
+it('normalizeAttributes: un float con parte decimal en floors sigue siendo falta', function () {
+    expect(fn () => $this->rules->normalizeAttributes(MapElementKind::Building, ['floors' => 2.5]))
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(['attributes.floors' => ['Escribe un número.']]));
+});
