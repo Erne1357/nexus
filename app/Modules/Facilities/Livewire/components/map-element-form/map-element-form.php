@@ -47,11 +47,12 @@ new class extends Component
 {
     use WithFileUploads;
 
-    /** Pestaña → tipo, vista de campos (Views/map-editor/fields) y llaves de `attributes` que lleva. */
+    /** Pestaña → tipo, vista de campos (Views/map-editor/fields), encabezado de un alta y llaves de `attributes` que lleva. */
     private const array TABS = [
         'buildings' => [
             'kind' => MapElementKind::Building,
             'view' => 'building',
+            'new' => 'Nuevo edificio',
             'attributes' => ['category', 'floors', 'height', 'description', 'phone', 'synonyms', 'departments'],
         ],
     ];
@@ -91,6 +92,10 @@ new class extends Component
     #[Locked]
     public bool $isActive = true;
 
+    /** Lo que se edita: la etiqueta del elemento o, en un alta, la de la pestaña («Nuevo edificio»). */
+    #[Locked]
+    public string $heading = '';
+
     /** @var array<string, mixed> */
     public array $form = [];
 
@@ -110,6 +115,7 @@ new class extends Component
             'room_code', 'room_type', 'capacity', 'department_id', 'width', 'sport', 'count', 'stall', 'side', 'depth'], null);
         $this->form['departments'] = [];
         $this->form['points'] = array_fill(0, $this->defaultRows(), '');
+        $this->heading = $element?->label ?? self::TABS[$tab]['new'];
 
         if ($element !== null) {
             $this->load($element);
@@ -204,6 +210,7 @@ new class extends Component
 
         $this->loadedAt = $element->updated_at?->toIso8601String();
         $this->photoPath = null;
+        $this->dispatch('map-element-changed');
     }
 
     /**
@@ -316,7 +323,8 @@ new class extends Component
         return match ($this->tab) {
             'buildings' => [
                 'form.code' => ['required', 'string', 'max:20'],
-                'form.name' => ['required', 'string', 'max:120'],
+                // Los límites de la clave y el nombre son los del catálogo de Edificios.
+                'form.name' => ['required', 'string', 'max:255'],
                 'form.category' => ['required', Rule::in(array_keys(MapElementRules::CATEGORIES))],
                 'form.floors' => ['required', 'integer'],
                 'form.height' => ['nullable', 'numeric'],
@@ -463,6 +471,7 @@ new class extends Component
     private function adopt(MapElement $element): void
     {
         $this->elementId = $element->id;
+        $this->heading = $element->label;
         $this->loadedAt = $element->updated_at?->toIso8601String();
         $this->loadedPoints = $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
         $this->loadedCatalog = Arr::only($this->form, ['code', 'name']);

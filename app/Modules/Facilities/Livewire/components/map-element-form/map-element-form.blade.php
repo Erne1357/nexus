@@ -1,9 +1,10 @@
 {{--
-    El formulario del editor del mapa (MP-06): los campos de la pestaña (Views/map-editor/fields/<vista>), la foto, las
-    coordenadas tecleadas y, al pie, Guardar y, en una edición, Ocultar del mapa o Mostrar en el mapa.
+    El formulario del editor del mapa (MP-06): arriba, qué se edita (la etiqueta del elemento o, en un alta, «Nuevo
+    edificio»); los campos de la pestaña (Views/map-editor/fields/<vista>), la foto, las coordenadas tecleadas y, al
+    pie, Guardar y, en una edición, Ocultar del mapa o Mostrar en el mapa.
 --}}
 <form wire:submit="saveElement" class="space-y-4 rounded-box border border-base-300 bg-base-100 p-4" data-testid="map-element-form">
-    <h2 class="text-lg font-semibold">{{ $creating ? 'Nuevo elemento' : 'Editar elemento' }}</h2>
+    <h2 class="text-lg font-semibold">{{ $heading }}</h2>
 
     @include("facilities::map-editor.fields.{$view}")
 

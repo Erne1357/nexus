@@ -10,7 +10,8 @@
     formulario abierto el clic solo lee el punto: no abre el elemento tocado, para no perder lo tecleado.
 
     «Copiar» escribe la coordenada leída en el portapapeles. Si el navegador no lo ofrece (página sin HTTPS) o niega el
-    permiso, deja la coordenada seleccionada para copiarla a mano y lo dice en el botón; nunca abre un diálogo.
+    permiso, deja la coordenada seleccionada para copiarla a mano y lo dice en el botón («Cópiala a mano», sin nombrar
+    teclas: no son las mismas en cada sistema); nunca abre un diálogo.
 --}}
 <div
     x-data="{
@@ -19,7 +20,7 @@
             const point = this.$refs.point;
             (navigator.clipboard?.writeText(point.textContent) ?? Promise.reject()).then(
                 () => { this.copyLabel = 'Copiado'; },
-                () => { window.getSelection().selectAllChildren(point); this.copyLabel = 'Copia con Ctrl+C'; },
+                () => { window.getSelection().selectAllChildren(point); this.copyLabel = 'Cópiala a mano'; },
             );
         },
         sync() {

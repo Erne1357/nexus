@@ -44,7 +44,7 @@ final class MapElementQuery
 
     /**
      * La lista de una pestaña del editor: elementos de `$kinds` con búsqueda por nombre o llave, con los ocultos si se
-     * piden. `$inBuilding` separa los que van dentro de un edificio (true) de los de afuera (false); `$buildingId`,
+     * piden y con el nombre de su edificio del catálogo, que es el que muestra la etiqueta de un edificio. `$inBuilding` separa los que van dentro de un edificio (true) de los de afuera (false); `$buildingId`,
      * `$floor` y `$parentId` acotan por edificio, piso y estacionamiento.
      *
      * @param  list<MapElementKind>  $kinds
@@ -53,6 +53,7 @@ final class MapElementQuery
     public function forList(string $campusId, array $kinds, string $search = '', bool $withHidden = true, ?string $buildingId = null, ?int $floor = null, ?string $parentId = null, ?bool $inBuilding = null): LengthAwarePaginator
     {
         return MapElement::query()
+            ->with('building:id,name')
             ->where('campus_id', $campusId)
             ->whereIn('kind', $kinds)
             ->tap(fn ($query) => TextSearch::apply($query, ['name', 'key'], $search))

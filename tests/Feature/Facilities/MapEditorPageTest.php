@@ -4,6 +4,7 @@ use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
@@ -18,7 +19,9 @@ beforeEach(function () {
     $this->campus = Campus::factory()->create(['code' => 'C1']);
     $this->admin = User::factory()->admin()->create();
     $this->terrain = MapElement::factory()->for($this->campus)->terrain()->create();
-    $this->building = MapElement::factory()->for($this->campus)->building()->create(['name' => 'Edificio Y']);
+    // La lista muestra el nombre del edificio del catálogo: el elemento se liga a uno con ese nombre.
+    $this->catalog = fn (string $name): Building => Building::factory()->for($this->campus)->create(['name' => $name]);
+    $this->building = MapElement::factory()->for($this->campus)->building(($this->catalog)('Edificio Y'))->create();
 });
 
 it('MP-06: solo quien edita el mapa entra a la pantalla y al borrador', function (Role $role) {
@@ -56,7 +59,7 @@ it('sin mapa en la base el borrador es 404', function () {
 });
 
 it('lista los elementos de la pestaña, marca los ocultos y busca por nombre', function () {
-    MapElement::factory()->for($this->campus)->building()->hidden()->create(['name' => 'Bodega vieja']);
+    MapElement::factory()->for($this->campus)->building(($this->catalog)('Bodega vieja'))->hidden()->create();
 
     Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
         ->assertSee('Edificio Y')->assertSee('Bodega vieja')->assertSee('Oculto')
@@ -133,6 +136,12 @@ it('el campus del mapa es el de los elementos y, sin ellos, el de los edificios 
     expect($query->mapCampus())->toBeNull()->and($query->mapCampusId())->toBe($other->id);
 });
 
+it('con elementos en un campus y edificios con map_key en otro, el campus del mapa es el de los elementos', function () {
+    Building::factory()->for(Campus::factory()->create(['code' => 'C2']))->create(['map_key' => 'edificio-z']);
+
+    expect(app(MapElementQuery::class)->mapCampusId())->toBe($this->campus->id);
+});
+
 it('abrir un edificio o un alta pone el formulario en la columna izquierda, y guardar lo cierra', function () {
     Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
         ->call('edit', $this->building->id)->assertSeeLivewire('facilities::components.map-element-form')
@@ -146,4 +155,43 @@ it('la pestaña de edificios ofrece «Nuevo edificio», que abre el formulario d
         ->set('tab', 'walkways')->assertDontSeeHtml('data-testid="map-editor-new"')
         ->set('tab', 'buildings')->call('startCreating')->assertSet('creating', true)
         ->assertSeeLivewire('facilities::components.map-element-form')->assertDontSeeHtml('data-testid="map-editor-new"');
+});
+
+it('tocar en el visor un elemento de otra pestaña deja la lista en su primera página', function () {
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
+        ->set('tab', 'areas')->call('gotoPage', 20)->assertSet('paginators.page', 20)
+        ->call('pickElement', $this->building->id)->assertSet('tab', 'buildings')->assertSet('paginators.page', 1)
+        ->call('closeForm')->assertSee('Edificio Y');
+});
+
+it('una pestaña desconocida que llega con la pantalla abierta es la de edificios', function () {
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
+        ->set('tab', 'no-existe')->assertSet('tab', 'buildings')->assertSeeHtml('aria-selected="true" data-testid="tab-buildings"');
+});
+
+it('la etiqueta de un elemento: el terreno sin su llave, el edificio con el nombre del catálogo y el tipo sin repetir', function () {
+    $imported = MapElement::factory()->for($this->campus)->building(($this->catalog)('Edificio Rivera Lara'))->create(['key' => 'Edificio Rivera Lara', 'name' => null]);
+    $gym = MapElement::factory()->for($this->campus)->building(($this->catalog)('Gimnasio'))->create(['name' => 'Otro nombre']);
+    $unlinked = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta']);
+    $office = MapElement::factory()->for($this->campus)->space($this->building)->create(['name' => 'Cubículo 9', 'kind' => MapElementKind::Office]);
+    $named = MapElement::factory()->for($this->campus)->space($this->building)->create(['name' => 'oficina 1', 'kind' => MapElementKind::Office]);
+
+    expect($this->terrain->label)->toBe('Terreno del campus')
+        ->and($imported->label)->toBe('Edificio Rivera Lara')
+        ->and($gym->label)->toBe('Edificio Gimnasio')
+        ->and($unlinked->label)->toBe('Edificio Caseta')
+        ->and($office->label)->toBe('Oficina Cubículo 9')
+        ->and($named->label)->toBe('oficina 1');
+});
+
+it('la lista de edificios trae los nombres del catálogo sin una consulta por renglón', function () {
+    MapElement::factory()->for($this->campus)->building()->count(3)->create();
+
+    DB::enableQueryLog();
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->assertSee('Edificio Y');
+    $reads = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $sql): bool => str_contains($sql, 'from "buildings"'));
+    DB::disableQueryLog();
+
+    // Una al revisar el borrador (MP-12) y una para la lista.
+    expect($reads)->toHaveCount(2);
 });

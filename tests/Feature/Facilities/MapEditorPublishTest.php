@@ -53,8 +53,25 @@ it('lista las versiones y vuelve a una anterior', function () {
     MapElement::factory()->for($this->campus)->create();
     app(PublishCampusMap::class)->handle($this->campus);
 
-    ($this->page)()->set('showVersions', true)->assertSee('En uso')->call('activatePublication', $first->id);
+    ($this->page)()->set('showVersions', true)->assertSee('En uso')
+        ->call('askActivation', $first->id)->call('activatePublication')
+        ->assertSet('showActivation', false)->assertSet('activatingId', null)->assertSet('showVersions', false);
     expect($first->fresh()->is_live)->toBeTrue();
+});
+
+it('volver a una versión pregunta primero: hasta confirmar no cambia nada, y sin pregunta no activa nada', function () {
+    $first = app(PublishCampusMap::class)->handle($this->campus);
+    MapElement::factory()->for($this->campus)->create();
+    $second = app(PublishCampusMap::class)->handle($this->campus);
+    $date = $first->created_at->timezone(config('app.timezone'))->translatedFormat('j M Y, H:i');
+
+    ($this->page)()->call('activatePublication')->assertHasNoErrors();
+    expect($second->fresh()->is_live)->toBeTrue();
+
+    ($this->page)()->set('showVersions', true)->assertSeeHtml('wire:click="askActivation(')->assertDontSeeHtml('wire:click="activatePublication(')
+        ->call('askActivation', $first->id)->assertSet('showActivation', true)->assertSet('activatingId', $first->id)
+        ->assertSee("¿Volver a la versión del {$date}? Todos verán ese mapa.");
+    expect($first->fresh()->is_live)->toBeFalse()->and($second->fresh()->is_live)->toBeTrue();
 });
 
 it('«Publicar» sigue habilitado sin cambios y publicar de nuevo no crea otra publicación', function () {
@@ -75,7 +92,7 @@ it('quien tiene el permiso solo en otro campus no abre el editor para publicar n
     Livewire::actingAs($foreign)->test('facilities::pages.map-editor')->assertForbidden();
 });
 
-it('quien pierde el permiso con la pantalla abierta recibe 403 en %s', function (string $method) {
+it('quien pierde el permiso con la pantalla abierta recibe 403 al publicar, al pedir una versión y al volver a ella', function (string $method) {
     $publication = app(PublishCampusMap::class)->handle($this->campus);
     DB::table('position_permissions')->insert(['role' => Role::Subdireccion->value, 'permission' => 'facilities.map.edit']);
     app(GrantTable::class)->refresh();
@@ -84,9 +101,9 @@ it('quien pierde el permiso con la pantalla abierta recibe 403 en %s', function 
     DB::table('position_permissions')->where('permission', 'facilities.map.edit')->delete();
     app(GrantTable::class)->refresh();
 
-    $page->call($method, ...($method === 'activatePublication' ? [$publication->id] : []))->assertForbidden();
+    $page->call($method, ...($method === 'askActivation' ? [$publication->id] : []))->assertForbidden();
     expect(MapPublication::query()->where('is_live', true)->count())->toBe(1);
-})->with(['publishMap', 'activatePublication']);
+})->with(['publishMap', 'askActivation', 'activatePublication']);
 
 it('MP-12: sin terreno lo dice una vez, no publica y no cuenta una falta por elemento', function () {
     MapElement::query()->where('kind', MapElementKind::Terrain)->forceDelete();
@@ -126,9 +143,15 @@ it('volver a una versión que ya no está guardada avisa al admin y no cambia na
     $goneId = $gone->id;
     $gone->delete();
     $foreign = MapPublication::factory()->for(Campus::factory()->create(['code' => 'C2']))->live()->create();
+    $stale = MapPublication::factory()->for($this->campus)->create();
 
-    ($this->page)()->call('activatePublication', $goneId)->assertHasNoErrors()->assertSee('Esa versión ya no está guardada.')
-        ->call('activatePublication', $foreign->id)->assertHasNoErrors();
+    ($this->page)()->call('askActivation', $goneId)->assertHasNoErrors()->assertSee('Esa versión ya no está guardada.')->assertSet('showActivation', false)
+        ->call('askActivation', $foreign->id)->assertHasNoErrors()->assertSet('showActivation', false)->assertSet('activatingId', null);
+
+    // La que se borra entre la pregunta y la confirmación también es un aviso.
+    $page = ($this->page)()->call('askActivation', $stale->id)->assertSet('showActivation', true);
+    $stale->delete();
+    $page->call('activatePublication')->assertHasNoErrors()->assertSee('Esa versión ya no está guardada.')->assertSet('showActivation', false);
 
     expect($live->fresh()->is_live)->toBeTrue()->and($foreign->fresh()->is_live)->toBeTrue()
         ->and(MapPublication::query()->where('campus_id', $this->campus->id)->where('is_live', true)->count())->toBe(1);

@@ -309,3 +309,26 @@ it('cambiar una esquina deja las demás exactamente como estaban guardadas', fun
 
     expect($element->fresh()->points)->toBe([$points[0], [31.719543, -106.418891], $points[2], $points[3]]);
 });
+
+it('quitar la foto avisa a la página que el borrador cambió', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create(['attributes' => ['category' => 'Salones', 'floors' => 1, 'photo' => '/mapa/foto/vieja/20260101000000']]);
+
+    ($this->form)($element->id)->call('removePhoto')->assertHasNoErrors()->assertDispatched('map-element-changed');
+
+    expect($element->fresh()->attributes)->not->toHaveKey('photo');
+});
+
+it('el encabezado dice qué se edita: el elemento, o «Nuevo edificio» en un alta', function () {
+    $element = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['name' => 'Edificio Y']))->create();
+
+    ($this->form)($element->id)->assertSeeHtml('<h2 class="text-lg font-semibold">Edificio Y</h2>')->assertDontSee('Editar elemento');
+    ($this->form)()->assertSeeHtml('<h2 class="text-lg font-semibold">Nuevo edificio</h2>');
+});
+
+it('un nombre tan largo como el catálogo lo permite no impide guardar', function () {
+    $element = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['name' => str_repeat('Edificio largo ', 12)]))->create();
+
+    ($this->form)($element->id)->set('form.description', 'Nueva')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->fresh()->attributes['description'])->toBe('Nueva');
+});

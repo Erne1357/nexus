@@ -26,7 +26,9 @@ use Mary\Traits\Toast;
  * derecha, el visor leyendo el borrador con los ids. Lo usa quien tiene `facilities.map.edit` en el campus del mapa
  * (MapElementPolicy); sin mapa en la base solo dice qué comando correr. El formulario (`editingId` o `creating`, con el
  * componente map-element-form) escribe el elemento; aquí solo se publica el borrador (PublishCampusMap, MP-05) y se vuelve
- * a una versión anterior (ActivateMapPublication), con `publish` de la policy sobre el campus del mapa. Lee con MapElementQuery.
+ * a una versión anterior (ActivateMapPublication), con `publish` de la policy sobre el campus del mapa. Las dos cambian el
+ * Inicio de todos, así que las dos preguntan antes en un `x-modal`: volver a una versión guarda cuál en `activatingId`
+ * (`askActivation`) y solo `activatePublication` la activa. Lee con MapElementQuery.
  *
  * Revisar todo el borrador contra las reglas de captura (MP-12) corre geometría sobre cientos de elementos, así que no se
  * hace en cada render: `checkDraft()` lo hace al abrir la pantalla, cuando el formulario avisa que guardó o cambió algo y
@@ -43,7 +45,7 @@ new #[Title('Editor del mapa')] class extends Component
         'entrances' => ['Entradas', [MapElementKind::Entrance], null],
         'walkways' => ['Andadores', [MapElementKind::Walkway], null],
         'areas' => ['Áreas', [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green], false],
-        'parkings' => ['Cajones', [MapElementKind::StallRow], null],
+        'parkings' => ['Estacionamientos', [MapElementKind::StallRow], null],
     ];
 
     /** Uno de buildings, spaces, entrances, walkways, areas o parkings. */
@@ -68,6 +70,16 @@ new #[Title('Editor del mapa')] class extends Component
     public bool $showPublish = false;
 
     public bool $showVersions = false;
+
+    public bool $showActivation = false;
+
+    /** La versión a la que se pidió volver y espera la confirmación; el navegador no la puede cambiar. */
+    #[Locked]
+    public ?string $activatingId = null;
+
+    /** Su fecha y hora, para la pregunta. */
+    #[Locked]
+    public ?string $activatingAt = null;
 
     /** Las faltas con que `publishMap` se negó, un mensaje por cada una (MP-12). */
     #[Locked]
@@ -94,10 +106,7 @@ new #[Title('Editor del mapa')] class extends Component
         $campus = $elements->mapCampus();
         $this->authorizeEditing($campus);
         $this->checkDraft($elements);
-
-        if (! array_key_exists($this->tab, self::TABS)) {
-            $this->tab = 'buildings';
-        }
+        $this->normalizeTab();
     }
 
     /**
@@ -137,7 +146,13 @@ new #[Title('Editor del mapa')] class extends Component
             $this->versionsNotice = null;
         }
 
+        // Cerrar la pregunta la olvida: una versión solo se activa con su pregunta a la vista.
+        if ($property === 'showActivation' && ! $this->showActivation) {
+            $this->reset('activatingId', 'activatingAt');
+        }
+
         if ($property === 'tab') {
+            $this->normalizeTab();
             $this->closeForm();
         }
     }
@@ -189,9 +204,7 @@ new #[Title('Editor del mapa')] class extends Component
      */
     public function publishMap(MapElementQuery $elements, PublishCampusMap $publish): void
     {
-        $campus = $elements->mapCampus();
-        abort_if($campus === null, 404);
-        $this->authorize('publish', [MapElement::class, $campus]);
+        $campus = $this->publishingCampus($elements);
 
         try {
             $publish->handle($campus);
@@ -212,13 +225,38 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * Vuelve viva una versión del campus del mapa; una que ya se borró (se guardan 20) o de otro campus es un aviso.
+     * Pregunta antes de volver a una versión del campus del mapa: guarda cuál y abre el modal. Una que ya se borró (se
+     * guardan 20) o de otro campus es un aviso.
      */
-    public function activatePublication(string $id, MapElementQuery $elements, ActivateMapPublication $activate): void
+    public function askActivation(string $id, MapElementQuery $elements): void
     {
-        $campus = $elements->mapCampus();
-        abort_if($campus === null, 404);
-        $this->authorize('publish', [MapElement::class, $campus]);
+        $campus = $this->publishingCampus($elements);
+        $publication = KeyLookup::find(MapPublication::query()->select(['id', 'created_at'])->where('campus_id', $campus->id), $id);
+
+        if ($publication === null) {
+            $this->versionsNotice = 'Esa versión ya no está guardada.';
+
+            return;
+        }
+
+        $this->activatingId = $publication->id;
+        $this->activatingAt = $publication->created_at->timezone(config('app.timezone'))->translatedFormat('j M Y, H:i');
+        $this->showActivation = true;
+    }
+
+    /**
+     * Vuelve viva la versión que se preguntó (`activatingId`); sin pregunta no hace nada. Si se borró entre la pregunta
+     * y la confirmación, es un aviso.
+     */
+    public function activatePublication(MapElementQuery $elements, ActivateMapPublication $activate): void
+    {
+        $campus = $this->publishingCampus($elements);
+        $id = $this->activatingId;
+        $this->reset('activatingId', 'activatingAt', 'showActivation');
+
+        if ($id === null) {
+            return;
+        }
 
         try {
             $activate->handle(KeyLookup::findOrFail(MapPublication::query()->where('campus_id', $campus->id), $id));
@@ -251,8 +289,9 @@ new #[Title('Editor del mapa')] class extends Component
 
         $element = $this->open($id, $elements);
 
-        if ($element !== null) {
+        if ($element !== null && $this->tab !== $this->tabOf($element)) {
             $this->tab = $this->tabOf($element);
+            $this->resetPage();
         }
     }
 
@@ -277,6 +316,27 @@ new #[Title('Editor del mapa')] class extends Component
         }
 
         return $element;
+    }
+
+    /**
+     * El campus del mapa, para quien puede publicarlo (MP-06); sin mapa en la base es 404.
+     */
+    private function publishingCampus(MapElementQuery $elements): Campus
+    {
+        $campus = $elements->mapCampus() ?? abort(404);
+        $this->authorize('publish', [MapElement::class, $campus]);
+
+        return $campus;
+    }
+
+    /**
+     * Una pestaña que no existe (llega en la dirección o del navegador) es la de edificios.
+     */
+    private function normalizeTab(): void
+    {
+        if (! array_key_exists($this->tab, self::TABS)) {
+            $this->tab = 'buildings';
+        }
     }
 
     private function authorizeEditing(?Campus $campus): void

@@ -1,6 +1,8 @@
 {{--
     Las versiones publicadas del mapa (se guardan 20), de la más nueva a la más vieja: fecha y hora, quién publicó y «En
-    uso» o el botón para volver a ella (ActivateMapPublication). `$publications` y `$versionsNotice`.
+    uso» o el botón para volver a ella. Volver cambia el Inicio de todos: el botón solo pregunta (`askActivation`) y el
+    modal de abajo confirma (`activatePublication`, ActivateMapPublication) con la versión guardada en el servidor
+    (`$activatingAt` es su fecha y hora). `$publications` y `$versionsNotice`.
 --}}
 <x-drawer wire:model="showVersions" title="Versiones del mapa" right class="w-full max-w-md" data-testid="map-versions-drawer">
     @if ($versionsNotice !== null)
@@ -17,7 +19,7 @@
                 @if ($publication->is_live)
                     <x-core::status-badge tone="success-solid" label="En uso" />
                 @else
-                    <x-button label="Volver a esta versión" class="btn-outline btn-sm" wire:click="activatePublication('{{ $publication->id }}')" spinner="activatePublication" />
+                    <x-button label="Volver a esta versión" class="btn-outline btn-sm" wire:click="askActivation('{{ $publication->id }}')" spinner="askActivation" />
                 @endif
             </li>
         @empty
@@ -25,3 +27,12 @@
         @endforelse
     </ul>
 </x-drawer>
+
+<x-modal wire:model="showActivation" title="Volver a esta versión" box-class="max-w-md" separator data-testid="map-activation-modal">
+    <p class="text-sm">¿Volver a la versión del {{ $activatingAt }}? Todos verán ese mapa.</p>
+
+    <x-slot:actions>
+        <x-button label="Cancelar" @click="$wire.showActivation = false" />
+        <x-button label="Volver a esta versión" icon="o-check" class="btn-primary" wire:click="activatePublication" spinner="activatePublication" data-testid="map-activation-confirm" />
+    </x-slot:actions>
+</x-modal>

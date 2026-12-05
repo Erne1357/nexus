@@ -137,7 +137,7 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
     $selected = 'window.getSelection().toString() === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent';
     $page->script('(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denegado")); return true; })()');
     $page->script('window.__click("[data-testid=map-editor-copy]")');
-    $page->assertScript($selected, true)->assertSee('Copia con Ctrl+C');
+    $page->assertScript($selected, true)->assertSee('Cópiala a mano');
     $page->script('(() => { window.getSelection().removeAllRanges(); Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); return true; })()');
     $page->script('window.__click("[data-testid=map-editor-copy]")');
     $page->assertScript($selected, true);

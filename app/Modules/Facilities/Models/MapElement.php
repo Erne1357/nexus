@@ -44,13 +44,26 @@ class MapElement extends Model
     }
 
     /**
-     * Cómo se nombra el elemento en un mensaje o en la lista: su etiqueta y su nombre o, sin nombre, su llave.
+     * Cómo se nombra el elemento en un mensaje o en la lista: la etiqueta de su tipo y su nombre o, sin nombre, su
+     * llave («Oficina Cubículo 9»). El terreno es solo su etiqueta; un edificio lleva el nombre de su edificio del
+     * catálogo si lo tiene (quien lista carga `building` antes); y si el texto ya empieza con la etiqueta, no se
+     * repite («Edificio Rivera Lara», no «Edificio Edificio Rivera Lara»).
      *
      * @return Attribute<string, never>
      */
     protected function label(): Attribute
     {
-        return Attribute::get(fn (): string => "{$this->kind->label()} ".($this->name ?? $this->key));
+        return Attribute::get(function (): string {
+            $kind = $this->kind->label();
+
+            if ($this->kind === MapElementKind::Terrain) {
+                return $kind;
+            }
+
+            $name = ($this->kind === MapElementKind::Building ? $this->building?->name : null) ?? $this->name ?? $this->key;
+
+            return mb_stripos($name, $kind) === 0 ? $name : "{$kind} {$name}";
+        });
     }
 
     /**

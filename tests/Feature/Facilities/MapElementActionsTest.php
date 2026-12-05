@@ -245,7 +245,7 @@ it('mezcla los atributos con lo guardado, quita los que llegan en null y deja en
     app(UpdateMapElement::class)->handle($this->building, ['name' => 'Edificio nuevo', 'attributes' => ['description' => 'Aulas', 'category' => null]]);
 
     expect($this->building->fresh())->name->toBe('Edificio nuevo')->attributes->toEqual(['floors' => 1, 'description' => 'Aulas'])
-        ->and(Activity::query()->where('subject_id', $this->building->id)->sole())->description->toBe('Actualizó en el mapa: Edificio Edificio nuevo')
+        ->and(Activity::query()->where('subject_id', $this->building->id)->sole())->description->toBe('Actualizó en el mapa: '.$this->building->building->name)   // un edificio se nombra con el nombre del catálogo, sin repetir «Edificio»
         ->and(Activity::query()->where('subject_id', $this->building->id)->sole()->attribute_changes->toArray()['old']['attributes'])->toEqual(['category' => 'Salones', 'floors' => 1]);
     Event::assertDispatched(MapElementUpdated::class, fn (MapElementUpdated $event): bool => $event->element->is($this->building) && $event->changed === ['name', 'attributes']);
 });
