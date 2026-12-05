@@ -13,9 +13,24 @@ use App\Modules\Facilities\Support\MapCoordinate;
 | vista previa de lo que se teclea y el contorno de lo que se abre; un clic avisa el punto del suelo y el elemento tocado
 | sin abrir fichas; al guardar se suelta entero y se arma otra vez. El visor corre sin GPU: se le pregunta a
 | window.UbicaTec y se le toca con eventos de puntero en el punto que da su sonda. Los botones y campos de la página se
-| accionan desde el propio documento (`window.__click`, `window.__type`): con el visor dibujando sin GPU, un clic de
-| Playwright, que espera cuadros estables, llegó a pasar de su límite de 5 s con la máquina cargada.
+| accionan desde el propio documento (`window.__click`, `window.__type`, `window.__select`) y no con `click`, `select` o
+| `fill` de Playwright: sin GPU el visor 3D mantiene ocupado el hilo de la página, y Playwright, que espera a que el
+| elemento esté estable, pasa de su límite de 5 s. Y el plugin repite cada `script` que no contesta en un segundo (hasta
+| cinco): un script con efecto, como un clic o un toque, se correría varias veces; por eso va envuelto en
+| `mapEditorOnce()`, que lo hace correr una sola vez.
 */
+
+/**
+ * Envuelve un script para que, si el plugin lo manda dos veces, la segunda no haga nada (devuelve lo de la primera). El
+ * plugin repite cada `script` y `assertScript` que no termina en un segundo, hasta cinco, y la página los corre todos.
+ */
+function mapEditorOnce(string $script): string
+{
+    static $calls = 0;
+    $key = 'k'.++$calls;
+
+    return "(() => { window.__ran ??= {}; return '{$key}' in window.__ran ? window.__ran.{$key} : (window.__ran.{$key} = ({$script})); })()";
+}
 
 beforeEach(function () {
     config(['nexus.campus_map_3d' => true]);
@@ -27,7 +42,7 @@ beforeEach(function () {
     $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
         ->assertPathIs('/')->navigate('/facilities/map')->wait(3);
     // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros),
-    // `window.__click(selector)` y `window.__type(selector, texto)`.
+    // `window.__click(selector)`, `window.__type(selector, texto)` y `window.__select(selector, valor)`.
     $this->listen = <<<'JS'
         (() => {
             window.__picked = [];
@@ -50,6 +65,12 @@ beforeEach(function () {
                 const field = document.querySelector(selector);
                 field.value = text;
                 field.dispatchEvent(new Event('input', { bubbles: true }));
+                return true;
+            };
+            window.__select = (selector, value) => {
+                const field = document.querySelector(selector);
+                field.value = value;
+                field.dispatchEvent(new Event('change', { bubbles: true }));
                 return true;
             };
             return true;
@@ -98,10 +119,10 @@ it('el visor del editor dibuja el borrador y la vista previa de lo tecleado', fu
 it('tocar un edificio en el visor abre su formulario', function () {
     $page = ($this->editor)();
 
-    $page->script('window.dispatchEvent(new CustomEvent("map-element-picked", {detail: {id: "'.$this->building->id.'"}}))');
+    $page->script(mapEditorOnce('window.dispatchEvent(new CustomEvent("map-element-picked", {detail: {id: "'.$this->building->id.'"}}))'));
     $page->wait(1)->assertValue('[data-testid="map-form-name"]', 'Edificio Y');
 
-    $page->script('window.dispatchEvent(new CustomEvent("map-point-picked", {detail: {x: 0, z: -110.54}}))');
+    $page->script(mapEditorOnce('window.dispatchEvent(new CustomEvent("map-point-picked", {detail: {x: 0, z: -110.54}}))'));
     $page->wait(1)->assertSee('31.720543, -106.421424')->assertNoJavaScriptErrors();
 });
 
@@ -109,16 +130,16 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
     $other = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Edificio Z']))
         ->create(['points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]])]);
     $page = ($this->editor)();
-    $page->script($this->listen);
+    $page->script(mapEditorOnce($this->listen));
 
     // Arrastrar no es un clic; un clic en el suelo solo da el punto.
-    $page->script('window.__tap(20, 10, 40)');
+    $page->script(mapEditorOnce('window.__tap(20, 10, 40)'));
     $page->assertScript('window.__points.length', 0);
-    $page->script('window.__tap(200, 100)');
+    $page->script(mapEditorOnce('window.__tap(200, 100)'));
     $page->assertScript('window.__points.length', 1)->assertScript('window.__picked.length', 0);
 
     // Un clic en el edificio da su id y el punto del suelo, en metros con 2 decimales.
-    $page->script('window.__tap(20, 10)');
+    $page->script(mapEditorOnce('window.__tap(20, 10)'));
     $page->assertScript('window.__picked', [$this->building->id])
         ->assertScript('Math.abs(window.__points[1].x - 20) < 3 && Math.abs(window.__points[1].z - 10) < 3', true)
         ->assertScript('window.__points.every((p) => p.x === +p.x.toFixed(2) && p.z === +p.z.toFixed(2))', true)
@@ -130,49 +151,49 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
     $page->wait(2)->assertValue('[data-testid="map-form-name"]', 'Edificio Y')
         ->assertScript('window.UbicaTec.state.preview.points.length', 4)
         ->assertSee('Punto leído');
-    $page->script('(() => { navigator.clipboard.writeText = (text) => { window.__copied = text; return Promise.resolve(); }; return true; })()');
-    $page->script('window.__click("[data-testid=map-editor-copy]")');
+    $page->script(mapEditorOnce('(() => { navigator.clipboard.writeText = (text) => { window.__copied = text; return Promise.resolve(); }; return true; })()'));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-copy]")'));
     $page->assertScript('window.__copied === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent', true)
         ->assertSee('Copiado');
 
     // Con el permiso negado o sin portapapeles (HTTP sin cifrar) la coordenada queda seleccionada para copiarla a mano.
     $selected = 'window.getSelection().toString() === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent';
-    $page->script('(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denegado")); return true; })()');
-    $page->script('window.__click("[data-testid=map-editor-copy]")');
+    $page->script(mapEditorOnce('(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denegado")); return true; })()'));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-copy]")'));
     $page->assertScript($selected, true)->assertSee('Cópiala a mano');
-    $page->script('(() => { window.getSelection().removeAllRanges(); Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); return true; })()');
-    $page->script('window.__click("[data-testid=map-editor-copy]")');
+    $page->script(mapEditorOnce('(() => { window.getSelection().removeAllRanges(); Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); return true; })()'));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-copy]")'));
     $page->assertScript($selected, true);
 
     // Lo que se teclea en una coordenada llega al visor como vista previa.
-    $page->script('window.__type(\'[aria-label="Coordenada 1"]\', "31.720543, -106.421424")');
+    $page->script(mapEditorOnce('window.__type(\'[aria-label="Coordenada 1"]\', "31.720543, -106.421424")'));
     $page->wait(2)->assertScript('window.UbicaTec.state.preview.points[0][1] < -100', true);
 
     // Con el formulario abierto, un clic en otro edificio solo lee el punto: el formulario y lo tecleado siguen ahí.
-    $page->script('(() => { window.__read = document.querySelector("[data-testid=map-editor-point] .font-mono").textContent; return window.__tap(220, 10); })()');
+    $page->script(mapEditorOnce('(() => { window.__read = document.querySelector("[data-testid=map-editor-point] .font-mono").textContent; return window.__tap(220, 10); })()'));
     $page->wait(2)->assertScript('window.__picked', [$this->building->id, $other->id])
         ->assertValue('[data-testid="map-form-name"]', 'Edificio Y')
         ->assertValue('[aria-label="Coordenada 1"]', '31.720543, -106.421424')
         ->assertScript('document.querySelector("[data-testid=map-editor-point] .font-mono").textContent !== window.__read', true);
 
     // Al volver a la lista se borra la vista previa, y al cambiar de pestaña el visor se entera.
-    $page->script('window.__click("[data-testid=map-editor-form-slot] button")');
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-form-slot] button")'));
     $page->wait(1)->assertPresent('[data-testid="map-element-row"]')->assertScript('window.UbicaTec.state.preview', null);
-    $page->script('window.__click("[data-testid=tab-walkways]")');
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-walkways]")'));
     $page->wait(1)->assertScript('window.UbicaTec.state.edit.tab', 'walkways')
         // Con el modo apagado un clic ya no avisa nada.
-        ->assertScript('(window.UbicaTec.disableEdit(), window.__tap(200, 100), window.__points.length)', 3)
+        ->assertScript(mapEditorOnce('(window.UbicaTec.disableEdit(), window.__tap(200, 100), window.__points.length)'), 3)
         ->assertNoJavaScriptErrors();
 });
 
 it('con el interior de un edificio abierto, un clic en un espacio avisa el espacio', function () {
     $space = MapElement::factory()->space($this->building)->create(['key' => 'Oficina 1', 'name' => 'Oficina 1']);
     $page = ($this->editor)();
-    $page->script($this->listen);
+    $page->script(mapEditorOnce($this->listen));
 
     // La sonda del visor abre el interior del edificio en el piso del espacio.
-    $page->script('(() => { window.UbicaTec.probe('.json_encode($this->building->key.'|Oficina 1').'); return true; })()');
-    $page->wait(1)->script('window.__tap(5, 6)');
+    $page->script(mapEditorOnce('(() => { window.UbicaTec.probe('.json_encode($this->building->key.'|Oficina 1').'); return true; })()'));
+    $page->wait(1)->script(mapEditorOnce('window.__tap(5, 6)'));
     $page->assertScript('window.__picked', [$space->id])
         ->assertScript('window.UbicaTec.state.stack.length', 0)
         // El marco del editor no guarda lugar para el panel ni muestra «Usted está aquí» (ni su globo en la escena).
@@ -188,20 +209,20 @@ it('con el interior de un edificio abierto, un clic en un espacio avisa el espac
 
 it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nuevo', function () {
     $page = ($this->editor)();
-    $page->script($this->listen);
+    $page->script(mapEditorOnce($this->listen));
     $page->assertScript('window.UbicaTec.data.BUILDINGS.length', 1);
 
     // El admin lleva la cámara a un lugar (aquí, con una vista previa) y pasa a 3D: después de guardar sigue ahí.
-    $page->script('(() => { window.UbicaTec.preview({shape: "polygon", points: [[200, 0], [240, 0], [240, 20], [200, 20]]}); return true; })()');
-    $page->wait(2)->script('(() => { document.querySelector("#v3").click(); return true; })()');
-    $page->wait(2)->script('(() => { window.UbicaTec.preview({shape: "polygon", points: []}); const stage = document.querySelector("three-d-stage"); window.__old = { api: window.UbicaTec, stage, gl: stage._renderer.getContext(), camera: stage._camera.position.toArray() }; return true; })()');
+    $page->script(mapEditorOnce('(() => { window.UbicaTec.preview({shape: "polygon", points: [[200, 0], [240, 0], [240, 20], [200, 20]]}); return true; })()'));
+    $page->wait(2)->script(mapEditorOnce('(() => { document.querySelector("#v3").click(); return true; })()'));
+    $page->wait(2)->script(mapEditorOnce('(() => { window.UbicaTec.preview({shape: "polygon", points: []}); const stage = document.querySelector("three-d-stage"); window.__old = { api: window.UbicaTec, stage, gl: stage._renderer.getContext(), camera: stage._camera.position.toArray() }; return true; })()'));
 
     app(SaveMapBuilding::class)->handle($this->campus, null, ['code' => 'Z', 'name' => 'Edificio Z',
         'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 1]]);
 
     // Tres guardados seguidos: queda un solo visor, con el borrador recién leído.
     foreach ([1, 2, 3] as $ignored) {
-        $page->script('window.dispatchEvent(new CustomEvent("map-editor-reload"))');
+        $page->script(mapEditorOnce('window.dispatchEvent(new CustomEvent("map-editor-reload"))'));
         $page->wait(3);
     }
 
@@ -220,10 +241,10 @@ it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nue
     $page->assertScript('(window.dispatchEvent(new CustomEvent("map-editor-preview", {detail: {shape: "line", points: [[0, -5], [100, -5]]}})), [window.__old.api.state.preview, window.UbicaTec.state.preview.shape])', [null, 'line']);
 
     // Un clic lo contesta un solo visor; guardar en el formulario que abre suelta ese visor y arma otro.
-    $page->script('window.__tap(20, 10)');
+    $page->script(mapEditorOnce('window.__tap(20, 10)'));
     $page->assertScript('window.__picked', [$this->building->id])->assertScript('window.__points.length', 1);
-    $page->script('(() => { window.__before = window.UbicaTec; return true; })()');
-    $page->wait(1)->assertValue('[data-testid="map-form-name"]', 'Edificio Y')->script('window.__click("[data-testid=map-form-save]")');
+    $page->script(mapEditorOnce('(() => { window.__before = window.UbicaTec; return true; })()'));
+    $page->wait(1)->assertValue('[data-testid="map-form-name"]', 'Edificio Y')->script(mapEditorOnce('window.__click("[data-testid=map-form-save]")'));
     $page->wait(4)->assertScript('window.UbicaTec !== window.__before && window.UbicaTec.data.BUILDINGS.length === 2', true)
         ->assertNoJavaScriptErrors();
 });
@@ -245,7 +266,7 @@ it('sin WebGL el editor dice por qué no hay visor, también después de guardar
         ->assertSee('No se pudo mostrar el mapa en 3D en este navegador.')
         ->assertSee('GPU bloqueada en la prueba');
 
-    $page->script('window.dispatchEvent(new CustomEvent("map-editor-reload"))');
+    $page->script(mapEditorOnce('window.dispatchEvent(new CustomEvent("map-editor-reload"))'));
     $page->wait(2)
         ->assertScript('document.querySelector("#ubicatec-root").dataset.map.includes("?t=")', true)
         ->assertScript('document.querySelectorAll("three-d-stage").length', 1)
@@ -271,7 +292,7 @@ it('la falla tardía de un arranque que un guardado ya reemplazó no tapa el vis
 
     $page->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')->assertPathIs('/')
         ->navigate('/facilities/map')->wait(1);
-    $page->script('window.dispatchEvent(new CustomEvent("map-editor-reload"))');
+    $page->script(mapEditorOnce('window.dispatchEvent(new CustomEvent("map-editor-reload"))'));
     $page->wait(5)
         ->assertScript('document.querySelector("#ubicatec-root").classList.contains("ut-failed")', false)
         ->assertScript('window.UbicaTec.data.BUILDINGS.length', 1)
@@ -280,12 +301,12 @@ it('la falla tardía de un arranque que un guardado ya reemplazó no tapa el vis
 
 it('el admin cambia la descripción de un edificio, la publica y el Inicio la muestra', function () {
     $page = ($this->editor)();
-    $page->script($this->listen);
-    $page->script('window.__click("[data-testid=map-element-row] button")');
-    $page->wait(2)->script('window.__type(\'textarea[wire\\\\:model="form.description"]\', "Laboratorios renovados")');
-    $page->script('window.__click("[data-testid=map-form-save]")');
-    $page->wait(3)->assertSee('Cambios sin publicar')->script('window.__click("[data-testid=map-editor-publish]")');
-    $page->wait(1)->assertSee('Se publicará el borrador')->script('window.__click("[data-testid=map-publish-confirm]")');
+    $page->script(mapEditorOnce($this->listen));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-element-row] button")'));
+    $page->wait(2)->script(mapEditorOnce('window.__type(\'textarea[wire\\\\:model="form.description"]\', "Laboratorios renovados")'));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-form-save]")'));
+    $page->wait(3)->assertSee('Cambios sin publicar')->script(mapEditorOnce('window.__click("[data-testid=map-editor-publish]")'));
+    $page->wait(1)->assertSee('Se publicará el borrador')->script(mapEditorOnce('window.__click("[data-testid=map-publish-confirm]")'));
     $page->wait(3)->assertSee('Cambios sin publicar: 0')->assertNoJavaScriptErrors();
 
     $page->navigate('/')->wait(3)->assertScript('window.UbicaTec.data.BUILDINGS[0].desc', 'Laboratorios renovados');
@@ -293,23 +314,23 @@ it('el admin cambia la descripción de un edificio, la publica y el Inicio la mu
 
 it('el admin da de alta un edificio con «Nuevo edificio» y la lista lo muestra', function () {
     $page = ($this->editor)();
-    $page->script($this->listen);
-    $page->script('window.__click("[data-testid=map-editor-new]")');
+    $page->script(mapEditorOnce($this->listen));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
     $page->wait(2)->assertValue('[data-testid="map-form-code"]', '');
 
-    $page->script('window.__type("[data-testid=map-form-code]", "Z")');
-    $page->script('window.__type("[data-testid=map-form-name]", "Edificio Z")');
+    $page->script(mapEditorOnce('window.__type("[data-testid=map-form-code]", "Z")'));
+    $page->script(mapEditorOnce('window.__type("[data-testid=map-form-name]", "Edificio Z")'));
     foreach (['form.category' => 'Salones', 'form.floors' => '1'] as $model => $value) {
-        $page->script('(() => { const field = document.querySelector(\'select[wire\\\\:model="'.$model.'"]\'); field.value = "'.$value.'"; field.dispatchEvent(new Event("change", { bubbles: true })); return true; })()');
+        $page->script(mapEditorOnce('(() => { const field = document.querySelector(\'select[wire\\\\:model="'.$model.'"]\'); field.value = "'.$value.'"; field.dispatchEvent(new Event("change", { bubbles: true })); return true; })()'));
     }
     // 40 × 20 m a 200 m del origen, dentro del terreno.
     foreach (['31.719543, -106.419312', '31.719543, -106.418890', '31.719362, -106.418890', '31.719362, -106.419312'] as $index => $corner) {
-        $page->script('window.__type(\'[aria-label="Coordenada '.($index + 1).'"]\', "'.$corner.'")');
+        $page->script(mapEditorOnce('window.__type(\'[aria-label="Coordenada '.($index + 1).'"]\', "'.$corner.'")'));
     }
 
     // El visor dibuja las cuatro esquinas tecleadas; al guardar, la lista y el visor traen el edificio nuevo.
     $page->wait(3)->assertScript('window.UbicaTec.state.preview.points.length', 4);
-    $page->script('window.__click("[data-testid=map-form-save]")');
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-form-save]")'));
     $page->wait(4)->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 2)
         ->assertSee('Edificio Z')
         ->assertScript('window.UbicaTec.data.BUILDINGS.length', 2)
@@ -329,22 +350,24 @@ it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio ab
     // El único espacio de «Edificio Z» está en el piso 2, y es amplio: visto desde arriba, un piso alto se desplaza unos metros.
     $upstairs = MapElement::factory()->space($other, 2)->create(['key' => 'Oficina 2', 'name' => 'Oficina 2', 'points' => mapLatLng([[205, 3], [235, 3], [235, 17], [205, 17]])]);
     $page = ($this->editor)();
-    $page->script($this->listen);
+    $page->script(mapEditorOnce($this->listen));
 
     // Sin edificio elegido no hay interior abierto; al elegirlo en el filtro, el visor lo abre y la lista se acota.
-    $page->click('[data-testid=tab-spaces]')->wait(2)
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-spaces]")'));
+    $page->wait(2)
         ->assertScript('window.UbicaTec.state.edit.tab', 'spaces')
         ->assertScript('window.UbicaTec.state.open', null)
         ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 2)
         ->assertMissing('[data-testid=map-editor-new]');
-    $page->select('[data-testid=map-filter-building]', $this->building->building_id)->wait(2)
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "'.$this->building->building_id.'")'));
+    $page->wait(2)
         ->assertScript('window.UbicaTec.state.open', $this->building->key)
         ->assertScript('window.UbicaTec.state.floor', 1)
         ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 1)
         ->assertPresent('[data-testid=map-editor-new]');
 
     // Tocar otro edificio lo abre por dentro (en el piso que tiene espacios) y la lista pasa a ese edificio, sin abrir su formulario.
-    $page->script('window.__tap(220, 10)');
+    $page->script(mapEditorOnce('window.__tap(220, 10)'));
     $page->wait(2)->assertScript('window.__picked', [$other->id])
         ->assertScript('window.UbicaTec.state.open', $other->key)
         ->assertScript('window.UbicaTec.state.floor', 2)
@@ -353,7 +376,7 @@ it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio ab
         ->assertMissing('[data-testid=map-element-form]');
 
     // Tocar un espacio abre su formulario; su contorno se dibuja a la altura de su piso, sobre el interior abierto.
-    $page->script('window.__tap(222, 10)');
+    $page->script(mapEditorOnce('window.__tap(222, 10)'));
     $page->wait(3)->assertScript('window.__picked', [$other->id, $upstairs->id])
         ->assertValue('[data-testid="map-form-name"]', 'Oficina 2')
         ->assertScript('window.UbicaTec.state.preview.points.length', 4)
@@ -361,16 +384,20 @@ it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio ab
         ->assertScript('document.querySelector("three-d-stage")._scene.getObjectByName("vista_previa").position.y > 6', true);
 
     // Con el formulario abierto un toque solo lee el punto: el interior y el formulario siguen como estaban.
-    $page->script('window.__tap(20, 10)');
+    $page->script(mapEditorOnce('window.__tap(20, 10)'));
     $page->wait(2)->assertScript('window.UbicaTec.state.open', $other->key)
         ->assertValue('[data-testid="map-form-name"]', 'Oficina 2')
         ->assertSee('Punto leído');
 
     // Al quitar el filtro o cambiar de pestaña el interior se cierra.
-    $page->click('Volver a la lista')->wait(2)->assertScript('window.UbicaTec.state.open', $other->key);
-    $page->select('[data-testid=map-filter-building]', '')->wait(2)->assertScript('window.UbicaTec.state.open', null);
-    $page->select('[data-testid=map-filter-building]', $this->building->building_id)->wait(2)->assertScript('window.UbicaTec.state.open', $this->building->key);
-    $page->click('[data-testid=tab-buildings]')->wait(2)
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-form-slot] button")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.open', $other->key);
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.open', null);
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "'.$this->building->building_id.'")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.open', $this->building->key);
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-buildings]")'));
+    $page->wait(2)
         ->assertScript('window.UbicaTec.state.open', null)
         ->assertScript('window.UbicaTec.state.edit.tab', 'buildings')
         ->assertNoJavaScriptErrors();
@@ -381,7 +408,7 @@ it('con un piso alto abierto, el punto leído es el que se tocó sobre sus espac
         ->create(['points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 2]]);
     MapElement::factory()->space($other, 2)->create(['key' => 'Oficina 2', 'name' => 'Oficina 2', 'points' => mapLatLng([[205, 3], [235, 3], [235, 17], [205, 17]])]);
     $page = ($this->editor)();
-    $page->script($this->listen);
+    $page->script(mapEditorOnce($this->listen));
     // `window.__screen(x, y, z)`: dónde cae en pantalla un punto de la escena, sin la sonda del visor ni redondeo al pixel
     // (`off`: a cuántos pixeles del centro); `window.__tapScene(x, y, z)`: un clic ahí.
     $page->script(<<<'JS'
@@ -404,44 +431,54 @@ it('con un piso alto abierto, el punto leído es el que se tocó sobre sus espac
         JS);
     $read = fn (int $x, int $z): string => '(() => { const p = window.__points.at(-1); return Math.hypot(p.x - '.$x.', p.z - '.$z.') < 0.05 ? "leído" : JSON.stringify(p); })()';
 
-    $page->click('[data-testid=tab-spaces]')->wait(2);
-    $page->select('[data-testid=map-filter-building]', $other->building_id)->wait(2)
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-spaces]")'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "'.$other->building_id.'")'));
+    $page->wait(2)
         ->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$other->key, 2])
         // Lejos del centro de la pantalla: en el centro el suelo y el piso alto caen en el mismo pixel.
         ->assertScript('window.__screen(235, 7.9, 17).off > 20', true);
 
     // La esquina (235, 17) del techo de la oficina del piso 2: a 7.9 m del suelo (el piso a 6 m, su losa de .5 m y muros de 1.4 m).
-    $page->script('window.__tapScene(235, 7.9, 17)');
+    $page->script(mapEditorOnce('window.__tapScene(235, 7.9, 17)'));
     $page->assertScript($read(235, 17), 'leído')
         // La sonda de las pruebas apunta a esa misma altura: `__tap` toca lo que está dibujado.
         ->assertScript('(() => { const a = window.UbicaTec.screenOf(235, 17), b = window.__screen(235, 7.9, 17); return Math.hypot(a.x - b.x, a.y - b.y) < 1; })()', true);
 
     // Sin interior abierto se lee el suelo, como siempre.
-    $page->select('[data-testid=map-filter-building]', '')->wait(2)->assertScript('window.UbicaTec.state.open', null);
-    $page->script('window.__tapScene(235, 0, 17)');
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.open', null);
+    $page->script(mapEditorOnce('window.__tapScene(235, 0, 17)'));
     $page->assertScript($read(235, 17), 'leído')->assertNoJavaScriptErrors();
 });
 
 it('el admin da de alta una oficina en Espacios y sale en la lista y en el borrador', function () {
     $corners = array_map(fn (array $point): string => MapCoordinate::format(...$point), mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]));
     $page = ($this->editor)();
+    $page->script(mapEditorOnce($this->listen));
 
-    $page->click('[data-testid=tab-spaces]')->wait(2);
-    $page->select('[data-testid=map-filter-building]', $this->building->building_id)->wait(2);
-    $page->select('[data-testid=map-filter-floor]', '1')->wait(2);
-    $page->click('[data-testid=map-editor-new]')->wait(2)
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-spaces]")'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "'.$this->building->building_id.'")'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-floor]", "1")'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
+    $page->wait(2)
         ->assertValue('[data-testid=map-form-building]', $this->building->building_id)
         ->assertValue('[data-testid=map-form-floor]', '1');
 
-    $page->select('[data-testid=map-form-kind]', 'office')->wait(1);
-    $page->fill('[data-testid=map-form-name]', 'Cubículo 7');
+    $page->script(mapEditorOnce('window.__select("[data-testid=map-form-kind]", "office")'));
+    $page->wait(1);
+    $page->script(mapEditorOnce('window.__type("[data-testid=map-form-name]", "Cubículo 7")'));
     foreach ($corners as $index => $corner) {
-        $page->fill('[aria-label="Coordenada '.($index + 1).'"]', $corner);
+        $page->script(mapEditorOnce('window.__type(\'[aria-label="Coordenada '.($index + 1).'"]\', "'.$corner.'")'));
     }
 
     // El visor dibuja lo tecleado; al guardar, la lista y el borrador traen la oficina y el interior del edificio queda abierto.
     $page->wait(3)->assertScript('window.UbicaTec.state.preview.points.length', 4);
-    $page->click('[data-testid=map-form-save]')->wait(4)
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-form-save]")'));
+    $page->wait(4)
         ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 1)
         ->assertSee('Oficina Cubículo 7')
         ->assertScript('window.UbicaTec.data.SPACES.map((s) => s.name)', ['Cubículo 7'])
