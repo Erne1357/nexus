@@ -118,6 +118,10 @@
                                         @if (in_array($element->id, $violationIds, true))
                                             <x-core::status-badge tone="error" label="Fuera de regla" />
                                         @endif
+                                        {{-- Una entrada que nadie ha confirmado: guardarla desde su formulario la confirma. --}}
+                                        @if ($element->attributes['estimated'] ?? false)
+                                            <x-core::status-badge tone="warning" label="Estimada" />
+                                        @endif
                                         @unless ($element->is_active)
                                             <x-core::status-badge tone="neutral" label="Oculto" />
                                         @endunless

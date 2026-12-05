@@ -271,7 +271,8 @@ new class extends Component
      * - `fields`: sus campos que no son atributos, y `attributes`: las llaves de `attributes` que lleva el formulario;
      * - `load`: pone en `form` lo suyo, del elemento o, en un alta (null), de donde se abrió (`parentId` y el piso);
      * - `updated` (opcional): lo que hace cuando el admin cambia uno de sus campos;
-     * - `rules`: la forma de sus campos, y `options`: lo que su parcial lista;
+     * - `rules`: la forma de sus campos, y `options`: lo que su parcial lista y, si la tiene, `saveNote`, la línea que va
+     *   arriba de «Guardar» con lo que el guardado hará además de guardar;
      * - `data`: lo que manda a su Action, sin las coordenadas;
      * - `authorize` (opcional): la policy del catálogo que su guardado escribe; sin catálogo, no hay nada que pedir;
      * - `save`: su Action, con el campus, el elemento, los datos y el `updated_at` que se vio;

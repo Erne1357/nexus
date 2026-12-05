@@ -229,6 +229,19 @@ it('Entradas: lista las entradas con su nombre y el de su edificio, y la búsque
         ->set('search', '')->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
 });
 
+it('Entradas: el renglón dice el nombre y el edificio sin el tipo delante, y lleva «Estimada» hasta que el admin la guarda', function () {
+    $entrance = MapElement::factory()->for($this->campus)->entrance($this->building)->create(['name' => 'Acceso estimado', 'attributes' => ['estimated' => true]]);
+    $page = Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'entrances')
+        ->assertSee('Acceso estimado · Edificio Y')->assertDontSee('Entrada Acceso')->assertSee('Estimada');
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'entrances', 'elementId' => $entrance->id])
+        ->call('saveElement')->assertHasNoErrors();
+
+    // Guardarla la confirma y no le toca el nombre: renombrarla es del admin.
+    $page->dispatch('map-element-saved')->assertSee('Acceso estimado · Edificio Y')->assertDontSee('Estimada');
+    expect($entrance->fresh())->name->toBe('Acceso estimado')->and($entrance->fresh()->attributes['estimated'])->toBeFalse();
+});
+
 it('Andadores: un andador sin nombre se lista con su tipo y el número de su llave', function () {
     MapElement::factory()->for($this->campus)->walkway()->create(['key' => 'walk-12']);
 

@@ -46,9 +46,10 @@ class MapElement extends Model
     /**
      * Cómo se nombra el elemento en un mensaje o en la lista: la etiqueta de su tipo y su nombre o, sin nombre, su
      * llave («Oficina Cubículo 9»). El terreno es solo su etiqueta; un edificio lleva el nombre de su edificio del
-     * catálogo si lo tiene; un salón o laboratorio, la clave de su salón del catálogo; y una entrada, su nombre y el de su
-     * edificio del catálogo («Entrada · Edificio Sistemas»). Quien lista carga `building` y `room` antes. Si el texto ya empieza con la etiqueta,
-     * no se repite («Edificio Rivera Lara», no «Edificio Edificio Rivera Lara»).
+     * catálogo si lo tiene; un salón o laboratorio, la clave de su salón del catálogo; y una entrada, su nombre (sin el
+     * tipo delante: casi todas se llaman «Acceso estimado») y el de su edificio del catálogo («Acceso estimado · Edificio
+     * Sistemas»; sin nombre, «Entrada · Edificio Sistemas»). Quien lista carga `building` y `room` antes. Si el texto ya
+     * empieza con la etiqueta, no se repite («Edificio Rivera Lara», no «Edificio Edificio Rivera Lara»).
      *
      * @return Attribute<string, never>
      */
@@ -68,7 +69,7 @@ class MapElement extends Model
             };
 
             if ($this->kind === MapElementKind::Entrance) {
-                $label = $name === null ? $kind : (mb_stripos($name, $kind) === 0 ? $name : "{$kind} {$name}");
+                $label = $name ?? $kind;
 
                 return $this->building === null ? $label : "{$label} · {$this->building->name}";
             }
