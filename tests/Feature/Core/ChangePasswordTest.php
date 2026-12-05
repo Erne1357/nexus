@@ -50,7 +50,7 @@ it('deja cerrar la sesión sin cambiar la contraseña', function () {
     $this->assertGuest();
 });
 
-it('cambia la contraseña, apaga must_change_password y muestra el acuse con el botón para entrar al inicio', function () {
+it('cambia la contraseña, apaga must_change_password y muestra el acuse en la escena del login con el botón para entrar al inicio', function () {
     $user = firstAccessUser();
 
     $this->actingAs($user)
@@ -67,7 +67,8 @@ it('cambia la contraseña, apaga must_change_password y muestra el acuse con el 
         ->assertOk()
         ->assertSee('Tu contraseña se actualizó.')
         ->assertSee('Entrar a Nexus')
-        ->assertSee('href="'.url('/').'"', false);
+        ->assertSee('href="'.url('/').'"', false)
+        ->assertSee('data-login-scene', false);
 
     $user->refresh();
 
@@ -185,7 +186,10 @@ it('en un cambio voluntario regresa a la pantalla de cambio y avisa que la contr
         ->assertRedirect(route('user-password.edit'))
         ->assertSessionHas('status', 'password-updated');
 
-    $this->get(route('user-password.edit'))->assertSee('Tu contraseña se actualizó.');
+    $this->get(route('user-password.edit'))
+        ->assertSee('Tu contraseña se actualizó.')
+        ->assertSee('Ir al inicio')
+        ->assertDontSee('data-login-scene', false);
 });
 
 it('responde 403 a una petición JSON o de Livewire mientras la contraseña siga pendiente', function (array $headers) {
