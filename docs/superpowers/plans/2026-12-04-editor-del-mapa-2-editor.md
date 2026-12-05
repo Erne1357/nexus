@@ -141,6 +141,29 @@ Lo que la etapa 4 dejó distinto de lo que este plan suponía. Manda sobre el te
 | 11 | Con un formulario abierto, un toque solo lee el punto (a la altura de `seenY()`): elegir elementos aplica cuando no hay formulario. |
 | 12 | El padre de una fila es el id del elemento estacionamiento, no un edificio del catálogo. |
 
+## Ajustes tras la etapa 5
+
+Lo que la etapa 5 dejó distinto de lo que este plan suponía. Manda sobre el texto de las tareas 12 y 13.
+
+- **Las pestañas viven en `App\Modules\Facilities\Enums\MapEditorTab`:** etiqueta, tipos, si van dentro de un edificio, el botón de alta y `holds($elemento)` (tipo y lugar), que usan el `mount` del formulario y `pickElement` de la página. La página y el componente ya no tienen su propia lista.
+- **Cada pestaña dice si lleva foto y si se oculta** (`photo`, `hideable` en su definición). Entradas, Andadores y Áreas no llevan foto; el terreno no se oculta.
+- **Etiquetas:** `MapElement::listLabel` es la del renglón y la del encabezado del formulario («Andador 12», «Acceso estimado · Edificio W», la clave del salón); `label` conserva la llave completa para la bitácora y los mensajes de publicar.
+- **Una entrada** se confirma al guardarla desde el editor (`estimated` en false) y su nombre no se toca; la lista marca las estimadas.
+- **El visor (`edit.js`):** `window.UbicaTec.elementAt({x, z}, pestaña)` decide qué hay en un punto y es lo mismo que usa el toque; en Entradas dibuja un punto por entrada; un elemento elegido con un toque abre sin mover la cámara; un toque nunca cambia de pestaña. `main-*.js` pesa 83,772 bytes y `edit-*.js` 5,206.
+- **Publicar** avisa cuando el mapa se quedaría sin punto de partida (ningún estacionamiento exterior activo se llama «principal»).
+- **Pruebas de navegador del editor:** el complemento repite todo `script()` y `assertScript()` que tarde más de un segundo, y la página corre cada copia. Un script con efecto (un toque, un clic, un evento, un `push`) va por `mapEditorOnce()`. En la pantalla del editor no se usan `click`, `select`, `fill` ni `press` de Playwright (se pasan de tiempo sin GPU): van `window.__click`, `__type`, `__select` y `__tap`. Se espera una condición con `assertScript`, no un `wait(n)` más largo.
+- **La suite completa** se corre con 12 procesos: con 8, un proceso llega al límite de 1 GB de PHP.
+
+**Por tarea:**
+
+| Tarea | Ajuste |
+|---|---|
+| 12 | `MapEditorTab` gana lo único que le falta: el contenedor de la pestaña (edificio en Espacios, estacionamiento en Estacionamientos). De ahí salen el filtro de la página, «el alta pide primero el contenedor», el contenedor tocado que acota la lista y el `parentId` que recibe el formulario; hoy cada uno pregunta `tab === 'spaces'`. Los dos filtros guardan ids distintos: un `building_id` del catálogo y el id de un elemento. |
+| 12 | `photo` y `hideable` se repiten en cinco definiciones: con la sexta pasan a tener valor por omisión. `loaded` cubre `fields` y `attributes`, para no listar un atributo dos veces solo para compararlo. |
+| 12 | `edit()` de la página pregunta `holds()`, como `pickElement`. En Estacionamientos el visor ya avisa el estacionamiento tocado y la página todavía no hace nada con él. |
+| 12 | Un estacionamiento dentro de un edificio no lleva filas de cajones: la pestaña lista solo los exteriores. |
+| 13 | En la pestaña `parkings`, `elementAt` devuelve primero la fila cuya línea de frente queda a 1.5 m o menos y después el estacionamiento. `stalls.js` no entra al Inicio si no hay filas. |
+
 ## Modelos por tarea
 
 `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.
