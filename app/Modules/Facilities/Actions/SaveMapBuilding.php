@@ -46,6 +46,9 @@ final class SaveMapBuilding
      */
     public function handle(Campus $campus, ?MapElement $element, array $data): MapElement
     {
+        // Una sola vez y con la regla del catálogo: edificio, elemento, `key` y `map_key` llevan el mismo nombre.
+        $data['name'] = $this->rules->normalizeName($data['name']);
+
         return DB::transaction(fn (): MapElement => $element === null ? $this->create($campus, $data) : $this->update($element, $data));
     }
 

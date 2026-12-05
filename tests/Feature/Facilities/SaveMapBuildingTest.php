@@ -80,3 +80,30 @@ it('MP-09: al editar renombra el mismo edificio y conserva su llave', function (
         ->and($element->building->fresh())->code->toBe('ZZ')->name->toBe('Edificio Zeta')->map_key->toBe('Edificio Z')
         ->and(Building::count())->toBe(1);
 });
+
+it('MP-09: un nombre con espacios queda recortado igual en el edificio, el elemento, su llave y el map_key', function () {
+    $element = ($this->save)(null, ['name' => '  Edificio Z  ']);
+
+    expect($element->fresh())->name->toBe('Edificio Z')->key->toBe('Edificio Z')
+        ->and($element->building->fresh())->name->toBe('Edificio Z')->map_key->toBe('Edificio Z');
+});
+
+it('MP-09: al editar, un nombre con espacios queda recortado igual en el edificio y el elemento', function () {
+    $element = ($this->save)();
+    ($this->save)($element, ['name' => '  Edificio Zeta  ']);
+
+    expect($element->fresh()->name)->toBe('Edificio Zeta')->and($element->building->fresh()->name)->toBe('Edificio Zeta');
+});
+
+it('MP-09: si al editar el contorno no pasa, el edificio del catálogo no cambia', function () {
+    $element = ($this->save)();
+
+    try {
+        ($this->save)($element, ['code' => 'ZZ', 'name' => 'Otro', 'points' => mapLatLng([[900, 0], [940, 0], [940, 20], [900, 20]])]);
+        $this->fail('Debió lanzar ValidationException.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey('points');
+    }
+
+    expect($element->building->fresh())->code->toBe('Z')->name->toBe('Edificio Z');
+});
