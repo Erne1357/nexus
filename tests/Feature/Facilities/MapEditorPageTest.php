@@ -224,6 +224,15 @@ describe('pestaña Espacios', function () {
             ->set('buildingFilter', '')->assertSet('buildingFilter', null)->assertDontSee('Cubículo Y1')->assertSee('Cubículo Z2');
     });
 
+    it('«Todos los pisos» después de elegir un piso vuelve a listar los dos', function () {
+        ($this->office)($this->other, 'Cubículo Z1');
+        ($this->office)($this->other, 'Cubículo Z2', 2);
+
+        // El select manda '' en «Todos los pisos».
+        ($this->spaces)()->set('floorFilter', 2)->assertDontSee('Cubículo Z1')
+            ->set('floorFilter', '')->assertSet('floorFilter', null)->assertSee('Cubículo Z1')->assertSee('Cubículo Z2');
+    });
+
     it('MP-08: una cancha con edificio sale en Espacios y no en Áreas; una sin edificio, al revés', function () {
         MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
         MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha de fútbol']);
