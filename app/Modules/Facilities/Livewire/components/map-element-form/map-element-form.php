@@ -12,6 +12,7 @@ use App\Modules\Facilities\Livewire\Concerns\EditsMapAreas;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapBuildings;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapEntrances;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapSpaces;
+use App\Modules\Facilities\Livewire\Concerns\EditsMapStallRows;
 use App\Modules\Facilities\Livewire\Concerns\EditsMapWalkways;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
@@ -51,7 +52,7 @@ use Livewire\WithFileUploads;
  */
 new class extends Component
 {
-    use EditsMapAreas, EditsMapBuildings, EditsMapEntrances, EditsMapSpaces, EditsMapWalkways, WithFileUploads;
+    use EditsMapAreas, EditsMapBuildings, EditsMapEntrances, EditsMapSpaces, EditsMapStallRows, EditsMapWalkways, WithFileUploads;
 
     private const string POINT_MESSAGE = 'Escribe la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
 
@@ -62,7 +63,7 @@ new class extends Component
     #[Locked]
     public ?string $elementId = null;
 
-    /** De quién cuelga un alta: en Espacios, el edificio del catálogo (`building_id`) que la página tiene en su filtro. */
+    /** De quién cuelga un alta: en Espacios, el edificio del catálogo (`building_id`) y en Estacionamientos, el elemento del estacionamiento, los que la página tiene en su filtro. */
     #[Locked]
     public ?string $parentId = null;
 
@@ -104,8 +105,7 @@ new class extends Component
      */
     public function mount(string $tab, ?string $elementId = null, ?string $parentId = null, ?int $floor = null): void
     {
-        // Estacionamientos todavía no se edita: sin botón de alta, el formulario no abre.
-        abort_if(MapEditorTab::tryFrom($tab)?->newLabel() === null, 404);
+        abort_if(MapEditorTab::tryFrom($tab) === null, 404);
 
         $this->tab = $tab;
         $this->elementId = $elementId;
@@ -294,7 +294,7 @@ new class extends Component
             MapEditorTab::Entrances => $this->entrancesTab(),
             MapEditorTab::Walkways => $this->walkwaysTab(),
             MapEditorTab::Areas => $this->areasTab(),
-            default => abort(404),
+            MapEditorTab::Parkings => $this->stallRowsTab(),
         } + ['photo' => false, 'hideable' => fn (): bool => true];
     }
 

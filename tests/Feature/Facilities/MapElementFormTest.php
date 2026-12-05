@@ -839,3 +839,109 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
         expect($html)->toContain('Primer error.')->toContain('Segundo error.');
     });
 });
+
+/*
+| La pestaña Estacionamientos (MP-10): las filas de cajones de un estacionamiento de afuera. Solo se dibujan: ningún
+| cajón es un registro.
+*/
+
+describe('pestaña Estacionamientos', function () {
+    beforeEach(function () {
+        $this->building = MapElement::factory()->for($this->campus)->building()->create();
+        $this->parking = MapElement::factory()->for($this->campus)->parking()->create();
+        $this->at = fn (array $meters): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$meters));
+        $this->row = fn (?string $id = null, ?string $parent = 'parking', ?User $user = null): Testable => Livewire::actingAs($user ?? $this->admin)
+            ->test('facilities::components.map-element-form', ['tab' => 'parkings', 'elementId' => $id, 'parentId' => $parent === 'parking' ? $this->parking->id : $parent]);
+        $this->points = fn (): array => [($this->at)([105, 5]), ($this->at)([130, 5])];
+    });
+
+    it('MP-10: da de alta una fila de cajones dentro de su estacionamiento', function () {
+        $parking = $this->parking;
+        $at = $this->at;
+        $form = fn (): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'parkings', 'elementId' => null, 'parentId' => $parking->id]);
+
+        $form()->assertSet('form.depth', 5)->assertSet('form.side', 'left')
+            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 2.2)
+            ->set('form.stall', 'accessible')->assertSet('form.depth', 5)
+            ->set('form.points', [$at([105, 5]), $at([130, 5])])->set('form.count', 10)->assertSee('Cada cajón: 2.5 m')
+            ->call('saveElement')->assertHasNoErrors();
+        $form()->set('form.points', [$at([95, 5]), $at([130, 5])])->set('form.count', 10)->call('saveElement')->assertHasErrors('form.points');
+        $form()->set('form.points', [$at([105, 5]), $at([130, 5])])->set('form.count', 50)->call('saveElement')->assertHasErrors('form.count');
+
+        expect(MapElement::query()->where('kind', MapElementKind::StallRow)->sole())->parent_id->toBe($parking->id)
+            ->and(MapElement::query()->where('kind', MapElementKind::StallRow)->sole()->attributes)->toMatchArray(['count' => 10, 'stall' => 'accessible', 'side' => 'left', 'depth' => 5]);
+    });
+
+    it('cambiar el tipo no pisa el fondo que el admin tecleó para el mismo tipo', function () {
+        ($this->row)()->set('form.stall', 'motorcycle')->set('form.depth', 2)->set('form.stall', 'motorcycle')->assertSet('form.depth', 2)
+            ->set('form.stall', 'normal')->assertSet('form.depth', 5)->set('form.depth', 4)
+            ->set('form.stall', 'accessible')->assertSet('form.depth', 4);
+    });
+
+    it('debajo del número de cajones dice el ancho de cada uno, y nada mientras falte un dato', function () {
+        ($this->row)()->assertDontSee('Cada cajón')
+            ->set('form.count', 10)->assertDontSee('Cada cajón')
+            ->set('form.points', [($this->at)([105, 5]), 'no es una coordenada'])->assertDontSee('Cada cajón')
+            ->set('form.points', ($this->points)())->assertSee('Cada cajón: 2.5 m')
+            ->set('form.count', 0)->assertDontSee('Cada cajón');
+    });
+
+    it('el estacionamiento es de solo lectura al editar, y las opciones de tipo y lado son las de las reglas', function () {
+        $row = MapElement::factory()->for($this->campus)->stallRow($this->parking)->create();
+
+        ($this->row)($row->id, null)->assertSet('form.stall', 'normal')->assertSet('form.count', 10)->assertDontSeeHtml('wire:model="form.parent_id"')
+            ->assertViewHas('stallOptions', fn (array $options): bool => array_column($options, 'id') === ['normal', 'accessible', 'motorcycle'])
+            ->assertViewHas('sideOptions', fn (array $options): bool => array_column($options, 'id') === ['left', 'right', 'both']);
+    });
+
+    it('guardar solo el número de cajones no regresa el fondo que se cambió con el formulario abierto', function () {
+        $this->freezeTime();
+        $row = MapElement::factory()->for($this->campus)->stallRow($this->parking)->create();
+        $form = ($this->row)($row->id, null);
+        app(UpdateMapElement::class)->handle($row, ['attributes' => ['depth' => 4]]);
+
+        $form->set('form.count', 8)->call('saveElement')->assertHasNoErrors();
+
+        expect($row->fresh()->attributes)->toMatchArray(['count' => 8, 'depth' => 4, 'stall' => 'normal'])->and($row->fresh()->points)->toBe($row->points);
+    });
+
+    it('guardar una fila sin tocar nada no escribe nada', function () {
+        $row = MapElement::factory()->for($this->campus)->stallRow($this->parking)->create();
+        $before = $row->fresh()->updated_at;
+        $logged = Activity::count();
+        $this->travel(1)->minutes();
+
+        ($this->row)($row->id, null)->call('saveElement')->assertHasNoErrors()->assertDispatched('map-element-saved');
+
+        expect($row->fresh()->updated_at)->toEqual($before)->and(Activity::count())->toBe($logged);
+    });
+
+    it('una fila se oculta y se vuelve a mostrar, y no lleva foto', function () {
+        $row = MapElement::factory()->for($this->campus)->stallRow($this->parking)->create();
+
+        ($this->row)($row->id, null)->assertDontSeeHtml('wire:model="photo"')->assertSee('Ocultar del mapa')->call('hideElement');
+        expect($row->fresh()->is_active)->toBeFalse();
+    });
+
+    it('un estacionamiento dentro de un edificio, otro que no es de este campus o ninguno no abren el alta de una fila', function (Closure $parent) {
+        ($this->row)(null, $parent($this->campus, $this->building))->assertNotFound();
+    })->with([
+        'dentro de un edificio' => [fn (Campus $campus, MapElement $building): string => MapElement::factory()->for($campus)->parking()->create(['building_id' => $building->building_id, 'floor' => 1])->id],
+        'de otro campus' => [fn (): string => MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->parking()->create()->id],
+        'una cancha' => [fn (Campus $campus): string => MapElement::factory()->for($campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha'])->id],
+        'ninguno' => [fn (): ?string => null],
+    ]);
+
+    it('MP-06: sin el permiso, la fila no abre ni guarda', function () {
+        $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+        $row = MapElement::factory()->for($this->campus)->stallRow($this->parking)->create();
+
+        ($this->row)(null, 'parking', $user)->assertForbidden();
+        ($this->row)($row->id, null, $user)->assertForbidden();
+
+        $form = ($this->row)($row->id, null);
+        $this->actingAs($user);
+        $form->set('form.count', 5)->call('saveElement')->assertForbidden();
+        expect($row->fresh()->attributes['count'])->toBe(10);
+    });
+});

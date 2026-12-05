@@ -25,8 +25,10 @@ use Mary\Traits\Toast;
  * trait PublishesMap. Lee con MapElementQuery.
  *
  * La pestaña Espacios acota su lista por edificio y piso (`buildingFilter`, `floorFilter`, en la dirección): el alta de
- * un espacio pide primero el edificio, y el visor abre por dentro el edificio del filtro (`interiorId`). Los filtros son
- * de esa pestaña: al cambiar a otra se quitan.
+ * un espacio pide primero el edificio, y el visor abre por dentro el edificio del filtro (`interiorId`). La pestaña
+ * Estacionamientos acota la suya por estacionamiento de afuera (`parkingFilter`) y su alta pide primero el estacionamiento.
+ * Los dos filtros guardan ids distintos (el edificio del catálogo; el elemento del estacionamiento) y son de su pestaña:
+ * al cambiar a otra se quitan.
  *
  * Revisar todo el borrador contra las reglas de captura (MP-12) corre geometría sobre cientos de elementos, así que no se
  * hace en cada render: `checkDraft()` lo hace al abrir la pantalla, cuando el formulario avisa que guardó o cambió algo y
@@ -53,6 +55,10 @@ new #[Title('Editor del mapa')] class extends Component
     /** Espacios: el piso que se lista y que el visor abre, 1 o 2; null, los dos. */
     #[Url]
     public ?int $floorFilter = null;
+
+    /** Estacionamientos: el id del elemento del estacionamiento de afuera cuyas filas se listan y en el que se da de alta; null, todos. */
+    #[Url]
+    public ?string $parkingFilter = null;
 
     /** El elemento del edificio del filtro: el que el visor abre por dentro. El navegador no lo puede cambiar. */
     #[Locked]
@@ -107,6 +113,7 @@ new #[Title('Editor del mapa')] class extends Component
                 $this->search,
                 $this->withHidden,
                 buildingId: $this->buildingFilter,
+                parentId: $this->parkingFilter,
                 floor: $this->floorFilter,
                 inBuilding: $tab->inBuilding(),
             ),
@@ -114,25 +121,26 @@ new #[Title('Editor del mapa')] class extends Component
             // Donde el alta cuelga de un contenedor, pide primero el del filtro.
             'newLabel' => $container !== null && $this->containerId() === null ? null : $new,
             'containerId' => $this->containerId(),
-            // null fuera de Espacios.
+            // null fuera de Espacios y de Estacionamientos.
             'buildingOptions' => $container === MapElementKind::Building && $campus !== null ? $elements->buildingOptions($campus->id) : null,
-            'formKey' => implode('-', array_filter(['form', $this->tab, $this->editingId ?? 'new', $this->buildingFilter, $this->floorFilter])),
+            'parkingOptions' => $container === MapElementKind::Parking && $campus !== null ? $elements->parkingOptions($campus->id) : null,
+            'formKey' => implode('-', array_filter(['form', $this->tab, $this->editingId ?? 'new', $this->buildingFilter, $this->floorFilter, $this->parkingFilter])),
         ];
     }
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['tab', 'search', 'withHidden', 'buildingFilter', 'floorFilter'], true)) {
+        if (in_array($property, ['tab', 'search', 'withHidden', 'buildingFilter', 'floorFilter', 'parkingFilter'], true)) {
             $this->resetPage();
         }
 
         if ($property === 'tab') {
             $this->normalizeTab();
             $this->closeForm();
-            $this->reset('buildingFilter', 'floorFilter');
+            $this->reset('buildingFilter', 'floorFilter', 'parkingFilter');
         }
 
-        if (in_array($property, ['tab', 'buildingFilter', 'floorFilter'], true)) {
+        if (in_array($property, ['tab', 'buildingFilter', 'floorFilter', 'parkingFilter'], true)) {
             $this->normalizeFilters(app(MapElementQuery::class));
         }
     }
@@ -150,7 +158,7 @@ new #[Title('Editor del mapa')] class extends Component
      */
     public function edit(string $id, MapElementQuery $elements): void
     {
-        $this->open($this->editable($id, $elements));
+        $this->openIfHeld($this->editable($id, $elements));
     }
 
     /**
@@ -205,21 +213,34 @@ new #[Title('Editor del mapa')] class extends Component
             return;
         }
 
-        if ($element !== null && $tab->holds($element->kind, $element->building_id !== null)) {
-            $this->open($element);
-        }
+        $this->openIfHeld($element);
     }
 
     /**
      * Un contenedor tocado en el visor queda en el filtro de la pestaña. Un edificio sin edificio del catálogo no tiene
-     * espacios que listar.
+     * espacios que listar, y un estacionamiento dentro de un edificio no lleva filas.
      */
     private function pickContainer(MapElement $container, MapElementQuery $elements): void
     {
-        if ($container->building_id !== null) {
+        if ($container->kind === MapElementKind::Building && $container->building_id !== null) {
             $this->buildingFilter = $container->building_id;
-            $this->normalizeFilters($elements);
-            $this->resetPage();
+        } elseif ($container->kind === MapElementKind::Parking && $container->building_id === null) {
+            $this->parkingFilter = $container->id;
+        } else {
+            return;
+        }
+
+        $this->normalizeFilters($elements);
+        $this->resetPage();
+    }
+
+    /**
+     * Abre el elemento si es de la pestaña activa, por su tipo y su lugar, como el formulario.
+     */
+    private function openIfHeld(?MapElement $element): void
+    {
+        if ($element !== null && $this->editorTab()->holds($element->kind, $element->building_id !== null)) {
+            $this->open($element);
         }
     }
 
@@ -270,13 +291,14 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * El contenedor que la pestaña tiene elegido en su filtro: el edificio del catálogo (`building_id`) en Espacios; null
-     * si no lo hay o la pestaña no cuelga de nada.
+     * El contenedor que la pestaña tiene elegido en su filtro: el edificio del catálogo (`building_id`) en Espacios, el
+     * elemento del estacionamiento en Estacionamientos; null si no lo hay o la pestaña no cuelga de nada.
      */
     private function containerId(): ?string
     {
         return match ($this->editorTab()->container()) {
             MapElementKind::Building => $this->buildingFilter,
+            MapElementKind::Parking => $this->parkingFilter,
             default => null,
         };
     }
@@ -297,6 +319,9 @@ new #[Title('Editor del mapa')] class extends Component
 
         $this->buildingFilter = $building?->building_id;
         $this->interiorId = $building?->id;
+        $this->parkingFilter = $this->editorTab()->container() === MapElementKind::Parking && $this->parkingFilter !== null && $elements->mapCampusId() !== null
+            ? $elements->exteriorParking($elements->mapCampusId(), $this->parkingFilter)?->id
+            : null;
         $this->floorFilter = $filtered && in_array($this->floorFilter, [1, 2], true) ? $this->floorFilter : null;
     }
 

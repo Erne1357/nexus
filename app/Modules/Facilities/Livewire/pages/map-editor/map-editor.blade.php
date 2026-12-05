@@ -5,7 +5,8 @@
     base, el aviso del comando que lo carga.
 
     Cada pestaña que ya se edita aquí lleva su botón de alta (`$newLabel`) y su formulario (`$editable`); las demás, una
-    nota. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio.
+    nota. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio;
+    la de Estacionamientos, su filtro de estacionamiento (`$parkingOptions`), y su alta pide primero el estacionamiento.
 
     Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña,
     lo que el formulario tiene abierto y, en Espacios, el edificio y el piso de los filtros (el visor abre ese edificio por
@@ -106,6 +107,15 @@
                         </div>
                         @if ($newLabel === null)
                             <p class="mb-3 text-sm text-neutral">Elige un edificio para dar de alta un espacio.</p>
+                        @endif
+                    @endif
+
+                    @if ($parkingOptions !== null)
+                        <div class="mb-3" data-testid="map-editor-filters">
+                            <x-select wire:model.live="parkingFilter" :options="$parkingOptions" placeholder="Todos los estacionamientos" placeholder-value="" aria-label="Estacionamiento" data-testid="map-filter-parking" />
+                        </div>
+                        @if ($newLabel === null)
+                            <p class="mb-3 text-sm text-neutral">Elige un estacionamiento para dar de alta una fila.</p>
                         @endif
                     @endif
 

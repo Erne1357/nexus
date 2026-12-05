@@ -82,6 +82,31 @@ final class MapElementQuery
     }
 
     /**
+     * El estacionamiento de afuera (sin edificio) del mapa del campus, activo u oculto: el único que lleva filas de
+     * cajones. El id puede llegar del navegador: uno que no es uuid, de otro campus o de otro tipo no existe.
+     */
+    public function exteriorParking(string $campusId, string $id): ?MapElement
+    {
+        return KeyLookup::find(MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Parking)->whereNull('building_id'), $id);
+    }
+
+    /**
+     * Los estacionamientos de afuera del mapa del campus, en su orden, como opciones de x-select: el filtro de la pestaña
+     * Estacionamientos del editor.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function parkingOptions(string $campusId): array
+    {
+        return MapElement::query()
+            ->where('campus_id', $campusId)->where('kind', MapElementKind::Parking)->whereNull('building_id')
+            ->orderBy('position')->orderBy('id')
+            ->get()
+            ->map(fn (MapElement $parking): array => ['id' => $parking->id, 'name' => $parking->listLabel])
+            ->all();
+    }
+
+    /**
      * La lista de una pestaña del editor: elementos de `$kinds`, con los ocultos si se piden y con el edificio y el salón
      * del catálogo, que son los que muestra su etiqueta. La búsqueda mira el nombre y la llave del
      * elemento y lo que el catálogo dice de él: el nombre y la clave de su edificio, en un edificio y en una entrada, y la

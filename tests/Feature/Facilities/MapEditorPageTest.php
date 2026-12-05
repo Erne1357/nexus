@@ -407,3 +407,75 @@ describe('pestaña Espacios', function () {
         ]);
     });
 });
+
+/*
+| La pestaña Estacionamientos (MP-10): la lista de filas de cajones se acota por estacionamiento de afuera, el alta pide
+| primero el estacionamiento y tocarlo en el visor lo elige.
+*/
+
+describe('pestaña Estacionamientos', function () {
+    beforeEach(function () {
+        $this->north = MapElement::factory()->for($this->campus)->parking()->create(['name' => 'Norte']);
+        $this->south = MapElement::factory()->for($this->campus)->parking()->create(['name' => 'Sur']);
+        $this->northRow = MapElement::factory()->for($this->campus)->stallRow($this->north)->create(['key' => 'fila-1']);
+        $this->southRow = MapElement::factory()->for($this->campus)->stallRow($this->south)->create(['key' => 'fila-2']);
+        $this->parkings = fn (array $query = []): Testable => Livewire::withQueryParams(['tab' => 'parkings', ...$query])->actingAs($this->admin)->test('facilities::pages.map-editor');
+    });
+
+    it('lista las filas de todos los estacionamientos o solo las del elegido', function () {
+        ($this->parkings)()->assertSee('Fila 1')->assertSee('Fila 2')
+            ->set('parkingFilter', $this->south->id)->assertDontSee('Fila 1')->assertSee('Fila 2')
+            ->set('parkingFilter', '')->assertSet('parkingFilter', null)->assertSee('Fila 1')->assertSee('Fila 2');
+    });
+
+    it('el filtro ofrece solo los estacionamientos de afuera de este campus, y uno que no lo es en la dirección se ignora', function () {
+        $inside = MapElement::factory()->for($this->campus)->parking()->create(['name' => 'Techado', 'building_id' => $this->building->building_id, 'floor' => 1]);
+        $other = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->parking()->create(['name' => 'Ajeno']);
+
+        ($this->parkings)()->assertViewHas('parkingOptions', fn (array $options): bool => array_column($options, 'id') === [$this->north->id, $this->south->id]);
+
+        foreach ([$inside->id, $other->id, $this->northRow->id, 'no-es-uuid'] as $id) {
+            ($this->parkings)(['parkingFilter' => $id])->assertSet('parkingFilter', null);
+        }
+
+        ($this->parkings)(['parkingFilter' => $this->north->id])->assertSet('parkingFilter', $this->north->id);
+    });
+
+    it('«Nueva fila» aparece solo con un estacionamiento elegido, y el alta abre el formulario', function () {
+        ($this->parkings)()->assertDontSeeHtml('data-testid="map-editor-new"')->assertSee('Elige un estacionamiento para dar de alta una fila.')
+            ->set('parkingFilter', $this->north->id)->assertSeeHtml('data-testid="map-editor-new"')->assertSee('Nueva fila')->assertDontSee('Elige un estacionamiento')
+            ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
+    });
+
+    it('tocar un estacionamiento en el visor lo elige en el filtro; tocar una fila abre su formulario', function () {
+        $inside = MapElement::factory()->for($this->campus)->parking()->create(['building_id' => $this->building->building_id, 'floor' => 1]);
+
+        ($this->parkings)()->call('pickElement', $this->south->id)->assertSet('parkingFilter', $this->south->id)->assertSet('editingId', null)->assertDontSee('Fila 1')
+            ->call('pickElement', $inside->id)->assertSet('parkingFilter', $this->south->id)
+            ->call('pickElement', $this->northRow->id)->assertSet('editingId', $this->northRow->id)->assertSeeLivewire('facilities::components.map-element-form');
+    });
+
+    it('cambiar de pestaña quita el filtro, y en Áreas tocar un estacionamiento abre su formulario', function () {
+        ($this->parkings)(['parkingFilter' => $this->north->id])->set('tab', 'areas')->assertSet('parkingFilter', null)
+            ->call('pickElement', $this->north->id)->assertSet('editingId', $this->north->id);
+    });
+
+    it('edit con un elemento de otra pestaña no abre nada', function () {
+        ($this->parkings)()->call('edit', $this->north->id)->assertSet('editingId', null)->assertDontSeeLivewire('facilities::components.map-element-form')
+            ->call('edit', $this->building->id)->assertSet('editingId', null)
+            ->call('edit', $this->northRow->id)->assertSet('editingId', $this->northRow->id);
+    });
+
+    it('MP-06: quien no edita el mapa no entra a la pestaña', function () {
+        $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+        actingAsRole($user, Role::Docente)->get(route('facilities.map', ['tab' => 'parkings']))->assertForbidden();
+    });
+
+    it('una fila se lista como «Fila», su número, su tipo y sus cajones', function () {
+        $row = MapElement::factory()->for($this->campus)->stallRow($this->north)->create(['key' => 'stall_row-3', 'attributes' => ['count' => 10, 'stall' => 'accessible', 'side' => 'left', 'depth' => 5]]);
+
+        expect($row->listLabel)->toBe('Fila 3 · Discapacitados · 10 cajones')->and($row->label)->toBe('Fila de cajones stall_row-3');
+        ($this->parkings)()->assertSee('Fila 3 · Discapacitados · 10 cajones');
+    });
+});

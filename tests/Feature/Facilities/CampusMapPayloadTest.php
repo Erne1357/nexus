@@ -1,6 +1,9 @@
 <?php
 
+use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Support\CampusMapPayload;
 use App\Modules\Facilities\Support\LegacyCampusMap;
 use App\Modules\Facilities\Support\MapElementData;
@@ -66,4 +69,17 @@ it('con ids marca cada elemento para el editor', function () {
     $payload = $this->builder->build($elements, withIds: true);
 
     expect($payload['tid'])->toBe('T1')->and($payload['gr'][0]['id'])->toBe('G1')->and($payload['gr'][0]['p'])->toHaveCount(3);
+});
+
+it('MP-10: publica las filas de cajones de los estacionamientos activos', function () {
+    $campus = Campus::factory()->create(['code' => 'C1']);
+    MapElement::factory()->for($campus)->terrain()->create();
+    $parking = MapElement::factory()->for($campus)->parking()->create();
+    MapElement::factory()->for($campus)->stallRow($parking)->create(['attributes' => ['count' => 10, 'stall' => 'accessible', 'side' => 'both', 'depth' => 5]]);
+    $hiddenParking = MapElement::factory()->for($campus)->parking()->hidden()->create(['points' => mapLatLng([[100, 100], [160, 100], [160, 130], [100, 130]])]);
+    MapElement::factory()->for($campus)->stallRow($hiddenParking)->create();
+
+    $payload = app(CampusMapPayload::class)->build(app(MapElementQuery::class)->draft($campus->id));
+
+    expect($payload['st'])->toBe([['a' => [105.0, 5.0], 'b' => [130.0, 5.0], 'n' => 10, 't' => 'accessible', 'side' => 'both', 'depth' => 5]]);
 });

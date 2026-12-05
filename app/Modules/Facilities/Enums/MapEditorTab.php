@@ -66,6 +66,7 @@ enum MapEditorTab: string
     {
         return match ($this) {
             self::Spaces => MapElementKind::Building,
+            self::Parkings => MapElementKind::Parking,
             default => null,
         };
     }
@@ -80,7 +81,7 @@ enum MapEditorTab: string
     }
 
     /**
-     * El botón y el encabezado de un alta; null en la pestaña que todavía no se edita.
+     * El botón y el encabezado de un alta; null en una pestaña que todavía no se edita (hoy ninguna).
      */
     public function newLabel(): ?string
     {
@@ -90,7 +91,7 @@ enum MapEditorTab: string
             self::Entrances => 'Nueva entrada',
             self::Walkways => 'Nuevo andador',
             self::Areas => 'Nueva área',
-            self::Parkings => null,
+            self::Parkings => 'Nueva fila',
         };
     }
 }
