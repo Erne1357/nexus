@@ -7,12 +7,14 @@ use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
+use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 
 /**
  * Las banderas de HC-15 de cada grupo activo (no cancelado), en una consulta: la única definición en SQL de lo que el
- * cierre revisa por grupo (sesiones, salones, docente dado de baja, justificación y choque duro vigente). La regla que
+ * cierre revisa por grupo (sesiones, salones, docente dado de baja, justificación y choque duro vigente, sin los que de
+ * momento no vetan: ClosingWaivedRules). La regla que
  * decide con ellas es GroupClosingFlags; la leen el veto (ClosingBlockersQuery), «Cierre de la carga» (LoadClosingQuery)
  * y «Avance del cierre» (ClosingBoardQuery).
  */
@@ -54,7 +56,7 @@ final class GroupClosingFlagsQuery
             ->selectRaw('(select count(*) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is null and s.kind <> ?) as roomless_sessions', [SessionKind::Virtual->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')
             ->selectRaw("coalesce(btrim(groups.close_justification), '') <> '' as justified")
-            ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as stored_hard_conflict', [ConflictSeverity::Hard->value]);
+            ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ? and not (c.rule = any (?::text[]))) as stored_hard_conflict', [ConflictSeverity::Hard->value, '{'.implode(',', ClosingWaivedRules::rules()).'}']);
     }
 
     /**
