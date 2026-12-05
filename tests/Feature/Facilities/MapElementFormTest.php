@@ -1,14 +1,17 @@
 <?php
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\UpdateBuilding;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -244,4 +247,65 @@ it('ocultar sobre un cambio de otra sesión se rechaza y el elemento sigue visib
     $form->call('hideElement')->assertHasErrors('form.points');
 
     expect($element->fresh()->is_active)->toBeTrue();
+});
+
+it('MP-09: no regresa la clave ni el nombre que el catálogo cambió con el formulario abierto', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+    $form = ($this->form)($element->id);
+    app(UpdateBuilding::class)->handle($element->building, ['code' => 'NVO', 'name' => 'Nombre nuevo']);
+
+    $form->set('form.description', 'Solo esto')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->building->fresh())->code->toBe('NVO')->name->toBe('Nombre nuevo')
+        ->and($element->fresh()->attributes['description'])->toBe('Solo esto');
+});
+
+it('guardar un edificio importado sin tocar su nombre no se lo pone al elemento ni escribe el catálogo', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create(['name' => null]);
+    $before = [$element->fresh()->updated_at, $element->building->fresh()->updated_at];
+    $this->travel(1)->minutes();
+
+    // Sin cambiar nada no se escribe nada: «Cambios sin publicar» no sube.
+    ($this->form)($element->id)->call('saveElement')->assertHasNoErrors();
+    expect([$element->fresh()->updated_at, $element->building->fresh()->updated_at])->toEqual($before);
+
+    ($this->form)($element->id)->set('form.description', 'Nueva')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->fresh())->name->toBeNull()->and($element->fresh()->attributes['description'])->toBe('Nueva')
+        ->and($element->building->fresh()->updated_at)->toEqual($before[1]);
+});
+
+it('MP-09: cambiar el nombre en el formulario renombra el edificio del catálogo y el elemento', function () {
+    $element = MapElement::factory()->for($this->campus)->building()->create(['name' => null]);
+
+    ($this->form)($element->id)->set('form.name', 'Edificio Zeta')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->fresh()->name)->toBe('Edificio Zeta')->and($element->building->fresh()->name)->toBe('Edificio Zeta');
+});
+
+it('MP-06, MP-09: quien edita el mapa sin permiso sobre los edificios guarda una descripción, pero no crea ni renombra un edificio', function () {
+    DB::table('position_permissions')->insert(['role' => Role::Personal->value, 'permission' => 'facilities.map.edit']);
+    app(GrantTable::class)->refresh();
+    $user = User::factory()->withRole(Role::Personal, ['org_unit_id' => communicationUnit()->id, 'campus_id' => $this->campus->id])->create();
+    $element = MapElement::factory()->for($this->campus)->building()->create();
+    $name = $element->building->name;
+    $form = fn (?string $id = null): Testable => Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'buildings', 'elementId' => $id]);
+
+    expect($user->can('update', $element))->toBeTrue()->and($user->can('update', $element->building))->toBeFalse();
+    $form($element->id)->assertOk()->set('form.description', 'Sí puede')->call('saveElement')->assertHasNoErrors();
+    expect($element->fresh()->attributes['description'])->toBe('Sí puede');
+
+    $form($element->id)->set('form.name', 'Otro nombre')->call('saveElement')->assertForbidden();
+    ($this->fill)($form())->set('form.points', $this->corners)->call('saveElement')->assertForbidden();
+
+    expect($element->building->fresh()->name)->toBe($name)->and(Building::count())->toBe(1);
+});
+
+it('cambiar una esquina deja las demás exactamente como estaban guardadas', function () {
+    $points = [[31.71954312345678, -106.41931212345678], [31.71954312345678, -106.41889012345678], [31.71936212345678, -106.41889012345678], [31.71936212345678, -106.41931212345678]];
+    $element = MapElement::factory()->for($this->campus)->building()->create(['points' => $points]);
+
+    ($this->form)($element->id)->set('form.points.1', '31.719543, -106.418891')->call('saveElement')->assertHasNoErrors();
+
+    expect($element->fresh()->points)->toBe([$points[0], [31.719543, -106.418891], $points[2], $points[3]]);
 });

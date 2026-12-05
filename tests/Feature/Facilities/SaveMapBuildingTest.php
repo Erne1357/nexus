@@ -140,3 +140,27 @@ it('un cambio solo del catálogo mueve el updated_at del elemento', function () 
 
     expect($element->fresh()->updated_at->gt($before))->toBeTrue()->and($element->building->fresh()->code)->toBe('Y');
 });
+
+it('MP-09: en una edición la clave y el nombre son opcionales y, sin ellos, el catálogo y el nombre del elemento no cambian', function () {
+    $element = ($this->save)();
+    MapElement::query()->whereKey($element->id)->update(['name' => null]);
+
+    app(SaveMapBuilding::class)->handle($this->campus, $element, ['attributes' => ['description' => 'Nueva']]);
+
+    expect($element->fresh())->name->toBeNull()->and($element->fresh()->attributes['description'])->toBe('Nueva')
+        ->and($element->building->fresh())->code->toBe('Z')->name->toBe('Edificio Z');
+});
+
+it('MP-09: en un alta la clave y el nombre son obligatorios', function (string $missing) {
+    $data = ($this->data)();
+    unset($data[$missing]);
+
+    try {
+        app(SaveMapBuilding::class)->handle($this->campus, null, $data);
+        $this->fail('Debió lanzar ValidationException.');
+    } catch (ValidationException $exception) {
+        expect($exception->errors())->toHaveKey($missing);
+    }
+
+    expect(Building::count())->toBe(0);
+})->with(['code', 'name']);

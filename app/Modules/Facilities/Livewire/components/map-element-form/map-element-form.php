@@ -9,8 +9,11 @@ use App\Modules\Facilities\Actions\SaveMapBuilding;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\MapShape;
+use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Queries\BuildingQuery;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use App\Modules\Facilities\Rules\BuildingRules;
 use App\Modules\Facilities\Rules\MapElementRules;
 use App\Modules\Facilities\Support\MapCoordinate;
 use App\Modules\Facilities\Support\MapPhotos;
@@ -30,11 +33,15 @@ use Livewire\WithFileUploads;
  *
  * El componente valida la forma de lo que se teclea (campos, coordenadas y foto en una sola vuelta: con cualquier falta
  * no escribe nada), llama a las Actions y pinta; las reglas del mapa son de las Actions y sus errores caen en el campo
- * del formulario (`failWith`). Cada método autoriza con MapElementPolicy: `create` sobre
- * el campus del mapa en un alta, `update` sobre el elemento en lo demás (MP-06). Guardar manda el `updated_at` que se vio
- * al abrir: si otra sesión cambió el elemento, la Action no guarda. Los puntos solo se mandan si el texto de alguna
- * coordenada cambió, para no redondear a 6 decimales los que se importaron. Avisa al visor con `map-editor-preview`
- * (en metros) y `map-editor-reload`, y a la página con `map-element-saved`.
+ * del formulario (`failWith`). Cada método autoriza con MapElementPolicy: `create` sobre el campus del mapa en un alta,
+ * `update` sobre el elemento en lo demás (MP-06); y como guardar un edificio también escribe el catálogo de Edificios,
+ * `authorizeCatalog` pide además BuildingPolicy cuando el guardado va a crear, restaurar o renombrar un edificio (MP-09).
+ *
+ * Guardar manda el `updated_at` que se vio al abrir: si otra sesión cambió el elemento, la Action no guarda. Y manda solo
+ * lo que el admin cambió: la clave y el nombre del catálogo viajan únicamente si su texto ya no es el que se abrió (un
+ * cambio hecho en Edificios con el formulario abierto no se regresa), y de las coordenadas, el renglón que no se tocó
+ * lleva el punto guardado con todos sus decimales y solo el tocado o agregado sale de lo tecleado (6 decimales). Avisa
+ * al visor con `map-editor-preview` (en metros) y `map-editor-reload`, y a la página con `map-element-saved`.
  */
 new class extends Component
 {
@@ -68,6 +75,10 @@ new class extends Component
     /** Los textos de las coordenadas tal como se abrieron. */
     #[Locked]
     public array $loadedPoints = [];
+
+    /** La clave y el nombre del catálogo tal como se abrieron; vacío en un alta. */
+    #[Locked]
+    public array $loadedCatalog = [];
 
     /** La ruta de la foto guardada. */
     #[Locked]
@@ -138,14 +149,16 @@ new class extends Component
         // Campos, coordenadas y foto en una sola vuelta: con cualquier falta no se escribe nada.
         $this->validate($this->rules() + ($this->photo === null ? [] : ['photo' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']]), $this->messages());
 
-        $data = ['code' => (string) $this->form['code'], 'name' => (string) $this->form['name'], 'attributes' => $this->attributeValues()];
+        // La clave y el nombre viajan solo si su texto cambió: lo que el admin no tocó se queda como esté en el catálogo.
+        $data = ['attributes' => $this->attributeValues()] + array_diff_assoc(Arr::only($this->form, ['code', 'name']), $this->loadedCatalog);
 
         // Sin cambios en los textos, `points` no viaja y los guardados quedan exactos.
         if ($element === null || $this->form['points'] !== $this->loadedPoints) {
-            $data['points'] = array_map(MapCoordinate::parse(...), array_values($this->form['points']));
+            $data['points'] = $this->points($element);
         }
 
         try {
+            $this->authorizeCatalog($element, $data);
             $saved = $this->persist($element, $data);
         } catch (ValidationException $e) {
             $this->failWith($e);
@@ -288,6 +301,7 @@ new class extends Component
         }
 
         $this->loadedPoints = $this->form['points'];
+        $this->loadedCatalog = Arr::only($this->form, ['code', 'name']);
         $this->storedDepartments = $this->form['departments'];
         $this->photoPath = $attributes['photo'] ?? null;
         $this->isActive = $element->is_active;
@@ -340,6 +354,56 @@ new class extends Component
             'photo.max' => 'La foto pesa más de 10 MB.',
             'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
         ];
+    }
+
+    /**
+     * Los puntos que viajan: el renglón cuyo texto sigue como se abrió lleva el punto guardado, con todos sus
+     * decimales; el que cambió o se agregó, lo tecleado.
+     *
+     * @return list<array{0: float, 1: float}>
+     */
+    private function points(?MapElement $element): array
+    {
+        $stored = $element?->points ?? [];
+        $points = [];
+
+        foreach (array_values($this->form['points']) as $index => $text) {
+            $untouched = isset($stored[$index]) && $text === ($this->loadedPoints[$index] ?? null);
+            $points[] = $untouched ? $stored[$index] : MapCoordinate::parse($text);
+        }
+
+        return $points;
+    }
+
+    /**
+     * Guardar un edificio también escribe el catálogo de Edificios, así que además pide su policy (MP-06, MP-09):
+     * `create` sobre el campus si el guardado va a crear o restaurar un edificio, y `update` sobre el edificio ligado
+     * si le va a cambiar la clave o el nombre. Lo que solo toca el mapa no pide nada del catálogo.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws ValidationException si la clave o el nombre no pasan las reglas del catálogo
+     */
+    private function authorizeCatalog(?MapElement $element, array $data): void
+    {
+        $rules = app(BuildingRules::class);
+        $campus = $this->campus();
+        $building = $element === null ? app(BuildingQuery::class)->byCode($campus->id, $rules->normalizeCode($data['code'])) : $element->building;
+
+        if ($element === null && ($building === null || $building->trashed())) {
+            $this->authorize('create', [Building::class, $campus]);
+
+            return;
+        }
+
+        $renames = $building !== null && (
+            (isset($data['code']) && $rules->normalizeCode($data['code']) !== $building->code)
+            || (isset($data['name']) && $rules->normalizeName($data['name']) !== $building->name)
+        );
+
+        if ($renames) {
+            $this->authorize('update', $building);
+        }
     }
 
     /**
@@ -401,6 +465,7 @@ new class extends Component
         $this->elementId = $element->id;
         $this->loadedAt = $element->updated_at?->toIso8601String();
         $this->loadedPoints = $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
+        $this->loadedCatalog = Arr::only($this->form, ['code', 'name']);
     }
 
     private function toggleActive(bool $active): void
