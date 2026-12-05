@@ -4,10 +4,13 @@
 //   enableEdit({tab, selected, building, floor})
 //                                enciende el modo para una pestaña del editor. `selected` es lo que el formulario tiene
 //                                abierto: el id de un elemento (se dibuja su contorno), otro valor en un alta o null sin
-//                                formulario; cuando cambia, la vista previa anterior se borra. Con la pestaña `spaces` el
+//                                formulario; cuando cambia, la vista previa anterior se borra. La cámara va a lo que se
+//                                abre, salvo que lo haya elegido un toque en el visor: eso ya está a la vista y la cámara
+//                                se queda donde el admin la tiene. Con la pestaña `spaces` el
 //                                visor muestra un edificio por dentro: el del espacio abierto en el formulario, en su
 //                                piso, o, sin él, el del filtro de la lista (`building`, el id del elemento del edificio)
 //                                en el piso del filtro (`floor`). Sin edificio, o en otra pestaña, el interior se cierra.
+//                                Con la pestaña `entrances` marca dónde está cada entrada (abajo, «entradas»).
 //   disableEdit()                lo apaga: un clic ya no avisa nada.
 //   preview({shape, points})     dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
 //                                y lleva la cámara a él; sin puntos, o con algo que no sea una lista de pares de números,
@@ -30,7 +33,8 @@ const accent=new THREE.Color('#c2201e');{const c=getComputedStyle(rootEl).getPro
 const over={depthTest:false,depthWrite:false,transparent:true};
 const lineM=new THREE.LineBasicMaterial({color:accent,...over}),fillM=new THREE.MeshBasicMaterial({color:accent,opacity:.3,side:THREE.DoubleSide,...over}),dotM=new THREE.MeshBasicMaterial({color:accent,...over});
 const dotG=new THREE.CircleGeometry(1,20);let pv=null;
-function preview(o){
+// `stay`: dibuja el contorno sin mover la cámara (lo que abrió un toque en el visor).
+function preview(o,stay){
   if(pv){scene.remove(pv);pv.traverse(x=>{if(x.geometry&&x.geometry!==dotG)x.geometry.dispose()});pv=null}
   // Solo se dibuja una lista de pares [x, z] de números finitos; cualquier otra cosa deja el visor sin vista previa.
   const pts=Array.isArray(o?.points)&&o.points.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]))?o.points.map(p=>[p[0],p[1]]):[];
@@ -43,28 +47,38 @@ function preview(o){
   const r=Math.max(.6,Math.min(3,span*.02));pts.forEach(([x,z])=>{const d=new THREE.Mesh(dotG,dotM);d.rotation.x=-Math.PI/2;d.position.set(x,0,z);d.scale.setScalar(r);pv.add(d)});
   // Con un edificio abierto por dentro el contorno va a la altura del piso que se ve, justo sobre sus espacios (que miden 1.9 m
   // desde su losa): en el piso 2 queda 6 m arriba, donde están sus salones, y no en el suelo.
-  pv.name='vista_previa';pv.position.y=S.open?(S.floor-1)*FH+2.1:.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);
+  pv.name='vista_previa';pv.position.y=S.open?(S.floor-1)*FH+2.1:.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);if(stay)return;
   // cámara: al centro del contorno, a la distancia que lo deja entero a la vista (en 2D, desde arriba)
   const t=new THREE.Vector3((x0+x1)/2,0,(z0+z1)/2),dir=S.view==='2d'?new THREE.Vector3(0,1,.0001):camera.position.clone().sub(controls.target).normalize();if(dir.y<.6){dir.y=.6;dir.normalize()}
   flyRaw(t.clone().add(dir.multiplyScalar(Math.min(1150,Math.max(70,span*1.6+40)))),t)}
+
+// ---------- entradas ----------
+// Una entrada no tiene malla que tocar (el marcador del Inicio solo sale con una ruta o con su edificio elegido): en su
+// pestaña cada una lleva un disco en su coordenada guardada, la que edita el formulario (ese marcador va pegado al muro),
+// gris la estimada y del color de acento la confirmada. Van bajo la vista previa y se quitan al salir de la pestaña.
+const estM=new THREE.MeshBasicMaterial({color:'#8A96A3',...over});let doors=null;
+function showDoors(on){if(on===!!doors)return;if(doors){scene.remove(doors);doors=null;return}
+  doors=new THREE.Group();doors.name='entradas';
+  D.DOORS.forEach(d=>{const m=new THREE.Mesh(dotG,d.declared?dotM:estM);m.rotation.x=-Math.PI/2;m.position.set(d.c[0],.6,d.c[1]);m.scale.setScalar(1.5);m.renderOrder=998;doors.add(m)});scene.add(doors)}
 
 // ---------- modo ----------
 // Contorno de cada elemento del borrador por su id: lo que el formulario abre se dibuja desde aquí.
 const OUT=new Map(),put=(id,shape,points)=>{if(id)OUT.set(id,{shape,points})};
 put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon',b.poly));D.SPACES.forEach(s=>put(s.eid,'polygon',s.poly));D.GROUNDS.forEach(g=>put(g.eid,'polygon',g.poly));D.GREENS.forEach(p=>put(p.eid,'polygon',p));
 D.WALKS.forEach(w=>put(w.eid,'line',w.p));D.DOORS.forEach(d=>put(d.eid,'point',[d.c]));D.STALLS.forEach(s=>put(s.id,'segment',[s.a,s.b]));
-let selected;
+// `tapped`: el id que el último toque eligió, hasta que la página conteste (enable): si es lo que abre, la cámara no se mueve.
+let selected,tapped=null;
 // El piso en que se puede abrir por dentro el edificio `bid`: `fl` o, si ese piso no tiene espacios, el primero que sí (el
 // visor no sabe mostrar un piso vacío); 0 si el edificio no tiene ningún espacio.
 const floorIn=(bid,fl)=>{const f=D.SPACES.filter(s=>s.building===bid).map(s=>s.floor);return f.includes(fl)?fl:f.length?Math.min(...f):0};
 // Deja abierto por dentro el edificio `bid` en ese piso; sin edificio, o si no tiene espacios, cierra el que esté abierto.
 function inside(bid,fl){const f=bid?floorIn(bid,fl):0;if(!f){if(S.open)closeInterior();return}if(S.open!==bid||S.floor!==f)openInterior(bid,f)}
-function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor:o?.floor||1};
+function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor:o?.floor||1};showDoors(tab==='entrances');
   // Antes de la vista previa: el contorno se dibuja a la altura del piso que queda abierto.
   const sp=tab==='spaces'?D.SPACES.find(s=>s.eid===id):null;
   inside(sp?sp.building:tab==='spaces'?D.BUILDINGS.find(b=>b.eid===o.building)?.id:null,sp?sp.floor:S.edit.floor);
-  if(id!==selected){selected=id;preview(OUT.get(id))}}
-function disable(){S.edit=null}
+  if(id!==selected){selected=id;preview(OUT.get(id),id===tapped)}tapped=null}
+function disable(){S.edit=null;showDoors(false)}
 
 // ---------- clic ----------
 // El plano que se lee es el que el admin ve: el suelo o, con un edificio abierto por dentro, el techo de los espacios del piso
@@ -103,7 +117,7 @@ function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=
   if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
   // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
   if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
-  const id=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id})}
+  const id=tapped=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id})}
 
 // Sonda para las pruebas de navegador: dónde cae en pantalla el punto [x, z] del plano que se lee (coordenadas de cliente).
 function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,seenY(),z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}

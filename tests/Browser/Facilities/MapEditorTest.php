@@ -32,6 +32,33 @@ function mapEditorOnce(string $script): string
     return "(() => { window.__ran ??= {}; return '{$key}' in window.__ran ? window.__ran.{$key} : (window.__ran.{$key} = ({$script})); })()";
 }
 
+/**
+ * Un script que contesta true cuando la cámara del visor ya está quieta, para esperar el fin de un vuelo con `assertScript`
+ * en lugar de con el reloj. Quieta es: la misma posición y el mismo objetivo (al centímetro) en una primera lectura, en otra
+ * al menos 300 ms después y en otra dos cuadros después de esa. Un vuelo avanza con el reloj pero solo se ve en cada cuadro:
+ * si la página se queda sin cuadros a medio vuelo (sin GPU pasa), el primer cuadro que llega mueve la cámara y la cuenta
+ * empieza otra vez. Solo lee y anota su última lectura (cada espera, la suya): repetirlo no cambia nada.
+ */
+function mapEditorCameraStill(): string
+{
+    static $calls = 0;
+    $key = 's'.++$calls;
+
+    return <<<JS
+        (() => {
+            const stage = document.querySelector('three-d-stage');
+            const at = [...stage._camera.position.toArray(), ...stage._controls.target.toArray()];
+            const frame = stage._renderer.info.render.frame, now = performance.now(), seen = (window.__still ??= {}).{$key};
+            if (!seen || at.some((v, i) => Math.abs(v - seen.at[i]) >= 0.01)) {
+                window.__still.{$key} = { at, now };
+                return false;
+            }
+            if (seen.late === undefined && now - seen.now >= 300) seen.late = frame;
+            return seen.late !== undefined && frame - seen.late >= 2;
+        })()
+        JS;
+}
+
 beforeEach(function () {
     config(['nexus.campus_map_3d' => true]);
     $this->campus = Campus::factory()->create(['code' => 'C1']);
@@ -212,10 +239,14 @@ it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nue
     $page->script(mapEditorOnce($this->listen));
     $page->assertScript('window.UbicaTec.data.BUILDINGS.length', 1);
 
-    // El admin lleva la cámara a un lugar (aquí, con una vista previa) y pasa a 3D: después de guardar sigue ahí.
+    // El admin lleva la cámara a un lugar (aquí, con una vista previa) y pasa a 3D: después de guardar sigue ahí. Cada
+    // vuelo se espera por su condición y no por el reloj: pasar a 3D parte de donde esté el objetivo en ese instante, y la
+    // cámara que se anota tiene que ser la del final del vuelo.
     $page->script(mapEditorOnce('(() => { window.UbicaTec.preview({shape: "polygon", points: [[200, 0], [240, 0], [240, 20], [200, 20]]}); return true; })()'));
-    $page->wait(2)->script(mapEditorOnce('(() => { document.querySelector("#v3").click(); return true; })()'));
-    $page->wait(2)->script(mapEditorOnce('(() => { window.UbicaTec.preview({shape: "polygon", points: []}); const stage = document.querySelector("three-d-stage"); window.__old = { api: window.UbicaTec, stage, gl: stage._renderer.getContext(), camera: stage._camera.position.toArray() }; return true; })()'));
+    $page->assertScript('(() => { const t = document.querySelector("three-d-stage")._controls.target; return Math.hypot(t.x - 220, t.z - 10) < 0.5; })()', true);
+    $page->script(mapEditorOnce('(() => { document.querySelector("#v3").click(); return true; })()'));
+    $page->assertScript(mapEditorCameraStill(), true);
+    $page->script(mapEditorOnce('(() => { window.UbicaTec.preview({shape: "polygon", points: []}); const stage = document.querySelector("three-d-stage"); window.__old = { api: window.UbicaTec, stage, gl: stage._renderer.getContext(), camera: stage._camera.position.toArray() }; return true; })()'));
 
     app(SaveMapBuilding::class)->handle($this->campus, null, ['code' => 'Z', 'name' => 'Edificio Z',
         'points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 1]]);
@@ -535,6 +566,9 @@ it('entre las áreas que contienen el punto gana la más chica y al final el ter
         // Andadores: a 3 m del eje, el de 6 m de ancho se elige (3 + 1.5 m) y el de 2 m no (1 + 1.5 m).
         ->assertScript($at(25, 63, 'walkways'), $wide->id)
         ->assertScript($at(25, 93, 'walkways'), null)
+        // El alcance es la mitad del ancho más 1.5 m: el de 6 m se elige a 4.4 m de su eje y a 4.6 m ya no.
+        ->assertScript($at(25, 64.4, 'walkways'), $wide->id)
+        ->assertScript($at(25, 64.6, 'walkways'), null)
         // Entradas: la de [20, 0] se elige a menos de 3 m, y a más no.
         ->assertScript($at(20, 2.9, 'entrances'), $door->id)
         ->assertScript($at(20, 3.2, 'entrances'), null)
@@ -568,4 +602,46 @@ it('un toque elige el elemento de la pestaña activa y nunca cambia de pestaña'
         ->assertScript('document.querySelector("[data-testid=map-element-form] h2").textContent.trim()', 'Terreno del campus')
         ->assertPresent('[data-testid=tab-areas][aria-selected=true]')
         ->assertNoJavaScriptErrors();
+});
+
+it('en Entradas el visor marca dónde está cada entrada, gris la estimada; en otra pestaña no las marca', function () {
+    MapElement::factory()->entrance($this->building)->create(['attributes' => ['estimated' => true]]);
+    MapElement::factory()->entrance($this->building)->create(['points' => mapLatLng([[20, 20]])]);
+    // Los discos del grupo `entradas` de la escena que se ven: dónde está cada uno y si es gris.
+    $dots = '(() => { const dots = []; document.querySelector("three-d-stage")._scene.traverseVisible((o) => { if (o.parent?.name === "entradas") dots.push([Math.round(o.position.x) + 0, Math.round(o.position.z) + 0, o.material.color.getHexString() === "8a96a3"]); }); return dots.sort((a, b) => a[1] - b[1]); })()';
+    $page = ($this->editor)();
+    $page->script(mapEditorOnce($this->listen));
+    $page->assertScript($dots, []);
+
+    // Cada disco va en la coordenada guardada de su entrada: la estimada en [20, 0] y la confirmada en [20, 20].
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-entrances]")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.edit.tab', 'entrances')
+        ->assertScript($dots, [[20, 0, true], [20, 20, false]]);
+
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-walkways]")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.edit.tab', 'walkways')
+        ->assertScript($dots, [])
+        ->assertNoJavaScriptErrors();
+});
+
+it('un toque que abre un elemento deja la cámara donde está; abrirlo desde la lista la lleva a él', function () {
+    $camera = '[...document.querySelector("three-d-stage")._camera.position.toArray(), ...document.querySelector("three-d-stage")._controls.target.toArray()]';
+    // Cuántos metros se movió la cámara o su objetivo desde que se anotaron en `window.__cam`.
+    $moved = 'Math.max(...'.$camera.'.map((v, i) => Math.abs(v - window.__cam[i])))';
+    $page = ($this->editor)();
+    $page->script(mapEditorOnce($this->listen));
+    $page->script(mapEditorOnce('window.__click("[data-testid=tab-areas]")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.edit.tab', 'areas')->assertScript(mapEditorCameraStill(), true);
+
+    // En Áreas, un toque en el suelo fuera de toda área abre el terreno: su contorno se dibuja y la cámara no se mueve.
+    $page->script(mapEditorOnce('(() => { window.__cam = '.$camera.'; return window.__tap(250, 250); })()'));
+    $page->assertScript('document.querySelector("[data-testid=map-element-form] h2")?.textContent.trim()', 'Terreno del campus')
+        ->assertScript('window.UbicaTec.state.preview.points.length', 4);
+    $page->wait(2)->assertScript($moved.' < 0.01', true);
+
+    // Abierto desde la lista, la cámara vuela al terreno entero.
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-form-slot] button")'));
+    $page->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 1);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-element-row] button")'));
+    $page->assertScript($moved.' > 100', true)->assertNoJavaScriptErrors();
 });
