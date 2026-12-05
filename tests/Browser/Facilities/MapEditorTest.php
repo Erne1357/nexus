@@ -376,6 +376,52 @@ it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio ab
         ->assertNoJavaScriptErrors();
 });
 
+it('con un piso alto abierto, el punto leído es el que se tocó sobre sus espacios y no el del suelo de abajo', function () {
+    $other = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Edificio Z']))
+        ->create(['points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 2]]);
+    MapElement::factory()->space($other, 2)->create(['key' => 'Oficina 2', 'name' => 'Oficina 2', 'points' => mapLatLng([[205, 3], [235, 3], [235, 17], [205, 17]])]);
+    $page = ($this->editor)();
+    $page->script($this->listen);
+    // `window.__screen(x, y, z)`: dónde cae en pantalla un punto de la escena, sin la sonda del visor ni redondeo al pixel
+    // (`off`: a cuántos pixeles del centro); `window.__tapScene(x, y, z)`: un clic ahí.
+    $page->script(<<<'JS'
+        (() => {
+            window.__screen = (x, y, z) => {
+                const stage = document.querySelector('three-d-stage'), camera = stage._camera, r = stage.getBoundingClientRect();
+                camera.updateMatrixWorld();
+                const v = new camera.position.constructor(x, y, z).project(camera);
+                return { x: r.left + (v.x * .5 + .5) * r.width, y: r.top + (-v.y * .5 + .5) * r.height, off: Math.hypot(v.x * r.width, v.y * r.height) / 2 };
+            };
+            window.__tapScene = (x, y, z) => {
+                const p = window.__screen(x, y, z), o = { clientX: p.x, clientY: p.y, pointerType: 'mouse', bubbles: true };
+                const stage = document.querySelector('three-d-stage');
+                stage.dispatchEvent(new PointerEvent('pointerdown', o));
+                stage.dispatchEvent(new PointerEvent('pointerup', o));
+                return true;
+            };
+            return true;
+        })()
+        JS);
+    $read = fn (int $x, int $z): string => '(() => { const p = window.__points.at(-1); return Math.hypot(p.x - '.$x.', p.z - '.$z.') < 0.05 ? "leído" : JSON.stringify(p); })()';
+
+    $page->click('[data-testid=tab-spaces]')->wait(2);
+    $page->select('[data-testid=map-filter-building]', $other->building_id)->wait(2)
+        ->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$other->key, 2])
+        // Lejos del centro de la pantalla: en el centro el suelo y el piso alto caen en el mismo pixel.
+        ->assertScript('window.__screen(235, 7.9, 17).off > 20', true);
+
+    // La esquina (235, 17) del techo de la oficina del piso 2: a 7.9 m del suelo (el piso a 6 m, su losa de .5 m y muros de 1.4 m).
+    $page->script('window.__tapScene(235, 7.9, 17)');
+    $page->assertScript($read(235, 17), 'leído')
+        // La sonda de las pruebas apunta a esa misma altura: `__tap` toca lo que está dibujado.
+        ->assertScript('(() => { const a = window.UbicaTec.screenOf(235, 17), b = window.__screen(235, 7.9, 17); return Math.hypot(a.x - b.x, a.y - b.y) < 1; })()', true);
+
+    // Sin interior abierto se lee el suelo, como siempre.
+    $page->select('[data-testid=map-filter-building]', '')->wait(2)->assertScript('window.UbicaTec.state.open', null);
+    $page->script('window.__tapScene(235, 0, 17)');
+    $page->assertScript($read(235, 17), 'leído')->assertNoJavaScriptErrors();
+});
+
 it('el admin da de alta una oficina en Espacios y sale en la lista y en el borrador', function () {
     $corners = array_map(fn (array $point): string => MapCoordinate::format(...$point), mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]));
     $page = ($this->editor)();

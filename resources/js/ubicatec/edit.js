@@ -13,10 +13,11 @@
 //                                y lleva la cámara a él; sin puntos, o con algo que no sea una lista de pares de números,
 //                                lo borra. Llega también por el evento de ventana `map-editor-preview`, que manda el
 //                                formulario con cada coordenada tecleada.
-// Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo, y = 0, en
-// metros con 2 decimales) y, si tocó un elemento, `map-element-picked` con {id}. Con la pestaña `spaces` y sin formulario
-// abierto, tocar un edificio además lo abre por dentro en el piso del filtro (la página, al recibir su id, deja la lista en
-// ese edificio); con el interior abierto, lo que se toca es un espacio. En este marco el visor abre en 2D, sin el
+// Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo o, con un
+// edificio abierto por dentro, el del techo de los espacios del piso abierto; en metros con 2 decimales) y, si tocó un
+// elemento, `map-element-picked` con {id}. Con la pestaña `spaces` y sin formulario abierto, tocar un edificio además lo
+// abre por dentro en el piso del filtro (la página, al recibir su id, deja la lista en ese edificio); con el interior
+// abierto, lo que se toca es un espacio. En este marco el visor abre en 2D, sin el
 // globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los recientes (app.js). Después
 // de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la dejó el anterior.
 export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
@@ -65,21 +66,25 @@ function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor
 function disable(){S.edit=null}
 
 // ---------- clic ----------
-const ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),r2=v=>Math.round(v*100)/100;
+// El plano que se lee es el que el admin ve: el suelo o, con un edificio abierto por dentro, el techo de los espacios del piso
+// abierto (app.js `interior`: la losa mide .5 m y los muros 1.4 m). Desde arriba, lo dibujado a esa altura cae en pantalla lejos
+// del suelo que tiene debajo: en el piso 2 son metros.
+const seenY=()=>S.open?(S.floor-1)*FH+1.9:0,seen=new THREE.Plane(new THREE.Vector3(0,1,0),0),r2=v=>Math.round(v*100)/100;
 const emit=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
 // Qué elemento del borrador hay en lo que se tocó, según la pestaña del editor. Hoy, en cualquier pestaña: el espacio tocado
 // (con el interior de su edificio abierto) o el edificio. Aquí va lo que falta: andadores, áreas, entradas y cajones se
 // buscan por el punto del suelo `p`, que no tienen malla que tocar.
 function elementAt({bid,sid},p,tab){return sid?SP[sid].eid:bid?B[bid].eid:null}
-// Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto del suelo.
-function tap(e){if(!S.edit)return;const h=hit(e),p=ray.ray.intersectPlane(ground,new THREE.Vector3());
+// Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto, antes de que el clic
+// abra otro interior.
+function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=ray.ray.intersectPlane(seen,new THREE.Vector3());
   if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
   // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
   if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
   const id=elementAt(h,p,S.edit.tab);if(id)emit('map-element-picked',{id})}
 
-// Sonda para las pruebas de navegador: dónde cae en pantalla el punto del suelo [x, z] (coordenadas de cliente).
-function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,0,z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
+// Sonda para las pruebas de navegador: dónde cae en pantalla el punto [x, z] del plano que se lee (coordenadas de cliente).
+function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,seenY(),z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
 
 // La cámara sobrevive a un guardado: al soltarse el visor queda anotada en el marco (el mismo elemento antes y después) y
 // el visor que sigue arranca ahí, con su vista 2D o 3D y sin vuelo. El primer visor de la página abre en 2D.
