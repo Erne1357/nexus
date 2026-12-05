@@ -76,6 +76,43 @@ Cada falta es una `ValidationException` en `attributes.<llave>`. Sin esto, un `d
 | 8 | `SaveMapSpace` revisa que el salón sea del edificio del espacio y que un `room_id` solo vaya en salón o laboratorio. |
 | Etapa 4 | `map_elements` no tiene llave compuesta con el campus como `rooms`: se valora agregarla con su migración. |
 
+## Ajustes tras la etapa 3
+
+La etapa 3 (tareas 0 a 7) ya está construida y su revisión final dejó estos ajustes para las etapas 4 a 6. Mandan sobre el texto de las tareas donde difieran.
+
+**Lo que ya existe y cómo se llama** (leer el código antes de usarlo):
+
+- El trabajo vive en una copia aparte del repo (`.worktrees/editor-mapa`); los comandos llevan `-w /app/.worktrees/editor-mapa` y las pruebas, además, `-e DB_DATABASE=nexus_test_mapa`. Los assets se compilan a mano (`vite build`) después de cambiar Blade, JS o CSS.
+- `MapElementRules`: `normalizeAttributes()` y los catálogos `CATEGORIES`, `SPORTS`, `STALLS` y `SIDES` (valor => etiqueta). Los formularios los listan; no se escriben otra vez.
+- `UpdateMapElement::handle($element, $data, ?CarbonInterface $expected = null)` y `SaveMapBuilding::handle($campus, $element, $data, ?CarbonInterface $expected = null)`: un guardado sobre un cambio más nuevo se rechaza en `updated_at`. En una edición, `points`, `code` y `name` son opcionales: el formulario manda solo lo que el admin cambió, y las esquinas sin tocar viajan con su valor guardado.
+- El formulario (`facilities::components.map-element-form`): guarda primero el elemento y después la foto; autoriza en `mount()` y en cada acción; también autoriza la Policy del catálogo cuando escribe el catálogo; avisa a la página con `map-element-saved` (cerró) y `map-element-changed` (cambió algo y sigue abierto), y al visor con `map-editor-preview` y `map-editor-reload`.
+- La página: con un formulario abierto, un clic en el mapa solo lee la coordenada; `pickElement` no abre otro elemento. La lista usa `MapElementQuery::forList(…, ?bool $inBuilding)`. El conteo «Fuera de regla» se calcula al montar, al guardar y al rechazarse una publicación, no en cada render.
+- El visor: `edit.js` es un chunk aparte que solo carga el marco `ut-editor`; recibe de `app.js` un objeto con lo que necesita; guarda la cámara entre recargas; `elementAt(hit, punto, pestaña)` es privado. El visor une los salones con el catálogo por la llave del espacio.
+- El marco del visor es `facilities::map.stage`. «El campus del mapa» sale de `MapElementQuery::mapCampus()` y `mapCampusId()`.
+- Las pruebas de navegador del editor hacen clic y teclean con `window.__click` y `window.__type`; con la máquina sin carga conviene probar clics reales.
+
+**Por tarea:**
+
+| Tarea | Ajuste |
+|---|---|
+| 8 | `SaveMapSpace::handle($campus, $element, $data, ?CarbonInterface $expected = null)`: rechaza un guardado viejo en `updated_at`; en una edición `points` y los datos del salón (clave, nombre, tipo, capacidad, departamento) son opcionales y solo se escriben los que cambiaron; toca el elemento cuando solo cambió el salón. |
+| 8 | El salón se crea sin `map_key`; luego el elemento; al final se escribe `map_key` = `<llave del edificio>\|<llave del elemento>`, que es justo lo que el visor cruza. |
+| 8 | Quien guarda también pasa por la Policy del catálogo de Salones cuando crea, liga o cambia un salón (como el edificio en la etapa 3). Pendiente de que el usuario confirme la regla. |
+| 8 | Una edición cuyo salón o edificio ligado ya no existe (o está borrado) da un error en su campo, con un mensaje que lo diga. |
+| 9 | **Paso 0, antes de los campos:** el formulario conoce un solo tipo por pestaña (`TABS[tab]['kind']`); `kind()`, `shape()`, `load()`, `attributeValues()` y el armado de datos son solo de edificios. Se separa lo que cada pestaña sabe (tipos, forma, campos, Action, mapa de errores) antes de agregar otra. El bloque de la foto sale de `fields/building.blade.php` a su propio parcial. |
+| 9 | La página deja de preguntar `@if ($tab === 'buildings')`: cada pestaña editable muestra su botón de alta y su formulario, y la llave del formulario lleva también los filtros. `parentId` es un `building_id` del catálogo para espacios y entradas, y el id de un elemento para las filas de cajones. |
+| 9 | La búsqueda de la lista mira también lo que la lista muestra: el nombre y la clave del edificio del catálogo y la clave del salón. Hoy solo mira el nombre y la llave del elemento, así que un edificio renombrado en Edificios se encuentra solo por su nombre viejo. |
+| 9 | Las opciones de edificio del filtro salen de un método de `MapElementQuery`; las búsquedas por id que hoy arma cada componente para `KeyLookup` pasan también a la Query. |
+| 9 | `enableEdit({tab, selected})` gana el piso, y `openInterior` entra al objeto que `app.js` le pasa a `edit.js`: con la pestaña Espacios, tocar un edificio abre su interior en el piso del filtro. |
+| 9 | Los errores `room.code`, `room.type` y `room.capacity` se agregan al mapa de errores del formulario. |
+| 9, 10 y 12 | Cada pestaña nueva lleva su prueba del filtro de la lista (`spaces` con y sin edificio; `entrances`; `walkways`; `parkings`), incluida la separación `inBuilding`. |
+| 9 | `map-editor.php` ronda las 300 líneas: si los filtros lo pasan de lo razonable, lo de publicar sale a un trait. |
+| 10 | La etiqueta de la lista por tipo: un andador es «Andador» y su número; hoy saldría «Andador walk-12». El formulario de Áreas nunca manda edificio (un área con edificio no sale en ninguna pestaña). |
+| 10 | El error de ocultar el terreno llega al formulario en `form.points`: se muestra donde el admin lo vea. |
+| 11 | `elementAt` ya existe en `edit.js` como función privada `(hit, punto, pestaña)`: la pública del plan (`window.UbicaTec.elementAt({x, z}, tab)`) y esa no pueden llamarse igual. Lo que se elige depende de la pestaña activa: hoy un edificio tocado se avisa en cualquier pestaña y la página salta a Edificios. |
+| 12 | La pestaña `parkings` hoy lista solo filas (`StallRow`): el plan pide primero los estacionamientos y, al elegir uno, sus filas. `st` ya se publica: su prueba no tendrá rojo. |
+| 13 | `D.STALLS` trae `id`, no `eid`. `stalls.js` se importa solo cuando hay filas y se reporta cuánto pesa en el Inicio. Las tablas `KEY2SID` y `SID2KEY` de `app.js` ya son identidad: se quitan al tocar ese archivo. |
+
 ## Modelos por tarea
 
 `fable` es el más capaz, `sonnet` el intermedio y `haiku` el económico. La revisión final de cada etapa la hace `fable`.
