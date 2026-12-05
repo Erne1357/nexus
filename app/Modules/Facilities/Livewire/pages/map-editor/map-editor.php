@@ -111,6 +111,12 @@ new #[Title('Editor del mapa')] class extends Component
         $this->open($id, $elements);
     }
 
+    /**
+     * El formulario guardó parte de un elemento y sigue abierto: solo se vuelve a leer la lista.
+     */
+    #[On('map-element-changed')]
+    public function refreshList(): void {}
+
     #[On('map-element-saved')]
     public function closeForm(): void
     {

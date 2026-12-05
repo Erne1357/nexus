@@ -97,3 +97,16 @@ it('un elemento borrado, desconocido o una versión que no es de 14 dígitos es 
 it('un elemento que no es un UUID es 404', function () {
     $this->actingAs(User::factory()->admin()->create())->get('/mapa/foto/abc/20260101000000')->assertNotFound();
 });
+
+it('borra una foto por su ruta web y no toca nada que no sea de una foto del mapa', function () {
+    $path = app(MapPhotos::class)->store($this->element, ($this->image)(900, 600));
+    Storage::disk('map_photos')->put('x/nota.txt', 'x');
+
+    app(MapPhotos::class)->delete('/mapa/foto/../../etc/passwd');
+    app(MapPhotos::class)->delete('/mapa/foto/x/nota');
+    expect(Storage::disk('map_photos')->allFiles())->toHaveCount(2);
+
+    app(MapPhotos::class)->delete($path);
+
+    expect(Storage::disk('map_photos')->allFiles())->toBe(['x/nota.txt']);
+});

@@ -44,6 +44,17 @@ final class MapPhotos
         return "/mapa/foto/{$element->id}/{$version}";
     }
 
+    /**
+     * Borra la foto de una ruta web que `store` dio: para deshacer una foto cuyo elemento no se pudo guardar. Una ruta
+     * que no tiene esa forma no borra nada.
+     */
+    public function delete(string $webPath): void
+    {
+        if (preg_match('#\A/mapa/foto/([0-9a-f-]{36})/(\d{14})\z#', $webPath, $matches) === 1) {
+            $this->disk()->delete("{$matches[1]}/{$matches[2]}.jpg");
+        }
+    }
+
     /** La foto como respuesta en flujo con caché para siempre, o null si no existe. */
     public function response(MapElement $element, string $version): ?StreamedResponse
     {
