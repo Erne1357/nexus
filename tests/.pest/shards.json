@@ -65,6 +65,11 @@
         "Tests\\Browser\\Core\\PeopleTest": 23.0187,
         "Tests\\Browser\\Core\\ShellTest": 44.7816,
         "Tests\\Browser\\Core\\TermsTest": 28.1959,
+        "Tests\\Browser\\Facilities\\MapEditorPointsTest": 116.1,
+        "Tests\\Browser\\Facilities\\MapEditorSaveTest": 138.3,
+        "Tests\\Browser\\Facilities\\MapEditorSpacesTest": 137.2,
+        "Tests\\Browser\\Facilities\\MapEditorTabsTest": 141.8,
+        "Tests\\Browser\\Facilities\\MapEditorViewerTest": 93.3,
         "Tests\\Browser\\Facilities\\RoomsTest": 41.6729,
         "Tests\\Browser\\Faculty\\AvailabilityTest": 43.3222,
         "Tests\\Browser\\Faculty\\TeacherRecordTest": 11.6802,
@@ -888,6 +893,6 @@
         "Tests\\Unit\\Students\\SubjectStandingTest": 0.0546,
         "Tests\\Unit\\Students\\TrajectorySimulatorTest": 0.2082
     },
-    "checksum": "49b97625da3b7ed5c8c179cfe5abeae4",
-    "updated_at": "2026-11-23T23:32:42-06:00"
+    "checksum": "168ddecc6e3800f3677e88077acfad19",
+    "updated_at": "2026-12-05T11:06:06-06:00"
 }
