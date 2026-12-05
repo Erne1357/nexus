@@ -735,6 +735,36 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
         expect($walkway->fresh()->attributes['width'])->toEqual(3);
     });
 
+    it('un ancho tecleado se guarda como número', function () {
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+
+        ($this->tab)('walkways', $walkway->id)->set('form.width', '5.5')->call('saveElement')->assertHasNoErrors();
+
+        expect($walkway->fresh()->attributes['width'])->toBe(5.5);
+    });
+
+    it('guardar solo las coordenadas de un andador no regresa el ancho que se cambió con el formulario abierto', function () {
+        $this->freezeTime();
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+        $form = ($this->tab)('walkways', $walkway->id);
+        app(UpdateMapElement::class)->handle($walkway, ['attributes' => ['width' => 8]]);
+
+        $form->set('form.points', ($this->texts)([[0, 40], [50, 40]]))->call('saveElement')->assertHasNoErrors();
+
+        expect($walkway->fresh()->attributes['width'])->toEqual(8)->and($walkway->fresh()->points)->not->toBe($walkway->points);
+    });
+
+    it('guardar solo el nombre de una cancha no regresa el deporte que se cambió con el formulario abierto', function () {
+        $this->freezeTime();
+        $court = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur', 'attributes' => ['sport' => 'soccer']]);
+        $form = ($this->tab)('areas', $court->id);
+        app(UpdateMapElement::class)->handle($court, ['attributes' => ['sport' => 'baseball']]);
+
+        $form->set('form.name', 'Cancha Norte')->call('saveElement')->assertHasNoErrors();
+
+        expect($court->fresh())->name->toBe('Cancha Norte')->and($court->fresh()->attributes['sport'])->toBe('baseball');
+    });
+
     it('decisión 11: las coordenadas muestran todos sus errores, no solo el primero', function () {
         $errors = (new ViewErrorBag)->put('default', new MessageBag(['form.points' => ['Primer error.', 'Segundo error.']]));
         view()->share('errors', $errors);

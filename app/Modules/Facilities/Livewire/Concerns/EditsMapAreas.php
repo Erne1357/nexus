@@ -32,7 +32,7 @@ trait EditsMapAreas
             'view' => 'area',
             'photo' => false,
             'hideable' => fn (?MapElement $element): bool => $element?->kind !== MapElementKind::Terrain,
-            'fields' => ['kind', 'name'],
+            'fields' => ['kind', 'name', 'sport'],
             'attributes' => ['sport'],
             'errors' => [],
             'load' => $this->loadArea(...),
@@ -91,13 +91,13 @@ trait EditsMapAreas
     }
 
     /**
-     * Lo que viaja, sin las coordenadas: el nombre si el tipo lo lleva y cambió, y el deporte de una cancha.
+     * Lo que viaja, sin las coordenadas: el nombre si el tipo lo lleva y cambió, y el deporte de una cancha si cambió.
      *
      * @return array<string, mixed>
      */
     private function areaData(): array
     {
         return ($this->areaHasName() ? $this->changedName() : [])
-            + ($this->areaKind() === MapElementKind::Court ? ['attributes' => ['sport' => $this->form['sport']]] : []);
+            + ($this->areaKind() === MapElementKind::Court ? ['attributes' => $this->changed(['sport'])] : []);
     }
 }
