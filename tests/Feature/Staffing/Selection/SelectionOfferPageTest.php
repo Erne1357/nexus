@@ -152,6 +152,18 @@ it('Review Focus 5: al recargar a mitad del turno conserva lo tomado y la hora d
         ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Tú')->toContain('A1');
 });
 
+it('la ficha del grupo que tomó el docente va en lila (standing-seleccionada) con «Tú»; la de otro, no', function () {
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
+
+    $mine = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
+    $theirs = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
+
+    expect($mine->getAttribute('class'))->toContain('bg-standing-seleccionada')
+        ->and(preg_replace('/\s+/u', ' ', $mine->textContent))->toContain('Tú')
+        ->and($theirs->getAttribute('class'))->not->toContain('bg-standing-seleccionada')
+        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->toContain('Asignado');
+});
+
 it('con más de una hora de turno, la cuenta regresiva lleva las horas', function () {
     $this->freezeTime();
     $this->world->entryOf($this->uno)->update(['slot_ends_at' => now()->addHours(19)->addMinutes(50)]);
