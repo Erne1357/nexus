@@ -125,10 +125,15 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * El elemento que se tocó en el visor: cambia a su pestaña y lo abre.
+     * El elemento que se tocó en el visor: cambia a su pestaña y lo abre. Con un formulario abierto no hace nada: ahí un
+     * clic en el mapa solo lee el punto (`readPoint`), para no perder lo tecleado.
      */
     public function pickElement(string $id, MapElementQuery $elements): void
     {
+        if ($this->editingId !== null || $this->creating) {
+            return;
+        }
+
         $element = $this->open($id, $elements);
 
         if ($element !== null) {

@@ -72,6 +72,21 @@ it('al tocar un elemento en el visor abre su formulario en su pestaña, y lee la
         ->call('readPoint', 0.0, -110.54)->assertSet('pointRead', '31.720543, -106.421424');
 });
 
+it('con un formulario abierto, tocar otro elemento en el visor solo lee el punto; sin formulario lo abre', function (string $open) {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $page = Livewire::actingAs($this->admin)->test('facilities::pages.map-editor');
+    $open === 'edición' ? $page->call('edit', $this->building->id) : $page->call('startCreating');
+
+    $page->call('pickElement', $walkway->id)
+        ->assertSet('editingId', $open === 'edición' ? $this->building->id : null)
+        ->assertSet('creating', $open === 'alta')
+        ->assertSet('tab', 'buildings')
+        ->assertSeeHtml('wire:key="form-buildings-'.($open === 'edición' ? $this->building->id : 'new').'"')
+        ->call('readPoint', 0.0, -110.54)->assertSet('pointRead', '31.720543, -106.421424')
+        ->call('closeForm')
+        ->call('pickElement', $walkway->id)->assertSet('editingId', $walkway->id)->assertSet('tab', 'walkways');
+})->with(['edición', 'alta']);
+
 it('un id desconocido, mal formado o de otro campus no abre nada ni da error', function () {
     $foreign = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
 

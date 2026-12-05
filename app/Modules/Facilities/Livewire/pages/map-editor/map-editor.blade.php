@@ -6,7 +6,8 @@
 
     Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña
     y lo que el formulario tiene abierto cada vez que cambian y cada vez que el visor queda listo (`ubicatec:ready`, que
-    se repite después de cada guardado); un clic en el visor llega como `map-element-picked` y `map-point-picked`.
+    se repite después de cada guardado); un clic en el visor llega como `map-element-picked` y `map-point-picked`. Con un
+    formulario abierto el clic solo lee el punto: no abre el elemento tocado, para no perder lo tecleado.
 --}}
 <div
     x-data="{
@@ -15,10 +16,13 @@
             const mode = { tab: this.$wire.tab, selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null) };
             window.UbicaTec?.enableEdit?.(mode);
         },
+        pick(id) {
+            if (this.$wire.editingId === null && ! this.$wire.creating) this.$wire.pickElement(id);
+        },
     }"
     x-effect="sync()"
     x-on:ubicatec:ready.window="sync()"
-    x-on:map-element-picked.window="$wire.pickElement($event.detail.id)"
+    x-on:map-element-picked.window="pick($event.detail.id)"
     x-on:map-point-picked.window="copied = false; $wire.readPoint($event.detail.x, $event.detail.z)"
 >
     <x-header title="Editor del mapa" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>

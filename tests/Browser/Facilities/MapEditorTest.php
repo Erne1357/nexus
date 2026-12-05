@@ -87,6 +87,8 @@ it('tocar un edificio en el visor abre su formulario', function () {
 });
 
 it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir fichas', function () {
+    $other = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Edificio Z']))
+        ->create(['points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]])]);
     $page = ($this->editor)();
     $page->script($this->listen);
 
@@ -118,12 +120,19 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
     $page->fill('[aria-label="Coordenada 1"]', '31.720543, -106.421424')->wait(2)
         ->assertScript('window.UbicaTec.state.preview.points[0][1] < -100', true);
 
+    // Con el formulario abierto, un clic en otro edificio solo lee el punto: el formulario y lo tecleado siguen ahí.
+    $page->script('(() => { window.__read = document.querySelector("[data-testid=map-editor-point] .font-mono").textContent; return window.__tap(220, 10); })()');
+    $page->wait(2)->assertScript('window.__picked', [$this->building->id, $other->id])
+        ->assertValue('[data-testid="map-form-name"]', 'Edificio Y')
+        ->assertValue('[aria-label="Coordenada 1"]', '31.720543, -106.421424')
+        ->assertScript('document.querySelector("[data-testid=map-editor-point] .font-mono").textContent !== window.__read', true);
+
     // Al volver a la lista se borra la vista previa, y al cambiar de pestaña el visor se entera.
     $page->click('Volver a la lista')->wait(1)->assertScript('window.UbicaTec.state.preview', null);
     $page->click('[data-testid="tab-walkways"]')->wait(1)
         ->assertScript('window.UbicaTec.state.edit.tab', 'walkways')
         // Con el modo apagado un clic ya no avisa nada.
-        ->assertScript('(window.UbicaTec.disableEdit(), window.__tap(200, 100), window.__points.length)', 2)
+        ->assertScript('(window.UbicaTec.disableEdit(), window.__tap(200, 100), window.__points.length)', 3)
         ->assertNoJavaScriptErrors();
 });
 
