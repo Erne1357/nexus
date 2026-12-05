@@ -29,6 +29,9 @@ new #[Layout('layouts::app', ['fullBleed' => true])] #[Title('Inicio')] class ex
      */
     public function with(CampusMapQuery $query, CampusMapPublicationQuery $publications, Actor $context): array
     {
-        return ['map' => $query->forActor($context), 'mapUrl' => $publications->url($query->mapCampusId())];
+        // El campus del mapa se resuelve una sola vez por render: lo usan el mapa y la dirección de la publicación.
+        $campusId = $query->mapCampusId();
+
+        return ['map' => $query->forActor($context, $campusId), 'mapUrl' => $publications->url($campusId)];
     }
 };

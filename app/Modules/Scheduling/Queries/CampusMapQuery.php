@@ -58,8 +58,7 @@ final class CampusMapQuery
      */
     public function forTerm(?Term $term): array
     {
-        // El tiempo del periodo va fuera de la caché (que vive hasta 30 días): depende de la fecha de hoy (MP-02).
-        return [...$this->cachedMap($term), 'time' => $this->timeOf($term)];
+        return $this->mapOf($term, $this->mapCampusId());
     }
 
     /**
@@ -68,25 +67,37 @@ final class CampusMapQuery
      * docentes de su departamento académico y de sus propias clases, y los grupos y materias de esas clases; los
      * lugares (edificios, salones y departamentos) quedan completos (MP-04). `scope` es `student` en ese caso.
      *
+     * `$campusId` es el campus del mapa (`mapCampusId()`), que resuelve quien llama: la página lo pide una sola vez por
+     * render y lo usa también para la dirección de la publicación, en lugar de leerlo aquí otra vez en cada paso.
+     *
      * @return array<string, mixed>
      */
-    public function forActor(Actor $actor): array
+    public function forActor(Actor $actor, ?string $campusId): array
     {
         $term = $actor->viewTerm();
-        $map = $this->forTerm($term);
+        $map = $this->mapOf($term, $campusId);
 
         if (! $actor->actsAsStudent() || $term === null) {
             return [...$map, 'scope' => null];
         }
 
-        return $this->forStudent($map, $term, (string) $actor->user()?->getKey());
+        return $this->forStudent($map, $term, (string) $actor->user()?->getKey(), $campusId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapOf(?Term $term, ?string $campusId): array
+    {
+        // El tiempo del periodo va fuera de la caché (que vive hasta 30 días): depende de la fecha de hoy (MP-02).
+        return [...$this->cachedMap($term, $campusId), 'time' => $this->timeOf($term)];
     }
 
     /**
      * @param  array<string, mixed>  $map
      * @return array<string, mixed>
      */
-    private function forStudent(array $map, Term $term, string $userId): array
+    private function forStudent(array $map, Term $term, string $userId, ?string $campusId): array
     {
         $student = DB::table('students')
             ->leftJoin('careers', 'careers.id', '=', 'students.career_id')
@@ -96,7 +107,6 @@ final class CampusMapQuery
             ->first(['students.id', 'students.campus_id', 'departments.code as department']);
 
         // Las clases de la carga publicada de Nexus no tienen inscripción todavía (fase 9): el alumno no las ve (supuesto por confirmar).
-        $campusId = $this->mapCampusId();
         // La llave materia·grupo no lleva campus: el alumno de otro campus no cursa los grupos del campus del mapa (MP-04).
         $keys = $student === null || $map['source'] !== 'sii' || $student->campus_id !== $campusId ? [] : $this->studentGroupKeys($student->id, $term, $campusId);
         $classes = array_values(array_filter($map['classes'], fn (array $class): bool => isset($keys[$class['group']])));
@@ -141,7 +151,8 @@ final class CampusMapQuery
 
     /**
      * El campus del mapa (MapElementQuery::mapCampusId): el de los elementos del borrador o, sin ellos, el de los
-     * edificios con `map_key`.
+     * edificios con `map_key`. Hasta dos lecturas de un renglón: se pide una vez por render y se pasa (`forActor`); no
+     * se guarda en la instancia (Octane).
      */
     public function mapCampusId(): ?string
     {
@@ -172,10 +183,8 @@ final class CampusMapQuery
     /**
      * @return array<string, mixed>
      */
-    private function cachedMap(?Term $term): array
+    private function cachedMap(?Term $term, ?string $campusId): array
     {
-        $campusId = $this->mapCampusId();
-
         if ($term === null || $campusId === null) {
             return $this->build($term, $campusId, null);
         }

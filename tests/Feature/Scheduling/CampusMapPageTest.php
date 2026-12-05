@@ -12,6 +12,9 @@ use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
 use App\Modules\Facilities\Support\LegacyCampusMap;
 use App\Modules\Facilities\Support\MapGeometry;
 use App\Modules\Facilities\Support\MapProjection;
+use App\Modules\Students\Models\Student;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 /*
 | El Inicio es el mapa del campus (tarea 1.24.1): `/` con nombre `home`, para todo el que tiene sesión (D6 del usuario,
@@ -157,4 +160,21 @@ it('sin publicación del mapa el Inicio muestra el marcador estático', function
 
     actingAsRole($user, Role::Docente)->get('/')->assertOk()
         ->assertSee('data-testid="campus-map-static"', false)->assertDontSee('id="ubicatec-root"', false);
+});
+
+it('un render del Inicio resuelve el campus del mapa una sola vez, también para el alumno', function () {
+    // Como en producción antes de cargar el mapa: edificios con map_key y ningún elemento, así que cada resolución son dos lecturas.
+    Building::factory()->for($this->campus)->create(['map_key' => 'Edificio Sistemas']);
+    Term::factory()->create(['code' => '20263', 'starts_on' => now()->subMonth()->toDateString(), 'ends_on' => now()->addMonth()->toDateString()]);
+    $user = User::factory()->withRole(Role::Alumno, ['campus_id' => $this->campus->id])->create();
+    Student::factory()->create(['campus_id' => $this->campus->id])->forceFill(['user_id' => $user->id])->save();
+    actingAsRole($user, Role::Alumno);
+
+    DB::enableQueryLog();
+    Livewire::test('scheduling::pages.map')->assertOk()->assertViewHas('map', fn (array $map): bool => $map['scope'] === 'student');
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    expect(array_filter($queries, fn (string $sql): bool => str_starts_with($sql, 'select "campus_id" from "map_elements"')))->toHaveCount(1)
+        ->and(array_filter($queries, fn (string $sql): bool => str_starts_with($sql, 'select "campus_id" from "buildings"')))->toHaveCount(1);
 });
