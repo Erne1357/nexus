@@ -10,6 +10,7 @@ use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Rules\MapElementRules;
 use BackedEnum;
+use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,8 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - A un edificio no se le bajan los pisos por debajo del piso de un espacio activo suyo.
  * - El salón nuevo (`room_id`) es del catálogo de este campus y no está en otro elemento.
  *
+ * Con `$expected` (el `updated_at` que quien llama vio), si el elemento ya cambió falla sobre `updated_at` y no escribe.
+ *
  * En una transacción vuelve a leer el elemento con bloqueo (`lockForUpdate`), así el valor anterior de la bitácora es
  * el confirmado aunque `$element` llegue viejo, y lo deja en `$element`. Si nada cambió, no escribe, no registra ni
  * avisa; si algo cambió, guarda, deja en la bitácora el valor anterior y el nuevo de cada campo y, después del commit,
@@ -47,10 +50,11 @@ final class UpdateMapElement
     /**
      * @param  array{name?: ?string, kind?: MapElementKind, floor?: ?int, room_id?: ?string, points?: list<array{0: float, 1: float}>,
      *     attributes?: array<string, mixed>, is_active?: bool}  $data  `attributes` se mezcla con lo guardado; una llave en null se quita
+     * @param  ?CarbonInterface  $expected  el `updated_at` que quien llama vio al abrir el elemento; null no revisa
      *
      * @throws ValidationException
      */
-    public function handle(MapElement $element, array $data): MapElement
+    public function handle(MapElement $element, array $data, ?CarbonInterface $expected = null): MapElement
     {
         $data = Arr::only($data, self::FIELDS);
 
@@ -62,8 +66,14 @@ final class UpdateMapElement
             $data['floor'] = $this->rules->normalizeFloor($data['floor']);
         }
 
-        return DB::transaction(function () use ($element, $data): MapElement {
+        return DB::transaction(function () use ($element, $data, $expected): MapElement {
             $element->setRawAttributes($element->newQuery()->lockForUpdate()->findOrFail($element->getKey())->getAttributes(), sync: true);
+
+            // shortcut: `updated_at` llega en segundos; dos cambios dentro del mismo segundo no se distinguen. Subir a un número de versión si hace falta.
+            if ($expected !== null && $element->updated_at?->getTimestamp() !== $expected->getTimestamp()) {
+                throw ValidationException::withMessages(['updated_at' => 'Alguien más cambió este elemento. Ciérralo y vuelve a abrirlo.']);
+            }
+
             $old = $element->only(self::FIELDS);
 
             $element->fill($this->merged($element, $data));

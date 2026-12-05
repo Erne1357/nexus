@@ -291,3 +291,18 @@ it('quita la foto con null o con texto vacío y deja las demás llaves', functio
 it('un piso como texto entero se guarda como entero al dar de alta un espacio', function () {
     expect(($this->office)(['floor' => '1'])->fresh()->floor)->toBe(1);
 });
+
+it('no guarda sobre un cambio más nuevo: con un updated_at viejo falla sobre updated_at y no escribe', function () {
+    $office = ($this->office)();
+    $seen = $office->updated_at;
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($office, ['name' => 'De otra sesión']);
+
+    expect(fn () => app(UpdateMapElement::class)->handle($office, ['name' => 'La mía'], $seen))
+        ->toThrow(fn (ValidationException $e) => expect($e->errors())->toHaveKey('updated_at')
+            ->and($e->errors()['updated_at'][0])->toBe('Alguien más cambió este elemento. Ciérralo y vuelve a abrirlo.'))
+        ->and($office->fresh()->name)->toBe('De otra sesión');
+
+    $current = $office->fresh()->updated_at;
+    expect(app(UpdateMapElement::class)->handle($office, ['name' => 'La mía'], $current)->name)->toBe('La mía');
+});

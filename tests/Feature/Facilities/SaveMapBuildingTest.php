@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\SaveMapBuilding;
+use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
@@ -106,4 +107,36 @@ it('MP-09: si al editar el contorno no pasa, el edificio del catálogo no cambia
     }
 
     expect($element->building->fresh())->code->toBe('Z')->name->toBe('Edificio Z');
+});
+
+it('una edición sin puntos deja los guardados tal cual', function () {
+    $element = ($this->save)();
+    $stored = $element->fresh()->points;
+    $data = ($this->data)(['name' => 'Edificio Z2']);
+    unset($data['points']);
+
+    app(SaveMapBuilding::class)->handle($this->campus, $element, $data);
+
+    expect($element->fresh()->points)->toBe($stored)->and($element->fresh()->name)->toBe('Edificio Z2');
+});
+
+it('una edición con un updated_at viejo no guarda ni el catálogo ni el elemento', function () {
+    $element = ($this->save)();
+    $seen = $element->updated_at;
+    $this->travel(1)->minutes();
+    app(UpdateMapElement::class)->handle($element, ['attributes' => ['description' => 'De otra sesión']]);
+
+    expect(fn () => app(SaveMapBuilding::class)->handle($this->campus, $element, ($this->data)(['code' => 'Y']), $seen))
+        ->toThrow(ValidationException::class, 'Alguien más cambió este elemento.')
+        ->and($element->building->fresh()->code)->toBe('Z');
+});
+
+it('un cambio solo del catálogo mueve el updated_at del elemento', function () {
+    $element = ($this->save)();
+    $before = $element->fresh()->updated_at;
+    $this->travel(1)->minutes();
+
+    app(SaveMapBuilding::class)->handle($this->campus, $element, ($this->data)(['code' => 'Y']), $before);
+
+    expect($element->fresh()->updated_at->gt($before))->toBeTrue()->and($element->building->fresh()->code)->toBe('Y');
 });

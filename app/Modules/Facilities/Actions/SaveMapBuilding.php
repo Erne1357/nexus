@@ -8,6 +8,8 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Rules\BuildingRules;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,16 +42,17 @@ final class SaveMapBuilding
 
     /**
      * @param  ?MapElement  $element  null es un alta
-     * @param  array{code: string, name: string, points: list<array{0: float, 1: float}>, attributes: array<string, mixed>}  $data
+     * @param  array{code: string, name: string, points?: list<array{0: float, 1: float}>, attributes: array<string, mixed>}  $data  `points` es obligatorio en un alta; en una edición, sin él se dejan los guardados
+     * @param  ?CarbonInterface  $expected  en una edición, el `updated_at` del elemento que quien llama vio (UpdateMapElement)
      *
-     * @throws ValidationException sobre `code`, `name`, `points` o `attributes.<llave>`
+     * @throws ValidationException sobre `code`, `name`, `points`, `attributes.<llave>` o `updated_at`
      */
-    public function handle(Campus $campus, ?MapElement $element, array $data): MapElement
+    public function handle(Campus $campus, ?MapElement $element, array $data, ?CarbonInterface $expected = null): MapElement
     {
         // Una sola vez y con la regla del catálogo: edificio, elemento, `key` y `map_key` llevan el mismo nombre.
         $data['name'] = $this->rules->normalizeName($data['name']);
 
-        return DB::transaction(fn (): MapElement => $element === null ? $this->create($campus, $data) : $this->update($element, $data));
+        return DB::transaction(fn (): MapElement => $element === null ? $this->create($campus, $data) : $this->update($element, $data, $expected));
     }
 
     /**
@@ -88,14 +91,20 @@ final class SaveMapBuilding
     }
 
     /**
-     * @param  array{code: string, name: string, points: list<array{0: float, 1: float}>, attributes: array<string, mixed>}  $data
+     * @param  array{code: string, name: string, points?: list<array{0: float, 1: float}>, attributes: array<string, mixed>}  $data
      */
-    private function update(MapElement $element, array $data): MapElement
+    private function update(MapElement $element, array $data, ?CarbonInterface $expected): MapElement
     {
         $building = $element->building ?? throw ValidationException::withMessages(['code' => 'Este contorno no está ligado a un edificio del catálogo.']);
 
         $building = $this->updateBuilding->handle($building, ['code' => $data['code'], 'name' => $data['name']]);
-        $element = $this->updateElement->handle($element, ['name' => $data['name'], 'points' => $data['points'], 'attributes' => $data['attributes']]);
+        $before = $element->updated_at;
+        $element = $this->updateElement->handle($element, ['name' => $data['name'], 'attributes' => $data['attributes']] + Arr::only($data, 'points'), $expected);
+
+        // Un cambio solo del catálogo no escribe el elemento: se toca para que otra sesión abierta lo note.
+        if ($building->wasChanged() && $element->updated_at?->equalTo($before)) {
+            $element->touch();
+        }
 
         return $element->setRelation('building', $building);
     }
