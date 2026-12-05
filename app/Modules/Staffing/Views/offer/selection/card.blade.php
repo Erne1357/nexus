@@ -2,8 +2,9 @@
     La ficha de un grupo en su renglón de hora (maqueta A, «gc»; legibilidad revisada el 5 de diciembre de 2026): clave ·
     grupo y el espacio con su cupo en un solo dato («Sala para 30»); la materia en negritas en dos renglones; quién lo tiene
     («Libre», «Tú» en píldora o «Asignado», sin el nombre: SEL-05) con el salón (o «Sin salón»), o «Choca con tu …» en su
-    lugar, y los días como marcas L M Mi J V. Libre con borde sólido; tomado en gris; tuyo en lila (`standing-seleccionada`,
-    pedido del usuario) con barra a la izquierda; si te choca, rayado. «Fuera de tu experiencia académica» va al pie, bajo
+    lugar, y los días como marcas L M Mi J V. Libre con borde sólido; todo grupo asignado en lila (`standing-seleccionada`,
+    pedido del usuario: «las materias asignadas en morado»): el de otro docente con filete lila y «Asignado», el tuyo con
+    barra de 4 px a la izquierda y «Tú»; si te choca, rayado. «Fuera de tu experiencia académica» va al pie, bajo
     un filete; para quien asigna, «Asignar a…». Toda la ficha abre el drawer del grupo.
     Espera $card, $days (los del horario) y $inQueue (si quien ve está en la cola).
 --}}
@@ -29,7 +30,7 @@
     @class([
         'grid min-w-0 content-start gap-1.5 rounded-field border px-3 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
         'border-base-content/50 bg-base-100 hover:bg-base-200' => $state === 'free',
-        'border-base-300 bg-base-300/60 text-neutral hover:bg-base-300' => $state === 'taken',
+        'border-standing-seleccionada-border/50 bg-standing-seleccionada text-standing-seleccionada-content hover:border-standing-seleccionada-border' => $state === 'taken',
         'border-s-4 border-standing-seleccionada-border bg-standing-seleccionada text-standing-seleccionada-content hover:border-standing-seleccionada-content' => $state === 'mine',
         'border-dashed border-base-content/30 bg-[image:repeating-linear-gradient(135deg,var(--color-base-100)_0_7px,var(--color-base-200)_7px_14px)] text-neutral hover:border-base-content/50' => $state === 'clash',
     ])>
@@ -49,7 +50,7 @@
         @if ($state === 'mine')
             <span class="badge badge-sm gap-1 border-standing-seleccionada-content bg-standing-seleccionada-content font-bold text-standing-seleccionada"><x-icon name="o-check-circle" class="h-3.5 w-3.5" aria-hidden="true" />Tú</span>
         @elseif ($card['taken'])
-            <span class="badge badge-neutral badge-sm gap-1 font-semibold" data-testid="selection-taken"><x-icon name="o-lock-closed" class="h-3 w-3" aria-hidden="true" />Asignado</span>
+            <span class="badge badge-sm gap-1 border-standing-seleccionada-border bg-transparent font-semibold text-standing-seleccionada-content" data-testid="selection-taken"><x-icon name="o-lock-closed" class="h-3 w-3" aria-hidden="true" />Asignado</span>
         @elseif ($state === 'clash')
             <span class="inline-flex items-center gap-1 font-bold text-error"><x-icon name="o-x-circle" class="h-4 w-4" aria-hidden="true" />Choca con tu {{ $card['clash_with'] }}</span>
         @else
