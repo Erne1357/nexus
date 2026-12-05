@@ -221,6 +221,23 @@ final class MapElementQuery
     }
 
     /**
+     * Las publicaciones guardadas del campus (se conservan 20), de la más nueva a la más vieja, con quien publicó. Sin el
+     * JSON: no hace falta para listarlas.
+     *
+     * @return Collection<int, MapPublication>
+     */
+    public function publications(string $campusId): Collection
+    {
+        return MapPublication::query()
+            ->select(['id', 'campus_id', 'hash', 'published_by', 'is_live', 'synced_at', 'created_at', 'updated_at'])
+            ->with('publisher:id,name')
+            ->where('campus_id', $campusId)
+            ->latest()
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    /**
      * Elementos del campus, también los ocultos, modificados después de la última vez que el borrador quedó igual a la
      * publicación viva (`synced_at`; sin ese dato, desde que se creó); todos, si no hay publicación viva.
      */

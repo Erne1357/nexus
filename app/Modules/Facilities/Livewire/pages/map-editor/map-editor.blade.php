@@ -39,6 +39,20 @@
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             El borrador del mapa del campus: lo que se edita aquí no se ve en el Inicio hasta publicarlo.
         </x-slot:subtitle>
+        @if ($campus !== null)
+            <x-slot:actions>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="map-editor-publish-bar">
+                    <span class="text-sm tabular-nums" data-testid="map-editor-unpublished">Cambios sin publicar: {{ $unpublished }}</span>
+                    @if ($missingTerrain)
+                        <x-core::status-badge tone="error" label="Falta el terreno del campus." />
+                    @elseif ($violationCount > 0)
+                        <x-core::status-badge tone="error" label="Fuera de regla: {{ $violationCount }}" />
+                    @endif
+                    <x-button label="Versiones" icon="o-clock" class="btn-outline btn-sm" wire:click="$set('showVersions', true)" data-testid="map-editor-versions" />
+                    <x-button label="Publicar" icon="o-arrow-up-tray" class="btn-primary btn-sm" wire:click="$set('showPublish', true)" data-testid="map-editor-publish" />
+                </div>
+            </x-slot:actions>
+        @endif
     </x-header>
 
     @if ($campus === null)
@@ -77,9 +91,14 @@
                             <li data-testid="map-element-row" wire:key="element-{{ $element->id }}">
                                 <button type="button" wire:click="edit('{{ $element->id }}')" @class(['flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-base-200', 'text-neutral' => ! $element->is_active])>
                                     <span class="min-w-0 truncate">{{ $element->label }}</span>
-                                    @unless ($element->is_active)
-                                        <x-core::status-badge tone="neutral" label="Oculto" />
-                                    @endunless
+                                    <span class="flex shrink-0 items-center gap-1">
+                                        @if (in_array($element->id, $violationIds, true))
+                                            <x-core::status-badge tone="error" label="Fuera de regla" />
+                                        @endif
+                                        @unless ($element->is_active)
+                                            <x-core::status-badge tone="neutral" label="Oculto" />
+                                        @endunless
+                                    </span>
                                 </button>
                             </li>
                         @empty
@@ -113,5 +132,8 @@
                 @endif
             </div>
         </div>
+
+        @include('facilities::map-editor.publish-modal')
+        @include('facilities::map-editor.versions-drawer')
     @endif
 </div>

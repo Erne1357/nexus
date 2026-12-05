@@ -275,3 +275,16 @@ it('la falla tardía de un arranque que un guardado ya reemplazó no tapa el vis
         ->assertScript('window.UbicaTec.data.BUILDINGS.length', 1)
         ->assertNoJavaScriptErrors();
 });
+
+it('el admin cambia la descripción de un edificio, la publica y el Inicio la muestra', function () {
+    $page = ($this->editor)();
+    $page->script($this->listen);
+    $page->script('window.__click("[data-testid=map-element-row] button")');
+    $page->wait(2)->script('window.__type(\'textarea[wire\\\\:model="form.description"]\', "Laboratorios renovados")');
+    $page->script('window.__click("[data-testid=map-form-save]")');
+    $page->wait(3)->assertSee('Cambios sin publicar')->script('window.__click("[data-testid=map-editor-publish]")');
+    $page->wait(1)->assertSee('Se publicará el borrador')->script('window.__click("[data-testid=map-publish-confirm]")');
+    $page->wait(3)->assertSee('Cambios sin publicar: 0')->assertNoJavaScriptErrors();
+
+    $page->navigate('/')->wait(3)->assertScript('window.UbicaTec.data.BUILDINGS[0].desc', 'Laboratorios renovados');
+});

@@ -2,11 +2,16 @@
 
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Facilities\Actions\ActivateMapPublication;
+use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Models\MapPublication;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Support\MapCoordinate;
 use App\Modules\Facilities\Support\MapProjection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Session;
@@ -14,16 +19,22 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Mary\Traits\Toast;
 
 /**
  * El editor del mapa del campus (MP-06): pestañas por grupo de elementos, la lista de la pestaña a la izquierda y, a la
  * derecha, el visor leyendo el borrador con los ids. Lo usa quien tiene `facilities.map.edit` en el campus del mapa
- * (MapElementPolicy); sin mapa en la base solo dice qué comando correr. Aquí no se escribe: el formulario (`editingId` o
- * `creating`, con el componente map-element-form), el modo de edición del visor y la publicación llegan después. Lee con MapElementQuery.
+ * (MapElementPolicy); sin mapa en la base solo dice qué comando correr. El formulario (`editingId` o `creating`, con el
+ * componente map-element-form) escribe el elemento; aquí solo se publica el borrador (PublishCampusMap, MP-05) y se vuelve
+ * a una versión anterior (ActivateMapPublication), con `publish` de la policy sobre el campus del mapa. Lee con MapElementQuery.
+ *
+ * Revisar todo el borrador contra las reglas de captura (MP-12) corre geometría sobre cientos de elementos, así que no se
+ * hace en cada render: `checkDraft()` lo hace al abrir la pantalla, cuando el formulario avisa que guardó o cambió algo y
+ * cuando una publicación se niega, y deja en el estado la cuenta de elementos fuera de regla y sus ids.
  */
 new #[Title('Editor del mapa')] class extends Component
 {
-    use WithPagination;
+    use Toast, WithPagination;
 
     /** Pestaña → etiqueta, tipos y si van dentro de un edificio (true), afuera (false) o da igual (null). */
     private const array TABS = [
@@ -54,9 +65,35 @@ new #[Title('Editor del mapa')] class extends Component
     /** La última coordenada leída en el visor, como «lat, lng». */
     public ?string $pointRead = null;
 
+    public bool $showPublish = false;
+
+    public bool $showVersions = false;
+
+    /** Las faltas con que `publishMap` se negó, un mensaje por cada una (MP-12). */
+    #[Locked]
+    public array $publishErrors = [];
+
+    /** Cuántos elementos del borrador rompen una regla (no cuántos mensajes), en la última revisión. */
+    #[Locked]
+    public int $violationCount = 0;
+
+    /** @var list<string> */
+    #[Locked]
+    public array $violationIds = [];
+
+    /** El campus no tiene terreno activo: no se puede revisar ni publicar. */
+    #[Locked]
+    public bool $missingTerrain = false;
+
+    /** Lo que pasó al volver a una versión, si no se pudo. */
+    #[Locked]
+    public ?string $versionsNotice = null;
+
     public function mount(MapElementQuery $elements): void
     {
-        $this->authorizeEditing($elements->mapCampus());
+        $campus = $elements->mapCampus();
+        $this->authorizeEditing($campus);
+        $this->checkDraft($elements);
 
         if (! array_key_exists($this->tab, self::TABS)) {
             $this->tab = 'buildings';
@@ -73,6 +110,8 @@ new #[Title('Editor del mapa')] class extends Component
 
         return [
             'campus' => $campus,
+            'unpublished' => $campus === null ? 0 : $elements->unpublishedCount($campus->id),
+            'publications' => $campus === null || ! $this->showVersions ? collect() : $elements->publications($campus->id),
             'tabs' => array_map(fn (array $tab): string => $tab[0], self::TABS),
             'rows' => $campus === null ? null : $elements->forList(
                 $campus->id,
@@ -88,6 +127,14 @@ new #[Title('Editor del mapa')] class extends Component
     {
         if (in_array($property, ['tab', 'search', 'withHidden'], true)) {
             $this->resetPage();
+        }
+
+        if ($property === 'showPublish') {
+            $this->publishErrors = [];
+        }
+
+        if ($property === 'showVersions') {
+            $this->versionsNotice = null;
         }
 
         if ($property === 'tab') {
@@ -112,12 +159,80 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * El formulario guardó parte de un elemento y sigue abierto: solo se vuelve a leer la lista.
+     * El formulario guardó: se cierra y se revisa el borrador otra vez.
+     */
+    #[On('map-element-saved')]
+    public function elementSaved(MapElementQuery $elements): void
+    {
+        $this->closeForm();
+        $this->checkDraft($elements);
+    }
+
+    /**
+     * Revisa el borrador entero (MP-12) y guarda la cuenta de elementos fuera de regla y sus ids; sin terreno no revisa
+     * elemento por elemento, solo lo dice. Se llama al abrir, cuando el formulario guardó o cambió algo y al negarse una
+     * publicación.
      */
     #[On('map-element-changed')]
-    public function refreshList(): void {}
+    public function checkDraft(MapElementQuery $elements): void
+    {
+        $campus = $elements->mapCampus();
+        $this->missingTerrain = $campus !== null && $elements->terrain($campus->id) === null;
+        $violations = $campus === null || $this->missingTerrain ? [] : $elements->violations($campus->id);
+        $this->violationIds = array_values(array_unique(array_map(fn (array $violation): string => $violation['element']->id, $violations)));
+        $this->violationCount = count($this->violationIds);
+    }
 
-    #[On('map-element-saved')]
+    /**
+     * Publica el borrador (MP-05). Si rompe una regla (MP-12) no publica: deja el modal abierto con las faltas. Con un
+     * formulario abierto no lo toca.
+     */
+    public function publishMap(MapElementQuery $elements, PublishCampusMap $publish): void
+    {
+        $campus = $elements->mapCampus();
+        abort_if($campus === null, 404);
+        $this->authorize('publish', [MapElement::class, $campus]);
+
+        try {
+            $publish->handle($campus);
+        } catch (ValidationException $e) {
+            $this->publishErrors = array_values($e->errors()['map'] ?? []);
+            $this->showPublish = true;
+            $this->checkDraft($elements);
+
+            return;
+        }
+
+        $this->publishErrors = [];
+        $this->showPublish = false;
+        $this->violationIds = [];
+        $this->violationCount = 0;
+        $this->missingTerrain = false;
+        $this->success('Mapa publicado', 'El Inicio ya muestra esta versión.');
+    }
+
+    /**
+     * Vuelve viva una versión del campus del mapa; una que ya se borró (se guardan 20) o de otro campus es un aviso.
+     */
+    public function activatePublication(string $id, MapElementQuery $elements, ActivateMapPublication $activate): void
+    {
+        $campus = $elements->mapCampus();
+        abort_if($campus === null, 404);
+        $this->authorize('publish', [MapElement::class, $campus]);
+
+        try {
+            $activate->handle(KeyLookup::findOrFail(MapPublication::query()->where('campus_id', $campus->id), $id));
+        } catch (ModelNotFoundException) {
+            $this->versionsNotice = 'Esa versión ya no está guardada.';
+
+            return;
+        }
+
+        $this->versionsNotice = null;
+        $this->showVersions = false;
+        $this->success('Versión activada', 'El Inicio muestra de nuevo esa versión.');
+    }
+
     public function closeForm(): void
     {
         $this->editingId = null;

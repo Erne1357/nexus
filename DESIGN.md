@@ -866,6 +866,17 @@ El tablero de versiones de una carga (`academic-load::pages.versions`, `/academi
 - **«Ver por docente o carrera»** (`x-drawer` a la derecha, `max-w-2xl`): «Versión N: por docente o carrera», quién y cuándo; el motivo y contra cuál se compara; el filtro segmentado Docente | Carrera con sus cifras (cambia en el navegador) y, para cada uno, las líneas que le dijo el aviso de la republicación (`SnapshotDiffText`), con el canal por el que de verdad les llegó a los docentes (la campana, el correo, los dos o ninguno) y, en «Carrera», si ya salió el aviso a su coordinación; al pie, «Lo que vieron docentes y alumnos del … al …» o «Lo que ven … desde el …».
 - **Celular:** la línea vertical, las cifras en tres columnas iguales, los archivos y «Ver por docente o carrera» a todo el ancho.
 
+### Editor del mapa
+La pantalla donde el admin edita el borrador del mapa del campus (tarea 1.105; MP-05, MP-06, MP-12). Lo que se edita aquí no se ve en el Inicio hasta publicarlo.
+
+- **Encabezado:** «Editor del mapa» con su subtítulo, y a la derecha «Cambios sin publicar: N» (Mono tabular), la insignia `error` «Fuera de regla: N» solo si el borrador rompe una regla (cuenta elementos, no mensajes; sin terreno, en su lugar «Falta el terreno del campus.»), «Versiones» (`btn-outline btn-sm`) y «Publicar» (`btn-primary btn-sm`). «Publicar» nunca se deshabilita: con 0 cambios publicar no crea otra versión y deja la cuenta al día.
+- **Pestañas** (`tabs-border`, se desplazan de lado en celular): Edificios, Espacios, Entradas, Andadores, Áreas y Cajones.
+- **Dos columnas** desde `lg` (26 rem y el resto):
+  - a la izquierda, la lista de la pestaña con búsqueda y «Con ocultos»; cada renglón lleva la etiqueta del elemento y, a la derecha, las insignias «Fuera de regla» (`error`) y «Oculto» (`neutral`). Al abrir un elemento, el formulario toma el lugar de la lista con «Volver a la lista»; abajo, «Punto leído» con «Copiar»;
+  - a la derecha, el visor del borrador, de 70 vh, en 2D y 3D. Sin la bandera del 3D, un aviso.
+- **«Publicar»** abre un `x-modal` (`max-w-lg`) con lo que pasa y el número de cambios. Si el borrador rompe una regla el modal se queda abierto y lista cada falta, «Oficina Cubículo 9: La esquina 1 queda fuera del contorno del edificio.», en una `x-alert` `error`; al publicar avisa con el aviso de éxito de la aplicación y cierra. Publicar no toca el formulario abierto.
+- **«Versiones»** abre un `x-drawer` a la derecha (`max-w-md`) con las publicaciones guardadas (20), de la más nueva a la más vieja: fecha y hora en la zona de la aplicación (`tabular-nums`), quién publicó, y «En uso» (`success-solid`) o «Volver a esta versión» (`btn-outline btn-sm`). Una versión que ya no está guardada se avisa arriba de la lista («Esa versión ya no está guardada.»).
+
 ### PDF publicados
 Los PDF de lo publicado (tarea 4.5; [ADR-0021](docs/decisiones/0021-dompdf-para-los-pdf-publicados.md)), con el formato que eligió el usuario el 10 de noviembre de 2026: tabla tipo SII para el semestre y el departamento, y semana para el docente y el salón. Van en carta horizontal y los arma DomPDF desde `app/Modules/AcademicLoad/Views/pdf/`. Usan DejaVu Sans y DejaVu Sans Mono, que vienen con DomPDF, en lugar de Atkinson, y los colores de este documento escritos en la plantilla, porque el PDF no carga `app.css`.
 
