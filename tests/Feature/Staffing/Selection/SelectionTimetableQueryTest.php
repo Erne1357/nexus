@@ -52,6 +52,20 @@ it('marca lo suyo, sus horas y lo que le choca con lo que ya tiene (HC-01)', fun
         ->and(array_column($timetable['my_groups'], 'group_code'))->toBe(['A']);
 });
 
+it('pone sus grupos de la clase más temprana a la más tarde, no en el orden en que los tomó', function () {
+    $late = $this->world->group('L', [[1, '16:00', '17:00']]);
+    $early = $this->world->group('T', [[2, '07:00', '08:00']]);
+    $noon = $this->world->group('M', [[1, '11:00', '12:00']]);
+    $room = $this->world->room('A1');
+    foreach ([$late, $noon, $early] as $group) {
+        app(PickSelectionGroup::class)->handle($this->world->selection, $this->teacher, $group, $room, $this->teacher->user);
+    }
+
+    $timetable = $this->query->forTeacher($this->world->selection, $this->teacher, CarbonImmutable::now());
+
+    expect(array_column($timetable['my_groups'], 'group_code'))->toBe(['T', 'M', 'L']);
+});
+
 it('la materia está en su experiencia académica si la tiene calificada o en su historial', function () {
     $qualified = $this->world->group('Q', [[1, '09:00', '10:00']]);
     $taught = $this->world->group('H', [[2, '09:00', '10:00']]);

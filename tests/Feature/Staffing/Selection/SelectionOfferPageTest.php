@@ -152,6 +152,16 @@ it('Review Focus 5: al recargar a mitad del turno conserva lo tomado y la hora d
         ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Tú')->toContain('A1');
 });
 
+it('con más de una hora de turno, la cuenta regresiva lleva las horas', function () {
+    $this->freezeTime();
+    $this->world->entryOf($this->uno)->update(['slot_ends_at' => now()->addHours(19)->addMinutes(50)]);
+
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer');
+    $countdown = domOf($page->html())->querySelector('[data-testid="selection-countdown"]');
+
+    expect(trim($countdown->textContent))->toBe('19:50:00');
+});
+
 it('todos ven el desglose de criterios del orden', function () {
     $this->world->entryOf($this->uno)->update(['auto_eval' => false, 'failed_criteria' => 1, 'tier' => 1]);
 
