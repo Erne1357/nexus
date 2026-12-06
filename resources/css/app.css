@@ -184,7 +184,7 @@
     --nexus-standing-no-permitida: #f3f4f7;
     --nexus-standing-no-permitida-border: #8a888b;
     --nexus-standing-no-permitida-content: #59585a;
-    /* Reservado, sin uso: «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3). */
+    /* «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3); hoy lo usan los grupos que el docente ya tomó en la orden de selección. */
     --nexus-standing-seleccionada: #f0eafb;
     --nexus-standing-seleccionada-border: #7c5cc4;
     --nexus-standing-seleccionada-content: #4f3590;
@@ -269,7 +269,7 @@
     --nexus-standing-no-permitida: #0a1826;
     --nexus-standing-no-permitida-border: #6a7a8a;
     --nexus-standing-no-permitida-content: #9aa6b2;
-    /* Reservado, sin uso: «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3). */
+    /* «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3); hoy lo usan los grupos que el docente ya tomó en la orden de selección. */
     --nexus-standing-seleccionada: #26204a;
     --nexus-standing-seleccionada-border: #a893ee;
     --nexus-standing-seleccionada-content: #cfc1f8;

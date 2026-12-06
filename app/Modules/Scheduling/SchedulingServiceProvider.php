@@ -79,6 +79,7 @@ use App\Modules\Scheduling\Queries\Parallels;
 use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ReanalysisLoadsQuery;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
+use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Event;
@@ -201,8 +202,8 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
      * departamento; asignar salón, repartir cupos y armar paralelos (tarea 8.8), del jefe del departamento que imparte.
      */
     /**
-     * El parámetro de `settings` que lee Horarios (CF-S7): la tolerancia de las horas semanales de un grupo (HC-12), que usan
-     * las modalidades que no tienen la suya en su perfil.
+     * Los parámetros de `settings` que lee Horarios (CF-S7): la tolerancia de las horas semanales de un grupo (HC-12), que usan
+     * las modalidades que no tienen la suya en su perfil, y si HC-03 y HC-12 dejan cerrar la carga (ClosingWaivedRules).
      *
      * @return list<SettingDefinition>
      */
@@ -212,6 +213,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('scheduling.weekly_hours_tolerance', 'scheduling', 'Horarios', label: 'Tolerancia de las horas semanales de un grupo',
                 help: 'Cuántos minutos de diferencia se aceptan entre las horas semanales que suman las sesiones de un grupo y las de su materia. La modalidad puede traer la suya en su perfil.',
                 type: SettingType::Integer, default: 0, rules: ['min:0'], unit: 'minutos'),
+            ClosingWaivedRules::definition(),
         ];
     }
 

@@ -160,7 +160,7 @@ new class extends Component
     /**
      * «Asignar a…»: la jefatura asigna a un docente de la cola y, si también asigna salones, le pone a todas las sesiones
      * no virtuales el salón que elija, sin el filtro de la selección (diseño 6.14): cualquiera activo del campus del
-     * grupo, del departamento o sin dueño (SelectionRoomOptionsQuery::forManager). AssignSessionRoom aplica las reglas
+     * grupo, del departamento y confirmado en su revisión de salones (SEL-01, SelectionRoomOptionsQuery::forManager). AssignSessionRoom aplica las reglas
      * de hoy: HC-02 lo rechaza; HC-05, HC-06 y HC-11 lo guardan y se dicen como aviso. Con el mismo docente solo cambia
      * el salón. Si el docente se asignó y el salón no, lo dice y deja el drawer abierto.
      */
@@ -189,7 +189,7 @@ new class extends Component
             $room = in_array($this->roomId, $offered, true) ? $timetable->room($this->roomId) : null;
 
             if ($room === null) {
-                $this->addError('roomId', 'Ese salón no es del campus del grupo ni del departamento.');
+                $this->addError('roomId', 'Ese salón no es del campus del grupo ni de los validados del departamento.');
 
                 return;
             }

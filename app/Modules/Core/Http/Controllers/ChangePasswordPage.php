@@ -16,14 +16,14 @@ use Laravel\Fortify\Fortify;
 /**
  * Cambiar la contraseña (tarea 1.30; DESIGN.md, "Pantallas de contraseña"). En el primer acceso
  * (`must_change_password`) y en el cambio obligatorio del NIP del SII (AC-12), la credencial cuelga en la escena del
- * login; en un cambio voluntario, de la banda de la aplicación. Si es alumno y no ha aceptado el aviso de privacidad
+ * login; en un cambio voluntario, de la banda de la aplicación. Si no ha aceptado el aviso de privacidad
  * vigente, el formulario lleva el aviso simplificado y la casilla para aceptarlo (AC-22). Recién guardada
  * (`password-updated`), la credencial ya impresa lleva colgado el acuse con el folio de la bitácora
  * (PasswordReceiptQuery) y, si era el primer acceso, el botón para entrar a la página que había pedido.
  */
 final class ChangePasswordPage
 {
-    public function __invoke(Request $request, Actor $context, CredentialQuery $credential, PasswordReceiptQuery $receipts, AccessRequirements $requirements): View
+    public function __invoke(Request $request, Actor $context, CredentialQuery $credential, PasswordReceiptQuery $receipts): View
     {
         $user = $request->user();
         $updated = $request->session()->get('status') === Fortify::PASSWORD_UPDATED;
@@ -32,7 +32,7 @@ final class ChangePasswordPage
         return view('core::auth.change-password', [
             'firstAccess' => AccessRequirements::mustChangePassword($user),
             'fromSiiNip' => $user->password_origin === PasswordOrigin::SiiNip,
-            'privacyNotice' => $requirements->mustAcceptPrivacyNotice($user),
+            'privacyNotice' => AccessRequirements::mustAcceptPrivacyNotice($user),
             'credential' => $credential->of($context),
             'requirements' => PasswordRequirements::forChange(),
             'receipt' => $updated ? $receipts->latestFor($user) : null,

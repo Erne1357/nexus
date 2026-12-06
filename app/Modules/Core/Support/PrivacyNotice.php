@@ -10,7 +10,7 @@ use Illuminate\Support\Carbon;
  * ellos desde cdjuarez.tecnm.mx/alumnos › «Protección de Datos Personales», que lleva a la página del TecNM con los PDF.
  *
  * Cuando el TecNM publique otro aviso, se copian los textos nuevos y cambian estas constantes en el mismo PR: con otra
- * `VERSION`, cada alumno vuelve a aceptarlo (AC-22).
+ * `VERSION`, cada usuario vuelve a aceptarlo (AC-22).
  */
 final class PrivacyNotice
 {
@@ -18,7 +18,7 @@ final class PrivacyNotice
     public const string DATE = '2026-03-03';
 
     /**
-     * La versión vigente del aviso, la que el alumno acepta (AC-22) y se guarda en `users.privacy_notice_version`: su
+     * La versión vigente del aviso, la que todo usuario acepta (AC-22) y se guarda en `users.privacy_notice_version`: su
      * fecha de realización. Vive aquí y no en una migración.
      */
     public const string VERSION = self::DATE;

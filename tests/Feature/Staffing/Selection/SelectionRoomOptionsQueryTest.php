@@ -241,3 +241,23 @@ it('SEL-01: lee la ocupación en una sola consulta sin importar cuántos salones
 
     expect($count)->toBe($few);
 });
+
+it('SEL-01: al jefe o al JPD, además de los recomendados, solo le ofrece salones confirmados del departamento: ni sin dueño ni sin validar (decisión del 4 de diciembre de 2026)', function () {
+    selectionRoom('A1');
+    selectionRoom('AUD', ['type' => RoomType::Auditorio]);
+    selectionRoom('SINVALIDAR', confirm: false);
+    selectionRoom('SINDUENO', ['department_id' => null]);
+    selectionRoom('OTRO', ['department_id' => Department::factory()->create()->id]);
+
+    $result = app(SelectionRoomOptionsQuery::class)->forManager($this->selection, $this->group->fresh());
+
+    expect(array_column($result['recommended'], 'code'))->toBe(['A1'])
+        ->and(array_column($result['others'], 'code'))->toBe(['AUD']);
+});
+
+it('SEL-01: sin la revisión de salones del departamento validada, al jefe no le ofrece ningún salón', function () {
+    selectionRoom('SINVALIDAR', confirm: false);
+    selectionRoom('SINDUENO', ['department_id' => null]);
+
+    expect(app(SelectionRoomOptionsQuery::class)->forManager($this->selection, $this->group->fresh()))->toBe(['recommended' => [], 'others' => []]);
+});

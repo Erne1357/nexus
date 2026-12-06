@@ -1,8 +1,9 @@
 {{--
     La barra del turno, pegada arriba (maqueta B, «turnbar»): qué momento es, la cuenta de horas y las acciones
     («Orden de selección» siempre; «Terminar mi carga» en su turno). Según `$bar['kind']`:
-    - mine: «Es tu turno · hasta las 11:00» con la cuenta regresiva (Alpine, desde `ends_at` del servidor y con el
-      desfase del reloj del navegador; el refresco de cada 5 s la vuelve a poner en su lugar);
+    - mine: «Es tu turno · hasta las 11:00» con la cuenta regresiva en minutos y segundos, o con las horas desde una
+      hora (Alpine, desde `ends_at` del servidor y con el desfase del reloj del navegador; el refresco de cada 5 s la
+      vuelve a poner en su lugar);
     - other: quién está en turno y hasta cuándo, «Solo consulta hasta tu turno» y «Tu turno: martes 8 · 10:30–11:00»;
     - published: cuándo empieza la selección y su turno;
     - idle: nadie en turno ahora y quién sigue;
@@ -32,7 +33,7 @@
                 <p class="leading-tight"><b>Es tu turno</b> <span class="text-neutral">· hasta las {{ $bar['until'] }}</span></p>
                 <p class="flex items-baseline gap-1.5">
                     <span class="font-mono text-[26px] font-semibold leading-tight tabular-nums" role="timer" aria-live="off" data-testid="selection-countdown" data-ends-at="{{ $bar['ends_at'] }}" wire:key="countdown-{{ $bar['ends_at'] }}"
-                        x-data="{ ends: {{ (int) $bar['ends_ms'] }}, skew: {{ (int) $bar['now_ms'] }} - Date.now(), left: @js($bar['left']), timer: null, init() { this.tick(); this.timer = setInterval(() => this.tick(), 1000) }, destroy() { clearInterval(this.timer) }, tick() { const s = Math.max(0, Math.ceil((this.ends - Date.now() - this.skew) / 1000)); this.left = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') } }"
+                        x-data="{ ends: {{ (int) $bar['ends_ms'] }}, skew: {{ (int) $bar['now_ms'] }} - Date.now(), left: @js($bar['left']), timer: null, init() { this.tick(); this.timer = setInterval(() => this.tick(), 1000) }, destroy() { clearInterval(this.timer) }, tick() { const s = Math.max(0, Math.ceil((this.ends - Date.now() - this.skew) / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), p = (n) => String(n).padStart(2, '0'); this.left = h > 0 ? h + ':' + p(m) + ':' + p(s % 60) : m + ':' + p(s % 60) } }"
                         x-text="left">{{ $bar['left'] }}</span>
                     <span class="text-sm text-neutral max-md:hidden">para terminar</span>
                 </p>

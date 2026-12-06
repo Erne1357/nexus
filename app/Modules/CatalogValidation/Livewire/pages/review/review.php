@@ -5,6 +5,7 @@ use App\Modules\CatalogValidation\Actions\AddReviewTeacher;
 use App\Modules\CatalogValidation\Actions\ClaimRooms;
 use App\Modules\CatalogValidation\Actions\CorrectRecord;
 use App\Modules\CatalogValidation\Actions\DisableReviewTeacher;
+use App\Modules\CatalogValidation\Actions\DisableReviewTeachers;
 use App\Modules\CatalogValidation\Actions\DischargeReviewTeacher;
 use App\Modules\CatalogValidation\Actions\FlagRecord;
 use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
@@ -231,6 +232,13 @@ new #[Title('Validación de catálogos')] class extends Component
     #[Locked]
     public string $disableKind = '';
 
+    /** El modal «Inhabilitar N» (CV19, en bloque): los docentes elegidos en el navegador, que el modal ya no cambia. */
+    public bool $showDisableSelected = false;
+
+    /** @var list<string> */
+    #[Locked]
+    public array $disableIds = [];
+
     /** El modal «Desasignar de <departamento>» (CV8): el docente, que el navegador no cambia, y el motivo opcional (D8). */
     public bool $showDischarge = false;
 
@@ -397,7 +405,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         if (in_array($property, ['department', 'catalog'], true)) {
-            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
+            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
             $this->segment = $this->segmentOrDefault('');
         }
     }
@@ -703,6 +711,71 @@ new #[Title('Validación de catálogos')] class extends Component
     {
         $this->showDisable = false;
         $this->reset('disableId', 'disableKind');
+    }
+
+    /**
+     * «Inhabilitar N» (CV19, en bloque; confirmado el 4 de diciembre de 2026): abre el modal con los docentes elegidos en
+     * el navegador. Quién puede cada uno se pregunta al confirmar.
+     *
+     * @param  array<int, mixed>  $ids
+     */
+    public function askDisableSelected(array $ids): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('correct', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+
+        $data = Validator::make(
+            ['selected' => $ids],
+            ['selected' => ['required', 'array', 'max:500'], 'selected.*' => ['uuid']],
+            ['selected.required' => 'Elige a los docentes que vas a inhabilitar.', 'selected.max' => 'Inhabilita hasta 500 a la vez.', 'selected.*.uuid' => 'Elige docentes de la lista.'],
+        )->validate();
+
+        $this->disableIds = array_values(array_unique($data['selected']));
+        $this->showDisableSelected = true;
+    }
+
+    /**
+     * Inhabilita a los docentes del modal, uno por uno (DisableReviewTeachers, motivo `unknown`): el que no se puede
+     * (CV-S8, ya inactivo, ya no está en la revisión) se omite y se avisa; los demás quedan inhabilitados.
+     */
+    public function disableSelected(DisableReviewTeachers $disableTeachers, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('correct', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+
+        $teachers = $contents->findMany($review, $this->disableIds);
+        [$allowed, $denied] = $teachers->partition(fn (Teacher $teacher): bool => Gate::allows('disable', $teacher));
+        $result = $disableTeachers->handle($review, $allowed, $this->user());
+        $skipped = [
+            ...$denied->map(fn (Teacher $teacher): string => $teacher->rfc.($teacher->is_active ? ': no lo puedes inhabilitar.' : ': ya estaba inactivo.')),
+            ...$result['skipped'],
+        ];
+        $missing = count($this->disableIds) - $teachers->count();
+
+        if ($missing > 0) {
+            $skipped[] = $missing === 1 ? '1 ya no está en la revisión.' : "{$missing} ya no están en la revisión.";
+        }
+
+        $this->cancelDisableSelected();
+        $this->dispatch('review-teachers-disabled', ids: $result['disabled']);
+        $disabled = count($result['disabled']);
+        $omitted = count($denied) + count($result['skipped']) + $missing;
+
+        if ($disabled > 0) {
+            $this->success($disabled === 1 ? '1 docente inhabilitado' : "{$disabled} docentes inhabilitados", e($review->heading));
+        }
+
+        if ($omitted > 0) {
+            $this->warning($omitted === 1 ? 'Se omitió 1 docente' : "Se omitieron {$omitted} docentes", e(implode(' ', $skipped)));
+        }
+    }
+
+    public function cancelDisableSelected(): void
+    {
+        $this->showDisableSelected = false;
+        $this->reset('disableIds');
     }
 
     /**
@@ -1716,6 +1789,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         return $teachers->mapWithKeys(fn (Model $teacher): array => [$teacher->getKey() => match (true) {
             ! $current['canEdit'] => $current['editReason'],
+            ! $teacher->is_active => 'Ya está inactivo.',
             ! $canDisable => 'Solo quien administra el departamento inhabilita a sus docentes.',
             $teacher->user_id !== null && $teacher->user_id === $me => 'No te puedes inhabilitar a ti mismo.',
             $teacher->user_id !== null && isset($staff[$teacher->user_id]) && ! $canDeactivate => 'Ocupa un puesto: lo inhabilitan el administrador o la Subdirección.',
