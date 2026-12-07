@@ -56,6 +56,8 @@
 
             {{-- El recorrido de un tutorial (TU-02): solo con `?tutorial=` en la pantalla del tutorial; si no, no pinta nada. --}}
             <livewire:core::components.tutorial-guide />
+            {{-- El aviso del primer ingreso (TU-06): al docente y al alumno, hasta que lo responda; nunca dentro de un tutorial. --}}
+            <livewire:core::components.tutorial-invitation />
 
             @livewireScripts
         </body>

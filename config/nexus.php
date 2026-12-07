@@ -36,4 +36,10 @@ return [
     */
     'credential_url' => env('NEXUS_CREDENTIAL_URL'),
 
+    /*
+    | El aviso del primer ingreso que invita a los tutoriales (TU-06). Las pruebas lo apagan (phpunit.xml) para que el
+    | modal no tape las pantallas del docente y del alumno; las suyas lo prenden.
+    */
+    'tutorial_invitation' => (bool) env('NEXUS_TUTORIAL_INVITATION', true),
+
 ];

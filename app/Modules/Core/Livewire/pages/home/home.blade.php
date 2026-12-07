@@ -1,5 +1,15 @@
 <div>
-    <x-header :title="$panel !== null ? 'Resumen' : 'Hola, '.$name" :subtitle="($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.'" separator />
+    {{-- El encabezado de x-header, con «¿Cómo funciona?» junto al título para quien tiene la presentación (TU-08). --}}
+    <div class="mb-10" data-testid="home-header">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div class="text-2xl font-extrabold">{{ $panel !== null ? 'Resumen' : 'Hola, '.$name }}</div>
+            @if ($tutorialChip)
+                <x-core::tutorial-chip :href="$tutorialChip" />
+            @endif
+        </div>
+        <div class="mt-1 text-sm text-base-content/50">{{ ($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.' }}</div>
+        <hr class="mt-3 border-t-[length:var(--border)] border-base-content/10" />
+    </div>
 
     @if ($panel !== null)
         {{-- AC-15 (1.67): el módulo dueño del puesto pone su panel (HomePanels); para el alumno, el tablero de Students. --}}

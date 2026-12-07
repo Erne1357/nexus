@@ -57,7 +57,8 @@
             <x-alert title="Todavía no encontramos tus datos escolares." description="Si eres alumno, acude a Servicios Escolares." icon="o-information-circle" class="alert-info" data-testid="my-record-empty" />
         @else
             {{-- La credencial con la plantilla del ITCJ: frente con foto y reverso con el QR que cambia cada 30 s (AC-20, tarea 1.27). --}}
-            <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]">
+            {{-- En modo tutorial la guía ocupa la derecha: las dos columnas solo con lugar de sobra. --}}
+            <div @class(['grid items-start gap-5', 'lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]' => ! $tutorialMode, 'min-[1680px]:grid-cols-[minmax(0,640px)_minmax(0,1fr)]' => $tutorialMode])>
                 <x-students::credential-card :credential="$credential" />
 
                 <section class="rounded-box border border-base-300 bg-base-100 p-5" data-testid="credential-request-panel">
