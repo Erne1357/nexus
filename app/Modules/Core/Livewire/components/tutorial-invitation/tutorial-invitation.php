@@ -20,11 +20,29 @@ new class extends Component
 {
     public bool $show = false;
 
+    /** La sesión recuerda a quién ya le respondió el aviso, para no consultar el avance en cada página. */
+    public const string ANSWERED_SESSION_KEY = 'tutorials.invitation_answered';
+
     public function mount(Actor $context, TutorialRegistry $registry, TutorialProgressQuery $progress): void
     {
         $user = $context->user();
-        $this->show = $user !== null && config('nexus.tutorial_invitation') && request()->query('tutorial') === null
-            && $registry->invitationFor($context) !== [] && ! $progress->invitationAnswered($user);
+
+        // Va en el layout de toda página: primero lo barato. Sin perfil de tutorial (TU-06) no se consulta nada.
+        if ($user === null || ! config('nexus.tutorial_invitation') || request()->query('tutorial') !== null || TutorialRegistry::profilesOf($context) === []) {
+            return;
+        }
+
+        if ($this->answeredInSession($user->getKey())) {
+            return;
+        }
+
+        if ($progress->invitationAnswered($user)) {
+            $this->rememberAnswered($user->getKey());
+
+            return;
+        }
+
+        $this->show = $registry->invitationFor($context) !== [];
     }
 
     /**
@@ -44,6 +62,7 @@ new class extends Component
     {
         $user = $context->user() ?? abort(403);
         $action->handle($user, TutorialRegistry::INVITATION, TutorialStatus::Dismissed);
+        $this->rememberAnswered($user->getKey());
         $this->show = false;
     }
 
@@ -55,8 +74,19 @@ new class extends Component
         $user = $context->user() ?? abort(403);
         $tutorial = collect($registry->invitationFor($context))->first(fn (Tutorial $tutorial): bool => $tutorial->key === $key) ?? abort(403);
         $action->handle($user, TutorialRegistry::INVITATION, TutorialStatus::Started);
+        $this->rememberAnswered($user->getKey());
         $this->show = false;
         $this->redirect($tutorial->url());
+    }
+
+    private function answeredInSession(string $userId): bool
+    {
+        return session(self::ANSWERED_SESSION_KEY) === $userId;
+    }
+
+    private function rememberAnswered(string $userId): void
+    {
+        session([self::ANSWERED_SESSION_KEY => $userId]);
     }
 
     /**

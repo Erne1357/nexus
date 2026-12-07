@@ -92,12 +92,21 @@ new class extends Component
     public array $tutorial = [];
 
     /**
+     * Si el drawer es el del ejemplo: lo decide el montaje (la Oferta en modo tutorial le pasa `$tutorial`) y queda
+     * bloqueado. Un `tutorial` puesto desde el navegador no lo vuelve de ejemplo (Livewire no deja combinar #[Locked] con
+     * #[Reactive]: el padre no podría pasarle el estado nuevo).
+     */
+    #[Locked]
+    public bool $tutorialMode = false;
+
+    /**
      * @param  array<string, mixed>  $tutorial
      */
     public function mount(string $selectionId, SelectionTimetableQuery $timetable, array $tutorial = []): void
     {
         $this->selectionId = $selectionId;
         $this->tutorial = $tutorial;
+        $this->tutorialMode = $tutorial !== [];
 
         if (! $this->inTutorial()) {
             $this->selection($timetable);
@@ -408,7 +417,7 @@ new class extends Component
 
     private function inTutorial(): bool
     {
-        return $this->tutorial !== [];
+        return $this->tutorialMode;
     }
 
     /**

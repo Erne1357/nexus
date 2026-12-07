@@ -7,6 +7,8 @@ use App\Modules\Staffing\Tutorials\SelectionTutorial;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Features\SupportReactiveProps\CannotMutateReactivePropException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Support\Staffing\SelectionWorld;
@@ -213,4 +215,22 @@ it('TU-02: el drawer del ejemplo no asigna ni quita docentes', function () {
         ->call('tutorialGroup', 'g-e5')
         ->call('assign')
         ->assertForbidden();
+});
+
+it('TU-02: un `tutorial` puesto desde el navegador no vuelve de ejemplo al drawer de una selección real', function () {
+    $world = SelectionWorld::create();
+    $teacher = $world->teacher(name: 'Docente Uno');
+    $group = $world->group('A', [[1, '09:00', '10:00']]);
+
+    $drawer = Livewire::actingAs($teacher->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $world->selection->id])
+        ->assertSet('tutorialMode', false);
+
+    expect(fn () => $drawer->set('tutorialMode', true))->toThrow(CannotUpdateLockedPropertyException::class)
+        ->and(fn () => $drawer->set('tutorial', SelectionTutorial::initialState()))->toThrow(CannotMutateReactivePropException::class);
+
+    $drawer->call('tutorialGroup', 'g-e5')
+        ->assertSet('show', false)
+        ->call('open', $group->id)
+        ->assertSet('groupId', $group->id)
+        ->assertDontSee('Mtra. Ejemplo');
 });

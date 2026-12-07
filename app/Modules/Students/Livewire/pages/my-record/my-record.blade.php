@@ -9,17 +9,10 @@
     raíz lleva `data-tutorial-page`; fuera de él, «¿Cómo funciona?» va junto al título en «Credencial» (TU-08).
 --}}
 <div class="space-y-5" @if ($tutorialMode) data-tutorial-page="credencial" @endif>
-    {{-- El encabezado de x-header, con «¿Cómo funciona?» junto al título en «Credencial» (TU-08). --}}
-    <div class="mb-10" data-testid="my-record-header">
-        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <div class="text-2xl font-extrabold">Mis datos</div>
-            @if ($tutorialChip)
-                <x-core::tutorial-chip :href="$tutorialChip" />
-            @endif
-        </div>
-        <div class="mt-1 text-sm text-base-content/50">Tus datos escolares, tu retícula, tu kárdex y tu credencial.</div>
-        <hr class="mt-3 border-t-[length:var(--border)] border-base-content/10" />
-    </div>
+    {{-- «¿Cómo funciona?» junto al título en «Credencial» (TU-08): el título de x-header acepta un slot. --}}
+    <x-header subtitle="Tus datos escolares, tu retícula, tu kárdex y tu credencial." separator>
+        <x-slot:title>Mis datos @if ($tutorialChip)<x-core::tutorial-chip :href="$tutorialChip" class="ms-2 align-middle" />@endif</x-slot:title>
+    </x-header>
 
     <div role="tablist" class="tabs tabs-border">
         @foreach (['datos' => 'Mis datos', 'reticula' => 'Retícula', 'kardex' => 'Kárdex', 'credencial' => 'Credencial'] as $key => $label)

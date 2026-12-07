@@ -8,6 +8,7 @@ use App\Modules\Core\Models\TutorialProgress;
 use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\Support\Staffing\SelectionWorld;
 
@@ -148,4 +149,34 @@ it('TU-06: a quien también es docente le sale aunque entre actuando con otro pu
         ->assertSet('show', true)
         ->assertSee('Presentación de Nexus')
         ->assertSee('Elección de materias');
+});
+
+it('TU-06: ya respondido, la segunda página no vuelve a consultar el avance; sin perfil de tutorial, ni la primera', function () {
+    $user = User::factory()->withRole(Role::Docente)->create();
+    TutorialProgress::factory()->for($user)->create(['tutorial' => 'invitacion', 'status' => TutorialStatus::Dismissed]);
+    $queries = fn (): int => collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'tutorial_progress'))->count();
+
+    DB::enableQueryLog();
+    $this->actingAs($user)->get(route('staffing.offer'))->assertOk()->assertDontSee('Conoce Nexus con un recorrido');
+    expect($queries())->toBe(1);
+
+    DB::flushQueryLog();
+    $this->actingAs($user)->get(route('core.summary'))->assertOk()->assertDontSee('Conoce Nexus con un recorrido');
+    expect($queries())->toBe(0);
+
+    DB::flushQueryLog();
+    $this->actingAs(User::factory()->admin()->create())->get(route('core.summary'))->assertOk();
+    expect($queries())->toBe(0);
+});
+
+it('TU-06: al responderlo, la sesión lo recuerda y no vuelve a consultar', function () {
+    $user = User::factory()->withRole(Role::Alumno)->create();
+
+    Livewire::actingAs($user)->test('core::components.tutorial-invitation')->call('dismiss');
+
+    expect(session('tutorials.invitation_answered'))->toBe($user->id);
+
+    DB::enableQueryLog();
+    Livewire::actingAs($user)->test('core::components.tutorial-invitation')->assertSet('show', false);
+    expect(collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'tutorial_progress')))->toBeEmpty();
 });
