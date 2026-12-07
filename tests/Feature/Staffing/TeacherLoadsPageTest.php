@@ -173,7 +173,7 @@ describe('mosaicos', function () {
         loadsPage()->set('search', 'pablo')->assertSee('Pablo Libre')->assertDontSee('Olga Excedida');
         loadsPage()->set('search', 'palp8001')->assertSee('Pablo Libre')->assertDontSee('Olga Excedida');
         loadsPage()->set('plaza', 'honorarios')->assertSee('Hugo Honorarios')->assertDontSee('Pablo Libre');
-        loadsPage()->set('search', 'zzz')->assertSeeHtml('data-testid="loads-no-match"');
+        loadsPage()->set('search', 'zz-sin-coincidencia')->assertSeeHtml('data-testid="loads-no-match"');
     });
 
     it('un docente de otro departamento o inactivo no sale', function () {
