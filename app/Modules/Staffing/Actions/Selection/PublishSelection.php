@@ -20,6 +20,7 @@ use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\PriorChoiceHoursPending;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\PriorChoiceHoursQuery;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -69,6 +70,11 @@ final class PublishSelection
                 throw ValidationException::withMessages(['status' => "La selección está {$selection->status->label()}: solo se publica un borrador."]);
             }
 
+            // La hora de la publicación, tomada antes de escribir nada: lo que se autoriza al publicar (SEL-16) queda en
+            // `published_at` o después, aunque el reloj avance y las fechas se guarden al segundo. ResetSelectionToDraft
+            // reconoce así lo que esta publicación autorizó.
+            $now = now();
+
             // La cola se congela con lo de este momento (SEL-10): un docente adscrito después del último CSV o de la
             // última programación entra al final. Si algo de abajo rechaza publicar, la transacción lo deshace.
             $this->recompute->handle($selection);
@@ -85,11 +91,11 @@ final class PublishSelection
                 $this->openLoad->handle($load, $actor);
             }
 
-            $pendingConfirmation = $this->closePriorChoices($selection, $actor);
+            $pendingConfirmation = $this->closePriorChoices($selection, $actor, $now);
 
             $selection->update($withoutTurns
-                ? ['status' => SelectionStatus::Finished, 'published_at' => now(), 'finished_at' => now()]
-                : ['status' => SelectionStatus::Published, 'published_at' => now()]);
+                ? ['status' => SelectionStatus::Finished, 'published_at' => $now, 'finished_at' => $now]
+                : ['status' => SelectionStatus::Published, 'published_at' => $now]);
 
             activity()
                 ->performedOn($selection)
@@ -115,7 +121,7 @@ final class PublishSelection
             }
 
             try {
-                $entry->teacher->user->notify(new PriorChoiceHoursPending($published->term_id, $published->modality_id, $department, $hours, $base));
+                $entry->teacher->user->notify((new PriorChoiceHoursPending($published->term_id, $published->modality_id, $department, $hours, $base))->ofSelection((string) $published->getKey()));
             } catch (Throwable $e) {
                 report($e);
             }
@@ -127,7 +133,7 @@ final class PublishSelection
             }
 
             try {
-                $entry->teacher->user->notify(new SelectionTurnPublished($published->term_id, $published->modality_id, $department, $entry->slot_starts_at, $entry->slot_ends_at));
+                $entry->teacher->user->notify((new SelectionTurnPublished($published->term_id, $published->modality_id, $department, $entry->slot_starts_at, $entry->slot_ends_at))->ofSelection((string) $published->getKey()));
             } catch (Throwable $e) {
                 report($e);
             }
@@ -143,7 +149,7 @@ final class PublishSelection
      *
      * @return Collection<int, array{entry: SelectionEntry, hours: int, base: int}> los renglones que deben confirmar
      */
-    private function closePriorChoices(Selection $selection, User $actor): Collection
+    private function closePriorChoices(Selection $selection, User $actor, CarbonInterface $now): Collection
     {
         $entries = $selection->entries()->with('teacher.user')->whereNotNull('prior_choice_at')->get();
 
@@ -161,7 +167,7 @@ final class PublishSelection
 
             $over = ($measured[$entry->getKey()]['band'] ?? null) === 'over';
             // La foto al publicar: quien queda arriba de la banda debe confirmar, pase lo que pase después con sus grupos.
-            $entry->update(['closed_at' => now(), 'closed_hours' => $taken, 'prior_choice_confirm_required_at' => $over ? now() : null]);
+            $entry->update(['closed_at' => $now, 'closed_hours' => $taken, 'prior_choice_confirm_required_at' => $over ? $now : null]);
 
             if ($over) {
                 $pending->push(['entry' => $entry, 'hours' => $taken, 'base' => $base]);

@@ -146,7 +146,7 @@ final class AdvanceSelections
                 continue;
             }
 
-            $this->notifyTeacher($user, new SelectionTurnStarting($selection->term_id, $selection->modality_id, $startsAt, $started, $entry->{$endColumn}));
+            $this->notifyTeacher($user, (new SelectionTurnStarting($selection->term_id, $selection->modality_id, $startsAt, $started, $entry->{$endColumn}))->ofSelection((string) $selection->getKey()));
             $sent++;
         }
 
@@ -197,7 +197,7 @@ final class AdvanceSelections
                 ]);
 
                 if ($changed > 0 && $entry->teacher?->user !== null) {
-                    $this->notifyTeacher($entry->teacher->user, new SelectionExtraRoundScheduled($selection->term_id, $selection->modality_id, $slots[$i]['starts_at']));
+                    $this->notifyTeacher($entry->teacher->user, (new SelectionExtraRoundScheduled($selection->term_id, $selection->modality_id, $slots[$i]['starts_at']))->ofSelection((string) $selection->getKey()));
                     $notices++;
                 }
             }
@@ -236,7 +236,7 @@ final class AdvanceSelections
         // Quienes asignan docente en el departamento son el jefe y el JPD (el admin no entra por serlo).
         $holders = $this->recipients->holders(StaffingPermission::TeacherAssign, Target::of(modality: $selection->modality_id, unit: $selection->department_id));
         $names = $pending->map(fn (SelectionEntry $entry): string => $entry->teacher?->name ?? $entry->csv_name ?? 'Sin nombre')->all();
-        $notice = new SelectionFinishedWithPending($selection->term_id, $selection->modality_id, $selection->department()->value('name') ?? '', (string) $selection->getKey(), $names);
+        $notice = (new SelectionFinishedWithPending($selection->term_id, $selection->modality_id, $selection->department()->value('name') ?? '', (string) $selection->getKey(), $names))->ofSelection((string) $selection->getKey());
 
         return [$advanced, $this->notifyHolders->handle($holders, $notice)->count()];
     }

@@ -111,7 +111,8 @@
                         <span class="font-mono">{{ $subject->department?->code }}</span> ·
                         <span class="font-mono tabular-nums">{{ $subject->theory_hours }}-{{ $subject->practice_hours }}-{{ $subject->credits }}</span> ·
                         {{ $subject->kind?->label() ?? 'Sin tipo' }} · {{ $subject->required_space?->label() ?? 'Espacio sin marcar' }} ·
-                        {{ trans_choice('{0} En ningún plan|{1} En 1 plan|[2,*] En :count planes', $subject->study_plans_count) }}@if ($subject->needs_lab) · Laboratorio @endif@if (! $subject->counts_teacher_hours) · No cuenta en la carga del docente @endif
+                        {{-- Armado en PHP: un @if pegado a un @endif no se compila y salía tal cual. --}}
+                        {{ implode(' · ', array_filter([trans_choice('{0} En ningún plan|{1} En 1 plan|[2,*] En :count planes', $subject->study_plans_count), $subject->needs_lab ? 'Laboratorio' : null, $subject->counts_teacher_hours ? null : 'No cuenta en la carga del docente'])) }}
                     </div>
 
                     @include('academic::subjects.row-actions', ['subject' => $subject, 'inTable' => false])

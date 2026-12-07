@@ -27,6 +27,28 @@ abstract class SelectionNotice extends NexusNotification implements RoutesMailAd
     use Queueable;
 
     /**
+     * La selección que manda el aviso, guardada en la campana como `data.selection_id` (ofSelection()), para que
+     * ResetSelectionToDraft borre solo las campanas de esa selección. Protegida y con valor por omisión: un aviso en cola
+     * de antes se lee igual, sin id.
+     */
+    protected ?string $sentBySelection = null;
+
+    public function ofSelection(string $selectionId): static
+    {
+        $this->sentBySelection = $selectionId;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toDatabase(object $notifiable): array
+    {
+        return [...parent::toDatabase($notifiable), ...($this->sentBySelection === null ? [] : ['selection_id' => $this->sentBySelection])];
+    }
+
+    /**
      * @return list<string>
      */
     public function via(object $notifiable): array
