@@ -71,7 +71,7 @@ final class CancelSelection
             return;
         }
 
-        $notice = new SelectionCancelled($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $selection->starts_at);
+        $notice = (new SelectionCancelled($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $selection->starts_at))->ofSelection((string) $selection->getKey());
         $granting = $this->grants->rolesGranting(StaffingPermission::SelectionPickOwn);
 
         foreach ($recipients as $user) {

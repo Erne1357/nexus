@@ -17,7 +17,8 @@ use Illuminate\Database\Query\Builder;
 
 /**
  * `staffing.selection_draft` (paquetes de datos, ADR-0042): que la orden de selección de un departamento en un periodo y
- * modalidad esté en borrador, con ResetSelectionToDraft (con `vaciar_cola: true`, sin renglones). No suelta los grupos
+ * modalidad esté en borrador, con ResetSelectionToDraft (con `vaciar_cola: true`, también sin renglones, aunque ya fuera
+ * un borrador). Una operación posterior que recalcula la cola (la elección previa) la vuelve a llenar con agregados. No suelta los grupos
  * que los docentes ya tomaron: la línea dice cuántos de la selección siguen con una asignación de la orden («Orden de
  * selección, turno N»), para soltarlos con operaciones `staffing.group_teacher` explícitas.
  */
@@ -76,10 +77,14 @@ final class SelectionDraft implements DataOperation
                 $still = $taken === 0 ? '' : "; {$taken} grupos siguen con el docente que los tomó en su turno";
 
                 if ($from === SelectionStatus::Draft) {
-                    return OperationOutcome::unchanged("La selección de {$this->label} ya está en borrador{$still}");
+                    return $counts['entries'] === 0
+                        ? OperationOutcome::unchanged("La selección de {$this->label} ya está en borrador{$still}")
+                        : OperationOutcome::changed("La selección de {$this->label} ya estaba en borrador: vacía su cola ({$counts['entries']} renglones){$still}");
                 }
 
-                return OperationOutcome::changed("La selección de {$this->label} pasa de {$from->label()} a borrador: quita {$counts['entries']} renglones, {$counts['allowances']} autorizaciones de horas y {$counts['notifications']} avisos{$still}");
+                $kept = $counts['kept_allowances'] === 0 ? '' : " ({$counts['kept_allowances']} se conservan: sus docentes están en otra selección del periodo)";
+
+                return OperationOutcome::changed("La selección de {$this->label} pasa de {$from->label()} a borrador: quita {$counts['entries']} renglones, {$counts['allowances']} autorizaciones de horas{$kept} y {$counts['notifications']} avisos{$still}");
             }
 
             private function groupsTakenInTurn(): int

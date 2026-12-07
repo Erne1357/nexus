@@ -46,6 +46,19 @@ it('con vaciar_cola borra todos los renglones', function () {
     expect(SelectionEntry::query()->where('selection_id', $this->world->selection->id)->exists())->toBeFalse();
 });
 
+it('con vaciar_cola en un borrador con renglones los borra y dice que cambió', function () {
+    selectionDraftApply();
+    $this->world->teacher();
+
+    $outcome = selectionDraftApply(['vaciar_cola' => true]);
+    $again = selectionDraftApply(['vaciar_cola' => true]);
+
+    expect($outcome->changed)->toBeTrue()
+        ->and($outcome->line)->toContain('vacía su cola (1 renglones)')
+        ->and(SelectionEntry::query()->where('selection_id', $this->world->selection->id)->exists())->toBeFalse()
+        ->and($again->changed)->toBeFalse();
+});
+
 it('repetirla no cambia nada', function () {
     selectionDraftApply();
     $activities = Activity::query()->count();

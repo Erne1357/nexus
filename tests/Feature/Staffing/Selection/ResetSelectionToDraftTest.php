@@ -5,17 +5,23 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherHourAllowance;
+use App\Modules\Staffing\Actions\RecordPriorChoice;
+use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\ResetSelectionToDraft;
 use App\Modules\Staffing\Enums\SelectionEntrySource;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Jobs\InviteSelectionTeachersJob;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\PriorChoiceHoursPending;
 use App\Modules\Staffing\Notifications\SelectionFinishedWithPending;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
+use App\Modules\Staffing\Notifications\SelectionTurnStarting;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
@@ -151,13 +157,95 @@ it('quita las horas que autorizó la selección y las campanas que mandó, y dej
 
     expect(TeacherHourAllowance::query()->pluck('id')->sort()->values()->all())->toBe(collect([$before->id, $otherTerm->id])->sort()->values()->all())
         ->and(DB::table('notifications')->pluck('id')->sort()->values()->all())->toBe(collect([$older, $otherModality, $otherKind])->sort()->values()->all())
-        ->and($counts)->toBe(['entries' => 1, 'allowances' => 2, 'notifications' => 3]);
+        ->and($counts)->toBe(['entries' => 1, 'allowances' => 2, 'kept_allowances' => 0, 'notifications' => 3]);
 
     $entry = Activity::query()->where('event', 'selection_reset_to_draft')->sole();
     expect($entry->causer_id)->toBe($world->admin->id)
         ->and($entry->subject_id)->toBe($world->selection->id)
-        ->and($entry->properties->all())->toMatchArray(['from' => 'extra_round', 'entries' => 1, 'allowances' => 2, 'notifications' => 3])
+        ->and($entry->properties->all())->toMatchArray(['from' => 'extra_round', 'entries' => 1, 'allowances' => 2, 'kept_allowances' => 0, 'notifications' => 3])
         ->and(Activity::query()->where('event', 'hour_allowance_revoked')->count())->toBe(2);
+});
+
+it('borra las campanas que llevan el id de la selección y deja las de otra selección', function () {
+    ['world' => $world, 'csv' => $csv, 'publishedAt' => $publishedAt] = resetSelectionWorld();
+    $modality = $world->selection->modality_id;
+    $other = (string) Str::uuid7();
+    resetSelectionBell($csv->user, SelectionTurnStarting::class, $world->term->id, $modality, $publishedAt->addHour(), ['selection_id' => $world->selection->id]);
+    resetSelectionBell($world->admin, SelectionFinishedWithPending::class, $world->term->id, $modality, $publishedAt->addDay(), ['selection_id' => $world->selection->id]);
+    $theirs = resetSelectionBell($csv->user, SelectionTurnStarting::class, $world->term->id, $modality, $publishedAt->addHour(), ['selection_id' => $other]);
+
+    $counts = app(ResetSelectionToDraft::class)->handle($world->selection, $world->admin);
+
+    expect($counts['notifications'])->toBe(2)
+        ->and(DB::table('notifications')->pluck('id')->all())->toBe([$theirs]);
+});
+
+it('un docente que está en la cola de otra selección del periodo conserva sus horas y sus campanas de esa otra', function () {
+    ['world' => $world, 'csv' => $csv, 'appended' => $appended, 'publishedAt' => $publishedAt] = resetSelectionWorld();
+    $other = Selection::factory()->create([
+        'term_id' => $world->term->id, 'modality_id' => modalityOf('EAD')->id, 'department_id' => Department::factory()->create()->id,
+        'status' => SelectionStatus::Running, 'published_at' => $publishedAt,
+    ]);
+    SelectionEntry::factory()->for($other)->create(['teacher_id' => $csv->id]);
+    $shared = resetSelectionAllowance($csv, $world->term, $publishedAt->addHours(5));
+    resetSelectionAllowance($appended, $world->term, $publishedAt->addHours(5));
+    $ours = resetSelectionBell($csv->user, SelectionTurnPublished::class, $world->term->id, $world->selection->modality_id, $publishedAt->addMinute(), ['selection_id' => $world->selection->id]);
+    $theirs = resetSelectionBell($csv->user, SelectionTurnPublished::class, $world->term->id, $other->modality_id, $publishedAt->addMinute(), ['selection_id' => $other->id]);
+    $oldShared = resetSelectionBell($csv->user, SelectionTurnPublished::class, $world->term->id, $world->selection->modality_id, $publishedAt->addMinute());
+    resetSelectionBell($appended->user, SelectionTurnPublished::class, $world->term->id, $world->selection->modality_id, $publishedAt->addMinute());
+
+    $counts = app(ResetSelectionToDraft::class)->handle($world->selection, $world->admin);
+
+    expect($counts)->toBe(['entries' => 1, 'allowances' => 1, 'kept_allowances' => 1, 'notifications' => 2])
+        ->and(TeacherHourAllowance::query()->pluck('id')->all())->toBe([$shared->id])
+        ->and(DB::table('notifications')->pluck('id')->sort()->values()->all())->toBe(collect([$theirs, $oldShared])->sort()->values()->all())
+        ->and(DB::table('notifications')->where('id', $ours)->exists())->toBeFalse();
+});
+
+it('las horas de la elección previa que autoriza la publicación caen dentro de ella aunque el reloj avance, y se quitan', function () {
+    Notification::fake();
+    Bus::fake([InviteSelectionTeachersJob::class]);
+    $world = SelectionWorld::create(SelectionStatus::Draft);
+    $world->selection->update(['starts_at' => null]);
+    $prior = $world->teacher(name: 'Docente Previo');
+    app(RecordPriorChoice::class)->handle($world->term, $world->selection->modality, $prior, [['group' => $world->group('A')]], $world->admin);
+    // Cada autorización tarda: el reloj avanza dos segundos al guardarla.
+    TeacherHourAllowance::saved(fn () => $this->travel(2)->seconds());
+
+    app(PublishSelection::class)->handle($world->selection->fresh(), $world->admin);
+
+    $allowance = TeacherHourAllowance::query()->where('teacher_id', $prior->id)->sole();
+    expect($allowance->granted_at->greaterThanOrEqualTo($world->selection->fresh()->published_at))->toBeTrue();
+
+    expect(app(ResetSelectionToDraft::class)->handle($world->selection->fresh(), $world->admin)['allowances'])->toBe(1)
+        ->and(TeacherHourAllowance::query()->exists())->toBeFalse();
+});
+
+it('la campana del turno que manda la publicación lleva el id de la selección y se va al regresar a borrador', function () {
+    Bus::fake([InviteSelectionTeachersJob::class]);
+    $world = SelectionWorld::create(SelectionStatus::Draft);
+    $world->selection->update(['starts_at' => CarbonImmutable::now()->addDays(3)->setTime(9, 0), 'window_starts' => '09:00', 'window_ends' => '15:00', 'weekdays' => [1, 2, 3, 4, 5], 'slot_minutes' => 30]);
+    $teacher = $world->teacher(name: 'Docente Con Turno');
+    $world->group('A');
+
+    app(PublishSelection::class)->handle($world->selection->fresh(), $world->admin);
+
+    $bell = DB::table('notifications')->where('type', SelectionTurnPublished::class)->where('notifiable_id', $teacher->user_id)->sole();
+    expect(json_decode($bell->data, true)['selection_id'])->toBe($world->selection->id)
+        ->and(app(ResetSelectionToDraft::class)->handle($world->selection->fresh(), $world->admin)['notifications'])->toBe(1)
+        ->and(DB::table('notifications')->where('id', $bell->id)->exists())->toBeFalse();
+});
+
+it('con la cola vacía un borrador también pierde sus renglones y deja bitácora', function () {
+    $world = SelectionWorld::create(SelectionStatus::Draft);
+    $world->teacher();
+    $world->teacher(position: 2, name: 'Docente Dos');
+
+    $counts = app(ResetSelectionToDraft::class)->handle($world->selection, $world->admin, emptyQueue: true);
+
+    expect($counts['entries'])->toBe(2)
+        ->and(SelectionEntry::query()->where('selection_id', $world->selection->id)->exists())->toBeFalse()
+        ->and(Activity::query()->where('event', 'selection_reset_to_draft')->sole()->properties['from'])->toBe('draft');
 });
 
 it('las campanas de la selección de otro departamento se quedan', function () {
@@ -193,7 +281,7 @@ it('un borrador no cambia y no deja bitácora', function () {
 
     $counts = app(ResetSelectionToDraft::class)->handle($world->selection, $world->admin);
 
-    expect($counts)->toBe(['entries' => 0, 'allowances' => 0, 'notifications' => 0])
+    expect($counts)->toBe(['entries' => 0, 'allowances' => 0, 'kept_allowances' => 0, 'notifications' => 0])
         ->and($world->entryOf($teacher)->exists)->toBeTrue()
         ->and(Activity::query()->where('event', 'selection_reset_to_draft')->exists())->toBeFalse();
 });
