@@ -79,7 +79,19 @@
                     @if ($card['taken'] && ! $card['mine'])
                         <p class="flex items-center gap-2 text-sm" data-testid="selection-owner">
                             <x-icon name="o-lock-closed" class="h-4 w-4 text-neutral" aria-hidden="true" />
-                            <span>@if ($card['teacher'] !== null){{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }} <b>{{ $card['teacher'] }}</b>@else<span class="badge badge-sm border-standing-seleccionada-border bg-transparent font-semibold text-standing-seleccionada-content" data-testid="selection-taken">Asignado</span> Este grupo ya fue asignado@endif@if ($card['rooms'] !== []) · salón <b class="font-mono">{{ implode(', ', $card['rooms']) }}</b>@endif.@if ($assigning) Si lo asignas a otro, se le quita.@endif</span>
+                            {{-- Sin directivas pegadas a una palabra («asignado@endif»): Blade no las compila y salían tal cual. --}}
+                            @php($roomsHtml = $card['rooms'] === [] ? '' : ' · salón <b class="font-mono">'.e(implode(', ', $card['rooms'])).'</b>')
+                            <span>
+                                @if ($card['teacher'] !== null)
+                                    {{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }} <b>{{ $card['teacher'] }}</b>{!! $roomsHtml !!}.
+                                @else
+                                    <span class="badge badge-sm border-standing-seleccionada-border bg-transparent font-semibold text-standing-seleccionada-content" data-testid="selection-taken">Asignado</span>
+                                    Este grupo ya fue asignado{!! $roomsHtml !!}.
+                                @endif
+                                @if ($assigning)
+                                    Si lo asignas a otro, se le quita.
+                                @endif
+                            </span>
                         </p>
                     @endif
 
