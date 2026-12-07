@@ -32,7 +32,7 @@
                                 @class(['grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-box border bg-base-100 px-3.5 py-3 text-start hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', 'border-2 border-primary' => $tutorial['primary'], 'border-base-300' => ! $tutorial['primary']])>
                                 <span class="grid size-10 place-items-center rounded-lg bg-secondary text-secondary-content" aria-hidden="true"><x-icon :name="$tutorial['icon']" class="h-5 w-5" /></span>
                                 <span class="min-w-0">
-                                    <span class="block font-bold">{{ $tutorial['title'] }} <span class="ms-1 font-mono text-[12.5px] font-semibold text-neutral">{{ $tutorial['steps'] }} pasos</span></span>
+                                    <span class="block font-bold">{{ $tutorial['title'] }} <span class="ms-1 font-mono text-[12.5px] font-semibold whitespace-nowrap text-neutral">{{ $tutorial['steps'] }} pasos</span></span>
                                     <span class="block text-sm text-neutral">{{ $tutorial['summary'] }}</span>
                                 </span>
                                 <x-icon name="o-arrow-right" class="h-5 w-5 text-neutral" aria-hidden="true" />

@@ -8,6 +8,7 @@ use App\Modules\Core\Tutorials\TutorialRealCard;
 use App\Modules\Core\Tutorials\TutorialRegistry;
 use App\Modules\Core\Tutorials\TutorialScript;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
 /**
@@ -44,7 +45,7 @@ new class extends Component
         }
 
         $script = TutorialScript::load($tutorial->script);
-        $variant = $context->activeRole()?->tutorialProfile();
+        $variant = TutorialRegistry::profilesOf($context)[0] ?? null;
 
         $this->key = $tutorial->key;
         $this->config = [
@@ -59,8 +60,10 @@ new class extends Component
     }
 
     /**
-     * TU-05: el recorrido avisa que empezó (al abrirse) o que terminó (con «Terminar el tutorial»), y en qué paso.
+     * TU-05: el recorrido avisa que empezó (al abrirse) o que terminó (con «Terminar el tutorial»), y en qué paso. Sin
+     * volver a pintar: el morph borraría la posición del foco que pone nexusTutorial.
      */
+    #[Renderless]
     public function record(string $status, int $step, Actor $context, TutorialRegistry $registry, RecordTutorialProgress $action): void
     {
         $user = $context->user() ?? abort(403);

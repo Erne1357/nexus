@@ -82,6 +82,9 @@ new #[Title('Oferta Académica')] class extends Component
     /** Valores de `?estado=`; 'top' solo con el lugar en el ranking a la vista (SEL-21). */
     private const array STATES = ['todos', 'sin', 'top'];
 
+    /** Cuánto dura un aviso en el modo tutorial: corto, para que no tape el paso siguiente. */
+    private const int TUTORIAL_TOAST_MS = 2000;
+
     /** Valores de `?grupos=` en el horario de selección. */
     private const array PICK_FILTERS = ['todos', 'libres', 'mios'];
 
@@ -564,7 +567,7 @@ new #[Title('Oferta Académica')] class extends Component
                 $this->addError($key, $messages[0]);
             }
 
-            $this->error('No se terminó tu carga (ejemplo)', e(collect($e->errors())->flatten()->first()));
+            $this->error('No se terminó tu carga (ejemplo)', e(collect($e->errors())->flatten()->first()), timeout: self::TUTORIAL_TOAST_MS);
 
             return;
         }
@@ -573,8 +576,8 @@ new #[Title('Oferta Académica')] class extends Component
         $this->showFinish = false;
         $this->acknowledged = false;
         $outcome === 'done'
-            ? $this->success('Terminaste tu carga (ejemplo)', 'Es un tutorial: no se guardó nada.')
-            : $this->warning('Cerraste con menos horas (ejemplo)', 'Volverías a elegir en la ronda extra. Es un tutorial: no se guardó nada.');
+            ? $this->success('Terminaste tu carga (ejemplo)', 'Es un tutorial: no se guardó nada.', timeout: self::TUTORIAL_TOAST_MS)
+            : $this->warning('Cerraste con menos horas (ejemplo)', 'Volverías a elegir en la ronda extra. Es un tutorial: no se guardó nada.', timeout: self::TUTORIAL_TOAST_MS);
     }
 
     /**
@@ -593,7 +596,7 @@ new #[Title('Oferta Académica')] class extends Component
         }
 
         $this->priorAcknowledged = false;
-        $this->success('Confirmaste tus horas (ejemplo)', 'Es un tutorial: no se guardó nada.');
+        $this->success('Confirmaste tus horas (ejemplo)', 'Es un tutorial: no se guardó nada.', timeout: self::TUTORIAL_TOAST_MS);
     }
 
     /**

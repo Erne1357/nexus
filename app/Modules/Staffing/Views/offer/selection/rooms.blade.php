@@ -100,16 +100,17 @@
                     <ul class="divide-y divide-base-300 overflow-hidden rounded-field border border-base-300">
                         @foreach ($options['eligible'] as $room)
                             <li wire:key="room-{{ $room['id'] }}">
-                                <label @class(['flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-base-200', 'bg-secondary/60' => $chosen && $chosen['id'] === $room['id']])>
+                                <label @class(['grid cursor-pointer grid-cols-[auto_3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-base-200 sm:grid-cols-[auto_5rem_minmax(0,1fr)_auto]', 'bg-secondary/60' => $chosen && $chosen['id'] === $room['id']])>
                                     <input type="radio" class="radio radio-sm" name="selection-room" value="{{ $room['id'] }}" wire:model.live="roomId" />
-                                    <b class="w-20 flex-none font-mono">{{ $room['code'] }}</b>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block">{{ $typeLabel($room['type']) }} · <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
+                                    <b class="font-mono">{{ $room['code'] }}</b>
+                                    <span class="min-w-0">
+                                        <span class="block">{{ $typeLabel($room['type']) }} · <span class="whitespace-nowrap"><span class="font-mono">{{ $room['capacity'] }}</span> lugares</span></span>
                                         @if ($room['building'])
                                             <span class="block text-[12.5px] text-neutral">Edificio {{ $room['building'] }}</span>
                                         @endif
                                     </span>
-                                    <span class="badge badge-success badge-soft badge-sm whitespace-nowrap">{{ $fit($room) }}</span>
+                                    {{-- En celular va en su propio renglón, bajo el tipo y los lugares, para no encimarse. --}}
+                                    <span class="badge badge-success badge-soft badge-sm col-start-3 justify-self-start whitespace-nowrap sm:col-start-auto sm:justify-self-end">{{ $fit($room) }}</span>
                                 </label>
                             </li>
                         @endforeach
@@ -120,16 +121,16 @@
                         <p class="mb-1.5 flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">No se pueden elegir <span class="font-mono">{{ count($options['rejected']) }}</span></p>
                         <ul class="divide-y divide-base-300 overflow-hidden rounded-field border border-base-300 text-neutral">
                             @foreach ($options['rejected'] as $room)
-                                <li wire:key="rejected-{{ $room['id'] }}" class="flex items-center gap-3 px-3 py-2.5">
-                                    <span class="h-4 w-4 flex-none" aria-hidden="true"></span>
-                                    <b class="w-20 flex-none font-mono">{{ $room['code'] }}</b>
-                                    <span class="min-w-0 flex-1">
-                                        <span class="block">{{ $typeLabel($room['type']) }} · <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
+                                <li wire:key="rejected-{{ $room['id'] }}" class="grid grid-cols-[1rem_3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:grid-cols-[1rem_5rem_minmax(0,1fr)_auto]">
+                                    <span class="h-4 w-4" aria-hidden="true"></span>
+                                    <b class="font-mono">{{ $room['code'] }}</b>
+                                    <span class="min-w-0">
+                                        <span class="block">{{ $typeLabel($room['type']) }} · <span class="whitespace-nowrap"><span class="font-mono">{{ $room['capacity'] }}</span> lugares</span></span>
                                         @if ($room['building'])
                                             <span class="block text-[12.5px]">Edificio {{ $room['building'] }}</span>
                                         @endif
                                     </span>
-                                    <span class="inline-flex items-center gap-1 text-end text-[12.5px] font-medium"><x-icon name="o-no-symbol" class="h-3.5 w-3.5 flex-none" aria-hidden="true" />{{ $room['reason'] }}</span>
+                                    <span class="col-start-3 inline-flex items-center gap-1 text-[12.5px] font-medium sm:col-start-auto sm:justify-self-end sm:text-end"><x-icon name="o-no-symbol" class="h-3.5 w-3.5 flex-none" aria-hidden="true" />{{ $room['reason'] }}</span>
                                 </li>
                             @endforeach
                         </ul>

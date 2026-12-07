@@ -134,12 +134,14 @@
             "variant": "docente",
             "title": "Mi carga y Oferta Académica",
             "body": "En «Mi carga» ves tus grupos y tus horas del periodo. En «Oferta Académica» eliges tus grupos cuando llega tu turno. Las dos están en «Mi espacio».",
-            "target": "a[data-menu-entry][data-label=\"Oferta Académica\"] || [data-testid=hare]",
-            "targetPhone": "[data-testid=hare]",
+            "target": "a[data-menu-entry][data-label=\"Oferta Académica\"]",
             "rules": [
                 "MN-01",
                 "SEL-20"
-            ]
+            ],
+            "shell": {
+                "menuAuto": true
+            }
         },
         {
             "id": "tutoriales-docente",
@@ -191,11 +193,13 @@
             "variant": "alumno",
             "title": "Mis datos, Retícula y Kárdex",
             "body": "En «Mis datos» tienes cuatro pestañas: «Mis datos», «Retícula», «Kárdex» y «Credencial». La retícula te deja resaltar cadenas de materias; el kárdex es tu historial.",
-            "target": "a[data-menu-entry][data-label=\"Mis datos\"] || [data-testid=hare]",
-            "targetPhone": "[data-testid=hare]",
+            "target": "a[data-menu-entry][data-label=\"Mis datos\"]",
             "rules": [
                 "AC-15"
-            ]
+            ],
+            "shell": {
+                "menuAuto": true
+            }
         },
         {
             "id": "tutoriales-alumno",

@@ -396,6 +396,12 @@ body[data-tutorial] {
         inset-inline-end: calc(var(--tut-panel-w) + 1rem);
     }
 
+    /* La banda queda arriba de los drawers (que abren bajo la franja): su tarjeta de la cuenta y sus avisos se pueden usar
+       con un drawer abierto (QA de tutoriales: «Oscuro» no respondía con el drawer de un grupo abierto). */
+    body[data-tutorial='docked'] [data-shell-band] {
+        z-index: 60;
+    }
+
     /* Los avisos de la campana y la tarjeta de la cuenta abren bajo la franja y a la izquierda de la guía. */
     body[data-tutorial='docked'] :is(#nexus-notifications, #nexus-credential) {
         top: calc(var(--shell-top) + 0.5rem);
@@ -427,6 +433,12 @@ body[data-tutorial='sheet'] .modal-box {
 
 body[data-tutorial] .toast.toast-top {
     top: calc(var(--shell-top) + 0.75rem);
+}
+
+/* En la hoja, los avisos salen justo arriba de ella y no sobre la banda ni el elemento del paso (QA de tutoriales). */
+body[data-tutorial='sheet'] .toast.toast-top {
+    top: auto;
+    bottom: calc(var(--tut-sheet-h, 0px) + 0.5rem);
 }
 
 @keyframes nexus-tour-ring {

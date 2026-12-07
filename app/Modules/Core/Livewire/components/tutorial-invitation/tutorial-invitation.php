@@ -68,7 +68,7 @@ new class extends Component
             return ['tutorials' => [], 'turn' => null];
         }
 
-        $variant = $context->activeRole()?->tutorialProfile();
+        $variant = TutorialRegistry::profilesOf($context)[0] ?? null;
         $offered = $registry->invitationFor($context);
         $turn = null;
 

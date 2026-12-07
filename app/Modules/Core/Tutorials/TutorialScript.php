@@ -13,7 +13,8 @@ use InvalidArgumentException;
  * - `variant`: solo para ese perfil (`docente`, `alumno`); sin él, para todos;
  * - `target` y `targetPhone`: el selector del elemento que se resalta (`[data-tour=…]`); sin él, toda la pantalla;
  * - `scene`: cómo debe estar la pantalla en ese paso; lo aplica la página en modo tutorial (cada página revisa sus llaves);
- * - `shell`: lo que se abre del marco: `menu` (el menú completo) o `card` (la tarjeta de la cuenta);
+ * - `shell`: lo que se abre del marco: `menu` (el menú completo), `menuAuto` (el menú solo si el elemento del paso, una
+ *   entrada del menú, no se ve: en celular o con el menú plegado) o `card` (la tarjeta de la cuenta);
  * - `await`: la acción que espera (`selector` donde se toca, `label` y `labelPhone` que lo piden, `then` el selector que
  *   se resalta después); sin hacerla no hay «Siguiente», pero «Hazlo por mí» la hace;
  * - `real`: si junto al paso va lo real del usuario (TutorialRealCard);
@@ -27,7 +28,7 @@ final class TutorialScript
 
     private const array AWAIT_KEYS = ['selector', 'label', 'labelPhone', 'then'];
 
-    private const array SHELL_KEYS = ['menu', 'card'];
+    private const array SHELL_KEYS = ['menu', 'menuAuto', 'card'];
 
     /**
      * @param  array{title: string, who: string, example?: bool, steps: list<array<string, mixed>>}  $data
@@ -128,7 +129,7 @@ final class TutorialScript
 
             if (array_key_exists('shell', $step)) {
                 if (! is_array($step['shell']) || array_diff(array_keys($step['shell']), self::SHELL_KEYS) !== [] || array_filter($step['shell'], fn (mixed $value): bool => ! is_bool($value)) !== []) {
-                    $errors[] = "{$at}: «shell» solo lleva «menu» y «card», sí o no.";
+                    $errors[] = "{$at}: «shell» solo lleva «menu», «menuAuto» y «card», sí o no.";
                 }
             }
 

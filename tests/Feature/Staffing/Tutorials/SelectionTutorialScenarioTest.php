@@ -57,7 +57,7 @@ it('TU-04: cada paso apunta a grupos del escenario y a elementos que existen en 
             $card = str_starts_with($testid, 'selection-card-') ? substr($testid, strlen('selection-card-')) : null;
             $found = match (true) {
                 $card !== null => in_array($card, $groups, true),
-                str_starts_with($testid, 'selection-strip-'), str_starts_with($testid, 'selection-picks-') => true,
+                str_starts_with($testid, 'selection-strip-'), str_starts_with($testid, 'selection-picks-'), str_starts_with($testid, 'order-tier-') => true,
                 default => str_contains($blade, 'data-testid="'.$testid.'"'),
             };
 

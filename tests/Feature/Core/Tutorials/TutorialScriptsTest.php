@@ -28,7 +28,7 @@ it('TU-04: todos los guiones cargan y señalan elementos que existen', function 
             preg_match_all('/data-testid=([a-z0-9-]+)/', $selectors, $matches);
 
             foreach ($matches[1] as $testid) {
-                $dynamic = array_filter(['selection-card-', 'selection-strip-', 'selection-picks-'], fn (string $prefix): bool => str_starts_with($testid, $prefix)) !== [];
+                $dynamic = array_filter(['selection-card-', 'selection-strip-', 'selection-picks-', 'order-tier-'], fn (string $prefix): bool => str_starts_with($testid, $prefix)) !== [];
 
                 if (! $dynamic && ! str_contains($blade, 'data-testid="'.$testid.'"')) {
                     $missing[] = "{$tutorial->key}/{$step['id']}: {$testid}";

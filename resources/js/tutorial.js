@@ -45,12 +45,27 @@ const pinned = (element) => {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Dónde termina lo fijo de arriba: la banda y, en computadora, la franja del modo tutorial. Se mide en la página
+ * porque --shell-top en modo acoplado es un calc() que getPropertyValue no resuelve.
+ */
+const chromeBottom = () => {
+    let bottom = document.querySelector('[data-shell-band]')?.getBoundingClientRect().bottom ?? 0;
+    const strip = document.querySelector('[data-testid=tutorial-strip]');
+
+    if (strip && getComputedStyle(strip).display !== 'none') {
+        bottom = Math.max(bottom, strip.getBoundingClientRect().bottom);
+    }
+
+    return bottom;
+};
+
+/**
  * El primer elemento visible de un selector; `a || b` prueba `a` y, si no hay ninguno visible, `b` (la entrada del menú
  * en computadora o, si el menú está plegado, la liebre).
  */
 const findShown = (selector) => {
-    for (const option of selector.split('||')) {
-        const element = [...document.querySelectorAll(option.trim())].find(shown);
+    for (const option of selector.split('||').map((part) => part.trim()).filter(Boolean)) {
+        const element = [...document.querySelectorAll(option)].find(shown);
 
         if (element) {
             return element;
@@ -77,6 +92,7 @@ document.addEventListener('alpine:init', () => {
         clip: null,
         token: 0,
         raf: 0,
+        frameCount: 0,
         lastRect: '',
         opened: { menu: false, card: false },
 
@@ -238,6 +254,17 @@ document.addEventListener('alpine:init', () => {
                 }
             }
 
+            // `menuAuto`: el elemento es una entrada del menú; si no se ve (celular, menú plegado), se abre el menú.
+            if (step.shell?.menuAuto && token === this.token && !findShown(this.selector() ?? '')) {
+                const shell = window.Alpine.$data(document.body);
+
+                if (shell && typeof shell.setMenu === 'function' && !shell.intendedOpen()) {
+                    shell.setMenu(true);
+                }
+
+                this.opened.menu = true;
+            }
+
             if (token === this.token) {
                 await this.locate(token);
             }
@@ -251,7 +278,7 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            if (wanted.menu) {
+            if (wanted.menu || (wanted.menuAuto && this.opened.menu)) {
                 // Abierto por el paso o ya abierto (la liebre del paso anterior): desde aquí el recorrido lo cierra.
                 if (!shell.intendedOpen()) {
                     shell.setMenu(true);
@@ -336,7 +363,7 @@ document.addEventListener('alpine:init', () => {
 
         /** El área donde un elemento se ve completo: bajo la banda y las barras pegadas; arriba de la hoja. */
         freeArea(element) {
-            const shellTop = Number.parseFloat(getComputedStyle(document.body).getPropertyValue('--shell-top')) || 0;
+            const shellTop = chromeBottom();
             let top = shellTop;
 
             document.querySelectorAll('[data-tour-sticky]').forEach((sticky) => {
@@ -419,22 +446,52 @@ document.addEventListener('alpine:init', () => {
                 bottom = Math.min(bottom, box.bottom);
             }
 
+            // Si algo de la página tapa el elemento (un drawer que se abrió encima), el foco se esconde en vez de flotar
+            // sobre el drawer. Se revisa cada pocos cuadros: elementFromPoint no es gratis.
+            this.frameCount = (this.frameCount ?? 0) + 1;
+
+            if (this.frameCount % 6 === 0) {
+                const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+                const covered = hit !== null && !this.target.contains(hit) && !hit.contains(this.target) && !hit.closest('[data-tutorial-root]');
+                focus.style.opacity = covered ? '0' : '';
+            }
+
             const key = `${Math.round(left)},${Math.round(top)},${Math.round(right)},${Math.round(bottom)}`;
 
-            if (key === this.lastRect) {
+            // Un repintado de Livewire puede quitarle el estilo: entonces se vuelve a poner aunque no se haya movido.
+            if (key === this.lastRect && focus.style.width !== '') {
                 return;
             }
 
             this.lastRect = key;
-            focus.dataset.edge = top - PAD < 16 ? 'top' : '';
             focus.style.left = `${left - PAD}px`;
             focus.style.top = `${top - PAD}px`;
             focus.style.width = `${Math.max(0, right - left) + PAD * 2}px`;
             focus.style.height = `${Math.max(0, bottom - top) + PAD * 2}px`;
+
+            // El número del paso nunca queda bajo la banda, la franja o el borde de la ventana: se recorre hacia dentro.
+            const badge = this.$refs.badge;
+
+            if (badge) {
+                // Lo de la banda vive arriba de la franja: su límite es el borde de la ventana, no el final de la franja.
+                const limit = this.target.closest('[data-shell-band]') ? 2 : chromeBottom() + 4;
+                const clampedTop = Math.max(-14, limit - (top - PAD));
+                badge.style.top = `${clampedTop}px`;
+                // Recorrido hacia abajo, se sale del todo a la izquierda (si hay lugar) para no tapar el texto del elemento.
+                badge.style.left = `${clampedTop > -14 && left - PAD > 30 ? -26 : Math.max(-14, 4 - (left - PAD))}px`;
+            }
         },
 
         /** El clic que espera el paso, sobre su elemento o dentro de él. */
         checkAwait(event) {
+            // En la guía acoplada la banda queda arriba de los drawers y los modales: abrir la cuenta o la campana los cierra
+            // primero (con Escape, como harían ellos), porque su trampa de foco cerraría la tarjeta al instante (QA: «Oscuro»
+            // no respondía con el drawer de un grupo abierto).
+            if (event.target instanceof Element && event.target.closest('#nexus-credential-toggle, #nexus-bell')
+                && document.querySelector('.drawer-toggle:checked, .modal.modal-open')) {
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            }
+
             const awaiting = this.step.await;
 
             if (!awaiting || this.awaited || !(event.target instanceof Element) || !event.target.closest(awaiting.selector)) {

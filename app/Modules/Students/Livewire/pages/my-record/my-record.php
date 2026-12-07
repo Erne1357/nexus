@@ -276,7 +276,7 @@ new #[Title('Mis datos')] class extends Component
         }
 
         $this->reset('wantsReposition', 'wantsPhoto', 'showRequest', 'repositionReason', 'siisaePhotoVisible', 'siisaeDataCorrect', 'photoAutoChecked');
-        $this->success($done, 'Es un tutorial: no se guardó nada.');
+        $this->success($done, 'Es un tutorial: no se guardó nada.', timeout: 2000);
     }
 
     /**

@@ -17,8 +17,8 @@
             <div x-ref="focus" x-cloak x-show="hasTarget" aria-hidden="true" data-testid="tutorial-focus"
                 class="pointer-events-none fixed rounded-[10px] outline-2 outline-base-100 transition-[left,top,width,height] duration-300 ease-settle motion-reduce:transition-none"
                 :class="[inModal ? 'z-[1000]' : 'z-[998]', veil ? 'shadow-[0_0_0_4px_var(--color-primary),0_0_0_100vmax_var(--color-tour-veil)]' : 'shadow-[0_0_0_4px_var(--color-primary)]']">
-                {{-- El número del paso, arriba a la izquierda; pegado al borde de arriba de la ventana, abajo. --}}
-                <span class="absolute -top-3.5 -left-3.5 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 font-mono text-[12.5px] font-bold text-primary-content ring-2 ring-base-100 in-data-[edge=top]:top-auto in-data-[edge=top]:-bottom-3.5" x-text="index + 1"></span>
+                {{-- El número del paso, arriba a la izquierda; nexusTutorial lo recorre hacia dentro si la banda o el borde lo tapan. --}}
+                <span x-ref="badge" class="absolute -top-3.5 -left-3.5 grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 font-mono text-[12.5px] font-bold text-primary-content ring-2 ring-base-100" x-text="index + 1"></span>
                 <span x-show="pending" class="absolute -inset-2 rounded-[14px] border-2 border-primary opacity-0 motion-safe:animate-[nexus-tour-ring_1.6s_var(--ease-settle)_infinite]"></span>
             </div>
 

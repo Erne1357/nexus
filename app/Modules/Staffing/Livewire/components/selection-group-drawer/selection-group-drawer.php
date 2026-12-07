@@ -448,9 +448,10 @@ new class extends Component
 
         $this->show = false;
         $room = $next->state()['mine'][$id] ?? null;
+        // Un aviso corto (2 s): en el tutorial no debe tapar el paso siguiente.
         $what === 'take'
-            ? $this->success('Tomaste '.$scenario->label($id).' (ejemplo)', ($room === null ? 'Sin salón: lo asigna la jefatura.' : "En el {$room}.").' Es un tutorial: no se guardó nada.')
-            : $this->success('Soltaste '.$scenario->label($id).' (ejemplo)', 'Vuelve a quedar libre. Es un tutorial: no se guardó nada.');
+            ? $this->success('Tomaste '.$scenario->label($id).' (ejemplo)', ($room === null ? 'Sin salón: lo asigna la jefatura.' : "En el {$room}.").' Es un tutorial: no se guardó nada.', timeout: 2000)
+            : $this->success('Soltaste '.$scenario->label($id).' (ejemplo)', 'Vuelve a quedar libre. Es un tutorial: no se guardó nada.', timeout: 2000);
         $this->dispatch('tutorial-state', state: $next->state());
     }
 

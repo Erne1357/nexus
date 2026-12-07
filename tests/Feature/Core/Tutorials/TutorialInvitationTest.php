@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\TutorialStatus;
 use App\Modules\Core\Models\RoleAssignment;
@@ -129,4 +130,22 @@ it('TU-06: con el aviso apagado (NEXUS_TUTORIAL_INVITATION) no sale', function (
 
     Livewire::actingAs(User::factory()->withRole(Role::Docente)->create())->test('core::components.tutorial-invitation')
         ->assertSet('show', false);
+});
+
+it('TU-06: el aviso sale también en el mapa de Inicio (`/`), la primera pantalla después de entrar', function () {
+    $this->actingAs(User::factory()->withRole(Role::Docente)->create())
+        ->get(route('home'))
+        ->assertOk()
+        ->assertSee('Conoce Nexus con un recorrido');
+});
+
+it('TU-06: a quien también es docente le sale aunque entre actuando con otro puesto', function () {
+    $user = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create()->id])->create();
+    RoleAssignment::factory()->for($user)->create(['role' => Role::Docente]);
+    $user->forceFill(['last_role' => Role::JefeDepartamento->value])->save();
+
+    Livewire::actingAs($user)->test('core::components.tutorial-invitation')
+        ->assertSet('show', true)
+        ->assertSee('Presentación de Nexus')
+        ->assertSee('Elección de materias');
 });

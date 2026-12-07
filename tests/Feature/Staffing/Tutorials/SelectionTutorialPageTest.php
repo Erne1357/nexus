@@ -199,7 +199,9 @@ it('TU-02: el drawer del ejemplo dice lo mismo que el de verdad cuando algo no s
         ->assertSee('No queda ningún salón que se pueda elegir')
         ->assertSee('Tomar sin salón')
         ->call('tutorialGroup', 'g-0007-e2')
-        ->assertSee('Este grupo ya fue asignado')
+        ->assertSeeHtml('Este grupo ya fue asignado · salón <b class="font-mono">702</b>.')
+        ->assertDontSee('@endif', false)
+        ->assertDontSee('@if', false)
         ->call('tutorialGroup', null)
         ->assertSet('show', false);
 });

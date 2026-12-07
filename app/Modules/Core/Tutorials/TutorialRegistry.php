@@ -90,22 +90,40 @@ final readonly class TutorialRegistry
     }
 
     /**
-     * Los que el aviso del primer ingreso ofrece al puesto activo del usuario (TU-06), el principal primero; vacío si su
-     * puesto no tiene ninguno.
+     * Los perfiles de tutorial del usuario (Role::tutorialProfile): el de su puesto activo primero y luego los de sus
+     * otros puestos. Quien es jefe y también docente tiene `docente` aunque entre actuando como jefe (QA de tutoriales).
+     *
+     * @return list<string>
+     */
+    public static function profilesOf(Actor $actor): array
+    {
+        $roles = $actor->heldRoles();
+        $active = $actor->activeRole();
+
+        if ($active !== null) {
+            array_unshift($roles, $active);
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn ($role): ?string => $role->tutorialProfile(), $roles))));
+    }
+
+    /**
+     * Los que el aviso del primer ingreso le ofrece al usuario según los perfiles de sus puestos (TU-06), el principal
+     * primero; vacío si ninguno de sus puestos tiene tutoriales.
      *
      * @return list<Tutorial>
      */
     public function invitationFor(Actor $actor): array
     {
-        $profile = $actor->activeRole()?->tutorialProfile();
+        $profiles = self::profilesOf($actor);
 
-        if ($profile === null) {
+        if ($profiles === []) {
             return [];
         }
 
         $offered = array_values(array_filter(
             $this->tutorials,
-            fn (Tutorial $tutorial): bool => in_array($profile, $tutorial->profiles, true) && self::allowed($actor, $tutorial),
+            fn (Tutorial $tutorial): bool => array_intersect($profiles, $tutorial->profiles) !== [] && self::allowed($actor, $tutorial),
         ));
         usort($offered, fn (Tutorial $a, Tutorial $b): int => $b->primary <=> $a->primary);
 
@@ -113,12 +131,12 @@ final readonly class TutorialRegistry
     }
 
     /**
-     * TU-03: con permiso, quien lo tiene en algún alcance; sin permiso, quien actúa con uno de sus perfiles.
+     * TU-03: con permiso, quien lo tiene en algún alcance; sin permiso, quien tiene un puesto de uno de sus perfiles.
      */
     private static function allowed(Actor $actor, Tutorial $tutorial): bool
     {
         return $tutorial->permission === null
-            ? in_array($actor->activeRole()?->tutorialProfile(), $tutorial->profiles, true)
+            ? array_intersect(self::profilesOf($actor), $tutorial->profiles) !== []
             : $actor->allowsAny($tutorial->permission);
     }
 }

@@ -34,7 +34,7 @@ it('TU-04: rechaza llaves desconocidas, ids repetidos, pasos sin texto y sin reg
         ->toContain('Paso 2: falta «body».')
         ->toContain('Paso 3: «rules» lista las reglas que lo respaldan (SEL-05, TU-01…).')
         ->toContain('Paso 4: «await» lleva «selector» y «label» (y, si acaso, «labelPhone» y «then»).')
-        ->toContain('Paso 5: «shell» solo lleva «menu» y «card», sí o no.')
+        ->toContain('Paso 5: «shell» solo lleva «menu», «menuAuto» y «card», sí o no.')
         ->toContain('Paso 6: «scene» debe ser un objeto.');
 });
 

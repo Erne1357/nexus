@@ -26,9 +26,8 @@
             "chapter": "Antes de tu turno",
             "title": "Dónde se elige",
             "body": "Entra a «Mi espacio» y abre «Oferta Académica». Ahí ves los grupos del periodo y, cuando hay orden de selección, el horario donde eliges. Antes de tu turno solo puedes mirar.",
-            "bodyPhone": "Toca la liebre para abrir el menú y, en «Mi espacio», abre «Oferta Académica». Ahí ves los grupos del periodo y, cuando hay orden de selección, el horario donde eliges. Antes de tu turno solo puedes mirar.",
-            "target": "a[data-menu-entry][data-label=\"Oferta Académica\"] || [data-testid=hare]",
-            "targetPhone": "[data-testid=hare]",
+            "bodyPhone": "Toca la liebre para abrir el menú: en «Mi espacio» está «Oferta Académica». Ahí ves los grupos del periodo y, cuando hay orden de selección, el horario donde eliges. Antes de tu turno solo puedes mirar.",
+            "target": "a[data-menu-entry][data-label=\"Oferta Académica\"]",
             "scene": {
                 "stage": "publicada",
                 "mine": [
@@ -41,7 +40,10 @@
             "rules": [
                 "SEL-20",
                 "MN-05"
-            ]
+            ],
+            "shell": {
+                "menuAuto": true
+            }
         },
         {
             "id": "que-es",
@@ -71,7 +73,7 @@
             "await": {
                 "selector": "[data-testid=selection-order-open]",
                 "label": "Toca «Orden de selección»",
-                "then": "[data-testid=selection-order]"
+                "then": "[data-testid=selection-order-rule]"
             },
             "scene": {
                 "stage": "publicada",
@@ -93,7 +95,7 @@
             "chapter": "Antes de tu turno",
             "title": "Los criterios y el empate",
             "body": "Cada renglón dice el escalón («TC → ¾» si bajó), los cuatro criterios con ✓ o ✗ (autoevaluación, cumplimiento de asignación previa, parcial 1 y parcial 2) y la antigüedad. «empate» marca a quienes tienen todo igual: comparten turno y se queda el grupo quien lo toma primero. Quien no viene en la lista de criterios va al final.",
-            "target": "[data-testid=selection-order]",
+            "target": "[data-testid=order-tier-1]",
             "scene": {
                 "stage": "publicada",
                 "mine": [
@@ -506,10 +508,10 @@
             "chapter": "Al terminar",
             "title": "Si te sales de tu margen",
             "body": "Con menos horas, el aviso dice cuántas te faltan y pasas a la ronda extra. Con más, dice cuántas son extra: quedan a consideración de tu jefe de departamento como honorarios. En los dos casos marcas la casilla de que es tu responsabilidad cubrir tus horas frente a grupo; sin ella no puedes terminar.",
-            "target": "[data-testid=selection-finish-out]",
+            "target": "label:has([data-testid=selection-acknowledge])",
             "await": {
                 "selector": "[data-testid=selection-acknowledge]",
-                "label": "Marca la casilla",
+                "label": "Marca la casilla «Entiendo que…»",
                 "then": "[data-testid=selection-finish-confirm]"
             },
             "scene": {
@@ -573,8 +575,7 @@
             "chapter": "Si algo sale distinto",
             "title": "Después: tu carga final",
             "body": "Al terminar la selección, la jefatura asigna a mano lo que falte. Tus grupos finales los ves siempre en «Mi espacio › Mi carga». Ahí solo consultas; si necesitas un cambio, pídelo a tu jefe de departamento.",
-            "target": "a[data-menu-entry][data-label=\"Mi carga\"] || [data-testid=hare]",
-            "targetPhone": "[data-testid=hare]",
+            "target": "a[data-menu-entry][data-label=\"Mi carga\"]",
             "scene": {
                 "stage": "hecho",
                 "mine": [
@@ -589,7 +590,10 @@
                 "SEL-05",
                 "SEL-14",
                 "MN-01"
-            ]
+            ],
+            "shell": {
+                "menuAuto": true
+            }
         }
     ]
 }
