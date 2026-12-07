@@ -3,6 +3,7 @@
 namespace App\Modules\Core;
 
 use App\Modules\Core\Authorization\Permission;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
 use App\Modules\Core\Navigation\NavigationItem;
@@ -192,6 +193,18 @@ abstract class ModuleServiceProvider extends ServiceProvider
      * @return list<SettingDefinition>
      */
     public function settings(): array
+    {
+        return [];
+    }
+
+    /**
+     * Tipos de operación que el módulo aporta a los paquetes de datos (`php artisan data:apply`, ADR-0041): clases que
+     * implementan DataOperation, cada una con su tipo `modulo.recurso`. Core los junta en el registro inmutable
+     * DataOperationRegistry, que rechaza tipos repetidos o mal nombrados. Guía: docs/operacion/datos-produccion.md.
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
     {
         return [];
     }

@@ -28,6 +28,7 @@ use App\Modules\Core\Database\Seeders\DemoTermSeeder;
 use App\Modules\Core\Database\Seeders\OrgChartSeeder;
 use App\Modules\Core\Database\Seeders\TermHistorySeeder;
 use App\Modules\Core\Database\Seeders\TermOpeningDemoSeeder;
+use App\Modules\Core\DataPackages\DataOperationRegistry;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoPlan;
@@ -207,6 +208,12 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
+        // Singleton porque es inmutable: los tipos de operación de los paquetes de datos que declaran los módulos (ADR-0041),
+        // solo nombres de clase. Cada operación se resuelve nueva con make().
+        $this->app->singleton(DataOperationRegistry::class, fn (Application $app): DataOperationRegistry => DataOperationRegistry::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
         // Singleton porque es inmutable: las etiquetas de columnas y enums que declaran los módulos para la bitácora.
         $this->app->singleton(ActivityAttributes::class, fn (Application $app): ActivityAttributes => ActivityAttributes::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
@@ -293,6 +300,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(Navigation::class);
             $app->make(PermissionRegistry::class);
             $app->make(SettingRegistry::class);
+            $app->make(DataOperationRegistry::class);
         });
     }
 
