@@ -205,6 +205,17 @@ it('SEL-07: el drawer del orden agrupa y marca a quien tiene puesto administrati
     expect(preg_replace('/\s+/u', ' ', $row->textContent))->toContain('Docente Dos')->toContain('Puesto administrativo')->toContain('Jefe de departamento académico');
 });
 
+it('SEL-06: el drawer del orden pone aparte, al final, a quien falla un criterio', function () {
+    $this->world->entryOf($this->dos)->update(['position' => 1]);
+    $this->world->entryOf($this->uno)->update(['auto_eval' => false, 'failed_criteria' => 1, 'tier' => 1, 'position' => 2, 'administrative_post' => 'Jefe de departamento académico']);
+
+    Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')
+        ->set('showOrder', true)
+        ->assertDontSee('Puesto administrativo · eligen primero')
+        ->assertSee('Al final · no cumplen todos los criterios')
+        ->assertSeeInOrder(['Docente Dos', 'no cumplen todos los criterios', 'Docente Uno']);
+});
+
 it('un docente de otro departamento no ve el horario de selección', function () {
     $other = Teacher::factory()->create(['name' => 'Docente Ajeno', 'user_id' => User::factory()->create()->id]);
     TeacherDepartment::factory()->create(['teacher_id' => $other->id, 'department_id' => Department::factory()->create()->id]);
