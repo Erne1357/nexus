@@ -5,9 +5,21 @@
     «Retícula» y «Kárdex» (1.42): cada una en su pestaña (students::reticula y students::kardex, las mismas de la ficha
     del personal; la retícula es interactiva, con resaltado de cadenas, leyenda y barra de selección, 1.68), con las cifras arriba de ambas (S5). `?tab=perfil` (enlaces viejos) abre «Retícula».
     «Credencial»: su credencial de alumno con la plantilla del ITCJ, su foto y el QR verificable (AC-20, tarea 1.27).
+    En modo tutorial (TU-02, `?tutorial=credencial`) la credencial, la solicitud y el historial son los de Ana Ejemplo y la
+    raíz lleva `data-tutorial-page`; fuera de él, «¿Cómo funciona?» va junto al título en «Credencial» (TU-08).
 --}}
-<div class="space-y-5">
-    <x-header title="Mis datos" subtitle="Tus datos escolares, tu retícula, tu kárdex y tu credencial." separator />
+<div class="space-y-5" @if ($tutorialMode) data-tutorial-page="credencial" @endif>
+    {{-- El encabezado de x-header, con «¿Cómo funciona?» junto al título en «Credencial» (TU-08). --}}
+    <div class="mb-10" data-testid="my-record-header">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div class="text-2xl font-extrabold">Mis datos</div>
+            @if ($tutorialChip)
+                <x-core::tutorial-chip :href="$tutorialChip" />
+            @endif
+        </div>
+        <div class="mt-1 text-sm text-base-content/50">Tus datos escolares, tu retícula, tu kárdex y tu credencial.</div>
+        <hr class="mt-3 border-t-[length:var(--border)] border-base-content/10" />
+    </div>
 
     <div role="tablist" class="tabs tabs-border">
         @foreach (['datos' => 'Mis datos', 'reticula' => 'Retícula', 'kardex' => 'Kárdex', 'credencial' => 'Credencial'] as $key => $label)

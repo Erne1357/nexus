@@ -8,12 +8,13 @@
     $credential: StudentCredentialQuery::of() (o forStaff()). $mode: `own` (la del alumno en «Mis datos», con el QR vivo y el
     botón que la voltea) o `staff` (la de la ficha, para quien consulta al alumno, CO-10): el reverso sin el QR vivo, con la
     leyenda «El código QR solo lo genera el alumno desde su cuenta.», y un interruptor Frente/Reverso en lugar del botón.
+    En el tutorial (TU-02) `example_qr` trae un QR fijo de ejemplo y el recorrido voltea la credencial con `tutorial-card`.
 --}}
 @props(['credential', 'mode' => 'own'])
 
 @php($front = Vite::asset('resources/images/credencial/frente.webp'))
 
-<div x-data="{ back: false }" class="mx-auto w-full max-w-[640px]" data-testid="my-credential">
+<div x-data="{ back: false }" x-on:tutorial-card.window="back = $event.detail.back" class="mx-auto w-full max-w-[640px]" data-testid="my-credential">
     @if ($mode === 'staff')
         <div class="join mb-4" role="group" aria-label="Cara de la credencial">
             <button type="button" class="btn btn-sm join-item" x-bind:class="back ? '' : 'btn-primary'" x-bind:aria-pressed="back ? 'false' : 'true'" x-on:click="back = false" data-testid="credential-show-front">Frente</button>
@@ -87,6 +88,13 @@
                 <div class="absolute inset-y-0 right-0 flex w-[41%] flex-col items-center justify-center gap-[1.4cqw] rounded-l-[3cqw] bg-white px-[2cqw] text-center shadow-[-8px_0_30px_rgb(9_45_72/0.22)]">
                     @if ($mode === 'staff')
                         <p class="font-credential text-[2.2cqw] leading-tight font-semibold text-primary" data-testid="credential-staff-note">El código QR solo lo genera el alumno desde su cuenta.</p>
+                    @elseif ($credential['current'] && isset($credential['example_qr']))
+                        {{-- TU-02: el QR fijo del tutorial, que solo dice que es de ejemplo; no lleva a ninguna credencial. --}}
+                        <div class="flex flex-col items-center gap-[1.6cqw]" data-testid="credential-qr-block">
+                            <div role="img" aria-label="Código QR de ejemplo" class="aspect-square w-[30cqw] rounded-[1.2cqw] bg-white p-[1.2cqw] [&>svg]:size-full" data-testid="credential-qr">{!! $credential['example_qr'] !!}</div>
+                            <p class="w-[30cqw] text-center text-[1.75cqw] leading-tight text-primary/80">De ejemplo: el tuyo se renueva cada 30 s</p>
+                        </div>
+                        <p class="font-credential text-[1.9cqw] leading-tight font-semibold text-primary">Escanea para verificar</p>
                     @elseif ($credential['current'])
                         <livewire:students::components.credential-qr :student-id="$credential['id']" :key="'credential-qr-'.$credential['id']" />
                         <p class="font-credential text-[1.9cqw] leading-tight font-semibold text-primary">Escanea para verificar</p>
