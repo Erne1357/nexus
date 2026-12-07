@@ -395,6 +395,12 @@ body[data-tutorial] {
     body[data-tutorial='docked'] .toast {
         inset-inline-end: calc(var(--tut-panel-w) + 1rem);
     }
+
+    /* Los avisos de la campana y la tarjeta de la cuenta abren bajo la franja y a la izquierda de la guía. */
+    body[data-tutorial='docked'] :is(#nexus-notifications, #nexus-credential) {
+        top: calc(var(--shell-top) + 0.5rem);
+        inset-inline-end: calc(var(--tut-panel-w) + 1.25rem);
+    }
 }
 
 body[data-tutorial='sheet'] #nexus-content {

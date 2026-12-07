@@ -1035,6 +1035,17 @@ Primer acceso, cambio voluntario, «¿Olvidaste tu contraseña?» y el enlace de
 - **Pantalla «Aviso de privacidad» (AC-22, tarea 1.64):** la de todo usuario, alumno o personal, que no ha aceptado la versión vigente. La escena del login con la credencial ya impresa (`core::password.badge` con `printed`) y su ficha; «Aviso de privacidad» como título, una línea tenue, el recuadro del aviso simplificado con «Lee el aviso integral», «Con «Acepto» confirmas que leíste el aviso de privacidad y aceptas el tratamiento de tus datos personales.» y, en un renglón, «Acepto» (`btn-primary`, 48 px, ocupa el resto) y «Salir» (`btn-ghost`, cierra la sesión).
 - **Enlaces a la página:** al pie del panel del login (ver «Pantalla de acceso») y en el renglón de abajo de la credencial de las pantallas de contraseña (a la izquierda de «Cerrar sesión» en el primer acceso; a la derecha de «Volver sin cambiarla» en un cambio voluntario), en gris tenue y en otra pestaña.
 
+### Tutoriales
+
+Recorridos sobre la pantalla real con datos de ejemplo (TU-01 a TU-11; estilo B «Guía acoplada» con foco, elegido el 7 de diciembre de 2026; maquetas en `.impeccable/mocks/tutoriales/`).
+
+- **Entrada:** el chip «¿Cómo funciona?» junto al título (`x-core::tutorial-chip`): botón chico con borde, `o-question-mark-circle` y negritas de 13.5 px. Nunca en el menú.
+- **Franja:** «Modo tutorial · datos de ejemplo · …» en `secondary`, bajo la banda, con «Salir del tutorial». En la hoja del celular va compacta en su encabezado («Modo tutorial · ejemplo»).
+- **Guía:** en computadora (desde 1024 px), un panel de 360 px acoplado a la derecha; el contenido, los drawers, los modales, los avisos y las tarjetas de la banda se recorren a su izquierda. Abajo de 1024 px, una hoja con esquinas de 16 px que se pliega a un renglón y reserva su alto (`--tut-sheet-h`).
+- **Foco:** filete de dos tonos alrededor del elemento (2 px `base-100` por dentro y 4 px `primary` por fuera) con el número del paso en una pastilla `primary`, y un velo suave alrededor (`--color-tour-veil`: azul espacio al 34 % en claro, negro al 50 % en oscuro) para que se distinga sobre la banda, las tarjetas o los iconos. Dentro de un drawer o un modal no hay velo: ya oscurecen lo demás. Si el paso espera una acción, un anillo late (sin movimiento con `prefers-reduced-motion`).
+- **Lo real:** «Tu turno real · no es ejemplo» va en el azul de la banda, nunca en los colores del ejemplo.
+- **Aviso del primer ingreso:** modal centrado (hoja abajo en celular) con la liebre en su cuadro `accent`, los tutoriales como renglones con icono, el principal con borde `primary` de 2 px, y «Ahora no».
+
 ### Correos
 Las plantillas de correo de Laravel están publicadas en `resources/views/vendor/mail` y `resources/views/vendor/notifications` (tarea 1.21) y valen para todo correo de Nexus (`MailMessage`). Arriba, una banda azul espacio con «Nexus» en blanco y «Instituto Tecnológico de Ciudad Juárez» en banda tenue, y la franja roja de 3 px; el cuerpo en una tarjeta blanca con filete y sin sombra sobre platino; el botón en azul espacio; al pie, quién lo manda. Sin imágenes, porque muchos lectores las bloquean. El texto es de tú: «Hola», «Saludos» y «Si el botón «…» no funciona, copia este enlace en tu navegador». Los colores van en hexadecimal en `themes/default.css`, la única excepción a los tokens, porque el correo no lee las variables de daisyUI.
 

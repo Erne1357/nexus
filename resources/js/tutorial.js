@@ -221,6 +221,13 @@ document.addEventListener('alpine:init', () => {
             url.searchParams.set('paso', String(this.index + 1));
             window.history.replaceState(window.history.state, '', url);
 
+            // Después del clic que cambió de paso: si no, el «clic afuera» de la tarjeta de la cuenta la cerraría enseguida.
+            await wait(0);
+
+            if (token !== this.token) {
+                return;
+            }
+
             this.shell(step.shell ?? {});
 
             if (step.scene !== undefined) {
@@ -236,7 +243,7 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        /** Abre o cierra el menú y la tarjeta de la cuenta (nexusShell) según el paso; solo cierra lo que abrió él. */
+        /** Abre o cierra el menú y la tarjeta de la cuenta (nexusShell) según el paso; solo cierra lo que pidió un paso. */
         shell(wanted) {
             const shell = window.Alpine.$data(document.body);
 
@@ -244,10 +251,14 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            if (wanted.menu && !shell.intendedOpen()) {
-                shell.setMenu(true);
+            if (wanted.menu) {
+                // Abierto por el paso o ya abierto (la liebre del paso anterior): desde aquí el recorrido lo cierra.
+                if (!shell.intendedOpen()) {
+                    shell.setMenu(true);
+                }
+
                 this.opened.menu = true;
-            } else if (!wanted.menu && this.opened.menu) {
+            } else if (this.opened.menu) {
                 shell.setMenu(false);
                 this.opened.menu = false;
             }
@@ -415,6 +426,7 @@ document.addEventListener('alpine:init', () => {
             }
 
             this.lastRect = key;
+            focus.dataset.edge = top - PAD < 16 ? 'top' : '';
             focus.style.left = `${left - PAD}px`;
             focus.style.top = `${top - PAD}px`;
             focus.style.width = `${Math.max(0, right - left) + PAD * 2}px`;

@@ -51,6 +51,7 @@ new class extends Component
             'key' => $tutorial->key,
             'title' => $script->title(),
             'who' => $script->who(),
+            'example' => $script->example(),
             'steps' => $script->steps($variant),
             'real' => $this->realCard($tutorial, $context),
             'exit' => route($tutorial->route),

@@ -1,6 +1,7 @@
 {
     "title": "Presentación de Nexus",
     "who": "te mostramos dónde está cada cosa",
+    "example": false,
     "steps": [
         {
             "id": "bienvenida",
@@ -42,7 +43,7 @@
             "chapter": "Para moverte",
             "title": "El menú va por áreas",
             "body": "Las pantallas se agrupan por áreas. Tú ves solo las que te tocan según tu puesto: si algo no aparece, es porque no es de tu perfil.",
-            "target": "[aria-label=\"Navegación principal\"]",
+            "target": "[data-menu-flip=name] || [aria-label=\"Navegación principal\"]",
             "shell": {
                 "menu": true
             },

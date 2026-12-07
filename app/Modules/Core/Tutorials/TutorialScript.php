@@ -5,7 +5,8 @@ namespace App\Modules\Core\Tutorials;
 use InvalidArgumentException;
 
 /**
- * Los pasos de un tutorial (TU-04), leídos de su JSON y revisados: `{"title", "who", "steps": [...]}`. Cada paso:
+ * Los pasos de un tutorial (TU-04), leídos de su JSON y revisados: `{"title", "who", "example", "steps": [...]}`
+ * (`example`, por omisión sí: si la pantalla carga datos de ejemplo; la presentación no). Cada paso:
  *
  * - `id` (único, en minúsculas y guiones), `title` y `body` (lo que se lee; `bodyPhone` lo cambia en celular);
  * - `chapter`: el capítulo al que pertenece, para la lista de pasos;
@@ -29,7 +30,7 @@ final class TutorialScript
     private const array SHELL_KEYS = ['menu', 'card'];
 
     /**
-     * @param  array{title: string, who: string, steps: list<array<string, mixed>>}  $data
+     * @param  array{title: string, who: string, example?: bool, steps: list<array<string, mixed>>}  $data
      */
     private function __construct(private array $data) {}
 
@@ -70,8 +71,12 @@ final class TutorialScript
             }
         }
 
-        if (array_diff(array_keys($data), ['title', 'who', 'steps']) !== []) {
-            $errors[] = 'Llaves desconocidas: '.implode(', ', array_diff(array_keys($data), ['title', 'who', 'steps'])).'.';
+        if (array_diff(array_keys($data), ['title', 'who', 'example', 'steps']) !== []) {
+            $errors[] = 'Llaves desconocidas: '.implode(', ', array_diff(array_keys($data), ['title', 'who', 'example', 'steps'])).'.';
+        }
+
+        if (array_key_exists('example', $data) && ! is_bool($data['example'])) {
+            $errors[] = '«example» debe ser sí o no.';
         }
 
         if (! is_array($data['steps'] ?? null) || $data['steps'] === [] || ! array_is_list($data['steps'])) {
@@ -150,6 +155,14 @@ final class TutorialScript
     public function title(): string
     {
         return $this->data['title'];
+    }
+
+    /**
+     * Si la pantalla del tutorial carga datos de ejemplo (la franja lo dice).
+     */
+    public function example(): bool
+    {
+        return $this->data['example'] ?? true;
     }
 
     /**

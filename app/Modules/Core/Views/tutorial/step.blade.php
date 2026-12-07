@@ -1,6 +1,6 @@
 {{--
     El paso en curso del recorrido (TU-04), igual en la guía acoplada y en la hoja del celular: «Paso 4 de 23» con su
-    barra, el capítulo (solo en la guía acoplada), el título, el texto, la acción que espera (con «Hazlo por mí») y, si el paso lo pide, lo real del
+    barra (el capítulo va solo como encabezado de la lista de pasos), el título, el texto, la acción que espera (con «Hazlo por mí») y, si el paso lo pide, lo real del
     usuario (TU-07: «Tu turno real · no es ejemplo», en el azul de la banda para que nunca se lea como ejemplo) o la línea
     de cuando aún no lo tiene. Todo lo pinta Alpine (`nexusTutorial`). Espera $compact (la hoja: letra un poco menor).
 --}}
@@ -13,9 +13,6 @@
     </span>
 </div>
 <div class="grid gap-2">
-    @unless ($compact)
-        <p x-show="step.chapter" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral" x-text="step.chapter"></p>
-    @endunless
     <h2 @class(['font-bold leading-tight text-base-content', 'text-[17px]' => $compact, 'text-xl' => ! $compact]) x-text="step.title"></h2>
     <p @class(['leading-normal text-base-content', 'text-[15px]' => ! $compact, 'text-[14.5px]' => $compact]) x-text="body"></p>
 </div>
