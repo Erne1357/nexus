@@ -1,7 +1,14 @@
 <?php
 
+use App\Modules\Academic\Models\Career;
+use App\Modules\Academic\Models\Department;
+use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Students\Actions\SyncStudentAccounts;
+use App\Modules\Students\Enums\StudentStatus;
+use App\Modules\Students\Models\Student;
 use App\Modules\Students\Tutorials\CredentialTutorial;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -25,6 +32,19 @@ function credentialTutorialPage(User $user): Testable
     return Livewire::withQueryParams(['tutorial' => CredentialTutorial::KEY])->actingAs($user)->test('students::pages.my-record');
 }
 
+/** Un alumno de verdad con su cuenta, con el estatus dado (activo: credencial vigente). */
+function credentialRealStudentUser(StudentStatus $status): User
+{
+    $career = Career::factory()->for(Department::factory())->create();
+    Student::factory()->create([
+        'control_number' => '21111182', 'status' => $status, 'career_id' => $career->id,
+        'study_plan_id' => StudyPlan::factory()->for($career)->create()->id, 'campus_id' => Campus::factory()->create()->id,
+    ]);
+    app(SyncStudentAccounts::class)->handle(['21111182' => '4821']);
+
+    return settledStudentUser(Student::query()->where('control_number', '21111182')->sole()->user);
+}
+
 /**
  * @return array<string, int>
  */
@@ -39,7 +59,7 @@ function credentialRowCounts(): array
     return $counts;
 }
 
-it('TU-02: con ?tutorial=credencial la pestaña Credencial es la de Ana Ejemplo, con un QR fijo de ejemplo', function () {
+it('TU-02: con ?tutorial=credencial la pestaña Credencial es la de Ana Ejemplo; sin alumno detrás, con el QR fijo de ejemplo', function () {
     credentialTutorialPage(credentialStudentUser())
         ->assertOk()
         ->assertSet('tab', 'credencial')
@@ -48,6 +68,20 @@ it('TU-02: con ?tutorial=credencial la pestaña Credencial es la de Ana Ejemplo,
         ->assertSee('De ejemplo: el tuyo se renueva cada 30 s')
         ->assertSee('Entregada')
         ->assertDontSeeHtml('data-testid="tutorial-chip"');
+});
+
+it('TU-02: el alumno con credencial vigente ve en el tutorial su QR real, no el de ejemplo', function () {
+    credentialTutorialPage(credentialRealStudentUser(StudentStatus::Activo))
+        ->assertSee('Ana Ejemplo')
+        ->assertSeeLivewire('students::components.credential-qr')
+        ->assertSeeHtml('data-testid="credential-live-qr-note"')
+        ->assertDontSee('De ejemplo: el tuyo se renueva cada 30 s');
+});
+
+it('TU-02: el alumno sin credencial vigente ve en el tutorial el QR fijo de ejemplo', function () {
+    credentialTutorialPage(credentialRealStudentUser(StudentStatus::BajaTemporal))
+        ->assertDontSeeLivewire('students::components.credential-qr')
+        ->assertSee('De ejemplo: el tuyo se renueva cada 30 s');
 });
 
 it('TU-08: sin ?tutorial «Mis datos» es la de siempre y «¿Cómo funciona?» va solo en Credencial', function () {

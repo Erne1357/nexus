@@ -51,7 +51,7 @@
             "id": "qr",
             "chapter": "Tu credencial",
             "title": "El QR cambia cada 30 segundos",
-            "body": "El código se renueva solo cada 30 segundos. Por eso no sirve una captura ni reenviarlo: cuando alguien lo abra ya habrá vencido. Solo funciona desde tu cuenta, en vivo. Este de ejemplo no cambia.",
+            "body": "El código se renueva solo cada 30 segundos. Por eso no sirve una captura ni reenviarlo: cuando alguien lo abra ya habrá vencido. Solo funciona desde tu cuenta, en vivo. Si tu credencial está vigente, el que ves aquí es el tuyo de verdad.",
             "target": "[data-testid=credential-qr]",
             "scene": {
                 "stage": "sin",

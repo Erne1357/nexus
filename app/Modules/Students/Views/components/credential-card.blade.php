@@ -8,7 +8,8 @@
     $credential: StudentCredentialQuery::of() (o forStaff()). $mode: `own` (la del alumno en «Mis datos», con el QR vivo y el
     botón que la voltea) o `staff` (la de la ficha, para quien consulta al alumno, CO-10): el reverso sin el QR vivo, con la
     leyenda «El código QR solo lo genera el alumno desde su cuenta.», y un interruptor Frente/Reverso en lugar del botón.
-    En el tutorial (TU-02) `example_qr` trae un QR fijo de ejemplo y el recorrido voltea la credencial con `tutorial-card`.
+    En el tutorial (TU-02) `live_qr` trae el id de la credencial real del alumno, si está vigente, para su QR de verdad, y
+    si no, `example_qr` trae un QR fijo de ejemplo y el recorrido voltea la credencial con `tutorial-card`.
 --}}
 @props(['credential', 'mode' => 'own'])
 
@@ -88,6 +89,10 @@
                 <div class="absolute inset-y-0 right-0 flex w-[41%] flex-col items-center justify-center gap-[1.4cqw] rounded-l-[3cqw] bg-white px-[2cqw] text-center shadow-[-8px_0_30px_rgb(9_45_72/0.22)]">
                     @if ($mode === 'staff')
                         <p class="font-credential text-[2.2cqw] leading-tight font-semibold text-primary" data-testid="credential-staff-note">El código QR solo lo genera el alumno desde su cuenta.</p>
+                    @elseif ($credential['current'] && isset($credential['live_qr']))
+                        {{-- TU-02: en el tutorial, el QR real del alumno con credencial vigente (decisión del usuario, 7 de diciembre de 2026). --}}
+                        <livewire:students::components.credential-qr :student-id="$credential['live_qr']" :key="'credential-qr-tutorial-'.$credential['live_qr']" />
+                        <p class="font-credential text-[1.9cqw] leading-tight font-semibold text-primary" data-testid="credential-live-qr-note">Es tu QR real · Escanea para verificar</p>
                     @elseif ($credential['current'] && isset($credential['example_qr']))
                         {{-- TU-02: el QR fijo del tutorial, que solo dice que es de ejemplo; no lleva a ninguna credencial. --}}
                         <div class="flex flex-col items-center gap-[1.6cqw]" data-testid="credential-qr-block">

@@ -199,7 +199,7 @@ new #[Title('Mis datos')] class extends Component
         abort_unless($user !== null && $context->allows(StudentsPermission::MyRecordView, Target::ownedBy((string) $user->getKey())), 403);
 
         if ($this->inTutorial()) {
-            return $this->tutorialView($credentials);
+            return $this->tutorialView($context, $records, $credentials);
         }
 
         $student = $records->for($user);
@@ -280,13 +280,17 @@ new #[Title('Mis datos')] class extends Component
     }
 
     /**
-     * Lo que pinta «Credencial» en modo tutorial: la de Ana Ejemplo, todo de CredentialTutorial.
+     * Lo que pinta «Credencial» en modo tutorial: la de Ana Ejemplo, todo de CredentialTutorial, salvo el QR, que es el
+     * real del alumno si su credencial está vigente (decisión del usuario, 7 de diciembre de 2026).
      *
      * @return array<string, mixed>
      */
-    private function tutorialView(StudentCredentialQuery $credentials): array
+    private function tutorialView(Actor $context, MyRecordQuery $records, StudentCredentialQuery $credentials): array
     {
         $scenario = CredentialTutorial::of($this->tutorialSim);
+        $user = $context->user();
+        $student = $user !== null ? $records->for($user) : null;
+        $real = $student !== null ? $credentials->of($context, $student) : null;
         $history = $scenario->history();
 
         return [
@@ -296,7 +300,7 @@ new #[Title('Mis datos')] class extends Component
             'reasons' => RepositionReason::cases(),
             'availability' => $scenario->availability(),
             'record' => null,
-            'credential' => $scenario->credential($credentials),
+            'credential' => $scenario->credential($credentials, ($real['current'] ?? false) === true ? (string) $real['id'] : null),
             'username' => '',
             'email' => null,
             'usesSiiNip' => false,

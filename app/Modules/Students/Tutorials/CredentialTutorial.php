@@ -15,8 +15,9 @@ use InvalidArgumentException;
 /**
  * El escenario del tutorial «Tu credencial» (TU-02, TU-10): la credencial de Ana Ejemplo, su solicitud y su historial,
  * leídos de `credencial.escenario.json` (datos ficticios) y no de la base. Produce lo mismo que StudentCredentialQuery y
- * CredentialRequestQuery, así que «Mis datos › Credencial» pinta el mismo Blade. El QR es uno fijo que solo dice que es
- * de ejemplo: no lleva a ninguna credencial.
+ * CredentialRequestQuery, así que «Mis datos › Credencial» pinta el mismo Blade. El QR es el real del alumno si su
+ * credencial está vigente (decisión del usuario, 7 de diciembre de 2026: «Su QR real»); si no la tiene, uno fijo que solo
+ * dice que es de ejemplo y no lleva a ninguna credencial.
  *
  * El estado vive en la página (`$tutorialSim`): la etapa de su solicitud (`sin`, `solicitada` o `citada`), si su
  * credencial está vigente, qué pidió y si canceló una. Pedir y cancelar lo cambian aquí, en memoria; nunca llaman una
@@ -127,11 +128,12 @@ final class CredentialTutorial
     }
 
     /**
-     * La credencial como StudentCredentialQuery::of, con un QR fijo de ejemplo (`example_qr`).
+     * La credencial como StudentCredentialQuery::of. El QR es el real del alumno (`live_qr`, el id de su credencial) si
+     * `$liveQrStudentId` llega, que es cuando su credencial de verdad está vigente; si no, uno fijo de ejemplo (`example_qr`).
      *
      * @return array<string, mixed>
      */
-    public function credential(StudentCredentialQuery $credentials): array
+    public function credential(StudentCredentialQuery $credentials, ?string $liveQrStudentId = null): array
     {
         $student = $this->scenario['student'];
 
@@ -147,7 +149,7 @@ final class CredentialTutorial
             'current' => $this->state['current'],
             'has_photo' => false,
             'photo_url' => null,
-            'example_qr' => $credentials->qr($this->scenario['qr_text']),
+            ...($liveQrStudentId !== null ? ['live_qr' => $liveQrStudentId] : ['example_qr' => $credentials->qr($this->scenario['qr_text'])]),
         ];
     }
 
