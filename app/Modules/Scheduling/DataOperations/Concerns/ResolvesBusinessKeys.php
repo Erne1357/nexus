@@ -31,7 +31,7 @@ trait ResolvesBusinessKeys
     protected static function groupRules(string $field): array
     {
         return [
-            $field => ['required', 'array'],
+            $field => ['required', 'array:materia,codigo,campus'],
             "{$field}.materia" => ['required', 'string'],
             "{$field}.codigo" => ['required', 'string'],
             "{$field}.campus" => ['nullable', 'string'],

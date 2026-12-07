@@ -4,6 +4,7 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Actions\DataPackages\ApplyDataPackage;
 use App\Modules\Core\DataPackages\InvalidDataPackage;
 use App\Modules\Core\DataPackages\OperationOutcome;
 use App\Modules\Core\Models\Campus;
@@ -79,6 +80,18 @@ it('una clave que no existe falla al resolver', function (?string $room, array $
     'grupo' => ['101', ['materia' => 'XYZ-1001', 'codigo' => 'Z'], 'no existe el grupo XYZ-1001 Z en 20271'],
     'campus que no es el del grupo' => ['101', ['materia' => 'XYZ-1001', 'codigo' => 'F', 'campus' => 'C1'], 'no es del campus C1'],
 ]);
+
+it('una errata en las llaves del grupo hace fallar el paquete y la nombra', function () {
+    $path = sys_get_temp_dir().'/nexus-paquete-'.bin2hex(random_bytes(6)).'.yaml';
+    file_put_contents($path, "motivo: Prueba\noperaciones:\n  - {tipo: scheduling.group_room, periodo: \"20271\", grupo: {materia: XYZ-1001, codgo: F}, salon: \"101\"}\n");
+
+    try {
+        expect(fn () => app(ApplyDataPackage::class)->handle($path, $this->actor, dryRun: true))
+            ->toThrow(InvalidDataPackage::class, 'operación 1 (scheduling.group_room): campo desconocido «grupo.codgo»');
+    } finally {
+        @unlink($path);
+    }
+});
 
 it('HC-02: un salón que otro grupo ocupa a esa hora bloquea la operación con el mensaje del validador', function () {
     $other = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $this->subject->id, 'department_id' => $this->subject->department_id, 'code' => 'G']);

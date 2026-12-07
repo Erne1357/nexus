@@ -45,7 +45,7 @@ final class PriorChoiceState implements DataOperation
             'docente' => ['required', 'string'],
             'estado' => ['required', 'in:presente,ausente'],
             'grupos' => ['required_if:estado,presente', 'prohibited_if:estado,ausente', 'array', 'min:1'],
-            'grupos.*' => ['array'],
+            'grupos.*' => ['array:materia,codigo,campus'],
             'grupos.*.materia' => ['required', 'string'],
             'grupos.*.codigo' => ['required', 'string'],
             'grupos.*.campus' => ['nullable', 'string'],
