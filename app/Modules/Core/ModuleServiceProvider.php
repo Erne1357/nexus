@@ -198,7 +198,7 @@ abstract class ModuleServiceProvider extends ServiceProvider
     }
 
     /**
-     * Tipos de operación que el módulo aporta a los paquetes de datos (`php artisan data:apply`, ADR-0041): clases que
+     * Tipos de operación que el módulo aporta a los paquetes de datos (`php artisan data:apply`, ADR-0042): clases que
      * implementan DataOperation, cada una con su tipo `modulo.recurso`. Core los junta en el registro inmutable
      * DataOperationRegistry, que rechaza tipos repetidos o mal nombrados. Guía: docs/operacion/datos-produccion.md.
      *

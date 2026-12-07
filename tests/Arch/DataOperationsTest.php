@@ -7,7 +7,7 @@ use Illuminate\Container\Container;
 use Illuminate\Support\Str;
 
 /*
-| Los tipos de operación de los paquetes de datos (ADR-0041): cada módulo registra solo los suyos, desde su provider, y
+| Los tipos de operación de los paquetes de datos (ADR-0042): cada módulo registra solo los suyos, desde su provider, y
 | viven en `<Modulo>/DataOperations`; el catálogo completo se arma sin tipos repetidos ni mal nombrados. Core define el
 | contrato y no conoce a los módulos de la derecha (eso lo revisa ModulesTest).
 */

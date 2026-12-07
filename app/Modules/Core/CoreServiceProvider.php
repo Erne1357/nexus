@@ -210,7 +210,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
-        // Singleton porque es inmutable: los tipos de operación de los paquetes de datos que declaran los módulos (ADR-0041),
+        // Singleton porque es inmutable: los tipos de operación de los paquetes de datos que declaran los módulos (ADR-0042),
         // solo nombres de clase. Cada operación se resuelve nueva con make().
         $this->app->singleton(DataOperationRegistry::class, fn (Application $app): DataOperationRegistry => DataOperationRegistry::fromModules(
             $app->getProviders(ModuleServiceProvider::class),

@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Aplica un paquete de datos (`php artisan data:apply`, ADR-0041; guía en docs/operacion/datos-produccion.md): un archivo
+ * Aplica un paquete de datos (`php artisan data:apply`, ADR-0042; guía en docs/operacion/datos-produccion.md): un archivo
  * del servidor con operaciones tipificadas que pasan por las Actions de su módulo.
  *
  * 1. Lee el archivo y su huella (DataPackageFile). Un archivo que no es un paquete no registra corrida.

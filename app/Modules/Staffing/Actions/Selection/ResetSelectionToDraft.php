@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Regresa a borrador una orden de selección publicada, en curso, en la ronda extra o terminada: una corrección de datos,
- * no un paso del proceso (paquetes de datos, ADR-0041; tipo `staffing.selection_draft`). Deja la selección como la crea
+ * no un paso del proceso (paquetes de datos, ADR-0042; tipo `staffing.selection_draft`). Deja la selección como la crea
  * CreateSelection, con sus cargas incluidas:
  *
  * - `draft`, sin fechas (inicio, publicación, rondas, fin y cancelación) y con la ventana por omisión de la tabla

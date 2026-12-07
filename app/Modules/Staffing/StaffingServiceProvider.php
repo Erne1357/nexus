@@ -251,7 +251,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * Los tipos de operación de los paquetes de datos (ADR-0041) de Asignación docente: la orden de selección a borrador,
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Asignación docente: la orden de selección a borrador,
      * la elección previa, el docente de un grupo y el recálculo de las tablas derivadas del periodo.
      *
      * @return list<class-string<DataOperation>>

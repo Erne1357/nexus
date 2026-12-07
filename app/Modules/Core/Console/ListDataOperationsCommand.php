@@ -6,7 +6,7 @@ use App\Modules\Core\DataPackages\DataOperationRegistry;
 use Illuminate\Console\Command;
 
 /**
- * Lista los tipos de operación de los paquetes de datos (ADR-0041) que declaran los módulos: tipo, qué hace y sus campos
+ * Lista los tipos de operación de los paquetes de datos (ADR-0042) que declaran los módulos: tipo, qué hace y sus campos
  * (las llaves de sus reglas). Es la tabla que copia docs/operacion/datos-produccion.md.
  */
 final class ListDataOperationsCommand extends Command

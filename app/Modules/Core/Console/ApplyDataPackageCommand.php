@@ -9,7 +9,7 @@ use App\Modules\Core\Models\User;
 use Illuminate\Console\Command;
 
 /**
- * Aplica un paquete de datos (ADR-0041): un YAML del servidor con un motivo y operaciones tipificadas que pasan por las
+ * Aplica un paquete de datos (ADR-0042): un YAML del servidor con un motivo y operaciones tipificadas que pasan por las
  * Actions (ApplyDataPackage). Todo o nada, con bitácora de corridas. Con `--dry-run` lo aplica dentro de una transacción
  * que revierte, sin dejar salir avisos, correos ni trabajos, y dice qué cambiaría. Las Actions dejan su bitácora a nombre
  * de `--user` (o de `usuario:` del archivo). Guía, formato y tipos: docs/operacion/datos-produccion.md.

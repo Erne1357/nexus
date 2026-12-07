@@ -22,7 +22,7 @@ use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| Regresar una orden de selección a borrador (corrección de datos, paquetes de datos de la ADR-0041): la selección vuelve
+| Regresar una orden de selección a borrador (corrección de datos, paquetes de datos de la ADR-0042): la selección vuelve
 | a `draft` con la ventana por omisión, conserva los renglones del CSV sin lo del turno ni el cierre, borra los agregados
 | (o todos, con la cola vacía), quita las horas que la selección autorizó y las campanas que mandó, y no toca cargas,
 | grupos ni asignaciones. Nombres ficticios.

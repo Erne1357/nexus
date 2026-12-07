@@ -9,7 +9,7 @@ use Tests\Fixtures\DataPackages\NoopOperation;
 use Tests\Fixtures\DataPackages\OtherNoopOperation;
 
 /*
-| El registro de tipos de operación de los paquetes de datos (ADR-0041): junta los que declara cada módulo en
+| El registro de tipos de operación de los paquetes de datos (ADR-0042): junta los que declara cada módulo en
 | `dataOperations()` y rechaza tipos repetidos o con un nombre que no sea `modulo.recurso`.
 */
 

@@ -13,7 +13,7 @@ use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Actions\UnassignTeacher;
 
 /**
- * `staffing.group_teacher` (paquetes de datos, ADR-0041): que un grupo tenga a un docente (por RFC) o a ninguno
+ * `staffing.group_teacher` (paquetes de datos, ADR-0042): que un grupo tenga a un docente (por RFC) o a ninguno
  * (`docente: null`). Asigna con AssignTeacher (la carga en asignación, ajustes o re-análisis, HC-01 y HC-09 duros, el
  * motivo cubre HC-16) y quita con UnassignTeacher; las dos dejan su bitácora con el motivo.
  */

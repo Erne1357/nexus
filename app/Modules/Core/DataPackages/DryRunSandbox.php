@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * El aislamiento del simulacro de un paquete de datos (ADR-0041): mientras corre, nada sale del proceso. Revertir la
+ * El aislamiento del simulacro de un paquete de datos (ADR-0042): mientras corre, nada sale del proceso. Revertir la
  * transacción no basta, porque `queue.after_commit` es falso y una Action puede encolar, avisar o escribir en la caché
  * antes del commit. Así que, solo durante el simulacro:
  *

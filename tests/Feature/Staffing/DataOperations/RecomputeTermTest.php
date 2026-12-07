@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| `staffing.recompute_term` (paquetes de datos, ADR-0041): que la carga por docente, el ranking docente y los choques del
+| `staffing.recompute_term` (paquetes de datos, ADR-0042): que la carga por docente, el ranking docente y los choques del
 | periodo estén al día. Si el recálculo no cambia nada, dice «sin cambios». Datos ficticios.
 */
 

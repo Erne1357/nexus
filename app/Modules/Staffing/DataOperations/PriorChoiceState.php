@@ -16,7 +16,7 @@ use App\Modules\Staffing\Actions\RemovePriorChoice;
 use App\Modules\Staffing\Models\PriorChoice;
 
 /**
- * `staffing.prior_choice` (paquetes de datos, ADR-0041): que un docente tenga o no la marca de «Elección previa» (SEL-16)
+ * `staffing.prior_choice` (paquetes de datos, ADR-0042): que un docente tenga o no la marca de «Elección previa» (SEL-16)
  * en un periodo y modalidad. `presente` registra la marca y le asigna sus grupos con RecordPriorChoice (HC-01 duro, las
  * selecciones del periodo en borrador); `ausente` quita la marca con RemovePriorChoice, sin soltar sus grupos (eso va en
  * operaciones `staffing.group_teacher`).

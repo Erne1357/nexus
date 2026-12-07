@@ -12,7 +12,7 @@ use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| `staffing.group_teacher` (paquetes de datos, ADR-0041): que un grupo tenga a un docente por su RFC, o a ninguno. Asigna
+| `staffing.group_teacher` (paquetes de datos, ADR-0042): que un grupo tenga a un docente por su RFC, o a ninguno. Asigna
 | con AssignTeacher y quita con UnassignTeacher, con sus reglas y su bitácora. Nombres y RFC ficticios.
 */
 

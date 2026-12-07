@@ -10,7 +10,7 @@ use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| `staffing.selection_draft` (paquetes de datos, ADR-0041): que la orden de selección de un departamento esté en
+| `staffing.selection_draft` (paquetes de datos, ADR-0042): que la orden de selección de un departamento esté en
 | borrador (ResetSelectionToDraft). Avisa cuántos grupos siguen con el docente que los tomó en su turno. Datos ficticios.
 */
 

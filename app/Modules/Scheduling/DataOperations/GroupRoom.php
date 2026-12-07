@@ -13,7 +13,7 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 
 /**
- * `scheduling.group_room` (paquetes de datos, ADR-0041): que todas las sesiones presenciales de un grupo estén en un salón
+ * `scheduling.group_room` (paquetes de datos, ADR-0042): que todas las sesiones presenciales de un grupo estén en un salón
  * del campus del grupo, o sin salón (`salon: null`). Pasa por AssignSessionRoom::handleMany, con sus guardas (HC-02, el
  * préstamo de otro grupo, la carga editable) y su bitácora por sesión. Las sesiones virtuales no llevan salón.
  */

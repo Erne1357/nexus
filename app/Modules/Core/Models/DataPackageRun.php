@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Una corrida de un paquete de datos (`php artisan data:apply`, ADR-0041), real o simulacro: archivo y huella, motivo,
+ * Una corrida de un paquete de datos (`php artisan data:apply`, ADR-0042), real o simulacro: archivo y huella, motivo,
  * quién, cómo terminó y el resultado por operación (`[{index, type, changed, line}]`). Solo la escribe ApplyDataPackage
  * y es inmutable en la base, como `activity_log`.
  *

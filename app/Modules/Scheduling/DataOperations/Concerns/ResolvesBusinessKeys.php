@@ -13,7 +13,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\Group;
 
 /**
- * Para los tipos de operación de los paquetes de datos (ADR-0041) de Scheduling y de los módulos a su derecha: resuelve
+ * Para los tipos de operación de los paquetes de datos (ADR-0042) de Scheduling y de los módulos a su derecha: resuelve
  * las claves de negocio del archivo (código del periodo, clave de modalidad, código de departamento, RFC, clave de
  * materia y código de grupo, código de salón) a registros, o lanza InvalidDataPackage con lo que no existe. Nunca recibe
  * UUID.

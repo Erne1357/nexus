@@ -10,7 +10,7 @@ use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| Un paquete de datos con los cinco tipos del juego inicial (ADR-0041), como el que revirtió una prueba de la orden de
+| Un paquete de datos con los cinco tipos del juego inicial (ADR-0042), como el que revirtió una prueba de la orden de
 | selección: la selección vuelve a borrador, se suelta un grupo tomado en el turno, un docente queda con su elección
 | previa, un grupo vuelve a su salón y se recalcula el periodo. Se ensaya, se aplica y se repite: la segunda corrida da
 | «sin cambios» en todo y solo deja la corrida en la bitácora. RFC, claves y nombres ficticios.

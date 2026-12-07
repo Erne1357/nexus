@@ -16,7 +16,7 @@ use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use Illuminate\Database\Query\Builder;
 
 /**
- * `staffing.selection_draft` (paquetes de datos, ADR-0041): que la orden de selección de un departamento en un periodo y
+ * `staffing.selection_draft` (paquetes de datos, ADR-0042): que la orden de selección de un departamento en un periodo y
  * modalidad esté en borrador, con ResetSelectionToDraft (con `vaciar_cola: true`, sin renglones). No suelta los grupos
  * que los docentes ya tomaron: la línea dice cuántos de la selección siguen con una asignación de la orden («Orden de
  * selección, turno N»), para soltarlos con operaciones `staffing.group_teacher` explícitas.

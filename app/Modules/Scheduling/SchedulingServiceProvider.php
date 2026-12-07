@@ -199,7 +199,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * Los tipos de operación de los paquetes de datos (ADR-0041) de Horarios: el salón de un grupo.
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Horarios: el salón de un grupo.
      *
      * @return list<class-string<DataOperation>>
      */

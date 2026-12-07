@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| `scheduling.group_room` (paquetes de datos, ADR-0041): que las sesiones presenciales de un grupo estén en un salón del
+| `scheduling.group_room` (paquetes de datos, ADR-0042): que las sesiones presenciales de un grupo estén en un salón del
 | campus del grupo, o sin salón. Pasa por AssignSessionRoom con sus guardas y su bitácora. Claves ficticias.
 */
 

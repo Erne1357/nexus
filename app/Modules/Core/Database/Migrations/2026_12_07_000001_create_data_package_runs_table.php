@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * La bitácora de los paquetes de datos (`php artisan data:apply`, ADR-0041): una fila por corrida, real o simulacro, con el
+ * La bitácora de los paquetes de datos (`php artisan data:apply`, ADR-0042): una fila por corrida, real o simulacro, con el
  * nombre del archivo y su huella sha256 (el archivo nunca entra al repositorio), el motivo, quién la corrió, si fue
  * simulacro, cómo terminó (`succeeded` o `failed`), cuándo empezó y terminó, el resultado de cada operación
  * (`[{index, type, changed, line}]`) y, si falló, el error y el número de la operación que lo dio.

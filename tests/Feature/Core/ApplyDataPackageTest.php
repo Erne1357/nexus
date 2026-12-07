@@ -22,7 +22,7 @@ use Tests\Fixtures\DataPackages\SettingChangedNotice;
 use Tests\Fixtures\DataPackages\SettingOperation;
 
 /*
-| Paquetes de datos (`data:apply`, ADR-0041) con tipos de operación de prueba: `fixture.setting` escribe una fila en
+| Paquetes de datos (`data:apply`, ADR-0042) con tipos de operación de prueba: `fixture.setting` escribe una fila en
 | `settings` y, si cambia algo, avisa por campana y correo, encola un trabajo y escribe en la caché; `fixture.fail` lo
 | bloquea una regla. Todo o nada, simulacro sin efectos fuera del proceso y bitácora de corridas. Datos ficticios.
 */

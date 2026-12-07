@@ -12,7 +12,7 @@ use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| `staffing.prior_choice` (paquetes de datos, ADR-0041): que un docente tenga o no la elección previa (SEL-16) en un
+| `staffing.prior_choice` (paquetes de datos, ADR-0042): que un docente tenga o no la elección previa (SEL-16) en un
 | periodo y modalidad. `presente` usa RecordPriorChoice (le asigna sus grupos) y `ausente` RemovePriorChoice. Nombres y
 | RFC ficticios.
 */

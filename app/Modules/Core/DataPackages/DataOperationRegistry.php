@@ -7,7 +7,7 @@ use Illuminate\Container\Container;
 use LogicException;
 
 /**
- * Catálogo de los tipos de operación de los paquetes de datos (ADR-0041) que declaran los módulos en `dataOperations()`
+ * Catálogo de los tipos de operación de los paquetes de datos (ADR-0042) que declaran los módulos en `dataOperations()`
  * de su provider. Se valida al armarlo: un tipo repetido, un nombre que no sea `modulo.recurso` o una clase que no
  * implemente DataOperation es un LogicException, así que un catálogo mal armado falla al arrancar.
  *

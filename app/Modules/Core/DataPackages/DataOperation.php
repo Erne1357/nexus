@@ -3,7 +3,7 @@
 namespace App\Modules\Core\DataPackages;
 
 /**
- * Un tipo de operación de los paquetes de datos (`php artisan data:apply`, ADR-0041; guía en
+ * Un tipo de operación de los paquetes de datos (`php artisan data:apply`, ADR-0042; guía en
  * docs/operacion/datos-produccion.md). Cada módulo declara los suyos en `dataOperations()` de su provider y Core los junta
  * en DataOperationRegistry, así Core no conoce a los módulos de la derecha del mapa.
  *

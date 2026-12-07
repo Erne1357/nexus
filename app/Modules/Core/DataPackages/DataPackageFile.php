@@ -6,7 +6,7 @@ use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Un paquete de datos leído de su archivo YAML (ADR-0041): `motivo` (obligatorio), `usuario` (opcional; `--user` manda) y
+ * Un paquete de datos leído de su archivo YAML (ADR-0042): `motivo` (obligatorio), `usuario` (opcional; `--user` manda) y
  * `operaciones` (lista no vacía; cada una con su `tipo` y sus campos). Guarda el nombre del archivo y la huella sha256 de
  * los bytes que leyó. Solo revisa la forma del paquete; los campos de cada operación los valida ApplyDataPackage con las
  * reglas de su tipo.

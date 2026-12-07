@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * Los efectos de la corrida real de un paquete de datos (ADR-0041) salen después del commit del paquete completo y se
+ * Los efectos de la corrida real de un paquete de datos (ADR-0042) salen después del commit del paquete completo y se
  * descartan si se revierte: todo o nada también para lo que sale del proceso. `queue.after_commit` es falso en todas las
  * conexiones, así que sin esto un trabajo que encola una Action al terminar su propia transacción saldría antes del commit
  * del paquete, que la envuelve, y quedaría en Valkey aunque una operación posterior fallara. Mientras dura la corrida:

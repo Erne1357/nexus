@@ -18,7 +18,7 @@ use App\Modules\Staffing\Models\TeacherTermLoad;
 use Illuminate\Support\Facades\DB;
 
 /**
- * `staffing.recompute_term` (paquetes de datos, ADR-0041): que las tablas derivadas del periodo estén al día después de
+ * `staffing.recompute_term` (paquetes de datos, ADR-0042): que las tablas derivadas del periodo estén al día después de
  * las demás operaciones del paquete, en el momento y sin la cola: la carga por docente (`teacher_term_loads`, como
  * `staffing:teacher-loads`), el ranking docente (como `staffing:rank`) y los choques de cada modalidad con grupos (como
  * `scheduling:recompute-conflicts`). Son tablas derivadas: no dejan bitácora.
