@@ -456,7 +456,7 @@ it('SEL-05 (alcance): el jefe de otro campus ve «Asignado» en el horario y no 
     expect($card[0])->toContain('Asignado')->not->toContain('Docente Uno')->not->toContain('Asignar a');
 
     $drawer = selectionDrawer($otherCampus)->call('open', $this->group->id);
-    $drawer->assertSee('Este grupo ya fue asignado')->assertDontSee('Docente Uno', escape: false)->assertDontSee($this->uno->id)->assertDontSee('Quitar docente');
+    $drawer->assertSee('Este grupo ya fue asignado')->assertDontSee('@endif', false)->assertDontSee('@if (', false)->assertDontSee('Docente Uno', escape: false)->assertDontSee($this->uno->id)->assertDontSee('Quitar docente');
     expect(json_encode($drawer->snapshot))->not->toContain($this->uno->id);
 
     Livewire::actingAs($otherDepartment)->test('staffing::pages.offer')->assertForbidden();
