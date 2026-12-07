@@ -122,6 +122,7 @@ document.addEventListener('alpine:init', () => {
             document.removeEventListener('livewire:navigating', this.onNavigating);
             this.resize?.disconnect();
             delete document.body.dataset.tutorial;
+            delete document.body.dataset.tutorialFree;
             document.body.style.removeProperty('--tut-sheet-h');
         },
 
@@ -297,6 +298,14 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
+            // En la hoja (celular y tableta) las barras pegadas (la del turno) dejan de pegarse mientras el paso señala
+            // otra cosa: arriba de la hoja no cabrían las dos.
+            if (this.sheet && element && !element.closest('[data-tour-sticky]')) {
+                document.body.dataset.tutorialFree = '';
+            } else {
+                delete document.body.dataset.tutorialFree;
+            }
+
             this.target = element;
             this.clip = element?.closest('.drawer-side') ?? null;
             this.inModal = Boolean(element?.closest('.modal'));
@@ -334,7 +343,26 @@ document.addEventListener('alpine:init', () => {
             const behavior = reducedMotion() ? 'instant' : 'smooth';
 
             if (this.clip || this.inModal) {
-                element.scrollIntoView({ block: 'center', behavior });
+                // Dentro de un drawer o un modal se desplaza solo él, nunca la página: lo alto (la lista del orden) desde
+                // su principio y lo demás al centro, sin quedar bajo su pie pegado. Lo del pie ya se ve.
+                const scroller = this.clip ?? element.closest('.modal-box');
+
+                if (!scroller || element.closest('footer, .modal-action')) {
+                    return;
+                }
+
+                const box = scroller.getBoundingClientRect();
+                const footer = scroller.querySelector('footer');
+                const top = box.top + 12;
+                const bottom = box.bottom - (footer ? footer.getBoundingClientRect().height : 0) - 12;
+                const rect = element.getBoundingClientRect();
+
+                if (rect.top >= top && rect.bottom <= bottom) {
+                    return;
+                }
+
+                const room = bottom - top;
+                scroller.scrollBy({ top: rect.height >= room * 0.7 ? rect.top - top : rect.top - top - (room - rect.height) / 2, behavior });
 
                 return;
             }

@@ -401,6 +401,11 @@ body[data-tutorial='sheet'] #nexus-content {
     padding-bottom: calc(var(--tut-sheet-h, 0px) + 2rem);
 }
 
+body[data-tutorial='sheet'][data-tutorial-free] [data-tour-sticky] {
+    position: relative;
+    top: auto;
+}
+
 body[data-tutorial='sheet'] .drawer-side {
     height: calc(100dvh - var(--tut-sheet-h, 0px));
 }
@@ -408,6 +413,10 @@ body[data-tutorial='sheet'] .drawer-side {
 body[data-tutorial='sheet'] .modal {
     bottom: var(--tut-sheet-h, 0px);
     height: auto;
+}
+
+body[data-tutorial='sheet'] .modal-box {
+    max-height: calc(100dvh - var(--tut-sheet-h, 0px) - 1rem);
 }
 
 body[data-tutorial] .toast.toast-top {

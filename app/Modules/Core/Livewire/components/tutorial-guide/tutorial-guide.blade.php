@@ -7,8 +7,9 @@
       un drawer o un modal no lleva velo (ya oscurecen lo demás). Si el paso espera una acción, un anillo late.
     - En computadora (lg): la franja «Modo tutorial · datos de ejemplo · …» bajo la banda y la guía acoplada a la
       derecha con el paso en curso y la lista de pasos.
-    - En celular y tableta: una hoja abajo con la franja dentro de su encabezado, compacta; se pliega a un renglón y
-      muestra la lista con «Pasos». La página reserva su alto (`--tut-sheet-h`) para que nada quede debajo.
+    - En celular y tableta: una hoja abajo con la franja dentro de su encabezado, compacta («Modo tutorial · ejemplo»);
+      se pliega a un renglón y muestra la lista con «Pasos». La página reserva su alto (`--tut-sheet-h`) para que nada
+      quede debajo, y la barra pegada del turno deja de pegarse mientras el paso señala otra cosa (`data-tutorial-free`).
 --}}
 <div>
     @if ($config !== [])
@@ -52,8 +53,7 @@
                 class="fixed inset-x-0 bottom-0 z-[1001] mx-auto max-w-2xl rounded-t-2xl border border-b-0 border-base-300 bg-base-100 px-4 pt-1.5 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] shadow-[0_-10px_30px_rgb(9_45_72/0.16)]">
                 <div class="flex items-center gap-1.5">
                     <button type="button" class="btn btn-ghost btn-sm -ms-2 h-10 min-w-0 flex-1 justify-start gap-2 px-2 font-normal" x-on:click="collapsed = ! collapsed; listOpen = false" :aria-expanded="(! collapsed).toString()" data-testid="tutorial-collapse">
-                        <x-icon name="o-question-mark-circle" class="h-4.5 w-4.5 flex-none text-neutral" aria-hidden="true" />
-                        <span class="min-w-0 truncate text-[13px]"><b>Modo tutorial</b> · datos de ejemplo</span>
+                        <span class="min-w-0 truncate text-[13px]"><b>Modo tutorial</b> · ejemplo</span>
                         <x-icon name="o-chevron-down" class="h-4 w-4 flex-none text-neutral transition-transform" x-bind:class="collapsed && 'rotate-180'" aria-hidden="true" />
                         <span class="sr-only" x-text="collapsed ? 'Mostrar el paso' : 'Plegar la guía'"></span>
                     </button>
