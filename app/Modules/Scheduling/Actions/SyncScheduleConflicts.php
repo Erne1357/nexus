@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Es una tabla derivada, como `student_progress`: no deja bitácora (la bitácora es de las escrituras de las personas,
  * que ya la dejan). Corre en una transacción, con la carga bloqueada por un candado de transacción por periodo y
- * modalidad para que dos recálculos no se encimen, y avisa con ScheduleConflictsSynced después del commit.
+ * modalidad para que dos recálculos no se encimen, y avisa con ScheduleConflictsSynced y guarda la hora del recálculo
+ * (stampKey) después del commit.
  */
 final class SyncScheduleConflicts
 {
@@ -95,7 +96,9 @@ final class SyncScheduleConflicts
                 ]);
             }
 
-            Cache::forever(self::stampKey($term->id, $modality->id), now()->toIso8601String());
+            // Al confirmar, como el aviso: si una transacción que lo envuelve se revierte, la hora no queda en la caché.
+            $stamp = now()->toIso8601String();
+            DB::afterCommit(fn () => Cache::forever(self::stampKey($term->id, $modality->id), $stamp));
             ScheduleConflictsSynced::dispatch($term->id, $modality->id);
 
             return ['opened' => count($found), 'kept' => $kept, 'resolved' => $resolved];
