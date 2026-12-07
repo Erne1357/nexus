@@ -76,6 +76,7 @@
         {{-- TU-02: el drawer del ejemplo lee el escenario y el estado de la página; no consulta ni escribe nada. --}}
         <livewire:staffing::components.selection-group-drawer :selection-id="$selection->id" :tutorial="$tutorialSim" wire:key="selection-drawer-tutorial" />
     @else
-        <livewire:staffing::components.selection-group-drawer :selection-id="$selection->id" wire:key="selection-drawer-{{ $selection->id }}" />
+        {{-- `tutorial` es #[Reactive] en el drawer: sin pasarlo, cada render de la página le pondría null (TypeError → 419). --}}
+        <livewire:staffing::components.selection-group-drawer :selection-id="$selection->id" :tutorial="[]" wire:key="selection-drawer-{{ $selection->id }}" />
     @endif
 </div>
