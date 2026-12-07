@@ -19,6 +19,8 @@ export NEXUS_DEPLOY_BIN
 . "$lib/switch.sh"
 # shellcheck source=../lib/agent.sh
 . "$lib/agent.sh"
+# shellcheck source=../lib/data.sh
+. "$lib/data.sh"
 
 usage() {
     cat >&2 <<'EOF'
@@ -34,10 +36,14 @@ Uso: nexus-deploy <comando>
   pause [motivo] | resume                   congela o reanuda los despliegues automáticos
   agent                                     bucle del servicio: carpeta de entrada (o GitHub)
   compose <argumentos>                      docker compose del release activo (ps, logs, exec…)
+  datos aplicar <archivo> [--usuario <u>]   paquete de datos (ADR-0042) copiado antes a /opt/nexus/datos/:
+                                            respaldo, simulacro, confirmación, corrida y borrado del archivo
+  datos historial                           las últimas 20 corridas de paquetes de datos
 
 --force despliega aunque haya pausa. Códigos de salida: 2 uso, 3 en pausa, 4 paquete inválido, 5 .env
 incompleto, 6 la versión nueva no quedó sana, 7 rollback negado por contracción, 8 verificación por Caddy
-fallida (se volvió atrás), 9 migraciones fallidas, 10 otro despliegue en curso.
+fallida (se volvió atrás), 9 migraciones fallidas, 10 otro despliegue en curso, 11 el respaldo o la copia del
+paquete de datos falló. «datos aplicar» sale con 1 si el simulacro o data:apply fallaron (no queda nada del paquete).
 EOF
 }
 
@@ -139,6 +145,7 @@ main() {
         pause) state_init; pause_deploys "$@" ;;
         resume) state_init; resume_deploys ;;
         agent) agent_loop ;;
+        datos) cmd_data "$@" ;;
         self-update) cmd_self_update "$@" ;;
         compose)
             state_init
