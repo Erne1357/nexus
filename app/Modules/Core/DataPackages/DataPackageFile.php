@@ -11,8 +11,9 @@ use Symfony\Component\Yaml\Yaml;
  * los bytes que leyó. Solo revisa la forma del paquete; los campos de cada operación los valida ApplyDataPackage con las
  * reglas de su tipo.
  *
- * Los números se leen como texto, porque las claves de negocio son texto (`periodo: 20271` vale lo mismo que
- * `periodo: "20271"`). Las fechas sin comillas no se convierten: llegan como fecha y el tipo que pide texto las rechaza.
+ * Las claves de negocio son texto y van entre comillas. Un número en una operación (`periodo: 20271`, `salon: 1_01`,
+ * `0x1F`, `1.50`) se rechaza: YAML ya lo convirtió (`1_01` es 101) y pasarlo a texto cambiaría la clave en silencio. Las
+ * fechas sin comillas llegan como fecha y el tipo que pide texto las rechaza.
  */
 final readonly class DataPackageFile
 {
@@ -54,7 +55,6 @@ final readonly class DataPackageFile
             throw new InvalidDataPackage('El paquete tiene un campo desconocido «'.implode('», «', $unknown).'»: solo lleva «motivo», «usuario» y «operaciones».');
         }
 
-        $data = self::scalarsAsText($data);
         $reason = is_string($data['motivo'] ?? null) ? trim($data['motivo']) : '';
 
         if ($reason === '') {
@@ -81,23 +81,39 @@ final readonly class DataPackageFile
             if (! is_string($operation['tipo'] ?? null) || $operation['tipo'] === '') {
                 throw new InvalidDataPackage('operación '.($i + 1).': falta «tipo».', $i + 1);
             }
+
+            $numbers = self::numbersIn($operation);
+
+            if ($numbers !== []) {
+                $field = array_key_first($numbers);
+
+                throw new InvalidDataPackage('operación '.($i + 1).": «{$field}» es un número ({$numbers[$field]}): pon la clave entre comillas, tal como está escrita ({$field}: \"…\").", $i + 1);
+            }
         }
 
         return new self(basename($path), hash('sha256', $content), $reason, $user === null ? null : trim($user), $operations);
     }
 
     /**
-     * Los enteros y decimales del YAML, como texto, en todo el árbol.
+     * Los enteros y decimales que YAML encontró sin comillas, por su ruta (`grupo.codigo`, `grupos.0.materia`).
      *
      * @param  array<array-key, mixed>  $data
-     * @return array<array-key, mixed>
+     * @return array<string, int|float>
      */
-    private static function scalarsAsText(array $data): array
+    private static function numbersIn(array $data, string $prefix = ''): array
     {
-        return array_map(fn (mixed $value): mixed => match (true) {
-            is_array($value) => self::scalarsAsText($value),
-            is_int($value), is_float($value) => (string) $value,
-            default => $value,
-        }, $data);
+        $numbers = [];
+
+        foreach ($data as $key => $value) {
+            $path = $prefix === '' ? (string) $key : "{$prefix}.{$key}";
+
+            if (is_array($value)) {
+                $numbers += self::numbersIn($value, $path);
+            } elseif (is_int($value) || is_float($value)) {
+                $numbers[$path] = $value;
+            }
+        }
+
+        return $numbers;
     }
 }

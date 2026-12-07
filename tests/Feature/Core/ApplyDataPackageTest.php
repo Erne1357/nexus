@@ -12,11 +12,14 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Fixtures\DataPackages\AfterCommitFailureOperation;
 use Tests\Fixtures\DataPackages\FailingOperation;
+use Tests\Fixtures\DataPackages\NoisyPrepareOperation;
 use Tests\Fixtures\DataPackages\NoopOperation;
 use Tests\Fixtures\DataPackages\SettingChangedNotice;
 use Tests\Fixtures\DataPackages\SettingOperation;
@@ -28,7 +31,9 @@ use Tests\Fixtures\DataPackages\SettingOperation;
 */
 
 beforeEach(function () {
-    app()->instance(DataOperationRegistry::class, DataOperationRegistry::fromClasses([SettingOperation::class, FailingOperation::class, NoopOperation::class]));
+    app()->instance(DataOperationRegistry::class, DataOperationRegistry::fromClasses([
+        SettingOperation::class, FailingOperation::class, NoopOperation::class, AfterCommitFailureOperation::class, NoisyPrepareOperation::class,
+    ]));
 });
 
 afterEach(function () {
@@ -223,12 +228,48 @@ it('rechaza un archivo que no es YAML o que no tiene la forma de un paquete', fu
     'campo desconocido' => ["motivo: Prueba\nmotvo: Otro\noperaciones:\n  - {tipo: fixture.noop}\n", 'campo desconocido «motvo»'],
 ]);
 
-it('los números del archivo se leen como texto: las claves de negocio son texto', function () {
-    Notification::fake();
+it('una clave escrita como número falla y pide comillas, para no cambiarla en silencio', function (string $value, string $message) {
+    $path = dataPackageWith(["{tipo: fixture.setting, clave: uno, valor: {$value}}"]);
 
-    app(ApplyDataPackage::class)->handle(dataPackageWith(['{tipo: fixture.setting, clave: uno, valor: 20271}']), User::factory()->create(), dryRun: false);
+    expect(fn () => app(ApplyDataPackage::class)->handle($path, User::factory()->create(), dryRun: false))
+        ->toThrow(InvalidDataPackage::class, $message);
 
-    expect(dataPackageSettings())->toBe(['fixture.uno' => '20271']);
+    expect(dataPackageSettings())->toBe([])
+        ->and(DataPackageRun::query()->exists())->toBeFalse();
+})->with([
+    'con guion bajo' => ['1_01', 'operación 1: «valor» es un número (101): pon la clave entre comillas'],
+    'entero' => ['20271', 'operación 1: «valor» es un número (20271): pon la clave entre comillas'],
+    'hexadecimal' => ['0x1F', 'pon la clave entre comillas'],
+    'decimal' => ['1.50', 'pon la clave entre comillas'],
+]);
+
+it('un campo anidado con una errata falla y lo nombra', function (string $operation, string $message) {
+    expect(fn () => app(ApplyDataPackage::class)->handle(dataPackageWith([$operation]), User::factory()->create(), dryRun: false))
+        ->toThrow(InvalidDataPackage::class, $message);
+})->with([
+    'en un mapa' => ['{tipo: fixture.noisy_prepare, grupo: {materia: XYZ-1001, codgo: C}}', 'operación 1 (fixture.noisy_prepare): campo desconocido «grupo.codgo»'],
+    'en una lista' => ['{tipo: fixture.noisy_prepare, grupo: {materia: XYZ-1001, codigo: C}, grupos: [{materia: XYZ-1002, codigo: D, campo: C1}]}', 'campo desconocido «grupos.0.campo»'],
+]);
+
+it('el simulacro ya está aislado mientras se resuelven las claves', function () {
+    app(ApplyDataPackage::class)->handle(dataPackageWith(['{tipo: fixture.noisy_prepare, grupo: {materia: XYZ-1001, codigo: C}}']), User::factory()->create(), dryRun: true);
+
+    expect(Cache::has(NoisyPrepareOperation::CACHE_KEY))->toBeFalse();
+});
+
+it('si un efecto falla después del commit, los datos ya quedaron: lo reporta y la corrida queda aplicada con un aviso', function () {
+    Exceptions::fake();
+    $actor = User::factory()->create();
+
+    $result = app(ApplyDataPackage::class)->handle(dataPackageWith(['{tipo: fixture.after_commit_failure}']), $actor, dryRun: false);
+
+    expect($result->succeeded)->toBeTrue()
+        ->and($result->warning)->toContain('la cola no respondió')
+        ->and(Setting::query()->where('key', 'fixture.after_commit')->exists())->toBeTrue()
+        ->and(DataPackageRun::sole())->status->toBe(DataPackageRun::SUCCEEDED)->dry_run->toBeFalse()
+        ->and(Activity::query()->where('event', 'data_package_applied')->count())->toBe(1);
+
+    Exceptions::assertReported(RuntimeException::class);
 });
 
 it('repetir el paquete da «sin cambios» y solo deja la nueva corrida', function () {
@@ -320,6 +361,15 @@ describe('data:apply', function () {
             ->assertExitCode(1);
 
         expect(DataPackageRun::sole()->status)->toBe(DataPackageRun::FAILED);
+    });
+
+    it('si un efecto falla después del commit sale con 0 y lo avisa', function () {
+        Exceptions::fake();
+        User::factory()->create(['username' => 'operador']);
+
+        $this->artisan('data:apply', ['file' => dataPackageWith(['{tipo: fixture.after_commit_failure}']), '--user' => 'operador'])
+            ->expectsOutputToContain('la cola no respondió')
+            ->assertExitCode(0);
     });
 
     it('sale con 1 si el archivo no existe', function () {

@@ -77,6 +77,10 @@ final class ApplyDataPackageCommand extends Command
             ? $this->components->warn("Simulacro: no se guardó nada. {$summary}")
             : $this->components->info("Aplicado. {$summary}");
 
+        if ($result->warning !== null) {
+            $this->components->warn($result->warning);
+        }
+
         return self::SUCCESS;
     }
 }
