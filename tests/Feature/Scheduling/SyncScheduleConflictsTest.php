@@ -12,6 +12,7 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -152,4 +153,25 @@ it('schedule_conflicts.campus_id admite nulo: es el campus del grupo, un filtro 
         ->value('is_nullable');
 
     expect($nullable)->toBe('YES');
+});
+
+it('la hora del último recálculo se guarda al confirmar: si la transacción que lo envuelve se revierte, no queda', function () {
+    $key = SyncScheduleConflicts::stampKey($this->term->id, $this->modality->id);
+
+    try {
+        DB::transaction(function () use ($key): void {
+            syncConflicts();
+
+            expect(Cache::has($key))->toBeFalse();
+
+            throw new RuntimeException('se revierte');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect(Cache::has($key))->toBeFalse();
+
+    syncConflicts();
+
+    expect(Cache::has($key))->toBeTrue();
 });

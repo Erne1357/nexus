@@ -19,6 +19,7 @@ use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -49,6 +50,7 @@ use App\Modules\Scheduling\Console\SetGroupCodeCommand;
 use App\Modules\Scheduling\Database\Seeders\CleanScheduleDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\ReanalysisChangesDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\SchedulingAgreementsDemoSeeder;
+use App\Modules\Scheduling\DataOperations\GroupRoom;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
@@ -194,6 +196,16 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
     public function permissions(): array
     {
         return [SchedulingPermission::class];
+    }
+
+    /**
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Horarios: el salón de un grupo.
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [GroupRoom::class];
     }
 
     /**

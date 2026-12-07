@@ -10,6 +10,7 @@ use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -60,6 +61,10 @@ use App\Modules\Staffing\Database\Seeders\LoadClosingDemoSeeder;
 use App\Modules\Staffing\Database\Seeders\ReanalysisRepublicationDemoSeeder;
 use App\Modules\Staffing\Database\Seeders\StaffingDemoSeeder;
 use App\Modules\Staffing\Database\Seeders\StaffingSupplyDemoSeeder;
+use App\Modules\Staffing\DataOperations\GroupTeacher;
+use App\Modules\Staffing\DataOperations\PriorChoiceState;
+use App\Modules\Staffing\DataOperations\RecomputeTerm;
+use App\Modules\Staffing\DataOperations\SelectionDraft;
 use App\Modules\Staffing\Enums\ChangeRequestKind;
 use App\Modules\Staffing\Enums\ChangeRequestStatus;
 use App\Modules\Staffing\Enums\StaffingPermission;
@@ -270,6 +275,17 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     public function permissions(): array
     {
         return [StaffingPermission::class];
+    }
+
+    /**
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Asignación docente: la orden de selección a borrador,
+     * la elección previa, el docente de un grupo y el recálculo de las tablas derivadas del periodo.
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [SelectionDraft::class, PriorChoiceState::class, GroupTeacher::class, RecomputeTerm::class];
     }
 
     /**
