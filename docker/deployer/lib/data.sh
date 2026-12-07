@@ -10,7 +10,8 @@ DATA_COPY=()
 
 # datos aplicar <archivo> [--usuario <username>]
 # El archivo se copia antes con scp a $DATA_DIR (por omisión /opt/nexus/datos). Toma el candado del deployer para que un
-# despliegue no cambie de color a la mitad; la confirmación espera hasta $DATA_CONFIRM_SECONDS.
+# despliegue no cambie de color a la mitad, lo suelta mientras espera la confirmación (hasta $DATA_CONFIRM_SECONDS) y lo
+# vuelve a tomar para aplicar; si en ese rato cambió el release o el color, se detiene sin aplicar.
 data_apply() {
     local name="" user="" sha color file target answer status
     while [ $# -gt 0 ]; do
@@ -39,12 +40,13 @@ data_apply() {
     log "1/5 respaldo manual antes del paquete (backup.sh run)"
     compose "$sha" exec -T backup sh /opt/backup/backup.sh run || die "$E_DATA" "el respaldo falló; no se aplicó nada"
 
+    # El paquete lleva datos personales: la copia del contenedor se borra pase lo que pase, también si la copia se corta.
+    DATA_COPY=("$sha" "$color" "$target")
+    trap data_forget_copy EXIT
+
     log "2/5 copiando $name a app-$color:$target"
     compose "$sha" exec -T "app-$color" sh -c 'mkdir -p "$(dirname "$1")" && cat > "$1"' sh "$target" <"$file" ||
         die "$E_DATA" "no pude copiar el paquete al contenedor"
-    # El paquete lleva datos personales: la copia del contenedor se borra pase lo que pase.
-    DATA_COPY=("$sha" "$color" "$target")
-    trap data_forget_copy EXIT
 
     local -a apply=(php artisan data:apply "$target" --no-interaction)
     [ -z "$user" ] || apply+=("--user=$user")
@@ -55,6 +57,8 @@ data_apply() {
         exit 1
     fi
 
+    # Mientras la persona lee el simulacro, un despliegue puede seguir: se suelta el candado y se revisa al volver.
+    flock -u 9
     printf '¿Aplicar el paquete %s de verdad? [s/N] ' "$name" >&2
     answer=""
     read -r -t "$DATA_CONFIRM_SECONDS" answer || true
@@ -65,14 +69,21 @@ data_apply() {
             exit 0
             ;;
     esac
+    take_lock
+    if [ "$(state_get ACTIVE_SHA)" != "$sha" ] || [ "$(state_get ACTIVE_COLOR)" != "$color" ]; then
+        die "$E_DATA" "el release activo cambió mientras esperabas la confirmación; no se aplicó nada: vuelve a correr «nexus datos aplicar $name»"
+    fi
 
     log "4/5 aplicando"
     status=0
     compose "$sha" exec -T "app-$color" "${apply[@]}" || status=$?
 
-    log "5/5 borrando el paquete del servidor; su huella queda en la bitácora (nexus datos historial)"
-    rm -f -- "$file"
-    [ "$status" = 0 ] || log "data:apply falló (código $status): la transacción se revirtió y no quedó nada del paquete"
+    if [ "$status" = 0 ]; then
+        log "5/5 borrando el paquete del servidor; su huella queda en la bitácora (nexus datos historial)"
+        rm -f -- "$file"
+    else
+        log "data:apply salió con $status: revisa «nexus datos historial» para saber si la corrida quedó aplicada o fallida; el paquete sigue en $file"
+    fi
     exit "$status"
 }
 

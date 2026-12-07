@@ -43,7 +43,8 @@ Uso: nexus-deploy <comando>
 --force despliega aunque haya pausa. Códigos de salida: 2 uso, 3 en pausa, 4 paquete inválido, 5 .env
 incompleto, 6 la versión nueva no quedó sana, 7 rollback negado por contracción, 8 verificación por Caddy
 fallida (se volvió atrás), 9 migraciones fallidas, 10 otro despliegue en curso, 11 el respaldo o la copia del
-paquete de datos falló. «datos aplicar» sale con 1 si el simulacro o data:apply fallaron (no queda nada del paquete).
+paquete de datos falló, o cambió el release mientras esperaba la confirmación. «datos aplicar» sale con el código de
+data:apply (1 si el simulacro o la corrida fallaron: «nexus datos historial» dice cómo quedó).
 EOF
 }
 
