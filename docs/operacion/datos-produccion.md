@@ -49,8 +49,8 @@ operaciones:
 
 - **Claves de negocio, nunca UUID:** código del periodo, clave de la modalidad, código del departamento, RFC, clave de la materia con el código del grupo, código del salón. Un grupo se busca por `{materia, codigo}` en el periodo; `campus` es opcional y solo confirma.
 - **Cada operación es un estado deseado**, no una orden: «que el grupo tenga a este docente». Si ya está así, dice «sin cambios». Por eso repetir el paquete completo es seguro.
-- Los números se leen como texto (`periodo: 20271` vale lo mismo que `"20271"`). Las claves con ceros a la izquierda y las fechas van entre comillas.
-- Un campo que el tipo no tiene (por ejemplo, `vaciar_colas` en lugar de `vaciar_cola`) hace fallar el paquete. Así una errata no se ignora en silencio.
+- **Las claves van entre comillas.** Un número sin comillas en una operación hace fallar el paquete con «pon la clave entre comillas»: YAML ya lo convirtió y la clave podría cambiar en silencio (`salon: 1_01` se lee como 101, `0x1F` como 31). Las fechas también van entre comillas.
+- Un campo que el tipo no tiene hace fallar el paquete y lo nombra, también dentro de un grupo. Por ejemplo, `vaciar_colas` en lugar de `vaciar_cola`, o `grupo: {materia: …, codgo: C}`. Así una errata no se ignora en silencio.
 
 ## 3. Tipos de operación
 
@@ -58,23 +58,25 @@ La lista viva sale de `php artisan data:operations`. El juego inicial nació par
 
 | Tipo | Qué hace | Campos | Action |
 |---|---|---|---|
-| `staffing.selection_draft` | Regresa a borrador la orden de selección de un departamento: sin fechas, con la ventana por omisión; los renglones del CSV se quedan sin turno ni cierre y los agregados se borran (`vaciar_cola: true` borra todos). Quita las horas que la selección autorizó y las campanas que mandó. No mueve cargas ni suelta grupos: la línea dice cuántos grupos siguen con el docente que los tomó en su turno | `periodo`, `modalidad`, `departamento`, `vaciar_cola` | `ResetSelectionToDraft` (con `RevokeHourAllowance` de Faculty) |
+| `staffing.selection_draft` | Regresa a borrador la orden de selección de un departamento: sin fechas, con la ventana por omisión; los renglones del CSV se quedan sin turno ni cierre y los agregados se borran (`vaciar_cola: true` borra todos, también si ya era un borrador). Quita las horas que la selección autorizó desde que se publicó, salvo a los docentes que también están en la cola de otra selección del periodo: esas se conservan y la línea las cuenta. Quita las campanas que mandó (las que llevan su id; las de antes del id, solo a quien no está en otra selección). No mueve cargas ni suelta grupos: la línea dice cuántos grupos siguen con el docente que los tomó en su turno | `periodo`, `modalidad`, `departamento`, `vaciar_cola` | `ResetSelectionToDraft` (con `RevokeHourAllowance` de Faculty) |
 | `staffing.prior_choice` | `presente` registra la elección previa (SEL-16) y le asigna sus `grupos`; `ausente` la quita sin soltar grupos. Exige las selecciones del periodo en borrador | `periodo`, `modalidad`, `docente`, `estado`, `grupos` | `RecordPriorChoice`, `RemovePriorChoice` |
 | `staffing.group_teacher` | Asigna el docente de un grupo por su RFC, o lo quita con `null`. Exige la carga en asignación, ajustes o re-análisis y pasa HC-01 y HC-09; el motivo queda en el historial | `periodo`, `grupo`, `docente`, `motivo` | `AssignTeacher`, `UnassignTeacher` |
 | `scheduling.group_room` | Pone un salón del campus del grupo a todas sus sesiones presenciales, o ninguno con `null`. Pasa HC-02 y las guardas de préstamos | `periodo`, `grupo`, `salon` | `AssignSessionRoom::handleMany` |
 | `staffing.recompute_term` | Recalcula en el momento la carga por docente, el ranking docente y los choques del periodo, como `staffing:teacher-loads`, `staffing:rank` y `scheduling:recompute-conflicts`. Va al final. Dice «sin cambios» si ya estaba al día | `periodo` | `RefreshTeacherTermLoads`, `RankTermGroups`, `SyncScheduleConflicts` |
+
+Con `vaciar_cola: true`, una operación `staffing.prior_choice` posterior recalcula la cola de la selección en borrador y la vuelve a llenar con agregados. Si se repite el paquete, `staffing.selection_draft` los vuelve a borrar y dice «cambia»: es lo esperado con esa combinación.
 
 ## 4. Cómo corre
 
 `php artisan data:apply <archivo> --user=<username> [--dry-run]`:
 
 1. Lee el archivo y calcula su sha256. Un YAML mal formado dice la línea; un tipo desconocido, cuál.
-2. Valida los campos de cada operación y resuelve sus claves **antes de tocar nada**. Si una clave no existe, el paquete falla y nombra la operación: «operación 4 (staffing.group_teacher): no existe el docente XAXX010101000».
+2. Valida los campos de cada operación y resuelve sus claves **antes de tocar nada** (ya con el simulacro o el diferido de efectos del paso 4 o 5). Si una clave no existe, el paquete falla y nombra la operación: «operación 4 (staffing.group_teacher): no existe el docente XAXX010101000».
 3. Aplica todas las operaciones en **una sola transacción**, con las Actions del módulo y a nombre de `--user`, que queda en la bitácora de cada cambio. Si una regla del dominio bloquea una operación, el paquete completo se revierte y el error trae el mensaje de la regla. No queda nada de las operaciones anteriores.
 4. **Simulacro** (`--dry-run`): aplica de verdad dentro de la transacción y al final la revierte. Mientras corre, nada sale del proceso: la cola, los trabajos, los avisos y el correo son receptores que solo cuentan, y la caché es una en memoria. No llega nada a Valkey, a la campana, a `mail_log` ni al buzón de nadie. Cada línea dice qué cambiaría.
-5. **Corrida real:** commit. Los avisos y los trabajos que encolen las Actions salen después del commit del paquete completo. Si el paquete se revierte, se descartan.
-6. Registra la corrida, real o simulacro y también si falló, en `data_package_runs` (inmutable) y en la bitácora (`data_package_applied` o `data_package_simulated`). Guarda archivo, huella, motivo, usuario, el resultado de cada operación y, si falló, el error y en qué operación.
-7. Imprime una línea por operación (`[cambia]` o `[sin cambios]`) y al final «Aplicado» o «Simulacro: no se guardó nada». Sale con 0 o 1.
+5. **Corrida real:** la corrida se registra dentro de la transacción, justo antes del commit, y queda junto con los datos. Los avisos y los trabajos que encolen las Actions salen después del commit del paquete completo; si el paquete se revierte, se descartan. Si algo que sale después del commit falla (por ejemplo, la cola no responde), los datos y la corrida ya quedaron: se reporta, la corrida cuenta como aplicada y el comando lo avisa con una línea de advertencia.
+6. El simulacro y la corrida fallida se registran al terminar, fuera de la transacción. Todo queda en `data_package_runs` (inmutable) y en la bitácora (`data_package_applied` o `data_package_simulated`): archivo, huella, motivo, usuario, el resultado de cada operación y, si falló, el error y en qué operación.
+7. Imprime una línea por operación (`[cambia]` o `[sin cambios]`) y al final «Aplicado» o «Simulacro: no se guardó nada». Sale con 0 (también con la advertencia de después del commit) o 1.
 
 Producción puede cambiar entre el respaldo y la corrida: cada operación valida el estado de ese momento, no el del respaldo.
 
@@ -109,12 +111,13 @@ nexus datos historial
 
 1. Toma el candado del deployer, para que ningún despliegue cambie de color a la mitad.
 2. Hace un respaldo manual (`backup.sh run`; queda en `daily/`, no toca `predeploy/`).
-3. Copia el paquete al contenedor del color activo, en `storage/app/imports/paquetes/`.
+3. Copia el paquete al contenedor del color activo, en `storage/app/imports/paquetes/`. La copia del contenedor se borra al terminar, pase lo que pase.
 4. Corre el simulacro y muestra el resumen. Si falla, se detiene sin preguntar; el archivo se queda en `/opt/nexus/datos/` para corregirlo.
-5. Pregunta `¿Aplicar…? [s/N]` (espera 5 minutos; cualquier otra respuesta no aplica nada).
-6. Corre de verdad y borra el paquete de `/opt/nexus/datos/`. La copia del contenedor se borra siempre, pase lo que pase. La huella queda en la bitácora.
+5. Suelta el candado y pregunta `¿Aplicar…? [s/N]`. Espera 5 minutos; cualquier otra respuesta no aplica nada. Mientras lees el simulacro, un despliegue puede seguir su curso.
+6. Vuelve a tomar el candado. Si en ese rato cambió el release activo o su color, se detiene sin aplicar y hay que volver a correrlo.
+7. Corre de verdad. Solo si `data:apply` sale con 0 borra el paquete de `/opt/nexus/datos/`; la huella queda en la bitácora.
 
-Sale con el código de `data:apply`: 0, o 1 si el simulacro o la corrida fallaron (no queda nada del paquete). Con 11 falló el respaldo o la copia. `nexus datos historial` muestra las últimas 20 corridas: fecha, archivo, modo, estado, usuario y la operación que falló.
+Sale con el código de `data:apply`. Con 1 (falló el simulacro o la corrida) el paquete se queda en el servidor: revisa `nexus datos historial`, que dice si la corrida quedó aplicada o fallida. Con 11 falló el respaldo o la copia, o cambió el release mientras esperaba la confirmación. `nexus datos historial` muestra las últimas 20 corridas: fecha, archivo, modo, estado, usuario y la operación que falló.
 
 Los avisos de las Actions salen como en cualquier otra escritura. Un paquete no avisa a nadie por su cuenta: si la corrección necesita un aviso aparte, quien arma el paquete lo decide.
 
@@ -127,6 +130,7 @@ Un caso nuevo cuesta un tipo, no un comando:
    - `summary()`: qué hace, en español; lo muestra `data:operations`.
    - `rules()`: las reglas de validación de Laravel de sus campos, en español como el YAML.
    - `prepare($fields)`: resuelve las claves de negocio sin escribir; si una no existe o es ambigua, lanza `InvalidDataPackage` con «no existe…». `Scheduling\DataOperations\Concerns\ResolvesBusinessKeys` ya resuelve periodo, modalidad, departamento, docente, grupo y salón.
+   - Las claves del YAML son texto; un mapa anidado declara sus llaves con `array:llave,llave` (`groupRules()` lo hace para un grupo), así una errata adentro también falla.
    - Devuelve una `PreparedOperation` cuyo `apply($actor)` vuelve a leer el estado actual: otra operación del mismo paquete pudo cambiarlo. Si ya está como se pide, responde `OperationOutcome::unchanged(...)`. Si no, llama a la Action del módulo, nunca escribe directo, y responde `OperationOutcome::changed(...)` con una línea legible.
 2. Se registra en `dataOperations()` del provider de su módulo. Core no conoce a los módulos de la derecha del mapa (`tests/Arch/DataOperationsTest.php` y `ModulesTest`).
 3. Pruebas: el cambio, «sin cambios» al repetir, la clave que no existe y la regla del dominio que bloquea, que se propaga (por ejemplo HC-01).
