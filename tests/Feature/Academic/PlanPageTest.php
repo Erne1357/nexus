@@ -894,7 +894,7 @@ describe('seriación', function () {
         $component->set('requisiteSearch', ' arquitectura  software ');
         expect($options())->toBe(['ISD-2001 Arquitectura de Software Sem. 4']);
 
-        $component->set('requisiteSearch', 'zzz')->assertSee('Ninguna materia de la retícula coincide.');
+        $component->set('requisiteSearch', 'zz-sin-coincidencia')->assertSee('Ninguna materia de la retícula coincide.');
     });
 
     it('agrega una seriación elegida de la retícula, lo confirma y la retícula la muestra', function () {
