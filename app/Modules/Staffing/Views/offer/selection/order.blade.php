@@ -2,7 +2,7 @@
     «Orden de selección» en un drawer de ancho `max-w-xl` (maqueta B, «b-orden»), abierto desde la barra del turno: la regla del orden
     en un párrafo y la tabla por escalón (SEL-06 y SEL-07): lugar, docente («tú»), turno (con «empate» si comparte la
     media hora), escalón («TC → ¾» y cuántos criterios, o las horas del CSV), los cuatro criterios con su marca (y su
-    texto para lectores de pantalla), antigüedad y estado. Quien no viene en el CSV va al final, sin datos (SEL-10). Quien
+    texto para lectores de pantalla), antigüedad y estado. Quien no viene en el CSV va después, sin datos (SEL-10), y quien falla un criterio del CSV, al final de todo (SEL-06). Quien
     ya trae sus grupos (elección previa, SEL-16) va arriba y aparte, sin lugar ni turno y con sus horas. Todos
     los de la cola lo ven completo (decisión 16). Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
 --}}
@@ -25,7 +25,7 @@
 
         return Minutes::dayLabel($at->dayOfWeekIso, true).' '.$at->format('G:i');
     };
-    $tiers = collect($order)->groupBy(fn ($row) => $row['prior'] ? 'prior' : ($row['admin_post'] !== null ? 'admin' : ($row['source'] === 'appended' ? 'nd' : (string) $row['tier'])), preserveKeys: false);
+    $tiers = collect($order)->groupBy(fn ($row) => match (true) { $row['prior'] => 'prior', $row['last'] => 'last', $row['admin_post'] !== null => 'admin', $row['source'] === 'appended' => 'nd', default => (string) $row['tier'] }, preserveKeys: false);
     $extraStarts = $selection->extra_round_starts_at?->setTimezone(config('app.timezone'));
 @endphp
 <x-drawer wire:model.live="showOrder" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="selection-order-title" data-testid="selection-order-drawer">
@@ -45,14 +45,14 @@
             <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                 <p class="flex gap-2 text-sm text-neutral">
                     <x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
-                    <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y cada criterio que no se cumple baja un escalón. Dentro del escalón va primero quien cumple más criterios y luego la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Quien no viene en el CSV va al final, por su antigüedad en Nexus. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
+                    <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Después va quien no viene en el CSV, por su antigüedad en Nexus. Quien no cumple uno o más criterios del CSV va al final de todo, aunque tenga puesto administrativo; ahí cada criterio que no cumple baja un escalón. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
                 </p>
 
                 <div class="space-y-4">
                     @foreach ($tiers as $key => $rows)
                         <section wire:key="tier-{{ $key }}" aria-labelledby="tier-title-{{ $key }}" class="min-w-0">
                             <h3 id="tier-title-{{ $key }}" class="mb-1.5 flex items-baseline gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">
-                                {{ match ($key) { 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · al final, por antigüedad en Nexus', default => $rows->first()['tier_label'] } }}
+                                {{ match ($key) { 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · por antigüedad en Nexus', 'last' => 'Al final · no cumplen todos los criterios', default => $rows->first()['tier_label'] } }}
                                 <span class="font-mono">{{ $rows->count() }}</span>
                             </h3>
                             <ol class="divide-y divide-base-300 rounded-box border border-base-300 [&>li:first-child]:rounded-t-box [&>li:last-child]:rounded-b-box">
