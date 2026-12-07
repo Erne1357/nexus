@@ -26,6 +26,7 @@ final class ActivityRecordTypes
         'MailConnection' => 'Cuenta de envío del correo',
         'PositionMailbox' => 'Buzón de puesto',
         'HeldPositionMail' => 'Correo de puesto en espera',
+        'DataPackageRun' => 'Corrida de un paquete de datos',
         'Career' => 'Carrera',
         'CareerCampus' => 'Oferta de carrera por campus',
         'Department' => 'Departamento',

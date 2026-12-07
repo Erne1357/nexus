@@ -81,7 +81,11 @@ Las contraseñas no se tocan: se entra con las mismas cuentas de producción. El
 
 Así es como se ensaya un release antes de mezclarlo a `main`: lo que falle aquí habría fallado en producción.
 
-## 5. Problemas comunes
+## 5. Ensayar un paquete de datos en el espejo
+
+Todo paquete de datos se ensaya en el espejo antes de producción, sobre un respaldo fresco ([datos-produccion.md](datos-produccion.md), sección 5): `$S restaurar espejo <respaldo de producción>`, copiar el paquete con `docker exec -i nexus-preview-8090 sh -c 'mkdir -p storage/app/imports/paquetes && cat > storage/app/imports/paquetes/<paquete>.yaml' < <paquete>.yaml` y correr `docker exec nexus-preview-8090 php artisan data:apply storage/app/imports/paquetes/<paquete>.yaml --user=<usuario> --dry-run --no-interaction`. Después, sin `--dry-run`, y otra vez para ver que todo dice «sin cambios». Al terminar, borra el paquete del contenedor. El espejo corre la versión de producción, así que el tipo que usa el paquete tiene que estar ya en `main`.
+
+## 6. Problemas comunes
 
 - **`/health` no responde:** revisa `docker logs nexus-preview-<puerto>` y los logs del worker y del scheduler en `<worktree>/storage/logs/{worker,scheduler}-<puerto>.log`.
 - **Se reinició la máquina o Docker:** los contenedores tienen reinicio automático (`unless-stopped`) y vuelven con sus tres procesos. Uno detenido con `detener` no vuelve solo; lo levantan `iniciar`, `actualizar` o `restaurar`.

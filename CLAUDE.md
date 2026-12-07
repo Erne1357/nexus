@@ -70,13 +70,15 @@ Detalle: `docs/arquitectura/arquitectura.md`.
 - **Livewire MFC:** una carpeta por componente con `<nombre>.php` (clase anónima) y `<nombre>.blade.php`; namespace `<modulo>::pages.<nombre>` o `<modulo>::components.<nombre>`.
 - **Migraciones:** dentro del módulo. Una migración mezclada en `develop` no se edita; se crea otra.
 - **Migraciones sin caída (expand/contract):** toda migración debe funcionar con el código del release anterior, porque los dos conviven durante el despliegue. Columnas nuevas `nullable()` o con `default()`. Borrar, renombrar o cambiar de tipo va en un release posterior al que dejó de usarlo y lleva `#[Contract('qué release dejó de usarlo')]`; volver atrás de ese release exige restaurar el respaldo. Índices en tablas grandes: `CREATE INDEX CONCURRENTLY` con `$withinTransaction = false`. Los jobs aceptan los payloads del release anterior. Lo revisa `tests/Arch/MigrationSafetyTest.php` ([ADR-0033](docs/decisiones/0033-despliegue-continuo.md)).
-- **Datos fuera de las migraciones** (decisión del usuario, 24 de noviembre de 2026). El repositorio es público: lo que queda en una migración o un seeder se publica para siempre, y `rollback` no lo deshace. La forma del esquema la cuida expand/contract (bullet anterior); los datos, los comandos de una sola vez.
+- **Datos fuera de las migraciones** (decisión del usuario, 24 de noviembre de 2026). El repositorio es público: lo que queda en una migración o un seeder se publica para siempre, y `rollback` no lo deshace. La forma del esquema la cuida expand/contract (bullet anterior); los datos, los paquetes de datos y los importadores.
   - Una migración cambia el esquema. Puede reacomodar datos que ya existen, sin valores escritos a mano; por ejemplo, copiar una columna a otra.
   - Los seeders llevan solo catálogos públicos de referencia: campus, modalidades, permisos.
-  - Insertar, corregir o desactivar registros reales de producción se hace con un comando de Artisan del módulo:
-    - pasa por Actions (bitácora), es idempotente y trae `--dry-run`, que solo cuenta;
-    - toma sus datos de un archivo puesto en el servidor (`storage/app/imports/`, ignorado por git) o de sus argumentos, nunca del código;
-    - en producción se corre una sola vez, después de un respaldo, y se anota en «Comandos de una sola vez» de `docs/operacion/despliegue.md`.
+  - Insertar, corregir o desactivar registros reales de producción se hace con un **paquete de datos** (`php artisan data:apply`, [ADR-0042](docs/decisiones/0042-paquetes-de-datos.md); guía en [docs/operacion/datos-produccion.md](docs/operacion/datos-produccion.md)), decisión del usuario del 7 de diciembre de 2026:
+    - un YAML del servidor con operaciones tipificadas que pasan por las Actions (bitácora a nombre de `--user`), todo o nada, con simulacro (`--dry-run`) y bitácora de corridas (`data_package_runs`);
+    - se ensaya antes en el espejo (8090) y en el servidor se aplica con `nexus datos aplicar`, que respalda, simula, pregunta, aplica y borra el archivo;
+    - un caso que ningún tipo cubre agrega un tipo de operación en su módulo (`dataOperations()` del provider), no un comando completo.
+  - Las cargas masivas desde un archivo (SII, relación de materias) siguen con el importador del módulo: pasa por Actions, es idempotente, trae `--dry-run`, toma sus datos de `storage/app/imports/` (ignorado por git), se corre una sola vez después de un respaldo y se anota en «Comandos de una sola vez» de `docs/operacion/despliegue.md`.
+  - Una feature que necesita datos en producción entrega su tipo de operación o su importador, nunca los datos.
   - Lo que ya hace una pantalla va por la pantalla.
 - **Llaves:** UUIDv7 en todo modelo (`HasUuids`, `foreignUuid`, `default uuidv7()`); los ids del cliente se buscan con `KeyLookup` ([ADR-0014](docs/decisiones/0014-uuidv7-como-llave-primaria.md)).
 - **Enums** PHP respaldados por string. Eventos con `timestamptz`; horas de sesión con `time`. Zona `America/Ciudad_Juarez`.
