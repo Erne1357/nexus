@@ -72,6 +72,12 @@ class SelectionEntry extends Model
         return $this->prior_choice_at !== null;
     }
 
+    /** SEL-06 (confirmado el 7 de diciembre de 2026): viene en el CSV y falla al menos un criterio, así que elige al final de todo. */
+    public function failsCriteria(): bool
+    {
+        return $this->source === SelectionEntrySource::Csv && (int) $this->failed_criteria > 0;
+    }
+
     /**
      * @return BelongsTo<Selection, $this>
      */
