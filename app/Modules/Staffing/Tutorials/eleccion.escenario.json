@@ -572,20 +572,6 @@
             "base_hours": 22
         },
         {
-            "name": "Mtra. Ejemplo Cinco",
-            "plaza_tier": 0,
-            "tier": 1,
-            "failed": 1,
-            "criteria": [
-                true,
-                true,
-                true,
-                false
-            ],
-            "seniority": 19,
-            "base_hours": 22
-        },
-        {
             "name": "Mtro. Ejemplo Seis",
             "plaza_tier": 1,
             "tier": 1,
@@ -630,20 +616,6 @@
             "tie": true
         },
         {
-            "name": "Mtra. Ejemplo Nueve",
-            "plaza_tier": 1,
-            "tier": 2,
-            "failed": 1,
-            "criteria": [
-                false,
-                true,
-                true,
-                true
-            ],
-            "seniority": 15,
-            "base_hours": 16
-        },
-        {
             "name": "Mtro. Ejemplo Diez",
             "plaza_tier": 2,
             "tier": 2,
@@ -669,20 +641,6 @@
                 true
             ],
             "seniority": 5,
-            "base_hours": 12
-        },
-        {
-            "name": "Mtro. Ejemplo Doce",
-            "plaza_tier": 2,
-            "tier": 3,
-            "failed": 1,
-            "criteria": [
-                true,
-                false,
-                true,
-                true
-            ],
-            "seniority": 11,
             "base_hours": 12
         },
         {
@@ -714,18 +672,61 @@
             "base_hours": 6
         },
         {
-            "name": "Mtra. Ejemplo Quince",
-            "plaza_tier": 3,
-            "tier": 4,
-            "failed": 2,
+            "name": "Mtra. Ejemplo Diecisiete",
+            "appended": true,
+            "hired_on": "2024-08-16",
+            "base_hours": 8
+        },
+        {
+            "name": "Mtro. Ejemplo Dieciocho",
+            "appended": true,
+            "hired_on": "2025-08-18",
+            "base_hours": 6
+        },
+        {
+            "name": "Mtra. Ejemplo Cinco",
+            "plaza_tier": 0,
+            "tier": 1,
+            "failed": 1,
             "criteria": [
                 true,
                 true,
-                false,
+                true,
                 false
             ],
-            "seniority": 7,
-            "base_hours": 6
+            "seniority": 19,
+            "base_hours": 22,
+            "tie": false
+        },
+        {
+            "name": "Mtra. Ejemplo Nueve",
+            "plaza_tier": 1,
+            "tier": 2,
+            "failed": 1,
+            "criteria": [
+                false,
+                true,
+                true,
+                true
+            ],
+            "seniority": 15,
+            "base_hours": 16,
+            "tie": false
+        },
+        {
+            "name": "Mtro. Ejemplo Doce",
+            "plaza_tier": 2,
+            "tier": 3,
+            "failed": 1,
+            "criteria": [
+                true,
+                false,
+                true,
+                true
+            ],
+            "seniority": 11,
+            "base_hours": 12,
+            "tie": false
         },
         {
             "name": "Mtro. Ejemplo Dieciséis",
@@ -739,19 +740,23 @@
                 true
             ],
             "seniority": 2,
-            "base_hours": 4
+            "base_hours": 4,
+            "tie": false
         },
         {
-            "name": "Mtra. Ejemplo Diecisiete",
-            "appended": true,
-            "hired_on": "2024-08-16",
-            "base_hours": 8
-        },
-        {
-            "name": "Mtro. Ejemplo Dieciocho",
-            "appended": true,
-            "hired_on": "2025-08-18",
-            "base_hours": 6
+            "name": "Mtra. Ejemplo Quince",
+            "plaza_tier": 3,
+            "tier": 4,
+            "failed": 2,
+            "criteria": [
+                true,
+                true,
+                false,
+                false
+            ],
+            "seniority": 7,
+            "base_hours": 6,
+            "tie": false
         }
     ],
     "prior_rows": [

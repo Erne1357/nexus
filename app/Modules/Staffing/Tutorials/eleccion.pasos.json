@@ -68,7 +68,7 @@
             "id": "orden",
             "chapter": "Antes de tu turno",
             "title": "Cómo se arma el orden",
-            "body": "Primero eligen quienes tienen un puesto administrativo. Luego va la plaza (TC, ¾, ½, Asignatura) y cada criterio que no se cumple baja un escalón. Dentro del escalón va primero quien cumple más criterios y luego la antigüedad.",
+            "body": "Primero eligen quienes tienen un puesto administrativo. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad. Después, quien no viene en la lista de criterios. Quien no cumple uno o más de los cuatro criterios elige hasta el final, aunque tenga puesto administrativo.",
             "target": "[data-testid=selection-order-open]",
             "await": {
                 "selector": "[data-testid=selection-order-open]",
@@ -94,8 +94,8 @@
             "id": "criterios",
             "chapter": "Antes de tu turno",
             "title": "Los criterios y el empate",
-            "body": "Cada renglón dice el escalón («TC → ¾» si bajó), los cuatro criterios con ✓ o ✗ (autoevaluación, cumplimiento de asignación previa, parcial 1 y parcial 2) y la antigüedad. «empate» marca a quienes tienen todo igual: comparten turno y se queda el grupo quien lo toma primero. Quien no viene en la lista de criterios va al final.",
-            "target": "[data-testid=order-tier-1]",
+            "body": "Al final van quienes no cumplen algún criterio. Cada renglón dice el escalón («TC → ¾» si bajó por criterios), los cuatro criterios con ✓ o ✗ (autoevaluación, cumplimiento de asignación previa, parcial 1 y parcial 2) y la antigüedad. «empate» marca a quienes tienen todo igual: comparten turno y se queda el grupo quien lo toma primero.",
+            "target": "[data-testid=order-tier-last]",
             "scene": {
                 "stage": "publicada",
                 "mine": [

@@ -455,6 +455,7 @@ final class SelectionTutorial
                 'in_turn' => $current !== null && $position === $current,
                 'prior' => false,
                 'admin_post' => $row['admin_post'] ?? null,
+                'last' => ! $appended && (int) $row['failed'] > 0,
                 'hours' => null,
                 'confirmation' => null,
             ];
@@ -911,6 +912,7 @@ final class SelectionTutorial
             'in_turn' => false,
             'prior' => true,
             'admin_post' => null,
+            'last' => false,
             'hours' => $hours,
             'confirmation' => $confirmation,
         ];
