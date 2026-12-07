@@ -25,6 +25,7 @@ use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\HomePanels;
+use App\Modules\Core\Tutorials\Tutorial;
 use App\Modules\Faculty\Events\AdscriptionChanged;
 use App\Modules\Faculty\Events\AvailabilityChanged;
 use App\Modules\Faculty\Events\ExternalLoadChanged;
@@ -88,6 +89,8 @@ use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
+use App\Modules\Staffing\Tutorials\SelectionRealTurn;
+use App\Modules\Staffing\Tutorials\SelectionTutorial;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -168,6 +171,30 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             AdscriptionChanged::class, TeacherUpdated::class, TeacherAccessChanged::class, TeachingHoursChanged::class,
         ], RerankOnFacultyChange::class);
         Event::listen(SubjectUpdated::class, RerankOnSubjectTeacherHours::class);
+    }
+
+    /**
+     * «Elección de materias» (TU-09): el recorrido de la Oferta en modo orden de selección, con la Mtra. Ejemplo y la
+     * tarjeta de su turno real. Lo abre quien ve la Oferta (el puesto de docente) y se le ofrece al docente en el aviso
+     * del primer ingreso.
+     *
+     * @return list<Tutorial>
+     */
+    public function tutorials(): array
+    {
+        return [
+            new Tutorial(
+                key: SelectionTutorial::KEY,
+                title: 'Elección de materias',
+                summary: 'Tu turno, el horario por hora y cómo tomas tus grupos.',
+                route: 'staffing.offer',
+                permission: StaffingPermission::OfferView,
+                script: __DIR__.'/Tutorials/eleccion.pasos.json',
+                profiles: ['docente'],
+                icon: 'o-queue-list',
+                realCard: SelectionRealTurn::class,
+            ),
+        ];
     }
 
     /**

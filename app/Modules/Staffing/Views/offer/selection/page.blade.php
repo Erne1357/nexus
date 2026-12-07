@@ -4,7 +4,8 @@
     barra del turno pegada arriba; la barra de filtros («Materia o clave» y «Todos · Libres · Míos») con la leyenda de
     los tipos de espacio; el horario por hora; el drawer del orden, el modal «Terminar mi carga» y el drawer del grupo.
     Se refresca cada 5 s mientras la selección está viva; ya terminada (decisión 8) no se refresca. Para la jefatura sin
-    renglón en la cola el título es «Orden de selección», como su entrada del menú.
+    renglón en la cola el título es «Orden de selección», como su entrada del menú. En modo tutorial (TU-02) no se refresca
+    y el drawer del grupo es el del ejemplo; fuera de él, «¿Cómo funciona?» (TU-08) va junto a la insignia.
 --}}
 @php
     [$tone, $icon, $label] = match ($selection->status) {
@@ -16,11 +17,14 @@
     $inQueue = $teacher !== null;
     $pickOptions = $inQueue ? ['todos' => 'Todos', 'libres' => 'Libres', 'mios' => 'Míos'] : ['todos' => 'Todos', 'libres' => 'Libres'];
 @endphp
-<div class="space-y-4" @if ($selection->status->isLive()) wire:poll.5s @endif data-testid="selection-offer">
-    <div>
+<div class="space-y-4" @if ($selection->status->isLive() && ! $tutorialMode) wire:poll.5s @endif data-testid="selection-offer">
+    <div data-testid="selection-header">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $inQueue ? 'Oferta Académica' : 'Orden de selección' }}</h1>
-            <x-core::status-badge :tone="$tone" :icon="$icon" :label="$label" />
+            <x-core::status-badge :tone="$tone" :icon="$icon" :label="$label" data-testid="selection-status-badge" />
+            @if ($tutorialChip && $inQueue)
+                <x-core::tutorial-chip :href="$tutorialChip" />
+            @endif
         </div>
         <p class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-neutral" data-testid="selection-meta">
             <span><b class="font-mono text-base-content">{{ $selection->department?->code }}</b> {{ $selection->department?->name }}</span>
@@ -68,5 +72,10 @@
         @include('staffing::offer.selection.finish')
     @endif
 
-    <livewire:staffing::components.selection-group-drawer :selection-id="$selection->id" wire:key="selection-drawer-{{ $selection->id }}" />
+    @if ($tutorialMode)
+        {{-- TU-02: el drawer del ejemplo lee el escenario y el estado de la página; no consulta ni escribe nada. --}}
+        <livewire:staffing::components.selection-group-drawer :selection-id="$selection->id" :tutorial="$tutorialSim" wire:key="selection-drawer-tutorial" />
+    @else
+        <livewire:staffing::components.selection-group-drawer :selection-id="$selection->id" wire:key="selection-drawer-{{ $selection->id }}" />
+    @endif
 </div>

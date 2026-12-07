@@ -7,6 +7,7 @@ use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingDefinition;
+use App\Modules\Core\Tutorials\Tutorial;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -145,6 +146,17 @@ abstract class ModuleServiceProvider extends ServiceProvider
      * @return array<string, list<Permission>>
      */
     public function factoryLockExceptions(): array
+    {
+        return [];
+    }
+
+    /**
+     * Tutoriales del módulo (TU-01): recorridos sobre sus pantallas reales con datos de ejemplo. Core los junta en el
+     * registro inmutable TutorialRegistry, que rechaza llaves repetidas.
+     *
+     * @return list<Tutorial>
+     */
+    public function tutorials(): array
     {
         return [];
     }

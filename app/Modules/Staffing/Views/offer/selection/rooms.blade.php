@@ -67,7 +67,7 @@
                 @else
                     <div class="flex items-center gap-3 rounded-field border border-dashed border-base-300 px-4 py-5 text-sm text-neutral" data-testid="selection-map-placeholder">
                         <x-icon name="o-map" class="h-5 w-5 flex-none" aria-hidden="true" />
-                        <p>El mapa aún no está disponible. Elige el salón en la lista.</p>
+                        <p>{{ ($tutorialMode ?? false) ? 'En el tutorial el mapa no se muestra. En tu turno verás el mapa del campus con los salones que puedes elegir; aquí, elige en la lista.' : 'El mapa aún no está disponible. Elige el salón en la lista.' }}</p>
                     </div>
                 @endif
 
@@ -116,7 +116,7 @@
                     </ul>
                 </fieldset>
                 @if ($options['rejected'] !== [])
-                    <div>
+                    <div data-testid="selection-rooms-rejected">
                         <p class="mb-1.5 flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">No se pueden elegir <span class="font-mono">{{ count($options['rejected']) }}</span></p>
                         <ul class="divide-y divide-base-300 overflow-hidden rounded-field border border-base-300 text-neutral">
                             @foreach ($options['rejected'] as $room)

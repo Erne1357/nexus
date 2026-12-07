@@ -92,6 +92,7 @@ use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
+use App\Modules\Core\Tutorials\TutorialRegistry;
 use App\Modules\Core\View\Components\Drawer;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
@@ -185,6 +186,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: los tutoriales de todos los módulos (TU-01), sin nada del usuario.
+        $this->app->singleton(TutorialRegistry::class, fn (Application $app): TutorialRegistry => TutorialRegistry::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
@@ -293,6 +299,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(Navigation::class);
             $app->make(PermissionRegistry::class);
             $app->make(SettingRegistry::class);
+            $app->make(TutorialRegistry::class);
         });
     }
 

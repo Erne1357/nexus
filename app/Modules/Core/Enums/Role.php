@@ -247,6 +247,19 @@ enum Role: string
     }
 
     /**
+     * Su perfil en los tutoriales (TU-06): `docente` o `alumno`, que decide la variante de la presentación y qué le ofrece
+     * el aviso del primer ingreso; null para los demás puestos, que aún no tienen tutoriales.
+     */
+    public function tutorialProfile(): ?string
+    {
+        return match ($this) {
+            self::Docente => 'docente',
+            self::Alumno => 'alumno',
+            default => null,
+        };
+    }
+
+    /**
      * Si su bloque de Inicio lleva su acceso: usuario, correo institucional y «Cambiar contraseña» (IN-01, el docente).
      */
     public function showsAccessOnHome(): bool

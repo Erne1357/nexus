@@ -54,6 +54,9 @@
             <x-toast />
             <x-core::confirm-dialog />
 
+            {{-- El recorrido de un tutorial (TU-02): solo con `?tutorial=` en la pantalla del tutorial; si no, no pinta nada. --}}
+            <livewire:core::components.tutorial-guide />
+
             @livewireScripts
         </body>
     @else

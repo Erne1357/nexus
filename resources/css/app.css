@@ -53,6 +53,8 @@
     --color-band-content: var(--nexus-band-content);
     --color-band-muted: var(--nexus-band-muted);
     --color-secondary-muted: var(--nexus-secondary-muted);
+    /* El velo del foco de los tutoriales (TU-04): oscurece lo que no es el elemento del paso. */
+    --color-tour-veil: var(--nexus-tour-veil);
 
     /* Cadenas de seriación de la retícula del alumno (DESIGN.md, "Retícula del alumno"): chain-1 a chain-12. */
     --color-chain-1: var(--nexus-chain-1);
@@ -145,6 +147,7 @@
     --nexus-band-content: #ffffff;
     --nexus-band-muted: #b4c3d1;
     --nexus-secondary-muted: #59585a;
+    --nexus-tour-veil: rgb(9 45 72 / 0.34);
 
     --nexus-chain-1: #6d4fc2;
     --nexus-chain-2: #0f7c8c;
@@ -230,6 +233,7 @@
     --nexus-band-content: #ffffff;
     --nexus-band-muted: #9fb2c4;
     --nexus-secondary-muted: #9aa6b2;
+    --nexus-tour-veil: rgb(0 0 0 / 0.5);
 
     --nexus-chain-1: #b19cf0;
     --nexus-chain-2: #5cc8d6;
@@ -348,5 +352,76 @@ html[data-theme-switch]::view-transition-new(root) {
     html[data-theme-switch]::view-transition-new(root) {
         animation: none;
         mask: none;
+    }
+}
+
+/*
+| Modo tutorial (TU-02 a TU-04; diseño de tutoriales del 7 de diciembre de 2026, estilo B «Guía acoplada»). El recorrido
+| convive con la página real: en computadora (desde lg) la franja va bajo la banda y la guía se acopla a la derecha, así
+| que el contenido, los drawers, los modales y los avisos se recorren a su izquierda y debajo de la franja; en celular y
+| tableta va una hoja abajo y todo termina arriba de ella. A mano porque cruza componentes de MaryUI y daisyUI (drawer,
+| modal, toast) que no reciben utilidades desde fuera. `data-tutorial` y --tut-sheet-h los pone `nexusTutorial`
+| (resources/js/tutorial.js); sin tutorial nada de esto aplica.
+*/
+body[data-tutorial] {
+    --tut-panel-w: 0px;
+    --tut-strip-h: 0px;
+}
+
+@media (width >= 64rem) {
+    body[data-tutorial='docked'] {
+        --tut-panel-w: 22.5rem;
+        --tut-strip-h: 2.5rem;
+        --shell-top: calc(67px + var(--tut-strip-h));
+    }
+
+    body[data-tutorial='docked'] #nexus-content {
+        margin-top: var(--tut-strip-h);
+        margin-inline-end: var(--tut-panel-w);
+    }
+
+    body[data-tutorial='docked'] .drawer-side {
+        top: var(--shell-top);
+        height: calc(100dvh - var(--shell-top));
+        width: auto;
+        inset-inline-end: var(--tut-panel-w);
+    }
+
+    body[data-tutorial='docked'] .modal {
+        top: var(--shell-top);
+        inset-inline-end: var(--tut-panel-w);
+    }
+
+    body[data-tutorial='docked'] .toast {
+        inset-inline-end: calc(var(--tut-panel-w) + 1rem);
+    }
+}
+
+body[data-tutorial='sheet'] #nexus-content {
+    padding-bottom: calc(var(--tut-sheet-h, 0px) + 2rem);
+}
+
+body[data-tutorial='sheet'] .drawer-side {
+    height: calc(100dvh - var(--tut-sheet-h, 0px));
+}
+
+body[data-tutorial='sheet'] .modal {
+    bottom: var(--tut-sheet-h, 0px);
+    height: auto;
+}
+
+body[data-tutorial] .toast.toast-top {
+    top: calc(var(--shell-top) + 0.75rem);
+}
+
+@keyframes nexus-tour-ring {
+    0% {
+        opacity: 0.9;
+        transform: scale(1);
+    }
+
+    100% {
+        opacity: 0;
+        transform: scale(1.05);
     }
 }
