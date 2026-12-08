@@ -13,8 +13,8 @@
             <div class="flex min-h-dvh flex-col">
                 <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
                     <div class="min-w-0 flex-1">
-                        <h2 id="group-drawer-title" class="text-xl leading-tight font-bold">{{ $panel['subject'] }}</h2>
-                        <p class="mt-0.5 font-mono text-[15px] font-semibold">{{ $panel['code'] }}</p>
+                        <h2 id="group-drawer-title" class="text-xl leading-tight font-bold"><x-core::subject-link :id="$panel['subjectId']" :name="$panel['subject']" /></h2>
+                        <x-core::group-ref class="mt-0.5" :subject-code="$panel['subjectCode']" :group-code="$panel['groupCode']" :career="$panel['career']" :career-name="$panel['careerName']" :semester="$panel['semester']" :assigned="$panel['teacher'] !== null" />
                     </div>
                     <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle" @click="close()" aria-label="Cerrar" />
                 </header>
@@ -31,10 +31,11 @@
                         </div>
                         <div class="col-span-2">
                             <dt class="text-[11.5px] font-medium tracking-[0.09em] text-neutral uppercase">Docente</dt>
-                            <dd class="mt-1 flex items-start gap-2 rounded-field border border-base-300 bg-base-200 px-3 py-2">
+                            {{-- LV-01: con docente, la caja lleva la superficie «asignado»; sin él, el gris de siempre con el faltante (LV-03). --}}
+                            <dd @class(['mt-1 flex items-start gap-2 rounded-field border py-2 pe-3', 'border-base-300 bg-base-200 ps-3' => $panel['teacher'] === null, 'ps-4 '.\App\Modules\Core\Support\AssignedSurface::SURFACE.' '.\App\Modules\Core\Support\AssignedSurface::BORDER => $panel['teacher'] !== null]) data-testid="group-drawer-teacher" @if ($panel['teacher'] !== null) data-assigned @endif>
                                 <x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="grid">
-                                    <b class="font-medium">{{ $panel['teacher'] ?? 'Sin docente' }}</b>
+                                <span class="grid justify-items-start gap-1">
+                                    <x-core::teacher-link :id="$panel['teacherId']" :name="$panel['teacher']" />
                                     <small class="text-neutral">Lo asigna Asignación docente</small>
                                 </span>
                             </dd>
@@ -77,7 +78,7 @@
                                             class="grid w-full grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-2 px-3 py-2.5 text-left hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
                                             <span>{{ $row['day'] }}</span>
                                             <span class="font-mono font-semibold">{{ $row['hours'] }}</span>
-                                            <span class="flex items-center gap-3 text-neutral">{{ $row['kind'] }} @if ($row['room'])<span class="font-mono text-base-content">{{ $row['room'] }}</span>@else<span class="text-base-content">Sin salón</span>@endif</span>
+                                            <span class="flex items-center gap-3 text-neutral">{{ $row['kind'] }} <x-core::room-link :id="$row['roomId']" :code="$row['room']" :link="false" /></span>
                                         </button>
                                     </li>
                                 @endforeach

@@ -1,10 +1,10 @@
 {{--
-    El lugar del docente en un grupo de la oferta: «Asignado a ti» (info), su lugar como cifra («14 de 139», neutra, con
+    El lugar del docente en un grupo de la oferta: «Asignado a ti» (la marca lila de lo suyo, LV-01), su lugar como cifra («14 de 139», neutra, con
     las cifras en Mono) o, si cuenta en «Entre tus 3 primeros», en success con `o-star`; sin ranking, «Sin lugar». La
     oferta lo incluye solo con el lugar a la vista (SEL-21) o, en una ficha suya, para «Asignado a ti».
 --}}
 @if ($group['is_mine'])
-    <x-core::status-badge tone="info" label="Asignado a ti" icon="o-check-circle" />
+    @include('staffing::offer.assigned-mark', ['markKind' => 'mine', 'markLabel' => 'Asignado a ti'])
 @elseif ($group['rank'] === null)
     <span class="badge badge-neutral badge-soft h-6.5 whitespace-nowrap font-medium" data-testid="offer-position">Sin lugar</span>
 @else

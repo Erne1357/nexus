@@ -191,7 +191,7 @@ it('un snapshot cacheado sin modality_id se descarta y se vuelve a leer de la ba
     $snapshot = app(AuthorizationSnapshots::class)->for($fresh);
 
     expect(AssignmentScope::tryFromArray(['role' => 'coordinador', 'campus_id' => null, 'org_unit_id' => null, 'career_id' => $this->x]))->toBeNull()
-        ->and(AuthorizationSnapshots::FORMAT)->toBe(3)
+        ->and(AuthorizationSnapshots::FORMAT)->toBe(4)
         ->and($snapshot->scopes())->toEqual([new AssignmentScope(Role::Coordinador, $this->c2->id, null, $this->x, $this->pres->id)])
         ->and(AuthorizationSnapshot::fromArray($snapshot->toArray()))->toEqual($snapshot);
 });

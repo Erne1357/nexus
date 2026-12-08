@@ -8,6 +8,7 @@ use App\Modules\Core\Navigation\MenuGrid;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Navigation\RecentPages;
+use App\Modules\Core\Queries\HomeDestination;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -63,7 +64,7 @@ new class extends Component
     /**
      * @return array{home: array{href: string, current: bool}, bare: bool, areas: list<array{area: NavigationArea, current: bool, marked: bool, headings: bool, href: string, iconStyle: string, nameStyle: string, hidden: ?array{why: string, id: string, note: ?string}, groups: list<array{group: ?NavigationGroup, style: ?string, hidden: ?array{why: string, reasons: string, note: ?string}, entries: list<array{item: NavigationItem, active: bool, page: bool, style: string, hidden: ?array{why: string, id: string, badge: bool, note: ?string}}>}>}>, grid: array{firstRow: int, columnRows: int}}
      */
-    public function with(Navigation $navigation, Actor $context, RecentPages $recentPages): array
+    public function with(Navigation $navigation, Actor $context, RecentPages $recentPages, HomeDestination $destination): array
     {
         $menu = $navigation->visibleByArea($context);
         $routeItem = $this->route === null ? null : $navigation->forRoute($this->route, $context);
@@ -156,7 +157,9 @@ new class extends Component
         }
 
         return [
-            'home' => ['href' => route('home'), 'current' => $onHome],
+            // SEL-23: si el Inicio de este perfil lleva a otra pantalla (el docente en su orden de selección, a la Oferta), el
+            // icono de Inicio sigue abriendo el mapa, con `?mapa=1`: es la vía al mapa mientras dura la selección.
+            'home' => ['href' => $destination->urlFor($context) === null ? route('home') : route('home', [HomeDestination::MAP_QUERY => 1]), 'current' => $onHome],
             'bare' => $onHome,
             'areas' => $areas,
             'grid' => ['firstRow' => MenuGrid::FIRST_ROW, 'columnRows' => MenuGrid::COLUMN_ROWS],

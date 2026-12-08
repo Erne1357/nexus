@@ -33,7 +33,7 @@
         <button type="button" class="flex w-full flex-wrap items-center gap-2 rounded-box px-3.5 py-3 text-left font-bold focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
             x-on:click="open = ! open" x-bind:aria-expanded="(open || wide) ? 'true' : 'false'" x-bind:disabled="wide" aria-controls="tray-body">
             Grupos del semestre
-            <span class="badge badge-neutral badge-soft badge-sm font-mono">{{ count($groups) }}</span>
+            <x-core::status-badge tone="neutral" icon="" :label="(string) count($groups)" class="font-mono" />
             @if ($missing > 0)
                 <x-core::status-badge tone="warning" icon="o-exclamation-triangle" :label="$missing.' sin acomodar'" />
             @endif
@@ -57,14 +57,17 @@
                             <button type="button" wire:click="pick('{{ $group['id'] }}')" aria-pressed="{{ $group['id'] === $groupId ? 'true' : 'false' }}" data-group="{{ $group['id'] }}"
                                 data-tray-item tabindex="{{ $group['id'] === $trayStop ? 0 : -1 }}"
                                 x-on:click="if (! matchMedia('(min-width: 48rem)').matches) { open = false }"
+                                {{-- LV-01: con docente, la pieza lleva el relleno lila de «asignado»; el riel de 4 px sigue siendo el color de su cadena (la cadena manda en el editor). --}}
                                 @class([
                                     $chainClasses[$row['chain'] % count($chainClasses)],
-                                    'grid w-full min-w-0 gap-px rounded-field border border-base-300 bg-[color-mix(in_oklab,var(--chain)_7%,var(--color-base-100))] py-1.5 ps-3.5 pe-2.5 text-left shadow-[inset_4px_0_0_var(--chain)] cursor-pointer',
+                                    'grid w-full min-w-0 gap-px rounded-field border py-1.5 ps-3.5 pe-2.5 text-left shadow-[inset_4px_0_0_var(--chain)] cursor-pointer',
+                                    'border-base-300 bg-[color-mix(in_oklab,var(--chain)_7%,var(--color-base-100))]' => ! $group['teacher'],
+                                    'border-assigned-border/45 bg-assigned' => $group['teacher'],
                                     'hover:border-primary aria-pressed:border-primary aria-pressed:ring-3 aria-pressed:ring-primary/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                                 ])>
                                 <span class="flex min-w-0 items-center justify-between gap-2">
                                     <span class="flex min-w-0 items-center gap-1.5">
-                                        <b class="truncate font-mono text-[13px] font-semibold">{{ $group['subject']['code'] }} · {{ $group['code'] }}</b>
+                                        <b @class(['truncate font-mono text-[13px] font-semibold', \App\Modules\Core\Support\AssignedSurface::KEY => $group['teacher']])>{{ $group['subject']['code'] }} · {{ $group['code'] }}</b>
                                         @if ($campusOptions->count() > 1 && $group['campus'] !== null)
                                             <x-core::campus-tag :campus="(object) $group['campus']" data-testid="tray-campus" />
                                         @endif
@@ -73,9 +76,9 @@
                                         <x-icon :name="$done ? 'o-check-circle' : 'o-exclamation-triangle'" class="h-3.5 w-3.5" aria-hidden="true" /><span><span class="font-mono">{{ $group['placed_hours'] }}</span> de <span class="font-mono">{{ $group['required_hours'] }}</span> h</span>
                                     </span>
                                 </span>
-                                <span @class(['flex min-w-0 items-center gap-1.5 pe-7 text-[12.5px]', 'text-neutral' => $group['teacher'], 'text-warning' => ! $group['teacher']])>
-                                    <x-icon :name="$group['teacher'] ? 'o-user' : 'o-user-minus'" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                                    <span class="truncate">{{ $group['teacher'] ?? 'Sin docente' }}</span>
+                                {{-- La pieza es un botón: el docente va como texto con el estilo de la ficha (LV-02), sin un enlace dentro de otro control. --}}
+                                <span class="flex min-w-0 items-center gap-1.5 pe-7">
+                                    <x-core::teacher-link :id="$group['teacher_id'] ?? null" :name="$group['teacher']" :link="false" class="max-w-full truncate" />
                                 </span>
                                 @if ($group['shared'])
                                     <span class="flex items-center gap-1.5 pe-7 text-[12.5px] text-neutral">

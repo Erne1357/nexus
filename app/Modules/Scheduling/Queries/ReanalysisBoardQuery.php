@@ -240,7 +240,7 @@ final class ReanalysisBoardQuery
      * ya cambiaste». Null si la carga no tiene versión con la que comparar.
      *
      * @param  array<string, mixed>|null  $published  el payload de la versión vigente ya leído por el diff
-     * @return array{diff: array<string, mixed>, entries: list<array{kind: string, icon: string, subject: string, subjectName: string, group: string, campus: ?string, title: string, detail: string}>}|null
+     * @return array{diff: array<string, mixed>, entries: list<array{kind: string, icon: string, subject: string, subjectName: string, subjectId: ?string, assigned: bool, group: string, campus: ?string, title: string, detail: string}>}|null
      */
     private function changesOf(AcademicLoad $load, ?array $published): ?array
     {
@@ -269,7 +269,7 @@ final class ReanalysisBoardQuery
 
     /**
      * @param  array<string, mixed>  $group
-     * @return array{kind: string, icon: string, subject: string, subjectName: string, group: string, campus: ?string, title: string, detail: string}
+     * @return array{kind: string, icon: string, subject: string, subjectName: string, subjectId: ?string, assigned: bool, group: string, campus: ?string, title: string, detail: string}
      */
     private function entry(string $kind, string $icon, array $group, string $title, string $detail): array
     {
@@ -278,6 +278,8 @@ final class ReanalysisBoardQuery
             'icon' => $icon,
             'subject' => $group['subject']['code'],
             'subjectName' => $group['subject']['name'],
+            'subjectId' => $group['subject']['id'] ?? null,
+            'assigned' => ($group['teacher'] ?? null) !== null,
             'group' => $group['code'],
             'campus' => $group['campus'],
             'title' => $title,

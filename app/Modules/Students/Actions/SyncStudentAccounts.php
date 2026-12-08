@@ -123,7 +123,7 @@ final class SyncStudentAccounts
             $creating = $user === null;
 
             if ($creating) {
-                if (User::query()->where('username', $controlNumber)->exists()) {
+                if (User::query()->whereUsername($controlNumber)->exists()) {
                     return ['conflict', []];
                 }
 

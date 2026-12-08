@@ -1,8 +1,7 @@
 /* El mapa del campus del Inicio (ADR-0030): todo bajo #ubicatec-root y con prefijo ut- en las clases, para no chocar con
    Tailwind ni daisyUI. Hereda la fuente de la app; los tokens son del mapa y viven en la raíz. */
 #ubicatec-root{--g:var(--color-primary,#092d48);--gc:var(--color-primary-content,#fff);--g2:color-mix(in oklab,var(--g) 84%,var(--paper));--red:#B5362C;--grn:#4A8B37;--ink:var(--color-base-content,#092d48);--ink2:var(--color-neutral,#666567);--ink3:var(--color-neutral,#666567);--paper:var(--color-base-100,#fff);--line:var(--color-base-300,#e3e0de);--soft:var(--color-base-200,#f3f4f7);--blue:var(--g);--stage-ink:#092d48;
-  container:ut/inline-size;isolation:isolate;overflow:clip;font-family:inherit;color:var(--ink);background:#E9E4DC;line-height:1.4;font-size:16px}
-#ubicatec-root.ut-night{background:#151821}
+  container:ut/inline-size;isolation:isolate;overflow:clip;font-family:inherit;color:var(--ink);background:var(--color-base-200,#E9E4DC);line-height:1.4;font-size:16px}
 #ubicatec-root *,#ubicatec-root *::before,#ubicatec-root *::after{box-sizing:border-box}
 #ubicatec-root a{color:var(--g);text-decoration:underline}
 #ubicatec-root a:hover{color:var(--g2)}
@@ -24,6 +23,9 @@
 #ubicatec-root .ut-lbl.ut-on .ut-dot{background:var(--c,var(--stage-ink));color:var(--on,#fff);transform:scale(1.12)}
 #ubicatec-root .ut-lbl.ut-dim{opacity:.35}
 #ubicatec-root.ut-night .ut-lbl .ut-dot{box-shadow:0 0 0 1px rgba(255,255,255,.15),0 2px 6px rgba(0,0,0,.5)}
+#ubicatec-root.ut-night .ut-lbl:not(.ut-on) .ut-dot{background:var(--paper);color:var(--ink)}
+#ubicatec-root.ut-night .ut-lbl .ut-occ{background:var(--paper);color:var(--ink)}
+#ubicatec-root.ut-night .ut-rl.ut-g{color:#e7ecf1;text-shadow:0 0 2px #000,0 0 2px #000}
 #ubicatec-root.ut-night #pin{color:#BFE6FF;text-shadow:0 0 4px #000}
 #ubicatec-root .ut-lbl.ut-sel .ut-dot{transform:scale(1.3)}
 #ubicatec-root .ut-lbl .ut-occ{font-size:11px;font-weight:700;background:#fff;color:var(--g);padding:2px 5px;border-radius:4px;display:none}
@@ -33,7 +35,7 @@
 #ubicatec-root #panel{position:absolute;left:16px;top:16px;bottom:16px;width:min(400px,calc(100% - 32px));background:var(--paper);border-radius:16px;box-shadow:0 12px 40px rgba(9,45,72,.18),0 0 0 1px rgba(0,0,0,.04);display:flex;flex-direction:column;overflow:hidden;z-index:5}
 #ubicatec-root .ut-ph{padding:18px 20px 12px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line)}
 #ubicatec-root .ut-brand{display:flex;align-items:center;gap:10px}
-#ubicatec-root .ut-brand .ut-mk{width:36px;height:36px;border-radius:9px;object-fit:contain;background:#fff;box-shadow:0 0 0 1px var(--line)}
+#ubicatec-root .ut-brand .ut-mk{width:36px;height:36px;border-radius:9px;display:grid;place-items:center;background:var(--g);color:var(--gc)}
 #ubicatec-root .ut-grab{display:none}
 #ubicatec-root .ut-brand h1{margin:0;font-size:17px;font-weight:800;letter-spacing:-.01em}
 #ubicatec-root .ut-brand p{margin:0;font-size:12px;color:var(--ink3)}
@@ -210,7 +212,7 @@
 
 /* Modo «elegir» (selector de salón de un cajón, scheduling::components.map-picker): sin panel, cajón ni ocupación; solo el mapa,
    su leyenda y los controles de vista. Lo enciende window.UbicaTec.enablePick; el Inicio nunca lleva .ut-pickmode. */
-#ubicatec-root.ut-pickmode #panel,#ubicatec-root.ut-pickmode #drawer,#ubicatec-root.ut-pickmode #occbar,#ubicatec-root.ut-pickmode #vocc,#ubicatec-root.ut-pickmode #vnight{display:none}
+#ubicatec-root.ut-pickmode #panel,#ubicatec-root.ut-pickmode #drawer,#ubicatec-root.ut-pickmode #occbar,#ubicatec-root.ut-pickmode #vocc{display:none}
 #ubicatec-root #pklg{display:none}
 #ubicatec-root.ut-pickmode #pklg{position:absolute;top:12px;left:12px;z-index:6;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;max-width:calc(100% - 24px);background:color-mix(in oklab,var(--paper) 92%,transparent);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600}
 #ubicatec-root #pklg span{display:inline-flex;align-items:center;gap:6px}
@@ -231,7 +233,7 @@
    en un marco angosto el visor anota `--peek` en el propio marco, por eso aquí lleva !important. El modo de edición es de
    resources/js/ubicatec/edit.js. */
 #ubicatec-root.ut-editor{--peek:0px!important}
-#ubicatec-root.ut-editor :is(#panel,#drawer,#occbar,#vocc,#vnight,#pin){display:none}
+#ubicatec-root.ut-editor :is(#panel,#drawer,#occbar,#vocc,#pin){display:none}
 #ubicatec-root.ut-editor :is(#floors,#kindlg){margin-left:0}
 #ubicatec-root.ut-editor #compass{left:16px}
 /* El motor de dibujo (resources/js/ubicatec/draw.js): el largo de cada lado de lo que se dibuja, sobre su centro (va en

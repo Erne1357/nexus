@@ -164,7 +164,7 @@ final class PlanSemestersQuery
         $byGroups = $actor->constrain(
             Group::query()->active()->where('groups.term_id', $term->id)->where('groups.modality_id', $modality->id)->where('groups.campus_id', $campus->id)->select('groups.owner_career_id'),
             SchedulingPermission::ScheduleView,
-            ['modality' => 'groups.modality_id', 'unit' => 'groups.department_id', 'career' => 'groups.owner_career_id'],
+            ['modality' => 'groups.modality_id', 'unit' => Group::teachingDepartmentIn(), 'career' => 'groups.owner_career_id'],
         );
 
         return Career::query()

@@ -6,7 +6,7 @@
 
 ## Resumen
 
-Para cada grupo de la carga de su departamento, Nexus calcula solo un **ranking** de los docentes que pueden darlo y
+Para cada grupo de la carga de su departamento (el que **imparte** el grupo, GD-01: por omisión el de su materia, y otro si la coordinación lo cambió), Nexus calcula solo un **ranking** de los docentes que pueden darlo y
 lo recalcula cada vez que cambia algo que lo afecta. El jefe de departamento o el jefe de proyecto docente (JPD)
 asigna el docente desde «Asignación docente» (o desde el cajón del grupo en «Carga actual»): el primer lugar es un clic;
 cualquier otro, con motivo. Las reglas duras del docente (choque, disponibilidad, tope duro de horas) impiden asignar.
@@ -29,7 +29,7 @@ El otro camino para dar docente a los grupos, que los docentes elijan por turnos
 | Docente | `staffing.offer.view`, `staffing.my_load.view` (puesto `docente`, permisos personales) | Ve la oferta de los departamentos donde está adscrito y «Mi carga» |
 | Nexus (automático) | Jobs `ComputeRankings` y `RefreshTeacherLoads` | Recalcula el ranking y la carga por docente |
 
-Los permisos de gestión se preguntan con la modalidad y el departamento del grupo; asignar, además, con su campus
+Los permisos de gestión se preguntan con la modalidad y el departamento que imparte el grupo (GD-01); asignar, además, con su campus
 (`GroupTeacherAssignmentPolicy`).
 
 **Cómo llega cada quien a estas pantallas.** «Carga actual», «Asignación docente» y «Carga por docente» están en el
@@ -116,7 +116,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     subgraph SIS["Nexus (automático)"]
-        R1[["Junta candidatos: adscritos y preferentes<br/>de otros departamentos"]]
+        R1[["Junta candidatos: adscritos al departamento que imparte el grupo<br/>y preferentes de otros departamentos,<br/>con su experiencia en la materia y en sus equivalentes"]]
         R2[["Pregunta al validador por cada candidato<br/>con el grupo puesto"]]
         R3{"¿Choque, no disponible<br/>o no le caben las horas?"}
         R4[["Bloque final: no pueden tomarlo"]]
@@ -188,10 +188,10 @@ stateDiagram-v2
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
-| 1 | Nexus | Cola `bulk` | `QueueRankings` → job `ComputeRankings` → `RankGroups` | Lo disparan: nacen grupos; cambia el horario de un grupo (no un cambio solo de salón), se cancela, cambia de docente o de campus; cambian plaza, horas externas, disponibilidad, experiencia académica, adscripción, datos, acceso u horas frente a grupo del CSV de un docente; cambia si una materia cuenta en la carga del docente. Espera 5 s, uno por periodo, modalidad y departamento, sin encimarse | Borra y reescribe en una transacción los renglones de `staffing_rankings` de todos los grupos del departamento en esa modalidad y periodo, de todos los campus. Tabla derivada, sin bitácora | Nadie |
+| 1 | Nexus | Cola `bulk` | `QueueRankings` → job `ComputeRankings` → `RankGroups` | Lo disparan: nacen grupos; cambia el horario de un grupo (no un cambio solo de salón), se cancela, cambia de docente o de campus; cambian plaza, horas externas, disponibilidad, experiencia académica, adscripción, datos, acceso u horas frente a grupo del CSV de un docente; cambia si una materia cuenta en la carga del docente; se declara, veta o revoca una equivalencia entre materias (EXP-05); cambia el departamento que imparte un grupo (GD-01). Espera 5 s, uno por periodo, modalidad y departamento, sin encimarse | Borra y reescribe en una transacción los renglones de `staffing_rankings` de todos los grupos del departamento en esa modalidad y periodo, de todos los campus. Tabla derivada, sin bitácora | Nadie |
 | 2 | Jefe, JPD, Subdirección, directivo, admin | «Asignación docente», `/staffing/assign` (`?vista=materia\|paneles`, `?grupo=`, `?depto=`, `?modalidad=`, `?campus=`, `?q=`, `?estado=`, `?materia=`, `?carrera=`, `?semestre=`) | Lee `AssignmentBoardQuery` y `GroupRankingQuery` | `staffing.ranking.view` en la modalidad y el departamento; periodo de carga de la credencial | Nada. Por materia muestra los 3 primeros lugares de cada grupo sin docente y el ranking completo al abrirlo; en dos paneles, el ranking y el historial del grupo elegido. En la vista por materia, sin `?estado=` ni `?grupo=`, abre en «Sin docente» si la carga recibe docentes y le quedan grupos sin docente | — |
 | 3 | Quien tiene `academic_load.load.start_staffing` | «Asignación docente» | `StartStaffing` | La carga en Propuesta; Scheduling la veta con choques duros o grupos sin horario (el botón sale deshabilitado si ya se sabe) | La carga pasa a Asignación: sigue en [Estados de la carga](09-estados-de-la-carga.md) | Ver 09 |
-| 4 | Jefe, JPD, admin | «Asignación docente» (ficha o ranking), o la pestaña «Docente» del cajón del grupo de «Carga actual» (`/staffing/carga-actual`), que también abre «Validar la carga» (`/validacion/carga/departamento`) | Pantalla: si el docente es el primer lugar, asigna; si no, pide el motivo. Luego `AssignTeacher` → `RecordTeacherAssignment` → `SetGroupTeacher` | `staffing.teacher.assign` en la modalidad, el campus y el departamento del grupo; carga en Asignación, Ajustes o Re-análisis; docente activo; grupo no cancelado; sin HC-01, HC-09 ni HC-22; motivo si no es el primer lugar o no está en el ranking (HC-16). La pantalla pide el motivo siempre que no es el primer lugar; la Action no lo exige si hay una orden de selección viva o terminada que incluye la carga y guarda «Asignación durante la orden de selección» | Cierra la asignación vigente (`replaced_at`), cambia `groups.teacher_id`, crea la fila de `group_teacher_assignments` con el lugar («lugar N de M» o «fuera del ranking») y el motivo; bitácora `teacher_assigned` y la del grupo. Asignar al mismo docente no cambia nada. Si pasa su banda (HC-08) asigna y el aviso sale en el mensaje | Nadie. Después del commit sale el evento del cambio de docente (pasos 1 y 7) |
+| 4 | Jefe, JPD, admin | «Asignación docente» (ficha o ranking), o la pestaña «Docente» del cajón del grupo de «Carga actual» (`/staffing/carga-actual`), que también abre «Validar la carga» (`/validacion/carga/departamento`) | Pantalla: si el docente es el primer lugar, asigna; si no, pide el motivo. Luego `AssignTeacher` → `RecordTeacherAssignment` → `SetGroupTeacher` | `staffing.teacher.assign` en la modalidad, el campus y el departamento que imparte el grupo (GD-01); carga en Asignación, Ajustes o Re-análisis; docente activo; grupo no cancelado; sin HC-01, HC-09 ni HC-22; motivo si no es el primer lugar o no está en el ranking (HC-16). La pantalla pide el motivo siempre que no es el primer lugar; la Action no lo exige si hay una orden de selección viva o terminada que incluye la carga y guarda «Asignación durante la orden de selección» | Cierra la asignación vigente (`replaced_at`), cambia `groups.teacher_id`, crea la fila de `group_teacher_assignments` con el lugar («lugar N de M» o «fuera del ranking») y el motivo; bitácora `teacher_assigned` y la del grupo. Asignar al mismo docente no cambia nada. Si pasa su banda (HC-08) asigna y el aviso sale en el mensaje | Nadie. Después del commit sale el evento del cambio de docente (pasos 1 y 7) |
 | 5 | Jefe, JPD, admin | «Buscar otro docente · nombre o RFC», bajo el ranking | `TeacherSearchQuery`, luego el paso 4 | Al menos 3 caracteres, hasta 10 resultados; cualquier docente activo de cualquier departamento (HC-21) | Lo mismo que el paso 4 | Nadie |
 | 6 | Jefe, JPD, admin | «Quitar» junto al docente («Asignación docente») o en el cajón de «Carga actual» | `UnassignTeacher` → `SetGroupTeacher` | El mismo permiso del paso 4; carga en Asignación, Ajustes o Re-análisis; el grupo tiene docente; motivo obligatorio (hasta 500 caracteres en pantalla) | Marca reemplazada la asignación vigente, deja el grupo sin docente; bitácora `teacher_unassigned` con el motivo. Los salones del grupo no cambian | Nadie |
 | 7 | Nexus | Cola | `QueueTeacherLoadRefresh` → job `RefreshTeacherLoads` → `RefreshTeacherTermLoads` | Lo disparan: cambio de docente, grupo cancelado con docente, grupos que nacen con docente, plazas, horas externas, horas autorizadas, horas del CSV, datos o adscripción del docente, materias que dejan o vuelven a contar. Espera 5 s, uno por periodo | Reescribe `teacher_term_loads` del periodo (base, frente a grupo, tope, externas, asignadas, extra, restantes, grupos) de cada docente activo con adscripción; sin bitácora | Nadie |
@@ -216,6 +216,10 @@ stateDiagram-v2
 - `HC-21` — el jefe o el JPD puede asignar a un docente de cualquier departamento que encuentre buscando.
 - `PL-01`, `PL-02`, `PL-03`, `PL-04` — de dónde salen las horas frente a grupo, qué materias cuentan 0 h, la plaza
   administrativa sin banda y las horas extra con su decisión.
+- `GD-01` — el grupo que imparte otro departamento es de ese departamento en todo: su jefatura lo asigna, entra a su ranking (con sus docentes adscritos), a su carga por docente, a su validación y a su orden de selección.
+- `EXP-01` a `EXP-05` — en el ranking, la experiencia académica y las veces que impartió la materia cuentan también por sus equivalentes (el mejor nivel; sin contar dos veces el mismo grupo); el `preferente` de otro departamento en una equivalente entra como candidato. El ranking aún no muestra de qué materia viene (EXP-06).
+- `LV-01`, `LV-02`, `LV-03` — todo grupo con docente se pinta «asignado» (lila) en esta pantalla y en las demás de la carga; nombres de docente, salones y materias son enlace solo si quien mira puede abrir el destino; «Sin docente» es la misma ficha punteada `warning` en todas.
+- `HC-23` — «Carga actual» muestra una etiqueta «Salones distintos» en la ficha del grupo cuyas sesiones usan más de un salón; es un aviso, no impide asignar ni cerrar (supuesto por confirmar).
 - `MN-06` — el jefe y el JPD ven «Asignación docente» y «Carga por docente» según la etapa de su carga.
 - Ranking docente (reglas-de-negocio.md, «Ranking docente (desempate)»): candidatos, puntaje
   (`staffing.weights`: grupo impartido 1, preferente 3, apto 1, punto de evaluación 2), ventanas
@@ -245,7 +249,9 @@ stateDiagram-v2
   `app/Modules/Scheduling/Actions/SetGroupTeacher.php`.
 - Reglas del ranking: `app/Modules/Staffing/Rules/RankingScorer.php`, `RankingWeights.php`, `RankingWindow.php`,
   `RankingWindowSizes.php`, `CandidateMarks.php`, `RankingCandidate.php`; insumos en
-  `app/Modules/Staffing/Queries/RankingInputsQuery.php`.
+  `app/Modules/Staffing/Queries/RankingInputsQuery.php`; equivalencias de materias en
+  `app/Modules/Academic/Queries/EquivalentSubjectsQuery.php` y los listeners `RerankOnSubjectEquivalence` y
+  `RerankOnTeachingDepartmentChange`.
 - Enums: `app/Modules/Staffing/Enums/RankingState.php`, `RankingMark.php`, `ExtraHoursState.php`,
   `ExtraHoursDecision.php`, `StaffingPermission.php`.
 - Pantallas: `app/Modules/Staffing/Livewire/pages/assign/`, `teacher-loads/`, `offer/`, `my-load/`, `current-load/`;

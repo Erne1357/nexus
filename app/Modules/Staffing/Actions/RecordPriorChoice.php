@@ -66,7 +66,7 @@ final class RecordPriorChoice
     public function handle(Term $term, Modality $modality, Teacher $teacher, array $groups, User $actor): PriorChoice
     {
         return DB::transaction(function () use ($term, $modality, $teacher, $groups, $actor): PriorChoice {
-            $selections = $this->lockDraftSelections($term, $modality, collect($groups)->map(fn (array $item): string => $item['group']->department_id)->unique()->values()->all());
+            $selections = $this->lockDraftSelections($term, $modality, collect($groups)->map(fn (array $item): string => $item['group']->teachingDepartmentId())->unique()->values()->all());
 
             $locked = Teacher::query()->lockForUpdate()->findOrFail($teacher->getKey());
 
@@ -100,7 +100,7 @@ final class RecordPriorChoice
                     throw ValidationException::withMessages(['group' => "El grupo {$group->code} está cancelado."]);
                 }
 
-                $departments[] = $group->department_id;
+                $departments[] = $group->teachingDepartmentId();
 
                 if ($group->teacher_id === $locked->getKey()) {
                     continue;

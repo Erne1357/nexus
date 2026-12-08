@@ -17,10 +17,14 @@ use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
 use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
+use App\Modules\Core\Actions\GrantPositionPermission;
+use App\Modules\Core\Actions\UnassignPermissionSet;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\OrgTree;
+use App\Modules\Core\Authorization\Permission;
 use App\Modules\Core\Authorization\PermissionRegistry;
+use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
@@ -29,9 +33,11 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\OrgUnit;
+use App\Modules\Core\Models\PermissionSet;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Navigation\MenuEntry;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
 use App\Modules\Facilities\Models\MapElement;
@@ -758,4 +764,40 @@ function mapLatLng(array $meters): array
     $projection = new MapProjection;
 
     return array_map(fn (array $point): array => $projection->toLatLng(...$point), $meters);
+}
+
+/**
+ * Deja al puesto solo con esos permisos sueltos, sin su rol de fábrica: lo que el admin hace en «Puestos y permisos».
+ *
+ * @param  list<Permission>  $permissions
+ */
+function positionOnlyWith(Role $role, array $permissions): void
+{
+    app(UnassignPermissionSet::class)->handle($role, PermissionSet::query()->where('factory_role', $role->value)->sole());
+
+    foreach ($permissions as $permission) {
+        app(GrantPositionPermission::class)->handle($role, $permission);
+    }
+}
+
+/**
+ * Las entradas del área Comunicación y Difusión que ve `$user` en su menú.
+ *
+ * @return list<string>
+ */
+function communicationMenuOf(User $user): array
+{
+    test()->actingAs($user);
+
+    $labels = [];
+
+    foreach (app(Navigation::class)->visibleByArea(app(Actor::class)) as $area) {
+        if ($area['area'] === NavigationArea::Comunicacion) {
+            foreach ($area['groups'] as $group) {
+                array_push($labels, ...array_map(fn (MenuEntry $entry): string => $entry->item->label, $group['entries']));
+            }
+        }
+    }
+
+    return $labels;
 }

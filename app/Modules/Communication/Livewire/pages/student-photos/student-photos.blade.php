@@ -110,25 +110,9 @@
 
                 <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
 
-                    <x-file label="Foto nueva" name="photo" wire:model="photo" accept="image/jpeg,image/png,image/webp" hint="jpg, png o webp de hasta 10 MB." data-testid="photo-input" />
-                    @error('photo')
-                        <p class="text-sm text-error" data-testid="photo-error">{{ $message }}</p>
-                    @enderror
+                    <x-core::photo-input label="Foto nueva" hint="JPG, PNG o WebP, hasta 10 MB. El nombre del archivo no importa: se guarda con el número de control del alumno." wire:model="photo" data-testid="photo-input" />
 
-                    <div class="grid grid-cols-2 gap-4">
-                        @if ($studentPhoto !== null)
-                            <figure class="space-y-1.5">
-                                <img src="{{ $studentPhoto }}" alt="Foto actual de {{ $student->name }}" class="aspect-3/4 w-full rounded-box border border-base-300 bg-base-200 object-cover object-top" />
-                                <figcaption class="text-xs text-neutral">Actual</figcaption>
-                            </figure>
-                        @endif
-                        @if ($preview !== null)
-                            <figure class="space-y-1.5" data-testid="photo-preview">
-                                <img src="{{ $preview }}" alt="Vista previa del recorte" class="aspect-3/4 w-full rounded-box border border-base-300 bg-base-200 object-cover object-top" />
-                                <figcaption class="text-xs text-neutral">Así se verá: recorte 3:4, centrado y pegado arriba.</figcaption>
-                            </figure>
-                        @endif
-                    </div>
+                    <x-core::photo-preview :current="$studentPhoto" :preview="$preview" current-alt="Foto actual del alumno" />
                     @if ($studentPhoto !== null && $preview !== null)
                         <p class="text-sm text-neutral">La foto anterior se conserva.</p>
                     @endif
@@ -156,9 +140,9 @@
                 <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
                     @if ($batch === null)
                         <form wire:submit="uploadZip" class="space-y-3">
-                            <x-file label="Archivo ZIP" name="zip" wire:model="zip" accept=".zip,application/zip" hint="Hasta 19 MB; para más fotos, varios lotes." data-testid="zip-input" />
+                            <x-file label="Archivo ZIP" name="zip" wire:model="zip" accept=".zip,application/zip" hint="Un archivo por alumno, nombrado con su número de control (por ejemplo 21111182.jpg); el ZIP hasta 19 MB. Para más fotos, varios lotes." omit-error data-testid="zip-input" />
                             @error('zip')
-                                <p class="text-sm text-error" data-testid="zip-error">{{ $message }}</p>
+                                <p role="alert" class="text-sm text-error" data-testid="zip-error">{{ $message }}</p>
                             @enderror
                             <x-button label="Subir lote" type="submit" icon="o-arrow-up-tray" class="btn-primary" spinner="uploadZip" data-testid="zip-submit" />
                         </form>

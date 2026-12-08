@@ -142,7 +142,7 @@ final class ApplyReanalysisSuggestion
             ->whereIn('id', $suggestion->groupIds())
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->orderBy('id')
             ->lockForUpdate()
             ->get()

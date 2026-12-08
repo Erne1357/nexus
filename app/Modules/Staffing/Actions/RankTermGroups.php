@@ -25,9 +25,11 @@ final class RankTermGroups
         $scopes = Group::query()
             ->where('term_id', $term->id)
             ->when($modality, fn ($query) => $query->where('modality_id', $modality->id))
-            ->when($department, fn ($query) => $query->where('department_id', $department->id))
+            ->when($department, fn ($query) => $query->taughtBy($department->id))
             ->distinct()
-            ->get(['modality_id', 'department_id']);
+            ->selectRaw('modality_id, '.Group::TEACHING_DEPARTMENT.' as department_id')
+            ->toBase()
+            ->get();
         $modalities = Modality::query()->whereIn('id', $scopes->pluck('modality_id')->unique()->all())->get()->keyBy('id');
         $departments = Department::query()->whereIn('id', $scopes->pluck('department_id')->unique()->all())->get()->keyBy('id');
         $total = 0;

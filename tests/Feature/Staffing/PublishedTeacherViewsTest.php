@@ -346,7 +346,7 @@ describe('Oferta', function () {
             ->and(publishedViewText($page, '[data-testid="offer-group-'.$open->id.'"] [data-testid="offer-position"]'))->toBe('Sin lugar')
             ->and(publishedViewText($page, '[data-testid="offer-published"]'))->toBe('Publicado el 8 dic. 2026 · v1');
 
-        expect(publishedViewText($page->call('open', $taught->id), '[data-testid="offer-drawer"] dl'))->toContain('SalónA-101 CampusC2 Campus II Docente Asignado')->not->toContain('Óscar Nájera');
+        expect(publishedViewText($page->call('open', $taught->id), '[data-testid="offer-drawer"] dl'))->toContain('Salón A-101 Campus C2 Campus II Docente Asignado')->not->toContain('Óscar Nájera');
     });
 
     it('sin publicar muestra lo vivo y no dice que esté publicada', function () {

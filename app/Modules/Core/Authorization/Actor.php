@@ -620,6 +620,14 @@ final class Actor
     }
 
     /**
+     * Si el puesto activo es el de docente: su Inicio puede ser la Oferta durante su orden de selección (SEL-23).
+     */
+    public function actsAsTeacher(): bool
+    {
+        return $this->activeRole() === Role::Docente;
+    }
+
+    /**
      * Si el puesto activo trabaja la carga y por eso ve el selector «Carga» (TP-04): todos menos docente y alumno
      * (supuesto por confirmar). Sin usuario, no.
      */
@@ -673,7 +681,8 @@ final class Actor
     /**
      * AZ-02 (mecanismo, AZ-S16): los nombramientos de `$roles` que aportan `$permission`: sin unidad, con una unidad a
      * la que el permiso aplica (ella o una descendiente, OrgTree::fits()) o, si el permiso es de lectura, de un puesto
-     * que lee en todo el Tec (AZ-03). Sin aplicabilidad declarada, todos. No revisa que el puesto lo tenga: eso es de
+     * que lee en todo el Tec (AZ-03). Sin aplicabilidad declarada, todos. Un nombramiento con límite (CO-15,
+     * `permission_limit`) aporta solo los permisos de gestión de su lista. No revisa que el puesto lo tenga: eso es de
      * rolesGranting(), que pasa antes.
      *
      * @param  list<Role>  $roles
@@ -683,6 +692,12 @@ final class Actor
     {
         $applicability = $permission->appliesTo();
         $scopes = $this->assignmentsOf($roles);
+
+        // CO-15: el límite del nombramiento (las pestañas del personal de área) solo resta; los permisos personales no
+        // se limitan.
+        if (! $permission->isPersonal()) {
+            $scopes = array_values(array_filter($scopes, fn (AssignmentScope $scope): bool => $scope->permits($permission->value)));
+        }
 
         if ($applicability === null) {
             return $scopes;

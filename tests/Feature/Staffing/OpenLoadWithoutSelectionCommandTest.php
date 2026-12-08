@@ -34,6 +34,15 @@ function openWithoutSelection(array $options = []): PendingCommand
     return test()->artisan('academic-load:open-without-selection', ['term' => '20271', '--department' => '110600', '--modality' => 'PRES', '--user' => 'admin-cf', ...$options]);
 }
 
+it('SEL-20 y GD-01: los grupos de la carga son los que imparte el departamento, no los de sus materias', function () {
+    $teaching = Department::factory()->create();
+    Group::query()->where('department_id', $this->department->id)->where('status', '<>', 'cancelled')->limit(1)->update(['teaching_department_id' => $teaching->id]);
+
+    openWithoutSelection(['--dry-run' => true])
+        ->expectsOutputToContain('110600 '.$this->department->name.': Borrador -> Asignación, 1 grupos no cancelados')
+        ->assertSuccessful();
+});
+
 it('SEL-20: con --dry-run dice el cambio y los grupos no cancelados, y no escribe', function () {
     openWithoutSelection(['--dry-run' => true])
         ->expectsOutputToContain('Simulacro, no se escribió nada.')

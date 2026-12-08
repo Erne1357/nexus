@@ -74,11 +74,25 @@ it('CO-06: una segunda foto no borra la primera', function () {
         ->and(Storage::disk('student_photos')->exists('2021/21111182.jpg'))->toBeTrue();
 });
 
-it('CO-06: un alumno sin año de ingreso legible no recibe foto', function () {
+it('AC-20: un alumno sin año de ingreso legible recibe su foto en sin-anio y se encuentra, se lee y se cuenta', function () {
     $student = Student::factory()->create(['control_number' => 'XYZ']);
 
-    expect(fn () => app(SetStudentPhoto::class)->handle($student, studentImage(), $this->by))
-        ->toThrow(ValidationException::class);
+    app(SetStudentPhoto::class)->handle($student, studentImage(), $this->by);
+
+    $photos = app(StudentPhotos::class);
+    expect(Storage::disk('student_photos')->exists('sin-anio/XYZ.jpg'))->toBeTrue()
+        ->and($photos->locate('XYZ'))->toBe('sin-anio/XYZ.jpg')
+        ->and($photos->read('XYZ'))->not->toBeNull()
+        ->and($photos->controlNumbersWithPhoto())->toContain('xyz');
+});
+
+it('AC-20: cambiar la foto de un alumno sin año archiva la anterior en _anteriores/sin-anio', function () {
+    $student = Student::factory()->create(['control_number' => 'XYZ']);
+    app(SetStudentPhoto::class)->handle($student, studentImage(), $this->by);
+    $this->travel(2)->seconds();
+    app(SetStudentPhoto::class)->handle($student, studentImage(), $this->by);
+
+    expect(Storage::disk('student_photos')->allFiles('_anteriores/sin-anio'))->toHaveCount(1);
 });
 
 it('CO-06: el lote de alumnos aplica <número de control>.<ext> y reporta los que no existen', function () {
@@ -229,14 +243,16 @@ it('CO-06: un .jpg que no es imagen en el lote de alumnos es formato inválido',
     expect(collect($batch->fresh()->report)->pluck('outcome', 'file')->all())->toBe(['21111182.jpg' => PhotoOutcome::FormatoInvalido->value]);
 });
 
-it('CO-06: un número de control sin año legible, aunque exista, queda sin persona', function () {
+it('CO-06: en el lote, un alumno conocido sin año legible se guarda en sin-anio y un nombre desconocido queda sin persona', function () {
     Student::factory()->create(['control_number' => 'XYZ']);
     $fake = studentImage();
-    $batch = studentZipBatch(['XYZ.jpg' => file_get_contents($fake->getRealPath())], 'sinanio');
+    $bytes = file_get_contents($fake->getRealPath());
+    $batch = studentZipBatch(['XYZ.jpg' => $bytes, 'NOEXISTE.jpg' => $bytes], 'sinanio');
 
     app()->call([new ProcessPhotoBatch($batch->id), 'handle']);
 
-    expect(collect($batch->fresh()->report)->pluck('outcome', 'file')->all())->toBe(['XYZ.jpg' => PhotoOutcome::SinPersona->value]);
+    expect(collect($batch->fresh()->report)->pluck('outcome', 'file')->all())->toBe(['XYZ.jpg' => PhotoOutcome::Aplicada->value, 'NOEXISTE.jpg' => PhotoOutcome::SinPersona->value])
+        ->and(Storage::disk('student_photos')->exists('sin-anio/XYZ.jpg'))->toBeTrue();
 });
 
 it('CO-06: si el disco no deja escribir, no hay bitácora ni evento, la foto vigente sigue y la solicitud no se marca', function (array $failing) {

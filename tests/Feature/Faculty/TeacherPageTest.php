@@ -336,7 +336,7 @@ describe('restablecer contraseña (CF-08)', function () {
         $before = $this->docente->fresh()->password;
         $item = domOf($this->actingAs($this->admin)->get(route('faculty.teachers.show', $this->ana->id))->assertOk())->querySelector('[data-testid="reset-password"]');
 
-        expect(textOf($item))->toBe('Restablecer contraseña')
+        expect(textOf($item))->toBe('Restablecer y enviar por correo')
             ->and($item->getAttribute('x-confirm'))->toBe('Le llega a ana.perez@cdjuarez.tecnm.mx un enlace para elegir una contraseña nueva. Vale 60 minutos.');
 
         $page = teacherRecord($this->admin, $this->ana)->call('resetPassword');
@@ -351,7 +351,7 @@ describe('restablecer contraseña (CF-08)', function () {
 
         $item = domOf($this->actingAs($this->admin)->get(route('faculty.teachers.show', $this->ana->id)))->querySelector('[data-testid="reset-password"]');
 
-        expect(textOf($item))->toBe('Restablecer contraseña '.UserAccountRules::RESET_NO_EMAIL)
+        expect(textOf($item))->toBe('Restablecer y enviar por correo '.UserAccountRules::RESET_NO_EMAIL)
             ->and($item->getAttribute('aria-disabled'))->toBe('true');
 
         $page = teacherRecord($this->admin, $this->ana)->call('resetPassword');
@@ -369,10 +369,69 @@ describe('restablecer contraseña (CF-08)', function () {
     it('el jefe y la Subdirección lo ven deshabilitado con su motivo y reciben 403 al llamarlo', function (string $who) {
         $item = domOf($this->actingAs($this->{$who})->get(route('faculty.teachers.show', $this->ana->id))->assertOk())->querySelector('[data-testid="reset-password"]');
 
-        expect(textOf($item))->toBe('Restablecer contraseña Solo el administrador restablece contraseñas.')
+        expect(textOf($item))->toBe('Restablecer y enviar por correo Solo el administrador restablece contraseñas.')
             ->and($item->getAttribute('aria-disabled'))->toBe('true');
 
         teacherRecord($this->{$who}, $this->ana)->call('resetPassword')->assertForbidden();
+        Notification::assertNothingSent();
+    })->with(['jefe', 'subdireccion']);
+});
+
+describe('restablecer sin correo (CF-10)', function () {
+    beforeEach(function () {
+        Notification::fake();
+        $this->docente->forceFill(['email' => 'ana.perez@cdjuarez.tecnm.mx', 'password' => 'otra-clave-123', 'must_change_password' => false])->save();
+    });
+
+    it('CF-10: el admin pone la contraseña por defecto de su usuario sin mandar correo', function () {
+        $item = domOf($this->actingAs($this->admin)->get(route('faculty.teachers.show', $this->ana->id))->assertOk())->querySelector('[data-testid="reset-password-default"]');
+
+        expect(textOf($item))->toBe('Restablecer sin correo')
+            ->and($item->getAttribute('x-confirm'))->toContain('No se manda ningún correo');
+
+        $page = teacherRecord($this->admin, $this->ana)->call('resetPasswordToDefault');
+        $user = $this->docente->fresh();
+
+        expect(lastToastOf($page))->type->toBe('success')->title->toBe('Contraseña restablecida')->description->toBe('Se puso la contraseña por defecto; deberá cambiarla al entrar.')
+            ->and($user->must_change_password)->toBeTrue()
+            ->and($user->password_origin->value)->toBe('default');
+        Notification::assertNothingSent();
+    });
+
+    it('CF-10: sigue disponible sin correo institucional y sin cuenta de envío conectada', function () {
+        config(['mail.default' => 'microsoft-graph']);
+        $this->docente->forceFill(['email' => null])->save();
+
+        $dom = domOf($this->actingAs($this->admin)->get(route('faculty.teachers.show', $this->ana->id)));
+
+        expect($dom->querySelector('[data-testid="reset-password-default"]')->getAttribute('aria-disabled'))->not->toBe('true');
+    });
+
+    it('CF-08: sin cuenta de envío conectada, «Restablecer y enviar por correo» sale deshabilitado con ese motivo', function () {
+        config(['mail.default' => 'microsoft-graph']);
+
+        $item = domOf($this->actingAs($this->admin)->get(route('faculty.teachers.show', $this->ana->id)))->querySelector('[data-testid="reset-password"]');
+
+        expect(textOf($item))->toBe('Restablecer y enviar por correo No hay cuenta de envío conectada')
+            ->and($item->getAttribute('aria-disabled'))->toBe('true');
+    });
+
+    it('sin usuario no hay nada que restablecer', function () {
+        $page = teacherRecord($this->admin, $this->beto)->call('resetPasswordToDefault');
+
+        expect(lastToastOf($page))->type->toBe('error')->description->toBe('El docente no tiene usuario.');
+    });
+
+    it('el jefe y la Subdirección lo ven deshabilitado con su motivo y reciben 403 al llamarlo', function (string $who) {
+        $before = $this->docente->fresh()->password;
+        $item = domOf($this->actingAs($this->{$who})->get(route('faculty.teachers.show', $this->ana->id))->assertOk())->querySelector('[data-testid="reset-password-default"]');
+
+        expect(textOf($item))->toBe('Restablecer sin correo Solo el administrador restablece contraseñas.')
+            ->and($item->getAttribute('aria-disabled'))->toBe('true');
+
+        teacherRecord($this->{$who}, $this->ana)->call('resetPasswordToDefault')->assertForbidden();
+
+        expect($this->docente->fresh()->password)->toBe($before);
         Notification::assertNothingSent();
     })->with(['jefe', 'subdireccion']);
 });
@@ -543,6 +602,7 @@ describe('alcance', function () {
         'guardar datos' => ['saveData', []],
         'desactivar' => ['toggleActive', []],
         'restablecer contraseña' => ['resetPassword', []],
+        'restablecer sin correo' => ['resetPasswordToDefault', []],
         'confirmar quitar asignación' => ['confirmRemoveAdscription', [':adscription']],
         'hacer principal' => ['setPrimary', [':adscription']],
         'agregar plaza' => ['createPosition', []],

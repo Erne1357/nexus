@@ -13,7 +13,24 @@ use App\Modules\Core\Models\MailConnection;
  */
 final readonly class MailConnectionQuery
 {
+    public const string NO_ACCOUNT = 'No hay cuenta de envío conectada';
+
     public function __construct(private MicrosoftGraph $graph) {}
+
+    /**
+     * CF-08: por qué hoy no sale ningún correo; nulo si puede salir. Solo cuenta con el transporte `microsoft-graph`
+     * (el único que necesita la cuenta conectada): sin conexión, o con una vencida, no hay cuenta de envío.
+     */
+    public function sendingBlocker(): ?string
+    {
+        if ((string) config('mail.default') !== 'microsoft-graph') {
+            return null;
+        }
+
+        $connection = $this->current();
+
+        return $connection === null || $connection->expired_at !== null ? self::NO_ACCOUNT : null;
+    }
 
     public function current(): ?MailConnection
     {

@@ -16,7 +16,7 @@
             <div class="flex min-h-dvh flex-col">
                 <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
                     <div class="min-w-0 flex-1">
-                        <h2 id="suggestions-title" class="text-xl font-bold leading-tight"><span class="font-mono">{{ $block->subjectCode }}</span> {{ $block->subjectName }}</h2>
+                        <h2 id="suggestions-title" class="text-xl font-bold leading-tight"><span class="font-mono">{{ $block->subjectCode }}</span> <x-core::subject-link :id="$block->subjectId" :name="$block->subjectName" /></h2>
                         <p class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-neutral">
                             @if ($block->campus)
                                 <x-core::campus-tag :campus="$block->campus" decorative />

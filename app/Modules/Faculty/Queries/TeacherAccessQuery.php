@@ -4,6 +4,7 @@ namespace App\Modules\Faculty\Queries;
 
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\AccessInvitationLink;
@@ -23,6 +24,7 @@ final class TeacherAccessQuery
         private readonly InvitationRelease $releases,
         private readonly UserAccountRules $accounts,
         private readonly SelectionQueueMembership $selectionQueues,
+        private readonly MailConnectionQuery $mail,
     ) {}
 
     /**
@@ -107,7 +109,18 @@ final class TeacherAccessQuery
     {
         $user = $this->userOf($teacher);
 
-        return $user === null ? 'El docente no tiene usuario.' : $this->accounts->resetBlocker($user);
+        return $user === null ? 'El docente no tiene usuario.' : $this->accounts->resetBlocker($user) ?? $this->mail->sendingBlocker();
+    }
+
+    /**
+     * CF-10: por qué el admin no le restablece desde la ficha la contraseña a la por defecto, sin correo
+     * (ResetUserPasswordToDefault), o null si se puede.
+     */
+    public function resetDefaultBlocker(Teacher $teacher, User $actor): ?string
+    {
+        $user = $this->userOf($teacher);
+
+        return $user === null ? 'El docente no tiene usuario.' : $this->accounts->defaultResetBlocker($user, $actor);
     }
 
     /**

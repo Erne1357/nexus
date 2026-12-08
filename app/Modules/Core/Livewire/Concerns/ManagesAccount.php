@@ -5,11 +5,13 @@ namespace App\Modules\Core\Livewire\Concerns;
 use App\Modules\Core\Actions\DeactivateUser;
 use App\Modules\Core\Actions\InviteUser;
 use App\Modules\Core\Actions\ReactivateUser;
+use App\Modules\Core\Actions\ResetUserPasswordToDefault;
 use App\Modules\Core\Actions\SendUserPasswordReset;
 use App\Modules\Core\Actions\UpdateUserProfile;
 use App\Modules\Core\Enums\DeactivationReason;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\PasswordResetTokens;
@@ -21,7 +23,8 @@ use Throwable;
 /**
  * Las acciones del menú «Acciones» de la cuenta en la ficha de la persona (1.22-C1 y C2): «Editar datos»
  * (UpdateUserProfile, en un `x-modal`), «Enviar invitación» o «Reenviar invitación» (InviteUser, CF-07, con
- * `x-confirm`), «Restablecer contraseña» (SendUserPasswordReset, CF-08, con `x-confirm`), «Dar de baja»
+ * `x-confirm`), «Restablecer y enviar por correo» (SendUserPasswordReset, CF-08, con `x-confirm`), «Restablecer sin correo»
+ * (ResetUserPasswordToDefault, CF-10, con `x-confirm`), «Dar de baja»
  * (DeactivateUser, CF-05 y CF-09, en un `x-drawer` con la vista previa) y «Reactivar» (ReactivateUser, CF-06, que
  * también invita, con `x-confirm`), según ADR-0023. Cada método vuelve a autorizar la ficha (RoleAssignmentPolicy) y
  * su ability de UserPolicy, porque una petición puede llegar con una página que abrió otra sesión. Los rechazos de las
@@ -77,9 +80,10 @@ trait ManagesAccount
     }
 
     /**
-     * CF-08: el enlace de AC-16 a su correo institucional. El resultado, o por qué no se pudo, en un toast.
+     * CF-08: el enlace de AC-16 a su correo institucional. El resultado, o por qué no se pudo, en un toast; sin cuenta de
+     * envío conectada lo dice y manda a «Restablecer sin correo» (CF-10), en vez de un fallo que parece pasajero.
      */
-    public function sendPasswordReset(PeopleQuery $people, SendUserPasswordReset $sendUserPasswordReset, PasswordResetTokens $tokens): void
+    public function sendPasswordReset(PeopleQuery $people, SendUserPasswordReset $sendUserPasswordReset, PasswordResetTokens $tokens, MailConnectionQuery $mail): void
     {
         $person = $this->accountPerson($people, 'resetPassword');
 
@@ -91,12 +95,38 @@ trait ManagesAccount
             return;
         } catch (Throwable $exception) {
             report($exception);
-            $this->error('No se mandó el enlace', 'El correo no salió. Inténtalo otra vez en unos minutos.');
+            $this->error('No se mandó el enlace', e($mail->sendingBlocker() !== null
+                ? $mail->sendingBlocker().'. Usa «Restablecer sin correo».'
+                : 'El correo no salió. Inténtalo otra vez en unos minutos.'));
 
             return;
         }
 
         $this->success('Enlace enviado', e("Enlace enviado a {$email}. Vale {$tokens->minutes()} minutos."));
+    }
+
+    /**
+     * CF-10: «Restablecer sin correo»: la contraseña por defecto con cambio obligatorio, sin mandar nada. El admin no la
+     * ve. El resultado, o por qué no se pudo, en un toast.
+     */
+    public function resetPasswordToDefault(PeopleQuery $people, ResetUserPasswordToDefault $resetUserPasswordToDefault): void
+    {
+        $person = $this->accountPerson($people, 'resetPassword');
+
+        try {
+            $resetUserPasswordToDefault->handle($person, auth()->user());
+        } catch (ValidationException $exception) {
+            $this->error('No se restableció', e((string) collect($exception->errors())->flatten()->first()));
+
+            return;
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->error('No se restableció', 'No se pudo poner la contraseña por defecto. Revisa la configuración e inténtalo otra vez.');
+
+            return;
+        }
+
+        $this->success('Contraseña restablecida', 'Se puso la contraseña por defecto; deberá cambiarla al entrar.');
     }
 
     /**

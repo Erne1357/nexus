@@ -85,10 +85,12 @@ final class MyLoadQuery
                     'group_code' => $group['code'],
                     'subject_name' => $group['subject_name'],
                     'subject_code' => $group['subject_code'],
+                    'subject_id' => $group['subject_id'] ?? null,
                     'campus_code' => $group['campus_code'],
                     'campus_name' => $group['campus_name'],
                     'counts_teacher_hours' => $group['counts_teacher_hours'] ?? true,
                     'room' => $session['room'],
+                    'room_id' => $session['room_id'] ?? null,
                     'kind' => $session['kind'],
                     'time' => $session['time'],
                     'start' => $session['start'],
@@ -184,7 +186,7 @@ final class MyLoadQuery
             ->where('teacher_id', $teacher->id)
             ->with(['subject:id,code,name,theory_hours,practice_hours,counts_teacher_hours', 'campus:id,code,name', 'department:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
             ->get()
-            ->reject(fn (Group $group): bool => $published->isPublished($group->modality_id, $group->department_id));
+            ->reject(fn (Group $group): bool => $published->isPublished($group->modality_id, $group->teachingDepartmentId()));
 
         $publishedGroups = $published->teacher($teacher->id);
         // PL-02: la versión publicada no guarda si la materia cuenta en la carga del docente; se lee de la materia de hoy.
@@ -234,6 +236,7 @@ final class MyLoadQuery
         return [
             'id' => $group->id,
             'code' => $group->code,
+            'subject_id' => $group->subject->id,
             'subject_code' => $group->subject->code,
             'subject_name' => $group->subject->name,
             'campus_code' => $group->campus->code,
@@ -243,7 +246,7 @@ final class MyLoadQuery
             'counts_teacher_hours' => (bool) $group->subject->counts_teacher_hours,
             'schedule' => SessionLabels::schedule($group->sessions),
             'sessions' => $group->sessions
-                ->map(fn (GroupSession $session): array => self::session($session->day, (string) $session->starts_at, (string) $session->ends_at, $session->room?->code, $session->kind->value))
+                ->map(fn (GroupSession $session): array => self::session($session->day, (string) $session->starts_at, (string) $session->ends_at, $session->room?->code, $session->kind->value, $session->room?->id))
                 ->values()
                 ->all(),
             'published' => null,
@@ -258,6 +261,7 @@ final class MyLoadQuery
         return [
             'id' => $group->id,
             'code' => $group->code,
+            'subject_id' => $group->subject['id'] ?? null,
             'subject_code' => $group->subject['code'],
             'subject_name' => $group->subject['name'],
             'campus_code' => $campus?->code ?? ($group->campus['code'] ?? ''),
@@ -266,15 +270,15 @@ final class MyLoadQuery
             'hours' => SubjectTeacherHours::of((int) $group->subject['theory_hours'], (int) $group->subject['practice_hours'], $countsTeacherHours),
             'counts_teacher_hours' => $countsTeacherHours,
             'schedule' => SessionLabels::published($group->sessions),
-            'sessions' => array_map(fn (PublishedSession $session): array => self::session($session->day, $session->startsAt, $session->endsAt, $session->room['code'] ?? null, $session->kind), $group->sessions),
+            'sessions' => array_map(fn (PublishedSession $session): array => self::session($session->day, $session->startsAt, $session->endsAt, $session->room['code'] ?? null, $session->kind, $session->room['id'] ?? null), $group->sessions),
             'published' => ['version' => $group->version, 'at' => $group->publishedAt],
         ];
     }
 
     /**
-     * @return array{day: int, start: int, end: int, time: string, room: ?string, kind: string}
+     * @return array{day: int, start: int, end: int, time: string, room: ?string, room_id: ?string, kind: string}
      */
-    private static function session(int $day, string $startsAt, string $endsAt, ?string $room, string $kind): array
+    private static function session(int $day, string $startsAt, string $endsAt, ?string $room, string $kind, ?string $roomId = null): array
     {
         return [
             'day' => $day,
@@ -282,6 +286,8 @@ final class MyLoadQuery
             'end' => Minutes::of($endsAt),
             'time' => SessionLabels::span($startsAt, $endsAt),
             'room' => $room,
+            // El id del salón para enlazarlo al mapa (LV-02); el horario del SII no lo trae.
+            'room_id' => $roomId,
             'kind' => $kind,
         ];
     }

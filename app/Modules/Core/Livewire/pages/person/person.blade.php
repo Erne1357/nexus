@@ -5,7 +5,7 @@
     «Nombramientos» (core::people.timeline y core::people.assignment); y, en la columna lateral (debajo desde
     1200 px hacia abajo), «Cuenta», «¿Quién ocupa un puesto?» y la bitácora de sus puestos. «Nombrar» abre un cajón que
     pide solo el alcance que el puesto necesita. Junto a «Nombrar», el menú «Acciones» de la cuenta (1.22-C1 y C2):
-    «Editar datos» en un modal, «Enviar invitación» o «Restablecer contraseña» según su acceso, y «Dar de baja» en un
+    «Editar datos» en un modal, «Enviar invitación» o «Restablecer y enviar por correo» o «Restablecer sin correo» según su acceso, y «Dar de baja» en un
     cajón con su vista previa. Quien solo consulta (el directivo, AZ-03) no ve «Nombrar», «Terminar…», el menú ni los
     cajones: cada uno sale solo con su ability.
 --}}
@@ -19,11 +19,8 @@
 <div class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div class="flex min-w-0 items-center gap-4">
-            @if (($photo = \App\Modules\Core\Support\StaffPhotoUrl::for($record->person, mini: true)) !== null)
-                <img src="{{ $photo }}" alt="" data-testid="person-photo" class="h-14 w-14 shrink-0 rounded-full bg-base-300 object-cover object-top" />
-            @else
-                <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-base-300 text-lg font-semibold" aria-hidden="true">{{ $record->initials() }}</span>
-            @endif
+            <x-core::avatar :photo="\App\Modules\Core\Support\StaffPhotoUrl::for($record->person, mini: true)" :initials="$record->initials()" data-testid="person-photo" class="h-14 w-14 shrink-0 rounded-full bg-base-300 object-cover object-top"
+                initials-class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-base-300 text-lg font-semibold" />
 
             <div class="min-w-0">
                 <a href="{{ route('core.people') }}" wire:navigate data-testid="back-to-people" class="inline-flex items-center gap-1.5 text-sm font-medium text-primary max-md:min-h-11">
@@ -139,7 +136,7 @@
                 <div class="space-y-3" data-testid="assignments">
                     @forelse ($record->assignments as $row)
                         <div wire:key="assignment-{{ $row['assignment']->id }}">
-                            @include('core::people.assignment', ['row' => $row, 'mayEnd' => $mayEnd])
+                            @include('core::people.assignment', ['row' => $row, 'mayEnd' => $mayEnd, 'tabs' => $tabsOf[$row['assignment']->id] ?? null, 'mayEditTabs' => $mayAppoint])
                         </div>
                     @empty
                         <p class="text-neutral" data-testid="assignments-empty">Todavía no tiene nombramientos.</p>
@@ -150,6 +147,8 @@
 
         <div class="min-w-0 space-y-5">
             @include('core::people.account')
+
+            <livewire:core::components.unit-memberships :person-id="$person->id" :key="'memberships-'.$person->id" />
 
             <section aria-labelledby="who-title" class="rounded-box border border-base-300 bg-base-100 p-4" data-testid="who">
                 <h2 id="who-title" class="mb-3 text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">¿Quién ocupa un puesto?</h2>
@@ -225,6 +224,10 @@
         <x-drawer wire:model.live="showModal" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="appoint-title" data-testid="appoint-drawer">
             @include('core::people.appoint-drawer', ['person' => $person, 'isCoordinator' => $isCoordinator])
         </x-drawer>
+    @endif
+
+    @if ($mayAppoint)
+        @include('core::people.tabs-drawer')
     @endif
 
     @if ($abilities['deactivate'])

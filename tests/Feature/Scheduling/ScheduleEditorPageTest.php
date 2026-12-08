@@ -8,12 +8,14 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -282,6 +284,24 @@ describe('coordinador de la carrera dueña', function () {
         $page->call('choosePlan', $retired->id)->assertOk()->assertSet('semester', '2')->assertSee('ACF-0902 · R');
     });
 
+    it('con cinco retículas el segmentado se desplaza dentro de su caja y sus botones no se encogen: la página no desborda', function () {
+        view()->share('errors', new ViewErrorBag);
+        $plans = array_map(fn (int $n): array => ['id' => (string) $n, 'code' => 'ISIC-200'.$n.'-001', 'is_current' => $n === 1, 'is_active' => true, 'unscheduled' => $n], range(1, 5));
+        $html = view('scheduling::editor.controls', [
+            'careers' => [['id' => $this->isc->id, 'code' => 'ISC', 'name' => 'Ingeniería en Sistemas Computacionales']],
+            'career' => $this->isc, 'plan' => $this->oldPlan, 'view' => 'semestre', 'teacherOptions' => [], 'roomOptions' => [],
+            'plans' => $plans, 'semesters' => [['semester' => 3, 'unscheduled' => 2]],
+            'modalityOptions' => collect([modalityOf('PRES')]), 'shownModality' => modalityOf('PRES'),
+            'campusOptions' => collect([$this->campus]), 'campusCode' => $this->campus->code, 'campusCounts' => null,
+        ])->render();
+        $dom = domOf($html);
+        $strip = $dom->querySelector('[data-testid="plan-strip"]');
+
+        expect($strip->getAttribute('class'))->toContain('max-w-full')->toContain('overflow-x-auto')->toContain('relative')
+            ->and($strip->parentNode->getAttribute('class'))->toContain('min-w-0')->toContain('max-w-full')
+            ->and($dom->querySelector('[data-testid="plan-ISIC-2005-001"]')->getAttribute('class'))->toContain('shrink-0');
+    });
+
     it('con una sola retícula la muestra como texto y, si es vieja, con «Prioridad» y sus grupos sin acomodar', function () {
         view()->share('errors', new ViewErrorBag);
         $html = view('scheduling::editor.controls', [
@@ -401,7 +421,8 @@ describe('coordinador de la carrera dueña', function () {
             ->and($save?->hasAttribute('disabled'))->toBeTrue()
             ->and($save?->hasAttribute('x-bind:disabled'))->toBeFalse()
             ->and($dom->querySelector('[data-testid=room-gate]'))->toBeNull()
-            ->and($dom->querySelector('[data-testid=session-room]'))->not->toBeNull();
+            ->and($dom->querySelector('[data-testid=session-room]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
     it('cambiar el tipo en el cajón no vuelve a validar el grupo: valida al abrir y al guardar', function () {
@@ -427,6 +448,51 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSee('Lo asigna Asignación docente')
             ->assertSeeText('2 de 2 h')
             ->assertSee('Cupos por carrera');
+    });
+
+    it('LV-01 y LV-03: en la bandeja el grupo con docente lleva el relleno «asignado» y la cadena sigue siendo su riel; el que no, el faltante único', function () {
+        $this->calcGroup->update(['teacher_id' => Teacher::factory()->create(['name' => 'Ana Ruiz'])->id]);
+        $dom = domOf(editorAs($this->coordinator));
+        $piece = $dom->querySelector('[data-testid=tray] [data-group="'.$this->calcGroup->id.'"]');
+        $other = $dom->querySelector('[data-testid=tray] [data-group]:not([data-group="'.$this->calcGroup->id.'"])');
+
+        expect($piece->getAttribute('class'))->toContain('bg-assigned')->toContain('shadow-[inset_4px_0_0_var(--chain)]')
+            ->and(textOf($piece->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
+            ->and($piece->querySelector('a[data-entity="teacher"]'))->toBeNull()
+            ->and($other->getAttribute('class'))->not->toContain('bg-assigned')
+            ->and(textOf($other->querySelector('[data-missing]')))->toBe('Sin docente');
+    });
+
+    it('LV-01: en la semana la sesión de un grupo con docente lleva el relleno lila y conserva el riel de su cadena; la de uno sin docente, no', function () {
+        $with = GroupSession::factory()->for($this->calcGroup)->on(1, '07:00', '09:00')->create();
+        $without = editorGroup($this->calculus, 'Z');
+        $bare = GroupSession::factory()->for($without)->on(2, '07:00', '09:00')->create();
+        $this->calcGroup->update(['teacher_id' => Teacher::factory()->create(['name' => 'Ana Ruiz'])->id]);
+        $dom = domOf(editorAs($this->coordinator));
+        $assigned = $dom->querySelector('[data-session="'.$with->id.'"]');
+        $free = $dom->querySelector('[data-session="'.$bare->id.'"]');
+
+        expect($assigned->getAttribute('class'))->toContain('bg-assigned')->toContain('shadow-[inset_4px_0_0_var(--chain)]')->toContain('--chain:')
+            ->and($free->getAttribute('class'))->not->toContain('bg-assigned')->toContain('shadow-[inset_4px_0_0_var(--chain)]');
+    });
+
+    it('LV-01, LV-02 y LV-03: el cajón del grupo pinta «asignado» al que tiene docente, con su materia y su ficha; sin docente, el faltante', function () {
+        $drawer = editorDrawerAs($this->coordinator, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id);
+        $free = domOf($drawer)->querySelector('[data-testid="group-drawer-teacher"]');
+
+        expect($free->hasAttribute('data-assigned'))->toBeFalse()
+            ->and(textOf($free->querySelector('[data-missing]')))->toBe('Sin docente');
+
+        $teacher = Teacher::factory()->create(['name' => 'Ana Ruiz']);
+        $this->calcGroup->update(['teacher_id' => $teacher->id]);
+        $dom = domOf(editorDrawerAs($this->coordinator, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id));
+        $box = $dom->querySelector('[data-testid="group-drawer-teacher"]');
+
+        expect($box->hasAttribute('data-assigned'))->toBeTrue()
+            ->and($box->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and(textOf($box->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
+            ->and($dom->querySelector('[data-testid="group-drawer"] [data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and($dom->querySelector('[data-testid="group-drawer"] h2 [data-entity="subject"]'))->not->toBeNull();
     });
 
     it('marca la sesión con choque duro con su regla y la lista en «Choques del semestre» con «Ver»', function () {
@@ -615,6 +681,19 @@ describe('jefe del departamento de la materia', function () {
 });
 
 describe('Subdirección', function () {
+    it('GD-01: si el grupo lo imparte otro departamento, los cajones nombran al que imparte y no al de la materia', function () {
+        $this->calcGroup->update(['teaching_department_id' => $this->sc->id]);
+        $session = GroupSession::factory()->for($this->calcGroup)->on(1, '07:00', '09:00')->create();
+        $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
+
+        editorDrawerAs($subdireccion, SESSION_DRAWER)->dispatch('open-session', id: $session->id)
+            ->assertSee('Solo lectura: acomodan sus sesiones el coordinador de ISC y el jefe de Sistemas y Computación.')
+            ->assertDontSee('el jefe de Ciencias Básicas');
+        editorDrawerAs($subdireccion, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id)
+            ->assertSee('SC · Sistemas y Computación')
+            ->assertDontSee('CB · Ciencias Básicas');
+    });
+
     it('ve el semestre y los grupos sin editar: el motivo va una vez en la barra y las celdas no colocan', function () {
         $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
         $page = editorAs($subdireccion, ['carrera' => $this->isc->id])->assertSee('ACF-0904 · A')->call('pick', $this->calcGroup->id)->assertSee('Solo lectura');

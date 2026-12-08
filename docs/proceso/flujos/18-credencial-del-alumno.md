@@ -22,7 +22,7 @@ nombra al personal de Comunicación, en [Personas, puestos y permisos](02-person
 |---|---|---|
 | Alumno (`alumno`) | `students.my_record.view` y `students.credential_request.create` (personales, sobre lo suyo) | Ve su credencial y su QR, pide la reposición o la foto y cancela su solicitud mientras está «Solicitada». |
 | Jefa de Comunicación y Difusión (`jefe_departamento` sobre la unidad `COMUNICACION`) | `students.credential_request.manage`, `students.photo.manage`, `core.staff_photo.manage`, `core.unit_staff.appoint` (solo valen sobre esa unidad) | Atiende la bandeja, fija los plazos, sube fotos de alumnos y del personal, y nombra a su personal de área. |
-| Personal de área de Comunicación (`personal` sobre `COMUNICACION`) | `students.credential_request.manage`, `students.photo.manage`, `core.staff_photo.manage` | Lo mismo que la jefa, salvo nombrar personal. |
+| Personal de área de Comunicación (`personal` sobre `COMUNICACION`) | `students.credential_request.manage`, `students.photo.manage`, `core.staff_photo.manage` | Lo que la jefa le dio por pestaña (CO-14): «Fotos de alumnos», «Fotos del personal», «Solicitudes de credencial» con sus «Plazos»; sin pestañas no ve la pantalla. No nombra personal. |
 | Admin | Concesión implícita, salvo `students.my_record.view` y `students.credential_request.create` (no es alumno) | Todo lo de Comunicación. |
 | Personal que consulta alumnos (Subdirección, directivo, jefes académicos, coordinadores) | `students.student.view` (con su alcance de modalidad, campus, unidad y carrera) | Ve la pestaña «Credencial» de la ficha del alumno, sin QR, y su historial de solicitudes. |
 | Quien escanea el QR | Ninguno, sin sesión | Abre la página de verificación. |
@@ -98,15 +98,15 @@ flowchart TB
     subgraph COM["Comunicación y Difusión"]
         F1(["Abre «Fotos de alumnos» o «Fotos del personal»"])
         F2["Busca a la persona y abre su foto"]
-        F3["Elige una imagen y revisa el recorte 3:4"]
+        F3["Ve el formato antes de elegir, elige una imagen y compara «Actual» con «Nueva» (recorte 3:4)"]
         F4["Quita la foto de alguien del personal"]
         F5["Sube un ZIP con un archivo por persona"]
         F6["Ve el avance y el reporte por archivo"]
     end
     subgraph SIS["Nexus (automático)"]
         S1{"¿jpg, png o webp, hasta 10 MB y legible?"}
-        S2[["Rechaza con el motivo"]]
-        S3[["Recorta 3:4, reduce a 600 por 800 y la guarda"]]
+        S2[["Rechaza con el motivo, una sola vez"]]
+        S3[["Recorta 3:4, reduce a 600 por 800 y la guarda<br/>(sin año de ingreso: carpeta sin-anio)"]]
         S4[["Conserva la foto anterior sin borrarla"]]
         S5{"¿Es foto de alumno?"}
         S6[["Marca sus solicitudes abiertas que piden foto"]]
@@ -232,8 +232,8 @@ stateDiagram-v2
 | 9 | Comunicación | Drawer, «Entregar» | `DeliverCredentialRequest` | Desde `lista`; desde `citada` si es solo de foto. Si pidió foto, debe tener `photo_updated_at` (se subió una foto mientras estaba abierta, CO-S8); si no, «Sube la foto del alumno antes de entregar.» | `entregada`, `delivered_at`; bitácora `credential_request_delivered`; empieza el plazo para pedir otra | Alumno: «Tu solicitud de credencial se entregó» |
 | 10 | Comunicación | Drawer, «Rechazar», o «Rechazar» del menú del renglón → modal (`x-modal`) | `RejectCredentialRequest` | Motivo obligatorio (hasta 500 caracteres); desde `solicitada`, `citada` o `lista` | `rechazada`, `rejected_at`, `rejection_reason`; bitácora `credential_request_rejected` | Alumno: «Rechazaron tu solicitud de credencial», con el motivo |
 | 11 | Comunicación | Bandeja, «Plazos» → drawer | `UpdateSettings` (Core) | De 0 a 3650 días cada uno; 0 es sin límite | `students.credential_reposition_days` y `students.credential_photo_days` | — |
-| 12 | Comunicación | «Fotos de alumnos» (`/comunicacion/fotos-alumnos`, `communication.student-photos`): tabla con foto, búsqueda, filtros «Sin foto / Con foto» y «Vigentes»; «Acciones» → drawer | `SetStudentPhoto` | `students.photo.manage`; el número de control debe traer el año de ingreso; la imagen pasa `PhotoNormalizer` (tipo real jpg, png o webp, hasta 10 MB, hasta 8000 px por lado y 25 millones de píxeles) | Guarda `<AAAA>/<número de control>.jpg` (600×800, recorte 3:4) en el disco `student_photos` y mueve la anterior a `_anteriores/`; bitácora sobre el alumno «Cambió la foto de la credencial»; evento `StudentPhotoChanged` | Nadie |
-| 13 | Comunicación | «Fotos de alumnos», «Subir ZIP» → drawer | `StorePhotoBatch` (tipo `alumnos`) y luego el job `ProcessPhotoBatch` | ZIP legible de hasta 19 MB (19 000 KB) y hasta 2000 entradas (cuentan también las carpetas y los archivos ocultos). Cada archivo se llama `<número de control>.<ext>` (sin distinguir mayúsculas; carpetas, `__MACOSX` y ocultos se ignoran) | Lote en `photo_batches` (ver «Estados»); cada archivo válido pasa por `SetStudentPhoto`; reporte por archivo; el ZIP se borra al terminar | Nadie |
+| 12 | Comunicación | «Fotos de alumnos» (`/comunicacion/fotos-alumnos`, `communication.student-photos`): tabla con foto, búsqueda, filtros «Sin foto / Con foto» y «Vigentes»; «Acciones» → drawer | `SetStudentPhoto` | `students.photo.manage`; la pantalla dice el formato antes de elegir el archivo («JPG, PNG o WebP, hasta 10 MB»; el nombre del archivo no importa), el navegador filtra por tipo y avisa del peso, la vista previa muestra «Actual» y «Nueva» lado a lado en marcos 3:4 y un error del servidor sale una sola vez (CO-06); la imagen pasa `PhotoNormalizer` (tipo real jpg, png o webp, hasta 10 MB, hasta 8000 px por lado y 25 millones de píxeles) | Guarda `<AAAA>/<número de control>.jpg` (600×800, recorte 3:4); un número de control sin año de ingreso legible guarda `sin-anio/<número de control>.jpg` y cuenta en «Con foto» igual (AC-20, supuesto por confirmar) en el disco `student_photos` y mueve la anterior a `_anteriores/`; bitácora sobre el alumno «Cambió la foto de la credencial»; evento `StudentPhotoChanged` | Nadie |
+| 13 | Comunicación | «Fotos de alumnos», «Subir ZIP» → drawer | `StorePhotoBatch` (tipo `alumnos`) y luego el job `ProcessPhotoBatch` | ZIP legible de hasta 19 MB (19 000 KB) y hasta 2000 entradas (cuentan también las carpetas y los archivos ocultos). Cada archivo se llama `<número de control>.<ext>` (sin distinguir mayúsculas; carpetas, `__MACOSX` y ocultos se ignoran); un número de control que no existe queda «sin persona», y el de un alumno conocido sin año de ingreso legible se guarda en `sin-anio/` (antes quedaba «sin persona»; supuesto por confirmar) | Lote en `photo_batches` (ver «Estados»); cada archivo válido pasa por `SetStudentPhoto`; reporte por archivo; el ZIP se borra al terminar | Nadie |
 | 14 | Comunicación | «Fotos del personal» (`/comunicacion/fotos-personal`, `communication.staff-photos`): foto por persona, «Quitar foto» con confirmación en modal y «Subir ZIP» | `SetStaffPhoto`, `RemoveStaffPhoto`, `StorePhotoBatch` (tipo `personal`) | `core.staff_photo.manage`. Nunca a un usuario de alumno («Es alumno»). En el ZIP, cada archivo se llama `<usuario>.<ext>` y la cuenta debe estar activa | Foto en el disco `staff_photos` (normal, miniatura y original); `users.photo_path` y `photo_updated_at`; quitar solo deja nulas las columnas; bitácora «Cambió la foto» o «Quitó la foto» | Nadie |
 | 15 | Personal con `students.student.view` | Ficha del alumno, pestaña «Credencial» (`/students/{student}?tab=credencial`, `students.show`) | Lee `StudentCredentialQuery::forStaff` y el historial; «Subir foto» o «Cambiar foto» con `SetStudentPhoto` | Ver la ficha pide `students.student.view` con su alcance; cambiar la foto pide además `students.photo.manage`. El reverso dice «El código QR solo lo genera el alumno desde su cuenta.» | Foto nueva, como en el paso 12 | Nadie |
 | 16 | Alumno | Reverso de su credencial (`students::components.credential-qr`) | `StudentCredentialQuery::qrFor` con `CredentialToken::issue` | Solo el dueño, con `students.my_record.view`, y solo si es activo o egresado; se vuelve a pedir al servidor cada 30 s | Nada (el código no se guarda) | — |
@@ -248,7 +248,8 @@ stateDiagram-v2
 - `CO-01` — operan la jefa y el personal de área de Comunicación y Difusión (y el admin); sus permisos solo valen
   sobre la unidad `COMUNICACION`.
 - `CO-03` — foto del personal: la suben y la quitan Comunicación y el admin; se normaliza y nunca se borra el archivo.
-- `CO-06` — foto del alumno, una por una o en lote; la anterior va a `_anteriores/` y nunca se borra.
+- `CO-06` — foto del alumno, una por una o en lote; la anterior va a `_anteriores/` y nunca se borra; vista previa «Actual» y «Nueva», formato antes de elegir, un solo error y `sin-anio/` para quien no trae año de ingreso.
+- `CO-13`, `CO-14`, `CO-15` — el personal de área se nombra entre el adscrito a la unidad y cada uno tiene solo las pestañas que le dio la jefa (la pantalla de cada pestaña pide su permiso).
 - `CO-07` — el alumno pide reposición, foto o ambas; credencial vigente, una abierta por tipo y plazo desde la última
   entregada de ese tipo, por día calendario de Ciudad Juárez.
 - `CO-08` — las transiciones de la solicitud; cualquier otra lanza error con «No se puede … una solicitud …».
