@@ -531,7 +531,12 @@
                                     <tr wire:key="mon-{{ $row['entry']->id }}" @class(['bg-info/10' => $row['current']])>
                                         <td class="font-mono">{{ $row['entry']->position }}</td>
                                         <td class="font-semibold">{{ $row['name'] }}@if ($row['admin_post'] !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" title="{{ $row['admin_post'] }}" data-testid="monitor-admin-post" />@endif</td>
-                                        <td class="whitespace-nowrap font-mono text-xs">{{ $row['entry']->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') }}</td>
+                                        <td class="whitespace-nowrap text-xs">
+                                            <span class="font-mono">{{ $row['entry']->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') }}</span>
+                                            @if (in_array((string) $row['entry']->id, $movable, true))
+                                                <x-button label="Cambiar turno" icon="o-clock" class="btn-ghost btn-xs" wire:click="openMove('{{ $row['entry']->id }}')" spinner="openMove('{{ $row['entry']->id }}')" data-testid="monitor-move-{{ $row['entry']->id }}" />
+                                            @endif
+                                        </td>
                                         <td>{{ $row['current'] ? 'En turno' : $row['entry']->status->label() }}</td>
                                         <td><span class="font-mono">{{ $row['hours'] }}</span> <span class="text-neutral">@if ($row['administrative'] !== null)· plaza administrativa: {{ $row['administrative'] }} h @else· frente a grupo: {{ $row['target'] }} h ({{ $row['target'] - 2 }} a {{ $row['target'] + 2 }}) @endif</span></td>
                                         <td class="font-mono text-xs">{{ $row['groups'] === [] ? '—' : implode(', ', $row['groups']) }}</td>
@@ -560,6 +565,35 @@
                     </x-card>
                 </div>
             </div>
+
+            {{-- SEL-25: cambiar el turno de quien todavía no elige --}}
+            <x-drawer wire:model.live="showMove" right close-on-escape class="w-full max-w-[480px] p-0!" role="dialog" aria-modal="true" aria-labelledby="move-turn-title" data-testid="move-turn-drawer">
+                @if ($moving)
+                    <form wire:submit="moveTurn" class="flex min-h-dvh flex-col">
+                        <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
+                            <div class="min-w-0 flex-1">
+                                <h2 id="move-turn-title" class="text-xl font-bold leading-tight">Cambiar turno</h2>
+                                <p class="mt-1 text-sm text-neutral">{{ $moving['name'] }}</p>
+                            </div>
+                            <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
+                        </header>
+
+                        <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
+                            <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
+                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás, y no puede encimarse con otro. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                            <div class="grid grid-cols-2 gap-3">
+                                <x-input label="Empieza" type="date" wire:model="moveOn" data-testid="move-turn-on" />
+                                <x-input label="A las" type="time" wire:model="moveAt" data-testid="move-turn-at" />
+                            </div>
+                        </div>
+
+                        <footer class="flex flex-col-reverse gap-2 border-t border-base-300 px-5 py-3 sm:flex-row sm:justify-end">
+                            <x-button label="Volver" class="max-sm:h-11" @click="close()" />
+                            <x-button type="submit" label="Cambiar turno" icon="o-check" class="btn-primary max-sm:h-11" spinner="moveTurn" data-testid="move-turn-save" />
+                        </footer>
+                    </form>
+                @endif
+            </x-drawer>
         @endif
     @endif
 

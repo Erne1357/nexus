@@ -21,6 +21,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\CancelSelection;
 use App\Modules\Staffing\Actions\Selection\CreateSelection;
 use App\Modules\Staffing\Actions\Selection\ImportSelectionCsv;
+use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
 use App\Modules\Staffing\Actions\Selection\ResolveSelectionEntry;
@@ -111,6 +112,15 @@ new #[Title('Orden de selección')] class extends Component
     public bool $showPublish = false;
 
     public bool $showCancel = false;
+
+    /** SEL-25: el renglón cuyo turno se cambia en el drawer, y la fecha y hora del inicio nuevo. */
+    public string $moveEntryId = '';
+
+    public string $moveOn = '';
+
+    public string $moveAt = '';
+
+    public bool $showMove = false;
 
     public function mount(string $seleccion = ''): void
     {
@@ -364,6 +374,52 @@ new #[Title('Orden de selección')] class extends Component
         $this->info('Selección cancelada.');
     }
 
+    /**
+     * «Cambiar turno» del monitor (SEL-25): abre el drawer con el turno actual del renglón.
+     */
+    public function openMove(string $entryId): void
+    {
+        $entry = $this->queueEntry($entryId);
+
+        $this->moveEntryId = (string) $entry->getKey();
+        $this->moveOn = (string) $entry->slot_starts_at?->format('Y-m-d');
+        $this->moveAt = (string) $entry->slot_starts_at?->format('H:i');
+        $this->resetErrorBag('moveOn');
+        $this->showMove = true;
+    }
+
+    /**
+     * Guarda el turno nuevo (MoveSelectionTurn); un rechazo sale como error del campo.
+     */
+    public function moveTurn(MoveSelectionTurn $move): void
+    {
+        $entry = $this->queueEntry($this->moveEntryId);
+        $this->resetErrorBag('moveOn');
+
+        try {
+            $startsAt = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->moveOn} {$this->moveAt}", config('app.timezone'));
+        } catch (Throwable) {
+            $startsAt = false;
+        }
+
+        if ($startsAt === false) {
+            $this->addError('moveOn', 'Escribe la fecha y la hora de inicio.');
+
+            return;
+        }
+
+        try {
+            $move->handle($entry, $startsAt, $this->actor());
+        } catch (ValidationException $e) {
+            $this->addError('moveOn', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->showMove = false;
+        $this->success('Turno cambiado.', e((string) $entry->teacher?->name));
+    }
+
     public function with(): array
     {
         $selection = $this->selection();
@@ -394,6 +450,10 @@ new #[Title('Orden de selección')] class extends Component
         $data['monitor'] = $selection->status !== SelectionStatus::Draft && $selection->status !== SelectionStatus::Cancelled
             ? app(SelectionMonitorQuery::class)->for($selection, CarbonImmutable::now())
             : null;
+        // SEL-25: las filas del monitor que admiten «Cambiar turno», y la del drawer.
+        $rows = collect($data['monitor']['rows'] ?? []);
+        $data['movable'] = $rows->filter(fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null)->map(fn (array $row): string => (string) $row['entry']->getKey())->values()->all();
+        $data['moving'] = $rows->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->moveEntryId);
         // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.
         $data['mailAutomatic'] = SelectionMail::automatic();
 
@@ -471,6 +531,14 @@ new #[Title('Orden de selección')] class extends Component
         $this->authorizeManage($selection);
 
         return $selection;
+    }
+
+    /**
+     * Un renglón de la cola de la selección que se maneja (el id viene del navegador).
+     */
+    private function queueEntry(string $entryId): SelectionEntry
+    {
+        return KeyLookup::findOrFail(SelectionEntry::query()->with('teacher:id,name')->where('selection_id', $this->managed()->getKey()), $entryId);
     }
 
     private function authorizeManage(Selection $selection): void

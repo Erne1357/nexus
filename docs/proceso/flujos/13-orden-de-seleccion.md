@@ -25,7 +25,7 @@ misma carga.
 
 | Actor | Permiso o puesto en el código | Qué hace aquí |
 |---|---|---|
-| Administrador | `staffing.selection.manage` (no se concede a ningún puesto en `grants()`: lo tiene el admin) | Crea, prepara, publica y cancela la selección; sigue el monitor; envía o reenvía invitaciones |
+| Administrador | `staffing.selection.manage` (no se concede a ningún puesto en `grants()`: lo tiene el admin) | Crea, prepara, publica y cancela la selección; sigue el monitor; envía o reenvía invitaciones; cambia el turno de quien todavía no elige (SEL-25) |
 | Docente de la cola | `staffing.selection.pick_own` (puesto `docente`, permiso personal) y un renglón en la cola de una selección ya publicada, siendo docente activo adscrito al departamento | Toma y suelta grupos en su turno, elige salón, termina o confirma su carga, confirma horas de su elección previa |
 | Jefe de departamento y JPD | `staffing.selection.view` y `staffing.teacher.assign` (puestos `jefe_departamento`, `jefe_proyecto_docente`) | Ven el horario de la selección, asignan o quitan docentes a mano a cualquier hora; reciben la lista de pendientes al terminar |
 | Subdirección y directivos | `staffing.selection.view` | Ven el horario de la selección, de solo lectura |
@@ -257,7 +257,12 @@ flowchart TB
         J1["Reciben la lista de pendientes"]
         J2["Asignan o quitan a mano<br/>desde el horario de la selección"]
     end
+    subgraph ADM["Administrador"]
+        A1["Antes de la ronda extra, cambia el turno<br/>de quien todavía no elige (SEL-25)"]
+    end
 
+    A1 -.->|"avisa su hora nueva"| D1
+    A1 --> R14
     R1 --> R2
     R2 -->|"no"| R14
     R2 -->|"sí"| R3
@@ -408,7 +413,7 @@ stateDiagram-v2
     pending_extra --> unresolved : Termina la ronda extra sin que cierre
     unresolved --> done : Confirma su carga
     done --> waiting : Se le quita la elección previa, o la selección vuelve a borrador
-    pending_extra --> waiting : La selección vuelve a borrador
+    pending_extra --> waiting : La selección vuelve a borrador, o el admin le cambia el turno antes de la ronda extra (SEL-25)
     unresolved --> waiting : La selección vuelve a borrador
 ```
 
@@ -451,6 +456,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 | 15 | Jefe, JPD | Horario de la selección (el jefe llega por «Mi espacio › Orden de selección»), drawer «Asignar a…» | `AssignTeacher` y, si también asigna salones, `AssignSessionRoom` | `staffing.teacher.assign` sobre el grupo; a cualquier hora; un docente de la cola; el salón, del campus del grupo, del departamento y confirmado, con las reglas de salón de siempre (HC-02 duro); sin HC-01, HC-09 ni HC-22 | Asigna sin motivo de HC-16 («Asignación durante la orden de selección») o con el que escriba, y el salón | Nadie |
 | 16 | Jefe, JPD | Drawer, «Quitar docente» | `UnassignTeacher` | Motivo obligatorio (hasta 500 caracteres) | El grupo queda libre; sus salones no cambian | Nadie |
 | 17 | Admin | Monitor (se refresca cada 10 s), «Acceso a Nexus»: «Enviar invitación» a quien nunca se invitó, «Reenviar invitación» después; el renglón dice cuándo salió la última | `InviteTeacherAccess` (Faculty) | `inviteAccess` sobre el docente; uno de la cola sin acceso cuya invitación no salió, venció o sigue vigente. Sale aunque «Correos automáticos del orden de selección» esté apagado (SEL-24) | Nueva invitación; la anterior deja de servir | Al docente, la invitación (ver [Acceso y cuenta](01-acceso-y-cuenta.md)) |
+| 17 bis | Admin | Monitor, «Avance por docente», «Cambiar turno» en la fila (drawer con el turno actual, la duración y la fecha y hora de inicio nuevas) | `MoveSelectionTurn` | SEL-25: `staffing.selection.manage`; selección publicada o en curso (en borrador se usa el paso 5; terminada, cancelada o en ronda extra, no); renglón `waiting`, o `pending_extra` sin cierre propio (quien cerró con menos horas vuelve a elegir en la ronda extra); no el de elección previa, el terminado ni el sin resolver; inicio nuevo en el futuro; no se encima con el turno de otro renglón («Se encima con el turno de…», como error del campo). Igual con el orden fijo (SEL-22) | Inicio y fin nuevos (el fin, inicio más `slot_minutes`); el renglón queda `waiting` sin marcas de aviso; el fin de la primera ronda pasa al del último turno; bitácora `selection_turn_moved` con el turno anterior y el nuevo | Al docente: «Ya puedes consultar tu turno de selección» con su hora nueva, por los canales de SEL-24; el reloj le avisa 10 minutos antes y al empezar |
 | 18 | Admin | «Cancelar la selección» (modal, en el paso 7 o en el monitor) | `CancelSelection` | Borrador o publicada, y sin hora de inicio o con la hora de inicio en el futuro | `cancelled`; las cargas se quedan en Asignación; nada se borra; bitácora `selection_cancelled` | Si estaba publicada: «Se canceló la selección de…» a cada docente de la cola con cuenta, salvo los de elección previa |
 
 ### Después de terminar
@@ -501,6 +507,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 - `SEL-20` — `academic-load:open-without-selection` abre las mismas cargas a Asignación sin publicar selección.
 - `SEL-22` — orden fijo del departamento: lo carga un paquete, con un turno por docente; no se recalcula (SEL-06, SEL-07 y SEL-10 no aplican), no se agrega a los que no vienen y regresar a borrador lo conserva (vaciar la cola lo regresa a criterios).
 - `SEL-24` — «Correos automáticos del orden de selección» (`staffing.selection_mail_automatic`, encendido por omisión): apagado, al publicar no sale la invitación y ningún aviso de la selección va por correo, solo a la campana; el admin invita desde el monitor.
+- `SEL-25` — con la selección publicada o en curso y antes de la ronda extra, el admin cambia el turno de quien todavía no elige: inicio futuro, misma duración, sin encimarse; vuelve a esperar, se le avisa y se recalcula el fin de la primera ronda.
 - `HC-01`, `HC-09`, `HC-22` — duros al tomar un grupo y al asignar a mano; `HC-08` solo avisa.
 - `HC-16` — con la selección viva o terminada sobre la carga, asignar a mano no exige motivo.
 - `CE-02` — el aviso de pendientes al jefe y al JPD va al buzón de su puesto.
@@ -521,6 +528,7 @@ selección publicada, en curso o en ronda extra, dentro del candado de la selecc
 | 10 minutos antes y al empezar cada turno extra | Nada cambia | El docente del turno | Campana y correo |
 | Al terminar la ronda extra | Los pendientes quedan `unresolved`; la selección termina | El jefe y el JPD del departamento (quienes tienen `staffing.teacher.assign` ahí; el admin no): la lista de sin resolver, con enlace al horario | Campana y correo al buzón del puesto |
 | Al cancelar una publicada | La selección queda cancelada | Los docentes de la cola con turno | Campana y correo |
+| Al cambiar el admin un turno (SEL-25) | El renglón vuelve a esperar con su hora nueva y sin marcas de aviso; el fin de la primera ronda se recalcula | El docente: su hora nueva; después, sus avisos de 10 minutos y de inicio | Campana y correo |
 
 - Cada aviso de turno se manda una sola vez (marca por renglón) y no se avisa de un turno que ya pasó. Si el reloj se
   atrasa, pone al día los estados; el turno vigente se calcula de las horas guardadas, así que la pantalla y las
@@ -578,7 +586,7 @@ elección previa y acceso a Nexus de cada docente.
 
 - Actions: `app/Modules/Staffing/Actions/Selection/` (`CreateSelection`, `SetSelectionLoads`, `ImportSelectionCsv`,
   `ResolveSelectionEntry`, `ScheduleSelection`, `RecomputeSelectionOrder`, `PublishSelection`,
-  `InviteSelectionTeachers`, `AdvanceSelections`, `PickSelectionGroup`, `ReleaseSelectionGroup`, `FinishMyLoad`,
+  `InviteSelectionTeachers`, `AdvanceSelections`, `MoveSelectionTurn`, `PickSelectionGroup`, `ReleaseSelectionGroup`, `FinishMyLoad`,
   `ConfirmPriorChoiceHours`, `CancelSelection`, `ResetSelectionToDraft`, y `Concerns/GuardsSelectionTurn`,
   `Concerns/LocksDraftSelections`); `app/Modules/Staffing/Actions/RecordPriorChoice.php`, `RemovePriorChoice.php`,
   `ImportPriorChoices.php`; `app/Modules/AcademicLoad/Actions/Transitions/OpenLoadForSelection.php`.
@@ -599,6 +607,6 @@ elección previa y acceso a Nexus de cada docente.
   `GroupTeacher.php`.
 - Pruebas: `tests/Feature/Staffing/Selection/` (en especial `PublishSelectionTest.php`, `AdvanceSelectionsTest.php`,
   `PickSelectionGroupTest.php`, `FinishMyLoadTest.php`, `SelectionNoticesTest.php`, `PriorChoiceTest.php`,
-  `ResetSelectionToDraftTest.php`, `SelectionFinishedTest.php`, `SelectionAdminPageTest.php`, `SelectionMailSwitchTest.php`);
+  `ResetSelectionToDraftTest.php`, `SelectionFinishedTest.php`, `SelectionAdminPageTest.php`, `SelectionMailSwitchTest.php`, `MoveSelectionTurnTest.php`);
   `tests/Unit/Staffing/Selection/` (`SelectionOrderTest.php`, `SelectionSlotsTest.php`, `SelectionTierTest.php`,
   `SelectionCsvTest.php`, `LoadBandTest.php`, `RoomEligibilityTest.php`).
