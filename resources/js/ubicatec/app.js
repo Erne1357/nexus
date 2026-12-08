@@ -561,7 +561,7 @@ function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
 const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,destroy};
 // Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open), los clics van a ED.tap y el puntero y el teclado pasan primero por ED (down, move, up, key).
-const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH});
+const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line:MT.linea});
 if(ED)Object.assign(api,ED.api);
 window.UbicaTec=api;
 addEventListener('ubicatec:focus',e=>{const k=e.detail?.key;if(k&&EK[k])open(k)},sig);

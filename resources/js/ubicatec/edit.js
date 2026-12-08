@@ -29,7 +29,7 @@
 // dejó el anterior.
 // Lo que se dibuja (andador, fila de cajones, área verde, estacionamiento) lo lleva el motor de dibujo, draw.js: mientras está
 // encendido, los toques, el arrastre y Supr y Ctrl+Z son suyos, y el visor no avisa `map-point-picked`.
-export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line}){
 S.edit=null;S.preview=null;pin.visible=false;
 
 // ---------- vista previa ----------
@@ -145,7 +145,7 @@ function drawOff(){want=null;DR?.reset()}
 function formPreview(d){const draws=!!d?.draw;if(draws&&DR){DR.preview(d);return}
   if(!draws)drawOff();
   preview(d);if(!draws)return;
-  want=d;asked??=import('./draw.js').then(m=>{DR=m.default({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected:()=>selected,stage,scene,preview,under,lift,accent});if(want&&!sig.signal.aborted)DR.preview(want);want=null})}
+  want=d;asked??=import('./draw.js').then(m=>{DR=m.default({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected:()=>selected,stage,scene,preview,under,lift,accent,mergeGeoms,line});if(want&&!sig.signal.aborted)DR.preview(want);want=null})}
 
 // La cámara sobrevive a un guardado: al soltarse el visor queda anotada en el marco (el mismo elemento antes y después) y
 // el visor que sigue arranca ahí, con su vista 2D o 3D y sin vuelo. El primer visor de la página abre en 2D.
@@ -157,5 +157,5 @@ addEventListener('map-draw-command',e=>DR?.command(e.detail?.name),sig);
 // Un arrastre que el navegador cancela termina como si se soltara: los controles de la cámara no se quedan apagados.
 stage.addEventListener('pointercancel',e=>DR?.pointerUp(e),sig);
 return{tap,down:e=>!!DR?.pointerDown(e),move:e=>!!DR?.pointerMove(e),up:e=>!!DR?.pointerUp(e),key:e=>!!DR?.key(e),
-  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0,snapped:null,lastPoint:null}}};
+  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0,snapped:null,lastPoint:null,rowStalls:0,rowSide:null}}};
 }

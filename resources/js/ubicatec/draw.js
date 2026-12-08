@@ -20,6 +20,7 @@
 //                     momento, no. Mientras se arrastra, la manija sigue al puntero y un aro marca dónde va a quedar.
 //   key(e)            Supr (o Retroceso) borra la manija elegida si la forma conserva su mínimo; Ctrl+Z quita el último punto.
 //   command(name)     `finish` cierra, `undo` quita el último punto y `restart` vacía y vuelve a trazar.
+//   cajones           con `row` en la vista previa (una fila de cajones), los cajones de la fila entre sus dos primeros puntos (stalls.js), redibujados en cada vista previa y cambio de puntos; `state()` da `rowStalls` y `rowSide`.
 //   reset()           lo apaga: quita manijas, etiquetas, aviso y vista previa.
 //   state()           la sonda window.UbicaTec.drawState(). `snapped` dice a qué se pegó el último punto puesto o
 //                     arrastrado ('vertex', 'segment', 'entrance' o null) y `lastPoint`, dónde quedó: [x, z] en metros sin
@@ -39,13 +40,13 @@ export function snapPoint(p,{walks=[],doors=[],exceptId=null,off=false}={}){
   const onSide=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l)):0;return[a[0]+t*dx,a[1]+t*dz]};
   return near('vertex',ws.flatMap(w=>w.p))||near('segment',ws.flatMap(w=>w.p.slice(1).map((b,i)=>onSide(w.p[i],b))))||near('entrance',doors.map(d=>d.c))||{p,kind:null}}
 
-export default function draw({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected,stage,scene,preview,under,lift,accent}){
+export default function draw({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected,stage,scene,preview,under,lift,accent,mergeGeoms,line}){
 // Mínimo y máximo de puntos de cada forma que se dibuja (MapShape); el servidor los valida al guardar.
 const LIM={polygon:[3,60],line:[2,60],segment:[2,2]};
 const r2=v=>Math.round(v*100)/100,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 // `acked`: el último `seq` que el formulario ya contestó. `drag`: la manija que se arrastra. `tapT`, `tapP`: el toque anterior.
 // `snap`: la vista previa pide pegado. `kind`, `last`: a qué se pegó y dónde quedó el último punto puesto o arrastrado.
-let on=false,adding=false,snap=false,shape='polygon',pts=[],sel=-1,seq=0,acked=0,drag=null,tapT=0,tapP=null,raf=0,note=null,kind=null,last=null;
+let on=false,adding=false,snap=false,row=null,rowStalls=0,rowSG=null,rowG=null,shape='polygon',pts=[],sel=-1,seq=0,acked=0,drag=null,tapT=0,tapP=null,raf=0,note=null,kind=null,last=null;
 // Dónde queda el punto `p` ({x, z}) que se pone o se suelta con el evento `e`: pegado, o donde está, a 2 decimales.
 const land=(p,e)=>{({p:last,kind}=snapPoint([p.x,p.z],{walks:D.WALKS,doors:D.DOORS,exceptId:selected(),off:!snap||e?.altKey}));return kind?last:[r2(p.x),r2(p.z)]};
 
@@ -70,7 +71,14 @@ function place(){const top=S.view==='2d';hs.visible=top;
   const rr=rootEl.getBoundingClientRect(),sp=pts.map(p=>screenOf(p[0],p[1]));
   lb.forEach((el,i)=>{const a=sp[i],b=sp[(i+1)%sp.length],fits=Math.hypot(a.x-b.x,a.y-b.y)>=48;el.style.display=fits?'':'none';if(fits)el.style.transform=`translate(-50%,-100%) translate(${(a.x+b.x)/2-rr.left}px,${(a.y+b.y)/2-rr.top-12}px)`})}
 // Dibuja el estado: la vista previa (el contorno, de edit.js), las manijas y el largo de cada lado. `stay` en falso lleva la cámara al contorno.
-function show(stay=true){preview({shape,points:pts},stay);hs.clear();const n=pts.length,k=sides();
+// Los cajones de la fila que se traza (`row` de la vista previa del formulario, con a y b de sus dos primeros puntos): stalls.js
+// los dibuja en un grupo que se reemplaza en cada cambio. El trozo llega la primera vez que hace falta.
+function rowOff(){if(!rowG)return;scene.remove(rowG);rowG.traverse(o=>{o.geometry?.dispose();if(o.material&&o.material!==line)o.material.dispose()});rowG=null}
+function rowDraw(){rowOff();rowStalls=0;if(!on||!row||pts.length<2)return;
+  if(!rowSG){rowSG=import('./stalls.js').then(m=>{rowSG=m.default;rowDraw()});return}
+  if(typeof rowSG!=='function')return;
+  rowG=new THREE.Group();const r=rowSG({THREE,rows:[{...row,a:pts[0],b:pts[1]}],parent:rowG,mergeGeoms,line,y:.06});rowStalls=Math.max(0,r.lines-2);scene.add(rowG)}
+function show(stay=true){rowDraw();preview({shape,points:pts},stay);hs.clear();const n=pts.length,k=sides();
   pts.forEach(([x,z],i)=>hs.add(knob(x,z,i,false)));if(!adding&&n<LIM[shape][1])for(let i=0;i<k;i++){const b=pts[(i+1)%n];hs.add(knob((pts[i][0]+b[0])/2,(pts[i][1]+b[1])/2,i,true))}
   // La marca del pegado: mientras la manija se arrastra, un aro más grande que ella donde el punto va a quedar al soltar.
   if(drag?.moved&&kind){const m=new THREE.Mesh(ringG,ringM);m.name='pegado';m.rotation.x=-Math.PI/2;m.position.set(last[0],0,last[1]);m.userData={snap:true};hs.add(m)}
@@ -83,13 +91,13 @@ const emit=closed=>window.dispatchEvent(new CustomEvent('map-points-drawn',{deta
 function close(){adding=pts.length<LIM[shape][0];emit(!adding);show();return true}
 function onPreview(d){const got=(Array.isArray(d.points)?d.points:[]).filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])).map(p=>[p[0],p[1]]);
   // Antes de cualquier salida: toda vista previa, también la que enciende y la que es eco, dice la forma y si hay pegado.
-  shape=LIM[d.shape]?d.shape:'polygon';snap=!!d.snap;
+  shape=LIM[d.shape]?d.shape:'polygon';snap=!!d.snap;row=d.row&&typeof d.row==='object'?d.row:null;
   // setView vuela desde donde esté la cámara: solo si hace falta, para no cortar el vuelo que abrió el elemento; y ahí la cámara va al contorno.
   if(!on){on=true;adding=!!d.adding;pts=got;sel=-1;acked=seq;tapP=null;scene.add(hs);const fly=S.view!=='2d';if(fly)setView('2d');show(!fly);tick();return}
-  if(d.echo!=null){acked=Math.max(acked,d.echo);return}
+  if(d.echo!=null){acked=Math.max(acked,d.echo);rowDraw();return}
   // El formulario todavía no contesta lo último dibujado: esta vista previa es de antes, y lo dibujado la va a reemplazar.
-  if(acked<seq)return;
-  if(drag){drag.later=got;return}
+  if(acked<seq){rowDraw();return}
+  if(drag){drag.later=got;rowDraw();return}
   pts=got;if(sel>=pts.length)sel=-1;show()}
 function tap(p,e){if(!on)return false;if(S.view!=='2d'||!p)return true;
   if(!adding){if(sel>=0){sel=-1;show()}return true}
@@ -127,8 +135,8 @@ function pointerUp(e){if(!drag)return false;if(e.pointerId!==drag.id)return true
   if(d.moved||d.later)show();
   if(d.moved)emit(false);return true}
 
-function reset(){if(!on)return;on=adding=snap=false;pts=[];sel=-1;tapP=kind=last=null;if(drag){drag=null;controls.enabled=true}
+function reset(){if(!on)return;on=adding=snap=false;row=null;rowOff();rowStalls=0;pts=[];sel=-1;tapP=kind=last=null;if(drag){drag=null;controls.enabled=true}
   cancelAnimationFrame(raf);hs.clear();scene.remove(hs);lb.splice(0).forEach(el=>el.remove());note?.remove();note=null;preview(null)}
-const state=()=>({active:on,adding,points:pts.length,handles:on&&!adding&&S.view==='2d'?hs.children.filter(h=>!h.userData.snap).length:0,selected:sel<0?null:sel,view:S.view,seq,snapped:kind,lastPoint:last});
+const state=()=>({active:on,adding,points:pts.length,handles:on&&!adding&&S.view==='2d'?hs.children.filter(h=>!h.userData.snap).length:0,selected:sel<0?null:sel,view:S.view,seq,snapped:kind,lastPoint:last,rowStalls,rowSide:row?.side??null});
 return{preview:onPreview,pointerDown,pointerMove,pointerUp,tap,key,command,reset,state};
 }
