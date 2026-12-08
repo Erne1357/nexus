@@ -15,8 +15,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * SEL-25. El administrador cambia el turno de un docente que todavía no elige, con la selección publicada o en curso y
  * antes de la ronda extra; en borrador el horario se cambia en el paso de horario (ScheduleSelection). El inicio nuevo es
- * futuro, el turno dura lo que los demás (`slot_minutes`) y no se encima con el de otro renglón de la selección. Igual
- * con el orden fijo del departamento (SEL-22).
+ * futuro y no antes del inicio de la selección (`starts_at`, que no cambia), el turno dura lo que los demás
+ * (`slot_minutes`) y no se encima con el de otro renglón de la selección. El docente conserva su lugar y su empate
+ * (`position`, `slot_index`). Igual con el orden fijo del departamento (SEL-22).
  *
  * En una transacción escribe el turno, deja el renglón en `waiting` sin sus marcas de aviso (el reloj avisa el turno
  * nuevo a su hora), recalcula el fin de la primera ronda como al publicar (RecomputeSelectionOrder::refreshFirstRoundEnd)
@@ -61,7 +62,12 @@ final class MoveSelectionTurn
             $selection = Selection::query()->lockForUpdate()->findOrFail($entry->selection_id);
             $entry = SelectionEntry::query()->lockForUpdate()->findOrFail($entry->getKey())->load('teacher.user');
 
-            $refusal = self::refusal($selection, $entry) ?? ($startsAt->isFuture() ? null : 'El inicio nuevo debe estar en el futuro.');
+            $refusal = self::refusal($selection, $entry) ?? match (true) {
+                ! $startsAt->isFuture() => 'El inicio nuevo debe estar en el futuro.',
+                // Cancelar se fía de `starts_at` como la primera hora: ningún turno empieza antes.
+                $selection->starts_at !== null && $startsAt->lessThan($selection->starts_at) => 'El turno no puede empezar antes que la selección, el '.$selection->starts_at->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm').': para empezar antes, la selección se reprograma desde el borrador.',
+                default => null,
+            };
 
             if ($refusal !== null) {
                 throw ValidationException::withMessages(['starts_at' => $refusal]);

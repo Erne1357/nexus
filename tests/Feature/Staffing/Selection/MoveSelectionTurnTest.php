@@ -108,6 +108,20 @@ it('SEL-25: el inicio nuevo debe estar en el futuro', function () {
         ->toThrow(ValidationException::class, 'en el futuro');
 });
 
+it('SEL-25: el turno nuevo no empieza antes que la selección; después de su inicio, sí', function () {
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $world->selection->update(['starts_at' => moveTurnAt('10:00')]);
+    $teacher = $world->teacher(slotStartsAt: moveTurnAt('10:00'));
+
+    expect(fn () => app(MoveSelectionTurn::class)->handle($world->entryOf($teacher), moveTurnAt('09:30'), $world->admin))
+        ->toThrow(ValidationException::class, 'no puede empezar antes que la selección');
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($teacher), moveTurnAt('10:30'), $world->admin);
+
+    expect($world->entryOf($teacher)->slot_starts_at->equalTo(moveTurnAt('10:30')))->toBeTrue()
+        ->and($world->selection->fresh()->starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue();
+});
+
 it('SEL-25: el turno nuevo no se encima con el de otro docente y el rechazo lo nombra; pegado al otro, sí cabe', function () {
     $world = SelectionWorld::create(SelectionStatus::Published);
     $moved = $world->teacher(slotStartsAt: moveTurnAt('10:00'), position: 1, name: 'Docente Uno Ficticio');
