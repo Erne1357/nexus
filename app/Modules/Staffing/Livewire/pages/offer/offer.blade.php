@@ -125,7 +125,7 @@
                                         ])>
                                         <span class="flex items-center gap-2">
                                             <b @class(['font-mono text-base', AssignedSurface::KEY => $group['taken']])>{{ $group['code'] }}</b>
-                                            <span class="text-sm text-neutral">{{ $group['career'] }}</span>
+                                            <x-core::career-tag :code="$group['career']" :name="$group['career_name'] ?? null" />
                                             @if ($showRanking || $group['is_mine'])
                                                 <span class="ml-auto">@include('staffing::offer.position', ['group' => $group])</span>
                                             @endif
@@ -141,7 +141,7 @@
                                             @forelse ($group['rooms'] as $room)
                                                 <x-core::room-link :code="$room" :link="false" />@if (! $loop->last)<span class="text-neutral" aria-hidden="true">,</span>@endif
                                             @empty
-                                                <b class="font-mono">—</b>
+                                                <x-core::missing-chip label="Sin salón" />
                                             @endforelse
                                             <x-core::campus-tag :campus="($group['campus_code'] ?? '') === '' ? null : (object) ['code' => $group['campus_code'], 'name' => $group['campus_name']]" />
                                         </span>

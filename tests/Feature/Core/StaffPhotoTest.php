@@ -151,3 +151,23 @@ it('CO-04: la ficha de la persona y el titular del Organigrama muestran la foto,
     $this->actingAs($admin)->get(route('core.people.show', $this->head->id))->assertOk()->assertSee('data-testid="person-photo"', false);
     expect(app(OrgChartQuery::class)->detail($unit->id)->titular['photo'])->toContain('/foto/');
 });
+
+it('CO-04: si el archivo de la miniatura ya no está en el disco la ruta responde 404 limpio, y el avatar cae a las iniciales en el cliente', function () {
+    app(SetStaffPhoto::class)->handle($this->person, UploadedFile::fake()->image('uno.jpg', 700, 900), $this->head);
+    $person = $this->person->fresh();
+    $mini = StaffPhotoUrl::for($person, mini: true);
+    Storage::disk('staff_photos')->delete(str_replace('.jpg', '-mini.jpg', $person->photo_path));
+
+    $this->actingAs($this->head)->get($mini)->assertNotFound();
+
+    $html = (string) $this->blade('<x-core::avatar :photo="$photo" initials="PF" data-testid="foto" class="size-8" initials-class="grid size-8" />', ['photo' => $mini]);
+
+    expect($html)->toContain('x-on:error="broken = true"')->toContain('x-show="! broken"')->toContain('data-testid="foto"')
+        ->and($html)->toContain('<template x-if="broken"><span aria-hidden="true" class="grid size-8" data-avatar-initials>PF</span></template>');
+});
+
+it('el avatar sin foto pinta las iniciales y ninguna imagen', function () {
+    $html = (string) $this->blade('<x-core::avatar :photo="null" initials="PF" class="size-8" initials-class="grid size-8" />');
+
+    expect($html)->toContain('data-avatar-initials')->toContain('>PF<')->not->toContain('<img');
+});

@@ -116,7 +116,7 @@ describe('lenguaje de la carga (tarea 1.121)', function () {
             ->and($theirCard->querySelector('[data-testid="offer-taken"]')?->getAttribute('data-assigned-mark'))->toBe('taken')
             ->and($theirCard->textContent)->not->toContain('Óscar Nájera')
             ->and($freeCard->getAttribute('class'))->not->toContain('bg-assigned')->not->toContain('border-dashed')
-            ->and(array_map(fn ($chip): string => trim($chip->textContent), iterator_to_array($freeCard->querySelectorAll('[data-missing]'))))->toBe(['Sin horario', 'Sin docente'])
+            ->and(array_map(fn ($chip): string => trim($chip->textContent), iterator_to_array($freeCard->querySelectorAll('[data-missing]'))))->toBe(['Sin horario', 'Sin salón', 'Sin docente'])
             ->and($freeCard->querySelector('[title="Campus I"]')?->textContent)->toContain('C1');
     });
 
@@ -175,6 +175,31 @@ it('con varios departamentos hay una pestaña por cada uno y ?depto= elige', fun
         ->assertSee('SCG-1')->assertDontSee('CBG-1');
 
     Livewire::actingAs($this->user)->withQueryParams(['depto' => 'SC'])->test('staffing::pages.offer')->assertSee('SCG-1')->assertDontSee('CBG-1');
+});
+
+it('LV-02: la carrera del grupo es x-core::career-tag con su nombre en la ficha y en el panel', function () {
+    $group = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
+    $card = domOf(Livewire::actingAs($this->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="offer-group-'.$group->id.'"]');
+    $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $group->id);
+    $drawerTags = domOf($page->html())->querySelectorAll('[data-testid="offer-drawer"] abbr');
+
+    expect($card->querySelector('abbr'))->not->toBeNull()
+        ->and($card->querySelector('abbr')->getAttribute('title'))->toBe($group->ownerCareer->name)
+        ->and(count($drawerTags))->toBeGreaterThanOrEqual(2);
+});
+
+it('LV-03: un grupo sin salón dice «Sin salón» en la ficha y en el panel, no una raya; si pasa de su carga dice cuántas horas de más', function () {
+    $group = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
+    GroupSession::factory()->on(1, '07:00', '09:00')->create(['group_id' => $group->id, 'room_id' => null]);
+    offerRank($group, $this->me, 1, ['remaining_hours' => 0, 'remaining_after_hours' => -2]);
+
+    $page = Livewire::actingAs($this->user)->test('staffing::pages.offer');
+    expect(strip_tags($page->html()))->toContain('Sin salón');
+
+    $page->call('open', $group->id);
+
+    expect(offerText($page, '[data-testid="offer-drawer"]'))->toContain('Sin salón')->not->toContain('-2 h')
+        ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Te quedan 0 h y con este grupo tendrías 2 h de más.');
 });
 
 it('SEL-21: con el parámetro encendido muestra su propio lugar («3 de 18»), «tu mejor lugar» por materia y «Asignado a ti»', function () {

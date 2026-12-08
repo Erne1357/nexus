@@ -24,7 +24,7 @@ final class MyChangeRequestsQuery
 {
     /**
      * @return array{
-     *     requests: list<array{id: string, group_id: string, group_code: string, subject_name: string, campus_code: string, kind: ChangeRequestKind, proposal: string, status: ChangeRequestStatus, comment: ?string, requested_at: CarbonImmutable, decided_at: ?CarbonImmutable, applied_at: ?CarbonImmutable}>,
+     *     requests: list<array{id: string, group_id: string, group_code: string, subject_id: string, subject_name: string, campus_code: string, kind: ChangeRequestKind, proposal: string, status: ChangeRequestStatus, comment: ?string, requested_at: CarbonImmutable, decided_at: ?CarbonImmutable, applied_at: ?CarbonImmutable}>,
      *     groups: array<string, array{open: ?ChangeRequestStatus, load: ?LoadStatus}>
      * }
      */
@@ -60,6 +60,7 @@ final class MyChangeRequestsQuery
                 'id' => $request->id,
                 'group_id' => $request->group_id,
                 'group_code' => $request->group->code,
+                'subject_id' => $request->group->subject_id,
                 'subject_name' => $request->group->subject->name,
                 'campus_code' => $request->group->campus->code,
                 'kind' => $request->kind,

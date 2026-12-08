@@ -104,7 +104,7 @@
                                     @php($selected = $cellPlan !== null && $cellPlan['id'] === $plan['id'] && $cellSemester === $s)
                                     <td class="border-t border-base-300 p-1.5 align-top">
                                         @if ($count === null)
-                                            <div class="flex h-16 flex-col justify-between rounded-field border border-base-300 bg-[repeating-linear-gradient(135deg,var(--color-base-200)_0_6px,var(--color-base-100)_6px_12px)] px-2 py-1.5 text-xs text-neutral/70" aria-label="Semestre {{ $s }}: sin grupos">
+                                            <div class="flex h-16 flex-col justify-between rounded-field border border-base-300 bg-[repeating-linear-gradient(135deg,var(--color-base-200)_0_6px,var(--color-base-100)_6px_12px)] px-2 py-1.5 text-xs text-neutral" aria-label="Semestre {{ $s }}: sin grupos">
                                                 <span class="font-mono">—</span><span class="whitespace-nowrap">Sin grupos</span>
                                             </div>
                                         @else

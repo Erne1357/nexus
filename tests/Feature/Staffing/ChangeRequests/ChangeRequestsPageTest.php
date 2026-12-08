@@ -96,6 +96,15 @@ describe('lista', function () {
             ->assertSeeInOrder(['Marisol Quiñones Duarte', 'Fundamentos de Programación', '1A', 'ISC', 'Pendiente', 'Horario', 'Martes y jueves de 10 a 12']);
     });
 
+    it('LV-02: la carrera del renglón es x-core::career-tag con su nombre, no texto suelto', function () {
+        $request = crRequest($this->g1, $this->w->teacherUser, 'pending');
+        $tag = domOf(crPage($this->w->jefeSc)->html())->querySelector('[data-request="'.$request->id.'"] abbr');
+
+        expect($tag)->not->toBeNull()
+            ->and(trim($tag->firstChild->textContent))->toBe('ISC')
+            ->and($tag->getAttribute('title'))->not->toBe('');
+    });
+
     it('filtra por estado, por tipo y por texto sin importar acentos', function () {
         $pending = crRequest($this->g1, $this->w->teacherUser, 'pending');
         $room = crRequest($this->g2, $this->w->otherTeacherUser, 'approved', ['kind' => 'room']);

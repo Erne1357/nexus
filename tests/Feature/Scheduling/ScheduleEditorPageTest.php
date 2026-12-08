@@ -284,6 +284,24 @@ describe('coordinador de la carrera dueña', function () {
         $page->call('choosePlan', $retired->id)->assertOk()->assertSet('semester', '2')->assertSee('ACF-0902 · R');
     });
 
+    it('con cinco retículas el segmentado se desplaza dentro de su caja y sus botones no se encogen: la página no desborda', function () {
+        view()->share('errors', new ViewErrorBag);
+        $plans = array_map(fn (int $n): array => ['id' => (string) $n, 'code' => 'ISIC-200'.$n.'-001', 'is_current' => $n === 1, 'is_active' => true, 'unscheduled' => $n], range(1, 5));
+        $html = view('scheduling::editor.controls', [
+            'careers' => [['id' => $this->isc->id, 'code' => 'ISC', 'name' => 'Ingeniería en Sistemas Computacionales']],
+            'career' => $this->isc, 'plan' => $this->oldPlan, 'view' => 'semestre', 'teacherOptions' => [], 'roomOptions' => [],
+            'plans' => $plans, 'semesters' => [['semester' => 3, 'unscheduled' => 2]],
+            'modalityOptions' => collect([modalityOf('PRES')]), 'shownModality' => modalityOf('PRES'),
+            'campusOptions' => collect([$this->campus]), 'campusCode' => $this->campus->code, 'campusCounts' => null,
+        ])->render();
+        $dom = domOf($html);
+        $strip = $dom->querySelector('[data-testid="plan-strip"]');
+
+        expect($strip->getAttribute('class'))->toContain('max-w-full')->toContain('overflow-x-auto')->toContain('relative')
+            ->and($strip->parentNode->getAttribute('class'))->toContain('min-w-0')->toContain('max-w-full')
+            ->and($dom->querySelector('[data-testid="plan-ISIC-2005-001"]')->getAttribute('class'))->toContain('shrink-0');
+    });
+
     it('con una sola retícula la muestra como texto y, si es vieja, con «Prioridad» y sus grupos sin acomodar', function () {
         view()->share('errors', new ViewErrorBag);
         $html = view('scheduling::editor.controls', [
@@ -443,6 +461,19 @@ describe('coordinador de la carrera dueña', function () {
             ->and($piece->querySelector('a[data-entity="teacher"]'))->toBeNull()
             ->and($other->getAttribute('class'))->not->toContain('bg-assigned')
             ->and(textOf($other->querySelector('[data-missing]')))->toBe('Sin docente');
+    });
+
+    it('LV-01: en la semana la sesión de un grupo con docente lleva el relleno lila y conserva el riel de su cadena; la de uno sin docente, no', function () {
+        $with = GroupSession::factory()->for($this->calcGroup)->on(1, '07:00', '09:00')->create();
+        $without = editorGroup($this->calculus, 'Z');
+        $bare = GroupSession::factory()->for($without)->on(2, '07:00', '09:00')->create();
+        $this->calcGroup->update(['teacher_id' => Teacher::factory()->create(['name' => 'Ana Ruiz'])->id]);
+        $dom = domOf(editorAs($this->coordinator));
+        $assigned = $dom->querySelector('[data-session="'.$with->id.'"]');
+        $free = $dom->querySelector('[data-session="'.$bare->id.'"]');
+
+        expect($assigned->getAttribute('class'))->toContain('bg-assigned')->toContain('shadow-[inset_4px_0_0_var(--chain)]')->toContain('--chain:')
+            ->and($free->getAttribute('class'))->not->toContain('bg-assigned')->toContain('shadow-[inset_4px_0_0_var(--chain)]');
     });
 
     it('LV-01, LV-02 y LV-03: el cajón del grupo pinta «asignado» al que tiene docente, con su materia y su ficha; sin docente, el faltante', function () {

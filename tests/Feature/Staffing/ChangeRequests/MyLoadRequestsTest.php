@@ -7,6 +7,7 @@ use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Staffing\Actions\ChangeRequests\RequestChange;
 use App\Modules\Staffing\Enums\ChangeRequestKind;
@@ -55,6 +56,17 @@ it('lista sus solicitudes con grupo, tipo, lo que propuso, estado, fecha y el co
         ->assertSeeInOrder(['Mis solicitudes', 'Fundamentos de Programación', '1A', 'Horario', 'Martes y jueves de 10 a 12', 'Pendiente', '5 nov. 2026'])
         ->assertSeeInOrder(['Estructura de Datos', '3B', 'Salón', 'Un laboratorio de cómputo', 'Rechazada', 'No hay laboratorio libre en ese horario.', '2 nov. 2026'])
         ->assertDontSee('Solicitud de otro docente');
+});
+
+it('LV-02: la materia de cada solicitud es x-core::subject-link y se resuelve sin consultas sueltas', function () {
+    crRequest($this->group, $this->w->teacherUser, 'pending', ['proposed' => ['description' => 'Martes y jueves de 10 a 12']]);
+
+    $page = Livewire::actingAs($this->w->teacherUser)->test('staffing::pages.my-load');
+    $subject = domOf($page->html())->querySelector('[data-testid="my-requests"] [data-entity="subject"]');
+
+    expect($subject)->not->toBeNull()
+        ->and(textOf($subject))->toBe('Fundamentos de Programación')
+        ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
 });
 
 it('sin solicitudes dice que todavía no ha pedido cambios', function () {

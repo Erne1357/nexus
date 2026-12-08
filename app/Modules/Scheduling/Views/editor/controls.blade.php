@@ -1,5 +1,5 @@
 {{--
-    Selectores del editor de horarios: Modalidad (solo con más de una, MS16; maqueta U2, opción A); Carrera; Retícula, un segmentado con la vigente («Vigente») y cada vieja
+    Selectores del editor de horarios: Modalidad (solo con más de una, MS16; maqueta U2, opción A); Carrera; Retícula, un segmentado (con más de cinco se desplaza dentro de su caja, nunca la página) con la vigente («Vigente») y cada vieja
     («Prioridad» y cuántos grupos tiene sin acomodar; «Inactiva» si el plan ya no está activo pero tiene grupos), o su
     clave como texto si la carrera tiene una sola (un segmentado de una opción no elige nada); Semestre («Semestre 3 · 4
     sin acomodar»); el docente o el salón en esas vistas; Campus (un campus a la vez, con los grupos del semestre en cada
@@ -13,7 +13,7 @@
         $careerOptions[] = ['id' => $career->id, 'name' => $career->code.' · '.$career->name];
     }
 
-    $segment = 'btn join-item h-10 gap-2 border-base-300 font-medium whitespace-nowrap shadow-none aria-pressed:btn-primary not-aria-pressed:bg-base-100 not-aria-pressed:hover:bg-base-200 max-md:flex-1 max-md:px-2';
+    $segment = 'btn join-item h-10 gap-2 border-base-300 font-medium shrink-0 whitespace-nowrap shadow-none aria-pressed:btn-primary not-aria-pressed:bg-base-100 not-aria-pressed:hover:bg-base-200 max-md:flex-1 max-md:px-2';
 @endphp
 <div class="flex flex-wrap items-end gap-x-4 gap-y-3" data-testid="editor-controls">
     <x-core::modality-scope :options="$modalityOptions" :selected="$shownModality->code" class="max-md:w-full md:w-56" />
@@ -23,7 +23,7 @@
     </div>
 
     @isset($plan)
-        <fieldset class="fieldset py-0 max-md:w-full">
+        <fieldset class="fieldset min-w-0 max-w-full py-0 max-md:w-full">
             <legend class="fieldset-legend mb-0.5">Retícula</legend>
             @if (count($plans) === 1)
                 <div class="flex h-10 items-center gap-2 text-sm font-medium whitespace-nowrap" data-testid="plan-{{ $plans[0]['code'] }}">
@@ -41,7 +41,7 @@
                     @endif
                 </div>
             @else
-            <div class="join max-md:join-vertical max-md:w-full" role="group" aria-label="Retícula">
+            <div class="join relative max-w-full overflow-x-auto overflow-y-hidden max-md:join-vertical max-md:w-full" role="group" aria-label="Retícula" data-testid="plan-strip">
                 @foreach ($plans as $row)
                     <button type="button" wire:click="choosePlan('{{ $row['id'] }}')" aria-pressed="{{ $row['id'] === $plan->id ? 'true' : 'false' }}" @class([$segment, 'max-md:justify-start']) data-testid="plan-{{ $row['code'] }}">
                         <span class="font-mono">{{ $row['code'] }}</span>

@@ -132,7 +132,7 @@ describe('faltante, choque y carrera', function () {
 
         expect(textOf($chip))->toBe($label)
             ->and($chip->getAttribute('data-testid'))->toBe('falta')
-            ->and(loadLanguageClasses($chip))->toContain('border-dashed', 'border-warning', 'bg-warning/10', 'text-warning')
+            ->and(loadLanguageClasses($chip))->toContain('border-dashed', 'border-warning', 'bg-warning/10', 'text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]')
             ->and($chip->querySelector('svg')?->getAttribute('aria-hidden'))->toBe('true');
     })->with(['Sin docente', 'Sin salón', 'Sin horario']);
 

@@ -16,19 +16,19 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <h2 id="offer-drawer-title" class="text-lg font-bold leading-snug"><x-core::subject-link :id="$group['subject_id'] ?? null" :name="$group['subject_name']" /></h2>
-            <p class="mt-1 text-sm text-neutral"><span class="font-mono">{{ $group['subject_code'] }}</span> · Grupo <span class="font-mono">{{ $group['code'] }}</span> · {{ $group['career'] }}</p>
+            <p class="mt-1 text-sm text-neutral"><span class="font-mono">{{ $group['subject_code'] }}</span> · Grupo <span class="font-mono">{{ $group['code'] }}</span> · <x-core::career-tag :code="$group['career']" :name="$group['career_name'] ?? null" /></p>
         </div>
         <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
     </header>
     <div class="relative flex-1 space-y-6 overflow-y-auto px-5 py-4">
         <section>
             <dl class="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
-                <dt class="text-neutral">Carrera dueña</dt><dd>{{ $group['career'] }}</dd>
+                <dt class="text-neutral">Carrera dueña</dt><dd class="flex flex-wrap items-center gap-1.5"><x-core::career-tag :code="$group['career']" :name="$group['career_name'] ?? null" />@if (! empty($group['career_name']))<span>{{ $group['career_name'] }}</span>@endif</dd>
                 <dt class="text-neutral">Semestre</dt><dd class="font-mono">{{ $group['semester'] }}</dd>
                 <dt class="text-neutral">Horario</dt>
                 <dd>@forelse ($group['schedule'] as $line)<div>{{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span></div>@empty<x-core::missing-chip label="Sin horario" />@endforelse</dd>
                 <dt class="text-neutral">Salón</dt>
-                <dd class="flex flex-wrap gap-x-2 gap-y-1">@forelse ($group['room_refs'] ?? [] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@empty<span class="font-mono">—</span>@endforelse</dd>
+                <dd class="flex flex-wrap gap-x-2 gap-y-1">@forelse ($group['room_refs'] ?? [] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@empty<x-core::missing-chip label="Sin salón" />@endforelse</dd>
                 <dt class="text-neutral">Campus</dt><dd class="flex items-center gap-1.5"><x-core::campus-tag :campus="($group['campus_code'] ?? '') === '' ? null : (object) ['code' => $group['campus_code'], 'name' => $group['campus_name']]" :decorative="true" /> {{ $group['campus_name'] }}</dd>
                 <dt class="text-neutral">Docente</dt>
                 <dd>@if ($group['is_mine'])@include('staffing::offer.assigned-mark', ['markKind' => 'mine'])@elseif ($group['taken'])@include('staffing::offer.assigned-mark', ['markKind' => 'taken', 'markTestid' => 'offer-taken'])@else<x-core::missing-chip label="Sin docente" />@endif</dd>
@@ -100,11 +100,11 @@
                     </tbody>
                 </table>
                 @if ($b['remaining_hours'] !== null)
-                    <p class="mt-3 text-sm" data-testid="offer-remaining">Te quedan <b class="font-mono">{{ $b['remaining_hours'] }} h</b>@if ($b['remaining_after_hours'] !== null) y con este grupo te quedarían <b class="font-mono">{{ $b['remaining_after_hours'] }} h</b>@endif.</p>
+                    <p class="mt-3 text-sm" data-testid="offer-remaining">@include('staffing::offer.remaining', ['b' => $b])</p>
                 @endif
             </section>
         @elseif ($b !== null && $b['remaining_hours'] !== null)
-            <p class="text-sm" data-testid="offer-remaining">Te quedan <b class="font-mono">{{ $b['remaining_hours'] }} h</b>@if ($b['remaining_after_hours'] !== null) y con este grupo te quedarían <b class="font-mono">{{ $b['remaining_after_hours'] }} h</b>@endif.</p>
+            <p class="text-sm" data-testid="offer-remaining">@include('staffing::offer.remaining', ['b' => $b])</p>
         @endif
     </div>
     @if ($group['is_mine'])

@@ -122,7 +122,7 @@
                                         <td class="px-2 py-2.5 text-center">@include('staffing::closing.count', ['kind' => 'teacher', 'n' => $row['withoutTeacher']])</td>
                                         <td class="px-2 py-2.5 text-center">@include('staffing::closing.count', ['kind' => 'room', 'n' => $row['withoutRoom']])</td>
                                         <td class="px-2 py-2.5 text-center">@include('staffing::closing.count', ['kind' => 'others', 'n' => $row['others']])</td>
-                                        <td class="px-4 py-2.5 text-end font-mono tabular-nums">@if ($row['justified'] > 0){{ $row['justified'] }}@else<span class="text-neutral/60" aria-hidden="true">–</span><span class="sr-only">Ninguno</span>@endif</td>
+                                        <td class="px-4 py-2.5 text-end font-mono tabular-nums">@if ($row['justified'] > 0){{ $row['justified'] }}@else<span class="text-neutral" aria-hidden="true">–</span><span class="sr-only">Ninguno</span>@endif</td>
                                     </tr>
                                 @endif
                             @endforeach

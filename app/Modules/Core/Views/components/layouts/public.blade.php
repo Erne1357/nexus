@@ -69,7 +69,7 @@
 
         <footer class="mx-auto max-w-[calc(1680px_+_4rem)] border-t border-base-300 px-8 py-5 text-sm text-neutral max-desktop:px-6 max-md:px-4">
             <p>Instituto Tecnológico de Ciudad Juárez</p>
-            <x-core::copyright class="mt-1 block text-xs text-neutral/80" />
+            <x-core::copyright class="mt-1 block text-xs text-neutral" />
         </footer>
     </body>
 </html>
