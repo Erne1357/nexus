@@ -32,11 +32,11 @@
 // visor abre en 2D, sin el globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los
 // recientes (app.js). Después de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la
 // dejó el anterior.
-// Lo que se dibuja (andador, fila de cajones, área verde, estacionamiento) lo lleva el motor de dibujo, draw.js: mientras está
-// encendido, los toques, el arrastre y Supr y Ctrl+Z son suyos, y el visor no avisa `map-point-picked`.
+// Lo que se dibuja (andador, fila de cajones, área verde, estacionamiento, jardinera) lo lleva el motor de dibujo, draw.js:
+// mientras está encendido, los toques, el arrastre y Supr y Ctrl+Z son suyos, y el visor no avisa `map-point-picked`.
 // Con el foco dentro de un diálogo o de un cajón (x-modal, x-drawer: abiertos atrapan el foco), o en un campo (app.js), el
 // teclado no es del visor: ni Supr ni Ctrl+Z llegan al motor ni a los árboles.
-export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line,TR,drawTrees}){
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line,TR,drawTrees,toast}){
 S.edit=null;S.preview=null;pin.visible=false;
 
 // ---------- vista previa ----------
@@ -102,6 +102,15 @@ function disable(){S.edit=null;showDoors(false);drawOff();tint()}
 // ---------- árboles ----------
 // La pestaña Árboles no tiene formulario. Tocar suelo libre avisa en window `map-tree-placed` con {x, z}, solo en la vista
 // de arriba: en 3D el punto del suelo queda detrás de lo que se toca (un muro, una copa) y un toque nunca agrega un árbol.
+// Ahí, el toque que no eligió un árbol deja a la vista el aviso del motor de dibujo («Cambia a la vista de arriba para
+// dibujar», `warn` de draw.js) hasta que el visor vuelve a la vista de arriba o sale de la pestaña (`hint`). Tampoco agrega
+// nada un toque sobre un edificio: la cámara de la vista de arriba es de perspectiva, el punto del suelo de un techo cae
+// detrás del muro, fuera del contorno, y el árbol quedaría escondido; el visor lo dice. Ni un toque a menos de una copa (la
+// más ancha: 2.8 m por 1.4) de un punto ya avisado que la página no ha contestado (`sent`): un doble clic agrega un solo
+// árbol.
+// shortcut: cualquier respuesta a un alta vacía `sent` entero (un alta que nunca se contesta cierra su lugar solo hasta la
+// siguiente respuesta), así que con dos altas en vuelo la respuesta de la primera deja de cuidar el punto de la segunda; si
+// se llega a ver un árbol doble así, quitar de `sent` solo el punto contestado.
 // Tocar un árbol avisa `map-element-picked` con su id, como en las demás; arrastrarlo (el arrastre es del motor de dibujo,
 // draw.js, y solo en la vista de arriba: un arrastre que no pasa del umbral del toque es un toque) lo mueve en el visor y,
 // al soltarlo, avisa `map-tree-moved` con {id, x, z}; Supr o Retroceso con un árbol elegido avisa `map-tree-removed` con
@@ -122,7 +131,8 @@ const bad=token('--color-error','#b42318'),badM=new THREE.MeshBasicMaterial({col
 const halo=new THREE.Mesh(new THREE.RingGeometry(1,1.15,32),dotM),marks=new THREE.Group(),M=new THREE.Matrix4();
 halo.name='arbol_elegido';halo.rotation.x=-Math.PI/2;halo.renderOrder=998;halo.visible=false;marks.name='arboles_marcados';scene.add(halo,marks);
 // `crowns`: la malla de las copas que hay (cambia con cada drawTrees). `white`, `green`: su material sin su color, y ese color. `gone`: el árbol que ya se pidió quitar.
-let marked=new Set(),crowns=null,white=null,green=null,gone=null;
+// `sent`: los puntos avisados con `map-tree-placed` que la página no ha contestado. `hinting`: el aviso de 3D está a la vista.
+let marked=new Set(),crowns=null,white=null,green=null,gone=null,sent=[],hinting=false;
 // Deja `o` en el centro de la copa del árbol `i`, con `r` metros de radio.
 const onCrown=(o,i,r)=>{crowns.getMatrixAt(i,M);o.position.setFromMatrixPosition(M);o.scale.setScalar(r)};
 // Pone los colores, las marcas y el aro sobre las mallas que haya; las mallas son nuevas después de cada drawTrees().
@@ -139,11 +149,19 @@ function redraw(){drawTrees();tint()}
 // Lo llama el arrastre del motor: el árbol sigue al puntero y, al soltarlo (`done`), se avisa a la página.
 function moveTree(id,p,done){const t=treeOf(id);if(!t)return;t.ok??=t.p;t.p=[r2(p.x),r2(p.z)];redraw();if(done)emit('map-tree-moved',{id,x:t.p[0],z:t.p[1]})}
 addEventListener('map-trees-changed',e=>{const d=e.detail||{},moved=treeOf(d.moved?.id),at=TREES.findIndex(t=>t.eid===d.removed),back=treeOf(d.refused?.id);
+  if(d.added||d.refused&&!d.refused.id)sent=[];
   if(d.added)TREES.push({eid:d.added.id,p:d.added.p});
   if(moved)moved.p=moved.ok=d.moved.p;
   if(at>=0)TREES.splice(at,1);
   if(d.refused)gone=null;if(back?.ok)back.p=back.ok;
   redraw()},sig);
+// El aviso de 3D dura mientras la pestaña sea Árboles y la vista no sea la de arriba: se revisa en cada cuadro.
+function hint(){hinting=!!DR&&S.edit?.tab==='trees'&&S.view!=='2d'&&!sig.signal.aborted;DR?.warn(hinting);if(hinting)requestAnimationFrame(hint)}
+// Un toque en Árboles que no eligió ningún árbol: agrega uno ahí o, si no se puede, dice por qué.
+function plant(p,h){if(S.view!=='2d'){if(!hinting)hint();return}
+  if(h.bid){toast('Un árbol no va dentro de un edificio.');return}
+  if(!p||sent.some(q=>Math.hypot(p.x-q[0],p.z-q[1])<=3.92))return;
+  const q=[r2(p.x),r2(p.z)];sent.push(q);emit('map-tree-placed',{x:q[0],z:q[1]})}
 
 // ---------- clic ----------
 // El plano que se lee es el que el admin ve: el suelo o, con un edificio abierto por dentro, el techo de los espacios del piso
@@ -191,7 +209,7 @@ function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=
   // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
   if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
   const trees=S.edit.tab==='trees';if(trees)h.tree=crownAt();
-  const id=tapped=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id});else if(p&&trees&&S.view==='2d')emit('map-tree-placed',{x:r2(p.x),z:r2(p.z)})}
+  const id=tapped=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id});else if(trees)plant(p,h)}
 // Lo llama app.js con cada tecla que no va a un campo. Primero el motor de dibujo; después, Supr sobre el árbol elegido.
 function key(e){if(e.target?.closest?.('dialog,[role=dialog],.modal,.drawer'))return false;if(DR?.key(e))return true;
   if(S.edit?.tab!=='trees'||selected==null||selected===gone||e.key!=='Delete'&&e.key!=='Backspace')return false;

@@ -33,6 +33,8 @@
 // Cada cambio emite en window `map-points-drawn` con {points: [[x, z]…] en metros con 2 decimales, closed, seq}. Una forma
 // con menos puntos que su mínimo no está terminada: no se cierra, y quitarle puntos la deja trazándose otra vez. En 3D no
 // se dibuja: las manijas y las etiquetas se esconden y el visor lo dice.
+//   warn(show)        pone o quita ese aviso. Con el motor encendido lo cuida el propio motor en cada cuadro; la pestaña
+//                     Árboles, donde el motor está apagado, lo pide desde edit.js.
 
 // Pegado de andadores: el punto `p` [x, z] se pega a lo que tenga a 2 m o menos, en este orden: un vértice de otro andador;
 // si no, el punto más cercano de un tramo de otro andador; si no, una entrada. En cada clase gana lo más cercano. `walks` son
@@ -67,9 +69,10 @@ const knob=(x,z,i,mid)=>{const h=new THREE.Mesh(discG,mid?midM:i===sel?selM:fill
 const sides=()=>shape==='polygon'&&!adding&&pts.length>2?pts.length:Math.max(0,pts.length-1);
 // El radio, en metros, de la marca de un punto: sus 9 px a la distancia del objetivo de la cámara. Lejos, mide varios metros.
 const mark=()=>9*big*2*camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)/(stage.clientHeight||1);
+// El aviso de que en 3D no se dibuja.
+const warn=show=>{if(show===!!note)return;if(note){note.remove();note=null}else{note=document.createElement('div');note.id='draw3d';note.dataset.testid='map-draw-3d';note.setAttribute('role','status');note.textContent='Cambia a la vista de arriba para dibujar';rootEl.appendChild(note)}};
 // Acomoda lo que depende de la cámara; corre en cada cuadro mientras el motor está encendido.
-function place(){const top=S.view==='2d';hs.visible=top;
-  if(top===!!note){if(top){note.remove();note=null}else{note=document.createElement('div');note.id='draw3d';note.dataset.testid='map-draw-3d';note.setAttribute('role','status');note.textContent='Cambia a la vista de arriba para dibujar';rootEl.appendChild(note)}}
+function place(){const top=S.view==='2d';hs.visible=top;warn(!top);
   if(!top){lb.forEach(el=>el.style.display='none');return}
   const r=mark();hs.position.y=lift();hs.children.forEach(h=>h.scale.setScalar(r*(h.userData.mid?2/3:h.userData.snap?1.8:1)));
   // Primero se lee todo y luego se escribe. Un lado que en pantalla mide menos que su etiqueta no la lleva.
@@ -147,5 +150,5 @@ function pointerUp(e){if(!drag)return false;if(e.pointerId!==drag.id)return true
 function reset(){if(!on)return;on=adding=snap=false;row=null;rowOff();rowStalls=0;pts=[];sel=-1;tapP=kind=last=null;if(drag){drag=null;controls.enabled=true}
   cancelAnimationFrame(raf);hs.clear();scene.remove(hs);lb.splice(0).forEach(el=>el.remove());note?.remove();note=null;preview(null)}
 const state=()=>({active:on,adding,points:pts.length,handles:on&&!adding&&S.view==='2d'?hs.children.filter(h=>!h.userData.snap).length:0,selected:sel<0?null:sel,view:S.view,seq,snapped:kind,lastPoint:last,rowStalls,rowSide:row?.side??null});
-return{preview:onPreview,pointerDown,pointerMove,pointerUp,tap,key,command,reset,state};
+return{preview:onPreview,pointerDown,pointerMove,pointerUp,tap,key,command,reset,state,warn};
 }

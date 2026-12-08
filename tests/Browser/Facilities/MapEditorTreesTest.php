@@ -15,7 +15,8 @@ beforeEach(mapEditorTrees());
 | elegido. La página contesta cada cambio con `map-trees-changed` y el visor rehace solo la malla de árboles: no se arma
 | otra vez (`window.__viewer` sigue siendo `window.UbicaTec`). La sonda `window.UbicaTec.trees()` dice en el editor,
 | además, cuántos árboles marcó en rojo (`marked`) y si ya llegó el arrastre (`drag`). Sus lecturas van con `?.`: un
-| undefined se reintenta; un error falla de inmediato. La vista (2D y 3D) va en MapEditorTreesViewTest.
+| undefined se reintenta; un error falla de inmediato. La vista (2D y 3D) y los toques que no agregan un árbol van en
+| MapEditorTreesViewTest.
 */
 
 beforeEach(function () {
