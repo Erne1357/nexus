@@ -143,7 +143,7 @@ describe('validar una fila', function () {
     })->with([
         'RFC que no está en Nexus' => [['rfc' => 'PRUE099999AB1', 'email' => 'nadie@cdjuarez.tecnm.mx'], 'rfc', TeacherEmailsTemplate::NOT_FOUND],
         'otro dominio' => [['rfc' => 'PRUE000001AB1', 'email' => 'ana@itcj.edu.mx'], 'email', 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.'],
-        'no es correo' => [['rfc' => 'PRUE000001AB1', 'email' => 'ana perez'], 'email', 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.'],
+        'no es correo' => [['rfc' => 'PRUE000001AB1', 'email' => 'ana perez'], 'email', 'Antes de @cdjuarez.tecnm.mx solo van letras (con acento y «ñ»), números y . _ - +.'],
         'de otro docente' => [['rfc' => 'PRUE000001AB1', 'email' => 'BETO@cdjuarez.tecnm.mx'], 'email', 'Otro docente ya tiene el correo institucional beto@cdjuarez.tecnm.mx.'],
         'ya tiene otro correo' => [['rfc' => 'PRUE000002AB1', 'email' => 'beto.ruiz@cdjuarez.tecnm.mx'], 'email', 'Ya tiene otro correo institucional (beto@cdjuarez.tecnm.mx): no se cambia.'],
     ]);
