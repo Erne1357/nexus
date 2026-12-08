@@ -21,7 +21,10 @@ use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Notifications\TeachingDepartmentChanged;
 use App\Modules\Scheduling\Queries\TeachingDepartmentOptionsQuery;
 use App\Modules\Scheduling\Rules\LoadEditability;
+use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Jobs\ComputeRankings;
+use App\Modules\Staffing\Models\LoadGroupReview;
+use App\Modules\Staffing\Models\LoadObservation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
@@ -183,4 +186,20 @@ it('GD-01: las opciones son la materia primero, luego la carrera y los departame
 
     expect($options->pluck('id')->all())->toBe([$this->cea->id, $this->sistemas->id])
         ->and(TeachingDepartmentOptionsQuery::blockedReason($this->group))->toBeNull();
+});
+
+it('GD-01: las observaciones pendientes del grupo pasan al departamento que imparte y se quita su marca de revisado', function () {
+    $subjectId = $this->group->subject_id;
+    $base = ['term_id' => $this->term->id, 'modality_id' => $this->pres->id, 'career_id' => $this->isic->id, 'subject_id' => $subjectId, 'department_id' => $this->cea->id];
+    $pendiente = LoadObservation::factory()->create([...$base, 'group_id' => $this->group->id, 'kind' => LoadObservationKind::ChangeSeats, 'quantity' => 5]);
+    $atendida = LoadObservation::factory()->create([...$base, 'group_id' => $this->group->id, 'kind' => LoadObservationKind::ChangeSeats, 'quantity' => 5, 'resolved_at' => now(), 'resolved_by' => $this->coordinator->id, 'resolution_note' => 'Listo']);
+    $sinGrupo = LoadObservation::factory()->create($base);
+    LoadGroupReview::factory()->create(['group_id' => $this->group->id]);
+
+    setTeachingDepartment($this->sistemas);
+
+    expect($pendiente->fresh()->department_id)->toBe($this->sistemas->id)
+        ->and($atendida->fresh()->department_id)->toBe($this->cea->id)
+        ->and($sinGrupo->fresh()->department_id)->toBe($this->cea->id)
+        ->and(LoadGroupReview::query()->where('group_id', $this->group->id)->exists())->toBeFalse();
 });

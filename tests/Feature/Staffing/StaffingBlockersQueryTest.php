@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Models\CareerCampus;
+use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
@@ -66,4 +67,14 @@ it('sin bloques de tiempo no pide horario', function () {
     blockersGroup();
 
     expect(app(StaffingBlockersQuery::class)->of($this->load->fresh()))->toBe(['conflicted' => 0, 'unscheduled' => 0]);
+});
+
+it('GD-01: un grupo de materia de otro departamento que imparte la carga cuenta en ella y no en la del de la materia', function () {
+    $otro = Department::factory()->create();
+    $otraCarga = AcademicLoad::factory()->create(['status' => LoadStatus::Proposed, 'department_id' => $otro->id, 'term_id' => $this->load->term_id, 'modality_id' => $this->load->modality_id]);
+    $otraMateria = Subject::factory()->create(['department_id' => $otro->id, 'theory_hours' => 2, 'practice_hours' => 0]);
+    blockersGroup(['subject_id' => $otraMateria->id, 'teaching_department_id' => departmentKey(10)]);
+
+    expect(app(StaffingBlockersQuery::class)->of($this->load))->toBe(['conflicted' => 0, 'unscheduled' => 1])
+        ->and(app(StaffingBlockersQuery::class)->of($otraCarga))->toBe(['conflicted' => 0, 'unscheduled' => 0]);
 });
