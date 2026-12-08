@@ -23,6 +23,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\HomePanels;
@@ -87,6 +88,7 @@ use App\Modules\Staffing\Policies\ChangeRequestPolicy;
 use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
+use App\Modules\Staffing\Queries\HomeDestinationQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
@@ -145,6 +147,8 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         $this->app->bind(TeacherWeeklyLoad::class, TeacherWeeklyLoadQuery::class);
         $this->app->bind(SelectionQueueMembership::class, SelectionQueueMembershipQuery::class);
         $this->app->bind(SelectionCsvHours::class, SelectionCsvHoursQuery::class);
+        // SEL-23: el Inicio del docente en su orden de selección es la Oferta, no el mapa (Scheduling no importa Staffing).
+        $this->app->bind(HomeDestination::class, HomeDestinationQuery::class);
     }
 
     public function boot(): void

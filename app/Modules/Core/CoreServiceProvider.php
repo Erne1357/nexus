@@ -16,6 +16,7 @@ use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Authorization\RoleAccess;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Authorization\SessionTimeout;
+use App\Modules\Core\Authorization\UnitTabs;
 use App\Modules\Core\Console\ApplyDataPackageCommand;
 use App\Modules\Core\Console\ListDataOperationsCommand;
 use App\Modules\Core\Console\MigrationPlanCommand;
@@ -90,6 +91,8 @@ use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Policies\ActivityPolicy;
+use App\Modules\Core\Queries\HomeDestination;
+use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
 use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Core\Settings\SettingRegistry;
@@ -166,6 +169,9 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // closures sin estado; lo de cada petición vive en EntityLinkUrls.
         $this->app->singleton(EntityLinks::class);
 
+        // SEL-23: el Inicio es el mapa salvo que un módulo de la derecha (Staffing) diga otra pantalla de llegada.
+        $this->app->bindIf(HomeDestination::class, NoHomeDestination::class);
+
         // Singleton a propósito: las fuentes de fotos se registran una vez al arrancar (boot) y son closures sin estado;
         // nada de lo que guarda cambia por petición, así que es seguro con Octane.
         $this->app->singleton(CredentialPhotos::class);
@@ -198,6 +204,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las pestañas del personal de área que declaran los módulos (CO-14).
+        $this->app->singleton(UnitTabs::class, fn (Application $app): UnitTabs => UnitTabs::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
