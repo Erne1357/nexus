@@ -10,6 +10,8 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Jobs\RecomputeScheduleConflicts;
 use App\Modules\Scheduling\Models\Group;
@@ -85,6 +87,19 @@ describe('vista por carrera y semestre', function () {
             ->assertSee('SCD-1015 · D')
             ->assertSee('Corregir en el editor')
             ->assertDontSee('El editor de horarios llega con la tarea 3.5.');
+    });
+
+    it('HC-23: el detalle de la celda avisa de «Salones distintos» con los salones por día y el enlace al editor; otra carrera no lo ve', function () {
+        $building = Building::factory()->create(['campus_id' => $this->campus->id]);
+        $this->clash->sessions()->update(['room_id' => Room::factory()->for($building)->create(['code' => '704'])->id]);
+        GroupSession::factory()->for($this->clash)->inRoom(Room::factory()->for($building)->create(['code' => '705']))->on(2, '10:00', '12:00')->create();
+        $other = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => Career::factory()->create()->id])->create();
+
+        conflictsPage($this->admin)->call('selectCell', $this->plan->id, 5)
+            ->assertSeeHtml('data-testid="notice-mixedRooms"')
+            ->assertSeeText(['Salones distintos', 'Lun 704 · Mar 705', 'Abrir en el editor', 'aviso, no impide cerrar']);
+
+        conflictsPage($other)->assertDontSeeHtml('data-testid="notice-mixedRooms"')->assertDontSee('Lun 704');
     });
 
     it('tocar otra vez la celda la cierra y una celda que no existe se ignora', function () {

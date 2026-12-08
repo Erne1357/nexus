@@ -15,6 +15,7 @@ use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use Illuminate\Support\Facades\DB;
@@ -178,6 +179,18 @@ describe('edición', function () {
 describe('alcance', function () {
     beforeEach(function () {
         $this->cb = Department::factory()->create(['code' => 'CB', 'name' => 'Ciencias Básicas']);
+    });
+
+    it('HC-23: el aviso «Salones distintos» lo ve quien ve la carga y no el jefe de otro departamento', function () {
+        $other = Room::factory()->for($this->room->building)->create(['code' => '705']);
+        $this->g->sessions()->update(['room_id' => $this->room->id]);
+        GroupSession::factory()->for($this->g)->inRoom($other)->on(4, '13:00', '15:00')->create();
+        $jefeCb = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cb->id])->create();
+
+        currentLoadPage($this->jefe)->assertSeeHtml('data-testid="mixed-rooms"')->assertSeeText('Salones distintos');
+        currentLoadPage($this->proyecto)->assertSeeHtml('data-testid="mixed-rooms"');
+        currentLoadPage($jefeCb)->assertDontSeeHtml('data-testid="mixed-rooms"')->assertDontSeeHtml('data-subject="SCC-1013"');
+        currentLoadPage($jefeCb, ['depto' => 'SC'])->assertForbidden();
     });
 
     it('el jefe de otro departamento no ve ni edita la carga de este', function () {

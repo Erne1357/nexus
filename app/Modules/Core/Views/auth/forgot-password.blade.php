@@ -16,8 +16,9 @@
                     error-field="username"
                     hint="Tu RFC o tu número de control"
                     autocomplete="username"
-                    autocapitalize="none"
+                    autocapitalize="characters"
                     spellcheck="false"
+                    class="uppercase"
                     autofocus
                     required
                 />

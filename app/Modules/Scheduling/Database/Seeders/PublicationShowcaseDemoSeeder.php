@@ -86,9 +86,9 @@ final class PublicationShowcaseDemoSeeder extends Seeder
             throw new RuntimeException("La carga de {$where} está en {$load->status->label()}: la demo de versiones empieza en asignación o cerrada.");
         }
 
-        $admin = User::query()->where('username', 'admin')->firstOrFail();
-        $head = User::query()->where('username', 'jefe.'.Str::lower($department))->first() ?? $admin;
-        $subdireccion = User::query()->where('username', 'subdir')->first() ?? $admin;
+        $admin = User::query()->whereUsername('admin')->firstOrFail();
+        $head = User::query()->whereUsername('jefe.'.Str::lower($department))->first() ?? $admin;
+        $subdireccion = User::query()->whereUsername('subdir')->first() ?? $admin;
 
         if ($load->status === LoadStatus::Staffing) {
             $this->justifyMissing($load, $head);

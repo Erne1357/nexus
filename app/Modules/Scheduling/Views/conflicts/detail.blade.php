@@ -59,6 +59,22 @@
         @endif
     @endforeach
 
+    @if ($detail['mixedRooms'] !== [])
+        <section class="py-3" aria-labelledby="{{ $prefix }}-mixedRooms" data-testid="notice-mixedRooms">
+            <h3 id="{{ $prefix }}-mixedRooms" class="mb-1 flex items-center gap-2 font-semibold"><x-icon name="o-building-office-2" class="h-5 w-5 text-info" aria-hidden="true" />Salones distintos <span class="badge badge-info badge-soft font-mono">{{ count($detail['mixedRooms']) }}</span><span class="text-sm font-normal text-neutral">aviso, no impide cerrar</span></h3>
+            <ul class="grid {{ $wide ?? false ? '@2xl:grid-cols-2 @5xl:grid-cols-3' : '' }}">
+                @foreach ($detail['mixedRooms'] as $g)
+                    <li wire:key="{{ $prefix }}-mixedRooms-{{ $g['id'] }}" class="flex min-w-0 items-center gap-3 border-b border-base-300/60 py-1.5 last:border-b-0">
+                        <span class="inline-flex items-center gap-1.5 font-mono text-sm font-semibold whitespace-nowrap">{{ $group($g) }}<x-core::campus-tag :campus="$campusOf($g)" /></span>
+                        <span class="min-w-0 flex-1 truncate" title="{{ $g['subject_name'] }}">{{ $g['subject_name'] }}</span>
+                        <span class="shrink-0 font-mono text-xs text-neutral" data-testid="mixed-rooms-{{ $g['id'] }}">{{ $g['rooms'] }}</span>
+                        <span class="shrink-0">@include('scheduling::conflicts.fix', ['to' => 'editor', 'group' => $g['id'], 'campus' => $g['campus_code'], 'label' => 'Abrir en el editor'])</span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     @if ($detail['conflicts'] === [] && $detail['unscheduled'] === [] && $detail['withoutTeacher'] === [] && $detail['withoutRoom'] === [])
         <p class="flex items-center gap-2 py-4 text-success"><x-icon name="o-check-circle" class="h-5 w-5" aria-hidden="true" />Todo listo para cerrar.</p>
     @endif

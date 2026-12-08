@@ -115,8 +115,10 @@
                                         error-field="username"
                                         placeholder="Control o empleado"
                                         autocomplete="username"
-                                        autocapitalize="none"
+                                        autocapitalize="characters"
                                         spellcheck="false"
+                                        class="uppercase"
+                                        x-on:input="const at = $el.selectionStart; $el.value = $el.value.toUpperCase(); $el.setSelectionRange(at, at)"
                                         autofocus
                                         required
                                     />
@@ -299,7 +301,7 @@
                         <span aria-hidden="true" class="h-7 w-px flex-none bg-primary-content/25 max-lg:hidden"></span>
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span aria-hidden="true" class="max-lg:line-clamp-2 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">Sistema Integral de Información del ITCJ</span>
-                            <small class="text-[10px] leading-[1.25] text-primary-content/75 lg:truncate lg:text-[11px]">© 2026 Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo</small>
+                            <x-core::copyright class="text-[10px] leading-[1.25] text-primary-content/75 lg:truncate lg:text-[11px]" />
                         </div>
                     </div>
                     @foreach ($notices as $index => $notice)

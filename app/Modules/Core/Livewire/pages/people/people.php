@@ -11,6 +11,7 @@ use App\Modules\Core\Queries\AppointmentsQuery;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Rules\UserAccountRules;
+use App\Modules\Core\Support\Username;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Session;
@@ -164,7 +165,7 @@ new #[Title('Personas y puestos')] class extends Component
         $this->authorize('viewAny', RoleAssignment::class);
         $this->authorize('create', User::class);
 
-        $this->newUsername = trim($this->newUsername);
+        $this->newUsername = Username::normalize($this->newUsername);
         $this->newName = trim($this->newName);
 
         $this->validate([

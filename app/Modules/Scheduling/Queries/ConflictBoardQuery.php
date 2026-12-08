@@ -16,6 +16,7 @@ use App\Modules\Scheduling\Enums\SchedulingPermission;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
+use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,7 +31,8 @@ use Illuminate\Support\Facades\Cache;
  *
  * A un grupo le falta algo si tiene un choque duro vigente en `schedule_conflicts`, si no tiene sesiones (solo en una
  * modalidad con bloques de tiempo), si no tiene docente o su docente está dado de baja (P10), o si alguna sesión
- * presencial no tiene salón (solo en una modalidad que usa salones). Solo cuenta lo que el usuario puede ver (`scheduling.schedule.view` con su alcance: el jefe, su
+ * presencial no tiene salón (solo en una modalidad que usa salones). Además avisa (HC-23, sin bloquear) de los grupos
+ * cuyas sesiones usan más de un salón distinto. Solo cuenta lo que el usuario puede ver (`scheduling.schedule.view` con su alcance: el jefe, su
  * departamento; el coordinador, su carrera; en toda la modalidad aunque el puesto tenga un campus, MS6), filtrado en SQL con `Actor::constrain()`. Lee el estado de
  * todos los grupos del alcance en una consulta y cuenta en memoria: una carga de una modalidad son cientos de grupos.
  *
@@ -54,6 +56,7 @@ final class ConflictBoardQuery
             ->select(['groups.id', 'groups.code', 'groups.subject_id', 'groups.department_id', 'groups.owner_career_id', 'groups.study_plan_id', 'groups.semester', 'groups.teacher_id'])
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.is_active) as has_sessions')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.room_id is null and s.kind <> ?) as missing_room', [SessionKind::Virtual->value])
+            ->selectRaw('(select count(distinct s.room_id) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is not null) > 1 as multi_room')
             ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as has_hard', [ConflictSeverity::Hard->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')
             ->orderBy('groups.semester')->orderBy('groups.code')
@@ -75,6 +78,7 @@ final class ConflictBoardQuery
                     ...$shared[$row->id] ?? [],
                 ],
                 inactiveTeacher: (bool) $row->inactive_teacher,
+                mixedRooms: $profile->usesRooms && (bool) $row->multi_room,
             ));
     }
 
@@ -165,12 +169,13 @@ final class ConflictBoardQuery
      * @param  Collection<int, GroupBoardStatus>  $statuses
      *                                                       Los choques van agrupados por grupo (un grupo con varios choques es una sola entrada), por semestre, materia y
      *                                                       clave.
-     * @return array{conflicts: list<array{group: array<string, mixed>, items: list<array{id: string, rule: string, message: string}>}>, unscheduled: list<array<string, mixed>>, withoutTeacher: list<array<string, mixed>>, withoutRoom: list<array<string, mixed>>}
+     * @return array{conflicts: list<array{group: array<string, mixed>, items: list<array{id: string, rule: string, message: string}>}>, unscheduled: list<array<string, mixed>>, withoutTeacher: list<array<string, mixed>>, withoutRoom: list<array<string, mixed>>, mixedRooms: list<array<string, mixed>>}
      */
     public function detail(Collection $statuses): array
     {
         $missing = $statuses->filter(fn (GroupBoardStatus $status): bool => $status->isMissing());
-        $groups = Group::query()->whereIn('groups.id', $missing->pluck('id')->all())
+        $mixed = $statuses->where('mixedRooms', true);
+        $groups = Group::query()->whereIn('groups.id', $missing->pluck('id')->merge($mixed->pluck('id'))->unique()->all())
             ->join('subjects', 'subjects.id', '=', 'groups.subject_id')
             ->join('careers', 'careers.id', '=', 'groups.owner_career_id')
             ->leftJoin('campuses', 'campuses.id', '=', 'groups.campus_id')
@@ -206,12 +211,43 @@ final class ConflictBoardQuery
             ->sortBy(fn (array $entry): string => $entry['group']['semester'].'|'.$entry['group']['subject_code'].'|'.$entry['group']['code'])
             ->values()->all();
 
+        $rooms = $this->roomsPerDay($mixed->pluck('id')->all());
+
         return [
             'conflicts' => $conflicts,
             'unscheduled' => $missing->where('unscheduled', true)->map($describe)->values()->all(),
             'withoutTeacher' => $missing->where('withoutTeacher', true)->map($describe)->values()->all(),
             'withoutRoom' => $missing->where('withoutRoom', true)->map($describe)->values()->all(),
+            'mixedRooms' => $mixed->map(fn (GroupBoardStatus $status): array => [...$describe($status), 'rooms' => $rooms[$status->id] ?? ''])->values()->all(),
         ];
+    }
+
+    /**
+     * Los salones de las sesiones activas de cada grupo, por día («Lun 704 · Mar 705»), en una consulta (HC-23).
+     *
+     * @param  list<string>  $groupIds
+     * @return array<string, string>
+     */
+    private function roomsPerDay(array $groupIds): array
+    {
+        if ($groupIds === []) {
+            return [];
+        }
+
+        $days = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'];
+
+        return GroupSession::query()->toBase()
+            ->join('rooms', 'rooms.id', '=', 'group_sessions.room_id')
+            ->whereIn('group_sessions.group_id', $groupIds)
+            ->where('group_sessions.is_active', true)
+            ->orderBy('group_sessions.day')->orderBy('group_sessions.starts_at')
+            ->get(['group_sessions.group_id', 'group_sessions.day', 'rooms.code'])
+            ->groupBy('group_id')
+            ->map(fn (Collection $sessions): string => $sessions
+                ->unique(fn (object $row): string => $row->day.'|'.$row->code)
+                ->map(fn (object $row): string => ($days[(int) $row->day] ?? (string) $row->day).' '.$row->code)
+                ->implode(' · '))
+            ->all();
     }
 
     /**

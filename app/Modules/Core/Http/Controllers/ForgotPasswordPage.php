@@ -4,6 +4,7 @@ namespace App\Modules\Core\Http\Controllers;
 
 use App\Modules\Core\Jobs\SendPasswordResetLinkJob;
 use App\Modules\Core\Support\PasswordResetTokens;
+use App\Modules\Core\Support\Username;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ final class ForgotPasswordPage
     {
         $validated = $request->validate(['username' => ['required', 'string', 'max:255']]);
 
-        SendPasswordResetLinkJob::dispatch($validated['username']);
+        SendPasswordResetLinkJob::dispatch(Username::normalize($validated['username']));
 
         return redirect()->route('password.request')->with('status', 'password-reset-link-requested');
     }
