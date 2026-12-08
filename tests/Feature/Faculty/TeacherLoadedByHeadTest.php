@@ -107,6 +107,18 @@ describe('«Editar datos» de la ficha', function () {
         expect($this->teacher->fresh()->loaded_by_head)->toBeNull();
     });
 
+    it('SEL-27: la ayuda de «Según su plaza» dice lo que hace hoy, según «Los de honorarios los carga el jefe»', function (bool $on, string $says, string $doesNotSay) {
+        app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), $on);
+
+        Livewire::actingAs($this->jefe)->test('faculty::pages.teacher', ['teacher' => $this->teacher->id])
+            ->call('editData')
+            ->assertSee($says)
+            ->assertDontSee($doesNotSay);
+    })->with([
+        'encendido' => [true, 'lo carga el jefe si todas sus plazas vigentes son de honorarios', 'hoy elige en su turno'],
+        'apagado' => [false, 'hoy elige en su turno, porque «Los de honorarios los carga el jefe» está apagado en Parámetros', 'lo carga el jefe si todas sus plazas'],
+    ]);
+
     it('SEL-27: rechaza un valor que no es de las tres lecturas', function () {
         Livewire::actingAs($this->jefe)->test('faculty::pages.teacher', ['teacher' => $this->teacher->id])
             ->call('editData')

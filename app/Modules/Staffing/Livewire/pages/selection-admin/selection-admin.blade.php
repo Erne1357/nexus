@@ -341,7 +341,7 @@
                                         <tr wire:key="head-{{ $entry->id }}">
                                             <td class="w-10 font-mono">—</td>
                                             <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif</td>
-                                            <td class="text-xs text-neutral">Su ficha dice que su carga la captura el jefe (SEL-27): no elige ni recibe avisos</td>
+                                            <td class="text-xs text-neutral">Su carga la captura el jefe (SEL-27): no elige ni recibe avisos</td>
                                             <td class="text-right font-mono text-xs">sin turno</td>
                                         </tr>
                                     @endforeach
@@ -572,7 +572,7 @@
 
                 @if ($monitor['head'] !== [])
                     <x-card title="Lo carga el jefe" shadow class="mt-4" data-testid="monitor-head">
-                        <p class="text-sm text-neutral">Su ficha dice que su carga la captura el jefe (SEL-27): no tienen turno ni reciben avisos ni la invitación automática. Sus grupos los asignan el jefe o el JPD con «Asignar a…».</p>
+                        <p class="text-sm text-neutral">Su carga la captura el jefe (SEL-27), por su ficha o, con «Los de honorarios los carga el jefe» encendido, porque todas sus plazas son de honorarios. No tienen turno ni reciben avisos ni la invitación automática. Sus grupos los asignan el jefe o el JPD con «Asignar a…».</p>
                         <ul class="mt-3 divide-y divide-base-300 rounded-box border border-base-300">
                             @foreach ($monitor['head'] as $row)
                                 <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="head-{{ $row['entry']->id }}">

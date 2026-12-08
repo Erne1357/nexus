@@ -3,7 +3,7 @@
     en un párrafo y la tabla por escalón (SEL-06 y SEL-07): lugar, docente («tú»), turno (con «empate» si comparte la
     media hora), escalón («TC → ¾» y cuántos criterios, o las horas del CSV), los cuatro criterios con su marca (y su
     texto para lectores de pantalla), antigüedad y estado. Quien no viene en el CSV va después, sin datos (SEL-10), y quien falla un criterio del CSV, al final de todo (SEL-06). Quien
-    ya trae sus grupos (elección previa, SEL-16) va arriba y aparte, sin lugar ni turno y con sus horas; quien carga el jefe (SEL-27), aparte, sin lugar ni turno, también para los compañeros. Quien mira ve el detalle de los demás solo con permiso o con el parámetro encendido (SEL-26); si no, una sola lista por lugar. Con el orden fijo del departamento (SEL-22) va por día, sin escalón ni criterios. Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
+    ya trae sus grupos (elección previa, SEL-16) va arriba y aparte, sin lugar ni turno y con sus horas; quien carga el jefe (SEL-27), aparte, sin lugar ni turno, también para los compañeros. Quien mira ve el detalle de los demás solo con permiso o con el parámetro encendido (SEL-26); si no, una sola lista por lugar, sin la explicación de los escalones. Con el orden fijo del departamento (SEL-22) va por día, sin escalón ni criterios. Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
 --}}
 @use('App\Modules\Scheduling\Validation\Minutes')
 @use('Carbon\CarbonImmutable')
@@ -50,6 +50,8 @@
                     @php($headNote = collect($order)->contains('head', true) ? ' A quien su jefatura le captura la carga va aparte, sin turno.' : '')
                     @if ($fixed)
                     <span data-testid="order-fixed-note">El departamento armó este orden: cada quien tiene su turno de {{ $selection->slot_minutes }} minutos, el día y la hora que se ven aquí. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno.{{ $headNote }} Los turnos no se recorren si alguien termina antes.</span>
+                    @elseif ($flat)
+                    <span data-testid="order-flat-note">Cada quien elige en su turno, en el orden que se ve aquí. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno.{{ $headNote }} Los turnos no se recorren si alguien termina antes.</span>
                     @else
                     <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Después va quien no viene en el CSV, por su antigüedad en Nexus. Quien no cumple uno o más criterios del CSV va al final de todo, aunque tenga puesto administrativo; ahí cada criterio que no cumple baja un escalón. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno.{{ $headNote }} Los turnos no se recorren si alguien termina antes.</span>
                     @endif

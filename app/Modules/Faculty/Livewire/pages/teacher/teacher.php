@@ -49,6 +49,7 @@ use App\Modules\Faculty\Queries\TeacherQuery;
 use App\Modules\Faculty\Queries\TeacherRecord;
 use App\Modules\Faculty\Queries\TeacherRecordQuery;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use App\Modules\Faculty\Rules\PositionCategories;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
@@ -322,6 +323,7 @@ new #[Title('Ficha del docente')] class extends Component
             'positionMailboxes' => $this->showDataModal && $teacher->user !== null ? $mailboxes->forUser($teacher->user) : [],
             'loadedByHeadOptions' => array_map(fn (string $id, array $reading): array => ['id' => $id, 'name' => $reading[1]], array_keys(self::LOADED_BY_HEAD), self::LOADED_BY_HEAD),
             'canSetLoadedByHead' => $this->showDataModal && Gate::allows('managePositions', $teacher),
+            'headLoadsByPosition' => $this->showDataModal && HeadLoadsByPosition::enabled(),
             'departures' => $this->tab === 'datos' && $context->allows(FacultyPermission::TeacherDeactivate) ? $records->departures($teacher) : collect(),
             'canDeactivate' => Gate::allows('deactivate', $teacher),
             'deactivateReason' => $context->allows(FacultyPermission::TeacherDeactivate)
