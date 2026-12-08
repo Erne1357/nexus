@@ -1,13 +1,16 @@
 {{--
     La ficha de un grupo en su renglón de hora (maqueta A, «gc»; legibilidad revisada el 5 de diciembre de 2026): clave ·
     grupo y el espacio con su cupo en un solo dato («Sala para 30»); la materia en negritas en dos renglones; quién lo tiene
-    («Libre», «Tú» en píldora o «Asignado», sin el nombre: SEL-05) con el salón (o «Sin salón»), o «Choca con tu …» en su
-    lugar, y los días como marcas L M Mi J V. Libre con borde sólido; todo grupo asignado en lila (`standing-seleccionada`,
-    pedido del usuario: «las materias asignadas en morado»): el de otro docente con filete lila y «Asignado», el tuyo con
-    barra de 4 px a la izquierda y «Tú»; si te choca, rayado. «Fuera de tu experiencia académica» va al pie, bajo
+    («Libre», «Tú» en píldora, «Asignado» sin el nombre —SEL-05— o «Elección previa» con el candado si su docente lo trae
+    por elección previa, SEL-16) con el salón (o el faltante «Sin salón», LV-03), o «Choca con tu …» en su lugar, y los
+    días como marcas L M Mi J V. Libre con borde sólido; todo grupo con docente en lila (LV-01, `assigned`; confirmado por
+    el usuario: «toda materia asignada debe estar morada en toda la carga»): el de otro docente con relleno y filete lila,
+    el tuyo además con el riel de 4 px (AssignedSurface) y «Tú»; si te choca, rayado. Toda la ficha es un botón, así que
+    el salón va como texto con el estilo del enlace (`:link="false"`): el enlace al mapa va en el drawer. «Fuera de tu experiencia académica» va al pie, bajo
     un filete; para quien asigna, «Asignar a…». Toda la ficha abre el drawer del grupo.
     Espera $card, $days (los del horario) y $inQueue (si quien ve está en la cola).
 --}}
+@use('App\Modules\Core\Support\AssignedSurface')
 @use('App\Modules\Scheduling\Validation\Minutes')
 @php
     $spaces = [
@@ -22,16 +25,16 @@
         $card['clashes'] => 'clash',
         default => 'free',
     };
-    $room = $card['rooms'] === [] ? null : implode(', ', $card['rooms']);
     $letters = [1 => 'L', 2 => 'M', 3 => 'Mi', 4 => 'J', 5 => 'V', 6 => 'S'];
 @endphp
 <button type="button" wire:key="card-{{ $card['starts_at'] }}-{{ $card['group_id'] }}" data-testid="selection-card-{{ $card['group_id'] }}"
     wire:click="$dispatchTo('staffing::components.selection-group-drawer', 'open-selection-group', { id: '{{ $card['group_id'] }}' })"
     @class([
-        'grid min-w-0 content-start gap-1.5 rounded-field border px-3 py-2.5 text-start focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+        'grid min-w-0 content-start gap-1.5 rounded-field border py-2.5 pe-3 text-start focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+        'ps-3' => $state !== 'mine',
         'border-base-content/50 bg-base-100 hover:bg-base-200' => $state === 'free',
-        'border-standing-seleccionada-border/50 bg-standing-seleccionada text-standing-seleccionada-content hover:border-standing-seleccionada-border' => $state === 'taken',
-        'border-s-4 border-standing-seleccionada-border bg-standing-seleccionada text-standing-seleccionada-content hover:border-standing-seleccionada-content' => $state === 'mine',
+        'bg-assigned '.AssignedSurface::BORDER.' text-assigned-content hover:border-assigned-border' => $state === 'taken',
+        'ps-4 '.AssignedSurface::SURFACE.' border-assigned-border text-assigned-content hover:border-assigned-content' => $state === 'mine',
         'border-dashed border-base-content/30 bg-[image:repeating-linear-gradient(135deg,var(--color-base-100)_0_7px,var(--color-base-200)_7px_14px)] text-neutral hover:border-base-content/50' => $state === 'clash',
     ])>
     <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -48,20 +51,23 @@
     <span class="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug" title="{{ $card['subject_name'] }}">{{ $card['subject_name'] }}</span>
     <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
         @if ($state === 'mine')
-            <span class="badge badge-sm gap-1 border-standing-seleccionada-content bg-standing-seleccionada-content font-bold text-standing-seleccionada"><x-icon name="o-check-circle" class="h-3.5 w-3.5" aria-hidden="true" />Tú</span>
+            @include('staffing::offer.assigned-mark', ['markKind' => 'mine'])
+            @if ($card['prior'] ?? false)
+                @include('staffing::offer.assigned-mark', ['markKind' => 'prior'])
+            @endif
         @elseif ($card['taken'])
-            <span class="badge badge-sm gap-1 border-standing-seleccionada-border bg-transparent font-semibold text-standing-seleccionada-content" data-testid="selection-taken"><x-icon name="o-lock-closed" class="h-3 w-3" aria-hidden="true" />Asignado</span>
+            @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'])
         @elseif ($state === 'clash')
             <span class="inline-flex items-center gap-1 font-bold text-error"><x-icon name="o-x-circle" class="h-4 w-4" aria-hidden="true" />Choca con tu {{ $card['clash_with'] }}</span>
         @else
             <span class="inline-flex items-center gap-1 font-bold"><x-icon name="o-plus-circle" class="h-4 w-4" aria-hidden="true" />Libre</span>
         @endif
         @if ($card['taken'])
-            @if ($room !== null)
-                <b class="font-mono whitespace-nowrap">{{ $room }}</b>
-            @else
-                <span class="inline-flex items-center gap-1 text-[12.5px] font-semibold whitespace-nowrap text-warning"><x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" aria-hidden="true" />Sin salón</span>
-            @endif
+            @forelse ($card['rooms'] as $room)
+                <x-core::room-link :code="$room" :link="false" class="whitespace-nowrap" />
+            @empty
+                <x-core::missing-chip label="Sin salón" />
+            @endforelse
         @endif
         <span class="sr-only">{{ implode(', ', array_map(fn ($day) => Minutes::dayName($day), $card['days'])) }}</span>
         <span class="ms-auto inline-flex flex-none gap-0.5" aria-hidden="true">

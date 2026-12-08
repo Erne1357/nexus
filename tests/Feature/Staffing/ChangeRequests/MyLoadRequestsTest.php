@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Enums\AcademicPermission;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
@@ -209,7 +210,8 @@ it('con la carga en Ajustes sí ofrece el botón', function () {
 });
 
 it('sin el permiso de pedir no ve el botón ni puede abrir el modal', function () {
-    app()->instance(PermissionRegistry::class, PermissionRegistry::fromDeclarations([StaffingPermission::class], [
+    // Academic declara sus permisos porque Mi carga enlaza la materia de cada bloque al catálogo (LV-02) y pregunta por ellos.
+    app()->instance(PermissionRegistry::class, PermissionRegistry::fromDeclarations([StaffingPermission::class, AcademicPermission::class], [
         Role::Docente->value => [StaffingPermission::OfferView, StaffingPermission::MyLoadView],
     ], []));
     app()->forgetScopedInstances();

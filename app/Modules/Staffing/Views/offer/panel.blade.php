@@ -5,13 +5,17 @@
 
     Sin $showRanking (SEL-21, por omisión) no hay lugar ni desglose: las marcas van solas como «Avisos» y sus horas
     («Te quedan…») quedan al final.
+
+    Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y
+    el campus `x-core::campus-tag`; el docente es «Tú» o «Asignado» sin nombre (SEL-05) en la marca lila (LV-01), o el
+    faltante «Sin docente» (LV-03), igual que «Sin horario».
 --}}
 @use('App\Modules\Staffing\Enums\RankingMark')
 @php($b = $group['breakdown'])
 <div class="flex min-h-full flex-col">
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
-            <h2 id="offer-drawer-title" class="text-lg font-bold leading-snug">{{ $group['subject_name'] }}</h2>
+            <h2 id="offer-drawer-title" class="text-lg font-bold leading-snug"><x-core::subject-link :id="$group['subject_id'] ?? null" :name="$group['subject_name']" /></h2>
             <p class="mt-1 text-sm text-neutral"><span class="font-mono">{{ $group['subject_code'] }}</span> · Grupo <span class="font-mono">{{ $group['code'] }}</span> · {{ $group['career'] }}</p>
         </div>
         <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
@@ -22,11 +26,12 @@
                 <dt class="text-neutral">Carrera dueña</dt><dd>{{ $group['career'] }}</dd>
                 <dt class="text-neutral">Semestre</dt><dd class="font-mono">{{ $group['semester'] }}</dd>
                 <dt class="text-neutral">Horario</dt>
-                <dd>@forelse ($group['schedule'] as $line)<div>{{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span></div>@empty<span class="text-neutral">Sin horario</span>@endforelse</dd>
-                <dt class="text-neutral">Salón</dt><dd class="font-mono">{{ $group['rooms'] === [] ? '—' : implode(', ', $group['rooms']) }}</dd>
-                <dt class="text-neutral">Campus</dt><dd><span class="badge badge-neutral badge-soft badge-sm font-mono">{{ $group['campus_code'] }}</span> {{ $group['campus_name'] }}</dd>
+                <dd>@forelse ($group['schedule'] as $line)<div>{{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span></div>@empty<x-core::missing-chip label="Sin horario" />@endforelse</dd>
+                <dt class="text-neutral">Salón</dt>
+                <dd class="flex flex-wrap gap-x-2 gap-y-1">@forelse ($group['room_refs'] ?? [] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@empty<span class="font-mono">—</span>@endforelse</dd>
+                <dt class="text-neutral">Campus</dt><dd class="flex items-center gap-1.5"><x-core::campus-tag :campus="($group['campus_code'] ?? '') === '' ? null : (object) ['code' => $group['campus_code'], 'name' => $group['campus_name']]" :decorative="true" /> {{ $group['campus_name'] }}</dd>
                 <dt class="text-neutral">Docente</dt>
-                <dd>@if ($group['is_mine'])<b>Tú</b>@elseif ($group['taken'])<span class="badge badge-neutral badge-sm font-semibold" data-testid="offer-taken">Asignado</span>@else<span class="font-semibold text-warning">Sin docente</span>@endif</dd>
+                <dd>@if ($group['is_mine'])@include('staffing::offer.assigned-mark', ['markKind' => 'mine'])@elseif ($group['taken'])@include('staffing::offer.assigned-mark', ['markKind' => 'taken', 'markTestid' => 'offer-taken'])@else<x-core::missing-chip label="Sin docente" />@endif</dd>
             </dl>
         </section>
 

@@ -2,6 +2,8 @@
 
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\Selection\ConfirmPriorChoiceHours;
@@ -257,12 +259,16 @@ new #[Title('Oferta Académica')] class extends Component
         $this->reset('search', 'semester', 'state');
     }
 
-    public function with(Actor $context, TeacherOfferQuery $query, SelectionTimetableQuery $timetable, SelectionOrderQuery $order, PriorChoiceHoursQuery $priorHours): array
+    public function with(Actor $context, TeacherOfferQuery $query, SelectionTimetableQuery $timetable, SelectionOrderQuery $order, PriorChoiceHoursQuery $priorHours, EntityLinkUrls $links): array
     {
         $selection = $this->selection($context, $timetable);
 
         if ($selection !== null) {
-            return $this->selectionView($selection, $timetable, $order, $context, $priorHours);
+            $view = $this->selectionView($selection, $timetable, $order, $context, $priorHours);
+            // LV-02: el orden nombra a los docentes de la cola; su ficha se enlaza si quien mira la puede abrir.
+            $links->prime(EntityType::Teacher, array_column($view['order'], 'teacher_id'));
+
+            return $view;
         }
 
         $user = $context->user();
@@ -291,6 +297,10 @@ new #[Title('Oferta Académica')] class extends Component
             'sin' => array_values(array_filter($matching, fn (array $group): bool => ! $group['taken'])),
         ] + ($showRanking ? ['top' => array_values(array_filter($matching, fn (array $group): bool => $group['top']))] : []);
         $selected = $this->groupId === null ? null : collect($all)->firstWhere('id', $this->groupId);
+        $visible = $byState[$this->state] ?? $byState['todos'];
+        // LV-02: la materia de cada renglón y, en el panel, la materia y los salones del grupo abierto.
+        $links->prime(EntityType::Subject, [...array_column($visible, 'subject_id'), $selected['subject_id'] ?? null]);
+        $links->prime(EntityType::Room, array_column($selected['room_refs'] ?? [], 'id'));
 
         return [
             'selection' => null,
@@ -300,7 +310,7 @@ new #[Title('Oferta Académica')] class extends Component
             'departments' => $departments,
             'current' => $current,
             'groups' => $groups,
-            'visible' => $byState[$this->state] ?? $byState['todos'],
+            'visible' => $visible,
             'semesters' => array_values(array_unique(array_column($groups, 'semester'))),
             'counts' => array_map(count(...), $byState),
             'mine' => count(array_filter($groups, fn (array $group): bool => $group['is_mine'])),
