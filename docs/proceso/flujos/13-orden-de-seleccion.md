@@ -1,0 +1,576 @@
+# Orden de selección: los docentes eligen su carga por turnos
+
+> **Qué es este archivo.** Cómo funciona hoy este proceso en Nexus, reconstruido del código de `develop`
+> (commit `c69e88a5`, 7 de diciembre de 2026). Describe lo que el sistema hace, no lo que debería hacer. Quien cambie
+> el proceso actualiza este archivo en el mismo PR. Índice y simbología: [README.md](README.md).
+
+## Resumen
+
+El administrador arma la orden de selección de un departamento en un periodo y modalidad: sube un CSV de criterios,
+Nexus calcula el orden y reparte turnos fijos de 30 minutos. Al publicarla, las cargas incluidas pasan a Asignación y
+cada docente recibe su día y hora. Un reloj que corre cada minuto avisa, abre y cierra los turnos, arma una ronda
+extra para quien no terminó y cierra la selección. En su turno el docente toma grupos con su salón en «Oferta
+Académica» y termina su carga; la jefatura puede asignar a mano en cualquier momento. Termina con la selección
+`finished`: lo que quedó sin resolver lo asignan a mano el jefe o el JPD, y la carga sigue su camino hacia el cierre
+([Validación, cierre y aprobación](15-validacion-cierre-y-aprobacion.md)).
+
+La asignación por ranking del jefe está en [Asignación docente](12-asignacion-docente.md); las dos conviven sobre la
+misma carga.
+
+## Actores
+
+| Actor | Permiso o puesto en el código | Qué hace aquí |
+|---|---|---|
+| Administrador | `staffing.selection.manage` (no se concede a ningún puesto en `grants()`: lo tiene el admin) | Crea, prepara, publica y cancela la selección; sigue el monitor; reenvía invitaciones |
+| Docente de la cola | `staffing.selection.pick_own` (puesto `docente`, permiso personal) y un renglón en la cola de una selección ya publicada, siendo docente activo adscrito al departamento | Toma y suelta grupos en su turno, elige salón, termina o confirma su carga, confirma horas de su elección previa |
+| Jefe de departamento y JPD | `staffing.selection.view` y `staffing.teacher.assign` (puestos `jefe_departamento`, `jefe_proyecto_docente`) | Ven el horario de la selección, asignan o quitan docentes a mano a cualquier hora; reciben la lista de pendientes al terminar |
+| Subdirección y directivos | `staffing.selection.view` | Ven el horario de la selección, de solo lectura |
+| Operador del servidor | Paquetes de datos (`nexus datos aplicar`) y comando `staffing:import-prior-choices` | Carga las elecciones previas y corrige: regresa una selección a borrador, pone o quita una elección previa |
+| Nexus (automático) | Comando `staffing:advance-selections` cada minuto; job `InviteSelectionTeachersJob` | Avanza turnos y rondas, manda los avisos, invita a quien no tiene acceso |
+
+Los permisos de gestión se preguntan con la modalidad y el departamento de la selección (`SelectionPolicy`); asignar
+a mano, con la modalidad, el campus y el departamento del grupo (`GroupTeacherAssignmentPolicy`).
+
+**Cómo llega cada quien.**
+
+- **Admin:** «Administración › Orden de selección» (`/staffing/orden-de-seleccion`), con `staffing.selection.manage`.
+  No depende de la etapa de la carga ni del interruptor de la carga académica.
+- **Docente de la cola:** «Mi espacio › Oferta Académica» (`/mi-espacio/oferta`), que se ve siempre (MN-05); todos los
+  avisos de turno llevan ahí.
+- **Jefe, JPD, Subdirección y directivos:** «Mi espacio › Orden de selección», que lleva a la misma ruta. Sale a quien
+  tiene `staffing.selection.view` sin `staffing.offer.view` ni `staffing.selection.manage`, y solo mientras hay una
+  selección suya a la vista (viva, o la última terminada de su periodo de carga); si no, no sale en el menú (MN-02).
+  Como es de Mi espacio, no la ocultan el interruptor de la carga (MN-05), las etapas (MN-06) ni el enfoque del jefe de
+  departamento (MN-09): para el jefe enfocado, que no tiene en el menú las pantallas de la carga, es la entrada a
+  «Asignar a…» y «Quitar docente». El aviso de pendientes lleva a la selección terminada (`?seleccion=<id>`).
+
+## Diagrama
+
+### Diagrama general
+
+```mermaid
+flowchart TB
+    subgraph ADM["Administrador"]
+        A1(["Crea el borrador del departamento"])
+        A2["Prepara en siete pasos:<br/>cargas, CSV, espacios, salones, horario"]
+        A3["Publica el orden"]
+    end
+    subgraph SIS["Nexus (automático)"]
+        S1{"¿Pasa las revisiones<br/>para publicar?"}
+        S2[["Abre las cargas a Asignación<br/>y fija los turnos"]]
+        S3[["Cada minuto: avisa, abre<br/>y cierra turnos"]]
+        S4{"¿Quedaron pendientes<br/>al terminar la primera ronda?"}
+        S5[["Arma la ronda extra"]]
+        S6{"¿Quedaron pendientes<br/>al terminar la ronda extra?"}
+        S8[["Los deja sin resolver"]]
+        S7(["Selección terminada"])
+    end
+    subgraph DOC["Docente de la cola"]
+        D1["Recibe su día y hora"]
+        D2["En su turno toma grupos con salón"]
+        D3["Termina su carga"]
+        D4["Sin resolver: confirma su carga"]
+    end
+    subgraph JEFE["Jefe de departamento o JPD"]
+        J1["Asigna o quita a mano,<br/>a cualquier hora"]
+        J2["Recibe la lista de pendientes"]
+    end
+
+    A1 --> A2
+    A2 --> A3
+    A3 --> S1
+    S1 -->|"no"| A2
+    S1 -->|"sí"| S2
+    S2 -.->|"avisa"| D1
+    S2 --> S3
+    S3 -.->|"avisa"| D2
+    D2 --> D3
+    S3 --> S4
+    S4 -->|"no"| S7
+    S4 -->|"sí"| S5
+    S5 -.->|"avisa"| D2
+    S5 --> S6
+    S6 -->|"no"| S7
+    S6 -->|"sí"| S8
+    S8 --> S7
+    S8 -.->|"avisa"| J2
+    S8 --> D4
+    J2 --> J1
+    S2 --> J1
+```
+
+### Etapa 1: preparar y publicar
+
+```mermaid
+flowchart TB
+    subgraph ADM["Administrador"]
+        P1(["Elige periodo, modalidad y departamento"])
+        P2["Paso 1: quita las cargas que no entran"]
+        P3["Paso 2: sube el CSV de criterios"]
+        P4["Empata o descarta los nombres sin docente"]
+        P5["Paso 3: marca el tipo de espacio de las materias"]
+        P6["Paso 4: corrige el tipo de los salones"]
+        P7["Paso 5: fecha de inicio, ventana diaria y días"]
+        P8["Paso 6: revisa la vista previa del orden"]
+        P9["Paso 7: publica el orden"]
+        P10["Corrige lo que dice el aviso"]
+    end
+    subgraph SIS["Nexus (automático)"]
+        N1{"¿Ya hay una selección<br/>no cancelada?"}
+        N2[["Crea el borrador con su carga<br/>y las de otros departamentos"]]
+        N3[["Calcula escalón y orden de la cola"]]
+        N4{"¿Algún nombre<br/>sin empatar?"}
+        N5[["Calcula la hora de cada turno"]]
+        N6{"¿Pasa las revisiones<br/>para publicar?"}
+        N7[["Recalcula la cola y abre<br/>las cargas a Asignación"]]
+        N8{"¿Todos los de la cola<br/>traen elección previa?"}
+        N9(["Queda terminada, sin turnos"])
+        N10(["Queda publicada"])
+    end
+    subgraph DOC["Docentes de la cola"]
+        D1["Reciben su día y hora"]
+        D2["Reciben la invitación de acceso<br/>si no lo tienen"]
+        D3["Con elección previa arriba de su banda:<br/>aviso para confirmar sus horas"]
+    end
+
+    P1 --> N1
+    N1 -->|"sí"| P2
+    N1 -->|"no"| N2
+    N2 --> P2
+    P2 --> P3
+    P3 --> N3
+    N3 --> N4
+    N4 -->|"sí"| P4
+    P4 --> N3
+    N4 -->|"no"| P5
+    P5 --> P6
+    P6 --> P7
+    P7 --> N5
+    N5 --> P8
+    P8 --> P9
+    P9 --> N6
+    N6 -->|"no"| P10
+    P10 --> P9
+    N6 -->|"sí"| N7
+    N7 --> N8
+    N8 -->|"sí"| N9
+    N8 -->|"no"| N10
+    N10 -.->|"avisa"| D1
+    N10 -.->|"avisa"| D2
+    N9 -.->|"avisa"| D3
+    N10 -.->|"avisa"| D3
+```
+
+### Etapa 2: el turno del docente
+
+```mermaid
+flowchart TB
+    subgraph SIS["Nexus (automático)"]
+        T1[["Avisa 10 minutos antes<br/>y al empezar su turno"]]
+        T2{"¿Es su turno y<br/>el grupo está libre?"}
+        T3{"¿Choque, no disponible<br/>o pasa un tope duro?"}
+        T4{"¿El salón es elegible,<br/>o no hay ninguno elegible?"}
+        T5[["Le asigna el grupo<br/>y el salón en sus sesiones"]]
+        T6{"¿Sus horas quedan dentro<br/>de su banda de ±2?"}
+        T7{"¿Marcó la casilla<br/>de responsabilidad?"}
+        T8{"¿Le faltan horas<br/>y es la primera ronda?"}
+        T9(["Terminó: se le autorizan sus horas"])
+        T10(["Pendiente de la ronda extra"])
+        T11[["Su turno de la primera ronda<br/>vence sin terminar"]]
+    end
+    subgraph DOC["Docente de la cola"]
+        D1(["Abre «Oferta Académica»"])
+        D2["Toca una ficha libre del horario"]
+        D3["Elige el salón en la lista o el mapa"]
+        D4["Toma el grupo"]
+        D5["Suelta un grupo que tomó"]
+        D6["Usa «Terminar mi carga»"]
+    end
+
+    T1 -.->|"avisa"| D1
+    D1 --> D2
+    D2 --> D3
+    D3 --> D4
+    D4 --> T2
+    T2 -->|"no"| D2
+    T2 -->|"sí"| T3
+    T3 -->|"sí"| D2
+    T3 -->|"no"| T4
+    T4 -->|"no"| D3
+    T4 -->|"sí"| T5
+    T5 --> D2
+    T5 --> D5
+    D5 --> D2
+    T5 --> D6
+    D6 --> T6
+    T6 -->|"sí"| T9
+    T6 -->|"no"| T7
+    T7 -->|"no"| D6
+    T7 -->|"sí"| T8
+    T8 -->|"sí"| T10
+    T8 -->|"no"| T9
+    T11 --> T10
+```
+
+### Etapa 3: el reloj, las rondas y el cierre
+
+```mermaid
+flowchart TB
+    subgraph SIS["Nexus (automático, cada minuto)"]
+        R1(["Selección publicada"])
+        R2{"¿Ya empezó<br/>el primer turno?"}
+        R3[["Pasa a «En curso»"]]
+        R4[["Cada turno vencido sin terminar<br/>queda pendiente de la ronda extra"]]
+        R5{"¿Terminó la<br/>primera ronda?"}
+        R6{"¿Hay pendientes?"}
+        R7(["Terminada"])
+        R8[["Arma la ronda extra: mismo orden,<br/>30 min después o más"]]
+        R9[["Pasa a «Ronda extra»"]]
+        R10{"¿Terminó la<br/>ronda extra?"}
+        R11{"¿Siguen pendientes?"}
+        R12[["Los pendientes quedan sin resolver"]]
+        R13(["Terminada con pendientes"])
+        R14[["Avisa 10 minutos antes<br/>y al empezar cada turno"]]
+    end
+    subgraph DOC["Docentes de la cola"]
+        D1["Reciben los avisos de su turno"]
+        D2["Reciben su hora de la ronda extra"]
+        D3["Confirman su carga en «Oferta Académica»"]
+    end
+    subgraph JEFE["Jefe de departamento y JPD"]
+        J1["Reciben la lista de pendientes"]
+        J2["Asignan o quitan a mano<br/>desde el horario de la selección"]
+    end
+
+    R1 --> R2
+    R2 -->|"no"| R14
+    R2 -->|"sí"| R3
+    R3 --> R4
+    R4 --> R5
+    R5 -->|"no"| R14
+    R5 -->|"sí"| R6
+    R6 -->|"no"| R7
+    R6 -->|"sí"| R8
+    R8 --> R9
+    R8 -.->|"avisa"| D2
+    R9 --> R10
+    R10 -->|"no"| R14
+    R10 -->|"sí"| R11
+    R11 -->|"no"| R7
+    R11 -->|"sí"| R12
+    R12 --> R13
+    R12 -.->|"avisa"| J1
+    R14 -.->|"avisa"| D1
+    R13 --> D3
+    J1 --> J2
+```
+
+### Etapa 4: elección previa
+
+```mermaid
+flowchart TB
+    subgraph OPE["Operador del servidor"]
+        E1(["Corre la importación de la<br/>relación de materias"])
+        E2(["Aplica un paquete de<br/>«elección previa»"])
+    end
+    subgraph SIS["Nexus (automático)"]
+        E3{"¿Las selecciones del periodo<br/>y la modalidad están en borrador?"}
+        E4(["Se rechaza: los grupos<br/>se asignan a mano"])
+        E5{"¿Pone la marca?"}
+        E6[["Le asigna sus grupos<br/>y marca la elección previa"]]
+        E7[["Lo saca de la fila: sin lugar ni turno"]]
+        E8[["Lo regresa a la fila;<br/>sus grupos se quedan"]]
+        E9[["Al publicar, cierra su renglón<br/>con las horas de sus grupos"]]
+        E10{"¿Sus horas quedan<br/>arriba de su banda?"}
+        E11[["Le autoriza sus horas"]]
+        E12[["Le pide confirmar"]]
+    end
+    subgraph DOC["Docente con elección previa"]
+        D1["Recibe el aviso para confirmar sus horas"]
+        D2["Marca la casilla y confirma<br/>en «Oferta Académica»"]
+    end
+
+    E1 --> E3
+    E2 --> E3
+    E3 -->|"no"| E4
+    E3 -->|"sí"| E5
+    E5 -->|"sí"| E6
+    E5 -->|"no"| E8
+    E6 --> E7
+    E7 --> E9
+    E9 --> E10
+    E10 -->|"no"| E11
+    E10 -->|"sí"| E12
+    E12 -.->|"avisa"| D1
+    D1 --> D2
+    D2 --> E11
+```
+
+### Etapa 5: cancelar o regresar a borrador
+
+```mermaid
+flowchart TB
+    subgraph ADM["Administrador"]
+        C1(["Usa «Cancelar la selección»"])
+    end
+    subgraph OPE["Operador del servidor"]
+        C2(["Aplica el paquete<br/>«selección a borrador»"])
+    end
+    subgraph SIS["Nexus (automático)"]
+        C3{"¿Borrador o publicada, y antes<br/>de su hora de inicio?"}
+        C4(["Se rechaza"])
+        C5[["Queda cancelada; las cargas<br/>se quedan en Asignación"]]
+        C6{"¿Estaba publicada?"}
+        C7[["Avisa a los que tenían turno"]]
+        C8{"¿Está cancelada?"}
+        C12{"¿Ya estaba en borrador?"}
+        C13(["Sin cambio; si se pidió vaciar la cola,<br/>borra todos sus renglones"])
+        C9[["Vuelve a borrador: borra turnos,<br/>cierres y campanas de la selección"]]
+        C10[["Quita las horas autorizadas<br/>desde la publicación"]]
+        C11(["Borrador; grupos tomados<br/>y cargas sin cambio"])
+    end
+    subgraph DOC["Docentes de la cola"]
+        D1["Reciben «Se canceló la selección»"]
+    end
+
+    C1 --> C3
+    C3 -->|"no"| C4
+    C3 -->|"sí"| C5
+    C5 --> C6
+    C6 -->|"sí"| C7
+    C7 -.->|"avisa"| D1
+    C2 --> C8
+    C8 -->|"sí"| C4
+    C8 -->|"no"| C12
+    C12 -->|"sí"| C13
+    C12 -->|"no"| C9
+    C9 --> C10
+    C10 --> C11
+```
+
+## Estados
+
+### La selección (`SelectionStatus`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft : El admin crea la selección
+    draft --> published : El admin publica con turnos
+    draft --> finished : El admin publica y todos traen elección previa
+    draft --> cancelled : El admin cancela antes de la hora de inicio
+    published --> cancelled : El admin cancela antes de la hora de inicio
+    published --> running : El reloj, al empezar el primer turno
+    running --> extra_round : El reloj, al terminar la primera ronda con pendientes
+    running --> finished : El reloj, al terminar la primera ronda sin pendientes
+    extra_round --> finished : El reloj, al terminar la ronda extra
+    published --> draft : Paquete de datos selección a borrador
+    running --> draft : Paquete de datos selección a borrador
+    extra_round --> draft : Paquete de datos selección a borrador
+    finished --> draft : Paquete de datos selección a borrador
+```
+
+| Estado (valor en el código) | Cómo lo ve el usuario | Qué significa |
+|---|---|---|
+| `draft` | Borrador | El admin la prepara; los docentes no la ven |
+| `published` | Publicada | Turnos fijos y avisados; las cargas ya están en Asignación; aún no llega el primer turno |
+| `running` | En curso | Corre la primera ronda |
+| `extra_round` | Ronda extra | Corren los turnos de quienes no terminaron |
+| `finished` | Terminada | Ya no hay turnos; sigue a la vista de solo lectura para el docente y con «Asignar a…» para la jefatura |
+| `cancelled` | Cancelada | No vuelve; se crea otra |
+
+Publicada, en curso y ronda extra son «viva» (`SelectionStatus::live()`). Solo puede haber una selección no
+cancelada por periodo, modalidad y departamento.
+
+### El renglón de cada docente en la cola (`SelectionEntryStatus`)
+
+```mermaid
+stateDiagram-v2
+    [*] --> waiting : Entra por el CSV o se agrega al final
+    waiting --> done : Termina su carga, o trae elección previa
+    waiting --> pending_extra : Cierra con menos horas, o su turno vence sin terminar
+    pending_extra --> done : Termina su carga en la ronda extra
+    pending_extra --> unresolved : Termina la ronda extra sin que cierre
+    unresolved --> done : Confirma su carga
+    done --> waiting : Se le quita la elección previa, o la selección vuelve a borrador
+    pending_extra --> waiting : La selección vuelve a borrador
+    unresolved --> waiting : La selección vuelve a borrador
+```
+
+| Estado (valor en el código) | Cómo lo ve el usuario | Qué significa |
+|---|---|---|
+| `waiting` | Esperando | Aún no cierra; en su turno de la primera ronda puede elegir |
+| `done` | Terminó (o «Elección previa», si trae `prior_choice_at`) | Cerró su carga; ya no toma ni suelta grupos, solo la jefatura la cambia |
+| `pending_extra` | Pendiente de la ronda extra | No cerró a tiempo o cerró con menos horas; vuelve a elegir en la ronda extra |
+| `unresolved` | Sin resolver | Terminó la ronda extra sin cerrar; puede confirmar su carga y la jefatura asigna a mano |
+
+El origen del renglón (`SelectionEntrySource`) es `csv` (viene en el CSV, con sus criterios) o `appended` (adscrito
+al departamento que el CSV no trae, agregado al final sin criterios).
+
+## Paso a paso
+
+### Preparar y publicar (administrador, «Administración › Orden de selección», `/staffing/orden-de-seleccion`)
+
+| # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
+|---|---|---|---|---|---|---|
+| 1 | Admin | Paso 1 «Alcance», «Crear borrador» | `CreateSelection` (si ya hay una no cancelada, la abre) | `staffing.selection.manage` en la modalidad y el departamento elegidos | Crea la selección en `draft` (ventana 09:00 a 14:00, lunes a viernes, turnos de 30 min) con la carga del departamento y, completas y de todos los campus, las de otros departamentos que tienen algún grupo no cancelado de sus carreras (`LoadsOfDepartmentQuery`); bitácora `selection_created` | Nadie |
+| 2 | Admin | Paso 1, «Quitar» junto a una carga | `SetSelectionLoads` | Borrador; la pantalla solo quita (la Action acepta cualquier carga del mismo periodo y modalidad). Para avanzar, al menos una carga | Cambia las cargas incluidas; bitácora `selection_loads_set` | Nadie |
+| 3 | Admin | Paso 2 «CSV» | `ImportSelectionCsv` | Borrador; archivo `.csv` o `.txt` de hasta 2 MB, separado por `;`, con las columnas de SEL-06. Un renglón inválido va a la lista de errores; si ninguno es válido no toca la cola | Reemplaza la cola: un renglón por renglón válido con su escalón; empata cada nombre con un docente activo adscrito; con 0 o 2 o más coincidencias, o dos renglones con el mismo docente, queda sin docente; agrega al final a los adscritos que no vienen; recalcula orden y turnos; bitácora `selection_csv_imported`. El archivo se borra al leerlo | Nadie |
+| 4 | Admin | Paso 2, «Elige al docente…» o «Descartar» en cada fila por resolver | `ResolveSelectionEntry` | Borrador; el docente activo y adscrito; que no tenga ya su renglón del CSV. Para avanzar, ninguna fila sin docente | Empata la fila (y borra su renglón agregado) o la borra; recalcula; bitácora `selection_entry_resolved` o `selection_entry_discarded` | Nadie |
+| 5 | Admin | Paso 3 «Tipo de espacio de las materias» | `SetSubjectRequiredSpace` (Academic) | `update` sobre la materia. Para avanzar, ninguna materia de los grupos sin revisar | `subjects.required_space` | Nadie |
+| 6 | Admin | Paso 4 «Tipo de los salones» | `UpdateRoom` (Facilities) | `update` sobre el salón; salones del departamento confirmados en su revisión validada. Sin revisión validada, un aviso dice que no se ofrecerá salón | `rooms.type` | Nadie |
+| 7 | Admin | Paso 5 «Horario de turnos» (se guarda al cambiar cada campo) | `ScheduleSelection` | Borrador; al menos un día; ventana `HH:MM` que dure al menos un turno. Para avanzar, inicio en el futuro, salvo si todos traen elección previa | Inicio, ventana y días; recalcula la hora de cada turno y el fin de la primera ronda; bitácora `selection_scheduled` | Nadie |
+| 8 | Admin | Paso 6 «Vista previa del orden» | — (lee la cola) | — | Nada: muestra «Elección previa», «Puesto administrativo», los escalones y «Al final · no cumplen todos los criterios», y la cuadrícula de turnos | — |
+| 9 | Admin | Paso 7, «Publicar el orden» (modal) | `PublishSelection` → `OpenLoadForSelection` por carga | Borrador; renglones del CSV; ninguno sin docente; al menos una carga; cada carga en Borrador, Propuesta, Ajustes o Asignación; ninguna materia sin tipo de espacio; inicio en el futuro, salvo si todos traen elección previa | Recalcula la cola (entra al final quien se adscribió después), pasa cada carga incluida a Asignación con su fila de transición y bitácora, sin las guardas de la transición normal: ni HC-14 ni HC-20, ni el diagrama de estados (de Borrador va directo), ni el veto de Scheduling (choques duros y grupos sin horario), ni, desde Ajustes, el de solicitudes de cambio aprobadas sin aplicar; cierra los renglones de elección previa, deja la selección `published` (o `finished` si todos traen elección previa); bitácora `selection_published` | A cada docente con cuenta y turno: «Ya puedes consultar tu turno de selección». A quien trae elección previa arriba de su banda: «Confirma tus horas de la elección previa». Encola las invitaciones de acceso |
+
+### Durante la selección
+
+| # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
+|---|---|---|---|---|---|---|
+| 10 | Nexus | Comando `staffing:advance-selections`, cada minuto | `AdvanceSelections` | Selecciones publicadas, en curso o en ronda extra | Ver «Lo que hace solo el sistema» | Docentes y jefatura, según el momento |
+| 11 | Docente | «Oferta Académica», `/mi-espacio/oferta` (horario de la selección), ficha del grupo → drawer, «Tomar» | `PickSelectionGroup` | `staffing.selection.pick_own` y renglón propio; es su turno (de las horas guardadas, aunque el reloj no haya corrido); no trae elección previa ni terminó; el grupo es de una carga incluida (cualquiera, también de otro departamento, campus o carrera), no está cancelado y no tiene docente («Este grupo ya fue asignado.»); la carga en Asignación, Ajustes o Re-análisis; sin HC-01, HC-09 ni HC-22; salón elegible (SEL-01 a SEL-04: del departamento de la selección y del campus del grupo) o, solo si no hay ninguno elegible, sin salón | Asigna el grupo con el motivo «Orden de selección, turno N» y pone el salón en todas sus sesiones no virtuales. Las elecciones de una selección se atienden de una en una | Nadie |
+| 12 | Docente | Drawer del grupo, pestañas «Lista» y «Mapa» | `chooseRoomByMapKey` (el mapa avisa el salón tocado) | Solo salones elegibles | Nada hasta tomar el grupo. El mapa como tal está en [Mapa del campus](19-mapa-del-campus.md) | — |
+| 13 | Docente | Drawer del grupo, «Soltar» | `ReleaseSelectionGroup` → `UnassignTeacher` | Su turno; el grupo es suyo y lo tomó él en su turno | Quita el salón de todas las sesiones del grupo que lo tienen y al docente, con el motivo «Lo soltó en su turno de la orden de selección» | Nadie |
+| 14 | Docente | «Terminar mi carga» (modal) | `FinishMyLoad::handle` | Su turno. Suma las horas de sus grupos en las cargas incluidas (las de una materia que no cuenta, 0) y las compara con sus horas frente a grupo ±2; fuera de esa banda exige la casilla; con plaza administrativa no hay banda | Queda `done`; si le faltan horas en la primera ronda, `pending_extra`. Al quedar `done` le autoriza en el periodo todo lo que HC-08 le cuenta (`GrantHourAllowance`); bitácora `selection_load_finished` | Nadie |
+| 15 | Jefe, JPD | Horario de la selección (el jefe llega por «Mi espacio › Orden de selección»), drawer «Asignar a…» | `AssignTeacher` y, si también asigna salones, `AssignSessionRoom` | `staffing.teacher.assign` sobre el grupo; a cualquier hora; un docente de la cola; el salón, del campus del grupo, del departamento y confirmado, con las reglas de salón de siempre (HC-02 duro); sin HC-01, HC-09 ni HC-22 | Asigna sin motivo de HC-16 («Asignación durante la orden de selección») o con el que escriba, y el salón | Nadie |
+| 16 | Jefe, JPD | Drawer, «Quitar docente» | `UnassignTeacher` | Motivo obligatorio (hasta 500 caracteres) | El grupo queda libre; sus salones no cambian | Nadie |
+| 17 | Admin | Monitor (se refresca cada 10 s), «Reenviar invitación» | `InviteTeacherAccess` (Faculty) | `inviteAccess` sobre el docente; uno de la cola cuya invitación no salió o venció | Nueva invitación; la anterior deja de servir | Al docente, la invitación (ver [Acceso y cuenta](01-acceso-y-cuenta.md)) |
+| 18 | Admin | «Cancelar la selección» (modal, en el paso 7 o en el monitor) | `CancelSelection` | Borrador o publicada, y sin hora de inicio o con la hora de inicio en el futuro | `cancelled`; las cargas se quedan en Asignación; nada se borra; bitácora `selection_cancelled` | Si estaba publicada: «Se canceló la selección de…» a cada docente de la cola con cuenta, salvo los de elección previa |
+
+### Después de terminar
+
+| # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
+|---|---|---|---|---|---|---|
+| 19 | Docente sin resolver | «Oferta Académica» con la selección terminada, «Confirmar mi carga» | `FinishMyLoad::confirm` | Su renglón `unresolved`; la misma banda y casilla que el paso 14; no toma ni suelta grupos | `done`, aunque tenga menos horas; le autoriza sus horas como en el paso 14; bitácora `selection_load_confirmed` | Nadie |
+| 20 | Docente con elección previa | «Oferta Académica», «Confirmar» | `ConfirmPriorChoiceHours` | Selección publicada o después; al publicar quedó arriba de su banda; marca la casilla; las horas que vio son las de ahora | Guarda que confirmó y le autoriza todo lo que HC-08 le cuenta; bitácora `prior_choice_hours_confirmed` | Nadie |
+| 21 | Jefe, JPD | Horario de la selección terminada (`?seleccion=<id>`, el enlace del aviso), «Asignar a…» y «Quitar docente» | `AssignTeacher`, `UnassignTeacher` | Como los pasos 15 y 16 | Como los pasos 15 y 16 | Nadie |
+
+### Elección previa y correcciones (operador del servidor)
+
+| # | Quién | Dónde | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
+|---|---|---|---|---|---|---|
+| 22 | Operador | `staffing:import-prior-choices <archivo>` (`--term`, `--campus`, `--modality`, `--user`, `--dry-run`) o paquete `staffing.prior_choice` con `estado: presente` | `ImportPriorChoices` → `RecordPriorChoice` | Las selecciones no canceladas del periodo y la modalidad que incluyen esos departamentos, en borrador; cada grupo del periodo y la modalidad, no cancelado, libre o ya suyo; su carga de Borrador a Re-análisis; sin HC-01. Todo o nada por docente | Asigna sus grupos con el motivo «Elección previa a la orden de selección», crea o amplía la marca con sus departamentos y recalcula esas colas: su renglón queda `done` sin lugar ni turno; cada grupo deja su bitácora `teacher_assigned` y la marca, `prior_choice_recorded` solo al crearla (ampliarla no la deja). La importación también llena el tipo de espacio vacío de las materias | Nadie |
+| 23 | Operador | Paquete `staffing.prior_choice` con `estado: ausente` | `RemovePriorChoice` | Todas las selecciones no canceladas del periodo y la modalidad en borrador | Borra la marca; al recalcular, el docente vuelve a la fila (`waiting`); sus grupos se quedan; bitácora `prior_choice_removed` | Nadie |
+| 24 | Operador | Paquete `staffing.selection_draft` (`vaciar_cola` opcional) | `ResetSelectionToDraft` | La selección no está cancelada | Vuelve a `draft` sin fechas y con la ventana por omisión; los renglones del CSV quedan `waiting` sin turno, cierre, elección previa ni marcas de aviso; los agregados se borran (con `vaciar_cola`, todos); quita las horas autorizadas desde la publicación, salvo a quien está en otra selección del periodo; borra las campanas de la selección. No mueve las cargas ni suelta grupos; bitácora `selection_reset_to_draft` | Nadie |
+
+## Reglas que aplican
+
+- `SEL-01` a `SEL-04` — salones elegibles: activos, del campus del grupo, del departamento de la selección, confirmados
+  en su revisión validada, sin bloqueo y libres en todas las sesiones; tipo según la materia; capacidad de cupo a
+  cupo + 10 en salas y laboratorios; reserva de salas. El servidor lo vuelve a revisar al tomar.
+- `SEL-05` — banda de ±2 sobre las horas frente a grupo (de sus plazas en Nexus; sin plazas, del CSV); fuera de ella
+  se cierra solo con la casilla; con menos horas en la primera ronda se va a la ronda extra.
+- `SEL-06` — escalón = plaza del CSV (40 → 0, 30 → 1, 20 → 2, otro → 3) + criterios fallidos; quien falla alguno va
+  al final de todo.
+- `SEL-07` — primero quien tiene puesto administrativo, luego los demás; dentro, escalón, criterios fallidos y
+  antigüedad; los iguales comparten turno.
+- `SEL-08` — turnos de 30 minutos consecutivos en la ventana y los días; la ronda extra empieza al menos 30 minutos
+  después del fin de la primera ronda (o de ahora, si el reloj corre tarde), alineada a la cuadrícula.
+- `SEL-09` — el reloj cada minuto: pendientes, ronda extra, sin resolver, avisos de 10 minutos y de inicio.
+- `SEL-10` — quien no viene en el CSV va después de los del CSV que cumplen, por fecha de contratación; la cola se
+  recalcula al publicar.
+- `SEL-11` — publicar exige las revisiones del paso 9 y abre las cargas a Asignación sin HC-14, HC-20 ni el veto de
+  choques; cancelar solo antes de la primera hora y sin regresar las cargas.
+- `SEL-12` — terminar autoriza en el periodo todas las horas que HC-08 le cuenta.
+- `SEL-13` — invitación de acceso a los docentes de la cola sin acceso, al publicar.
+- `SEL-14` — «Confirmar mi carga» de quien quedó sin resolver.
+- `SEL-15` — los avisos al docente de la cola caen a su correo personal si no tiene institucional.
+- `SEL-16` — elección previa: sin lugar ni turno, cerrada al publicar, «Confirma tus horas de la elección previa» si
+  queda arriba de su banda.
+- `SEL-20` — `academic-load:open-without-selection` abre las mismas cargas a Asignación sin publicar selección.
+- `HC-01`, `HC-09`, `HC-22` — duros al tomar un grupo y al asignar a mano; `HC-08` solo avisa.
+- `HC-16` — con la selección viva o terminada sobre la carga, asignar a mano no exige motivo.
+- `CE-02` — el aviso de pendientes al jefe y al JPD va al buzón de su puesto.
+
+## Lo que hace solo el sistema
+
+**El reloj** (`staffing:advance-selections`, cada minuto, sin encimarse; su candado vence a los 5 minutos). Para cada
+selección publicada, en curso o en ronda extra, dentro del candado de la selección:
+
+| Momento | Qué pasa | Quién se entera | Por dónde |
+|---|---|---|---|
+| Al publicar | Turnos fijos; las cargas pasan a Asignación | Cada docente con cuenta y turno: su día y hora. Quien trae elección previa arriba de su banda: «Confirma tus horas de la elección previa». Los de la cola sin acceso: la invitación (solo si la selección quedó publicada) | Campana y correo |
+| 10 minutos antes de cada turno | Nada cambia | El docente del turno: «Tu turno empieza en 10 minutos» | Campana y correo |
+| Al empezar cada turno | El primero pasa la selección a «En curso» | El docente del turno: «Empieza tu turno de selección» | Campana y correo |
+| Al vencer un turno sin terminar | El renglón queda `pending_extra`, con lo que eligió | Nadie en ese momento | — |
+| Al terminar la primera ronda, sin pendientes | La selección termina | Nadie | — |
+| Al terminar la primera ronda, con pendientes | Ronda extra en el mismo orden, al menos 30 minutos después | Cada pendiente: su nueva hora | Campana y correo |
+| 10 minutos antes y al empezar cada turno extra | Nada cambia | El docente del turno | Campana y correo |
+| Al terminar la ronda extra | Los pendientes quedan `unresolved`; la selección termina | El jefe y el JPD del departamento (quienes tienen `staffing.teacher.assign` ahí; el admin no): la lista de sin resolver, con enlace al horario | Campana y correo al buzón del puesto |
+| Al cancelar una publicada | La selección queda cancelada | Los docentes de la cola con turno | Campana y correo |
+
+- Cada aviso de turno se manda una sola vez (marca por renglón) y no se avisa de un turno que ya pasó. Si el reloj se
+  atrasa, pone al día los estados; el turno vigente se calcula de las horas guardadas, así que la pantalla y las
+  Actions coinciden aunque el reloj no haya corrido.
+- Los avisos salen solo si la transacción que los manda se confirma. La campana se guarda al confirmar; el correo va
+  por la cola, a su correo institucional y, para los avisos al docente, a su personal si no tiene institucional
+  (SEL-15). Los del reloj y el de cancelación se dirigen al puesto con el que el docente elige.
+- La invitación de acceso (`InviteSelectionTeachersJob`) corre en la cola después de publicar; no hace nada si la
+  selección ya no está viva; una falla no detiene a las demás y la bitácora de la selección cuenta el resultado.
+- Importar el CSV, resolver una fila, cancelar y regresar a borrador emiten `TeachingHoursChanged`: se recalculan el
+  ranking, la carga por docente y los choques (ver [Asignación docente](12-asignacion-docente.md)).
+- Cada grupo tomado o soltado cambia el docente del grupo: se recalculan el ranking, la carga por docente y los
+  choques, igual que una asignación del jefe.
+- «Oferta Académica» se refresca cada 5 s mientras la selección está viva; la cuenta regresiva del turno corre en el
+  navegador desde la hora de fin que da el servidor.
+
+**Cómo se liga con el estado de la carga.**
+
+- **Qué cargas abre.** Las incluidas en la selección: por omisión, la del departamento y la de cada otro departamento
+  que tenga algún grupo no cancelado de sus carreras en el periodo y la modalidad, completa (todos sus grupos, también
+  los de otras carreras) y de todos los campus. El admin puede quitar cargas en el paso 1.
+- **Cómo las abre.** Publicar pasa cada una de Borrador, Propuesta o Ajustes a Asignación (`OpenLoadForSelection`, con
+  su fila de transición y bitácora; ya en Asignación no cambia; de Cerrada en adelante, publicar se rechaza). No pasa
+  por la transición normal: no pide HC-14 ni HC-20, no sigue el diagrama de estados (de Borrador va directo a
+  Asignación), no corre el veto de Scheduling (choques duros y grupos sin horario) ni, desde Ajustes, el de solicitudes
+  de cambio aprobadas sin aplicar. No avisa a nadie del cambio de estado, tampoco a los jefes de los otros
+  departamentos, que no ven la selección (su vista es del departamento de la selección).
+- **Qué puede tomar el docente.** En su turno, cualquier grupo sin docente de esas cargas, también de otros
+  departamentos, campus o carreras; solo lo vetan HC-01, HC-09 y HC-22 del docente y la regla del salón. Los salones
+  que se ofrecen son del departamento de la selección en el campus del grupo; si en un grupo no hay ninguno elegible,
+  lo toma sin salón.
+- Tomar o soltar un grupo exige su carga en Asignación, Ajustes o Re-análisis. Cancelar o regresar a borrador no
+  regresa las cargas.
+- **Si la carga se cierra con la selección viva.** Cerrar no revisa si hay una selección viva (sí exige que cada grupo
+  activo tenga docente o justificación, HC-15). La selección sigue su curso: el reloj avisa los turnos, arma la ronda
+  extra y la termina; el docente ya no puede tomar ni soltar grupos de esa carga (al tomar: «La carga está en Cerrada…») y el
+  jefe tampoco asigna, pero el docente sí puede terminar o confirmar su carga. Si la carga se reabre a Ajustes, tomar
+  y soltar vuelven a funcionar en los turnos que sigan.
+
+Las transiciones de la carga están en [Estados de la carga](09-estados-de-la-carga.md).
+
+**Qué ve cada quien.** Con una selección viva a la vista, «Oferta Académica» deja de ser la oferta y muestra el
+horario de la selección: un renglón por hora de 7:00 a 21:00 con los grupos como fichas, la barra del turno, la cuenta
+de horas contra su banda, «Orden de selección» en un drawer, y «Terminar mi carga». El docente ve «Asignado» en un
+grupo con docente, sin el nombre; el jefe y el JPD ven el nombre. Ya terminada, la última selección del departamento
+en su periodo de carga sigue a la vista: de solo lectura para el docente, con «Asignar a…» y «Quitar docente» para la
+jefatura. El admin sigue la selección en el monitor: turno vigente, avance por docente, ronda extra, sin resolver,
+elección previa y acceso a Nexus de cada docente.
+
+## Dónde está en el código
+
+- Actions: `app/Modules/Staffing/Actions/Selection/` (`CreateSelection`, `SetSelectionLoads`, `ImportSelectionCsv`,
+  `ResolveSelectionEntry`, `ScheduleSelection`, `RecomputeSelectionOrder`, `PublishSelection`,
+  `InviteSelectionTeachers`, `AdvanceSelections`, `PickSelectionGroup`, `ReleaseSelectionGroup`, `FinishMyLoad`,
+  `ConfirmPriorChoiceHours`, `CancelSelection`, `ResetSelectionToDraft`, y `Concerns/GuardsSelectionTurn`,
+  `Concerns/LocksDraftSelections`); `app/Modules/Staffing/Actions/RecordPriorChoice.php`, `RemovePriorChoice.php`,
+  `ImportPriorChoices.php`; `app/Modules/AcademicLoad/Actions/Transitions/OpenLoadForSelection.php`.
+- Reglas: `app/Modules/Staffing/Rules/SelectionCsv.php`, `TeacherNameMatcher.php`, `SelectionTier.php`,
+  `SelectionOrder.php`, `SelectionSlots.php`, `LoadBand.php`, `RoomEligibility.php`.
+- Consultas: `app/Modules/Staffing/Queries/SelectionTurnQuery.php`, `SelectionGroupsQuery.php`,
+  `SelectionRoomOptionsQuery.php`, `SelectionTimetableQuery.php`, `SelectionMonitorQuery.php`,
+  `SelectionOrderQuery.php`, `LoadsOfDepartmentQuery.php`, `TeachingTargetQuery.php`, `PriorChoiceHoursQuery.php`.
+- Enums: `app/Modules/Staffing/Enums/SelectionStatus.php`, `SelectionEntryStatus.php`, `SelectionEntrySource.php`.
+- Pantallas: `app/Modules/Staffing/Livewire/pages/selection-admin/`, `offer/`; componente
+  `selection-group-drawer/`; parciales en `app/Modules/Staffing/Views/offer/selection/`.
+- Policy: `app/Modules/Staffing/Policies/SelectionPolicy.php`.
+- Avisos: `app/Modules/Staffing/Notifications/Selection*.php`, `PriorChoiceHoursPending.php`.
+- Reloj y comandos: `routes/console.php`, `app/Modules/Staffing/Console/AdvanceSelectionsCommand.php`,
+  `ImportPriorChoicesCommand.php`, `OpenLoadWithoutSelection.php`; job
+  `app/Modules/Staffing/Jobs/InviteSelectionTeachersJob.php`.
+- Paquetes de datos: `app/Modules/Staffing/DataOperations/SelectionDraft.php`, `PriorChoiceState.php`,
+  `GroupTeacher.php`.
+- Pruebas: `tests/Feature/Staffing/Selection/` (en especial `PublishSelectionTest.php`, `AdvanceSelectionsTest.php`,
+  `PickSelectionGroupTest.php`, `FinishMyLoadTest.php`, `SelectionNoticesTest.php`, `PriorChoiceTest.php`,
+  `ResetSelectionToDraftTest.php`, `SelectionFinishedTest.php`, `SelectionAdminPageTest.php`);
+  `tests/Unit/Staffing/Selection/` (`SelectionOrderTest.php`, `SelectionSlotsTest.php`, `SelectionTierTest.php`,
+  `SelectionCsvTest.php`, `LoadBandTest.php`, `RoomEligibilityTest.php`).
