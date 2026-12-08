@@ -3,6 +3,7 @@
 namespace App\Modules\Imports\Templates;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Actions\UpdateTeacher;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Rules\TeacherRules;
@@ -117,7 +118,7 @@ class TeacherEmailsTemplate extends ImportTemplate
         }
 
         if (is_string($row['email']) && mb_check_encoding($row['email'], 'UTF-8')) {
-            $row['email'] = mb_strtolower($row['email']);
+            $row['email'] = EmailAddress::complete($row['email'], (string) config('nexus.institutional_email_domain'));
         }
 
         return $row;

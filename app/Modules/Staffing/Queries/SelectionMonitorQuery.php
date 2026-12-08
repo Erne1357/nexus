@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Support\AccessInvitationLink;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Rules\TeachingHours;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
@@ -134,7 +135,7 @@ final class SelectionMonitorQuery
             ->keyBy('id');
         $staff = array_flip($this->rules->staffUserIds()->whereIn('user_id', $users->keys()->all())->pluck('user_id')->all());
         $validUntil = CarbonImmutable::now()->subDays(AccessInvitationLink::DAYS);
-        $hasEmail = fn (?string $email): bool => filter_var(trim((string) $email), FILTER_VALIDATE_EMAIL) !== false;
+        $hasEmail = fn (?string $email): bool => EmailAddress::isValid($email);
 
         return $teachers->mapWithKeys(function (Teacher $teacher) use ($users, $staff, $validUntil, $hasEmail): array {
             $user = $teacher->user_id === null ? null : $users->get($teacher->user_id);

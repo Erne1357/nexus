@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Rules;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\EmailAddress;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -70,21 +71,21 @@ final class UserAccountRules
     ) {}
 
     /**
-     * El correo institucional normalizado: sin espacios y en minúsculas; vacío es ninguno.
+     * El correo institucional normalizado: sin espacios y en minúsculas, con el dominio institucional si solo trae la parte
+     * antes de la arroba, y con letras con acento y «ñ» permitidas; vacío es ninguno.
      *
      * @throws ValidationException sobre `email` si no es un correo del dominio institucional
      */
     public function institutionalEmail(?string $email): ?string
     {
-        $email = mb_strtolower(trim((string) $email));
+        $domain = mb_strtolower((string) config('nexus.institutional_email_domain'));
+        $email = EmailAddress::complete($email, $domain);
 
         if ($email === '') {
             return null;
         }
 
-        $domain = mb_strtolower((string) config('nexus.institutional_email_domain'));
-
-        if ($domain === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || ! str_ends_with($email, "@{$domain}")) {
+        if ($domain === '' || ! EmailAddress::isValid($email) || ! str_ends_with($email, "@{$domain}")) {
             throw ValidationException::withMessages(['email' => "El correo institucional debe terminar en @{$domain}."]);
         }
 

@@ -67,6 +67,17 @@ it('CV17: el jefe corrige nombre, grado, correos y fecha de ingreso desde la rev
         ->and(Activity::query()->where('subject_type', $this->teacher->getMorphClass())->where('subject_id', $this->teacher->id)->where('causer_id', $this->jefe->id)->exists())->toBeTrue();
 });
 
+it('1.123: el drawer del docente muestra el correo institucional sin dominio con el dominio fijo y guarda con «ñ»', function () {
+    openTeacher()
+        ->assertSet('institutional_email', 'ana')
+        ->assertSeeHtml('@cdjuarez.tecnm.mx')
+        ->set('institutional_email', 'Muñoz.Peña')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->teacher->fresh()->institutional_email)->toBe('muñoz.peña@cdjuarez.tecnm.mx');
+});
+
 it('CV17: el jefe edita tipo y horas de una plaza, agrega una y cierra otra, todo con bitácora', function () {
     openTeacher()
         ->set('positions.0.kind', 'tiempo_completo')

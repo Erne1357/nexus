@@ -8,6 +8,7 @@ use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\AccessInvitationLink;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Faculty\Models\Teacher;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,7 +37,7 @@ final class TeacherAccessQuery
     {
         $personal = mb_strtolower(trim((string) $teacher->email));
 
-        if (trim((string) $teacher->institutional_email) !== '' || $personal === '' || filter_var($personal, FILTER_VALIDATE_EMAIL) === false
+        if (trim((string) $teacher->institutional_email) !== '' || $personal === '' || ! EmailAddress::isValid($personal)
             || ! $teacher->is_active || $teacher->trashed() || $teacher->user_id === null) {
             return null;
         }

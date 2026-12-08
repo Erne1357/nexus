@@ -61,7 +61,7 @@ describe('correo institucional', function () {
     it('AC-06: solo acepta el dominio institucional configurado', function (string $email) {
         expect(fn () => app(UpdateTeacher::class)->handle($this->teacher, ['institutional_email' => $email]))
             ->toThrow(ValidationException::class, 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.');
-    })->with(['ana@itcj.edu.mx', 'ana@gmail.com', 'ana@cdjuarez.tecnm.mx.evil.test', 'no-es-correo']);
+    })->with(['ana@itcj.edu.mx', 'ana@gmail.com', 'ana@cdjuarez.tecnm.mx.evil.test', 'no es correo']);
 
     it('AC-06: el dominio sale de la configuración', function () {
         config(['nexus.institutional_email_domain' => 'otro.tecnm.mx']);
