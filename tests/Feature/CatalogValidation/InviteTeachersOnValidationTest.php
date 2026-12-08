@@ -121,6 +121,17 @@ it('AC-09 y SEL-27: validar no invita al docente que carga el jefe; desde su fic
         ->and(app(TeacherAccessQuery::class)->invitationBlocker($byPosition->fresh()))->toBeNull();
 });
 
+it('AC-09 y SEL-27: con «Los de honorarios los carga el jefe» apagado, al de honorarios con «Según su plaza» se le invita como a cualquiera', function () {
+    $byPosition = teacherWithoutAccess($this->sc, 'CCCC800101CC1', 'cora@cdjuarez.tecnm.mx');
+    TeacherPosition::factory()->for($byPosition)->honorarios()->create();
+
+    validateAllReviewed($this->review, $this->jefe);
+
+    expect(HeadLoadsByPosition::enabled())->toBeFalse()
+        ->and($byPosition->fresh()->loaded_by_head)->toBeNull()
+        ->and(invitedEmails())->toBe(['cora@cdjuarez.tecnm.mx']);
+});
+
 it('AC-09: validar otro catálogo no invita a nadie', function () {
     teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     $subjects = CatalogReview::factory()->general(Catalog::Subjects)->create(['term_id' => $this->term->id]);

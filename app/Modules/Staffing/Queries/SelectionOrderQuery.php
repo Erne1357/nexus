@@ -16,8 +16,9 @@ use Carbon\CarbonImmutable;
  * decide `detailFor()`: la jefatura, el jefe de proyecto docente y el administrador (`staffing.selection.view`) lo ven
  * completo; el docente ve completo su renglón y, de los demás, solo nombre, lugar, turno y estado, salvo que el parámetro
  * `staffing.selection_order_shows_peers` esté encendido. Lo que no ve llega nulo (los escalones, los criterios, la
- * antigüedad, las horas y la confirmación de la elección previa, el puesto administrativo) y `detail` es falso. Sin
- * `$viewer` (uso interno, por ejemplo los candidatos de quien asigna) llega todo. Por lugar: el turno (y el de la ronda extra), el escalón de la plaza y el
+ * antigüedad, las horas y la confirmación de la elección previa, el puesto administrativo) y `detail` es falso. Quien mira
+ * siempre se pasa (también para «Asignar a…» del drawer del grupo); quien necesita todo pasa a alguien con
+ * `staffing.selection.view`. Por lugar: el turno (y el de la ronda extra), el escalón de la plaza y el
  * escalón final (SEL-06: «TC → ¾» con un criterio fallido), los cuatro criterios del CSV, la antigüedad, el estado del
  * renglón, si comparte la media hora con otro (SEL-07) y si está en turno ahora. Quien no viene en el CSV (SEL-10) va
  * sin escalón ni criterios y con su fecha de ingreso. Quien tiene elección previa (SEL-16) va aparte, primero, sin lugar ni turno y con sus horas (`prior`, `hours`); no
@@ -39,7 +40,7 @@ final class SelectionOrderQuery
     /**
      * @return list<OrderRow>
      */
-    public function forSelection(Selection $selection, ?CarbonImmutable $now = null, ?Actor $viewer = null): array
+    public function forSelection(Selection $selection, Actor $viewer, ?CarbonImmutable $now = null): array
     {
         $entries = SelectionEntry::query()
             ->where('selection_id', $selection->getKey())
@@ -112,10 +113,9 @@ final class SelectionOrderQuery
      *
      * @return \Closure(SelectionEntry): bool
      */
-    private function detailFor(Selection $selection, ?Actor $viewer): \Closure
+    private function detailFor(Selection $selection, Actor $viewer): \Closure
     {
-        if ($viewer === null
-            || SelectionOrderPeersVisibility::shown()
+        if (SelectionOrderPeersVisibility::shown()
             || $viewer->allows(StaffingPermission::SelectionView, Target::of(modality: $selection->modality_id, unit: $selection->department_id))) {
             return fn (SelectionEntry $entry): bool => true;
         }

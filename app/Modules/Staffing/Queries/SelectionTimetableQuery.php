@@ -589,6 +589,7 @@ final class SelectionTimetableQuery
             ->all();
         $next = $current !== null ? null : SelectionEntry::query()
             ->where('selection_id', $selection->getKey())
+            ->withTurn()
             ->where('status', ($extra ? SelectionEntryStatus::PendingExtra : SelectionEntryStatus::Waiting)->value)
             ->where($startColumn, '>', $now->setTimezone(config('app.timezone')))
             ->orderBy($startColumn)->orderBy('position')

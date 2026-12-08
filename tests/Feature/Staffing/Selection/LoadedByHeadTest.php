@@ -248,7 +248,7 @@ it('SEL-27: si también trae elección previa, gana la elección previa: recibe 
     app(PublishSelection::class)->handle($world->selection->fresh(), $world->admin);
 
     $entry = $world->entryOf($both);
-    $row = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh()))->firstWhere('teacher_id', $both->id);
+    $row = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh(), app(Actor::class)->forUser($world->admin)))->firstWhere('teacher_id', $both->id);
     $monitor = app(SelectionMonitorQuery::class)->for($world->selection->fresh(), CarbonImmutable::now());
 
     expect($entry->isPriorChoice())->toBeTrue()
@@ -309,7 +309,7 @@ it('SEL-27: el orden lo pone aparte con «Lo carga el jefe»; un compañero solo
     $peer = $world->teacher(name: 'Docente Compañero', position: 1, slotStartsAt: CarbonImmutable::now()->addDay());
     RoleAssignment::factory()->for($peer->user)->create(['role' => Role::Docente]);
 
-    $row = collect(app(SelectionOrderQuery::class)->forSelection($world->selection, null, app(Actor::class)->forUser($peer->user)))->firstWhere('teacher_id', $head->id);
+    $row = collect(app(SelectionOrderQuery::class)->forSelection($world->selection, app(Actor::class)->forUser($peer->user)))->firstWhere('teacher_id', $head->id);
 
     expect($row)->toMatchArray(['name' => 'Docente Del Jefe', 'status' => 'loaded_by_head', 'head' => true, 'prior' => false, 'slot' => null, 'tie' => false, 'in_turn' => false, 'detail' => false, 'criteria' => null, 'admin_post' => null, 'base_hours' => null, 'fixed' => false, 'last' => false]);
 

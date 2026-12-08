@@ -429,7 +429,7 @@ new #[Title('Oferta Académica')] class extends Component
             'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
             // SEL-27: lo carga el jefe (si además trae elección previa, gana la elección previa).
             'headLoaded' => $entry?->isLoadedByHead() ?? false,
-            'order' => $this->showOrder ? $order->forSelection($selection, $now, $context) : [],
+            'order' => $this->showOrder ? $order->forSelection($selection, $context, $now) : [],
         ];
     }
 

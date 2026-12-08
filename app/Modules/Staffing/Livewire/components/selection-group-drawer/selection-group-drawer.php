@@ -308,7 +308,7 @@ new class extends Component
         $managerRooms = $canAssignRoom ? $rooms->forManager($selection, $group) : ['recommended' => [], 'others' => []];
         $changesTeacher = $this->teacherId !== null && $this->teacherId !== $card['teacher_id'];
         $changesRoom = $canAssignRoom && $this->roomId !== null && $this->roomId !== '';
-        $candidates = $assigning ? $timetable->candidates($selection, $group, $order->forSelection($selection)) : [];
+        $candidates = $assigning ? $timetable->candidates($selection, $group, $order->forSelection($selection, $context)) : [];
         $needle = mb_strtolower(trim($this->teacherSearch));
         $this->primeLinks($links, $card, $options);
 

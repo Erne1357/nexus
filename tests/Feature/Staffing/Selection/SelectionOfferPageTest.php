@@ -4,6 +4,8 @@ use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectEquivalence;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
@@ -288,7 +290,7 @@ function selectionOrderShowsPeers(bool $on): void
  */
 function orderSeenBy(User $user): array
 {
-    return app(SelectionOrderQuery::class)->forSelection(test()->world->selection, null, app(Actor::class)->forUser($user));
+    return app(SelectionOrderQuery::class)->forSelection(test()->world->selection, app(Actor::class)->forUser($user));
 }
 
 it('SEL-26: con el parámetro apagado el docente no recibe los campos de otro y sí los suyos', function () {
@@ -341,6 +343,29 @@ it('SEL-26: la pantalla del orden no pinta criterios ni escalones de los compañ
 
     expect($other)->toContain('Docente Uno')->not->toContain('Autoevaluación')->not->toContain('TC')->not->toContain(' años')
         ->and($mine)->toContain('Autoevaluación');
+});
+
+it('SEL-26: el orden siempre pide a quien mira; no hay un valor por omisión que entregue todo', function () {
+    $viewer = collect((new ReflectionMethod(SelectionOrderQuery::class, 'forSelection'))->getParameters())->firstWhere('name', 'viewer');
+
+    expect($viewer->isOptional())->toBeFalse()
+        ->and($viewer->allowsNull())->toBeFalse();
+});
+
+it('SEL-26: «Asignar a…» del drawer del grupo enseña del orden lo mismo que «Oferta» al docente de la cola que asigna los grupos de otro departamento', function () {
+    $other = Department::factory()->create();
+    $otherLoad = AcademicLoad::factory()->inStatus(LoadStatus::Staffing)->create([
+        'term_id' => $this->world->term->id, 'modality_id' => $this->world->selection->modality_id, 'department_id' => $other->id,
+    ]);
+    $this->world->selection->loads()->attach($otherLoad->id);
+    $group = $this->world->group('B', attributes: ['department_id' => $other->id, 'subject_id' => Subject::factory()->create(['department_id' => $other->id])->id]);
+    RoleAssignment::factory()->for($this->dos->user)->create(['role' => Role::JefeDepartamento, 'org_unit_id' => $other->id]);
+
+    $candidates = selectionDrawer($this->dos->user)->call('open', $group->id)->assertSet('mode', 'assign')->viewData('candidates');
+    $seen = collect(orderSeenBy($this->dos->user))->firstWhere('teacher_id', $this->uno->id);
+
+    expect(collect($candidates)->firstWhere('teacher_id', $this->uno->id)['tier_label'])->toBe($seen['tier_label'])->toBeNull()
+        ->and($seen['detail'])->toBeFalse();
 });
 
 it('SEL-26: con el orden fijo el docente tampoco recibe el detalle de los demás', function () {

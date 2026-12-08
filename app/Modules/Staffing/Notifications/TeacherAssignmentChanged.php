@@ -54,7 +54,7 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice
         return new NotificationMessage(
             title: $this->title(),
             body: $this->detail(),
-            icon: 'o-user-plus',
+            icon: $this->assigned ? 'o-user-plus' : 'o-user-minus',
             route: $this->routeName(),
             termId: $this->termId,
             tone: $this->assigned ? 'info' : 'warning',
@@ -87,9 +87,9 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice
         $subject = $this->subject === null ? '' : " de {$this->subject}";
 
         if ($this->assigned) {
-            return "La jefatura te asignó el grupo {$this->group}{$subject}.";
+            return "Se te asignó el grupo {$this->group}{$subject}.";
         }
 
-        return "La jefatura te quitó el grupo {$this->group}{$subject}".($this->replaced ? ': se asignó a otro docente.' : '.').($this->reason === null ? '' : " Motivo: {$this->reason}");
+        return "Se te quitó el grupo {$this->group}{$subject}".($this->replaced ? ': se asignó a otro docente.' : '.').($this->reason === null ? '' : " Motivo: {$this->reason}");
     }
 }

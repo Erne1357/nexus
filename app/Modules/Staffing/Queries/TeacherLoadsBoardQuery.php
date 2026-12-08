@@ -127,8 +127,9 @@ final class TeacherLoadsBoardQuery
 
     /**
      * El estado del docente en la selección viva (publicada, en curso o en ronda extra) del departamento en el periodo y
-     * la modalidad, como lo dice el cajón, o null si no hay o no está en ella: «Lo carga el jefe» si su carga la captura
-     * la jefatura (SEL-27); si no, el de su renglón. Una consulta, solo para el cajón.
+     * la modalidad, como lo dice el cajón, o null si no hay o no está en ella: «Elección previa» si ya trae sus grupos
+     * (SEL-16, como el orden y el monitor), «Lo carga el jefe» si su carga la captura la jefatura (SEL-27); si no, el de
+     * su renglón. Una consulta, solo para el cajón.
      */
     public function liveSelectionStatusOf(Term $term, Department $department, Modality $modality, Teacher $teacher): ?string
     {
@@ -140,6 +141,7 @@ final class TeacherLoadsBoardQuery
 
         return match (true) {
             $entry === null => null,
+            $entry->isPriorChoice() => 'Elección previa',
             $entry->isLoadedByHead() => 'Lo carga el jefe',
             default => $entry->status->label(),
         };

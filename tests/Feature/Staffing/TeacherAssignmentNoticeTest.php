@@ -45,6 +45,8 @@ it('VC-06: avisa al docente al que la jefatura asigna el grupo', function () {
 
     expect(assignmentNoticesTo($this->first))->toHaveCount(1)
         ->and($notice->message($this->first->user)->title)->toContain('Te asignaron')->toContain($this->group->code)
+        ->and($notice->message($this->first->user)->body)->toStartWith('Se te asignó el grupo')
+        ->and($notice->message($this->first->user)->icon)->toBe('o-user-plus')
         ->and($notice->message($this->first->user)->route)->toBe('staffing.my-load');
 });
 
@@ -56,7 +58,8 @@ it('VC-06: avisa al docente al que la jefatura le quita el grupo, con el motivo'
 
     $message = assignmentNoticesTo($this->first)[0]->message($this->first->user);
 
-    expect($message->title)->toContain('Te quitaron')->and($message->body)->toContain('Ya no puede impartirlo');
+    expect($message->title)->toContain('Te quitaron')->and($message->body)->toContain('Ya no puede impartirlo')
+        ->and($message->body)->toStartWith('Se te quitó el grupo')->and($message->icon)->toBe('o-user-minus');
 });
 
 it('VC-06: al reemplazar avisa a los dos docentes', function () {
@@ -172,6 +175,45 @@ it('VC-06: al reemplazar con un motivo escrito, el docente anterior lo ve', func
     app(AssignTeacher::class)->handle($this->group->fresh(), $this->second, $this->world->admin, 'Cambio de plan');
 
     expect(assignmentNoticesTo($this->first)[0]->message($this->first->user)->body)->toContain('Motivo: Cambio de plan');
+});
+
+it('VC-06 y SEL-27: al docente que carga el jefe no le avisa nada, ni por la campana', function (bool $live) {
+    $this->first->update(['loaded_by_head' => true]);
+
+    if ($live) {
+        $this->world->selection->update(['status' => SelectionStatus::Running]);
+        $this->world->entryOf($this->first)->update(['loaded_by_head' => true, 'slot_starts_at' => null, 'slot_ends_at' => null]);
+    }
+
+    app(AssignTeacher::class)->handle($this->group, $this->first->fresh(), $this->world->admin, 'Motivo de prueba');
+    app(UnassignTeacher::class)->handle($this->group->fresh(), $this->world->admin, 'Ya no puede');
+
+    Notification::assertNothingSentTo($this->first->user);
+})->with([
+    'con su renglón en la selección viva' => [true],
+    'sin selección viva, por su ficha' => [false],
+]);
+
+it('VC-06 y SEL-27: con elección previa en la selección viva gana la elección previa y sí se le avisa', function () {
+    $this->first->update(['loaded_by_head' => true]);
+    $this->world->selection->update(['status' => SelectionStatus::Running]);
+    $this->world->entryOf($this->first)->update(['loaded_by_head' => true, 'prior_choice_at' => now()]);
+
+    app(AssignTeacher::class)->handle($this->group, $this->first->fresh(), $this->world->admin, 'Motivo de prueba');
+
+    expect(assignmentNoticesTo($this->first))->toHaveCount(1);
+});
+
+it('VC-06 y SEL-27: al reemplazar al docente que carga el jefe solo se avisa al nuevo', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Running]);
+    $this->world->entryOf($this->first)->update(['loaded_by_head' => true, 'slot_starts_at' => null, 'slot_ends_at' => null]);
+    app(AssignTeacher::class)->handle($this->group, $this->first, $this->world->admin, 'Motivo de prueba');
+    Notification::fake();
+
+    app(AssignTeacher::class)->handle($this->group->fresh(), $this->second, $this->world->admin, 'Cambio de plan');
+
+    Notification::assertNothingSentTo($this->first->user);
+    expect(assignmentNoticesTo($this->second))->toHaveCount(1);
 });
 
 it('VC-06: si la asignación vigente ya era del mismo docente no se le avisa que perdió el grupo', function () {
