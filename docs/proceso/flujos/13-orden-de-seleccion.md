@@ -177,6 +177,7 @@ flowchart TB
         T9(["Terminó: se le autorizan sus horas"])
         T10(["Pendiente de la ronda extra"])
         T11[["Su turno de la primera ronda<br/>vence sin terminar"]]
+        T0[["Inicio lo lleva a la Oferta<br/>mientras tiene turno (SEL-23)"]]
     end
     subgraph DOC["Docente de la cola"]
         D1(["Abre «Oferta Académica»"])
@@ -187,6 +188,7 @@ flowchart TB
         D6["Usa «Terminar mi carga»"]
     end
 
+    T0 --> D1
     T1 -.->|"avisa"| D1
     D1 --> D2
     D2 --> D3
@@ -427,7 +429,8 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
 | 10 | Nexus | Comando `staffing:advance-selections`, cada minuto | `AdvanceSelections` | Selecciones publicadas, en curso o en ronda extra | Ver «Lo que hace solo el sistema» | Docentes y jefatura, según el momento |
-| 11 | Docente | «Oferta Académica», `/mi-espacio/oferta` (horario de la selección), ficha del grupo → drawer, «Tomar» | `PickSelectionGroup` | `staffing.selection.pick_own` y renglón propio; es su turno (de las horas guardadas, aunque el reloj no haya corrido); no trae elección previa ni terminó; el grupo es de una carga incluida (cualquiera, también de otro departamento, campus o carrera), no está cancelado y no tiene docente («Este grupo ya fue asignado.»); la carga en Asignación, Ajustes o Re-análisis; sin HC-01, HC-09 ni HC-22; salón elegible (SEL-01 a SEL-04: del departamento de la selección y del campus del grupo) o, solo si no hay ninguno elegible, sin salón | Asigna el grupo con el motivo «Orden de selección, turno N» y pone el salón en todas sus sesiones no virtuales. Las elecciones de una selección se atienden de una en una | Nadie |
+| 10 bis | Docente (perfil activo Docente) | Entrar a Nexus, o abrir Inicio (`/`, ruta `home`: logo, «Volver al inicio», después de aceptar el aviso o cambiar la contraseña) | `HomeDestination` de Core, que implementa `HomeDestinationQuery` de Staffing (con `MySelectionTurnQuery`) | SEL-23: desde que se publica la selección de su departamento y hasta que su renglón se cierra (`done` o `unresolved`) o la selección termina o se cancela, cuenta el renglón con turno (primera ronda esperando, o pendiente de la ronda extra) aunque su turno sea más adelante. No aplica a quien tiene elección previa (SEL-16, sin turno), a quien no tiene renglón en el periodo de carga ni a otro departamento; un jefe, un JPD u otro perfil conserva el mapa. Una página pedida antes de entrar (`intended`) y las pantallas pendientes (cambio de contraseña, aviso de privacidad) no cambian | La persona llega a «Oferta Académica» y no al mapa. El mapa sigue a un paso: el icono de Inicio del menú abre `/?mapa=1`, y `?mapa=1` en Inicio muestra el mapa sin redirigir | Nadie |
+| 11 | Docente | «Oferta Académica», `/mi-espacio/oferta` (horario de la selección), ficha del grupo → drawer, «Tomar» | `PickSelectionGroup` | `staffing.selection.pick_own` y renglón propio; es su turno (de las horas guardadas, aunque el reloj no haya corrido); no trae elección previa ni terminó; el grupo es de una carga incluida (cualquiera, también de otro departamento, campus o carrera), no está cancelado y no tiene docente («Este grupo ya fue asignado.»); la carga en Asignación, Ajustes o Re-análisis; sin HC-01, HC-09 ni HC-22; salón elegible (SEL-01 a SEL-04: del departamento que imparte el grupo, GD-01, y del campus del grupo) o, solo si no hay ninguno elegible, sin salón | Asigna el grupo con el motivo «Orden de selección, turno N» y pone el salón en todas sus sesiones no virtuales. Las elecciones de una selección se atienden de una en una | Nadie |
 | 12 | Docente | Drawer del grupo, pestañas «Lista» y «Mapa» | `chooseRoomByMapKey` (el mapa avisa el salón tocado) | Solo salones elegibles | Nada hasta tomar el grupo. El mapa como tal está en [Mapa del campus](19-mapa-del-campus.md) | — |
 | 13 | Docente | Drawer del grupo, «Soltar» | `ReleaseSelectionGroup` → `UnassignTeacher` | Su turno; el grupo es suyo y lo tomó él en su turno | Quita el salón de todas las sesiones del grupo que lo tienen y al docente, con el motivo «Lo soltó en su turno de la orden de selección» | Nadie |
 | 14 | Docente | «Terminar mi carga» (modal) | `FinishMyLoad::handle` | Su turno. Suma las horas de sus grupos en las cargas incluidas (las de una materia que no cuenta, 0) y las compara con sus horas frente a grupo ±2; fuera de esa banda exige la casilla; con plaza administrativa no hay banda | Queda `done`; si le faltan horas en la primera ronda, `pending_extra`. Al quedar `done` le autoriza en el periodo todo lo que HC-08 le cuenta (`GrantHourAllowance`); bitácora `selection_load_finished` | Nadie |
@@ -454,9 +457,13 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 
 ## Reglas que aplican
 
-- `SEL-01` a `SEL-04` — salones elegibles: activos, del campus del grupo, del departamento de la selección, confirmados
+- `SEL-01` a `SEL-04` — salones elegibles: activos, del campus del grupo, del departamento que imparte el grupo (GD-01; enmienda de la tarea 1.120: antes «de la selección»), confirmados
   en su revisión validada, sin bloqueo y libres en todas las sesiones; tipo según la materia; capacidad de cupo a
   cupo + 10 en salas y laboratorios; reserva de salas. El servidor lo vuelve a revisar al tomar.
+- `SEL-23` — durante su orden de selección, el Inicio del docente es «Oferta Académica» (con su perfil Docente y renglón vivo); `?mapa=1` abre el mapa.
+- `GD-01` — un grupo que imparte otro departamento entra a la orden de selección de ese departamento, con sus salones propios y sin préstamo.
+- `EXP-06` (supuesto por confirmar) — una materia que está en la experiencia del docente solo por una equivalente no lleva «Fuera de tu experiencia académica» y el drawer dice «En tu experiencia académica por equivalencia con <clave>».
+- `LV-01`, `LV-02`, `LV-03` — el horario y las fichas de la selección pintan «asignado» en lila, enlazan docente, salón y materia solo si quien mira puede abrirlos y muestran los faltantes como la ficha punteada `warning`.
 - `SEL-05` — banda de ±2 sobre las horas frente a grupo (de sus plazas en Nexus; sin plazas, del CSV); fuera de ella
   se cierra solo con la casilla; con menos horas en la primera ronda se va a la ronda extra.
 - `SEL-06` — escalón = plaza del CSV (40 → 0, 30 → 1, 20 → 2, otro → 3) + criterios fallidos; quien falla alguno va
@@ -557,7 +564,7 @@ elección previa y acceso a Nexus de cada docente.
 - Reglas: `app/Modules/Staffing/Rules/SelectionCsv.php`, `TeacherNameMatcher.php`, `SelectionTier.php`,
   `SelectionOrder.php`, `SelectionSlots.php`, `LoadBand.php`, `RoomEligibility.php`.
 - Consultas: `app/Modules/Staffing/Queries/SelectionTurnQuery.php`, `SelectionGroupsQuery.php`,
-  `SelectionRoomOptionsQuery.php`, `SelectionTimetableQuery.php`, `SelectionMonitorQuery.php`,
+  `SelectionRoomOptionsQuery.php`, `HomeDestinationQuery.php`, `MySelectionTurnQuery.php`, `SelectionTimetableQuery.php`, `SelectionMonitorQuery.php`,
   `SelectionOrderQuery.php`, `LoadsOfDepartmentQuery.php`, `TeachingTargetQuery.php`, `PriorChoiceHoursQuery.php`.
 - Enums: `app/Modules/Staffing/Enums/SelectionStatus.php`, `SelectionEntryStatus.php`, `SelectionEntrySource.php`.
 - Pantallas: `app/Modules/Staffing/Livewire/pages/selection-admin/`, `offer/`; componente

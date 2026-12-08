@@ -291,6 +291,8 @@ stateDiagram-v2
 | Comando `faculty:derive-qualifications` (a mano) | `DeriveQualificationsFromHistory` | La experiencia académica «Apto» de los últimos 6 semestres (D-02) |
 | Comando `imports:fill-position-categories` (a mano, lee `sii_archivo`) | `FillPositionCategories` | La categoría de las plazas ya importadas que no la tienen (PL-01) |
 | Comando `imports:backfill-kardex-groups` (a mano, lee `sii_archivo`) | `BackfillKardexGroups` | El grupo del SII de los renglones del kárdex ya migrados que no lo tienen (MP-04) |
+| Comando `imports:fill-staff-units [--dry-run]` (a mano, lee `sii_archivo.docentes.clave_area` y el organigrama curado) | `FillStaffUnitMemberships` | Las adscripciones del personal a unidades del organigrama (`staff_unit_memberships`, origen `sii`) que faltan; no reactiva ni toca las existentes (CO-13) |
+| Comando `academic:subject-name-keys [--dry-run]` (a mano) | `RefreshSubjectNameKeys` | La llave de nombre normalizado (`subjects.name_key`) de las materias que ya existían, para la experiencia académica por equivalencia (EXP-02) |
 
 Los comandos de la tabla no corren solos: no están programados ni los dispara una importación. Se anotan en
 «Comandos de una sola vez» de `docs/operacion/despliegue.md`.
