@@ -73,14 +73,14 @@ it('MP-10: la fila de cajones cae dentro de su estacionamiento y sus cajones mid
         ->and($row([[105, 5], [130, 5]], 50))->toBe(['attributes.count' => 'Cada cajón quedaría de 0.5 m de ancho; debe medir entre 0.8 y 4 m.']);
 });
 
-it('MP-10: el fondo de un cajón va de 1 a 15 m', function () {
+it('MP-10: el fondo de un cajón va de 1 a 6 m', function () {
     $row = fn (float $depth): array => $this->rules->check(MapElementKind::StallRow, ['points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10, 'stall' => 'normal', 'side' => 'left', 'depth' => $depth]], $this->terrain, $this->parking);
 
-    foreach ([0, -5, 500, 15.5] as $depth) {
-        expect($row($depth))->toBe(['attributes.depth' => 'El fondo de un cajón va de 1 a 15 m.']);
+    foreach ([0, -5, 500, 6.5, 15] as $depth) {
+        expect($row($depth))->toBe(['attributes.depth' => 'El fondo de un cajón va de 1 a 6 m.']);
     }
 
-    foreach ([1, 2.2, 5, 15] as $depth) {
+    foreach ([1, 2.2, 5, 6] as $depth) {
         expect($row($depth))->toBe([]);
     }
 });

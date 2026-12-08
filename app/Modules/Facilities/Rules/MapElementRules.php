@@ -41,7 +41,7 @@ final class MapElementRules
     /** El fondo de un cajón, en metros (MP-10); la regla y la pista del formulario leen estos dos. */
     public const float MIN_STALL_DEPTH = 1.0;
 
-    public const float MAX_STALL_DEPTH = 15.0;
+    public const float MAX_STALL_DEPTH = 6.0;
 
     public const array SIDES = ['left' => 'Izquierda', 'right' => 'Derecha', 'both' => 'Ambos'];
 
