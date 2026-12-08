@@ -141,7 +141,7 @@ Para empezar las pruebas sin esperar las horas de la migración del SII, el prim
 - Todo lo de la demo real: la migración del SII (v2, con el esquema crudo `sii_archivo`, las filas de importación y la verificación; la base va completa, unos 4.4 GB), el mapa del campus, los catálogos normalizados, las sesiones del SII de Ago-Dic 2026 (las de los demás periodos las trae el paso 6), la carga de ISC para Ene-Jun 2027 (50 grupos) y la validación de catálogos abierta.
 - **Periodos:** los 150 que aparecen en los datos (1973 a 2027, con veranos), dados de alta con `core:sync-terms-from-data` (TP-01); Ene-Jun 2027 con el calendario TecNM 2026-2027: del 25 de enero al 28 de mayo.
 - **Cuentas:**
-  - `admin` con una contraseña nueva y cambio obligatorio al entrar.
+  - `ADMIN` (el usuario va en mayúsculas, AC-26; al entrar se puede escribir en minúsculas) con una contraseña nueva y cambio obligatorio al entrar.
   - Los jefes, los directivos y Subdirección (25) sin contraseña: entran por la invitación del admin a su correo institucional (CF-07), que necesita el correo saliente configurado (sección «Correo saliente (Microsoft 365)»).
   - Las cuentas de prueba `PRUEBA.*` (desde la migración `2026_12_09_000001` sus usuarios están en mayúsculas; se pueden escribir en minúsculas) (coordinadores, JPD y administrativo) activas con una contraseña nueva común.
   - El alumno y el docente ficticios de la demo dados de baja, y la cuenta del egresado activada a mano para probar la credencial, otra vez inactiva.

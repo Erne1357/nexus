@@ -151,6 +151,16 @@ it('AC-26: la migración se detiene, sin tocar nada, si dos usuarios solo difier
 
 it('AC-26: el campo Usuario del login y el del olvido de contraseña piden mayúsculas', function () {
     foreach (['/login', '/forgot-password'] as $path) {
-        $this->get($path)->assertOk()->assertSee('autocapitalize="characters"', false)->assertSee('uppercase', false);
+        $dom = new DOMDocument;
+        @$dom->loadHTML($this->get($path)->assertOk()->getContent());
+        $input = (new DOMXPath($dom))->query('//input[@name="username"][not(@type="hidden")]')->item(0);
+
+        expect($input)->not->toBeNull()
+            ->and($input->getAttribute('autocapitalize'))->toBe('characters')
+            ->and(explode(' ', $input->getAttribute('class')))->toContain('uppercase');
+
+        if ($path === '/login') {
+            expect($input->getAttribute('x-on:input'))->toContain('toUpperCase()');
+        }
     }
 });
