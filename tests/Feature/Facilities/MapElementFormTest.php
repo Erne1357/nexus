@@ -1020,8 +1020,10 @@ describe('dibujo en el formulario', function () {
     });
 
     it('drawn() rechaza lo que no son pares de números y más de 60 puntos', function () {
+        ($this->open)('walkways')->call('drawn', [[1, 'x'], [2, 3]])->assertHasErrors('form.points');
+        ($this->open)('walkways')->call('drawn', array_fill(0, 61, [1, 1]))->assertHasErrors('form.points');
         ($this->open)('walkways')->call('drawn', [[1, 'x'], [2, 3]])->assertHasErrors('form.points')
-            ->call('drawn', array_fill(0, 61, [1, 1]))->assertHasErrors('form.points');
+            ->call('drawn', [[10, 20], [30, 20]])->assertHasNoErrors('form.points');
     });
 
     it('al abrir un área verde el formulario manda su vista previa con draw y adding falso', function () {
@@ -1054,6 +1056,8 @@ describe('dibujo en el formulario', function () {
         ($this->row)()->call('drawn', [[100, 5], [125, 5]])->assertSet('form.count', 10)
             ->set('form.stall', 'accessible')->call('drawn', [[100, 5], [119, 5]])->assertSet('form.count', 5);
         ($this->row)()->set('form.stall', 'motorcycle')->call('drawn', [[100, 5], [112, 5]])->assertSet('form.count', 10);
+        ($this->row)()->set('form.stall', 'accessible')->call('drawn', [[100, 5], [115, 5]])->assertSet('form.count', 4);
+        ($this->row)()->call('drawn', [[100, 5], [104.5, 5]])->assertSet('form.count', 2);
         ($this->row)()->set('form.count', 3)->call('drawn', [[100, 5], [125, 5]])->assertSet('form.count', 3);
     });
 

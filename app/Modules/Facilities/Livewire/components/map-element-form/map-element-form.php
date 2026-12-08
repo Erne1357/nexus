@@ -220,6 +220,7 @@ new class extends Component
             return;
         }
 
+        $this->resetErrorBag('form.points');
         $projection = app(MapProjection::class);
         $texts = [];
 

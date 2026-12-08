@@ -117,12 +117,12 @@ trait EditsMapStallRows
     }
 
     /**
-     * Propone cuántos cajones caben en `$length` metros con el ancho usual del tipo, mientras el admin no teclee el número.
+     * Propone cuántos cajones caben en `$length` metros con el ancho usual del tipo (y los suficientes para que ninguno pase del ancho máximo, MP-10), mientras el admin no teclee el número.
      */
     private function proposeStallCount(float $length): void
     {
         if (! $this->countTouched) {
-            $this->form['count'] = max(1, (int) floor($length / MapElementRules::STALL_WIDTHS[$this->form['stall']] + 1e-9));
+            $this->form['count'] = max(1, (int) floor($length / MapElementRules::STALL_WIDTHS[$this->form['stall']] + 1e-9), (int) ceil($length / MapElementRules::MAX_STALL_WIDTH - 1e-9));
         }
     }
 }
