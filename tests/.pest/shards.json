@@ -87,6 +87,7 @@
         "Tests\\Browser\\Scheduling\\CampusMapPlantersTest": 40.0,
         "Tests\\Browser\\Scheduling\\CampusMapStallsTest": 101.4,
         "Tests\\Browser\\Scheduling\\CampusMapTest": 7.6455,
+        "Tests\\Browser\\Scheduling\\CampusMapTreesFileTest": 15.0,
         "Tests\\Browser\\Scheduling\\ParallelsTest": 16.6265,
         "Tests\\Browser\\Scheduling\\ReanalysisBatchTest": 16.4365,
         "Tests\\Browser\\Scheduling\\ReanalysisOpenGroupTest": 5.4507,

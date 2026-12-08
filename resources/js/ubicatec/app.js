@@ -166,11 +166,14 @@ const simplify=path=>{if(path.length<3)return path.slice();const s=[path[0]];let
 // conectores de acceso al pavimento
 {NET_DONE=true;}
 // árboles en áreas verdes
-{let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1);let n=0;const trunks=[],crowns=[];
+// El sorteo de hoy (semilla 11), sin dibujar: [x, z, escala] por árbol. La escala se sortea entre un árbol y el siguiente: sacarla de aquí movería todos los que siguen, y arboles.json guarda estas posiciones.
+function seededTrees(){let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const trees=[];
   const blocked=(x,z,d)=>{const [ci,cj]=cellOf([x,z]);for(let dj=-d;dj<=d;dj++)for(let di=-d;di<=d;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=GW||j>=GH)return true;const k=j*GW+i;if(grid[k]||cost[k]!==30)return true}return false};
-  for(let k=0;k<14000&&n<380;k++){const x=minX+rr()*(maxX-minX),z=minZ+rr()*(maxZ-minZ);const [ci,cj]=cellOf([x,z]);const green=cost[cj*GW+ci]===30;if(!green)continue;if(blocked(x,z,2))continue;
-    if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;const sc=.7+rr()*.7;
-    trunks.push(new THREE.Matrix4().makeTranslation(x,1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,3+2.4*sc,z));n++}
+  for(let k=0;k<14000&&trees.length<380;k++){const x=minX+rr()*(maxX-minX),z=minZ+rr()*(maxZ-minZ);const [ci,cj]=cellOf([x,z]);const green=cost[cj*GW+ci]===30;if(!green)continue;if(blocked(x,z,2))continue;
+    if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;trees.push([x,z,.7+rr()*.7])}
+  return trees}
+{const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1),trunks=[],crowns=[];
+  for(const [x,z,sc] of seededTrees()){trunks.push(new THREE.Matrix4().makeTranslation(x,1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,3+2.4*sc,z))}
   // Una malla instanciada por parte del árbol: 2 draw calls en lugar de dos por árbol (hasta 760), que pesaban en celulares.
   for(const [geo,mat,ms,name] of [[tg,MT.tronco,trunks,'arboles_troncos'],[cg,MT.copa,crowns,'arboles_copas']]){const im=new THREE.InstancedMesh(geo,mat,ms.length);ms.forEach((m,i)=>im.setMatrixAt(i,m));im.name=name;root.add(im)}}
 
@@ -567,7 +570,7 @@ stage.addEventListener('ubicatec:stage-dispose',destroy);
 // Sonda para las pruebas de navegador: abre el edificio del salón y da dónde está en pantalla (coordenadas de cliente).
 function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
-const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,planters:()=>PL,destroy};
+const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,planters:()=>PL,seededTrees:()=>seededTrees().map(([x,z])=>[+x.toFixed(2),+z.toFixed(2)]),destroy};
 // Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open), los clics van a ED.tap y el puntero y el teclado pasan primero por ED (down, move, up, key).
 const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line:MT.linea});
 if(ED)Object.assign(api,ED.api);
