@@ -11,6 +11,7 @@ use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -352,7 +353,8 @@ it('CF-11: «Enviar credenciales a los de este día» se las manda a los del dí
     $tab = dayTab($this->world)
         ->call('askDayCredentials')
         ->assertSet('showDayCredentials', true)
-        ->assertSee('2 docentes')
+        ->assertSee('1 docente')
+        ->assertSeeInOrder(['No se les puede enviar', 'Docente Sin Correo Ficticio', 'Falta su correo institucional.'])
         ->assertSee('docente.uno.ficticio@cdjuarez.tecnm.mx')
         ->assertDontSee('docente.entro.ficticio@cdjuarez.tecnm.mx')
         ->assertSee('No se les vuelven a enviar');
@@ -360,7 +362,7 @@ it('CF-11: «Enviar credenciales a los de este día» se las manda a los del dí
     expect($tab->html())->toMatch('/No se les vuelven a enviar.*Docente Ya Recibió Ficticio.*el 3 de enero a las 18:00/s');
 
     $tab->call('sendDayCredentials')
-        ->assertSee('Se mandaron a la cola 1 de 2.')
+        ->assertSee('Se mandaron a la cola 1 de 1.')
         ->assertSee('Docente Sin Correo Ficticio')
         ->assertSee('Falta su correo institucional.');
 
@@ -399,6 +401,14 @@ it('CF-11: si el último correo de credenciales no salió, la línea de acceso l
         ->assertSee('1 docente');
 
     expect($tab->html())->not->toContain('No se les vuelven a enviar');
+
+    // Ya entró con otra contraseña (la cambió o la restableció): el aviso se va.
+    $uno->user->forceFill(['last_login_at' => dayTabClock('08:30'), 'password_origin' => PasswordOrigin::User, 'must_change_password' => false])->save();
+
+    $tab->call('$refresh')
+        ->assertDontSee('El correo de credenciales no salió')
+        ->call('askCredentials', $uno->id)
+        ->assertDontSee('Nadie tiene esa contraseña');
 });
 
 it('CF-11: si ya usa su cuenta con otro correo, el modal dice el motivo de Core y que no cambió nada', function () {
@@ -495,8 +505,10 @@ it('SEL-30: cada botón de la fila lleva en su nombre accesible al docente, y el
         ->assertSeeHtml('aria-label="Enviar credenciales a Docente Uno Ficticio"')
         ->html();
 
-    expect($html)->toMatch('/<button(?=[^>]*aria-describedby="credentials-reason-'.$sinCorreo->id.'")[^>]*data-testid="day-credentials-'.$sinCorreo->id.'"/')
-        ->toContain('id="credentials-reason-'.$sinCorreo->id.'"');
+    $entryId = $this->world->entryOf($sinCorreo)->id;
+
+    expect($html)->toMatch('/<button(?=[^>]*aria-describedby="credentials-reason-'.$entryId.'")[^>]*data-testid="day-credentials-'.$sinCorreo->id.'"/')
+        ->toContain('id="credentials-reason-'.$entryId.'"');
 });
 
 it('SEL-30: en borrador la pestaña muestra los turnos propuestos de solo lectura: sin acciones de turno, sin «Ahora» ni «En su turno», con credenciales', function () {
@@ -566,6 +578,29 @@ it('CF-11: en borrador las credenciales sí se mandan, una por una y a los del d
 
     expect($uno->user->fresh()->credentials_sent_at)->not->toBeNull()
         ->and($dos->user->fresh()->credentials_sent_at)->not->toBeNull();
+});
+
+it('SEL-30: una selección publicada sin ningún turno (todos traen elección previa) dice solo que no tiene turnos', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Published, 'starts_at' => dayTabClock('10:00')]);
+    $this->world->teacher(name: 'Docente Previa Ficticia', entry: ['prior_choice_at' => now(), 'status' => SelectionEntryStatus::Done, 'slot_starts_at' => null, 'slot_ends_at' => null]);
+
+    dayTab($this->world)
+        ->assertSee('Esta selección no tiene turnos.')
+        ->assertDontSee('Todavía no hay horario de turnos')
+        ->assertDontSee('Sin turnos este día.');
+});
+
+it('SEL-30: los ids de la fila salen del renglón: dos renglones sin docente de un borrador no repiten id', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Draft]);
+    $first = SelectionEntry::factory()->for($this->world->selection)->create(['teacher_id' => null, 'csv_name' => 'Renglón Uno Ficticio', 'position' => 1, 'slot_index' => 0, 'slot_starts_at' => dayTabClock('10:00'), 'slot_ends_at' => dayTabClock('10:30')]);
+    $second = SelectionEntry::factory()->for($this->world->selection)->create(['teacher_id' => null, 'csv_name' => 'Renglón Dos Ficticio', 'position' => 2, 'slot_index' => 1, 'slot_starts_at' => dayTabClock('10:30'), 'slot_ends_at' => dayTabClock('11:00')]);
+
+    $html = dayTab($this->world)->assertSee('Renglón Uno Ficticio')->html();
+
+    expect($html)->toContain('id="credentials-reason-'.$first->id.'"')
+        ->toContain('id="credentials-reason-'.$second->id.'"')
+        ->not->toContain('id="credentials-reason-"')
+        ->not->toContain('data-testid="day-access-"');
 });
 
 it('SEL-30: un borrador sin horario de turnos lo dice en lugar de una línea de tiempo vacía', function () {

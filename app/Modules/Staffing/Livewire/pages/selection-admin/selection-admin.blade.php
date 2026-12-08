@@ -45,6 +45,27 @@
         <livewire:staffing::components.selection-day :selection-id="$selection->id" wire:key="selection-day-{{ $selection->id }}" />
     @endif
 
+    {{-- SEL-30: a dónde volver sin pasar por «Crear borrador» --}}
+    @if (! $selection && $openSelections->isNotEmpty())
+        <section class="mb-6" aria-labelledby="open-selections-title" data-testid="open-selections">
+            <h2 id="open-selections-title" class="text-lg font-bold">Selecciones abiertas</h2>
+            <ul class="mt-2 divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+                @foreach ($openSelections as $open)
+                    <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3" wire:key="open-{{ $open->id }}" data-testid="open-selection-{{ $open->id }}">
+                        <div class="min-w-0">
+                            <p><span class="font-mono font-semibold">{{ $open->department->code }}</span> <span class="break-words">{{ $open->department->name }}</span></p>
+                            <p class="text-sm text-neutral">{{ $open->term->name }} · {{ $open->modality->name }}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <x-core::status-badge :tone="$open->status->tone()" :label="$open->status->label()" class="badge-sm" />
+                            <a href="{{ route('staffing.selection.admin', ['seleccion' => $open->id]) }}" class="btn btn-sm max-sm:h-11" aria-label="Abrir la selección de {{ $open->department->code }}, {{ $open->term->name }}, {{ $open->modality->name }}">Abrir</a>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
     @if (! $selection || $tab === 'preparar')
         @if ($selection && ! $draft)
             <x-alert title="Esta selección ya no es un borrador." description="Sigue su avance en el monitor." icon="o-information-circle" class="alert-info" />
@@ -61,9 +82,9 @@
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">1.</span> Alcance</h2>
                     <p class="mb-4 text-sm text-neutral">Qué carga se reparte y con qué docentes.</p>
                     <div class="grid gap-4 md:grid-cols-3">
-                        <x-select label="Periodo" wire:model="termId" :options="$terms" option-label="name" :disabled="$selection !== null" />
-                        <x-select label="Modalidad" wire:model="modalityId" :options="$modalities" :disabled="$selection !== null" />
-                        <x-select label="Departamento" wire:model="departmentId" :options="$departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->code.' · '.$d->name])" placeholder="Elige el departamento" :disabled="$selection !== null" />
+                        <x-select label="Periodo" wire:model.live="termId" :options="$terms" option-label="name" :disabled="$selection !== null" />
+                        <x-select label="Modalidad" wire:model.live="modalityId" :options="$modalities" :disabled="$selection !== null" />
+                        <x-select label="Departamento" wire:model.live="departmentId" :options="$departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->code.' · '.$d->name])" placeholder="Elige el departamento" :disabled="$selection !== null" />
                     </div>
 
                     @if ($selection)
@@ -448,7 +469,7 @@
                                 <p class="text-sm font-semibold text-warning" data-testid="step-blocker"><x-icon name="o-clock" class="h-4 w-4" /> {{ $why }}</p>
                             @endforeach
                             @if (! $selection)
-                                <x-button label="Crear borrador" icon-right="o-arrow-right" class="btn-primary" wire:click="start" spinner="start" />
+                                <x-button :label="$opensExisting ? 'Abrir selección' : 'Crear borrador'" icon-right="o-arrow-right" class="btn-primary" wire:click="start" spinner="start" data-testid="start-selection" />
                             @else
                                 <x-button :label="'Siguiente: '.mb_strtolower($stepNames[$step + 1])" icon-right="o-arrow-right" class="btn-primary" wire:click="next" :disabled="$blockers !== []" />
                             @endif

@@ -32,6 +32,7 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
+use App\Modules\Staffing\Queries\OpenSelectionsQuery;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
 use App\Modules\Staffing\Rules\SelectionMail;
@@ -160,12 +161,7 @@ new #[Title('Orden de selección')] class extends Component
         // Antes de crear nada: el permiso sobre el departamento y la modalidad elegidos, no solo el de la página.
         abort_unless(app(Actor::class)->allows(StaffingPermission::SelectionManage, Target::of(modality: $this->modalityId, unit: $this->departmentId)), 403);
 
-        $existing = Selection::query()
-            ->where('term_id', $this->termId)
-            ->where('modality_id', $this->modalityId)
-            ->where('department_id', $this->departmentId)
-            ->where('status', '!=', SelectionStatus::Cancelled->value)
-            ->first();
+        $existing = app(OpenSelectionsQuery::class)->existing($this->termId, $this->modalityId, $this->departmentId);
 
         $selection = $existing ?? $create->handle(KeyLookup::findOrFail(Term::query(), $this->termId), KeyLookup::findOrFail(Modality::query(), $this->modalityId), KeyLookup::findOrFail(Department::query(), $this->departmentId), $this->actor());
 
@@ -433,7 +429,10 @@ new #[Title('Orden de selección')] class extends Component
         ];
 
         if ($selection === null) {
-            return $data + ['blockers' => [], 'monitor' => null, 'draft' => false, 'cancellable' => false];
+            // SEL-30: a dónde volver, y si el paso 1 abre una que ya existe o crea el borrador (lo mismo que start()).
+            return $data + ['blockers' => [], 'monitor' => null, 'draft' => false, 'cancellable' => false,
+                'openSelections' => app(OpenSelectionsQuery::class)->for(app(Actor::class)),
+                'opensExisting' => app(OpenSelectionsQuery::class)->existing($this->termId, $this->modalityId, $this->departmentId) !== null];
         }
 
         $selection->load('term:id,name', 'modality:id,name', 'department:id,code,name');

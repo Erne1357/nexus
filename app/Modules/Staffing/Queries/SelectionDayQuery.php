@@ -56,7 +56,7 @@ final class SelectionDayQuery
 
     /**
      * @param  string  $day  Y-m-d en la zona de la app; vacío o sin turnos, el día por omisión
-     * @return array{day: string, days: list<string>, turns: list<Turn>, free_at: ?CarbonImmutable, rows: list<Row>, credentials: array{to_send: list<Row>, already_sent: list<Row>}}
+     * @return array{day: string, days: list<string>, turns: list<Turn>, free_at: ?CarbonImmutable, rows: list<Row>, credentials: array{to_send: list<Row>, already_sent: list<Row>, blocked: list<Row>}}
      */
     public function for(Selection $selection, string $day, CarbonImmutable $now): array
     {
@@ -135,8 +135,8 @@ final class SelectionDayQuery
         ]);
 
         $lastEnd = $turns->max('ends_at');
-        // Hoy, la primera hora libre no es una que ya pasó: a lo más, el minuto siguiente.
-        $freeAt = $day === $today ? collect([$lastEnd, $now->setTimezone($zone)->startOfMinute()->addMinute()])->filter()->max() : $lastEnd;
+        // Hoy o un día que ya pasó: la primera hora libre no es una que ya pasó, a lo más el minuto siguiente.
+        $freeAt = $day <= $today ? collect([$lastEnd, $now->setTimezone($zone)->startOfMinute()->addMinute()])->filter()->max() : $lastEnd;
         $neverEntered = $ofDay->filter(fn (array $row): bool => $row['access']['has_user'] && $row['access']['login_at'] === null)
             ->unique(fn (array $row): string => (string) $row['entry']->teacher_id);
 
@@ -149,9 +149,11 @@ final class SelectionDayQuery
             // CF-11, «a los de este día»: los que tienen usuario y nunca han entrado; a quien ya se le mandaron no se le
             // vuelven a mandar (cambiaría la contraseña del correo que ya tiene).
             'credentials' => [
-                // A quien el último correo de credenciales no le salió no tiene ninguna: se le vuelven a mandar.
-                'to_send' => $neverEntered->filter(fn (array $row): bool => $row['access']['credentials_at'] === null || $row['access']['credentials_failed'])->values()->all(),
-                'already_sent' => $neverEntered->reject(fn (array $row): bool => $row['access']['credentials_at'] === null || $row['access']['credentials_failed'])->values()->all(),
+                // A quien el último correo de credenciales no le salió no tiene ninguna: se le vuelven a mandar. Quien no las
+                // puede recibir por un motivo que ya se sabe (sin correo institucional, cuenta inactiva…) no cuenta: va aparte.
+                'to_send' => $neverEntered->filter(fn (array $row): bool => $row['access']['blocker'] === null && ($row['access']['credentials_at'] === null || $row['access']['credentials_failed']))->values()->all(),
+                'already_sent' => $neverEntered->filter(fn (array $row): bool => $row['access']['blocker'] === null && $row['access']['credentials_at'] !== null && ! $row['access']['credentials_failed'])->values()->all(),
+                'blocked' => $neverEntered->filter(fn (array $row): bool => $row['access']['blocker'] !== null)->values()->all(),
             ],
         ];
     }
@@ -200,8 +202,10 @@ final class SelectionDayQuery
             /** @var User|null $user */
             $user = $teacher->user;
             $hasPassword = (bool) $user?->has_password;
-            $lastMail = $user === null ? null : $credentialMails->first(fn (MailLog $mail): bool => $mail->user_id === $user->getKey()
-                || ($teacher->institutional_email !== null && mb_strtolower($mail->to) === mb_strtolower($teacher->institutional_email)));
+            // Los de su usuario y, por su dirección, solo los que no están ligados a otro usuario.
+            $since = $user?->credentials_sent_at === null ? collect() : $credentialMails->filter(fn (MailLog $mail): bool => ($mail->user_id === $user->getKey()
+                || ($mail->user_id === null && $teacher->institutional_email !== null && mb_strtolower($mail->to) === mb_strtolower($teacher->institutional_email)))
+                && $mail->sent_at?->greaterThanOrEqualTo($user->credentials_sent_at) === true);
 
             return [$teacher->getKey() => [
                 'has_user' => $user !== null,
@@ -213,10 +217,10 @@ final class SelectionDayQuery
                 'must_change' => $hasPassword && $user->must_change_password,
                 'invited_at' => $user?->access_invited_at,
                 'credentials_at' => $user?->credentials_sent_at,
-                // El último envío de credenciales no llegó al servicio de correo: su último correo falló y no es anterior
-                // al envío (uno anterior que falló no cuenta si después se mandaron otras). Nadie tiene esa contraseña.
-                'credentials_failed' => $user?->credentials_sent_at !== null && $lastMail?->status === MailStatus::Failed
-                    && $lastMail->sent_at?->greaterThanOrEqualTo($user->credentials_sent_at) === true,
+                // El último envío de credenciales no llegó al servicio de correo: desde ese envío hay un correo fallido y
+                // ninguno que saliera, y la persona sigue con la temporal sin haber entrado. Nadie tiene esa contraseña.
+                'credentials_failed' => $user !== null && $user->password_origin === PasswordOrigin::Temporary && $user->last_login_at === null
+                    && $since->contains('status', MailStatus::Failed) && ! $since->contains('status', MailStatus::Sent),
                 'login_at' => $user?->last_login_at,
                 // Lo que se sabe sin preguntar más; lo demás (alumno, dominio, cuenta de envío) lo dice la Action.
                 'blocker' => InviteTeacherAccess::adminBlocker($teacher, $user) ?? ($user->is_active ? null : UserAccountRules::INVITE_INACTIVE),

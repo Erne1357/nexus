@@ -448,3 +448,90 @@ it('SEL-06: la vista previa del paso 6 pone al final de todo a quien falla un cr
         ->assertSee('Al final · no cumplen todos los criterios')
         ->assertSeeInOrder(['Ana Perez Lara', 'Beto Nuevo Gil', 'no cumplen todos los criterios', 'Rosa Jefa Soto', '1 criterio fallido']);
 });
+
+/**
+ * Una selección de `$scope` (su periodo y modalidad) en `$status`, de su departamento o de otro nuevo.
+ *
+ * @param  array<string, mixed>  $scope
+ * @param  array<string, mixed>  $attributes
+ */
+function openListSelection(array $scope, SelectionStatus $status, bool $ownDepartment = false, array $attributes = []): Selection
+{
+    return Selection::factory()->create([
+        'term_id' => $scope['term']->id,
+        'modality_id' => $scope['modality']->id,
+        'department_id' => $ownDepartment ? $scope['department']->id : Department::factory()->create()->id,
+        'status' => $status,
+        // Una publicada siempre tiene su primera hora (el monitor la muestra).
+        'starts_at' => $status === SelectionStatus::Draft ? null : now()->addDay(),
+        ...$attributes,
+    ]);
+}
+
+it('SEL-30: al entrar sin selección, «Selecciones abiertas» lista las que puede manejar (borrador, publicada, en curso, ronda extra y terminadas del periodo actual o de uno futuro) con un enlace que la abre', function () {
+    $s = adminScope();
+    $published = openListSelection($s, SelectionStatus::Published, ownDepartment: true);
+    $draft = openListSelection($s, SelectionStatus::Draft);
+    $running = openListSelection($s, SelectionStatus::Running);
+    $finished = openListSelection($s, SelectionStatus::Finished);
+    $future = Term::factory()->create(['is_current' => false, 'starts_on' => now()->addYear(), 'ends_on' => now()->addYear()->addMonths(5)]);
+    $finishedFuture = openListSelection($s, SelectionStatus::Finished, attributes: ['term_id' => $future->id]);
+    $cancelled = openListSelection($s, SelectionStatus::Cancelled);
+    $old = Term::factory()->create(['is_current' => false, 'starts_on' => now()->subYears(2), 'ends_on' => now()->subYears(2)->addMonths(5)]);
+    $finishedOld = openListSelection($s, SelectionStatus::Finished, attributes: ['term_id' => $old->id]);
+
+    $page = Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->assertSee('Selecciones abiertas')
+        ->assertSee($published->status->label());
+
+    foreach ([$published, $draft, $running, $finished, $finishedFuture] as $open) {
+        $page->assertSeeHtml('data-testid="open-selection-'.$open->id.'"')
+            ->assertSeeHtml('href="'.route('staffing.selection.admin', ['seleccion' => $open->id]).'"');
+    }
+
+    $page->assertDontSeeHtml('data-testid="open-selection-'.$cancelled->id.'"')
+        ->assertDontSeeHtml('data-testid="open-selection-'.$finishedOld->id.'"');
+
+    $this->actingAs($this->admin)->get(route('staffing.selection.admin', ['seleccion' => $published->id]))
+        ->assertOk()
+        ->assertSee($s['department']->name)
+        ->assertDontSee('Selecciones abiertas');
+});
+
+it('SEL-30: «Selecciones abiertas» respeta el alcance del permiso: quien lo tiene para su departamento solo ve las de su departamento', function () {
+    $own = adminScope();
+    $mine = openListSelection($own, SelectionStatus::Published, ownDepartment: true);
+    $other = openListSelection($own, SelectionStatus::Published);
+
+    Livewire::actingAs(scopedSelectionManager($own))->test('staffing::pages.selection-admin')
+        ->assertSeeHtml('data-testid="open-selection-'.$mine->id.'"')
+        ->assertDontSeeHtml('data-testid="open-selection-'.$other->id.'"');
+});
+
+it('SEL-30: sin selecciones abiertas no sale la lista', function () {
+    adminScope();
+
+    Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->assertDontSee('Selecciones abiertas');
+});
+
+it('el botón del paso 1 dice «Abrir selección» si ya hay una del periodo, modalidad y departamento elegidos, y la abre sin crear otra; si no, «Crear borrador»', function () {
+    $s = adminScope();
+    $published = openListSelection($s, SelectionStatus::Published, ownDepartment: true);
+    $other = Department::factory()->create();
+
+    Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->set('termId', $s['term']->id)
+        ->set('modalityId', $s['modality']->id)
+        ->set('departmentId', $other->id)
+        ->assertSeeHtml('data-testid="start-selection"')
+        ->assertSee('Crear borrador')
+        ->assertDontSee('Abrir selección')
+        ->set('departmentId', $s['department']->id)
+        ->assertSee('Abrir selección')
+        ->assertDontSee('Crear borrador')
+        ->call('start')
+        ->assertSet('selectionId', $published->id);
+
+    expect(Selection::query()->count())->toBe(1);
+});

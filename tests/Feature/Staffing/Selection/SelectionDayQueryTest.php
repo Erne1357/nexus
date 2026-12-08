@@ -3,6 +3,7 @@
 use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Models\MailLog;
+use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Queries\SelectionDayQuery;
@@ -191,8 +192,13 @@ it('SEL-30: el día por omisión es hoy si hoy tiene turnos, si no el siguiente 
 
 it('CF-11: a quién le llegarían las credenciales del día: a los de ese día con usuario que nunca han entrado ni recibido credenciales; los que ya las recibieron quedan aparte', function () {
     $world = SelectionWorld::create(SelectionStatus::Running);
-    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00'), position: 1, name: 'Docente Nuevo Ficticio')->user->forceFill(['password' => null])->save();
-    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:30'), position: 2, name: 'Docente Ya Recibió Ficticio')->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-03 18:00'), 'password_origin' => PasswordOrigin::Temporary])->save();
+    $nuevo = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00'), position: 1, name: 'Docente Nuevo Ficticio');
+    $nuevo->forceFill(['institutional_email' => 'nuevo@cdjuarez.tecnm.mx'])->save();
+    $nuevo->user->forceFill(['password' => null])->save();
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 11:00'), position: 6, name: 'Docente Sin Correo Ficticio')->user->forceFill(['password' => null])->save();
+    $yaRecibio = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:30'), position: 2, name: 'Docente Ya Recibió Ficticio');
+    $yaRecibio->forceFill(['institutional_email' => 'ya.recibio@cdjuarez.tecnm.mx'])->save();
+    $yaRecibio->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-03 18:00'), 'password_origin' => PasswordOrigin::Temporary])->save();
     $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 10:00'), position: 3, name: 'Docente Entró Ficticio')->user->forceFill(['last_login_at' => selectionDayClock('2027-01-02 12:00')])->save();
     $sinUsuario = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 10:30'), position: 4, name: 'Docente Sin Usuario Ficticio');
     $sinUsuario->forceFill(['user_id' => null])->save();
@@ -200,22 +206,25 @@ it('CF-11: a quién le llegarían las credenciales del día: a los de ese día c
 
     $credentials = selectionDayOf($world, '2027-01-04')['credentials'];
 
+    // Quien no puede recibirlas por un motivo que ya se sabe no cuenta: sale aparte con su motivo.
     expect(array_column($credentials['to_send'], 'name'))->toBe(['Docente Nuevo Ficticio'])
         ->and(array_column($credentials['already_sent'], 'name'))->toBe(['Docente Ya Recibió Ficticio'])
-        ->and($credentials['already_sent'][0]['access']['credentials_at']->equalTo(selectionDayClock('2027-01-03 18:00')))->toBeTrue();
+        ->and($credentials['already_sent'][0]['access']['credentials_at']->equalTo(selectionDayClock('2027-01-03 18:00')))->toBeTrue()
+        ->and(array_column($credentials['blocked'], 'name'))->toBe(['Docente Sin Correo Ficticio'])
+        ->and($credentials['blocked'][0]['access']['blocker'])->toBe('Falta su correo institucional.');
 });
 
 it('CF-11: sabe si el último correo de credenciales no salió, y a ese docente las del día lo vuelven a incluir', function () {
     $world = SelectionWorld::create(SelectionStatus::Running);
     $failed = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00'), position: 1, name: 'Docente Falló Ficticio');
     $failed->forceFill(['institutional_email' => 'fallo@cdjuarez.tecnm.mx'])->save();
-    $failed->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:00')])->save();
+    $failed->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:00'), 'password_origin' => PasswordOrigin::Temporary])->save();
     $pending = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:30'), position: 2, name: 'Docente Reenviado Ficticio');
     $pending->forceFill(['institutional_email' => 'reenviado@cdjuarez.tecnm.mx'])->save();
-    $pending->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 09:00')])->save();
+    $pending->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 09:00'), 'password_origin' => PasswordOrigin::Temporary])->save();
     $sent = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 10:00'), position: 3, name: 'Docente Salió Ficticio');
     $sent->forceFill(['institutional_email' => 'salio@cdjuarez.tecnm.mx'])->save();
-    $sent->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:00')])->save();
+    $sent->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:00'), 'password_origin' => PasswordOrigin::Temporary])->save();
     // El registro liga el correo por su destino: aquí el usuario tiene otro correo, así que va sin `user_id`.
     MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'fallo@cdjuarez.tecnm.mx', 'user_id' => null, 'status' => MailStatus::Failed, 'error' => 'Unsupported mail transport []', 'sent_at' => selectionDayClock('2027-01-04 08:03')]);
     // Falló uno anterior; el que se mandó después todavía no sale: no es un fallo del último envío.
@@ -233,6 +242,44 @@ it('CF-11: sabe si el último correo de credenciales no salió, y a ese docente 
         ->and($rows['Docente Salió Ficticio']['access']['credentials_failed'])->toBeFalse()
         ->and(array_column($day['credentials']['to_send'], 'name'))->toBe(['Docente Falló Ficticio'])
         ->and(array_column($day['credentials']['already_sent'], 'name'))->toBe(['Docente Reenviado Ficticio', 'Docente Salió Ficticio']);
+});
+
+it('CF-11: no marca como fallido el correo de credenciales si otro envío posterior sí salió, si la persona ya cambió su contraseña o ya entró, ni por un correo de otro usuario a su dirección', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $teacherAt = function (string $time, int $position, string $name, string $email, array $user) use ($world) {
+        $teacher = $world->teacher(slotStartsAt: selectionDayClock("2027-01-04 {$time}"), position: $position, name: $name);
+        $teacher->forceFill(['institutional_email' => $email])->save();
+        $teacher->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:02'), 'password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true, ...$user])->save();
+
+        return $teacher;
+    };
+    $race = $teacherAt('09:00', 1, 'Docente Carrera Ficticio', 'carrera@cdjuarez.tecnm.mx', []);
+    $changed = $teacherAt('09:30', 2, 'Docente Cambió Ficticio', 'cambio@cdjuarez.tecnm.mx', ['password_origin' => PasswordOrigin::User, 'must_change_password' => false]);
+    $entered = $teacherAt('10:00', 3, 'Docente Entró Ficticio', 'entro@cdjuarez.tecnm.mx', ['last_login_at' => selectionDayClock('2027-01-04 08:30')]);
+    $address = $teacherAt('10:30', 4, 'Docente Dirección Ficticio', 'direccion@cdjuarez.tecnm.mx', []);
+    $someoneElse = User::factory()->create();
+
+    // Un reenvío (08:02) que salió a las 08:04, y el envío anterior que se rindió después, a las 08:05.
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'carrera@cdjuarez.tecnm.mx', 'user_id' => $race->user_id, 'status' => MailStatus::Sent, 'sent_at' => selectionDayClock('2027-01-04 08:04')]);
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'carrera@cdjuarez.tecnm.mx', 'user_id' => $race->user_id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-04 08:05')]);
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'cambio@cdjuarez.tecnm.mx', 'user_id' => $changed->user_id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-04 08:05')]);
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'entro@cdjuarez.tecnm.mx', 'user_id' => $entered->user_id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-04 08:05')]);
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'direccion@cdjuarez.tecnm.mx', 'user_id' => $someoneElse->id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-04 08:05')]);
+
+    $rows = collect(selectionDayOf($world)['rows'])->keyBy('name');
+
+    foreach (['Docente Carrera Ficticio', 'Docente Cambió Ficticio', 'Docente Entró Ficticio', 'Docente Dirección Ficticio'] as $name) {
+        expect($rows[$name]['access']['credentials_failed'])->toBeFalse($name);
+    }
+});
+
+it('SEL-30: en un día que ya pasó, «Al final de …» propone el minuto siguiente, no una hora pasada', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-03 10:00'), position: 1, name: 'Docente Ayer Ficticio', entry: ['status' => SelectionEntryStatus::PendingExtra]);
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-05 10:00'), position: 2, name: 'Docente Mañana Ficticio');
+
+    expect(selectionDayOf($world, '2027-01-03')['free_at']->equalTo(selectionDayClock('2027-01-04 09:06')))->toBeTrue()
+        ->and(selectionDayOf($world, '2027-01-05')['free_at']->equalTo(selectionDayClock('2027-01-05 10:30')))->toBeTrue();
 });
 
 it('SEL-30: lleva los grupos y las horas que lleva cada docente, como el monitor', function () {
