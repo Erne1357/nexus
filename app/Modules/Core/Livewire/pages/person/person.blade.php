@@ -151,6 +151,8 @@
         <div class="min-w-0 space-y-5">
             @include('core::people.account')
 
+            <livewire:core::components.unit-memberships :person-id="$person->id" :key="'memberships-'.$person->id" />
+
             <section aria-labelledby="who-title" class="rounded-box border border-base-300 bg-base-100 p-4" data-testid="who">
                 <h2 id="who-title" class="mb-3 text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">¿Quién ocupa un puesto?</h2>
 

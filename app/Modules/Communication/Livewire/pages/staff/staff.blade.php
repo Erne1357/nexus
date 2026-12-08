@@ -1,6 +1,6 @@
 {{--
     «Personal» de Comunicación y Difusión (CO-02): el personal de área de la unidad en renglones (el mismo en todos los
-    tamaños), «Nombrar» en un x-drawer (buscar y elegir a la persona, desde y hasta) y «Terminar…» en un x-modal con el
+    tamaños), «Nombrar» en un x-drawer (elegir a la persona de su personal adscrito, CO-13; desde y hasta) y «Terminar…» en un x-modal con el
     último día (ADR-0023).
 --}}
 <div>
@@ -57,29 +57,46 @@
                 </header>
 
                 <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-                    <div class="grid gap-2" data-testid="staff-person">
-                        @if ($person === null)
-                            <x-input label="Persona" name="findPerson" wire:model.live.debounce.300ms="findPerson" placeholder="Nombre o usuario" icon="o-magnifying-glass" clearable data-testid="staff-find" />
+                    <div role="group" aria-labelledby="staff-person-label" class="grid gap-2" data-testid="staff-person">
+                        <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                            <h3 id="staff-person-label" class="font-semibold">Persona</h3>
+                            <span class="text-sm text-neutral" data-testid="staff-adscribed">{{ $adscribed === 1 ? '1 adscrita' : $adscribed.' adscritas' }} a {{ $unit->name }}</span>
+                        </div>
 
-                            @if ($found->isNotEmpty())
-                                <ul class="flex flex-wrap gap-2" data-testid="staff-found" aria-label="Personas encontradas">
-                                    @foreach ($found as $other)
+                        @if ($adscribed === 0)
+                            <p class="rounded border border-base-300 bg-base-200/60 px-3 py-3 text-sm text-neutral" data-testid="staff-none-adscribed">Nadie del personal está adscrito a {{ $unit->name }}. La adscripción la corrige el admin en «Personas y puestos».</p>
+                        @else
+                            <x-input name="findPerson" wire:model.live.debounce.300ms="findPerson" placeholder="Nombre o usuario" aria-label="Filtrar por nombre o usuario" icon="o-magnifying-glass" clearable data-testid="staff-find" />
+
+                            @if ($candidates === [])
+                                <p class="text-sm text-neutral" data-testid="staff-found-none">Nadie de tu personal adscrito coincide con «{{ $findPerson }}».</p>
+                            @else
+                                <ul class="max-h-80 divide-y divide-base-300 overflow-y-auto rounded border border-base-300" data-testid="staff-found" aria-label="Personal adscrito">
+                                    @foreach ($candidates as $candidate)
+                                        @php($other = $candidate['user'])
                                         <li wire:key="staff-found-{{ $other->id }}">
-                                            <button type="button" wire:click="choosePerson('{{ $other->id }}')" class="btn btn-outline btn-sm max-md:h-11" data-testid="staff-pick-{{ $other->username }}">
-                                                {{ $other->name }} <span class="font-mono tabular-nums text-neutral">{{ $other->username }}</span>
-                                            </button>
+                                            @if ($candidate['appointed'])
+                                                <div class="flex items-center gap-3 px-3 py-2 text-neutral" data-testid="staff-taken-{{ $other->username }}">
+                                                    <span class="size-4 shrink-0 rounded-full border border-base-300" aria-hidden="true"></span>
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="block font-medium">{{ $other->name }}</span>
+                                                        <span class="font-mono text-sm tabular-nums">{{ $other->username }}</span>
+                                                    </span>
+                                                    <span class="text-sm">Ya es personal de área</span>
+                                                </div>
+                                            @else
+                                                <button type="button" wire:click="choosePerson('{{ $other->id }}')" aria-pressed="{{ $personId === $other->id ? 'true' : 'false' }}" @class(['flex w-full items-center gap-3 px-3 py-2 text-start hover:bg-base-200 max-md:min-h-11', 'bg-base-200' => $personId === $other->id]) data-testid="staff-pick-{{ $other->username }}">
+                                                    <span @class(['size-4 shrink-0 rounded-full border', 'border-[5px] border-primary' => $personId === $other->id, 'border-base-content/40' => $personId !== $other->id]) aria-hidden="true"></span>
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="block font-medium">{{ $other->name }}</span>
+                                                        <span class="text-sm text-neutral"><span class="font-mono tabular-nums">{{ $other->username }}</span>@if ($candidate['office'] !== null) · {{ $candidate['office'] }}@endif</span>
+                                                    </span>
+                                                </button>
+                                            @endif
                                         </li>
                                     @endforeach
                                 </ul>
-                            @elseif (trim($findPerson) !== '')
-                                <p class="text-sm text-neutral" data-testid="staff-found-none">Nadie del personal coincide con «{{ $findPerson }}».</p>
                             @endif
-                        @else
-                            <span class="text-sm font-medium">Persona</span>
-                            <div class="flex flex-wrap items-center justify-between gap-2 rounded border border-base-300 bg-base-200/60 px-3 py-2">
-                                <p data-testid="staff-chosen">{{ $person->name }} · <span class="font-mono tabular-nums">{{ $person->username }}</span></p>
-                                <x-button label="Cambiar" wire:click="clearPerson" class="btn-outline btn-sm max-md:h-11" />
-                            </div>
                         @endif
 
                         @error('personId')

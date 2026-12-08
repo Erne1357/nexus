@@ -6,6 +6,7 @@ use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\StaffUnitMembership;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\MenuEntry;
 use App\Modules\Core\Navigation\Navigation;
@@ -24,6 +25,7 @@ beforeEach(function () {
     $this->unit = communicationUnit();
     $this->head = communicationHead(['name' => 'Carla Comunicación']);
     $this->pablo = User::factory()->create(['name' => 'Pablo Pérez', 'username' => 'PEPP800101AAA']);
+    StaffUnitMembership::factory()->create(['user_id' => $this->pablo->id, 'org_unit_id' => $this->unit->id]);
 });
 
 /**
@@ -148,9 +150,11 @@ it('CO-02: lo que AppointRole rechaza sale bajo la persona: nombrar dos veces a 
         ->and(domOf($page)->querySelector('[data-testid="staff-person-error"]'))->not->toBeNull();
 });
 
-it('un alumno no aparece en la búsqueda', function () {
+it('un alumno no aparece en la lista, aunque estuviera adscrito', function () {
     $student = User::factory()->withRole(Role::Alumno)->create(['name' => 'Pablo Alumno', 'username' => '21110001']);
     $inactive = User::factory()->create(['name' => 'Pablo Baja', 'is_active' => false]);
+    StaffUnitMembership::factory()->create(['user_id' => $student->id, 'org_unit_id' => $this->unit->id]);
+    StaffUnitMembership::factory()->create(['user_id' => $inactive->id, 'org_unit_id' => $this->unit->id]);
 
     $page = Livewire::actingAs($this->head)->test('communication::pages.staff')
         ->call('openAppoint')
@@ -159,7 +163,7 @@ it('un alumno no aparece en la búsqueda', function () {
         ->assertDontSee('Pablo Alumno')
         ->assertDontSee('Pablo Baja')
         ->set('findPerson', '21110001')
-        ->assertSee('Nadie del personal coincide con «21110001».');
+        ->assertSee('Nadie de tu personal adscrito coincide con «21110001».');
 
     $page->call('choosePerson', $student->id)->assertNotFound();
     Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $inactive->id)->assertNotFound();
@@ -178,4 +182,46 @@ it('el admin también nombra al personal de área desde la pantalla, y la ve en 
 
     expect(RoleAssignment::query()->where('user_id', $this->pablo->id)->sole())->role->toBe(Role::Personal)->org_unit_id->toBe($this->unit->id)
         ->and(communicationMenuOf($admin))->toBe(['Personal', 'Fotos del personal', 'Fotos de alumnos', 'Solicitudes de credencial']);
+});
+
+it('CO-13: «Nombrar» lista sin teclear solo al personal adscrito a la unidad o a sus oficinas; quien ya es personal de área sale deshabilitado', function () {
+    $office = OrgUnit::factory()->create(['code' => 'OF-DIFUSION', 'name' => 'Oficina de Difusión', 'kind' => OrgUnitKind::Oficina, 'parent_id' => $this->unit->id]);
+    $hr = OrgUnit::factory()->create(['code' => 'RECURSOS-HUMANOS', 'name' => 'Departamento de Recursos Humanos', 'kind' => OrgUnitKind::Departamento]);
+    app()->forgetScopedInstances();
+    $karla = User::factory()->create(['name' => 'Karla Medrano', 'username' => 'MEKA900817AAA']);
+    $olga = User::factory()->create(['name' => 'Olga Ortiz', 'username' => 'OROO800101AAA']);
+    $hector = User::factory()->create(['name' => 'Héctor Hernández', 'username' => 'HEHH800101AAA']);
+    $nobody = User::factory()->create(['name' => 'Nora Nadie', 'username' => 'NANN800101AAA']);
+    StaffUnitMembership::factory()->create(['user_id' => $karla->id, 'org_unit_id' => $office->id]);
+    StaffUnitMembership::factory()->create(['user_id' => $olga->id, 'org_unit_id' => $this->unit->id]);
+    StaffUnitMembership::factory()->create(['user_id' => $hector->id, 'org_unit_id' => $hr->id]);
+    RoleAssignment::factory()->create(['user_id' => $olga->id, 'role' => Role::Personal, 'org_unit_id' => $this->unit->id]);
+
+    $page = Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint');
+    $dom = domOf($page);
+
+    expect(textOf($dom->querySelector('[data-testid="staff-adscribed"]')))->toBe('3 adscritas a Departamento de Comunicación y Difusión')
+        ->and($dom->querySelector('[data-testid="staff-pick-PEPP800101AAA"]'))->not->toBeNull()
+        ->and(textOf($dom->querySelector('[data-testid="staff-pick-MEKA900817AAA"]')))->toContain('Oficina de Difusión')
+        ->and($dom->querySelector('[data-testid="staff-pick-OROO800101AAA"]'))->toBeNull()
+        ->and(textOf($dom->querySelector('[data-testid="staff-taken-OROO800101AAA"]')))->toContain('Ya es personal de área');
+
+    $page->assertDontSee('Héctor Hernández')->assertDontSee('Nora Nadie');
+
+    // Alguien de otra unidad o sin adscripción no se elige ni con su id armado a mano.
+    $page->call('choosePerson', $hector->id)->assertNotFound();
+    Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $nobody->id)->assertNotFound();
+
+    Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $karla->id)->call('appoint')->assertHasNoErrors();
+
+    expect(RoleAssignment::query()->where('user_id', $karla->id)->sole()->org_unit_id)->toBe($this->unit->id)
+        ->and(RoleAssignment::query()->whereIn('user_id', [$hector->id, $nobody->id])->exists())->toBeFalse();
+});
+
+it('CO-13: sin personal adscrito, «Nombrar» dice que la adscripción la corrige el admin', function () {
+    StaffUnitMembership::query()->update(['is_active' => false]);
+
+    Livewire::actingAs($this->head)->test('communication::pages.staff')
+        ->call('openAppoint')
+        ->assertSee('Nadie del personal está adscrito a Departamento de Comunicación y Difusión. La adscripción la corrige el admin en «Personas y puestos».');
 });

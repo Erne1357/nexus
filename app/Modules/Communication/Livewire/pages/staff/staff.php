@@ -16,8 +16,9 @@ use Mary\Traits\Toast;
 /**
  * «Personal» de Comunicación y Difusión (CO-02, `/comunicacion/personal`): la jefa ve a su personal de área (los
  * nombramientos de «Personal de área» vigentes o por empezar sobre su unidad), nombra a una persona del personal en ese
- * puesto («Nombrar», en un x-drawer: la busca por nombre o usuario, sin alumnos) y termina un nombramiento («Terminar…»,
- * en un x-modal). El puesto y la unidad no llegan del navegador: siempre `personal` sobre la unidad COMUNICACION.
+ * puesto («Nombrar», en un x-drawer: la elige de la lista de su personal adscrito a la unidad o a sus oficinas, CO-13,
+ * que se filtra por nombre o usuario; quien ya es personal de área sale deshabilitado) y termina un nombramiento
+ * («Terminar…», en un x-modal). La jefa no da de alta cuentas ni cambia adscripciones: eso es del admin. El puesto y la unidad no llegan del navegador: siempre `personal` sobre la unidad COMUNICACION.
  *
  * Escriben AppointRole y EndRoleAssignment, que hacen cumplir RoleAssignmentRules. Autoriza en mount() y en cada
  * método con RoleAssignmentPolicy::appointUnitStaff sobre la unidad (`core.unit_staff.appoint`): la jefa de esa unidad
@@ -30,7 +31,7 @@ new #[Title('Personal')] class extends Component
     /** `showAppoint` no puede ser #[Locked]: el x-drawer lo cierra desde el navegador. */
     public bool $showAppoint = false;
 
-    /** Búsqueda de la persona por nombre o usuario. */
+    /** Filtro de la lista de personas por nombre o usuario. */
     public string $findPerson = '';
 
     /** La persona elegida; solo la cambia choosePerson(). */
@@ -65,8 +66,8 @@ new #[Title('Personal')] class extends Component
             'unit' => $unit,
             'title' => $query->title($unit),
             'appointments' => $query->appointments($unit),
-            'person' => $this->showAppoint && $this->personId !== null ? $query->findStaffOrFail($this->personId) : null,
-            'found' => $this->showAppoint && $this->personId === null ? $query->search($this->findPerson) : collect(),
+            'candidates' => $this->showAppoint ? $query->candidates($unit, $this->findPerson) : [],
+            'adscribed' => $this->showAppoint ? $query->adscribedCount($unit) : 0,
             'ending' => $this->showEnd && $this->endingId !== null ? $query->assignmentOf($unit, $this->endingId) : null,
         ];
     }
@@ -104,10 +105,9 @@ new #[Title('Personal')] class extends Component
 
     public function choosePerson(string $id, UnitStaffQuery $query): void
     {
-        $this->authorizeOn($query);
+        $unit = $this->authorizeOn($query);
 
-        $this->personId = $query->findStaffOrFail($id)->id;
-        $this->findPerson = '';
+        $this->personId = $query->findStaffOrFail($unit, $id)->id;
         $this->resetValidation('personId');
     }
 
@@ -137,7 +137,7 @@ new #[Title('Personal')] class extends Component
             return;
         }
 
-        $person = $query->findStaffOrFail($this->personId);
+        $person = $query->findStaffOrFail($unit, $this->personId);
 
         try {
             $appointRole->handle($person, $query->role(), null, $unit, null, CarbonImmutable::parse($this->from), $this->to === '' ? null : CarbonImmutable::parse($this->to));
