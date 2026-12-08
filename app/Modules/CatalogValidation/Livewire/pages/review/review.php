@@ -35,6 +35,7 @@ use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Enums\Stage;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Queries\BuildingQuery;
 use App\Modules\Facilities\Queries\RoomQuery;
@@ -933,7 +934,7 @@ new #[Title('Validación de catálogos')] class extends Component
             return ['saved' => false, 'error' => 'Escribe el usuario de su correo institucional.'];
         }
 
-        $email = str_contains($value, '@') ? $value : $value.'@'.config('nexus.institutional_email_domain');
+        $email = EmailAddress::complete($value, (string) config('nexus.institutional_email_domain'));
 
         try {
             $teacher = $setEmail->handle($review, $teacher, $email, $this->user());
@@ -1925,7 +1926,7 @@ new #[Title('Validación de catálogos')] class extends Component
                 'features' => implode(', ', $record->features ?? []),
             ],
             Catalog::Teachers => [
-                'institutional_email' => (string) $record->institutional_email,
+                'institutional_email' => EmailAddress::localPart($record->institutional_email, (string) config('nexus.institutional_email_domain')),
                 'degree' => $record->degree?->value ?? '',
                 'email' => (string) $record->email,
                 'hired_on' => $record->hired_on?->toDateString() ?? '',

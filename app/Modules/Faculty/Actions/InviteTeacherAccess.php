@@ -5,6 +5,7 @@ namespace App\Modules\Faculty\Actions;
 use App\Modules\Core\Actions\InviteUser;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\InvitationRelease;
 use App\Modules\Faculty\Queries\SelectionQueueMembership;
@@ -173,7 +174,7 @@ final class InviteTeacherAccess
     {
         $email = trim((string) $email);
 
-        return $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null;
+        return $email !== '' && EmailAddress::isValid($email) ? $email : null;
     }
 
     /**

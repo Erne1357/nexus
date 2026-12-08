@@ -120,6 +120,21 @@ describe('validar una fila', function () {
         }
     });
 
+    it('1.123: acepta la parte local, el correo completo y la «ñ»; la fila guarda el correo completo (confirmado el 8 de diciembre de 2026)', function () {
+        $teacher = teacherForEmails($this->ii, 'PRUE000001AB1');
+
+        foreach (['muñoz', 'Muñoz@CDJuarez.TecNM.mx'] as $email) {
+            $row = $this->template->normalize(['rfc' => 'PRUE000001AB1', 'email' => $email]);
+
+            expect($row['email'])->toBe('muñoz@cdjuarez.tecnm.mx')
+                ->and($this->template->validate($row, $this->context)->errors)->toBe([]);
+        }
+
+        $this->template->apply($this->template->normalize(['rfc' => 'PRUE000001AB1', 'email' => 'muñoz']), $this->context);
+
+        expect($teacher->fresh()->institutional_email)->toBe('muñoz@cdjuarez.tecnm.mx');
+    });
+
     it('AC-19: rechaza lo que no se aplica: RFC que no está, otro dominio, el correo de otro docente y el que ya tiene otro correo (D14)', function (array $row, string $field, string $message) {
         teacherForEmails($this->sc, 'PRUE000001AB1');
         teacherForEmails($this->sc, 'PRUE000002AB1', 'beto@cdjuarez.tecnm.mx');
@@ -128,7 +143,7 @@ describe('validar una fila', function () {
     })->with([
         'RFC que no está en Nexus' => [['rfc' => 'PRUE099999AB1', 'email' => 'nadie@cdjuarez.tecnm.mx'], 'rfc', TeacherEmailsTemplate::NOT_FOUND],
         'otro dominio' => [['rfc' => 'PRUE000001AB1', 'email' => 'ana@itcj.edu.mx'], 'email', 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.'],
-        'no es correo' => [['rfc' => 'PRUE000001AB1', 'email' => 'ana'], 'email', 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.'],
+        'no es correo' => [['rfc' => 'PRUE000001AB1', 'email' => 'ana perez'], 'email', 'Antes de @cdjuarez.tecnm.mx solo van letras (con acento y «ñ»), números y . _ - +.'],
         'de otro docente' => [['rfc' => 'PRUE000001AB1', 'email' => 'BETO@cdjuarez.tecnm.mx'], 'email', 'Otro docente ya tiene el correo institucional beto@cdjuarez.tecnm.mx.'],
         'ya tiene otro correo' => [['rfc' => 'PRUE000002AB1', 'email' => 'beto.ruiz@cdjuarez.tecnm.mx'], 'email', 'Ya tiene otro correo institucional (beto@cdjuarez.tecnm.mx): no se cambia.'],
     ]);
