@@ -33,7 +33,9 @@
                 selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null),
                 building: this.$wire.interiorId,
                 floor: this.$wire.floorFilter,
+                marked: this.$wire.markedTreeIds,
             };
+            if (mode.tab === 'trees') mode.selected = this.$wire.selectedTreeId;
             window.UbicaTec?.enableEdit?.(mode);
         },
         pick(id) {
@@ -43,6 +45,9 @@
     x-effect="sync()"
     x-on:ubicatec:ready.window="sync()"
     x-on:map-element-picked.window="pick($event.detail.id)"
+    x-on:map-tree-placed.window="$wire.addTree($event.detail.x, $event.detail.z)"
+    x-on:map-tree-moved.window="$wire.moveTree($event.detail.id, $event.detail.x, $event.detail.z)"
+    x-on:map-tree-removed.window="$wire.removeTree($event.detail.id)"
     x-on:map-point-picked.window="copyLabel = 'Copiar'; $wire.readPoint($event.detail.x, $event.detail.z)"
 >
     <x-header title="Editor del mapa" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
@@ -85,6 +90,19 @@
                     <div data-testid="map-editor-form-slot">
                         <x-button :label="$tab === 'spaces' && $buildingElement !== null ? 'Volver a '.$buildingElement->listLabel : 'Volver a la lista'" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
                         <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
+                    </div>
+                @elseif ($treeCount !== null)
+                    <div class="space-y-3" data-testid="map-editor-trees">
+                        <p class="text-lg font-bold tabular-nums" data-testid="map-trees-count">{{ number_format($treeCount) }} {{ $treeCount === 1 ? 'árbol' : 'árboles' }}</p>
+                        <p class="text-sm text-neutral">Toca el suelo para agregar un árbol, arrástralo para moverlo y, con uno elegido, oprime Supr para quitarlo.</p>
+                        @if (count($markedTreeIds) > 0)
+                            <x-alert icon="o-exclamation-triangle" class="alert-warning" data-testid="map-trees-marked">
+                                {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol dentro de un edificio no se publica' : 'árboles dentro de un edificio no se publican' }}.
+                            </x-alert>
+                        @endif
+                        @if ($selectedTreeId !== null)
+                            <x-button label="Quitar árbol" icon="o-trash" class="btn-ghost btn-sm text-error" wire:click="removeTree('{{ $selectedTreeId }}')" spinner="removeTree" data-testid="map-tree-remove" />
+                        @endif
                     </div>
                 @else
                     <div class="mb-3 flex flex-wrap items-center gap-3">

@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapEditorTab;
 use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Livewire\Concerns\PlacesMapTrees;
 use App\Modules\Facilities\Livewire\Concerns\PublishesMap;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
@@ -37,9 +38,9 @@ use Mary\Traits\Toast;
  */
 new #[Title('Editor del mapa')] class extends Component
 {
-    use PublishesMap, Toast, WithPagination;
+    use PlacesMapTrees, PublishesMap, Toast, WithPagination;
 
-    /** Uno de buildings, spaces, entrances, walkways, areas o parkings. */
+    /** Uno de buildings, spaces, entrances, walkways, areas, parkings o trees. */
     #[Url]
     public string $tab = 'buildings';
 
@@ -103,7 +104,6 @@ new #[Title('Editor del mapa')] class extends Component
     {
         $campus = $elements->mapCampus();
         $tab = $this->editorTab();
-        $new = $tab->newLabel();
         $container = $tab->container();
 
         return $this->publishingData($campus, $elements) + [
@@ -112,7 +112,7 @@ new #[Title('Editor del mapa')] class extends Component
             // Espacios se entra por su edificio: en la barra queda marcada Edificios.
             'activeTab' => $tab === MapEditorTab::Spaces ? MapEditorTab::Buildings->value : $tab->value,
             'buildingElement' => $container === MapElementKind::Building && $campus !== null && $this->interiorId !== null ? $elements->find($campus->id, $this->interiorId) : null,
-            'rows' => $campus === null ? null : $elements->forList(
+            'rows' => $campus === null || $tab === MapEditorTab::Trees ? null : $elements->forList(
                 $campus->id,
                 $tab->kinds(),
                 $this->search,
@@ -123,7 +123,9 @@ new #[Title('Editor del mapa')] class extends Component
                 inBuilding: $tab->inBuilding(),
             ),
             // Donde el alta cuelga de un contenedor, pide primero el del filtro.
-            'newLabel' => $container !== null && $this->containerId() === null ? null : $new,
+            'newLabel' => $container !== null && $this->containerId() === null ? null : $tab->newLabel(),
+            // Árboles no lleva lista ni formulario: solo la cuenta.
+            'treeCount' => $tab === MapEditorTab::Trees && $campus !== null ? $elements->treeCount($campus->id) : null,
             'containerId' => $this->containerId(),
             // null fuera de Estacionamientos.
             'parkingOptions' => $container === MapElementKind::Parking && $campus !== null ? $elements->parkingOptions($campus->id) : null,
@@ -140,7 +142,8 @@ new #[Title('Editor del mapa')] class extends Component
         if ($property === 'tab') {
             $this->normalizeTab();
             $this->closeForm();
-            $this->reset('buildingFilter', 'floorFilter', 'parkingFilter');
+            $this->reset('buildingFilter', 'floorFilter', 'parkingFilter', 'selectedTreeId');
+            $this->refreshMarkedTrees(app(MapElementQuery::class));
         }
 
         if (in_array($property, ['tab', 'buildingFilter', 'floorFilter', 'parkingFilter'], true)) {
@@ -193,6 +196,10 @@ new #[Title('Editor del mapa')] class extends Component
     {
         $this->authorizeEditing($elements->mapCampus());
 
+        if ($this->editorTab()->newLabel() === null) {
+            return;
+        }
+
         $this->editingId = null;
         $this->creating = true;
     }
@@ -228,6 +235,7 @@ new #[Title('Editor del mapa')] class extends Component
         $violations = $campus === null || $this->missingTerrain ? [] : $elements->violations($campus->id);
         $this->violationIds = array_values(array_unique(array_map(fn (array $violation): string => $violation['element']->id, $violations)));
         $this->violationCount = count($this->violationIds);
+        $this->refreshMarkedTrees($elements);
     }
 
     public function closeForm(): void
@@ -283,6 +291,13 @@ new #[Title('Editor del mapa')] class extends Component
      */
     private function openIfHeld(?MapElement $element): void
     {
+        // Un árbol no tiene formulario: tocarlo lo elige.
+        if ($this->editorTab() === MapEditorTab::Trees) {
+            $this->selectedTreeId = $element?->kind === MapElementKind::Tree ? $element->id : $this->selectedTreeId;
+
+            return;
+        }
+
         if ($element !== null && $this->editorTab()->holds($element->kind, $element->building_id !== null)) {
             $this->open($element);
         }

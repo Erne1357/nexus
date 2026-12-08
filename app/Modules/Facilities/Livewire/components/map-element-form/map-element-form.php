@@ -133,7 +133,7 @@ new class extends Component
         abort_if($element !== null && ! $editorTab->holds($element->kind, $element->building_id !== null), 404);
 
         $this->form = array_fill_keys([...$definition['fields'], ...$definition['attributes']], null);
-        $this->heading = $element?->listLabel ?? $editorTab->newLabel();
+        $this->heading = $element?->listLabel ?? $editorTab->newLabel() ?? '';
         $this->hideable = $definition['hideable']($element);
 
         if ($element !== null) {

@@ -12,6 +12,7 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use App\Modules\Facilities\Support\MapProjection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -523,4 +524,87 @@ it('MP-06: sin el permiso, el formulario no elimina un andador', function () {
 
     Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'walkways', 'elementId' => $walkway->id])->assertForbidden();
     expect($walkway->fresh()->trashed())->toBeFalse();
+});
+
+describe('pestaña Árboles (MP-15)', function () {
+    beforeEach(function () {
+        $this->trees = fn () => Livewire::actingAs($this->admin)->test('facilities::pages.map-editor', ['tab' => 'trees']);
+    });
+
+    it('Árboles: addTree crea un árbol en ese punto y avisa al visor', function () {
+        ($this->trees)()->call('addTree', 100.0, 50.0)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => isset($params['added']['id']) && abs($params['added']['p'][0] - 100) < 0.06 && abs($params['added']['p'][1] - 50) < 0.06);
+
+        $tree = MapElement::query()->where('kind', MapElementKind::Tree)->sole();
+
+        expect($tree->campus_id)->toBe($this->campus->id);
+    });
+
+    it('Árboles: dentro de un edificio o fuera del terreno no crea nada y avisa por qué', function (float $x, float $z, ?string $message) {
+        ($this->trees)()->call('addTree', $x, $z)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => is_string($params['refused']['message']) && ($message === null || $params['refused']['message'] === $message) && ! isset($params['added']));
+
+        expect(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(0);
+    })->with([
+        'dentro de un edificio' => [20.0, 10.0, 'Un árbol no va dentro de un edificio.'],
+        'fuera del terreno' => [900.0, 900.0, null],
+    ]);
+
+    it('Árboles: moveTree y removeTree; removeTree con el id de un andador da 404 y no lo toca', function () {
+        $tree = MapElement::factory()->for($this->campus)->tree()->create();
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+        $page = ($this->trees)();
+
+        $page->call('moveTree', $tree->id, 120.0, 60.0)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => $params['moved']['id'] === $tree->id && abs($params['moved']['p'][0] - 120) < 0.06 && abs($params['moved']['p'][1] - 60) < 0.06);
+        $page->call('moveTree', $tree->id, 20.0, 10.0)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => ($params['refused']['id'] ?? null) === $tree->id);
+        [$x, $z] = (new MapProjection)->toMeters(...$tree->fresh()->points[0]);
+        expect(abs($x - 120))->toBeLessThan(0.06)->and(abs($z - 60))->toBeLessThan(0.06);
+
+        $page->call('removeTree', $tree->id)->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => $params['removed'] === $tree->id);
+        expect($tree->fresh()->trashed())->toBeTrue();
+
+        // Cada 404 deja el componente sin snapshot válido: una página por llamada.
+        ($this->trees)()->call('removeTree', $tree->id)->assertNotFound();
+        ($this->trees)()->call('removeTree', $walkway->id)->assertNotFound();
+        expect($walkway->fresh()->trashed())->toBeFalse();
+    });
+
+    it('Árboles: tocar un árbol lo elige y no abre el formulario', function () {
+        $tree = MapElement::factory()->for($this->campus)->tree()->create();
+
+        ($this->trees)()->call('pickElement', $tree->id)->assertSet('selectedTreeId', $tree->id)->assertSet('editingId', null)->assertSet('creating', false)
+            ->call('edit', $tree->id)->assertSet('editingId', null)
+            ->call('startCreating')->assertSet('creating', false)->assertDontSeeLivewire('facilities::components.map-element-form')
+            ->assertSee('Quitar árbol')
+            ->call('pickElement', $this->building->id)->assertSet('selectedTreeId', $tree->id)
+            ->set('tab', 'areas')->assertSet('selectedTreeId', null);
+    });
+
+    it('Árboles: los árboles dentro de un edificio se cuentan y se mandan marcados', function () {
+        $outside = MapElement::factory()->for($this->campus)->tree()->create();
+        $inside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[20, 10]])]);
+
+        ($this->trees)()->assertSet('markedTreeIds', [$inside->id])->assertSee('2 árboles')->assertSee('1 árbol dentro de un edificio no se publica')
+            ->call('removeTree', $inside->id)->assertSet('markedTreeIds', [])->assertSee('1 árbol')->assertDontSee('dentro de un edificio');
+        expect($outside->fresh()->trashed())->toBeFalse();
+    });
+
+    it('MP-06: sin el permiso, addTree, moveTree y removeTree dan 403', function () {
+        $tree = MapElement::factory()->for($this->campus)->tree()->create();
+        $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+        // Cada llamada negada deja el componente sin snapshot válido: una página por llamada.
+        $denied = function (string $method, array $args) use ($user): void {
+            $page = ($this->trees)();
+            $this->actingAs($user);
+            $page->call($method, ...$args)->assertForbidden();
+            $this->actingAs($this->admin);
+        };
+
+        $denied('addTree', [100.0, 50.0]);
+        $denied('moveTree', [$tree->id, 120.0, 60.0]);
+        $denied('removeTree', [$tree->id]);
+        expect(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(1)->and($tree->fresh()->trashed())->toBeFalse();
+    });
 });

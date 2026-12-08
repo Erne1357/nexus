@@ -233,6 +233,14 @@ final class MapElementQuery
     }
 
     /**
+     * Cuántos árboles vivos tiene el campus (los que cuenta el tope de MP-15).
+     */
+    public function treeCount(string $campusId): int
+    {
+        return MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Tree)->count();
+    }
+
+    /**
      * Los ids de los árboles activos del campus que caen dentro de un edificio activo (MP-15): no se publican.
      *
      * @return list<string>
