@@ -219,6 +219,55 @@ final class MapElementQuery
     }
 
     /**
+     * Lo que se publica de `publishable()`: sin los árboles que caen dentro de un edificio activo del mismo conjunto
+     * (MP-15). El borrador del editor no pasa por aquí y sí los trae.
+     *
+     * @param  list<array{0: MapElement, 1: ?MapElement}>  $publishable  lo que entrega `publishable()`
+     * @return list<array{0: MapElement, 1: ?MapElement}>
+     */
+    public function forPublication(array $publishable): array
+    {
+        $outlines = $this->rules->outlinesOf(array_filter(array_column($publishable, 0), fn (MapElement $element): bool => $element->kind === MapElementKind::Building));
+
+        return array_values(array_filter($publishable, fn (array $pair): bool => $pair[0]->kind !== MapElementKind::Tree || ! $this->rules->isInsideBuilding($pair[0]->points[0], $outlines)));
+    }
+
+    /**
+     * Cuántos árboles vivos tiene el campus (los que cuenta el tope de MP-15).
+     */
+    public function treeCount(string $campusId): int
+    {
+        return MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Tree)->count();
+    }
+
+    /**
+     * Cuántas filas de cajones vivas cuelgan de ese estacionamiento: las que se van con él al eliminarlo (MP-07).
+     */
+    public function stallRowCount(string $parkingId): int
+    {
+        return MapElement::query()->where('parent_id', $parkingId)->where('kind', MapElementKind::StallRow)->count();
+    }
+
+    /**
+     * Los ids de los árboles activos del campus que el editor marca en rojo (MP-15), porque ya no están donde un árbol
+     * puede ir: los que caen dentro de un edificio activo, que no se publican, y los que rompen su regla de captura
+     * (quedaron fuera del terreno por más de su tolerancia), que impiden publicar (MP-12). Sin terreno no hay contra
+     * qué medir y solo cuentan los primeros.
+     *
+     * @return list<string>
+     */
+    public function markedTrees(string $campusId): array
+    {
+        $outlines = $this->activeBuildingOutlines($campusId);
+        $terrain = $this->terrain($campusId);
+
+        return MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Tree)->where('is_active', true)->orderBy('position')->orderBy('id')->get()
+            ->filter(fn (MapElement $tree): bool => $this->rules->isInsideBuilding($tree->points[0], $outlines)
+                || ($terrain !== null && $this->rules->check(MapElementKind::Tree, ['points' => $tree->points], $terrain) !== []))
+            ->pluck('id')->all();
+    }
+
+    /**
      * Lo que se publicaría, como datos y en el mismo orden. Un edificio ligado al catálogo lleva el nombre y la clave
      * del catálogo, y todo edificio lleva sus pisos (1 si no los tiene). `buildingKey` y `parentKey` son la `key` del
      * elemento del edificio y la del estacionamiento.
@@ -269,7 +318,7 @@ final class MapElementQuery
     public function startsAtOrigin(string $campusId): bool
     {
         // La publicación sale con [0, 0] en enteros solo si nadie le dio punto de partida: uno calculado va en decimales.
-        return $this->payload->build($this->draft($campusId))['s'] === [0, 0];
+        return $this->payload->build($this->draftOf($this->forPublication($this->publishable($campusId))))['s'] === [0, 0];
     }
 
     /**
@@ -284,14 +333,25 @@ final class MapElementQuery
     {
         $terrain = array_find($publishable, fn (array $pair): bool => $pair[0]->kind === MapElementKind::Terrain)[0] ?? null;
         $violations = [];
+        $outlines = $this->rules->outlinesOf(array_filter(array_column($publishable, 0), fn (MapElement $element): bool => $element->kind === MapElementKind::Building));
 
         foreach ($publishable as [$element, $container]) {
-            foreach ($this->rules->check($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $container) as $message) {
+            foreach ($this->rules->check($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $container, $outlines) as $message) {
                 $violations[] = ['element' => $element, 'message' => $message];
             }
         }
 
         return $violations;
+    }
+
+    /**
+     * Los contornos en metros de los edificios activos del campus (MP-14).
+     *
+     * @return list<list<array{0: float, 1: float}>>
+     */
+    public function activeBuildingOutlines(string $campusId): array
+    {
+        return $this->rules->outlinesOf(MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Building)->where('is_active', true)->get());
     }
 
     /**
@@ -322,7 +382,7 @@ final class MapElementQuery
     }
 
     /**
-     * Elementos del campus, también los ocultos, modificados después de la última vez que el borrador quedó igual a la
+     * Elementos del campus, también los ocultos y los eliminados (MP-07), modificados después de la última vez que el borrador quedó igual a la
      * publicación viva (`synced_at`; sin ese dato, desde que se creó); todos, si no hay publicación viva.
      */
     public function unpublishedCount(string $campusId): int
@@ -330,9 +390,10 @@ final class MapElementQuery
         $live = MapPublication::query()->where('campus_id', $campusId)->where('is_live', true)->first(['synced_at', 'created_at']);
         $since = $live?->synced_at ?? $live?->created_at;
 
-        return MapElement::query()
+        return MapElement::withTrashed()
             ->where('campus_id', $campusId)
             ->when($since !== null, fn ($query) => $query->where('updated_at', '>', $since))
+            ->when($since === null, fn ($query) => $query->whereNull('deleted_at'))
             ->count();
     }
 }

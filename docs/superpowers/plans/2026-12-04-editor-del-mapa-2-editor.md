@@ -1165,7 +1165,7 @@ Cuenta de rayas: la fila de 10 cajones a un lado tiene 11 divisiones y 1 línea 
 **Condición para empezar:** `facilities:import-campus-map` ya corrió en producción (está anotado en «Comandos de una sola vez») y ya salió a producción un release con el plan 1. Antes de borrar, confirmar con el usuario de dónde saca su mapa una instalación nueva: sin los archivos, solo de un respaldo.
 
 **Files:**
-- Delete: `public/ubicatec/geo/piso0.json`, `piso1.json`, `piso2.json`, `accesos.json`
+- Delete: `public/ubicatec/geo/piso0.json`, `piso1.json`, `piso2.json`, `accesos.json` y `arboles.json` (este último lo agrega la ronda 2: `docs/superpowers/specs/2026-12-07-editor-del-mapa-dibujo-design.md` §6.6; el usuario aceptó guardarlo en el repositorio porque se borra aquí)
 - Delete: `app/Modules/Facilities/Support/LegacyCampusMap.php`, `app/Modules/Facilities/Database/Seeders/data/campus-map-c1-info.php`
 - Delete: `app/Modules/Facilities/Actions/ImportCampusMap.php`, `app/Modules/Facilities/Console/ImportCampusMapCommand.php` y sus pruebas
 - Modify: `app/Modules/Facilities/Queries/CampusMapPublicationQuery.php`, `FacilitiesServiceProvider.php`

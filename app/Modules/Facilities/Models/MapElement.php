@@ -82,8 +82,8 @@ class MapElement extends Model
     }
 
     /**
-     * Lo que dice el renglón de la lista: la etiqueta, y un andador o un área verde sin nombre llevan su tipo y el número
-     * con que termina su llave («Andador 12», no «Andador walk-12»); una fila de cajones, «Fila 3 · Discapacitados · 10 cajones». Los mensajes de las Actions y de publicar siguen
+     * Lo que dice el renglón de la lista: la etiqueta, y un andador, un área verde o una jardinera sin nombre llevan su tipo y
+     * el número con que termina su llave («Andador 12», no «Andador walk-12»); una fila de cajones, «Fila 3 · Discapacitados · 10 cajones». Los mensajes de las Actions y de publicar siguen
      * con la llave completa (`label`).
      *
      * @return Attribute<string, never>
@@ -99,7 +99,7 @@ class MapElement extends Model
                 return implode(' · ', array_filter(["Fila {$number[0]}", $stall, $count > 0 ? $count.($count === 1 ? ' cajón' : ' cajones') : null]));
             }
 
-            $numbered = $this->name === null && in_array($this->kind, [MapElementKind::Walkway, MapElementKind::Green], true) && preg_match('/\d+$/', $this->key, $number) === 1;
+            $numbered = $this->name === null && in_array($this->kind, [MapElementKind::Walkway, MapElementKind::Green, MapElementKind::Planter], true) && preg_match('/\d+$/', $this->key, $number) === 1;
 
             return $numbered ? "{$this->kind->label()} {$number[0]}" : $this->label;
         });

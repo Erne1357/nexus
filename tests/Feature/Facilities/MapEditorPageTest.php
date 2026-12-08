@@ -12,6 +12,7 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use App\Modules\Facilities\Support\MapProjection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -250,6 +251,12 @@ it('Andadores: un andador sin nombre se lista con su tipo y el número de su lla
         ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
 });
 
+it('Áreas: una jardinera se lista como un área verde, con su tipo y el número de su llave', function () {
+    MapElement::factory()->for($this->campus)->planter()->create(['key' => 'planter-3']);
+
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'areas')->assertSee('Jardinera 3')->assertDontSee('planter-3');
+});
+
 it('Áreas: el terreno va primero, una cancha con edificio no sale, y el alta no ofrece el terreno', function () {
     MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur']);
     MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Green, 'key' => 'green-3']);
@@ -276,7 +283,7 @@ it('decisión 9: un salón se lista con la clave de su salón del catálogo, sin
     MapElement::factory()->for($this->campus)->entrance($this->building)->create(['name' => 'Entrada']);
 
     DB::enableQueryLog();
-    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'spaces')->assertSee('Salón LAB1')->assertSee('Salón 102')
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->call('openBuildingSpaces', $this->building->id)->assertSee('Salón LAB1')->assertSee('Salón 102')
         ->set('tab', 'entrances')->assertSee('Entrada · Edificio Y');
     $queries = array_column(DB::getQueryLog(), 'query');
     DB::disableQueryLog();
@@ -287,7 +294,7 @@ it('decisión 9: un salón se lista con la clave de su salón del catálogo, sin
 it('decisión 10: el nombre del edificio no lista todos sus espacios, pero sí su renglón y sus entradas', function () {
     MapElement::factory()->space($this->building)->create(['name' => 'Cubículo 1']);
 
-    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'spaces')
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->call('openBuildingSpaces', $this->building->id)
         ->set('search', 'Edificio Y')->assertDontSee('Cubículo 1')
         ->set('search', 'cubículo')->assertSee('Cubículo 1')
         ->set('search', 'Edificio Y')->set('tab', 'buildings')->assertSee('Edificio Y');
@@ -306,31 +313,69 @@ describe('pestaña Espacios', function () {
         $this->spaces = fn (array $query = []): Testable => Livewire::withQueryParams(['tab' => 'spaces', ...$query])->actingAs($this->admin)->test('facilities::pages.map-editor');
     });
 
+    it('la barra de pestañas ya no muestra Espacios', function () {
+        ($this->spaces)(['buildingFilter' => $this->other->building_id])->assertDontSeeHtml('data-testid="tab-spaces"')
+            ->assertSeeHtml('data-testid="tab-buildings"')->assertSeeHtml('aria-selected="true" data-testid="tab-buildings"');
+    });
+
+    it('el formulario de un edificio con catálogo tiene las secciones Datos y Espacios', function () {
+        $unlinked = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta']);
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'buildings', 'elementId' => $this->building->id])
+            ->assertSeeHtml('data-testid="map-building-sections"')->assertSee('Datos')->assertSee('Espacios');
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'buildings', 'elementId' => $unlinked->id])
+            ->assertDontSeeHtml('data-testid="map-building-sections"')->assertDontSee('Espacios');
+    });
+
+    it('Espacios de un edificio lista solo sus espacios del piso elegido y ofrece Nuevo espacio', function () {
+        ($this->office)($this->building, 'Cubículo Y1');
+        ($this->office)($this->other, 'Cubículo Z1');
+        ($this->office)($this->other, 'Cubículo Z2', 2);
+
+        Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->call('edit', $this->other->id)->assertSee('Datos')
+            ->set('search', 'Edificio Z')->call('openBuildingSpaces', $this->other->id)->assertSet('search', '')
+            ->assertSet('tab', 'spaces')->assertSet('buildingFilter', $this->other->building_id)->assertSet('floorFilter', 1)->assertSet('editingId', null)
+            ->assertSee('Cubículo Z1')->assertDontSee('Cubículo Z2')->assertDontSee('Cubículo Y1')->assertSeeHtml('data-testid="map-editor-new"')
+            ->set('floorFilter', 2)->assertDontSee('Cubículo Z1')->assertSee('Cubículo Z2');
+    });
+
+    it('Piso 1 | Piso 2 solo muestra los pisos que tiene el edificio', function () {
+        ($this->spaces)(['buildingFilter' => $this->other->building_id])->assertSeeHtml('data-testid="map-floor-2"')->assertSet('floorFilter', 1);
+        ($this->spaces)(['buildingFilter' => $this->building->building_id, 'floorFilter' => 2])->assertDontSeeHtml('data-testid="map-floor-2"')->assertSet('floorFilter', 1);
+    });
+
+    it('«← Volver» regresa al formulario del edificio', function () {
+        ($this->spaces)(['buildingFilter' => $this->other->building_id])->assertSee('← Edificio Z')
+            ->call('backToBuilding')->assertSet('editingId', $this->other->id)->assertSet('tab', 'buildings')
+            ->assertSet('buildingFilter', null)->assertSet('floorFilter', null)->assertSet('interiorId', null);
+    });
+
+    it('tab=spaces sin un edificio válido abre Edificios', function () {
+        $offMap = ($this->catalog)('Sin contorno');
+        $foreign = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
+
+        ($this->spaces)()->assertSet('tab', 'buildings');
+        ($this->spaces)(['buildingFilter' => 'no-existe'])->assertSet('tab', 'buildings');
+        ($this->spaces)(['buildingFilter' => $offMap->id])->assertSet('tab', 'buildings');
+        ($this->spaces)(['buildingFilter' => $foreign->building_id])->assertSet('tab', 'buildings')
+            ->call('openBuildingSpaces', $this->other->id)->set('buildingFilter', '')->assertSet('tab', 'buildings')
+            ->set('tab', 'spaces')->assertSet('tab', 'buildings');
+    });
+
     it('lista solo los espacios del edificio y del piso de los filtros', function () {
         ($this->office)($this->building, 'Cubículo Y1');
         ($this->office)($this->other, 'Cubículo Z1');
         ($this->office)($this->other, 'Cubículo Z2', 2);
 
-        ($this->spaces)()->assertSee('Cubículo Y1')->assertSee('Cubículo Z1')->assertSee('Cubículo Z2')
-            ->set('buildingFilter', $this->other->building_id)->assertDontSee('Cubículo Y1')->assertSee('Cubículo Z1')->assertSee('Cubículo Z2')
-            ->set('floorFilter', 2)->assertDontSee('Cubículo Z1')->assertSee('Cubículo Z2')
-            ->set('buildingFilter', '')->assertSet('buildingFilter', null)->assertDontSee('Cubículo Y1')->assertSee('Cubículo Z2');
-    });
-
-    it('«Todos los pisos» después de elegir un piso vuelve a listar los dos', function () {
-        ($this->office)($this->other, 'Cubículo Z1');
-        ($this->office)($this->other, 'Cubículo Z2', 2);
-
-        // El select manda '' en «Todos los pisos».
-        ($this->spaces)()->set('floorFilter', 2)->assertDontSee('Cubículo Z1')
-            ->set('floorFilter', '')->assertSet('floorFilter', null)->assertSee('Cubículo Z1')->assertSee('Cubículo Z2');
+        ($this->spaces)(['buildingFilter' => $this->other->building_id])->assertDontSee('Cubículo Y1')->assertSee('Cubículo Z1')->assertDontSee('Cubículo Z2')
+            ->set('floorFilter', 2)->assertDontSee('Cubículo Z1')->assertSee('Cubículo Z2');
     });
 
     it('MP-08: una cancha con edificio sale en Espacios y no en Áreas; una sin edificio, al revés', function () {
         MapElement::factory()->space($this->building)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Principal']);
         MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha de fútbol']);
 
-        ($this->spaces)()->assertSee('Cancha Principal')->assertDontSee('Cancha de fútbol')
+        ($this->spaces)(['buildingFilter' => $this->building->building_id])->assertSee('Cancha Principal')->assertDontSee('Cancha de fútbol')
             ->set('tab', 'areas')->assertSee('Cancha de fútbol')->assertDontSee('Cancha Principal');
     });
 
@@ -346,13 +391,12 @@ describe('pestaña Espacios', function () {
         Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
             ->set('search', 'cómputo')->assertSee('Centro de Cómputo')->assertDontSee('Edificio Z')
             ->set('search', 'cc9')->assertSee('Centro de Cómputo')->assertDontSee('Edificio Z')
-            ->set('tab', 'spaces')->set('search', 'lab7')->assertSee('Salón LAB7')->assertDontSee('Cubículo Z1');
+            ->call('openBuildingSpaces', $this->other->id)->set('search', 'lab7')->assertSee('Salón LAB7')->assertDontSee('Cubículo Z1');
     });
 
-    it('«Nuevo espacio» sale solo con un edificio elegido y abre el formulario con ese edificio y ese piso', function () {
-        ($this->spaces)()->assertDontSeeHtml('data-testid="map-editor-new"')->assertSee('Elige un edificio para dar de alta un espacio.')
-            ->set('buildingFilter', $this->other->building_id)->set('floorFilter', 2)
-            ->assertSeeHtml('data-testid="map-editor-new"')->assertSee('Nuevo espacio')->assertDontSee('Elige un edificio para dar de alta un espacio.')
+    it('«Nuevo espacio» abre el formulario con ese edificio y ese piso', function () {
+        ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 2])
+            ->assertSeeHtml('data-testid="map-editor-new"')->assertSee('Nuevo espacio')
             ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form')
             ->assertSeeHtml('wire:key="form-spaces-new-'.$this->other->building_id.'-2"');
 
@@ -360,15 +404,9 @@ describe('pestaña Espacios', function () {
             ->assertSet('form.building_id', $this->other->building_id)->assertSet('form.floor', 2);
     });
 
-    it('un edificio de otro campus, uno que no está en el mapa o un piso que no es 1 o 2 en los filtros se ignoran', function () {
-        $foreign = MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->building()->create();
-        $offMap = ($this->catalog)('Sin contorno');
-
-        ($this->spaces)(['buildingFilter' => $foreign->building_id, 'floorFilter' => 7])->assertSet('buildingFilter', null)->assertSet('floorFilter', null)->assertSet('interiorId', null)
-            ->set('buildingFilter', $offMap->id)->assertSet('buildingFilter', null)
-            ->set('buildingFilter', 'no-es-uuid')->assertSet('buildingFilter', null)
-            ->set('floorFilter', 3)->assertSet('floorFilter', null)
-            ->assertDontSeeHtml('data-testid="map-editor-new"');
+    it('un piso que el edificio no tiene en los filtros se ignora', function () {
+        ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 7])->assertSet('floorFilter', 1)->assertSet('interiorId', $this->other->id)
+            ->set('floorFilter', 3)->assertSet('floorFilter', 1);
         ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 2])
             ->assertSet('buildingFilter', $this->other->building_id)->assertSet('floorFilter', 2)->assertSet('interiorId', $this->other->id);
     });
@@ -378,7 +416,7 @@ describe('pestaña Espacios', function () {
         ($this->office)($this->building, 'Cubículo Y1');
         $unlinked = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta']);
 
-        ($this->spaces)()->call('gotoPage', 3)
+        ($this->spaces)(['buildingFilter' => $this->building->building_id])->call('gotoPage', 3)
             ->call('pickElement', $this->other->id)
             ->assertSet('tab', 'spaces')->assertSet('editingId', null)->assertSet('paginators.page', 1)
             ->assertSet('buildingFilter', $this->other->building_id)->assertSet('interiorId', $this->other->id)
@@ -386,14 +424,14 @@ describe('pestaña Espacios', function () {
             // Un contorno sin edificio del catálogo no tiene espacios: la lista se queda donde estaba.
             ->call('pickElement', $unlinked->id)->assertSet('buildingFilter', $this->other->building_id)->assertSet('editingId', null)->assertSet('tab', 'spaces')
             ->call('pickElement', $office->id)->assertSet('editingId', $office->id)->assertSet('tab', 'spaces')
-            ->assertSeeHtml('wire:key="form-spaces-'.$office->id.'-'.$this->other->building_id.'"');
+            ->assertSee('Volver a Edificio Z')->assertDontSee('Volver a la lista')
+            ->assertSeeHtml('wire:key="form-spaces-'.$office->id.'-'.$this->other->building_id.'-1"');
     });
 
     it('los filtros son de la pestaña Espacios: al cambiar de pestaña se quitan', function () {
-        ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 2])
+        ($this->spaces)(['buildingFilter' => $this->other->building_id, 'floorFilter' => 2])->assertSeeHtml('data-testid="map-editor-filters"')
             ->set('tab', 'buildings')->assertSet('buildingFilter', null)->assertSet('floorFilter', null)->assertSet('interiorId', null)
-            ->assertDontSeeHtml('data-testid="map-editor-filters"')
-            ->set('tab', 'spaces')->assertSeeHtml('data-testid="map-editor-filters"');
+            ->assertDontSeeHtml('data-testid="map-editor-filters"');
     });
 
     it('las opciones de edificio son los edificios del catálogo que están en el mapa de ese campus, por nombre', function () {
@@ -483,5 +521,112 @@ describe('pestaña Estacionamientos', function () {
 
         expect($row->listLabel)->toBe('Fila 3 · Discapacitados · 10 cajones')->and($row->label)->toBe('Fila de cajones stall_row-3');
         ($this->parkings)()->assertSee('Fila 3 · Discapacitados · 10 cajones');
+    });
+});
+
+it('MP-06: sin el permiso, el formulario no elimina un andador', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'walkways', 'elementId' => $walkway->id])->assertForbidden();
+    expect($walkway->fresh()->trashed())->toBeFalse();
+});
+
+describe('pestaña Árboles (MP-15)', function () {
+    beforeEach(function () {
+        $this->trees = fn () => Livewire::actingAs($this->admin)->test('facilities::pages.map-editor', ['tab' => 'trees']);
+    });
+
+    it('Árboles: addTree crea un árbol en ese punto y avisa al visor', function () {
+        ($this->trees)()->call('addTree', 100.0, 50.0)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => isset($params['added']['id']) && abs($params['added']['p'][0] - 100) < 0.06 && abs($params['added']['p'][1] - 50) < 0.06);
+
+        $tree = MapElement::query()->where('kind', MapElementKind::Tree)->sole();
+
+        expect($tree->campus_id)->toBe($this->campus->id);
+    });
+
+    it('Árboles: dentro de un edificio o fuera del terreno no crea nada y avisa por qué', function (float $x, float $z, ?string $message) {
+        ($this->trees)()->call('addTree', $x, $z)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => is_string($params['refused']['message']) && ($message === null || $params['refused']['message'] === $message) && ! isset($params['added']));
+
+        expect(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(0);
+    })->with([
+        'dentro de un edificio' => [20.0, 10.0, 'Un árbol no va dentro de un edificio.'],
+        'fuera del terreno' => [900.0, 900.0, null],
+    ]);
+
+    it('Árboles: moveTree y removeTree; removeTree con el id de un andador da 404 y no lo toca', function () {
+        $tree = MapElement::factory()->for($this->campus)->tree()->create();
+        $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+        $page = ($this->trees)();
+
+        $page->call('moveTree', $tree->id, 120.0, 60.0)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => $params['moved']['id'] === $tree->id && abs($params['moved']['p'][0] - 120) < 0.06 && abs($params['moved']['p'][1] - 60) < 0.06);
+        $page->call('moveTree', $tree->id, 20.0, 10.0)
+            ->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => ($params['refused']['id'] ?? null) === $tree->id);
+        [$x, $z] = (new MapProjection)->toMeters(...$tree->fresh()->points[0]);
+        expect(abs($x - 120))->toBeLessThan(0.06)->and(abs($z - 60))->toBeLessThan(0.06);
+
+        $page->call('removeTree', $tree->id)->assertDispatched('map-trees-changed', fn (string $event, array $params): bool => $params['removed'] === $tree->id);
+        expect($tree->fresh()->trashed())->toBeTrue();
+
+        // Cada 404 deja el componente sin snapshot válido: una página por llamada.
+        ($this->trees)()->call('removeTree', $tree->id)->assertNotFound();
+        ($this->trees)()->call('removeTree', $walkway->id)->assertNotFound();
+        expect($walkway->fresh()->trashed())->toBeFalse();
+    });
+
+    it('Árboles: tocar un árbol lo elige y no abre el formulario', function () {
+        $tree = MapElement::factory()->for($this->campus)->tree()->create();
+
+        ($this->trees)()->call('pickElement', $tree->id)->assertSet('selectedTreeId', $tree->id)->assertSet('editingId', null)->assertSet('creating', false)
+            ->call('edit', $tree->id)->assertSet('editingId', null)
+            ->call('startCreating')->assertSet('creating', false)->assertDontSeeLivewire('facilities::components.map-element-form')
+            ->assertSee('Quitar árbol')
+            ->call('pickElement', $this->building->id)->assertSet('selectedTreeId', $tree->id)
+            ->set('tab', 'areas')->assertSet('selectedTreeId', null);
+    });
+
+    it('Árboles: los árboles dentro de un edificio se cuentan y se mandan marcados', function () {
+        $outside = MapElement::factory()->for($this->campus)->tree()->create();
+        $inside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[20, 10]])]);
+
+        ($this->trees)()->assertSet('markedTreeIds', [$inside->id])->assertSee('2 árboles')->assertSee('1 árbol en rojo. Dentro de un edificio, un árbol no se publica')
+            ->call('removeTree', $inside->id)->assertSet('markedTreeIds', [])->assertSee('1 árbol')->assertDontSee('en rojo');
+        expect($outside->fresh()->trashed())->toBeFalse();
+    });
+
+    it('MP-15: un árbol que quedó fuera del terreno por más de 0.5 m también va marcado, y sigue impidiendo publicar', function () {
+        MapElement::factory()->for($this->campus)->tree()->create();
+        // El terreno llega a x = 300: a 0.4 m afuera cabe en la tolerancia; a 1 m, no.
+        MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[300.4, 0]])]);
+        $outside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[301, 0]])]);
+
+        ($this->trees)()->assertSet('markedTreeIds', [$outside->id])->assertSet('violationIds', [$outside->id])
+            ->assertSee('1 árbol en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévelo o quítalo.');
+        expect(array_column(app(MapElementQuery::class)->violations($this->campus->id), 'message'))->toBe(['Un árbol va dentro del terreno.']);
+    });
+
+    it('Árboles: un `creating` que llega del navegador no monta el formulario', function () {
+        ($this->trees)()->set('creating', true)->assertOk()->assertDontSeeLivewire('facilities::components.map-element-form')
+            ->assertSeeHtml('data-testid="map-editor-trees"');
+    });
+
+    it('MP-06: sin el permiso, addTree, moveTree y removeTree dan 403', function () {
+        $tree = MapElement::factory()->for($this->campus)->tree()->create();
+        $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+        // Cada llamada negada deja el componente sin snapshot válido: una página por llamada.
+        $denied = function (string $method, array $args) use ($user): void {
+            $page = ($this->trees)();
+            $this->actingAs($user);
+            $page->call($method, ...$args)->assertForbidden();
+            $this->actingAs($this->admin);
+        };
+
+        $denied('addTree', [100.0, 50.0]);
+        $denied('moveTree', [$tree->id, 120.0, 60.0]);
+        $denied('removeTree', [$tree->id]);
+        expect(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(1)->and($tree->fresh()->trashed())->toBeFalse();
     });
 });

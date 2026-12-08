@@ -43,3 +43,10 @@ it('la Subdirección conserva sus permisos de edificios y salones', function () 
     expect($user->can('viewAny', Building::class))->toBeTrue()
         ->and($user->can('create', [Room::class, $this->campus]))->toBeTrue();
 });
+
+it('solo quien tiene facilities.map.edit elimina un elemento del mapa', function () {
+    $docente = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    expect(User::factory()->admin()->create()->can('delete', $this->element))->toBeTrue()
+        ->and($docente->can('delete', $this->element))->toBeFalse();
+});

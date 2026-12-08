@@ -22,6 +22,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - Sin terreno activo no publica.
  * - MP-12: si algún elemento de los que se publicarían rompe una regla (`MapElementQuery::violationsOf`), no publica
  *   y dice cuáles: un mensaje «<etiqueta> <nombre>: <falta>» por cada falta.
+ * - MP-15: los árboles que caen dentro de un edificio activo no se publican (`MapElementQuery::forPublication`).
  * - Si el JSON es igual al de la publicación viva no hay nada que publicar: devuelve la viva y solo le anota que el
  *   borrador está al día con ella (`synced_at`, de donde sale «Cambios sin publicar»), sin registrar ni avisar.
  * - Conserva las 20 publicaciones más nuevas del campus y borra las demás; la viva no se borra nunca.
@@ -50,7 +51,7 @@ final class PublishCampusMap
             // La hora se toma antes de leer: lo que se edite después de esta lectura cuenta como cambio sin publicar.
             $readAt = now();
             $publishable = $this->elements->publishable($campusId);
-            $draft = $this->elements->draftOf($publishable);
+            $draft = $this->elements->draftOf($this->elements->forPublication($publishable));
 
             if (! $draft->contains('kind', MapElementKind::Terrain)) {
                 throw ValidationException::withMessages(['map' => 'Falta el terreno del campus.']);

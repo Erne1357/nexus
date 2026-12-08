@@ -7,7 +7,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
- * El mapa del Campus I como está hoy en archivos: los cuatro de `public/ubicatec/geo` (piso0, piso1, piso2 y accesos) y
+ * El mapa del Campus I como está hoy en archivos: los cinco de `public/ubicatec/geo` (piso0, piso1, piso2, accesos y arboles) y
  * el de datos de edificios y espacios. Los lee una vez en el servidor y los entrega como elementos del mapa.
  *
  * Hace, operación por operación, lo que `load()` de `resources/js/ubicatec/data.js` hace en el navegador; el terreno es el
@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 final class LegacyCampusMap
 {
-    private const array GEO_FILES = ['piso0.json', 'piso1.json', 'piso2.json', 'accesos.json'];
+    private const array GEO_FILES = ['piso0.json', 'piso1.json', 'piso2.json', 'accesos.json', 'arboles.json'];
 
     private const string INFO_FILE = __DIR__.'/../Database/Seeders/data/campus-map-c1-info.php';
 
@@ -55,7 +55,7 @@ final class LegacyCampusMap
 
     /**
      * @return list<MapElementData> en este orden: terreno, edificios, áreas, espacios (piso 1 y luego 2), áreas verdes,
-     *                              andadores, entradas
+     *                              andadores, entradas, árboles
      */
     public function elements(): array
     {
@@ -182,7 +182,14 @@ final class LegacyCampusMap
             attributes: ['estimated' => ! $door['declared']],
         ), $access['doors'], array_keys($access['doors']));
 
-        return [$terrain, ...$buildings, ...$areas, ...$spaces, ...$greens, ...$walks, ...$doors];
+        $treeFile = $this->read('arboles.json')['trees'];
+        $trees = array_map(fn (array $tree, int $i): MapElementData => new MapElementData(
+            kind: MapElementKind::Tree,
+            key: 'tree-'.($i + 1),
+            points: $this->toLatLng([$tree]),
+        ), $treeFile, array_keys($treeFile));
+
+        return [$terrain, ...$buildings, ...$areas, ...$spaces, ...$greens, ...$walks, ...$doors, ...$trees];
     }
 
     /**

@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\ImportCampusMap;
+use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Actions\SyncCampusMap;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
@@ -17,6 +18,7 @@ use App\Modules\Facilities\Support\MapGeometry;
 use App\Modules\Facilities\Support\MapProjection;
 
 beforeEach(function () {
+    $this->trees = count(json_decode(file_get_contents(public_path('ubicatec/geo/arboles.json')), true)['trees']);
     $this->campus = Campus::factory()->create(['code' => 'C1']);
     $this->actingAs(User::factory()->admin()->create());
     $this->import = fn (bool $dryRun = false): array => app(ImportCampusMap::class)->handle('C1', $dryRun);
@@ -30,8 +32,8 @@ it('MP-05: la carga inicial publica el mismo mapa que hoy sale de los archivos',
     $legacyJson = $payload->encode($payload->build(app(LegacyCampusMap::class)->elements()));
     $legacy = json_decode($legacyJson, true);
 
-    expect($report['created'])->toMatchArray(['terrain' => 1, 'building' => 25, 'walkway' => 384, 'entrance' => 44, 'green' => 5])
-        ->and(array_sum($report['created']))->toBe(964)
+    expect($report['created'])->toMatchArray(['terrain' => 1, 'building' => 25, 'walkway' => 384, 'entrance' => 44, 'green' => 5, 'tree' => $this->trees])
+        ->and(array_sum($report['created']))->toBe(964 + $this->trees)
         ->and($report['unlinked'])->toBe([])
         ->and($report['missing_buildings'])->toBe([])->and($report['omitted'])->toBe(0)
         ->and($report['published'])->toBe(MapPublication::query()->where('is_live', true)->value('hash'))
@@ -42,7 +44,8 @@ it('MP-05: la carga inicial publica el mismo mapa que hoy sale de los archivos',
         ->and(array_column($live['sp'], 'p'))->toBe(array_column($legacy['sp'], 'p'))
         ->and(array_column($live['sp'], 'k'))->toBe(array_column($legacy['sp'], 'k'))
         ->and($live['w'])->toBe($legacy['w'])->and($live['gr'])->toBe($legacy['gr'])
-        ->and(array_column($live['d'], 'c'))->toBe(array_column($legacy['d'], 'c'));
+        ->and(array_column($live['d'], 'c'))->toBe(array_column($legacy['d'], 'c'))
+        ->and($live['tr'])->toBe($legacy['tr'])->and($live['tr'])->toHaveCount($this->trees);
 });
 
 it('MP-09: liga cada edificio y cada salón del mapa con su registro del catálogo', function () {
@@ -60,7 +63,7 @@ it('correrla otra vez no duplica ni vuelve a publicar', function () {
     $report = ($this->import)();
 
     expect(MapElement::count())->toBe($elements)
-        ->and(array_sum($report['created']))->toBe(0)->and($report['skipped'])->toBe(964)
+        ->and(array_sum($report['created']))->toBe(0)->and($report['skipped'])->toBe(964 + $this->trees)
         ->and(MapPublication::count())->toBe(1);
 });
 
@@ -120,7 +123,7 @@ it('MP-09: un salón borrado del catálogo se importa sin liga y se reporta', fu
 
     expect($report['unlinked'])->toBe(['Edificio Rivera Lara|105'])
         ->and($classroom->room_id)->toBeNull()
-        ->and(array_sum($report['created']))->toBe(964)
+        ->and(array_sum($report['created']))->toBe(964 + $this->trees)
         ->and(MapPublication::query()->where('is_live', true)->count())->toBe(1);
 });
 
@@ -129,7 +132,7 @@ it('con un edificio del mapa sin registro en el catálogo, la simulación lo lis
     mkdir($dir);
 
     try {
-        foreach (['piso0.json', 'piso1.json', 'piso2.json', 'accesos.json'] as $file) {
+        foreach (['piso0.json', 'piso1.json', 'piso2.json', 'accesos.json', 'arboles.json'] as $file) {
             copy(public_path("ubicatec/geo/{$file}"), "{$dir}/{$file}");
         }
 
@@ -147,7 +150,7 @@ it('con un edificio del mapa sin registro en el catálogo, la simulación lo lis
 
         expect($dry['missing_buildings'])->toBe(['Edificio Fantasma'])
             ->and($dry['omitted'])->toBe(1)
-            ->and(array_sum($dry['created']))->toBe(964)
+            ->and(array_sum($dry['created']))->toBe(964 + $this->trees)
             ->and($dry['published'])->not->toBeNull()
             ->and(fn () => ($this->import)())->toThrow(RuntimeException::class, 'Faltan en el catálogo los edificios: Edificio Fantasma. No se importó nada.')
             ->and(MapElement::count())->toBe(0)->and(MapPublication::count())->toBe(0)->and(Building::count())->toBe(0);
@@ -155,4 +158,52 @@ it('con un edificio del mapa sin registro en el catálogo, la simulación lo lis
         array_map('unlink', glob("{$dir}/*"));
         rmdir($dir);
     }
+});
+
+it('la carga no recrea árboles si el campus ya tuvo, aunque estén eliminados', function () {
+    ($this->import)();
+    MapElement::withTrashed()->where('kind', MapElementKind::Tree)->forceDelete();
+    // Un árbol eliminado cuya llave no está en el archivo: solo la guarda de «ya tuvo árboles» lo distingue de un campus nuevo.
+    MapElement::factory()->for($this->campus)->tree()->create(['key' => 'extra'])->delete();
+
+    $report = ($this->import)();
+
+    expect($report['created'])->not->toHaveKey('tree')
+        ->and($report['trees_kept'])->toBe($this->trees)->and($report['trees_refused'])->toBe(0)
+        ->and(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(0)
+        ->and(MapElement::withTrashed()->where('kind', MapElementKind::Tree)->count())->toBe(1);
+});
+
+it('MP-15: un árbol del archivo que hoy cae dentro de un edificio no se carga; la carga sigue y dice cuántos', function () {
+    ($this->import)();
+    // El primer árbol del archivo: el que le sigue está a 60 m.
+    [$x, $z] = (new MapProjection)->toMeters(...MapElement::query()->where('kind', MapElementKind::Tree)->where('key', 'tree-1')->sole()->points[0]);
+    MapElement::withTrashed()->where('kind', MapElementKind::Tree)->forceDelete();
+    // Desde la primera carga alguien puso un edificio encima de ese árbol.
+    MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta nueva',
+        'points' => mapLatLng([[$x - 3, $z - 3], [$x + 3, $z - 3], [$x + 3, $z + 3], [$x - 3, $z + 3]])]);
+
+    expect(($this->import)(true))->toMatchArray(['created' => ['tree' => $this->trees - 1], 'trees_refused' => 1, 'trees_kept' => 0]);
+
+    $this->artisan('facilities:import-campus-map')
+        ->expectsOutputToContain('Árboles sin cargar: dentro de un edificio o fuera del terreno (MP-15)')
+        ->expectsOutputToContain('Árboles sin cargar: el campus ya tuvo árboles (MP-15)')
+        ->assertSuccessful();
+
+    expect(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe($this->trees - 1)
+        ->and(MapElement::query()->where('kind', MapElementKind::Tree)->where('key', 'tree-1')->exists())->toBeFalse();
+});
+
+it('si la carga solo crea árboles y hay publicación viva, no publica', function () {
+    ($this->import)();
+    MapElement::withTrashed()->where('kind', MapElementKind::Tree)->forceDelete();
+    // La viva se publica sin árboles: si la carga publicara, el hash sería otro.
+    $published = app(PublishCampusMap::class)->handle($this->campus)->hash;
+
+    $report = ($this->import)();
+
+    expect($report['created'])->toBe(['tree' => $this->trees])
+        ->and($report['published'])->toBe($published)
+        ->and(MapPublication::query()->where('is_live', true)->sole()->hash)->toBe($published)
+        ->and(MapPublication::count())->toBe(2);
 });

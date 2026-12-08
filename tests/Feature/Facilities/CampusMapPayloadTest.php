@@ -22,7 +22,8 @@ it('MP-05: la publicación armada desde los archivos actuales trae el mapa de ho
     $rivera = collect($this->payload['b'])->firstWhere('k', 'Edificio Rivera Lara');
     $guillot = collect($this->payload['b'])->firstWhere('k', 'Edificio Guillot');
 
-    expect($this->payload['v'])->toBe(1)
+    expect($this->payload['v'])->toBe(2)
+        ->and($this->payload['tr'])->toHaveCount(count(json_decode(file_get_contents(public_path('ubicatec/geo/arboles.json')), true)['trees']))
         ->and($this->payload['b'])->toHaveCount(25)
         ->and($this->payload['sp'])->toHaveCount(497)
         ->and($this->payload['g'])->toHaveCount(8)
@@ -30,6 +31,7 @@ it('MP-05: la publicación armada desde los archivos actuales trae el mapa de ho
         ->and($this->payload['w'])->toHaveCount(384)
         ->and($this->payload['d'])->toHaveCount(44)
         ->and($this->payload['st'])->toBe([])
+        ->and($this->payload['pl'])->toBe([])
         ->and($this->payload['t'])->toHaveCount(12)
         ->and($this->payload['t'][0])->toBe([-289.55, -62.9])
         ->and($this->payload['c'])->toBe([22.47, 11.56])
@@ -53,20 +55,25 @@ it('conserva lo que el visor necesita de cada espacio, área y entrada', functio
         ->and($this->payload['w'][0])->toBe(['w' => 4.5, 'p' => [[-276.45, -250.5], [-276.21, -245.82]]]);
 });
 
-it('no pesa más que los cuatro archivos de hoy y su hash solo depende del contenido', function () {
+it('comprimido no pasa del presupuesto del Inicio y su hash solo depende del contenido', function () {
     $json = $this->builder->encode($this->payload);
 
-    expect(strlen(gzencode($json, 9)))->toBeLessThan(28500)
+    // El presupuesto: los 26,064 B de antes de los árboles más unos 5 KB. Hoy mide cerca de 28,600.
+    expect(strlen(gzencode($json, 9)))->toBeLessThan(31500)
         ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
         // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
-        ->and($this->builder->hash($json))->toBe('66ccabac08b03f65')
+        ->and($this->builder->hash($json))->toBe('0d95d9f88274ab12')
         ->and($this->builder->hash($this->builder->encode($this->builder->build(app(LegacyCampusMap::class)->elements()))))->toBe($this->builder->hash($json));
 });
 
 it('con ids marca cada elemento para el editor', function () {
     $elements = [new MapElementData(MapElementKind::Terrain, 'terrain', points: [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]], id: 'T1'),
         new MapElementData(MapElementKind::Green, 'green-1', points: [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]], id: 'G1')];
+    $elements[] = new MapElementData(MapElementKind::Tree, 'tree-1', points: [[31.72, -106.42]], id: 'R1');
     $payload = $this->builder->build($elements, withIds: true);
+
+    expect($payload['tr'][0])->toHaveKeys(['id', 'p'])->and($payload['tr'][0]['id'])->toBe('R1')->and($payload['tr'][0]['p'])->toHaveCount(2)
+        ->and($this->builder->build($elements)['tr'][0])->toHaveCount(2)->not->toHaveKey('p');
 
     expect($payload['tid'])->toBe('T1')->and($payload['gr'][0]['id'])->toBe('G1')->and($payload['gr'][0]['p'])->toHaveCount(3);
 });
@@ -82,4 +89,12 @@ it('MP-10: publica las filas de cajones de los estacionamientos activos', functi
     $payload = app(CampusMapPayload::class)->build(app(MapElementQuery::class)->draft($campus->id));
 
     expect($payload['st'])->toBe([['a' => [105.0, 5.0], 'b' => [130.0, 5.0], 'n' => 10, 't' => 'accessible', 'side' => 'both', 'depth' => 5]]);
+});
+
+it('la publicación trae las jardineras en pl', function () {
+    $points = [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]];
+    $elements = [new MapElementData(MapElementKind::Planter, 'pl-1', points: $points, id: 'P1')];
+
+    expect($this->builder->build($elements)['pl'])->toHaveCount(1)->and($this->builder->build($elements)['pl'][0])->toHaveKey('p')->not->toHaveKey('id')
+        ->and($this->builder->build($elements, withIds: true)['pl'][0]['id'])->toBe('P1');
 });

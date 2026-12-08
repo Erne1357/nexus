@@ -35,7 +35,7 @@ it('sin sesión, una petición XHR recibe 401 sin redirigir ni guardar la direcc
 it('MP-05: entrega la publicación vigente con caché para siempre', function () {
     $response = $this->actingAs($this->user)->get(app(CampusMapPublicationQuery::class)->url());
 
-    $response->assertOk()->assertHeader('Content-Type', 'application/json')->assertJsonPath('v', 1)->assertJsonCount(25, 'b');
+    $response->assertOk()->assertHeader('Content-Type', 'application/json')->assertJsonPath('v', 2)->assertJsonCount(25, 'b');
     expect($response->headers->get('Cache-Control'))->toContain('private')->toContain('max-age=31536000')->toContain('immutable');
 });
 

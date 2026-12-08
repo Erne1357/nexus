@@ -3,7 +3,7 @@
 # con PostgreSQL y Valkey de compose.yaml. Detalle en docs/arquitectura/testing.md.
 # Los nombres de los jobs (`lint`, `tests`, `browser`) son los checks requeridos de la tarea 0.12:
 # no los renombres sin actualizar la protección de ramas. `tests` y `browser` corren en shards
-# (`tests 1/4`, `browser 1/3`…, en paralelo, cada uno con su runner) y el job con el nombre requerido
+# (`tests 1/4`, `browser 1/4`…, en paralelo, cada uno con su runner) y el job con el nombre requerido
 # junta sus resultados: falla si algún shard falló. Solo corre en PR (y a mano): el calentado de la
 # caché al mezclar vive en cache.yml, para que ningún push cree checks con estos nombres.
 
@@ -136,13 +136,13 @@ jobs:
           test "${{ needs.tests-shard.result }}" = success
 
   browser-shard:
-    name: browser ${{ matrix.shard }}/3
+    name: browser ${{ matrix.shard }}/4
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -172,11 +172,11 @@ jobs:
       - name: Levantar PostgreSQL y Valkey
         run: docker compose up -d --wait postgres valkey
 
-      - name: Browser tests (shard ${{ matrix.shard }}/3)
+      - name: Browser tests (shard ${{ matrix.shard }}/4)
         run: |
           docker compose run --rm -T app php artisan test \
             --testsuite=Browser --compact \
-            --shard=${{ matrix.shard }}/3 \
+            --shard=${{ matrix.shard }}/4 \
             --log-junit=storage/logs/junit-browser.xml
 
       # Informativo: sus tiempos por clase alimentan tests/.pest/shards.json (testing.md, «Shards»).

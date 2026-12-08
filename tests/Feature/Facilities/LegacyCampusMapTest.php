@@ -8,7 +8,7 @@ use App\Modules\Facilities\Support\MapProjection;
 use Illuminate\Support\Facades\File;
 
 /*
-| LegacyCampusMap (1.105): los cuatro archivos de public/ubicatec/geo y el de datos, leídos una vez en el servidor como
+| LegacyCampusMap (1.105): los cinco archivos de public/ubicatec/geo y el de datos, leídos una vez en el servidor como
 | elementos del mapa. Los valores esperados salen de replicar `load()` de resources/js/ubicatec/data.js: son el mapa de hoy.
 */
 
@@ -26,6 +26,7 @@ it('entrega todo lo que hoy dibuja el mapa', function () {
         ->and(($this->byKind)(MapElementKind::Green))->toHaveCount(5)
         ->and(($this->byKind)(MapElementKind::Walkway))->toHaveCount(384)
         ->and(($this->byKind)(MapElementKind::Entrance))->toHaveCount(44)
+        ->and(($this->byKind)(MapElementKind::Tree))->toHaveCount(count(json_decode(file_get_contents(public_path('ubicatec/geo/arboles.json')), true)['trees']))
         ->and($this->elements->first()->kind)->toBe(MapElementKind::Terrain);
 });
 

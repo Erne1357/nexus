@@ -49,6 +49,8 @@ final class ImportCampusMapCommand extends Command
         $this->table(['Concepto', 'Cantidad'], [
             ...array_map(fn (string $kind, int $count): array => ['Creados: '.MapElementKind::from($kind)->label(), $count], array_keys($report['created']), $report['created']),
             ['Omitidos (ya existían)', $report['skipped']],
+            ['Árboles sin cargar: dentro de un edificio o fuera del terreno (MP-15)', $report['trees_refused']],
+            ['Árboles sin cargar: el campus ya tuvo árboles (MP-15)', $report['trees_kept']],
             ['Salones sin registro en el catálogo', count($report['unlinked'])],
             ['Edificios sin registro en el catálogo', count($report['missing_buildings'])],
             ['Elementos omitidos por estar en uno de ellos', $report['omitted']],

@@ -37,6 +37,55 @@ final class MapGeometry
     }
 
     /**
+     * Si el segmento a1-a2 cruza al b1-b2 (un cruce propio: tocarse en un extremo no cuenta).
+     *
+     * @param  array{0: float, 1: float}  $a1
+     * @param  array{0: float, 1: float}  $a2
+     * @param  array{0: float, 1: float}  $b1
+     * @param  array{0: float, 1: float}  $b2
+     */
+    public function segmentsCross(array $a1, array $a2, array $b1, array $b2): bool
+    {
+        $d1 = $this->cross($a1, $a2, $b1);
+        $d2 = $this->cross($a1, $a2, $b2);
+        $d3 = $this->cross($b1, $b2, $a1);
+        $d4 = $this->cross($b1, $b2, $a2);
+
+        return (($d1 > 0 && $d2 < 0) || ($d1 < 0 && $d2 > 0)) && (($d3 > 0 && $d4 < 0) || ($d3 < 0 && $d4 > 0));
+    }
+
+    /**
+     * Si dos polígonos se encimen: una esquina de uno cae dentro del otro o dos lados se cruzan.
+     *
+     * @param  list<array{0: float, 1: float}>  $p
+     * @param  list<array{0: float, 1: float}>  $q
+     */
+    public function polygonsOverlap(array $p, array $q): bool
+    {
+        foreach ($p as $point) {
+            if ($this->contains($q, $point)) {
+                return true;
+            }
+        }
+
+        foreach ($q as $point) {
+            if ($this->contains($p, $point)) {
+                return true;
+            }
+        }
+
+        for ($i = 0, $j = count($p) - 1; $i < count($p); $j = $i++) {
+            for ($k = 0, $l = count($q) - 1; $k < count($q); $l = $k++) {
+                if ($this->segmentsCross($p[$j], $p[$i], $q[$l], $q[$k])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * 0 si el punto está dentro; si no, su distancia al borde más cercano.
      *
      * @param  list<array{0: float, 1: float}>  $polygon
