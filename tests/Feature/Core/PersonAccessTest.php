@@ -77,7 +77,7 @@ it('CF-07: sin correo institucional sale deshabilitada con su motivo y la llamad
     Notification::assertNothingSent();
 })->with([null, 'rosa@itcj.edu.mx']);
 
-it('CF-07: con contraseña no se ofrece la invitación, sino «Restablecer contraseña»; la llamada no la cambia', function () {
+it('CF-07: con contraseña no se ofrece la invitación, sino «Restablecer y enviar por correo»; la llamada no la cambia', function () {
     $this->rosa->forceFill(['password' => 'Clave-propia-2026', 'must_change_password' => false])->save();
     $before = $this->rosa->fresh()->password;
 

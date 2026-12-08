@@ -5,7 +5,7 @@
     «Nombramientos» (core::people.timeline y core::people.assignment); y, en la columna lateral (debajo desde
     1200 px hacia abajo), «Cuenta», «¿Quién ocupa un puesto?» y la bitácora de sus puestos. «Nombrar» abre un cajón que
     pide solo el alcance que el puesto necesita. Junto a «Nombrar», el menú «Acciones» de la cuenta (1.22-C1 y C2):
-    «Editar datos» en un modal, «Enviar invitación» o «Restablecer contraseña» según su acceso, y «Dar de baja» en un
+    «Editar datos» en un modal, «Enviar invitación» o «Restablecer y enviar por correo» o «Restablecer sin correo» según su acceso, y «Dar de baja» en un
     cajón con su vista previa. Quien solo consulta (el directivo, AZ-03) no ve «Nombrar», «Terminar…», el menú ni los
     cajones: cada uno sale solo con su ability.
 --}}
