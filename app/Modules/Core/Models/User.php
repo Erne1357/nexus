@@ -36,7 +36,8 @@ use Illuminate\Notifications\Notification;
  * el admin la reactiva (CF-09).
  * `photo_path` es la foto vigente del personal en el disco `staff_photos` y `photo_updated_at` cuándo se puso (CO-03; solo
  * SetStaffPhoto y RemoveStaffPhoto las escriben). `privacy_notice_accepted_at` y `privacy_notice_version` dicen cuándo y qué
- * versión del aviso de privacidad aceptó (AC-22; solo AcceptPrivacyNotice las escribe). Su correo de avisos es su correo
+ * versión del aviso de privacidad aceptó (AC-22; solo AcceptPrivacyNotice las escribe). `credentials_sent_at` es cuándo se
+ * le mandaron por última vez su usuario y una contraseña temporal (CF-11; solo SendTemporaryCredentials la escribe y RevokeUserAccess la borra). Su correo de avisos es su correo
  * institucional (PersonMailAddresses, CE-01), salvo que la notificación elija otro (RoutesMailAddress, CV11).
  */
 #[Fillable(['username', 'name', 'email', 'password', 'password_origin', 'is_active', 'must_change_password', 'last_login_at'])]
@@ -60,6 +61,7 @@ class User extends Authenticatable
             'must_change_password' => 'boolean',
             'last_login_at' => 'immutable_datetime',
             'access_invited_at' => 'immutable_datetime',
+            'credentials_sent_at' => 'immutable_datetime',
             'deactivated_at' => 'immutable_datetime',
             'photo_updated_at' => 'immutable_datetime',
             'privacy_notice_accepted_at' => 'immutable_datetime',

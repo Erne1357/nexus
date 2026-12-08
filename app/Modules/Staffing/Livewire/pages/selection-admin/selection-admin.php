@@ -32,6 +32,7 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
+use App\Modules\Staffing\Queries\OpenSelectionsQuery;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
 use App\Modules\Staffing\Rules\SelectionMail;
@@ -78,7 +79,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public int $step = 1;
 
-    /** 'preparar' o 'monitor'. */
+    /** 'preparar', 'monitor' o 'dia' (SEL-30, «Turnos del día»: el componente `staffing::components.selection-day`). */
     public string $tab = 'preparar';
 
     public $csvFile = null;
@@ -160,12 +161,7 @@ new #[Title('Orden de selección')] class extends Component
         // Antes de crear nada: el permiso sobre el departamento y la modalidad elegidos, no solo el de la página.
         abort_unless(app(Actor::class)->allows(StaffingPermission::SelectionManage, Target::of(modality: $this->modalityId, unit: $this->departmentId)), 403);
 
-        $existing = Selection::query()
-            ->where('term_id', $this->termId)
-            ->where('modality_id', $this->modalityId)
-            ->where('department_id', $this->departmentId)
-            ->where('status', '!=', SelectionStatus::Cancelled->value)
-            ->first();
+        $existing = app(OpenSelectionsQuery::class)->existing($this->termId, $this->modalityId, $this->departmentId);
 
         $selection = $existing ?? $create->handle(KeyLookup::findOrFail(Term::query(), $this->termId), KeyLookup::findOrFail(Modality::query(), $this->modalityId), KeyLookup::findOrFail(Department::query(), $this->departmentId), $this->actor());
 
@@ -433,7 +429,11 @@ new #[Title('Orden de selección')] class extends Component
         ];
 
         if ($selection === null) {
-            return $data + ['blockers' => [], 'monitor' => null, 'draft' => false, 'cancellable' => false];
+            // SEL-30: a dónde volver, y si el paso 1 abre una que ya existe o crea el borrador (lo mismo que start()).
+            return $data + ['blockers' => [], 'monitor' => null, 'draft' => false, 'cancellable' => false,
+                'openSelections' => app(OpenSelectionsQuery::class)->for(app(Actor::class)),
+                // Solo si quien entra la maneja: fuera de su alcance no se revela que existe (start() da el 403 de siempre).
+                'opensExisting' => ($existing = app(OpenSelectionsQuery::class)->existing($this->termId, $this->modalityId, $this->departmentId)) !== null && Gate::allows('manage', $existing)];
         }
 
         $selection->load('term:id,name', 'modality:id,name', 'department:id,code,name');
@@ -456,6 +456,8 @@ new #[Title('Orden de selección')] class extends Component
         $rows = collect($data['monitor']['rows'] ?? []);
         $data['movable'] = $rows->filter(fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null)->map(fn (array $row): string => (string) $row['entry']->getKey())->values()->all();
         $data['moving'] = $rows->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->moveEntryId);
+        // El mismo aviso que el cajón de «Turnos del día»: la hora elegida hace empezar antes la selección.
+        $data['moveStartsEarlier'] = $this->showMove && MoveSelectionTurn::startsSelectionEarlier($selection, rescue(fn () => CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->moveOn} {$this->moveAt}", config('app.timezone')) ?: null, null, false));
         // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.
         $data['mailAutomatic'] = SelectionMail::automatic();
 
@@ -496,7 +498,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public function setTab(string $tab): void
     {
-        $this->tab = $tab === 'monitor' ? 'monitor' : 'preparar';
+        $this->tab = in_array($tab, ['monitor', 'dia'], true) ? $tab : 'preparar';
     }
 
     /**

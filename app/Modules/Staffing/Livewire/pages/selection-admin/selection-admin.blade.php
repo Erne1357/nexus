@@ -34,7 +34,36 @@
         <div role="tablist" class="tabs tabs-border mb-4">
             <button type="button" role="tab" wire:click="setTab('preparar')" @class(['tab', 'tab-active' => $tab === 'preparar'])>Preparar</button>
             <button type="button" role="tab" wire:click="setTab('monitor')" @class(['tab', 'tab-active' => $tab === 'monitor'])>Monitor</button>
+            @if ($selection->status !== \App\Modules\Staffing\Enums\SelectionStatus::Cancelled)
+                <button type="button" role="tab" wire:click="setTab('dia')" @class(['tab', 'tab-active' => $tab === 'dia']) data-testid="tab-day">Turnos del día</button>
+            @endif
         </div>
+    @endif
+
+    {{-- SEL-30: «Turnos del día», un componente propio que se autoriza solo; en borrador, la propuesta de solo lectura --}}
+    @if ($selection && $tab === 'dia' && $selection->status !== \App\Modules\Staffing\Enums\SelectionStatus::Cancelled)
+        <livewire:staffing::components.selection-day :selection-id="$selection->id" wire:key="selection-day-{{ $selection->id }}" />
+    @endif
+
+    {{-- SEL-30: a dónde volver sin pasar por «Crear borrador» --}}
+    @if (! $selection && $openSelections->isNotEmpty())
+        <section class="mb-6" aria-labelledby="open-selections-title" data-testid="open-selections">
+            <h2 id="open-selections-title" class="text-lg font-bold">Selecciones abiertas</h2>
+            <ul class="mt-2 divide-y divide-base-300 rounded-box border border-base-300 bg-base-100">
+                @foreach ($openSelections as $open)
+                    <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3" wire:key="open-{{ $open->id }}" data-testid="open-selection-{{ $open->id }}">
+                        <div class="min-w-0">
+                            <p><span class="font-mono font-semibold">{{ $open->department->code }}</span> <span class="break-words">{{ $open->department->name }}</span></p>
+                            <p class="text-sm text-neutral">{{ $open->term->name }} · {{ $open->modality->name }}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <x-core::status-badge :tone="$open->status->tone()" :label="$open->status->label()" class="badge-sm" />
+                            <a href="{{ route('staffing.selection.admin', ['seleccion' => $open->id]) }}" class="btn btn-sm max-sm:h-11" aria-label="Abrir la selección de {{ $open->department->code }}, {{ $open->term->name }}, {{ $open->modality->name }}">Abrir</a>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
     @endif
 
     @if (! $selection || $tab === 'preparar')
@@ -53,9 +82,9 @@
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">1.</span> Alcance</h2>
                     <p class="mb-4 text-sm text-neutral">Qué carga se reparte y con qué docentes.</p>
                     <div class="grid gap-4 md:grid-cols-3">
-                        <x-select label="Periodo" wire:model="termId" :options="$terms" option-label="name" :disabled="$selection !== null" />
-                        <x-select label="Modalidad" wire:model="modalityId" :options="$modalities" :disabled="$selection !== null" />
-                        <x-select label="Departamento" wire:model="departmentId" :options="$departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->code.' · '.$d->name])" placeholder="Elige el departamento" :disabled="$selection !== null" />
+                        <x-select label="Periodo" wire:model.live="termId" :options="$terms" option-label="name" :disabled="$selection !== null" />
+                        <x-select label="Modalidad" wire:model.live="modalityId" :options="$modalities" :disabled="$selection !== null" />
+                        <x-select label="Departamento" wire:model.live="departmentId" :options="$departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->code.' · '.$d->name])" placeholder="Elige el departamento" :disabled="$selection !== null" />
                     </div>
 
                     @if ($selection)
@@ -406,7 +435,22 @@
                             </li>
                         @endforeach
                     </ul>
-                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta Académica», y les llega el aviso a la campana. Los turnos quedan publicados y puede cambiar el de un docente desde «Avance por docente». La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
+                    {{-- x-alert no pinta su slot si lleva título y lo envuelve en <span>: una lista va en el alert de daisyUI, como el veto del cierre. --}}
+                    <div class="alert alert-info mt-4 grid-flow-row grid-cols-[auto_minmax(0,1fr)] items-start" data-testid="publish-what-happens">
+                        <x-icon name="o-information-circle" class="h-6 w-6" aria-hidden="true" />
+                        <div class="min-w-0">
+                            <p class="font-bold">Al publicar</p>
+                            <ul class="mt-1 list-disc space-y-0.5 ps-5 text-sm">
+                                <li>Cada docente con cuenta ve su turno y el orden en «Oferta Académica», y recibe un aviso en la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</li>
+                                <li>Los turnos empiezan a correr a la hora de cada uno.</li>
+                                <li>Después de publicar todavía puedes ajustar: cambiar, intercambiar o alargar turnos y enviar credenciales desde «Turnos del día».</li>
+                                <li>La jefatura puede asignar grupos a mano en cualquier momento.</li>
+                                @unless ($mailAutomatic)
+                                    <li>Los correos automáticos están apagados: no sale ninguno por su cuenta.</li>
+                                @endunless
+                            </ul>
+                        </div>
+                    </div>
                     <div class="mt-4 flex flex-wrap gap-2">
                         <x-button label="Publicar el orden" icon="o-paper-airplane" class="btn-primary" wire:click="$set('showPublish', true)" />
                         <x-button label="Cancelar la selección" class="btn-ghost" wire:click="$set('showCancel', true)" />
@@ -425,7 +469,7 @@
                                 <p class="text-sm font-semibold text-warning" data-testid="step-blocker"><x-icon name="o-clock" class="h-4 w-4" /> {{ $why }}</p>
                             @endforeach
                             @if (! $selection)
-                                <x-button label="Crear borrador" icon-right="o-arrow-right" class="btn-primary" wire:click="start" spinner="start" />
+                                <x-button :label="$opensExisting ? 'Abrir selección' : 'Crear borrador'" icon-right="o-arrow-right" class="btn-primary" wire:click="start" spinner="start" data-testid="start-selection" />
                             @else
                                 <x-button :label="'Siguiente: '.mb_strtolower($stepNames[$step + 1])" icon-right="o-arrow-right" class="btn-primary" wire:click="next" :disabled="$blockers !== []" />
                             @endif
@@ -435,7 +479,7 @@
             </x-card>
 
             <x-modal wire:model="showPublish" title="¿Publicar el orden?" box-class="max-w-lg">
-                <p>Los docentes verán su turno y las cargas pasan a asignación. Después puede cambiar el turno de un docente desde «Avance por docente».</p>
+                <p>Se publica el orden: cada docente verá su turno y las cargas incluidas pasan a Asignación. Después todavía puedes ajustar los turnos desde «Turnos del día».</p>
                 <x-slot:actions>
                     <x-button label="Volver" wire:click="$set('showPublish', false)" />
                     <x-button label="Publicar" class="btn-primary" wire:click="publish" spinner="publish" />
@@ -451,7 +495,7 @@
         @else
             <div wire:poll.10s data-testid="selection-monitor">
                 <section class="grid grid-cols-2 overflow-hidden rounded-box border border-base-300 bg-base-100 lg:grid-cols-4">
-                    <div class="p-4"><p class="text-xs text-neutral">Turno</p><p class="text-2xl font-bold">{{ $monitor['current']?->position ?? '—' }}<small class="text-sm font-normal text-neutral"> de {{ $monitor['total'] }}</small></p></div>
+                    <div class="p-4"><p class="text-xs text-neutral">{{ count($monitor['in_turn']) > 1 ? 'En turno' : 'Turno' }}</p><p class="text-2xl font-bold">{{ $monitor['in_turn'] === [] ? '—' : \Illuminate\Support\Arr::join(array_map(fn (array $row): int => $row['entry']->position, $monitor['in_turn']), ', ', ' y ') }}<small class="text-sm font-normal text-neutral"> de {{ $monitor['total'] }}</small></p></div>
                     <div class="p-4"><p class="text-xs text-neutral">Terminaron</p><p class="text-2xl font-bold">{{ $monitor['done'] }}<small class="text-sm font-normal text-neutral"> de {{ $monitor['total'] }}</small></p></div>
                     <div class="p-4"><p class="text-xs text-neutral">Grupos con docente</p><p class="text-2xl font-bold">{{ $monitor['groups_taken'] }}<small class="text-sm font-normal text-neutral"> de {{ $monitor['groups_total'] }}</small></p><p class="text-xs text-neutral">{{ $monitor['hours_taken'] }} de {{ $monitor['hours_total'] }} h</p></div>
                     <div class="p-4"><p class="text-xs text-neutral">Esperando</p><p class="text-2xl font-bold">{{ $monitor['waiting'] }}</p></div>
@@ -467,11 +511,14 @@
                     </section>
                 @endif
 
-                @if ($monitor['current'])
+                @if ($monitor['in_turn'] !== [])
                     <section class="mt-4 rounded-box border border-info/40 bg-info/10 p-4" data-testid="monitor-current">
                         <p class="text-xs font-semibold uppercase text-neutral">Ahora</p>
-                        <p class="text-lg font-bold">{{ $monitor['current_name'] }}</p>
-                        <p class="text-sm text-neutral">Lugar {{ $monitor['current']->position }} · turno hasta las <span class="font-mono">{{ ($monitor['current']->slot_ends_at ?? $monitor['current']->extra_slot_ends_at)?->format('H:i') }}</span></p>
+                        {{-- Con turnos encimados (SEL-25, SEL-28) pueden estar varios en su turno a la vez. --}}
+                        @foreach ($monitor['in_turn'] as $row)
+                            <p class="mt-1 text-lg font-bold" wire:key="in-turn-{{ $row['entry']->id }}">{{ $row['name'] }}</p>
+                            <p class="text-sm text-neutral">Lugar {{ $row['entry']->position }} · turno hasta las <span class="font-mono">{{ ($row['entry']->status === \App\Modules\Staffing\Enums\SelectionEntryStatus::PendingExtra ? $row['entry']->extra_slot_ends_at : $row['entry']->slot_ends_at)?->format('H:i') }}</span></p>
+                        @endforeach
                     </section>
                 @endif
 
@@ -582,11 +629,14 @@
 
                         <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                             <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
-                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás, y no puede encimarse con otro. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
                             <div class="grid grid-cols-2 gap-3">
-                                <x-input label="Empieza" type="date" wire:model="moveOn" data-testid="move-turn-on" />
-                                <x-input label="A las" type="time" wire:model="moveAt" data-testid="move-turn-at" />
+                                <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="move-turn-on" />
+                                <x-input label="A las" type="time" wire:model.live="moveAt" data-testid="move-turn-at" />
                             </div>
+                            @if ($moveStartsEarlier)
+                                <p class="flex items-start gap-1 text-sm text-info" data-testid="move-turn-before-start"><x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Es antes del inicio de la selección: la selección empezará a esa hora.</span></p>
+                            @endif
                         </div>
 
                         <footer class="flex flex-col-reverse gap-2 border-t border-base-300 px-5 py-3 sm:flex-row sm:justify-end">

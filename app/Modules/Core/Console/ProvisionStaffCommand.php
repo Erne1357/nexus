@@ -153,7 +153,7 @@ final class ProvisionStaffCommand extends Command
             return true;
         }
 
-        return $user->password_origin?->value !== 'user'
+        return ! in_array($user->password_origin?->value, ['user', 'temporary'], true)
             && ! ($user->password_origin?->value === 'default' && Hash::check($defaultPassword->value(), $user->password));
     }
 
