@@ -3,6 +3,7 @@
 namespace App\Modules\Core;
 
 use App\Modules\Core\Authorization\Permission;
+use App\Modules\Core\Authorization\UnitTab;
 use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
@@ -193,6 +194,17 @@ abstract class ModuleServiceProvider extends ServiceProvider
      * @return list<SettingDefinition>
      */
     public function settings(): array
+    {
+        return [];
+    }
+
+    /**
+     * Pestañas que la jefa de una unidad reparte entre su personal de área (CO-14): cada una, una entrada de su espacio
+     * de trabajo con los permisos que la hacen funcionar. Core las junta en el registro inmutable UnitTabs.
+     *
+     * @return list<UnitTab>
+     */
+    public function unitTabs(): array
     {
         return [];
     }

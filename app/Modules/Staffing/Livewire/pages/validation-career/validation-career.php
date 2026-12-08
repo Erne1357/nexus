@@ -77,6 +77,10 @@ new #[Title('Validar la carga')] class extends Component
     #[Locked]
     public ?string $message = null;
 
+    /** Carreras que puede validar en la modalidad (id y nombre), resueltas al entrar y al cambiar de modalidad. */
+    #[Locked]
+    public array $careerOptions = [];
+
     protected ?Career $career = null;
 
     public function mount(Actor $context): void
@@ -238,7 +242,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function with(CareerLoadQuery $query): array
     {
-        $scope = ['modalityOptions' => $this->modalityOptions(), 'shownModality' => $this->requiredModality()];
+        $scope = ['modalityOptions' => $this->modalityOptions(), 'shownModality' => $this->requiredModality(), 'careerOptions' => $this->careerOptions];
 
         if ($this->termId === null || $this->modalityId === null || $this->message !== null) {
             return ['board' => null, ...$scope];
@@ -308,6 +312,7 @@ new #[Title('Validar la carga')] class extends Component
     {
         $this->termId = $this->modalityId = null;
         $this->career = null;
+        $this->careerOptions = [];
         $modality = $this->requiredModality();
         $this->modalidad = $modality->code;
         $term = $context->loadTerm();
@@ -319,6 +324,7 @@ new #[Title('Validar la carga')] class extends Component
         }
 
         $careers = $query->careersFor($context, $modality->getKey());
+        $this->careerOptions = $careers->map(fn (Career $option): array => ['id' => $option->code, 'name' => "{$option->code} · {$option->name}"])->values()->all();
         $career = $this->carrera === '' ? $careers->first() : $careers->first(fn (Career $option): bool => $option->code === $this->carrera);
 
         abort_if($this->carrera !== '' && $career === null, 403);

@@ -47,7 +47,7 @@ final class ApplyDataPackageCommand extends Command
             return self::FAILURE;
         }
 
-        $actor = User::query()->whereRaw('lower(username) = ?', [mb_strtolower(trim((string) $username))])->first();
+        $actor = User::query()->whereUsername((string) $username)->first();
 
         if ($actor === null) {
             $this->components->error("No existe el usuario {$username}.");

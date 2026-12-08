@@ -38,8 +38,9 @@ final class AuthorizationSnapshots
      * - 1: el primero, con `unit_is_department`.
      * - 2: sin `unit_is_department` (3.P9).
      * - 3: con `modality_id` (AZ-S17, carga por modalidad).
+     * - 4: con `permissions`, el límite del nombramiento (CO-15, pestañas del personal de área).
      */
-    public const int FORMAT = 3;
+    public const int FORMAT = 4;
 
     /** @var array<string, AuthorizationSnapshot> */
     private array $memo = [];
@@ -101,6 +102,7 @@ final class AuthorizationSnapshots
                 $assignment->org_unit_id,
                 $assignment->career_id,
                 $assignment->modality_id,
+                $assignment->permission_limit,
             ))
             ->values()
             ->all());

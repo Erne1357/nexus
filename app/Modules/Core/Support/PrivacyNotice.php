@@ -14,6 +14,9 @@ use Illuminate\Support\Carbon;
  */
 final class PrivacyNotice
 {
+    /** El año de la línea de derechos («© 2026 …», LG-03, AC-23), en un solo lugar para el login, el aviso y la aceptación. */
+    public const string COPYRIGHT_YEAR = '2026';
+
     /** La fecha de realización del aviso vigente («FECHA DE REALIZACIÓN: 03/MARZO/2026.»), en ISO. */
     public const string DATE = '2026-03-03';
 

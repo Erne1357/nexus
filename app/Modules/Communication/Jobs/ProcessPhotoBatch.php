@@ -179,7 +179,7 @@ final class ProcessPhotoBatch implements ShouldQueue
             return $row(PhotoOutcome::Repetida, 'Otro archivo del lote ya traía este usuario.');
         }
 
-        $person = User::query()->whereRaw('lower(username) = ?', [mb_strtolower($key)])->first();
+        $person = User::query()->whereUsername($key)->first();
 
         if ($person === null) {
             return $row(PhotoOutcome::SinPersona, 'No hay personal con ese usuario.');
@@ -232,7 +232,7 @@ final class ProcessPhotoBatch implements ShouldQueue
             return $row(PhotoOutcome::Repetida, 'Otro archivo del lote ya traía este número de control.');
         }
 
-        $student = StudentPhotos::yearFolder($key) === null ? null : Student::query()->whereRaw('lower(control_number) = ?', [mb_strtolower($key)])->first();
+        $student = Student::query()->whereRaw('lower(control_number) = ?', [mb_strtolower($key)])->first();
 
         if ($student === null) {
             return $row(PhotoOutcome::SinPersona, 'No hay un alumno con ese número de control.');

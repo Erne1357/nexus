@@ -30,16 +30,9 @@ final class MySelectionTurnQuery
      */
     public function forTeacher(Teacher $teacher, Term $term, CarbonImmutable $now): array
     {
-        $entries = SelectionEntry::query()
-            ->where('teacher_id', $teacher->getKey())
-            ->whereNull('prior_choice_at')
-            ->whereHas('selection', fn (Builder $selection) => $selection
-                ->where('term_id', $term->getKey())
-                ->whereIn('status', array_map(fn (SelectionStatus $status): string => $status->value, SelectionStatus::live())))
+        $entries = self::open(SelectionEntry::query()->where('teacher_id', $teacher->getKey()), $term)
             ->with(['selection' => fn (BelongsTo $selection) => $selection->with(['department' => fn (BelongsTo $department) => $department->withTrashed()->select(['id', 'name'])])])
-            ->get()
-            ->filter(fn (SelectionEntry $entry): bool => $entry->status === ($entry->selection->status === SelectionStatus::ExtraRound ? SelectionEntryStatus::PendingExtra : SelectionEntryStatus::Waiting))
-            ->values();
+            ->get();
 
         if ($entries->isEmpty()) {
             return [];
@@ -72,5 +65,41 @@ final class MySelectionTurnQuery
             ->sortBy(fn (array $turn): string => ($turn['starts_at']?->toIso8601String() ?? '9999').$turn['selection_id'])
             ->values()
             ->all();
+    }
+
+    /**
+     * Si el usuario tiene, en su ficha de docente activa, un renglón sin cerrar en una selección viva del periodo: lo
+     * que le falta tomar, haya o no empezado su turno (SEL-23, el Inicio de la Oferta). Una sola consulta, con la
+     * misma regla de forTeacher.
+     */
+    public function hasOpenEntry(string $userId, Term $term): bool
+    {
+        return self::open(
+            SelectionEntry::query()->whereIn('teacher_id', Teacher::query()->where('user_id', $userId)->where('is_active', true)->select('id')),
+            $term,
+        )->exists();
+    }
+
+    /**
+     * La regla de «le queda algo por tomar», en SQL: renglón con turno (sin elección previa, SEL-16) en una selección viva
+     * del periodo, esperando en la primera ronda o pendiente en la ronda extra; uno cerrado (`done`, `unresolved`) no.
+     *
+     * @param  Builder<SelectionEntry>  $entries
+     * @return Builder<SelectionEntry>
+     */
+    private static function open(Builder $entries, Term $term): Builder
+    {
+        $live = array_map(fn (SelectionStatus $status): string => $status->value, SelectionStatus::live());
+        $firstRound = array_values(array_diff($live, [SelectionStatus::ExtraRound->value]));
+
+        return $entries
+            ->whereNull('prior_choice_at')
+            ->where(fn (Builder $either) => $either
+                ->where(fn (Builder $first) => $first
+                    ->where('status', SelectionEntryStatus::Waiting->value)
+                    ->whereHas('selection', fn (Builder $selection) => $selection->where('term_id', $term->getKey())->whereIn('status', $firstRound)))
+                ->orWhere(fn (Builder $extra) => $extra
+                    ->where('status', SelectionEntryStatus::PendingExtra->value)
+                    ->whereHas('selection', fn (Builder $selection) => $selection->where('term_id', $term->getKey())->where('status', SelectionStatus::ExtraRound->value))));
     }
 }

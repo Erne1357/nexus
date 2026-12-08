@@ -1373,7 +1373,7 @@ final class ChangeRequestsDemoSeeder extends Seeder
         $request->loadMissing('group');
 
         return $request->kind === ChangeRequestKind::Schedule
-            ? $this->scheduleApplier($request->group) ?? User::query()->where('username', 'admin')->firstOrFail()
+            ? $this->scheduleApplier($request->group) ?? User::query()->whereUsername('admin')->firstOrFail()
             : $this->head;
     }
 

@@ -39,7 +39,7 @@ final class SettingOperation implements DataOperation
 
     public function prepare(array $fields): PreparedOperation
     {
-        if (($fields['usuario'] ?? null) !== null && ! User::query()->where('username', $fields['usuario'])->exists()) {
+        if (($fields['usuario'] ?? null) !== null && ! User::query()->whereUsername($fields['usuario'])->exists()) {
             throw new InvalidDataPackage("no existe el usuario {$fields['usuario']}");
         }
 

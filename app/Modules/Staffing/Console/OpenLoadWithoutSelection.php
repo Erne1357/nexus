@@ -46,7 +46,7 @@ final class OpenLoadWithoutSelection extends Command
         }
 
         $username = (string) $this->option('user');
-        $actor = $username === '' ? null : User::query()->where('username', $username)->first();
+        $actor = $username === '' ? null : User::query()->whereUsername($username)->first();
 
         if ($actor === null) {
             $this->error('Indica con --user el username de un usuario que exista.');

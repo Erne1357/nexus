@@ -29,8 +29,11 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingDefinition;
@@ -80,6 +83,7 @@ use App\Modules\Scheduling\Queries\NoPendingPlacements;
 use App\Modules\Scheduling\Queries\Parallels;
 use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ReanalysisLoadsQuery;
+use App\Modules\Scheduling\Queries\RoomLinksQuery;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
 use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
@@ -152,6 +156,12 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         Event::listen(LoadTransitioning::class, BlockClosingWithPendingGroups::class);
         Event::listen(LoadClosing::class, ConfirmGroupsOnLoadClosing::class);
         Event::listen(LoadSnapshotRequested::class, ProvideLoadSnapshot::class);
+
+        // LV-02: la clave de un salón en la carga enlaza a Inicio (el mapa del campus) con el salón abierto, si está en el mapa.
+        $this->app->make(EntityLinks::class)->register(
+            EntityType::Room,
+            static fn (array $ids, User $user): array => app(RoomLinksQuery::class)->urls($ids, $user),
+        );
 
         Event::listen(AgreementRequested::class, NotifyDeciderOnAgreementRequested::class);
         Event::listen(AgreementAccepted::class, NotifyRequesterOnAgreementDecided::class);

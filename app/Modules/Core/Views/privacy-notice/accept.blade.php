@@ -29,5 +29,6 @@
                 </form>
             </div>
         </x-core::password.badge>
+        <x-core::copyright class="mt-4 block text-center text-[11px] text-base-content/70" />
     </x-core::login.scene>
 </x-core::layouts.guest>

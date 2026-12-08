@@ -176,7 +176,7 @@ describe('Personas y puestos', function () {
         $this->actingAs($this->directivo);
         $page->call('createUser')->assertForbidden();
 
-        expect(User::where('username', 'nuevo01')->exists())->toBeFalse();
+        expect(User::whereUsername('nuevo01')->exists())->toBeFalse();
     });
 
     it('la ficha no le muestra «Nombrar», «Terminar…» ni las acciones de la cuenta', function () {

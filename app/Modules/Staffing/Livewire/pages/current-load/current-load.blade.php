@@ -82,7 +82,7 @@
                 @php($current = $subject->subject->required_space)
                 <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" data-subject="{{ $subject->subject->code }}" wire:key="subject-{{ $subject->subject->id }}">
                     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-base-300 bg-base-200 px-4 py-2.5">
-                        <h2 class="min-w-0 font-semibold">{{ $subject->subject->name }} <span class="font-mono text-sm font-normal text-neutral">{{ $subject->subject->code }}</span></h2>
+                        <h2 class="min-w-0 font-semibold"><x-core::subject-link :id="$subject->subject->id" :name="$subject->subject->name" /> <span class="font-mono text-sm font-normal text-neutral">{{ $subject->subject->code }}</span></h2>
                         <div class="flex flex-wrap items-center gap-2 text-sm text-neutral">
                             <span>Espacio de la materia ({{ count($subject->groups) }} {{ count($subject->groups) === 1 ? 'grupo' : 'grupos' }}):</span>
                             <div role="group" aria-label="Espacio de {{ $subject->subject->code }}" class="join" data-testid="space-{{ $subject->subject->code }}">
@@ -92,30 +92,29 @@
                                 @endforeach
                             </div>
                             @if ($current === null)
-                                <span class="rounded border border-dashed border-warning px-1.5 text-warning-content" data-testid="space-unmarked">Sin marcar</span>
+                                <x-core::missing-chip label="Sin marcar" data-testid="space-unmarked" />
                             @endif
                         </div>
                     </header>
                     <ul class="divide-y divide-base-300">
                         @foreach ($subject->groups as $row)
                             @php($group = $row->group)
-                            <li class="grid gap-2 px-4 py-3 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto_minmax(0,12rem)] md:items-center md:gap-4" data-group="{{ $group->id }}" wire:key="group-{{ $group->id }}">
-                                <div>
-                                    <span class="font-semibold">{{ $group->code }}</span>
-                                    <span class="font-mono text-xs text-neutral">Sem. {{ $group->semester }} · {{ $group->ownerCareer?->code }}@if ($group->campus) · {{ $group->campus->code }}@endif</span>
-                                </div>
-                                <div class="flex flex-wrap gap-1.5">
+                            {{-- LV-01: el grupo con docente va en la superficie «asignado» (relleno lila y riel de 4 px). --}}
+                            <li @class(['grid gap-2 py-3 pr-4 md:grid-cols-[minmax(0,12.5rem)_minmax(0,1fr)_auto_minmax(0,15rem)] md:items-center md:gap-4', 'pl-4' => ! $row->hasTeacher(), 'pl-5 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $row->hasTeacher()]) data-group="{{ $group->id }}" @if ($row->hasTeacher()) data-assigned @endif wire:key="group-{{ $group->id }}">
+                                <x-core::group-ref :subject-code="$subject->subject->code" :group-code="$group->code" :career="$group->ownerCareer?->code" :career-name="$group->ownerCareer?->name"
+                                    :semester="$group->semester" :campus="$group->campus" :assigned="$row->hasTeacher()" />
+                                <div class="flex flex-wrap items-center gap-1.5">
                                     @foreach ($row->chips as $chip)
-                                        <span class="rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium">{{ $chip['label'] }}@if ($chip['virtual']) · Virtual @elseif ($chip['room']) · {{ $chip['room'] }}@endif</span>
-                                        @if ($chip['room'] === null && ! $chip['virtual'])
-                                            <span class="rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin salón</span>
-                                        @endif
+                                        <x-core::session-chip :label="$chip['label']" :room-id="$chip['roomId']" :room="$chip['room']" :virtual="$chip['virtual']" />
                                     @endforeach
                                     @if ($row->unscheduled)
-                                        <span class="rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin horario</span>
+                                        <x-core::missing-chip label="Sin horario" />
+                                    @endif
+                                    @if ($row->mixedRooms)
+                                        <span class="rounded border border-dashed border-info px-1.5 py-0.5 text-xs" title="Sus sesiones usan más de un salón (aviso, no impide cerrar)" data-testid="mixed-rooms">Salones distintos</span>
                                     @endif
                                     @foreach ($row->conflicts as $conflict)
-                                        <span class="rounded border border-error bg-error/10 px-1.5 py-0.5 text-xs text-error" title="{{ $conflict['message'] }}">Choque · {{ $conflict['rule'] }}</span>
+                                        <x-core::conflict-chip :label="'Choque · '.$conflict['rule']" :message="$conflict['message']" />
                                     @endforeach
                                 </div>
                                 <div class="flex items-center gap-2">
@@ -124,13 +123,13 @@
                                     <input id="cupo-{{ $group->id }}" type="number" min="1" inputmode="numeric" wire:model="capacities.{{ $group->id }}" wire:change="saveCapacity('{{ $group->id }}')" @disabled(! $canManage)
                                         class="input input-sm w-20 font-mono max-md:h-11 @error('capacities.'.$group->id) input-error @enderror" data-testid="capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" aria-describedby="cupo-error-{{ $group->id }}" @enderror>
                                 </div>
-                                <div class="min-w-0 text-sm">
+                                <div class="grid min-w-0 justify-items-start gap-1 text-sm">
                                     @if ($row->hasTeacher())
-                                        <span class="font-medium">{{ $group->teacher?->name }}</span>
+                                        <x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" />
                                     @else
-                                        <span class="text-neutral" data-testid="no-teacher">Sin docente</span>
+                                        <x-core::missing-chip label="Sin docente" data-testid="no-teacher" />
                                     @endif
-                                    <button type="button" class="link mt-0.5" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}' })" data-testid="open-group">Editar grupo</button>
+                                    <button type="button" class="link" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}' })" data-testid="open-group">Editar grupo</button>
                                 </div>
                                 @error('capacities.'.$group->id)
                                     <p id="cupo-error-{{ $group->id }}" class="text-sm text-error md:col-span-4" role="alert">{{ $message }}</p>

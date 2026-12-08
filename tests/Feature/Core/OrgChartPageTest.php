@@ -275,7 +275,7 @@ function appointPanelOn(OrgUnit|Department $unit, string $search, string $userna
         ->dispatch('org-unit-picked', id: $unit->id)
         ->call('openAppoint')
         ->set('findPerson', $search)
-        ->call('choosePerson', User::where('username', $username)->sole()->id);
+        ->call('choosePerson', User::query()->whereUsername($username)->sole()->id);
 }
 
 it('P1: nombra al jefe de un departamento desde el panel, con la unidad fija, y avisa al diagrama', function () {
@@ -289,7 +289,7 @@ it('P1: nombra al jefe de un departamento desde el panel, con la unidad fija, y 
         ->assertSet('unit', $this->systems->id)
         ->assertSee('Nombrar a alguien en Sistemas y Computación')
         ->set('findPerson', 'Rosa')
-        ->assertSeeHtml('data-testid="appoint-pick-rosa"')
+        ->assertSeeHtml('data-testid="appoint-pick-ROSA"')
         ->call('choosePerson', $rosa->id)
         ->assertSet('appointUserId', $rosa->id)
         ->assertSeeHtml('data-testid="appoint-chosen"')
@@ -318,7 +318,7 @@ it('AZ-S17: nombra jefe de proyecto docente pidiendo la modalidad, con el campus
 
     $panel->set('modality', modalityOf('PRES')->id)->set('campus', $this->c2->id)->call('appoint')->assertHasNoErrors();
 
-    $assignment = User::where('username', 'rosa')->sole()->roleAssignments()->sole();
+    $assignment = User::whereUsername('rosa')->sole()->roleAssignments()->sole();
 
     expect($assignment->role)->toBe(Role::JefeProyectoDocente)
         ->and($assignment->modality_id)->toBe(modalityOf('PRES')->id)
@@ -331,7 +331,7 @@ it('la Subdirección se nombra sobre Subdirección Académica, con la unidad fij
 
     appointPanelOn($this->academic, 'Rosa', 'rosa')->assertSet('role', 'subdireccion')->call('appoint')->assertHasNoErrors();
 
-    expect(User::where('username', 'rosa')->sole()->roleAssignments()->sole())->role->toBe(Role::Subdireccion)->org_unit_id->toBe($this->academic->id);
+    expect(User::whereUsername('rosa')->sole()->roleAssignments()->sole())->role->toBe(Role::Subdireccion)->org_unit_id->toBe($this->academic->id);
 });
 
 it('el puesto exclusivo ocupado da su error en el formulario, no en las acciones de la unidad', function () {
@@ -343,7 +343,7 @@ it('el puesto exclusivo ocupado da su error en el formulario, no en las acciones
 
     expect(textOf($dom->querySelector('[data-testid="field-unit"]')))->toContain('Sistemas y Computación ya tiene jefe en esas fechas: Ana Jefa')
         ->and($dom->querySelector('[data-testid="unit-error"]'))->toBeNull()
-        ->and(User::where('username', 'rosa')->sole()->roleAssignments()->count())->toBe(0);
+        ->and(User::whereUsername('rosa')->sole()->roleAssignments()->count())->toBe(0);
 });
 
 it('con el formulario abierto y el puesto ocupado, el error de la unidad sale una sola vez en el HTML', function () {
@@ -365,7 +365,7 @@ it('llamar a «Nombrar» sobre una unidad que quedó inactiva se rechaza y el er
 
     expect(textOf(domOf($panel)->querySelector('[data-testid="field-unit"]')))->toContain('Sistemas y Computación está inactiva.')
         ->and(domOf($panel)->querySelector('[data-testid="unit-error"]'))->toBeNull()
-        ->and(User::where('username', 'rosa')->sole()->roleAssignments()->count())->toBe(0);
+        ->and(User::whereUsername('rosa')->sole()->roleAssignments()->count())->toBe(0);
 });
 
 it('forzar un puesto que no va sobre la unidad, o mandar otra unidad, no escribe en otro lado', function () {
@@ -375,11 +375,11 @@ it('forzar un puesto que no va sobre la unidad, o mandar otra unidad, no escribe
     $panel->set('role', 'coordinador')->call('appoint')->assertHasErrors(['role' => 'Elige un puesto de la lista.']);
     $panel->set('role', 'admin')->call('appoint')->assertHasErrors(['role']);
 
-    expect(RoleAssignment::query()->where('user_id', User::where('username', 'rosa')->value('id'))->exists())->toBeFalse();
+    expect(RoleAssignment::query()->where('user_id', User::whereUsername('rosa')->value('id'))->exists())->toBeFalse();
 
     $panel->set('role', 'jefe_departamento')->set('unit', $this->services->id)->call('appoint')->assertHasNoErrors();
 
-    expect(User::where('username', 'rosa')->sole()->roleAssignments()->sole()->org_unit_id)->toBe($this->systems->id);
+    expect(User::whereUsername('rosa')->sole()->roleAssignments()->sole()->org_unit_id)->toBe($this->systems->id);
 });
 
 it('sin persona elegida pide elegirla', function () {
