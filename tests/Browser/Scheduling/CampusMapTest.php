@@ -62,3 +62,28 @@ it('el Inicio une cada salón por su llave del mapa y no carga el modo de edici�
         ->assertScript('performance.getEntriesByType("resource").some((r) => /\/edit-[^\/]*\.js/.test(r.name))', false)
         ->assertNoJavaScriptErrors();
 });
+
+it('el mapa sigue el tema de la app: oscuro enciende la noche y claro el día, sin recargar', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $campus = Campus::factory()->create(['code' => 'C2']);
+    User::factory()->withRole(Role::Docente, ['campus_id' => $campus->id])->create(['username' => '19110003']);
+
+    // El tema lo cambia la banda con este mismo evento; el manejador del mapa deja `data-map-theme` en su raíz.
+    $toggle = "(window.__sinRecarga = true, window.dispatchEvent(new CustomEvent('mary-toggle-theme')), true)";
+
+    visit('/login')->fill('username', '19110003')->fill('password', 'password')->press('Entrar')
+        ->assertPathIs('/')
+        ->wait(3)
+        ->assertScript("document.documentElement.dataset.theme !== 'nexus-dark'", true)
+        ->assertScript("document.querySelector('#ubicatec-root').dataset.mapTheme", 'day')
+        ->assertScript($toggle, true)
+        ->wait(2)
+        ->assertScript('document.documentElement.dataset.theme', 'nexus-dark')
+        ->assertScript("document.querySelector('#ubicatec-root').dataset.mapTheme", 'night')
+        ->assertScript("document.querySelector('#ubicatec-root').classList.contains('ut-night')", true)
+        ->assertScript('window.__sinRecarga', true)
+        ->assertScript($toggle, true)
+        ->wait(2)
+        ->assertScript("document.querySelector('#ubicatec-root').dataset.mapTheme", 'day')
+        ->assertNoJavaScriptErrors();
+});

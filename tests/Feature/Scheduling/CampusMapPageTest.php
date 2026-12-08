@@ -178,3 +178,19 @@ it('un render del Inicio resuelve el campus del mapa una sola vez, también para
     expect(array_filter($queries, fn (string $sql): bool => str_starts_with($sql, 'select "campus_id" from "map_elements"')))->toHaveCount(1)
         ->and(array_filter($queries, fn (string $sql): bool => str_starts_with($sql, 'select "campus_id" from "buildings"')))->toHaveCount(1);
 });
+
+it('la cabecera del mapa lleva el icono del mapa, sin el logo del Tec ni el botón Noche (el tema decide)', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    actingAsRole($user, Role::Docente)
+        ->get('/')
+        ->assertOk()
+        ->assertDontSee('logo_itcj', false)
+        ->assertDontSee('id="vnight"', false)
+        ->assertDontSee('>Noche<', false)
+        ->assertSee('class="ut-mk"', false)
+        ->assertSee('var(--color-base-200', false);
+
+    expect(file_exists(public_path('ubicatec/img/logo_itcj.webp')))->toBeFalse();
+});
