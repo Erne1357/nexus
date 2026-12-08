@@ -9,6 +9,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherHourAllowance;
 use App\Modules\Staffing\Enums\SelectionEntrySource;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
+use App\Modules\Staffing\Enums\SelectionOrderMode;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
@@ -41,6 +42,10 @@ use Illuminate\Validation\ValidationException;
  *   que lo lleva en sus parámetros. Las de antes del id, por el periodo y la modalidad, solo de los docentes de su cola
  *   que no están en otra selección del periodo. Compara `type` por igualdad con la lista de clases: la diagonal invertida
  *   es el escape de LIKE en PostgreSQL.
+ *
+ * SEL-22: con el orden fijo del departamento, los renglones del orden conservan su lugar y su turno (y la selección su
+ * inicio, su ventana y la duración del turno), sin el cierre ni los avisos; los de elección previa se borran (el siguiente
+ * cálculo los vuelve a poner). Con `$emptyQueue` se borran todos y la selección vuelve al orden por criterios.
  *
  * No mueve las cargas ni suelta grupos ni salones: eso va en operaciones aparte y explícitas. No avisa a nadie. Un
  * borrador sin `$emptyQueue` no cambia (ceros, sin bitácora); una cancelada no vuelve. Bitácora
@@ -85,6 +90,8 @@ final class ResetSelectionToDraft
             $teacherIds = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->unique()->values()->all();
             $counts = ['entries' => 0, 'allowances' => 0, 'kept_allowances' => 0, 'notifications' => 0];
 
+            $fixed = $selection->hasFixedOrder();
+
             if ($from === SelectionStatus::Draft) {
                 if (! $emptyQueue) {
                     return $counts;
@@ -92,8 +99,12 @@ final class ResetSelectionToDraft
 
                 $counts['entries'] = $selection->entries()->delete();
 
-                if ($counts['entries'] === 0) {
+                if ($counts['entries'] === 0 && ! $fixed) {
                     return $counts;
+                }
+
+                if ($fixed) {
+                    $selection->update(self::criteriaDefaults());
                 }
             } else {
                 if ($selection->published_at !== null) {
@@ -102,21 +113,17 @@ final class ResetSelectionToDraft
                     $counts['notifications'] = $this->deleteNotifications($selection, array_values(array_diff($teacherIds, $shared)));
                 }
 
-                $counts['entries'] = $this->resetEntries($selection, $emptyQueue);
+                $keepsFixed = $fixed && ! $emptyQueue;
+                $counts['entries'] = $keepsFixed ? $this->resetFixedEntries($selection) : $this->resetEntries($selection, $emptyQueue);
 
                 $selection->update([
                     'status' => SelectionStatus::Draft,
-                    'starts_at' => null,
                     'published_at' => null,
-                    'first_round_ends_at' => null,
                     'extra_round_starts_at' => null,
                     'extra_round_ends_at' => null,
                     'finished_at' => null,
                     'cancelled_at' => null,
-                    'window_starts' => '09:00',
-                    'window_ends' => '14:00',
-                    'weekdays' => [1, 2, 3, 4, 5],
-                    'slot_minutes' => 30,
+                    ...($keepsFixed ? [] : self::criteriaDefaults()),
                 ]);
             }
 
@@ -226,6 +233,47 @@ final class ResetSelectionToDraft
             'notified_start_at' => null,
             'notified_extra_at' => null,
             'prior_choice_at' => null,
+            'prior_choice_confirm_required_at' => null,
+        ]);
+
+        return $deleted;
+    }
+
+    /**
+     * Como la crea CreateSelection: orden por criterios, sin inicio y con la ventana por omisión.
+     *
+     * @return array<string, mixed>
+     */
+    private static function criteriaDefaults(): array
+    {
+        return [
+            'order_mode' => SelectionOrderMode::Criteria,
+            'starts_at' => null,
+            'first_round_ends_at' => null,
+            'window_starts' => '09:00',
+            'window_ends' => '14:00',
+            'weekdays' => [1, 2, 3, 4, 5],
+            'slot_minutes' => 30,
+        ];
+    }
+
+    /**
+     * SEL-22: los renglones del orden fijo conservan lugar y turno; se borran los de elección previa.
+     */
+    private function resetFixedEntries(Selection $selection): int
+    {
+        $deleted = $selection->entries()->whereNotNull('prior_choice_at')->delete();
+
+        $selection->entries()->update([
+            'status' => SelectionEntryStatus::Waiting,
+            'extra_slot_starts_at' => null,
+            'extra_slot_ends_at' => null,
+            'closed_at' => null,
+            'closed_hours' => null,
+            'out_of_band_acknowledged_at' => null,
+            'notified_soon_at' => null,
+            'notified_start_at' => null,
+            'notified_extra_at' => null,
             'prior_choice_confirm_required_at' => null,
         ]);
 

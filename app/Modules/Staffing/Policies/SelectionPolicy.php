@@ -47,7 +47,8 @@ final class SelectionPolicy
 
     /**
      * El docente entra por su renglón: es el docente activo del usuario, sigue adscrito al departamento de la selección
-     * y la selección ya se publicó (un borrador o una cancelada no se ven).
+     * y la selección ya se publicó (un borrador o una cancelada no se ven). Con el orden fijo del departamento (SEL-22)
+     * basta su renglón: el departamento puede poner en su orden a un docente adscrito a otro.
      */
     private function hasEntry(User $user, Selection $selection): bool
     {
@@ -59,7 +60,8 @@ final class SelectionPolicy
             ->whereHas('teacher', fn (Builder $teachers) => $teachers
                 ->where('user_id', $user->getKey())
                 ->where('is_active', true)
-                ->whereHas('adscriptions', fn (Builder $adscriptions) => $adscriptions->where('department_id', $selection->department_id)))
+                ->when(! $selection->hasFixedOrder(), fn (Builder $teachers) => $teachers
+                    ->whereHas('adscriptions', fn (Builder $adscriptions) => $adscriptions->where('department_id', $selection->department_id))))
             ->exists();
     }
 }
