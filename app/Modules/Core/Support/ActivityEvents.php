@@ -117,6 +117,7 @@ final class ActivityEvents
         'hour_allowance_granted' => 'Horas autorizadas',
         'hour_allowance_revoked' => 'Horas autorizadas quitadas',
         'selection_reset_to_draft' => 'Selección regresada a borrador',
+        'selection_fixed_order_set' => 'Orden fijo del departamento cargado',
         'data_package_applied' => 'Paquete de datos aplicado',
         'data_package_simulated' => 'Paquete de datos ensayado (simulacro)',
         'extra_hours_decided' => 'Horas extra decididas',
