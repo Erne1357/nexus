@@ -91,12 +91,14 @@ function mapEditorFormOpen(): string
  * - `($this->off)($index, $x, $z)`: el script que da a cuántos metros queda de [x, z] el punto `index` del motor, en el
  *   eje en que más se aparta. Los puntos del motor se leen de `window.UbicaTec.state.preview.points`, lo que dibuja.
  *
- * Cada espera es por su condición: el formulario contesta cada cambio del dibujo desde el servidor. Después de «Nuevo» se
- * espera en dos pasos (`mapEditorFormOpen()`, abajo).
+ * Cada espera es por su condición: el formulario contesta cada cambio del dibujo desde el servidor. Al abrir un formulario
+ * se espera en dos pasos (`mapEditorFormOpen()`, arriba), y cada espera es de 10 s y no de 5: en el CI sin GPU, la vuelta
+ * al servidor y la primera carga de draw.js a veces pasan de 5 s. tests/Pest.php la regresa a 5 s en cada prueba.
  */
 function mapEditorDrawing(): Closure
 {
     return function () {
+        pest()->browser()->timeout(10_000);
         $this->startDrawing = function (string $tab) {
             $page = ($this->editor)();
             $page->script(mapEditorOnce($this->listen));
@@ -115,7 +117,8 @@ function mapEditorDrawing(): Closure
             // El terreno va primero en la lista; el área verde, después.
             $page->assertScript('window.UbicaTec.state.edit.tab', 'areas')->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 2);
             $page->script(mapEditorOnce('(() => { [...document.querySelectorAll("[data-testid=map-element-row] button")].at(-1).click(); return true; })()'));
-            $page->assertScript(mapEditorDrawState('active', 'adding', 'points', 'handles', 'selected'), [true, false, 4, 8, null])
+            $page->assertScript(mapEditorFormOpen(), true)
+                ->assertScript(mapEditorDrawState('active', 'adding', 'points', 'handles', 'selected'), [true, false, 4, 8, null])
                 ->assertScript(mapEditorCameraStill(), true);
 
             return $page;

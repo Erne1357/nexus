@@ -144,6 +144,9 @@ function offerRanking(bool $shown = true): void
 | petición se vacía, como en FPM u Octane; lo guardado ya está en el manejador.
 */
 pest()->beforeEach(function () {
+    // Cada prueba arranca con la espera de 5 s de Playwright; las del motor de dibujo del mapa la suben
+    // (mapEditorDrawing(), tests/Support/Facilities/MapEditorSupport.php). El límite es del proceso: aquí vuelve.
+    pest()->browser()->timeout(5_000);
     $this->withVite();
     app(Vite::class)->useHotFile(storage_path('framework/testing/vite-hot-ignorado'));
 

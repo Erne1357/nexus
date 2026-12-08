@@ -55,7 +55,7 @@ it('al arrastrar una manija de un andador guardado, él mismo no cuenta, una mar
 
     // Tocar el andador lo abre: quedan sus dos extremos y la manija del centro de su tramo.
     $page->script(mapEditorOnce('window.__tap(10, 0)'));
-    $page->assertScript(mapEditorDrawState('active', 'adding', 'points', 'handles'), [true, false, 2, 3]);
+    $page->assertScript(mapEditorFormOpen(), true)->assertScript(mapEditorDrawState('active', 'adding', 'points', 'handles'), [true, false, 2, 3]);
     $before = $page->script($this->rows);
 
     // Antes de soltar, la manija sigue al puntero y la marca está en la entrada; al soltar, la marca se va.
