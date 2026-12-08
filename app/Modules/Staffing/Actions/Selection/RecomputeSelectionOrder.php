@@ -21,6 +21,10 @@ use Illuminate\Database\Eloquent\Builder;
  * modalidad de la selección queda `done` con `prior_choice_at`, sin lugar ni turno, y no entra al orden ni a los turnos
  * (conserva su renglón del CSV, con sus criterios, si lo trae). Lo llaman las Actions que cambian la cola o la ventana,
  * dentro de su transacción; no deja bitácora propia.
+ *
+ * SEL-22: con el orden fijo del departamento (`order_mode = fixed`) no se agrega a nadie a la fila ni se reordena: cada
+ * renglón conserva el lugar y el turno con que lo cargó SetFixedSelectionOrder. Solo entran, sin turno, los docentes del
+ * departamento con elección previa (SEL-16); en borrador, el que ya no la tiene se borra, porque no tiene turno en el orden.
  */
 final class RecomputeSelectionOrder
 {
@@ -69,7 +73,7 @@ final class RecomputeSelectionOrder
      *
      * @return list<string>
      */
-    private function priorTeachers(Selection $selection): array
+    public function priorTeachers(Selection $selection): array
     {
         $departments = $selection->loads()->pluck('academic_loads.department_id')->all();
 
@@ -85,6 +89,12 @@ final class RecomputeSelectionOrder
 
     public function handle(Selection $selection): void
     {
+        if ($selection->hasFixedOrder()) {
+            $this->handleFixed($selection);
+
+            return;
+        }
+
         $this->appendMissing($selection);
 
         $prior = $this->priorTeachers($selection);
@@ -158,5 +168,41 @@ final class RecomputeSelectionOrder
         }
 
         $selection->update(['first_round_ends_at' => $slots === [] ? null : end($slots)['ends_at']]);
+    }
+
+    /**
+     * SEL-22: el orden fijo no se recalcula. Agrega sin turno a los docentes del departamento con elección previa que
+     * aplica (SEL-16), quita en borrador a los que ya no la tienen y deja el fin de la primera ronda en el último turno.
+     */
+    private function handleFixed(Selection $selection): void
+    {
+        $prior = $this->priorTeachers($selection);
+        $present = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();
+
+        foreach (self::pool($selection)->whereKey($prior)->whereKeyNot($present)->get(['id', 'hired_on']) as $teacher) {
+            $selection->entries()->create([
+                'teacher_id' => $teacher->getKey(),
+                'source' => SelectionEntrySource::Appended,
+                'hired_on' => $teacher->hired_on,
+                'status' => SelectionEntryStatus::Waiting,
+            ]);
+        }
+
+        if ($selection->status === SelectionStatus::Draft) {
+            $selection->entries()->whereNotNull('prior_choice_at')->whereNotIn('teacher_id', $prior)->delete();
+        }
+
+        $selection->entries()->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->update(['prior_choice_at' => now()]);
+        $selection->entries()->whereIn('teacher_id', $prior)->update([
+            'status' => SelectionEntryStatus::Done,
+            'position' => 0,
+            'slot_index' => 0,
+            'slot_starts_at' => null,
+            'slot_ends_at' => null,
+        ]);
+
+        $end = $selection->entries()->whereNull('prior_choice_at')->max('slot_ends_at');
+
+        $selection->update(['first_round_ends_at' => $end === null ? null : CarbonImmutable::parse($end)]);
     }
 }

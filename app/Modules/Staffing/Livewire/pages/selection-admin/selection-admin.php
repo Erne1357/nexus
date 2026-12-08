@@ -629,6 +629,11 @@ new #[Title('Orden de selección')] class extends Component
      */
     private function csvBlockers(Selection $selection): array
     {
+        // SEL-22: el orden fijo del departamento no sale del CSV.
+        if ($selection->hasFixedOrder()) {
+            return [];
+        }
+
         if (! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
             return ['Sube el CSV de criterios.'];
         }

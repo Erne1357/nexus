@@ -12,7 +12,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * SEL-08. Guarda cuándo empieza la selección y su ventana diaria (hora de inicio y fin, días de la semana ISO) y
  * recalcula el turno de cada renglón y el fin de la primera ronda. Solo con la selección en borrador. La ventana diaria
- * debe durar al menos un turno (`slot_minutes`): si no, no cabe ninguno.
+ * debe durar al menos un turno (`slot_minutes`): si no, no cabe ninguno. Con el orden fijo del departamento (SEL-22) no
+ * se programa: cada turno ya trae su hora.
  *
  * Toma primero el candado de la selección (`staffing_selection:{id}`) porque recalcula el orden.
  */
@@ -54,6 +55,10 @@ final class ScheduleSelection
 
             if ($selection->status !== SelectionStatus::Draft) {
                 throw ValidationException::withMessages(['status' => 'Solo se programa una selección en borrador.']);
+            }
+
+            if ($selection->hasFixedOrder()) {
+                throw ValidationException::withMessages(['status' => 'La selección tiene el orden fijo del departamento (SEL-22): cada turno ya trae su hora.']);
             }
 
             $selection->update([

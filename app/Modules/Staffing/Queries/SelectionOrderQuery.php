@@ -14,9 +14,10 @@ use Carbon\CarbonImmutable;
  * renglón, si comparte la media hora con otro (SEL-07) y si está en turno ahora. Quien no viene en el CSV (SEL-10) va
  * sin escalón ni criterios y con su fecha de ingreso. Quien tiene elección previa (SEL-16) va aparte, primero, sin lugar ni turno y con sus horas (`prior`, `hours`); no
  * comparte turno con nadie; `confirmation` es `pending` (falta confirmar sus horas de más, SEL-16 ampliada), `confirmed` o nulo. Tres consultas. `admin_post` es el puesto administrativo guardado en el renglón (SEL-07, RecomputeSelectionOrder), o nulo. `last` dice si falla al
- * menos un criterio del CSV y por eso elige al final de todo (SEL-06, confirmado el 7 de diciembre de 2026).
+ * menos un criterio del CSV y por eso elige al final de todo (SEL-06, confirmado el 7 de diciembre de 2026). `fixed` dice que
+ * el renglón viene del orden fijo del departamento (SEL-22): su lugar y su turno no salen de criterios.
  *
- * @phpstan-type OrderRow array{position: int, slot_index: int, name: string, slot: ?string, extra_slot: ?string, plaza_tier_label: ?string, tier_label: ?string, criteria: ?array{auto_eval: ?bool, prior_compliance: ?bool, partials_1: ?bool, partials_2: ?bool}, seniority: ?string, status: string, source: string, teacher_id: ?string, base_hours: int, failed_criteria: int, tier: ?int, hired_on: ?string, tie: bool, in_turn: bool, prior: bool, hours: ?int, confirmation: ?string, admin_post: ?string, last: bool}
+ * @phpstan-type OrderRow array{position: int, slot_index: int, name: string, slot: ?string, extra_slot: ?string, plaza_tier_label: ?string, tier_label: ?string, criteria: ?array{auto_eval: ?bool, prior_compliance: ?bool, partials_1: ?bool, partials_2: ?bool}, seniority: ?string, status: string, source: string, teacher_id: ?string, base_hours: int, failed_criteria: int, tier: ?int, hired_on: ?string, tie: bool, in_turn: bool, prior: bool, hours: ?int, confirmation: ?string, admin_post: ?string, last: bool, fixed: bool}
  */
 final class SelectionOrderQuery
 {
@@ -39,8 +40,9 @@ final class SelectionOrderQuery
         $inTurn = $this->turns->entriesInTurn($selection, $now ?? CarbonImmutable::now())->keyBy('id')->all();
         $perSlot = $entries->reject(fn (SelectionEntry $entry): bool => $entry->isPriorChoice())->countBy('slot_index');
         $measured = $this->priorHours->forSelection($selection, $entries);
+        $fixed = $selection->hasFixedOrder();
 
-        return $entries->map(function (SelectionEntry $entry) use ($inTurn, $perSlot, $measured): array {
+        return $entries->map(function (SelectionEntry $entry) use ($inTurn, $perSlot, $measured, $fixed): array {
             $prior = $entry->isPriorChoice();
             $fromCsv = $entry->source === SelectionEntrySource::Csv;
 
@@ -71,6 +73,7 @@ final class SelectionOrderQuery
                 'prior' => $prior,
                 'admin_post' => $prior ? null : $entry->administrative_post,
                 'last' => ! $prior && $entry->failsCriteria(),
+                'fixed' => $fixed && ! $prior,
                 'hours' => $prior ? ($measured[$entry->getKey()]['hours'] ?? 0) : null,
                 'confirmation' => match (true) {
                     ! $prior || ! isset($measured[$entry->getKey()]) => null,
