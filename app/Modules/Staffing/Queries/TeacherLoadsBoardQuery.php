@@ -12,7 +12,6 @@ use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Validation\Minutes;
-use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\LoadTeacherReview;
 use App\Modules\Staffing\Models\SelectionEntry;
@@ -128,15 +127,22 @@ final class TeacherLoadsBoardQuery
 
     /**
      * El estado del docente en la selección viva (publicada, en curso o en ronda extra) del departamento en el periodo y
-     * la modalidad, o null si no hay o no está en ella. Una consulta, solo para el cajón.
+     * la modalidad, como lo dice el cajón, o null si no hay o no está en ella: «Lo carga el jefe» si su carga la captura
+     * la jefatura (SEL-27); si no, el de su renglón. Una consulta, solo para el cajón.
      */
-    public function liveSelectionStatusOf(Term $term, Department $department, Modality $modality, Teacher $teacher): ?SelectionEntryStatus
+    public function liveSelectionStatusOf(Term $term, Department $department, Modality $modality, Teacher $teacher): ?string
     {
-        return SelectionEntry::query()
+        $entry = SelectionEntry::query()
             ->where('teacher_id', $teacher->getKey())
             ->whereHas('selection', fn (Builder $selection) => $selection->where('term_id', $term->getKey())->where('department_id', $department->getKey())
                 ->where('modality_id', $modality->getKey())->whereIn('status', array_map(fn (SelectionStatus $status): string => $status->value, SelectionStatus::live())))
-            ->first(['status'])?->status;
+            ->first(['status', 'prior_choice_at', 'loaded_by_head']);
+
+        return match (true) {
+            $entry === null => null,
+            $entry->isLoadedByHead() => 'Lo carga el jefe',
+            default => $entry->status->label(),
+        };
     }
 
     /**

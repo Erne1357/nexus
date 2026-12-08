@@ -92,7 +92,7 @@
                 <p class="text-sm text-neutral">Revisada por {{ $review->reviewer?->name ?? 'Sin nombre' }} · {{ $review->reviewed_at->timezone(config('app.timezone'))->locale('es')->isoFormat('D MMM, HH:mm') }}</p>
             @endif
             @if ($selectionStatus !== null)
-                <p class="text-sm text-neutral" data-testid="review-selection">En la orden de selección: <span class="text-base-content">{{ $selectionStatus->label() }}</span></p>
+                <p class="text-sm text-neutral" data-testid="review-selection">En la orden de selección: <span class="text-base-content">{{ $selectionStatus }}</span></p>
             @endif
             @if ($canReview)
                 <div class="flex flex-wrap gap-2">

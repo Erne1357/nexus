@@ -40,6 +40,7 @@ use App\Modules\Faculty\Queries\SelectionQueueMembership;
 use App\Modules\Faculty\Queries\TeacherLinksQuery;
 use App\Modules\Faculty\Queries\TeacherUnitAdscriptions;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -102,6 +103,11 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     public function permissions(): array
     {
         return [FacultyPermission::class];
+    }
+
+    public function settings(): array
+    {
+        return [HeadLoadsByPosition::definition()];
     }
 
     /**

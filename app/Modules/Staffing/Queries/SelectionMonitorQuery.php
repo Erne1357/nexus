@@ -118,7 +118,7 @@ final class SelectionMonitorQuery
             'rows' => $rows->filter(fn (array $row): bool => $row['entry']->hasTurn())->values()->all(),
             // SEL-16 y SEL-27: quien ya trae sus grupos o lo carga el jefe no tiene turno; sale aparte y no cuenta en el avance de los turnos.
             'prior' => $rows->filter(fn (array $row): bool => $row['entry']->isPriorChoice())->values()->all(),
-            'head' => $rows->filter(fn (array $row): bool => ! $row['entry']->isPriorChoice() && $row['entry']->loaded_by_head)->values()->all(),
+            'head' => $rows->filter(fn (array $row): bool => $row['entry']->isLoadedByHead())->values()->all(),
             'done' => $withTurn->where('status', SelectionEntryStatus::Done)->count(),
             'total' => $withTurn->count(),
             'groups_taken' => $taken->count(),

@@ -22,6 +22,7 @@ use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\PriorChoiceHoursQuery;
 use App\Modules\Staffing\Rules\SelectionMail;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -219,6 +220,16 @@ final class PublishSelection
         }
 
         $unresolved = $selection->entries()->whereNull('teacher_id')->count();
+
+        // SEL-27 con el orden fijo (SEL-22): quien tiene turno en el orden no puede tener en su ficha «Lo carga el jefe».
+        if ($selection->hasFixedOrder()) {
+            $listed = $selection->entries()->with('teacher:id,name')->withTurn()->whereNotNull('slot_starts_at')
+                ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('loaded_by_head', true))->orderBy('position')->get();
+
+            foreach ($listed as $entry) {
+                $reasons[] = "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».";
+            }
+        }
 
         if ($unresolved > 0) {
             $reasons[] = "Hay {$unresolved} nombres sin empatar con un docente: resuélvelos o descártalos.";

@@ -255,6 +255,15 @@ describe('pantalla', function () {
     });
 });
 
+it('SEL-27: si al docente lo carga el jefe, el cajón lo dice en lugar de su estado de espera', function () {
+    $selection = Selection::factory()->create(['term_id' => $this->term->id, 'modality_id' => modalityOf('PRES')->id, 'department_id' => $this->sc->id, 'status' => SelectionStatus::Running]);
+    SelectionEntry::factory()->create(['selection_id' => $selection->id, 'teacher_id' => $this->teacher->id, 'status' => SelectionEntryStatus::Waiting, 'loaded_by_head' => true]);
+
+    $page = reviewsPage()->call('open', $this->teacher->id);
+
+    expect(textOf(domOf($page->html())->querySelector('[data-testid="review-selection"]')))->toContain('En la orden de selección: Lo carga el jefe')->not->toContain('Esperando');
+});
+
 describe('alcance', function () {
     it('VC-07: el jefe de otro departamento no marca este ni ve sus marcas; un docente no marca', function () {
         TeacherDepartment::factory()->create(['teacher_id' => $this->teacher->id, 'department_id' => $this->cb->id, 'is_primary' => false]);

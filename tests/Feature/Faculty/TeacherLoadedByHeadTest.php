@@ -1,12 +1,15 @@
 <?php
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherPosition;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -35,7 +38,8 @@ function loadedByHeadAmong(array $teachers): array
         ->all();
 }
 
-it('SEL-27: «Según su plaza» lo carga el jefe solo si todas sus plazas vigentes al inicio del periodo son de honorarios', function () {
+it('SEL-27: con «Los de honorarios los carga el jefe» encendido, «Según su plaza» lo carga el jefe solo si todas sus plazas vigentes al inicio del periodo son de honorarios', function () {
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), true);
     $honorarios = Teacher::factory()->create(['name' => 'A Honorarios']);
     TeacherPosition::factory()->for($honorarios)->honorarios()->create();
     $mixed = Teacher::factory()->create(['name' => 'B Mixta']);
@@ -52,7 +56,20 @@ it('SEL-27: «Según su plaza» lo carga el jefe solo si todas sus plazas vigent
         ->and(loadedByHeadAmong([$honorarios, $mixed, $withoutPositions, $ended, $later]))->toBe(['A Honorarios', 'D Asignatura vencida']);
 });
 
+it('SEL-27: con «Los de honorarios los carga el jefe» apagado, que es lo normal, «Según su plaza» elige en su turno y «Lo carga el jefe» aplica igual', function () {
+    $honorarios = Teacher::factory()->create(['name' => 'A Honorarios']);
+    TeacherPosition::factory()->for($honorarios)->honorarios()->create();
+    $marked = Teacher::factory()->create(['name' => 'B Marcado', 'loaded_by_head' => true]);
+    TeacherPosition::factory()->for($marked)->honorarios()->create();
+
+    expect(HeadLoadsByPosition::enabled())->toBeFalse()
+        ->and(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING)->default)->toBeFalse()
+        ->and(loadedByHeadAmong([$honorarios, $marked]))->toBe(['B Marcado']);
+});
+
 it('SEL-27: «Lo carga el jefe» y «Elige en su turno» mandan sobre sus plazas', function () {
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), true);
+
     $head = Teacher::factory()->create(['name' => 'A Tiempo completo', 'loaded_by_head' => true]);
     TeacherPosition::factory()->for($head)->tiempoCompleto()->create();
     $turn = Teacher::factory()->create(['name' => 'B Honorarios', 'loaded_by_head' => false]);

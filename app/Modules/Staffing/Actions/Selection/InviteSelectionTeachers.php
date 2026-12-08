@@ -11,8 +11,9 @@ use Throwable;
 /**
  * SEL-13 (confirmado el 24 de noviembre de 2026): al publicar la selección, invita a activar su acceso a cada docente
  * de la cola que no lo tiene ni tiene una invitación vigente (InviteTeacherAccess::forSelection: al institucional si su
- * departamento ya validó el catálogo de docentes, AC-09; si no, al personal). SEL-27: no a quien carga el jefe, que no
- * entra a Nexus; a ese lo invita el admin a mano desde el monitor. El correo sale de la cola después del
+ * departamento ya validó el catálogo de docentes, AC-09; si no, al personal). SEL-27: no a quien carga el jefe
+ * (SelectionEntry::isLoadedByHead; con elección previa sí se le invita, porque confirma sus horas), que no entra a Nexus;
+ * a ese lo invita el admin a mano desde el monitor. El correo sale de la cola después del
  * commit de cada invitación (AccessInvitation). Una que no se puede mandar, por una regla o por un error inesperado (que
  * se reporta), no detiene a las demás.
  *
@@ -34,7 +35,7 @@ final class InviteSelectionTeachers
     {
         $result = ['invited' => 0, 'skipped' => 0, 'without_email' => 0, 'failed' => []];
 
-        foreach ($selection->entries()->whereNotNull('teacher_id')->where('loaded_by_head', false)->with('teacher')->orderBy('position')->get() as $entry) {
+        foreach ($selection->entries()->whereNotNull('teacher_id')->with('teacher')->orderBy('position')->get()->reject->isLoadedByHead() as $entry) {
             if ($entry->teacher === null) {
                 continue;
             }

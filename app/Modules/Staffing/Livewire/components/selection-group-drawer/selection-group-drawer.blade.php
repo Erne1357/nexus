@@ -160,6 +160,8 @@
                                     <p>
                                         @if ($finished)
                                             La selección terminó: solo tu jefe de departamento o el JPD cambian los grupos.
+                                        @elseif ($entry->isLoadedByHead())
+                                            Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.
                                         @elseif ($entry->closed_at !== null)
                                             Ya cerraste tu carga: solo tu jefe de departamento o el JPD la cambian.
                                         @elseif ($mySlot !== null && $mySlot->isFuture())

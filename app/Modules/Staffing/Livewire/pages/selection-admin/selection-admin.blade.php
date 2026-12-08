@@ -313,7 +313,7 @@
                     <p class="mb-4 text-sm text-neutral">{{ $selection->hasFixedOrder() ? 'Así queda el orden fijo del departamento.' : 'Así queda el orden con el CSV y la antigüedad.' }} Revísalo antes de publicar.</p>
                     @php
                         $priorEntries = $entries->whereNotNull('prior_choice_at');
-                        $headEntries = $entries->whereNull('prior_choice_at')->where('loaded_by_head', true);
+                        $headEntries = $entries->filter->isLoadedByHead();
                     @endphp
                     @if ($priorEntries->isNotEmpty())
                         <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Elección previa · {{ $priorEntries->count() }}</h3>

@@ -7,6 +7,7 @@ use App\Modules\Faculty\Database\Factories\TeacherFactory;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Enums\TeacherDeactivationReason;
 use App\Modules\Faculty\Enums\TeacherDegree;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -144,8 +145,9 @@ class Teacher extends Model
     }
 
     /**
-     * SEL-27: los que carga el jefe en el orden de selección: su ficha dice «Lo carga el jefe» (`loaded_by_head`) o
-     * «Según su plaza» (nulo) y tiene plazas vigentes al inicio del periodo, todas de honorarios. Una sola consulta.
+     * SEL-27: los que carga el jefe en el orden de selección: su ficha dice «Lo carga el jefe» (`loaded_by_head`) o, con
+     * el parámetro «Los de honorarios los carga el jefe» encendido (HeadLoadsByPosition, apagado por omisión), «Según su
+     * plaza» (nulo) y tiene plazas vigentes al inicio del periodo, todas de honorarios. Una sola consulta.
      *
      * @param  Builder<self>  $query
      */
@@ -154,9 +156,9 @@ class Teacher extends Model
     {
         $query->where(fn (Builder $query) => $query
             ->where('teachers.loaded_by_head', true)
-            ->orWhere(fn (Builder $byPosition) => $byPosition
+            ->when(HeadLoadsByPosition::enabled(), fn (Builder $query) => $query->orWhere(fn (Builder $byPosition) => $byPosition
                 ->whereNull('teachers.loaded_by_head')
                 ->whereHas('positions', fn (Builder $position) => $position->currentOn($termStart))
-                ->whereDoesntHave('positions', fn (Builder $position) => $position->currentOn($termStart)->where('kind', '!=', PositionKind::Honorarios->value))));
+                ->whereDoesntHave('positions', fn (Builder $position) => $position->currentOn($termStart)->where('kind', '!=', PositionKind::Honorarios->value)))));
     }
 }

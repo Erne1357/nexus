@@ -7,12 +7,14 @@ use App\Modules\CatalogValidation\Jobs\InviteReviewTeachersJob;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
 use App\Modules\Core\Actions\SendAccessInvitation;
+use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Faculty\Actions\AddAdscription;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Faculty\Actions\SetTeacherActive;
@@ -23,6 +25,7 @@ use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Faculty\Queries\InvitationRelease;
 use App\Modules\Faculty\Queries\TeacherAccessQuery;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -104,6 +107,7 @@ it('AC-09: validar la revisión de docentes invita a los activos del departament
 });
 
 it('AC-09 y SEL-27: validar no invita al docente que carga el jefe; desde su ficha se le puede invitar a mano', function () {
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), true);
     teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     $marked = teacherWithoutAccess($this->sc, 'BBBB800101BB1', 'beto@cdjuarez.tecnm.mx');
     $marked->update(['loaded_by_head' => true]);

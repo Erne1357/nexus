@@ -31,8 +31,9 @@ use Illuminate\Validation\ValidationException;
  * departamento con elección previa (SEL-16) y, en borrador, los del departamento que no vienen en el orden y carga el
  * jefe (SEL-27); en borrador, el que ya no tiene ninguna de las dos marcas se borra, porque no tiene turno en el orden.
  * El orden manda sobre «Según su plaza»: quien viene en él conserva su turno aunque sus plazas sean de honorarios. Un
- * docente con turno en el orden fijo no recibe elección previa ni puede tener en su ficha «Lo carga el jefe» (se
- * rechaza): primero se vuelve a cargar el orden sin él o se cambia su ficha.
+ * docente con turno en el orden fijo no recibe elección previa (se rechaza aquí): primero se vuelve a cargar el orden sin
+ * él. Si su ficha dice «Lo carga el jefe», aquí conserva su turno y lo que se rechaza es publicar (PublishSelection), para
+ * que un recálculo por otra causa (la elección previa de otro docente) no falle por él.
  */
 final class RecomputeSelectionOrder
 {
@@ -224,14 +225,6 @@ final class RecomputeSelectionOrder
         }
 
         if ($draft) {
-            // SEL-27, como SEL-16: quien tiene turno en el orden fijo no puede tener en su ficha «Lo carga el jefe».
-            $listed = $selection->entries()->with('teacher:id,name')->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')
-                ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('loaded_by_head', true))->get();
-
-            if ($listed->isNotEmpty()) {
-                throw ValidationException::withMessages(['teacher' => $listed->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».")->all()]);
-            }
-
             $this->markHeadLoaded($selection);
             // El orden del departamento manda sobre «Según su plaza»: quien viene en él conserva su turno.
             $selection->entries()->where('loaded_by_head', true)->whereNotNull('slot_starts_at')->update(['loaded_by_head' => false]);

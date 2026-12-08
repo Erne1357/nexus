@@ -47,10 +47,11 @@
             <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                 <p class="flex gap-2 text-sm text-neutral">
                     <x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+                    @php($headNote = collect($order)->contains('head', true) ? ' A quien su jefatura le captura la carga va aparte, sin turno.' : '')
                     @if ($fixed)
-                    <span data-testid="order-fixed-note">El departamento armó este orden: cada quien tiene su turno de {{ $selection->slot_minutes }} minutos, el día y la hora que se ven aquí. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
+                    <span data-testid="order-fixed-note">El departamento armó este orden: cada quien tiene su turno de {{ $selection->slot_minutes }} minutos, el día y la hora que se ven aquí. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno.{{ $headNote }} Los turnos no se recorren si alguien termina antes.</span>
                     @else
-                    <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Después va quien no viene en el CSV, por su antigüedad en Nexus. Quien no cumple uno o más criterios del CSV va al final de todo, aunque tenga puesto administrativo; ahí cada criterio que no cumple baja un escalón. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
+                    <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Después va quien no viene en el CSV, por su antigüedad en Nexus. Quien no cumple uno o más criterios del CSV va al final de todo, aunque tenga puesto administrativo; ahí cada criterio que no cumple baja un escalón. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno.{{ $headNote }} Los turnos no se recorren si alguien termina antes.</span>
                     @endif
                 </p>
 

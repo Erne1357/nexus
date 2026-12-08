@@ -612,7 +612,8 @@ new #[Title('Orden de selección')] class extends Component
             ],
             'csvRows' => $csv,
             'unresolved' => $unresolved,
-            'appended' => $entries->where('source', SelectionEntrySource::Appended)->values(),
+            // Los que van al final: los agregados con turno (no quien trae elección previa ni quien carga el jefe, SEL-27).
+            'appended' => $entries->where('source', SelectionEntrySource::Appended)->filter(fn (SelectionEntry $entry): bool => $entry->hasTurn())->values(),
             'poolTeachers' => RecomputeSelectionOrder::pool($selection)->orderBy('name')->get(['id', 'name']),
             'subjects' => $subjects,
             'groupCounts' => $counts,

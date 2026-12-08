@@ -143,7 +143,7 @@ de catálogos. El docente no captura nada.
 | Horas fuera del ITCJ | HC-08, HC-22, carga por docente | Se suman a sus horas asignadas al medir su banda y su tope |
 | Historial y evaluaciones | Ranking | Grupos impartidos en los últimos 6 semestres y promedio de evaluaciones de los últimos 2 (por omisión; parámetros `staffing.history_terms` y `staffing.evaluation_terms`) |
 | Correo institucional | Invitación de acceso | Adónde llega su invitación (sigue en [Acceso y cuenta](01-acceso-y-cuenta.md)) |
-| «Orden de selección» (con sus plazas) | Orden de selección, invitación al validar (AC-09) | Si lo carga el jefe (SEL-27): con «Según su plaza», cuando todas sus plazas vigentes al inicio del periodo son de honorarios. Ese docente sigue en la cola sin lugar ni turno y no recibe avisos ni la invitación automática (sigue en [Orden de selección](13-orden-de-seleccion.md)) |
+| «Orden de selección» (con sus plazas) | Orden de selección, invitación al validar (AC-09) | Si lo carga el jefe (SEL-27): con «Lo carga el jefe» siempre; con «Según su plaza», cuando todas sus plazas vigentes al inicio del periodo son de honorarios y está encendido «Los de honorarios los carga el jefe» (`faculty.head_loads_by_position`, «Parámetros › Docentes», apagado por omisión: apagado, «Según su plaza» elige en su turno). Ese docente sigue en la cola sin lugar ni turno y no recibe avisos ni la invitación automática (sigue en [Orden de selección](13-orden-de-seleccion.md)) |
 
 El ranking y la asignación siguen en [Asignación docente](12-asignacion-docente.md); las horas extra autorizadas
 (PL-04) también se ven ahí.
@@ -165,7 +165,7 @@ El ranking y la asignación siguen en [Asignación docente](12-asignacion-docent
 - `HC-08` — horas asignadas más horas fuera del ITCJ contra la banda de horas frente a grupo; avisa, no bloquea.
 - `HC-09` — no se asigna en bloques «No disponible».
 - `HC-22` — tope de la plaza administrativa.
-- `SEL-27` — «Orden de selección» de «Editar datos»: «Según su plaza» (nulo), «Lo carga el jefe» o «Elige en su turno»; lo cambia quien administra sus plazas.
+- `SEL-27` — «Orden de selección» de «Editar datos»: «Según su plaza» (nulo), «Lo carga el jefe» o «Elige en su turno»; lo cambia quien administra sus plazas. «Según su plaza» solo deja la carga al jefe con «Los de honorarios los carga el jefe» encendido (apagado por omisión).
 - `EXP-01` a `EXP-05` — la experiencia académica vale también en las materias equivalentes (misma materia, mismo nombre normalizado, equivalencia declarada, el veto gana); declarar, vetar o revocar recalcula el ranking de las dos materias. Lo que el docente ya declaró no cambia: lo que cambia es dónde cuenta.
 - `IN-01` — el docente ve su disponibilidad y su experiencia académica de solo lectura, porque las capturan los jefes.
 - `MN-08`, `MN-09` — el jefe de departamento no tiene «Docentes» en su menú; con el enfoque, solo Mi espacio y las

@@ -84,7 +84,16 @@ class SelectionEntry extends Model
      */
     public function hasTurn(): bool
     {
-        return $this->prior_choice_at === null && ! $this->loaded_by_head;
+        return ! $this->isPriorChoice() && ! $this->isLoadedByHead();
+    }
+
+    /**
+     * SEL-27: lo carga el jefe. Si además trae elección previa, gana la elección previa (SEL-16): ya trae sus grupos y
+     * confirma sus horas, así que se trata como elección previa en todos lados.
+     */
+    public function isLoadedByHead(): bool
+    {
+        return (bool) $this->loaded_by_head && ! $this->isPriorChoice();
     }
 
     /**

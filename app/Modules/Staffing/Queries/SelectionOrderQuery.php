@@ -55,7 +55,7 @@ final class SelectionOrderQuery
 
         return $entries->map(function (SelectionEntry $entry) use ($inTurn, $perSlot, $measured, $fixed, $detailFor): array {
             $prior = $entry->isPriorChoice();
-            $head = ! $prior && $entry->loaded_by_head;
+            $head = $entry->isLoadedByHead();
             $turn = $entry->hasTurn();
             $detail = $detailFor($entry);
             $fromCsv = $entry->source === SelectionEntrySource::Csv && $detail;
