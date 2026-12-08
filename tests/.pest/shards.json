@@ -84,6 +84,7 @@
         "Tests\\Browser\\Imports\\ImportWizardTest": 14.3701,
         "Tests\\Browser\\Imports\\TeacherEmailsImportTest": 5.2972,
         "Tests\\Browser\\Scheduling\\AgreementsTest": 9.6529,
+        "Tests\\Browser\\Scheduling\\CampusMapPlantersTest": 40.0,
         "Tests\\Browser\\Scheduling\\CampusMapStallsTest": 101.4,
         "Tests\\Browser\\Scheduling\\CampusMapTest": 7.6455,
         "Tests\\Browser\\Scheduling\\ParallelsTest": 16.6265,

@@ -70,7 +70,7 @@ function showDoors(on){if(on===!!doors)return;if(doors){scene.remove(doors);door
 // ---------- modo ----------
 // Contorno de cada elemento del borrador por su id: lo que el formulario abre se dibuja desde aquí.
 const OUT=new Map(),put=(id,shape,points)=>{if(id)OUT.set(id,{shape,points})};
-put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon',b.poly));D.SPACES.forEach(s=>put(s.eid,'polygon',s.poly));D.GROUNDS.forEach(g=>put(g.eid,'polygon',g.poly));D.GREENS.forEach(p=>put(p.eid,'polygon',p));
+put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon',b.poly));D.SPACES.forEach(s=>put(s.eid,'polygon',s.poly));D.GROUNDS.forEach(g=>put(g.eid,'polygon',g.poly));D.GREENS.forEach(p=>put(p.eid,'polygon',p));D.PLANTERS.forEach(l=>put(l.eid,'polygon',l.poly));
 D.WALKS.forEach(w=>put(w.eid,'line',w.p));D.DOORS.forEach(d=>put(d.eid,'point',[d.c]));D.STALLS.forEach(s=>put(s.id,'segment',[s.a,s.b]));
 // `tapped`: el id que el último toque eligió, hasta que la página conteste (enable): si es lo que abre, la cámara no se mueve.
 let selected,tapped=null;
@@ -104,8 +104,8 @@ const least=(items,score,max=()=>1/0)=>{let best=null,bs=1/0;for(const it of ite
 // tocar: se buscan por `p`, el punto del plano que se lee, y ahí un edificio tocado no cuenta (manda la pestaña).
 //   walkways   el andador del tramo más cercano, entre los que quedan a no más de la mitad de su ancho más 1.5 m
 //   entrances  la entrada más cercana, a 3 m o menos
-//   areas      el estacionamiento, la cancha o el área verde que contiene el punto (si son varios, el más chico) o, si
-//              ninguno, el terreno cuando lo contiene
+//   areas      el estacionamiento, la cancha, el área verde o la jardinera que contiene el punto (si son varios, el
+//              más chico) o, si ninguno, el terreno cuando lo contiene
 //   parkings   la fila de cajones cuya línea de frente queda a 1.5 m o menos (si son varias, la más cercana) y, si
 //              ninguna, el estacionamiento que contiene el punto
 // En las demás decide `h`, lo que el rayo del clic tocó (hit()): el espacio, con el interior de su edificio abierto, o el
@@ -118,8 +118,8 @@ function elementAt(p,tab,h={}){
   if(tab==='entrances')return least(D.DOORS,d=>Math.hypot(p.x-d.c[0],p.z-d.c[1]),()=>3);
   // Una fila del borrador trae su id como `id` (data.js no la toca); `least` lo lee de `eid`.
   const row=tab==='parkings'?least(D.STALLS.map(s=>({eid:s.id,a:s.a,b:s.b})),s=>segDist(p,s.a,s.b),()=>1.5):null;if(row)return row;
-  // Un área verde es su lista de puntos; un estacionamiento (tipo 7) o una cancha la llevan en `poly` (data.js).
-  const poly=a=>a.poly||a,over=(tab==='areas'?[...D.GROUNDS,...D.GREENS]:D.GROUNDS.filter(g=>g.kind===7)).filter(a=>inPoly(poly(a),p));
+  // Un área verde es su lista de puntos; un estacionamiento (tipo 7), una cancha o una jardinera la llevan en `poly` (data.js).
+  const poly=a=>a.poly||a,over=(tab==='areas'?[...D.GROUNDS,...D.GREENS,...D.PLANTERS]:D.GROUNDS.filter(g=>g.kind===7)).filter(a=>inPoly(poly(a),p));
   return least(over,a=>area(poly(a)))??(tab==='areas'&&inPoly(D.TERRAIN,p)&&D.TERRAIN_ID||null)}
 // Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto, antes de que el clic
 // abra otro interior.
