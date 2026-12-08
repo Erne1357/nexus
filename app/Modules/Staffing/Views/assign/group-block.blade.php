@@ -1,7 +1,7 @@
 {{--
     Un grupo en la vista por materia: a la izquierda su clave, su carrera dueña, su horario (un bloque por renglón, sin
     partirse) y sus horas; a la derecha los tres primeros lugares de su ranking (staffing::assign.candidate), el motivo
-    si se pidió desde ahí y sus acciones (staffing::assign.group-actions). Un grupo con docente va compacto: su docente
+    si se pidió desde ahí y sus acciones (staffing::assign.group-actions). Un grupo con docente va compacto y en la superficie «asignado» (LV-01): su docente
     (staffing::assign.assigned) y, a la derecha, sus acciones con «Siguiente sin docente» solo como icono, para que los
     asignados no tapen a los que faltan.
     «Ver el ranking completo» o «Cambiar» abre debajo el ranking completo con el historial, a todo el ancho, y al pie
@@ -17,14 +17,13 @@
 @php($compact = $row->hasTeacher())
 <article wire:key="group-{{ $group->id }}" data-group="{{ $group->id }}" data-testid="group-block" tabindex="-1"
     @class([
-        'grid scroll-mt-[calc(var(--shell-top)+3.5rem)] gap-x-5 px-4 transition-shadow focus:outline-none md:grid-cols-[10.5rem_minmax(0,1fr)] motion-reduce:transition-none',
-        'gap-y-2 py-2.5' => $compact,
-        'gap-y-3 py-3.5' => ! $compact,
-    ])>
+        'grid scroll-mt-[calc(var(--shell-top)+3.5rem)] gap-x-5 pe-4 transition-shadow focus:outline-none md:grid-cols-[10.5rem_minmax(0,1fr)] motion-reduce:transition-none',
+        'gap-y-2 py-2.5 ps-5 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $compact,
+        'gap-y-3 py-3.5 ps-4' => ! $compact,
+    ]) @if ($compact) data-assigned @endif>
     <div class="grid content-start gap-1">
-        <span class="flex items-center gap-2">
-            <span @class(['font-mono font-bold leading-none', 'text-[15px]' => $compact, 'text-xl' => ! $compact])>{{ $group->code }}</span>
-            <span class="badge badge-sm badge-neutral badge-soft font-mono font-semibold" title="{{ $group->ownerCareer?->name }}">{{ $group->ownerCareer?->code }}</span>
+        <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <x-core::group-ref :subject-code="$group->subject?->code" :group-code="$group->code" :career="$group->ownerCareer?->code" :career-name="$group->ownerCareer?->name" :assigned="$compact" />
             @if ($multiCampus && $group->campus !== null)
                 <x-core::campus-tag :campus="$group->campus" data-testid="group-campus-{{ $group->id }}" />
             @endif
@@ -85,7 +84,7 @@
     </div>
 
     @if ($open && isset($rankings[$group->id]))
-        <div id="ranking-{{ $group->id }}" class="min-w-0 overflow-hidden rounded-box border border-base-300 md:col-span-2" data-testid="full-ranking">
+        <div id="ranking-{{ $group->id }}" class="min-w-0 overflow-hidden rounded-box border border-base-300 bg-base-100 md:col-span-2" data-testid="full-ranking">
             @include('staffing::assign.ranking', ['group' => $group, 'ranking' => $rankings[$group->id], 'currentTeacherId' => $group->teacher_id, 'capped' => true])
             @include('staffing::assign.search')
             <details class="group/history border-t border-base-300" @if ($rankings[$group->id]->rows === []) open @endif>
