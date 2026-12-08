@@ -20,7 +20,7 @@ use Livewire\Component;
  * título y el periodo, sin assets de ubicatec ni visor (phpunit.xml la apaga para no pagar WebGL en las pruebas). El mismo
  * marcador sale si no hay publicación del mapa (`mapUrl` nulo).
  *
- * SEL-22: si un módulo dice que el Inicio de este perfil es otra pantalla (HomeDestination: el docente en su orden de
+ * SEL-23: si un módulo dice que el Inicio de este perfil es otra pantalla (HomeDestination: el docente en su orden de
  * selección va a la Oferta), la página redirige ahí, salvo con `?mapa=1`, que pide el mapa.
  */
 new #[Layout('layouts::app', ['fullBleed' => true])] #[Title('Inicio')] class extends Component

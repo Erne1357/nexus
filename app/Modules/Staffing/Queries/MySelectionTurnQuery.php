@@ -69,7 +69,7 @@ final class MySelectionTurnQuery
 
     /**
      * Si el usuario tiene, en su ficha de docente activa, un renglón sin cerrar en una selección viva del periodo: lo
-     * que le falta tomar, haya o no empezado su turno (SEL-22, el Inicio de la Oferta). Una sola consulta, con la
+     * que le falta tomar, haya o no empezado su turno (SEL-23, el Inicio de la Oferta). Una sola consulta, con la
      * misma regla de forTeacher.
      */
     public function hasOpenEntry(string $userId, Term $term): bool

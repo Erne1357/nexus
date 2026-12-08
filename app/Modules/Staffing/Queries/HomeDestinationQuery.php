@@ -6,7 +6,7 @@ use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Queries\HomeDestination;
 
 /**
- * SEL-22: mientras un docente está en su orden de selección, su pantalla de llegada es la Oferta (`staffing.offer`) y no
+ * SEL-23: mientras un docente está en su orden de selección, su pantalla de llegada es la Oferta (`staffing.offer`) y no
  * el mapa. Desde que se publica la selección de su departamento y hasta que su renglón cierra, o la selección termina o se
  * cancela. Solo con el perfil activo de Docente; los de elección previa (SEL-16, sin turno) y quienes no tienen renglón
  * en el periodo de carga siguen en el mapa. Una consulta (más la del periodo de carga, que el Actor

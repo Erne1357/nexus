@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  * lugar en la banda de llegada para que la credencial caiga donde estará (#694). Sin banda: con cambio de contraseña
  * pendiente (también el del NIP del SII, AC-12) o con el aviso de privacidad por aceptar (AC-22), porque la siguiente
  * página es la de cambiarla o la del aviso, o si la página no la tiene (una descarga, una página pública, una de otro puesto). Sin JSON redirige como
- * siempre. Quien está en su orden de selección y entra al Inicio llega a la Oferta (SEL-22, HomeDestination).
+ * siempre. Quien está en su orden de selección y entra al Inicio llega a la Oferta (SEL-23, HomeDestination).
  *
  * No guarda estado: el contexto se pide en cada respuesta (Octane).
  */
@@ -38,7 +38,7 @@ final class LoginResponse implements LoginResponseContract
         $pending = $user instanceof User
             && (AccessRequirements::mustChangePassword($user) || AccessRequirements::mustAcceptPrivacyNotice($user));
 
-        // SEL-22: llegar al Inicio de quien está en su orden de selección es llegar a la Oferta, para que la banda de
+        // SEL-23: llegar al Inicio de quien está en su orden de selección es llegar a la Oferta, para que la banda de
         // llegada caiga en la página que de verdad se abre y no en el mapa del que lo sacaría el redirect. Con una página
         // pedida, o con una pantalla pendiente (contraseña, aviso), no cambia nada.
         if (! $pending && $target->getTargetUrl() === route('home')) {

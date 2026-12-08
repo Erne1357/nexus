@@ -158,7 +158,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         $this->app->scoped(OrgTree::class, fn (Application $app): OrgTree => new OrgTree($app['cache.store']));
         $this->app->scoped(DrawerIds::class);
 
-        // SEL-22: el Inicio es el mapa salvo que un módulo de la derecha (Staffing) diga otra pantalla de llegada.
+        // SEL-23: el Inicio es el mapa salvo que un módulo de la derecha (Staffing) diga otra pantalla de llegada.
         $this->app->bindIf(HomeDestination::class, NoHomeDestination::class);
 
         // Singleton a propósito: las fuentes de fotos se registran una vez al arrancar (boot) y son closures sin estado;

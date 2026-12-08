@@ -5,7 +5,7 @@ namespace App\Modules\Core\Queries;
 use App\Modules\Core\Authorization\Actor;
 
 /**
- * A dónde va quien entra al Inicio cuando su pantalla de llegada no es el mapa (SEL-22): un módulo a la derecha de
+ * A dónde va quien entra al Inicio cuando su pantalla de llegada no es el mapa (SEL-23): un módulo a la derecha de
  * Scheduling, que es el dueño del mapa (la ruta `home`), puede decir «a este perfil, ahora, le toca otra pantalla»
  * sin que Scheduling lo importe. Staffing lo implementa para el docente en su orden de selección.
  *

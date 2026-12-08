@@ -620,7 +620,7 @@ final class Actor
     }
 
     /**
-     * Si el puesto activo es el de docente: su Inicio puede ser la Oferta durante su orden de selección (SEL-22).
+     * Si el puesto activo es el de docente: su Inicio puede ser la Oferta durante su orden de selección (SEL-23).
      */
     public function actsAsTeacher(): bool
     {

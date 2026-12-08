@@ -157,7 +157,7 @@ new class extends Component
         }
 
         return [
-            // SEL-22: si el Inicio de este perfil lleva a otra pantalla (el docente en su orden de selección, a la Oferta), el
+            // SEL-23: si el Inicio de este perfil lleva a otra pantalla (el docente en su orden de selección, a la Oferta), el
             // icono de Inicio sigue abriendo el mapa, con `?mapa=1`: es la vía al mapa mientras dura la selección.
             'home' => ['href' => $destination->urlFor($context) === null ? route('home') : route('home', [HomeDestination::MAP_QUERY => 1]), 'current' => $onHome],
             'bare' => $onHome,

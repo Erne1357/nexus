@@ -147,7 +147,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         $this->app->bind(TeacherWeeklyLoad::class, TeacherWeeklyLoadQuery::class);
         $this->app->bind(SelectionQueueMembership::class, SelectionQueueMembershipQuery::class);
         $this->app->bind(SelectionCsvHours::class, SelectionCsvHoursQuery::class);
-        // SEL-22: el Inicio del docente en su orden de selección es la Oferta, no el mapa (Scheduling no importa Staffing).
+        // SEL-23: el Inicio del docente en su orden de selección es la Oferta, no el mapa (Scheduling no importa Staffing).
         $this->app->bind(HomeDestination::class, HomeDestinationQuery::class);
     }
 
