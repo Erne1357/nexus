@@ -11,6 +11,7 @@ use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * SEL-25. El administrador cambia el turno de un docente que todavía no elige, con la selección publicada o en curso y
@@ -111,7 +112,11 @@ final class MoveSelectionTurn
         $user = $entry->teacher?->user;
 
         if ($user !== null) {
-            $user->notify((new SelectionTurnPublished($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $entry->slot_starts_at, $entry->slot_ends_at))->ofSelection((string) $selection->getKey()));
+            try {
+                $user->notify((new SelectionTurnPublished($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $entry->slot_starts_at, $entry->slot_ends_at))->ofSelection((string) $selection->getKey()));
+            } catch (Throwable $e) {
+                report($e);
+            }
         }
 
         return $entry;

@@ -58,7 +58,7 @@ abstract class SelectionNotice extends NexusNotification implements RoutesMailAd
      *
      * @return list<string>
      */
-    public function via(object $notifiable): array
+    final public function via(object $notifiable): array
     {
         $channels = $this->positionChannels() ?? match (true) {
             $notifiable instanceof AnonymousNotifiable => ['mail'],

@@ -35,7 +35,6 @@ use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
 use App\Modules\Staffing\Rules\SelectionMail;
-use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -107,7 +106,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public string $windowEnds = '14:00';
 
-    public ?int $slotMinutes = SelectionSlotMinutes::DEFAULT;
+    public ?int $slotMinutes = null;
 
     /** @var list<int> */
     public array $weekdays = [1, 2, 3, 4, 5];

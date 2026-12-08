@@ -10,6 +10,7 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Notifications\SelectionTurnStarting;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -203,4 +204,21 @@ it('SEL-25: un jefe de departamento no ve «Cambiar turno» ni puede cambiar un 
 
     expect($jefe->can('manage', $world->selection))->toBeFalse()
         ->and($world->entryOf($teacher)->slot_starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue();
+});
+
+it('SEL-25: si el aviso al docente falla, el turno queda movido y no se lanza la excepción', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->selection->update(['first_round_ends_at' => moveTurnAt('10:30')]);
+    $late = $world->teacher(slotStartsAt: moveTurnAt('09:00'), position: 1, name: 'Docente Movido Ficticio');
+    $world->teacher(slotStartsAt: moveTurnAt('10:00'), position: 2, name: 'Docente Dos Ficticio');
+    $before = $world->entryOf($late);
+
+    $dispatcher = Mockery::mock(Dispatcher::class);
+    $dispatcher->shouldReceive('send')->andThrow(new RuntimeException('correo caído'));
+    app()->instance(Dispatcher::class, $dispatcher);
+
+    app(MoveSelectionTurn::class)->handle($before, moveTurnAt('12:00'), $world->admin);
+
+    expect($before->fresh()->slot_starts_at->equalTo(moveTurnAt('12:00')))->toBeTrue()
+        ->and(Activity::query()->where('event', 'selection_turn_moved')->count())->toBe(1);
 });

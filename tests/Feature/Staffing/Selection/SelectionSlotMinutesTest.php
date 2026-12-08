@@ -105,3 +105,16 @@ it('SEL-08: el administrador cambia la duración en el paso de horario y un doce
     Livewire::actingAs(User::factory()->create())->test('staffing::pages.selection-admin', ['seleccion' => $selection->id])
         ->assertForbidden();
 });
+
+it('SEL-08: guardar el horario desde la pantalla sin tocar la duración conserva la guardada', function () {
+    $selection = Selection::factory()->create(['slot_minutes' => 25]);
+
+    Livewire::actingAs($this->actor)->test('staffing::pages.selection-admin', ['seleccion' => $selection->id])
+        ->set('startsOn', '2027-01-11')
+        ->assertHasNoErrors();
+
+    $selection = $selection->fresh();
+
+    expect($selection->slot_minutes)->toBe(25)
+        ->and($selection->starts_at)->not->toBeNull();
+});
