@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  * Estado en vivo de una selección publicada para el monitor del admin (diseño 6.8): turno vigente, avance por docente
  * (horas y grupos que lleva), ronda extra, renglones sin resolver y, por SEL-13, el acceso a Nexus de cada docente de
  * la cola: con acceso, invitado (invitación vigente), pendiente (con su motivo) o sin correo. Una consulta por cada
- * cosa, sin importar la cola.
+ * cosa, sin importar la cola. Quien no tiene turno (SelectionEntry::hasTurn) sale aparte, en `prior` (elección previa,
+ * SEL-16) o en `head` (lo carga el jefe, SEL-27), y no cuenta en el avance; su acceso sí, para invitarlo a mano.
  *
  * SEL-24: el monitor es donde el admin invita a mano. `missing` (sin acceso ni invitación vigente) e `invited` (con una
  * vigente, que todavía no entra) llevan cuándo salió su última invitación (`users.access_invited_at`, null si nunca);
@@ -53,7 +54,7 @@ final class SelectionMonitorQuery
     ) {}
 
     /**
-     * @return array{current: ?SelectionEntry, current_name: ?string, rows: list<Row>, prior: list<Row>, done: int, total: int, groups_taken: int, groups_total: int, hours_taken: int, hours_total: int, waiting: int, extra: list<Row>, unresolved: list<Row>, access: Access}
+     * @return array{current: ?SelectionEntry, current_name: ?string, rows: list<Row>, prior: list<Row>, head: list<Row>, done: int, total: int, groups_taken: int, groups_total: int, hours_taken: int, hours_total: int, waiting: int, extra: list<Row>, unresolved: list<Row>, access: Access}
      */
     public function for(Selection $selection, CarbonImmutable $now): array
     {
@@ -78,7 +79,7 @@ final class SelectionMonitorQuery
                 'entry' => $entry,
                 'name' => $entry->teacher?->name ?? $entry->csv_name,
                 // SEL-07: el puesto administrativo con el que pasa primero en la orden (tarea 1.54), o nulo.
-                'admin_post' => $entry->isPriorChoice() ? null : $entry->administrative_post,
+                'admin_post' => $entry->hasTurn() ? $entry->administrative_post : null,
                 'hours' => (int) $taken->sum('hours'),
                 'administrative' => $administrative[$entry->teacher_id] ?? null,
                 'target' => $targets[$entry->teacher_id] ?? TeachingHours::fromCsvHours((int) $entry->base_hours),
@@ -105,20 +106,22 @@ final class SelectionMonitorQuery
         $missing = $rows->filter(fn (array $row): bool => ! in_array($row['access'], ['access', 'invited'], true))->map($accessRow)->values();
 
         $taken = $groups->whereNotNull('teacher_id');
+        $withTurn = $entries->filter(fn (SelectionEntry $entry): bool => $entry->hasTurn());
 
         return [
             'current' => $current,
             'current_name' => $rows->firstWhere('current', true)['name'] ?? null,
-            'rows' => $rows->reject(fn (array $row): bool => $row['entry']->isPriorChoice())->values()->all(),
-            // SEL-16: quien ya trae sus grupos no tiene turno; sale aparte y no cuenta en el avance de los turnos.
+            'rows' => $rows->filter(fn (array $row): bool => $row['entry']->hasTurn())->values()->all(),
+            // SEL-16 y SEL-27: quien ya trae sus grupos o lo carga el jefe no tiene turno; sale aparte y no cuenta en el avance de los turnos.
             'prior' => $rows->filter(fn (array $row): bool => $row['entry']->isPriorChoice())->values()->all(),
-            'done' => $entries->where('status', SelectionEntryStatus::Done)->whereNull('prior_choice_at')->count(),
-            'total' => $entries->whereNull('prior_choice_at')->count(),
+            'head' => $rows->filter(fn (array $row): bool => ! $row['entry']->isPriorChoice() && $row['entry']->loaded_by_head)->values()->all(),
+            'done' => $withTurn->where('status', SelectionEntryStatus::Done)->count(),
+            'total' => $withTurn->count(),
             'groups_taken' => $taken->count(),
             'groups_total' => $groups->count(),
             'hours_taken' => (int) $taken->sum('hours'),
             'hours_total' => (int) $groups->sum('hours'),
-            'waiting' => $entries->where('status', SelectionEntryStatus::Waiting)->count(),
+            'waiting' => $withTurn->where('status', SelectionEntryStatus::Waiting)->count(),
             'extra' => $rows->filter(fn (array $row): bool => $row['entry']->status === SelectionEntryStatus::PendingExtra)->values()->all(),
             'unresolved' => $rows->filter(fn (array $row): bool => $row['entry']->status === SelectionEntryStatus::Unresolved)->values()->all(),
             'access' => [

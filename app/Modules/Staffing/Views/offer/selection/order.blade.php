@@ -3,7 +3,7 @@
     en un párrafo y la tabla por escalón (SEL-06 y SEL-07): lugar, docente («tú»), turno (con «empate» si comparte la
     media hora), escalón («TC → ¾» y cuántos criterios, o las horas del CSV), los cuatro criterios con su marca (y su
     texto para lectores de pantalla), antigüedad y estado. Quien no viene en el CSV va después, sin datos (SEL-10), y quien falla un criterio del CSV, al final de todo (SEL-06). Quien
-    ya trae sus grupos (elección previa, SEL-16) va arriba y aparte, sin lugar ni turno y con sus horas. Quien mira ve el detalle de los demás solo con permiso o con el parámetro encendido (SEL-26); si no, una sola lista por lugar. Con el orden fijo del departamento (SEL-22) va por día, sin escalón ni criterios. Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
+    ya trae sus grupos (elección previa, SEL-16) va arriba y aparte, sin lugar ni turno y con sus horas; quien carga el jefe (SEL-27), aparte, sin lugar ni turno, también para los compañeros. Quien mira ve el detalle de los demás solo con permiso o con el parámetro encendido (SEL-26); si no, una sola lista por lugar. Con el orden fijo del departamento (SEL-22) va por día, sin escalón ni criterios. Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
 --}}
 @use('App\Modules\Scheduling\Validation\Minutes')
 @use('Carbon\CarbonImmutable')
@@ -27,7 +27,7 @@
     $fixed = $selection->hasFixedOrder();
     // SEL-26: si a alguien se le oculta el detalle (escalón, criterios), los renglones van en una sola lista por lugar.
     $flat = ! $fixed && collect($order)->contains('detail', false);
-    $tiers = collect($order)->groupBy(fn ($row) => match (true) { $row['prior'] => 'prior', $flat => 'all', $row['fixed'] && $row['slot'] !== null => 'day-'.CarbonImmutable::parse($row['slot'])->setTimezone(config('app.timezone'))->format('Y-m-d'), $row['last'] => 'last', $row['admin_post'] !== null => 'admin', $row['source'] === 'appended' => 'nd', default => (string) $row['tier'] }, preserveKeys: false);
+    $tiers = collect($order)->groupBy(fn ($row) => match (true) { $row['prior'] => 'prior', $row['head'] => 'head', $flat => 'all', $row['fixed'] && $row['slot'] !== null => 'day-'.CarbonImmutable::parse($row['slot'])->setTimezone(config('app.timezone'))->format('Y-m-d'), $row['last'] => 'last', $row['admin_post'] !== null => 'admin', $row['source'] === 'appended' => 'nd', default => (string) $row['tier'] }, preserveKeys: false);
     $extraStarts = $selection->extra_round_starts_at?->setTimezone(config('app.timezone'));
 @endphp
 <x-drawer wire:model.live="showOrder" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="selection-order-title" data-testid="selection-order-drawer">
@@ -58,14 +58,14 @@
                     @foreach ($tiers as $key => $rows)
                         <section wire:key="tier-{{ $key }}" aria-labelledby="tier-title-{{ $key }}" class="min-w-0">
                             <h3 id="tier-title-{{ $key }}" class="mb-1.5 flex items-baseline gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">
-                                {{ str_starts_with($key, 'day-') ? ucfirst(CarbonImmutable::parse(substr($key, 4))->locale('es')->isoFormat('dddd D [de] MMMM')) : match ($key) { 'all' => 'Orden de elección', 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · por antigüedad en Nexus', 'last' => 'Al final · no cumplen todos los criterios', default => $rows->first()['tier_label'] } }}
+                                {{ str_starts_with($key, 'day-') ? ucfirst(CarbonImmutable::parse(substr($key, 4))->locale('es')->isoFormat('dddd D [de] MMMM')) : match ($key) { 'all' => 'Orden de elección', 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'head' => 'Lo carga el jefe · sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · por antigüedad en Nexus', 'last' => 'Al final · no cumplen todos los criterios', default => $rows->first()['tier_label'] } }}
                                 <span class="font-mono">{{ $rows->count() }}</span>
                             </h3>
                             <ol class="divide-y divide-base-300 rounded-box border border-base-300 [&>li:first-child]:rounded-t-box [&>li:last-child]:rounded-b-box">
                                 @foreach ($rows as $row)
                                     @php($me = $teacher !== null && $row['teacher_id'] === $teacher->id)
-                                    <li wire:key="order-{{ $row['position'] }}-{{ $row['teacher_id'] }}" data-testid="{{ $row['prior'] ? 'order-row-prior-'.$row['teacher_id'] : 'order-row-'.$row['position'] }}" @class(['grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 gap-y-1 px-3 py-2.5 min-w-0', 'bg-info/10' => $me])>
-                                        <span @class(['pt-0.5 text-end font-mono', 'font-semibold text-info' => $row['in_turn'], 'text-neutral' => ! $row['in_turn']])>{{ $row['prior'] ? '—' : $row['position'] }}</span>
+                                    <li wire:key="order-{{ $row['position'] }}-{{ $row['teacher_id'] }}" data-testid="{{ match (true) { $row['prior'] => 'order-row-prior-'.$row['teacher_id'], $row['head'] => 'order-row-head-'.$row['teacher_id'], default => 'order-row-'.$row['position'] } }}" @class(['grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2 gap-y-1 px-3 py-2.5 min-w-0', 'bg-info/10' => $me])>
+                                        <span @class(['pt-0.5 text-end font-mono', 'font-semibold text-info' => $row['in_turn'], 'text-neutral' => ! $row['in_turn']])>{{ $row['prior'] || $row['head'] ? '—' : $row['position'] }}</span>
                                         <div class="min-w-0 space-y-1">
                                             <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                                                 <p class="flex min-w-[10rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1">
@@ -77,7 +77,7 @@
                                                 @include('staffing::offer.selection.status', ['status' => $row['status'], 'inTurn' => $row['in_turn'], 'confirmation' => $row['confirmation']])
                                             </div>
                                             <p class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[13px] text-neutral">
-                                                @if ($row['prior'])
+                                                @if ($row['prior'] || $row['head'])
                                                     <span>Sin turno</span>
                                                     @if ($row['hours'] !== null)<span><b class="font-mono text-base-content">{{ $row['hours'] }} h</b> de sus grupos escritos en la relación</span>@endif
                                                 @else

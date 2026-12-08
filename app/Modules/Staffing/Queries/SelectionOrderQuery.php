@@ -21,11 +21,13 @@ use Carbon\CarbonImmutable;
  * escalón final (SEL-06: «TC → ¾» con un criterio fallido), los cuatro criterios del CSV, la antigüedad, el estado del
  * renglón, si comparte la media hora con otro (SEL-07) y si está en turno ahora. Quien no viene en el CSV (SEL-10) va
  * sin escalón ni criterios y con su fecha de ingreso. Quien tiene elección previa (SEL-16) va aparte, primero, sin lugar ni turno y con sus horas (`prior`, `hours`); no
- * comparte turno con nadie; `confirmation` es `pending` (falta confirmar sus horas de más, SEL-16 ampliada), `confirmed` o nulo. Tres consultas. `admin_post` es el puesto administrativo guardado en el renglón (SEL-07, RecomputeSelectionOrder), o nulo. `last` dice si falla al
+ * comparte turno con nadie; `confirmation` es `pending` (falta confirmar sus horas de más, SEL-16 ampliada), `confirmed` o nulo. Quien
+ * carga el jefe (SEL-27) también va aparte, sin lugar ni turno, con el estado `loaded_by_head` (`head`); un compañero lo ve
+ * como a los demás: nombre y estado. Tres consultas. `admin_post` es el puesto administrativo guardado en el renglón (SEL-07, RecomputeSelectionOrder), o nulo. `last` dice si falla al
  * menos un criterio del CSV y por eso elige al final de todo (SEL-06, confirmado el 7 de diciembre de 2026). `fixed` dice que
  * el renglón viene del orden fijo del departamento (SEL-22): su lugar y su turno no salen de criterios.
  *
- * @phpstan-type OrderRow array{position: int, slot_index: int, name: string, slot: ?string, extra_slot: ?string, plaza_tier_label: ?string, tier_label: ?string, criteria: ?array{auto_eval: ?bool, prior_compliance: ?bool, partials_1: ?bool, partials_2: ?bool}, seniority: ?string, status: string, source: string, teacher_id: ?string, base_hours: ?int, failed_criteria: ?int, tier: ?int, hired_on: ?string, tie: bool, in_turn: bool, prior: bool, hours: ?int, confirmation: ?string, admin_post: ?string, last: bool, fixed: bool, detail: bool}
+ * @phpstan-type OrderRow array{position: int, slot_index: int, name: string, slot: ?string, extra_slot: ?string, plaza_tier_label: ?string, tier_label: ?string, criteria: ?array{auto_eval: ?bool, prior_compliance: ?bool, partials_1: ?bool, partials_2: ?bool}, seniority: ?string, status: string, source: string, teacher_id: ?string, base_hours: ?int, failed_criteria: ?int, tier: ?int, hired_on: ?string, tie: bool, in_turn: bool, prior: bool, head: bool, hours: ?int, confirmation: ?string, admin_post: ?string, last: bool, fixed: bool, detail: bool}
  */
 final class SelectionOrderQuery
 {
@@ -46,13 +48,15 @@ final class SelectionOrderQuery
             ->orderBy('id')
             ->get();
         $inTurn = $this->turns->entriesInTurn($selection, $now ?? CarbonImmutable::now())->keyBy('id')->all();
-        $perSlot = $entries->reject(fn (SelectionEntry $entry): bool => $entry->isPriorChoice())->countBy('slot_index');
+        $perSlot = $entries->filter(fn (SelectionEntry $entry): bool => $entry->hasTurn())->countBy('slot_index');
         $measured = $this->priorHours->forSelection($selection, $entries);
         $fixed = $selection->hasFixedOrder();
         $detailFor = $this->detailFor($selection, $viewer);
 
         return $entries->map(function (SelectionEntry $entry) use ($inTurn, $perSlot, $measured, $fixed, $detailFor): array {
             $prior = $entry->isPriorChoice();
+            $head = ! $prior && $entry->loaded_by_head;
+            $turn = $entry->hasTurn();
             $detail = $detailFor($entry);
             $fromCsv = $entry->source === SelectionEntrySource::Csv && $detail;
 
@@ -71,19 +75,24 @@ final class SelectionOrderQuery
                     'partials_2' => $entry->partials_2,
                 ] : null,
                 'seniority' => $fromCsv && $entry->seniority_years !== null ? self::years($entry->seniority_years) : null,
-                'status' => $prior ? 'prior_choice' : $entry->status->value,
+                'status' => match (true) {
+                    $prior => 'prior_choice',
+                    $head => 'loaded_by_head',
+                    default => $entry->status->value,
+                },
                 'source' => $entry->source->value,
                 'teacher_id' => $entry->teacher_id,
                 'base_hours' => $detail ? $entry->base_hours : null,
                 'failed_criteria' => $detail ? ($fromCsv ? $entry->failed_criteria : 0) : null,
                 'tier' => $fromCsv ? $entry->tier : null,
                 'hired_on' => $fromCsv || ! $detail ? null : $entry->hired_on?->toDateString(),
-                'tie' => ! $prior && ($perSlot[$entry->slot_index] ?? 0) > 1,
+                'tie' => $turn && ($perSlot[$entry->slot_index] ?? 0) > 1,
                 'in_turn' => isset($inTurn[$entry->getKey()]),
                 'prior' => $prior,
-                'admin_post' => $prior || ! $detail ? null : $entry->administrative_post,
-                'last' => $detail && ! $prior && $entry->failsCriteria(),
-                'fixed' => $fixed && ! $prior,
+                'head' => $head,
+                'admin_post' => ! $turn || ! $detail ? null : $entry->administrative_post,
+                'last' => $detail && $turn && $entry->failsCriteria(),
+                'fixed' => $fixed && $turn,
                 'detail' => $detail,
                 'hours' => $prior && $detail ? ($measured[$entry->getKey()]['hours'] ?? 0) : null,
                 'confirmation' => match (true) {

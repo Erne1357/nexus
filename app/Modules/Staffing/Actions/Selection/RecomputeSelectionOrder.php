@@ -20,13 +20,17 @@ use Illuminate\Validation\ValidationException;
  * Recalcula `position` y `slot_index` de la cola de una selección (SEL-07, SEL-10; los docentes con puesto administrativo, primero) y, si ya tiene fecha de inicio, la
  * hora de cada turno (SEL-08) y el fin de la primera ronda. SEL-16: quien tiene elección previa en el periodo y la
  * modalidad de la selección queda `done` con `prior_choice_at`, sin lugar ni turno, y no entra al orden ni a los turnos
- * (conserva su renglón del CSV, con sus criterios, si lo trae). Lo llaman las Actions que cambian la cola o la ventana,
- * dentro de su transacción; no deja bitácora propia.
+ * (conserva su renglón del CSV, con sus criterios, si lo trae). SEL-27: en cada recálculo del borrador fija en cada
+ * renglón si al docente lo carga el jefe (Teacher::loadedByHead, con sus plazas vigentes al inicio del periodo, en una
+ * consulta para toda la cola); ese renglón sigue en la cola, esperando, sin lugar ni turno, y no gasta un turno. Publicada
+ * la selección, la marca ya no cambia. Lo llaman las Actions que cambian la cola o la ventana, dentro de su transacción;
+ * no deja bitácora propia.
  *
  * SEL-22: con el orden fijo del departamento (`order_mode = fixed`) no se agrega a nadie a la fila ni se reordena: cada
  * renglón conserva el lugar y el turno con que lo cargó SetFixedSelectionOrder. Solo entran, sin turno, los docentes del
- * departamento con elección previa (SEL-16); en borrador, el que ya no la tiene se borra, porque no tiene turno en el orden.
- * Un docente con turno en el orden fijo no recibe elección previa (se rechaza): primero se vuelve a cargar el orden sin él.
+ * departamento con elección previa (SEL-16) y, en borrador, los que carga el jefe (SEL-27); en borrador, el que ya no
+ * tiene ninguna de las dos marcas se borra, porque no tiene turno en el orden. Un docente con turno en el orden fijo no
+ * recibe elección previa ni puede quedar como que lo carga el jefe (se rechaza): primero se vuelve a cargar el orden sin él.
  */
 final class RecomputeSelectionOrder
 {
@@ -89,6 +93,16 @@ final class RecomputeSelectionOrder
             ->all();
     }
 
+    /**
+     * SEL-27: los docentes que carga el jefe al inicio del periodo de la selección, como subconsulta.
+     *
+     * @return Builder<Teacher>
+     */
+    public function headLoadedTeachers(Selection $selection): Builder
+    {
+        return Teacher::query()->loadedByHead($selection->term()->firstOrFail(['id', 'starts_on'])->starts_on)->select('teachers.id');
+    }
+
     public function handle(Selection $selection): void
     {
         if ($selection->hasFixedOrder()) {
@@ -107,6 +121,7 @@ final class RecomputeSelectionOrder
                 'prior_choice_at' => null,
                 'status' => SelectionEntryStatus::Waiting,
             ]);
+            $this->markHeadLoaded($selection);
         }
 
         $selection->entries()->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->update(['prior_choice_at' => now()]);
@@ -117,9 +132,10 @@ final class RecomputeSelectionOrder
             'slot_starts_at' => null,
             'slot_ends_at' => null,
         ]);
+        $this->clearHeadLoadedTurns($selection);
 
         $entries = $selection->entries()->with('teacher:id,name,hired_on')
-            ->whereNull('prior_choice_at')
+            ->withTurn()
             ->get();
 
         // SEL-07: los docentes con puesto administrativo vigente al inicio de la selección (o hoy, sin fecha) van primero.
@@ -184,9 +200,19 @@ final class RecomputeSelectionOrder
         if ($withTurn->isNotEmpty()) {
             throw ValidationException::withMessages(['teacher' => $withTurn->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22): para darle elección previa, primero vuelve a cargar el orden sin él.")->all()]);
         }
-        $present = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();
 
-        foreach (self::pool($selection)->whereKey($prior)->whereKeyNot($present)->get(['id', 'hired_on']) as $teacher) {
+        $draft = $selection->status === SelectionStatus::Draft;
+
+        if ($draft) {
+            $selection->entries()->whereNotNull('prior_choice_at')->whereNotIn('teacher_id', $prior)->delete();
+        }
+
+        $present = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();
+        $appended = self::pool($selection)->whereKeyNot($present)
+            ->where(fn (Builder $query) => $query->whereKey($prior)->when($draft, fn (Builder $query) => $query->orWhereIn('teachers.id', $this->headLoadedTeachers($selection))))
+            ->get(['id', 'hired_on']);
+
+        foreach ($appended as $teacher) {
             $selection->entries()->create([
                 'teacher_id' => $teacher->getKey(),
                 'source' => SelectionEntrySource::Appended,
@@ -195,8 +221,18 @@ final class RecomputeSelectionOrder
             ]);
         }
 
-        if ($selection->status === SelectionStatus::Draft) {
-            $selection->entries()->whereNotNull('prior_choice_at')->whereNotIn('teacher_id', $prior)->delete();
+        if ($draft) {
+            $this->markHeadLoaded($selection);
+
+            // SEL-27, como SEL-16: quien tiene turno en el orden fijo no puede quedar como que lo carga el jefe.
+            $listed = $selection->entries()->with('teacher:id,name')->where('loaded_by_head', true)->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->get();
+
+            if ($listed->isNotEmpty()) {
+                throw ValidationException::withMessages(['teacher' => $listed->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno».")->all()]);
+            }
+
+            // Sin turno en el orden, sin elección previa y sin que lo cargue el jefe ya no tiene lugar en la cola.
+            $selection->entries()->whereNull('slot_starts_at')->where('loaded_by_head', false)->whereNotIn('teacher_id', $prior)->delete();
         }
 
         $selection->entries()->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->update(['prior_choice_at' => now()]);
@@ -212,12 +248,36 @@ final class RecomputeSelectionOrder
     }
 
     /**
-     * El fin de la primera ronda: el del último turno de la cola (quien no tiene turno, SEL-16, no cuenta). Lo usan el
-     * orden fijo (SEL-22) y el cambio de un turno ya publicado (SEL-25, MoveSelectionTurn).
+     * SEL-27: fija en cada renglón con docente si lo carga el jefe, con dos escrituras para toda la cola.
+     */
+    private function markHeadLoaded(Selection $selection): void
+    {
+        $heads = $this->headLoadedTeachers($selection);
+
+        $selection->entries()->where('loaded_by_head', false)->whereIn('teacher_id', $heads)->update(['loaded_by_head' => true]);
+        $selection->entries()->where('loaded_by_head', true)->whereNotIn('teacher_id', $heads)->update(['loaded_by_head' => false]);
+    }
+
+    /**
+     * SEL-27: quien carga el jefe sigue esperando en la cola, sin lugar ni turno.
+     */
+    private function clearHeadLoadedTurns(Selection $selection): void
+    {
+        $selection->entries()->where('loaded_by_head', true)->update([
+            'position' => 0,
+            'slot_index' => 0,
+            'slot_starts_at' => null,
+            'slot_ends_at' => null,
+        ]);
+    }
+
+    /**
+     * El fin de la primera ronda: el del último turno de la cola (quien no tiene turno, SEL-16 y SEL-27, no cuenta). Lo
+     * usan el orden fijo (SEL-22) y el cambio de un turno ya publicado (SEL-25, MoveSelectionTurn).
      */
     public function refreshFirstRoundEnd(Selection $selection): void
     {
-        $last = $selection->entries()->whereNull('prior_choice_at')->whereNotNull('slot_ends_at')->orderByDesc('slot_ends_at')->first(['id', 'slot_ends_at']);
+        $last = $selection->entries()->withTurn()->whereNotNull('slot_ends_at')->orderByDesc('slot_ends_at')->first(['id', 'slot_ends_at']);
 
         $selection->update(['first_round_ends_at' => $last?->slot_ends_at]);
     }

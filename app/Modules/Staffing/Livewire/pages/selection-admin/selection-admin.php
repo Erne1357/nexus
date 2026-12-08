@@ -701,17 +701,17 @@ new #[Title('Orden de selección')] class extends Component
             1 => $selection->loads()->exists() ? [] : ['Deja al menos una carga incluida.'],
             2 => $this->csvBlockers($selection),
             3 => ($n = $this->unreviewed($selection)) > 0 ? ["Faltan {$n} ".($n === 1 ? 'materia' : 'materias').' por revisar.'] : [],
-            5 => $this->allPriorChoice($selection) ? [] : ($selection->starts_at === null ? ['Elige cuándo empieza.'] : ($selection->starts_at->isFuture() ? [] : ['La fecha de inicio debe estar en el futuro.'])),
+            5 => $this->withoutTurns($selection) ? [] : ($selection->starts_at === null ? ['Elige cuándo empieza.'] : ($selection->starts_at->isFuture() ? [] : ['La fecha de inicio debe estar en el futuro.'])),
             default => [],
         };
     }
 
     /**
-     * SEL-16: si todos los de la cola son elección previa no hay turnos y no se pide fecha de inicio (como PublishSelection).
+     * SEL-16 y SEL-27: si nadie de la cola tiene turno no se pide fecha de inicio (como PublishSelection).
      */
-    private function allPriorChoice(Selection $selection): bool
+    private function withoutTurns(Selection $selection): bool
     {
-        return $selection->entries()->exists() && ! $selection->entries()->whereNull('prior_choice_at')->exists();
+        return $selection->entries()->exists() && ! $selection->entries()->withTurn()->exists();
     }
 
     /**

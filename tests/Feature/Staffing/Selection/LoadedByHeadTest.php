@@ -1,0 +1,300 @@
+<?php
+
+use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Faculty\Actions\UpdateTeacher;
+use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherDepartment;
+use App\Modules\Faculty\Models\TeacherPosition;
+use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
+use App\Modules\Staffing\Actions\Selection\CancelSelection;
+use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
+use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
+use App\Modules\Staffing\Actions\Selection\PublishSelection;
+use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
+use App\Modules\Staffing\Actions\Selection\SetFixedSelectionOrder;
+use App\Modules\Staffing\Enums\SelectionEntryStatus;
+use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Notifications\SelectionCancelled;
+use App\Modules\Staffing\Notifications\SelectionExtraRoundScheduled;
+use App\Modules\Staffing\Notifications\SelectionTurnPublished;
+use App\Modules\Staffing\Notifications\SelectionTurnStarting;
+use App\Modules\Staffing\Queries\MySelectionTurnQuery;
+use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Queries\SelectionOrderQuery;
+use Carbon\CarbonImmutable;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\Support\Staffing\SelectionWorld;
+
+/*
+| SEL-27 «Docentes que carga el jefe» (tarea 1.132; decisión delegada por el usuario el 8 de diciembre de 2026): el
+| docente de honorarios o interino no usa Nexus. Sigue en la cola, sin lugar ni turno, para que el jefe lo elija en
+| «Asignar a…», pero no recibe avisos de turno ni de cancelación ni la invitación de SEL-13. La marca se fija en el
+| borrador. Nombres ficticios.
+*/
+
+/**
+ * Una selección en borrador del mundo de pruebas, con su horario de turnos de 30 minutos.
+ */
+function headWorld(): SelectionWorld
+{
+    $world = SelectionWorld::create(SelectionStatus::Draft);
+    $world->selection->update(['starts_at' => CarbonImmutable::now()->addDays(3)->setTime(9, 0), 'window_starts' => '09:00', 'window_ends' => '15:00', 'weekdays' => [1, 2, 3, 4, 5], 'slot_minutes' => 30]);
+
+    return $world;
+}
+
+/**
+ * Un docente del departamento con usuario y una sola plaza, de honorarios salvo que `$honorarios` sea falso, sin renglón:
+ * el recálculo lo agrega a la cola.
+ */
+function honorariosTeacher(SelectionWorld $world, string $name, bool $honorarios = true): Teacher
+{
+    $teacher = Teacher::factory()->create(['name' => $name, 'user_id' => User::factory()->create()->id]);
+    $honorarios ? TeacherPosition::factory()->for($teacher)->honorarios()->create() : TeacherPosition::factory()->for($teacher)->asignatura(20)->create();
+    TeacherDepartment::factory()->create(['teacher_id' => $teacher->id, 'department_id' => $world->department->id]);
+
+    return $teacher;
+}
+
+/**
+ * Un docente con el renglón que el recálculo del borrador le deja a quien carga el jefe: sin lugar ni turno.
+ */
+function headEntryTeacher(SelectionWorld $world, string $name): Teacher
+{
+    return $world->teacher(name: $name, entry: ['loaded_by_head' => true, 'position' => 0, 'slot_index' => 0, 'slot_starts_at' => null, 'slot_ends_at' => null]);
+}
+
+/**
+ * Carga el orden fijo del departamento con un turno de 40 minutos por docente, en ese orden (SEL-22).
+ *
+ * @param  list<Teacher>  $teachers
+ * @return array{entries: int, prior: int}
+ */
+function headFixedOrder(SelectionWorld $world, array $teachers, CarbonImmutable $start): array
+{
+    $turns = array_map(fn (Teacher $teacher, int $i): array => ['teacher' => $teacher, 'starts_at' => $start->addMinutes($i * 40), 'ends_at' => $start->addMinutes(($i + 1) * 40)], $teachers, array_keys($teachers));
+
+    return app(SetFixedSelectionOrder::class)->handle($world->selection, $turns, 40, '08:00', '15:00', [1, 2, 3, 4, 5], $world->admin);
+}
+
+it('SEL-27: en el borrador, quien carga el jefe queda en la cola sin lugar ni turno y no gasta un turno', function () {
+    $world = headWorld();
+    $uno = $world->teacher(position: 1, name: 'Docente Uno', entry: ['seniority_years' => 20]);
+    $dos = $world->teacher(position: 2, name: 'Docente Dos', entry: ['seniority_years' => 10]);
+    $honorarios = honorariosTeacher($world, 'Docente Honorarios');
+    $marcado = $world->teacher(position: 3, name: 'Docente Marcado');
+    $marcado->update(['loaded_by_head' => true]);
+
+    app(RecomputeSelectionOrder::class)->handle($world->selection->fresh());
+
+    foreach ([$honorarios, $marcado] as $teacher) {
+        expect($world->entryOf($teacher))
+            ->loaded_by_head->toBeTrue()
+            ->hasTurn()->toBeFalse()
+            ->position->toBe(0)
+            ->slot_starts_at->toBeNull()
+            ->status->toBe(SelectionEntryStatus::Waiting);
+    }
+
+    expect($world->entryOf($uno))->position->toBe(1)->hasTurn()->toBeTrue()
+        ->and($world->entryOf($dos))->position->toBe(2)->slot_index->toBe(1)
+        ->and($world->selection->fresh()->first_round_ends_at->equalTo($world->entryOf($dos)->slot_ends_at))->toBeTrue();
+
+    Livewire::actingAs($world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $world->selection->id])
+        ->call('goTo', 6)
+        ->assertSet('step', 6)
+        ->assertSeeHtml('data-testid="preview-head"')
+        ->assertSee('Lo carga el jefe · 2');
+});
+
+it('SEL-27: en el borrador, cambiar la ficha y recalcular le da o le quita el turno', function () {
+    $world = headWorld();
+    $uno = $world->teacher(position: 1, name: 'Docente Uno');
+    $honorarios = honorariosTeacher($world, 'Docente Honorarios');
+    $recompute = fn () => app(RecomputeSelectionOrder::class)->handle($world->selection->fresh());
+    $recompute();
+
+    expect($world->entryOf($honorarios)->hasTurn())->toBeFalse();
+
+    app(UpdateTeacher::class)->handle($honorarios, ['loaded_by_head' => false], $world->admin);
+    app(UpdateTeacher::class)->handle($uno, ['loaded_by_head' => true], $world->admin);
+    $recompute();
+
+    expect($world->entryOf($honorarios))->hasTurn()->toBeTrue()->position->toBe(1)->slot_starts_at->not->toBeNull()
+        ->and($world->entryOf($uno))->hasTurn()->toBeFalse()->position->toBe(0)->slot_starts_at->toBeNull();
+});
+
+it('SEL-27: al publicar no recibe aviso de turno ni la invitación de SEL-13, y después cambiar su ficha ya no cambia la cola', function () {
+    Notification::fake();
+    $world = headWorld();
+    $world->group('A');
+    $uno = $world->teacher(position: 1, name: 'Docente Uno');
+    $honorarios = honorariosTeacher($world, 'Docente Honorarios');
+
+    foreach (['uno.ficticio@gmail.com' => $uno, 'honorarios.ficticio@gmail.com' => $honorarios] as $email => $teacher) {
+        $teacher->update(['email' => $email]);
+        $teacher->user->forceFill(['password' => null, 'access_invited_at' => null])->save();
+    }
+
+    app(PublishSelection::class)->handle($world->selection->fresh(), $world->admin);
+
+    Notification::assertSentTo($uno->user, SelectionTurnPublished::class);
+    Notification::assertNotSentTo($honorarios->user, SelectionTurnPublished::class);
+    Notification::assertSentOnDemandTimes(AccessInvitation::class, 1);
+    Notification::assertSentOnDemand(AccessInvitation::class, fn (AccessInvitation $notice, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'uno.ficticio@gmail.com');
+
+    app(UpdateTeacher::class)->handle($honorarios, ['loaded_by_head' => false], $world->admin);
+    app(AdvanceSelections::class)->handle(CarbonImmutable::now());
+
+    expect($world->entryOf($honorarios))->loaded_by_head->toBeTrue()->slot_starts_at->toBeNull()->position->toBe(0);
+});
+
+it('SEL-27: si nadie de la cola tiene turno, la selección se publica ya terminada, sin pedir hora de inicio', function () {
+    Notification::fake();
+    $world = SelectionWorld::create(SelectionStatus::Draft);
+    $world->selection->update(['starts_at' => null]);
+    $marcado = $world->teacher(name: 'Docente Marcado');
+    $marcado->update(['loaded_by_head' => true]);
+
+    expect(app(PublishSelection::class)->handle($world->selection->fresh(), $world->admin)->status)->toBe(SelectionStatus::Finished);
+    Notification::assertNotSentTo($marcado->user, SelectionTurnPublished::class);
+});
+
+it('SEL-27: el reloj no le avisa ni lo pasa a la ronda extra', function () {
+    Notification::fake();
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $espera = $world->teacher(name: 'Docente Espera', position: 1, slotStartsAt: CarbonImmutable::now()->subHour());
+    $world->selection->update(['first_round_ends_at' => CarbonImmutable::now()->subMinutes(30)]);
+
+    app(AdvanceSelections::class)->handle(CarbonImmutable::now());
+
+    expect($world->entryOf($head)->status)->toBe(SelectionEntryStatus::Waiting)
+        ->and($world->entryOf($espera)->status)->toBe(SelectionEntryStatus::PendingExtra)
+        ->and($world->selection->fresh()->status)->toBe(SelectionStatus::ExtraRound);
+    Notification::assertNotSentTo($head->user, SelectionTurnStarting::class);
+    Notification::assertNotSentTo($head->user, SelectionExtraRoundScheduled::class);
+});
+
+it('SEL-27: al cancelar una selección publicada no se le avisa', function () {
+    Notification::fake();
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $world->selection->update(['starts_at' => CarbonImmutable::now()->addDays(3)]);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $espera = $world->teacher(name: 'Docente Espera', position: 1, slotStartsAt: CarbonImmutable::now()->addDays(3));
+
+    app(CancelSelection::class)->handle($world->selection->fresh(), $world->admin);
+
+    Notification::assertSentTo($espera->user, SelectionCancelled::class);
+    Notification::assertNotSentTo($head->user, SelectionCancelled::class);
+});
+
+it('SEL-27: no toma grupos por su cuenta, no se le cambia el turno y su Inicio no lo lleva a la Oferta', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $group = $world->group('A');
+
+    expect(fn () => app(PickSelectionGroup::class)->handle($world->selection, $head, $group, $world->room('A1'), $head->user))
+        ->toThrow(ValidationException::class, 'SEL-27')
+        ->and(MoveSelectionTurn::refusal($world->selection->fresh(), $world->entryOf($head)))->toBe('Lo carga el jefe (SEL-27): no tiene turno.')
+        ->and(app(MySelectionTurnQuery::class)->hasOpenEntry($head->user->id, $world->term))->toBeFalse()
+        ->and($group->fresh()->teacher_id)->toBeNull();
+});
+
+it('SEL-27: el jefe lo elige en «Asignar a…» y le asigna el grupo', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $group = $world->group('A');
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $world->department->id])->create();
+
+    Livewire::actingAs($jefe)->test('staffing::components.selection-group-drawer', ['selectionId' => $world->selection->id])
+        ->call('open', $group->id)
+        ->assertSet('mode', 'assign')
+        ->assertSee('Docente Del Jefe')
+        ->assertSee('Lo carga el jefe')
+        ->set('teacherId', $head->id)
+        ->call('assign')
+        ->assertHasNoErrors();
+
+    expect($group->fresh()->teacher_id)->toBe($head->id);
+});
+
+it('SEL-27: el orden lo pone aparte con «Lo carga el jefe»; un compañero solo ve su nombre y ese estado (SEL-26)', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $world->entryOf($head)->update(['administrative_post' => 'Plaza de apoyo', 'auto_eval' => false]);
+    $peer = $world->teacher(name: 'Docente Compañero', position: 1, slotStartsAt: CarbonImmutable::now()->addDay());
+    RoleAssignment::factory()->for($peer->user)->create(['role' => Role::Docente]);
+
+    $row = collect(app(SelectionOrderQuery::class)->forSelection($world->selection, null, app(Actor::class)->forUser($peer->user)))->firstWhere('teacher_id', $head->id);
+
+    expect($row)->toMatchArray(['name' => 'Docente Del Jefe', 'status' => 'loaded_by_head', 'head' => true, 'prior' => false, 'slot' => null, 'tie' => false, 'in_turn' => false, 'detail' => false, 'criteria' => null, 'admin_post' => null, 'base_hours' => null, 'fixed' => false, 'last' => false]);
+
+    $page = Livewire::actingAs($peer->user)->test('staffing::pages.offer')->set('showOrder', true)->assertSee('Lo carga el jefe · sin turno');
+    $text = preg_replace('/\s+/u', ' ', textOf(domOf($page->html())->querySelector('[data-testid="order-row-head-'.$head->id.'"]')));
+
+    expect($text)->toContain('Docente Del Jefe')->toContain('Lo carga el jefe')->toContain('Sin turno')->not->toContain('Autoevaluación')->not->toContain('Puesto administrativo');
+});
+
+it('SEL-27: el monitor los lista aparte, no los cuenta en el avance y deja invitarlos a mano', function () {
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $world->selection->update(['starts_at' => CarbonImmutable::now()->addDay(), 'published_at' => now()]);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $head->update(['email' => 'del.jefe.ficticio@gmail.com']);
+    $head->user->forceFill(['password' => null, 'access_invited_at' => null])->save();
+    $world->teacher(name: 'Docente Espera', position: 1, slotStartsAt: CarbonImmutable::now()->addDay());
+
+    $monitor = app(SelectionMonitorQuery::class)->for($world->selection->fresh(), CarbonImmutable::now());
+
+    expect(collect($monitor['rows'])->pluck('name')->all())->toBe(['Docente Espera'])
+        ->and(collect($monitor['head'])->pluck('name')->all())->toBe(['Docente Del Jefe'])
+        ->and($monitor['total'])->toBe(1)
+        ->and($monitor['waiting'])->toBe(1)
+        ->and(collect($monitor['access']['missing'])->firstWhere('teacher_id', $head->id)['resendable'])->toBeTrue();
+
+    Livewire::actingAs($world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $world->selection->id])
+        ->assertSeeHtml('data-testid="monitor-head"')
+        ->assertSeeHtml('data-testid="monitor-resend-'.$head->id.'"');
+
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $world->department->id])->create();
+    Livewire::actingAs($jefe)->test('staffing::pages.offer')->assertSee('1 docentes en la cola.');
+});
+
+describe('con el orden fijo del departamento (SEL-22)', function () {
+    beforeEach(function () {
+        $this->world = SelectionWorld::create(SelectionStatus::Draft);
+        $this->start = CarbonImmutable::now('America/Ciudad_Juarez')->addDays(2)->setTime(8, 0);
+        $this->listed = honorariosTeacher($this->world, 'Docente Listada', honorarios: false);
+        $this->honorarios = honorariosTeacher($this->world, 'Docente Honorarios');
+    });
+
+    it('SEL-27: el paquete no acepta con turno a quien carga el jefe', function () {
+        expect(fn () => headFixedOrder($this->world, [$this->listed, $this->honorarios], $this->start))
+            ->toThrow(ValidationException::class, 'Docente Honorarios lo carga el jefe (SEL-27)');
+    });
+
+    it('SEL-27: quien carga el jefe entra a la cola sin turno y no gasta un turno del orden', function () {
+        headFixedOrder($this->world, [$this->listed], $this->start);
+
+        expect($this->world->entryOf($this->honorarios))->loaded_by_head->toBeTrue()->slot_starts_at->toBeNull()->position->toBe(0)
+            ->and($this->world->entryOf($this->listed))->position->toBe(1)->hasTurn()->toBeTrue()
+            ->and($this->world->selection->fresh()->first_round_ends_at->equalTo($this->start->addMinutes(40)))->toBeTrue();
+    });
+
+    it('SEL-27: si en el borrador la ficha de alguien con turno pasa a «Lo carga el jefe», publicar se rechaza con el motivo', function () {
+        headFixedOrder($this->world, [$this->listed], $this->start);
+        app(UpdateTeacher::class)->handle($this->listed, ['loaded_by_head' => true], $this->world->admin);
+
+        expect(fn () => app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin))
+            ->toThrow(ValidationException::class, 'Docente Listada tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27)');
+
+        expect($this->world->selection->fresh()->status)->toBe(SelectionStatus::Draft);
+    });
+});
