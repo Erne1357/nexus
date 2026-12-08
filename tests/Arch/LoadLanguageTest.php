@@ -19,8 +19,6 @@ const LOAD_LANGUAGE_MODULES = ['AcademicLoad', 'Scheduling', 'Staffing'];
 /** Vistas que aún arman a mano la ficha punteada `warning` de lo que falta. */
 const LOAD_LANGUAGE_HANDMADE_MISSING = [
     'app/Modules/Staffing/Livewire/components/current-load-drawer/current-load-drawer.blade.php',
-    'app/Modules/Staffing/Livewire/pages/validation-career/validation-career.blade.php',
-    'app/Modules/Staffing/Livewire/pages/validation-department/validation-department.blade.php',
 ];
 
 /** Vistas que aún pintan insignias con `badge badge-<tono>` crudo. */

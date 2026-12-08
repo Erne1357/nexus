@@ -2,6 +2,8 @@
 
 namespace App\Modules\Staffing\Queries;
 
+use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\EquivalentSubjectsQuery;
 use App\Modules\Academic\Rules\SubjectTeacherHours;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -36,13 +38,14 @@ use Illuminate\Support\Facades\DB;
  * cargas incluidas (SelectionGroupsQuery) por día y hora, con lo que el docente necesita para elegir: si es suyo, si
  * le choca con lo que ya tiene en el periodo (HC-01, de cualquier carga o campus), si la materia está en su experiencia académica o en
  * su historial, sus horas contra su base (SEL-05) y el turno de ahora (SelectionTurnQuery, con la hora que se le da).
- * Sin docente (la jefatura sin renglón en la cola) no hay «tuyo», choques ni experiencia académica. El periodo es el de la selección,
+ * La experiencia cuenta también por una materia equivalente (EquivalentSubjectsQuery, EXP-02 y EXP-03); `profile_via` dice
+ * su clave (EXP-06). Sin docente (la jefatura sin renglón en la cola) no hay «tuyo», choques ni experiencia académica. El periodo es el de la selección,
  * no el de la credencial. Un número constante de consultas, sin importar los grupos.
  *
  * `cells` va por sesión con llave `"{día}|{H:i}"`; strips() lo junta en un renglón por hora con los días de cada grupo
  * como marcas, que es lo que pinta la pantalla.
  *
- * @phpstan-type Cell array{group_id: string, subject_code: string, subject_name: string, group_code: string, capacity: int, required_space: string, teacher: ?string, taken: bool, mine: bool, room: ?string, in_profile: bool, clashes: bool, clash_with: ?string, teacher_id: ?string, semester: ?int, hours: int, department_id: ?string, modality_id: ?string, campus_id: ?string, ends_at: string}
+ * @phpstan-type Cell array{group_id: string, subject_code: string, subject_name: string, group_code: string, capacity: int, required_space: string, teacher: ?string, taken: bool, mine: bool, room: ?string, in_profile: bool, profile_via: ?string, clashes: bool, clash_with: ?string, teacher_id: ?string, semester: ?int, hours: int, department_id: ?string, modality_id: ?string, campus_id: ?string, ends_at: string}
  */
 final class SelectionTimetableQuery
 {
@@ -55,6 +58,7 @@ final class SelectionTimetableQuery
         private readonly SelectionGroupsQuery $groups,
         private readonly SelectionTurnQuery $turns,
         private readonly TeachingTargetQuery $targets,
+        private readonly EquivalentSubjectsQuery $equivalents,
     ) {}
 
     /**
@@ -208,7 +212,7 @@ final class SelectionTimetableQuery
     {
         $entry ??= $teacher === null ? null : $this->entryOf($selection, $teacher);
         $groups = $this->load($this->groups->of($selection));
-        $context = $this->teacherContext($selection, $teacher);
+        $context = $this->teacherContext($selection, $teacher, $groups->pluck('subject_id')->all());
         $cells = [];
         $days = [1, 2, 3, 4, 5];
         $hours = range(self::FIRST_HOUR, self::LAST_HOUR - 1);
@@ -262,7 +266,7 @@ final class SelectionTimetableQuery
     public function card(Selection $selection, Group $group, ?Teacher $teacher, bool $reveal = false): array
     {
         $group = $this->load(Group::query()->whereKey($group->getKey()))->firstOrFail();
-        $card = $this->describe($group, $teacher, $this->teacherContext($selection, $teacher), $reveal);
+        $card = $this->describe($group, $teacher, $this->teacherContext($selection, $teacher, [$group->subject_id]), $reveal);
         $sessions = $group->sessions;
 
         return $card + $this->summary($group, $card) + [
@@ -377,22 +381,37 @@ final class SelectionTimetableQuery
     }
 
     /**
-     * Lo del docente que se cruza con cada ficha: las materias de su experiencia académica o su historial y sus sesiones del periodo
-     * (de cualquier carga, modalidad o campus) para HC-01.
+     * Lo del docente que se cruza con cada ficha: de las materias de las fichas, las que están en su experiencia académica
+     * o su historial, por ellas mismas (null) o por la clave de una equivalente (EXP-06), y sus sesiones del periodo (de
+     * cualquier carga, modalidad o campus) para HC-01.
      *
-     * @return array{profile: array<string, true>, own: BaseCollection<int, object>}
+     * @param  list<string>  $subjectIds  las materias de las fichas
+     * @return array{profile: array<string, ?string>, own: BaseCollection<int, object>}
      */
-    private function teacherContext(Selection $selection, ?Teacher $teacher): array
+    private function teacherContext(Selection $selection, ?Teacher $teacher, array $subjectIds): array
     {
         if ($teacher === null) {
             return ['profile' => [], 'own' => collect()];
         }
 
-        $profile = TeacherSubjectQualification::query()->where('teacher_id', $teacher->getKey())->pluck('subject_id')
+        $known = TeacherSubjectQualification::query()->where('teacher_id', $teacher->getKey())->pluck('subject_id')
             ->merge(TeacherSubjectHistory::query()->where('teacher_id', $teacher->getKey())->distinct()->pluck('subject_id'))
             ->filter()
             ->mapWithKeys(fn (string $id): array => [$id => true])
             ->all();
+        $profile = [];
+
+        foreach ($this->equivalents->for($subjectIds) as $subjectId => $equivalents) {
+            $match = isset($known[$subjectId]) ? $subjectId : array_find_key($equivalents, fn ($origin, string $id): bool => isset($known[$id]));
+
+            if ($match !== null) {
+                $profile[$subjectId] = $match === $subjectId ? null : $match;
+            }
+        }
+
+        $via = array_values(array_filter($profile));
+        $codes = $via === [] ? collect() : Subject::query()->withTrashed()->whereIn('id', $via)->pluck('code', 'id');
+        $profile = array_map(fn (?string $id): ?string => $id === null ? null : $codes[$id] ?? null, $profile);
 
         $own = GroupSession::query()
             ->join('groups', 'groups.id', '=', 'group_sessions.group_id')
@@ -409,7 +428,7 @@ final class SelectionTimetableQuery
     }
 
     /**
-     * @param  array{profile: array<string, true>, own: BaseCollection<int, object>}  $context
+     * @param  array{profile: array<string, ?string>, own: BaseCollection<int, object>}  $context
      * @return array<string, mixed>
      */
     private function describe(Group $group, ?Teacher $teacher, array $context, bool $reveal): array
@@ -429,7 +448,8 @@ final class SelectionTimetableQuery
             'teacher' => $reveal ? $group->teacher?->name : null,
             'taken' => $group->teacher_id !== null,
             'mine' => $mine,
-            'in_profile' => $teacher === null || isset($context['profile'][$group->subject_id]),
+            'in_profile' => $teacher === null || array_key_exists($group->subject_id, $context['profile']),
+            'profile_via' => $context['profile'][$group->subject_id] ?? null,
             'clashes' => $clash !== null,
             'clash_with' => $clash === null ? null : "{$clash->subject_code} {$clash->code}",
             'teacher_id' => $reveal ? $group->teacher_id : null,

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing\Actions;
 
+use App\Modules\Academic\Queries\EquivalentSubjectsQuery;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Faculty\Enums\QualificationLevel;
@@ -18,8 +19,8 @@ use Illuminate\Support\Facades\DB;
  * cuyo ranking docente cambió, cada uno una sola vez y con 5 segundos de retraso para que una ráfaga de cambios espere
  * un solo recálculo. No escribe nada.
  *
- * Los alcances de un docente son los departamentos donde es candidato (adscripciones vigentes y departamentos de las
- * materias donde es `preferente`) en cada modalidad con grupos no cancelados de ellos en el periodo, más los alcances
+ * Los alcances de un docente son los departamentos donde es candidato (adscripciones vigentes, departamentos de las
+ * materias donde es `preferente` y de los grupos de sus materias equivalentes, EXP-05) en cada modalidad con grupos no cancelados de ellos en el periodo, más los alcances
  * donde todavía aparece en el ranking: así se recalcula también donde dejó de ser candidato (perdió la adscripción
  * o la experiencia académica). Sin periodo, cuentan los periodos con alguna carga en `proposed`, `staffing` o `adjusting`.
  */
@@ -33,6 +34,29 @@ final class QueueRankings
      * @var list<LoadStatus>
      */
     public const array OPEN_STATUSES = [LoadStatus::Proposed, LoadStatus::Staffing, LoadStatus::Adjusting, LoadStatus::Reanalysis];
+
+    public function __construct(private readonly EquivalentSubjectsQuery $equivalents) {}
+
+    /**
+     * Los alcances de los grupos de esas materias (EXP-03, EXP-04: cambió una equivalencia), en los periodos con carga
+     * abierta.
+     *
+     * @param  list<string>  $subjectIds
+     */
+    public function forSubjects(array $subjectIds): void
+    {
+        if ($subjectIds === []) {
+            return;
+        }
+
+        $this->dispatch(Group::query()->active()->toBase()
+            ->whereIn('subject_id', $subjectIds)
+            ->whereIn('term_id', AcademicLoad::query()->whereIn('status', self::OPEN_STATUSES)->select('term_id'))
+            ->distinct()
+            ->get(['term_id', 'modality_id', 'department_id'])
+            ->map(fn (object $row): array => [$row->term_id, $row->modality_id, $row->department_id])
+            ->all());
+    }
 
     public function forScope(string $termId, string $modalityId, string $departmentId): void
     {
@@ -76,6 +100,14 @@ final class QueueRankings
             ? $query->whereIn($column, AcademicLoad::query()->whereIn('status', self::OPEN_STATUSES)->select('term_id'))
             : $query->where($column, $termId);
 
+        $preferred = TeacherSubjectQualification::query()
+            ->whereIn('teacher_id', $teacherIds)
+            ->where('level', QualificationLevel::Preferente)
+            ->distinct()
+            ->pluck('subject_id')
+            ->all();
+        $equivalent = array_values(array_unique(array_merge(...array_map(array_keys(...), array_values($this->equivalents->for($preferred))))));
+
         $candidate = Group::query()->active()->toBase()
             ->where(fn (Builder $query) => $query
                 ->whereIn(DB::raw(Group::TEACHING_DEPARTMENT), TeacherDepartment::query()->whereIn('teacher_id', $teacherIds)->select('department_id'))
@@ -83,7 +115,8 @@ final class QueueRankings
                     ->join('subjects', 'subjects.id', '=', 'teacher_subject_qualifications.subject_id')
                     ->whereIn('teacher_subject_qualifications.teacher_id', $teacherIds)
                     ->where('teacher_subject_qualifications.level', QualificationLevel::Preferente)
-                    ->select('subjects.department_id')))
+                    ->select('subjects.department_id'))
+                ->when($equivalent !== [], fn (Builder $query) => $query->orWhereIn('subject_id', $equivalent)))
             ->tap(fn (Builder $query) => $terms($query, 'groups.term_id'))
             ->select(['groups.term_id', 'groups.modality_id'])
             ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id');

@@ -2,6 +2,7 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Faculty\Enums\PositionKind;
@@ -133,6 +134,56 @@ it('Ranking docente: sin periodo anterior registrado el puesto anterior es null'
     expect(($this->inputs)()[$teacher->id]->previousRank)->toBeNull();
 });
 
+it('EXP-05: el nivel es el mejor entre la materia y sus equivalentes, y un veto lo quita', function () {
+    $this->subject->update(['name' => 'Fundamentos de Base de Datos']);
+    $byName = Subject::factory()->create(['name' => 'Fundamentos de Bases de Datos']);
+    $declared = Subject::factory()->create();
+    $vetoed = Subject::factory()->create(['name' => 'FUNDAMENTOS DE BASE DE DATOS']);
+    SubjectEquivalence::factory()->between($this->subject, $declared)->create();
+    SubjectEquivalence::factory()->between($this->subject, $vetoed)->veto()->create();
+    $apto = ($this->adscribed)();
+    $best = ($this->adscribed)();
+    $onlyVetoed = ($this->adscribed)();
+    TeacherSubjectQualification::factory()->for($apto)->for($byName)->apto()->create();
+    TeacherSubjectQualification::factory()->for($best)->for($this->subject)->apto()->create();
+    TeacherSubjectQualification::factory()->for($best)->for($declared)->preferente()->create();
+    TeacherSubjectQualification::factory()->for($onlyVetoed)->for($vetoed)->preferente()->create();
+
+    $inputs = ($this->inputs)();
+
+    expect($inputs[$apto->id]->qualification)->toBe(QualificationLevel::Apto)
+        ->and($inputs[$best->id]->qualification)->toBe(QualificationLevel::Preferente)
+        ->and($inputs[$onlyVetoed->id]->qualification)->toBeNull();
+});
+
+it('EXP-05: las veces que la impartió suman las equivalentes sin contar dos veces el mismo grupo del mismo periodo', function () {
+    $equivalent = Subject::factory()->create();
+    SubjectEquivalence::factory()->between($this->subject, $equivalent)->create();
+    $teacher = ($this->adscribed)();
+    $row = fn (Subject $subject, string $code, string $group) => TeacherSubjectHistory::factory()->create([
+        'teacher_id' => $teacher->id, 'subject_id' => $subject->id, 'term_code' => $code, 'group_code' => $group, 'campus_id' => $this->campus->id,
+    ]);
+    $row($this->subject, '20263', 'A');
+    $row($equivalent, '20263', 'A'); // el mismo grupo con la otra clave: no suma
+    $row($equivalent, '20261', 'B');
+    $row($equivalent, '20233', 'C'); // fuera de la ventana
+
+    expect(($this->inputs)()[$teacher->id]->historyCount)->toBe(2);
+});
+
+it('EXP-05: el preferente de otro departamento en una materia equivalente entra como candidato', function () {
+    $equivalent = Subject::factory()->create();
+    SubjectEquivalence::factory()->between($this->subject, $equivalent)->create();
+    $other = Teacher::factory()->create();
+    TeacherDepartment::factory()->create(['teacher_id' => $other->id]);
+    TeacherSubjectQualification::factory()->for($other)->for($equivalent)->preferente()->create();
+
+    $inputs = ($this->inputs)();
+
+    expect($inputs[$other->id]->fromOtherDepartment)->toBeTrue()
+        ->and($inputs[$other->id]->qualification)->toBe(QualificationLevel::Preferente);
+});
+
 it('Ranking docente: omite los grupos cancelados', function () {
     ($this->adscribed)();
     $cancelled = Group::factory()->cancelled()->create([
@@ -179,5 +230,6 @@ it('Ranking docente: usa las mismas consultas para 1 que para 10 grupos', functi
 
     $one = $count(1);
 
-    expect($count(10))->toBe($one)->and($one)->toBeLessThanOrEqual(12);
+    // Las materias equivalentes (EXP-05) suman a lo más tres lecturas fijas (EquivalentSubjectsQuery).
+    expect($count(10))->toBe($one)->and($one)->toBeLessThanOrEqual(15);
 });
