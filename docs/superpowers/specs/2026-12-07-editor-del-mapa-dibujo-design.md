@@ -55,7 +55,7 @@ El mapa es el Inicio de todos. Sigue en pie la restricción de la ronda 1: el In
 4. Un andador es **un solo elemento con varios puntos**. Su ancho se teclea y empieza en 3 m.
 5. Al dibujar un andador, un punto que cae a unos **2 m** de otro andador o de una entrada **se pega** a él.
 6. Mientras se dibuja, el visor está en **vista de arriba (2D)**.
-7. **Fila de cajones:** se toca el inicio y el fin; el tipo (normal, discapacitados o motos) y el lado se eligen en el formulario, con vista previa al instante. El fondo va de 1 a 6 m (MP-10, ya en `develop`).
+7. **Fila de cajones:** se toca el inicio y el fin; el tipo (normal, discapacitados o motos) y el lado se eligen en el formulario, con vista previa al instante. El fondo va de 1 a 6 m (MP-10, ya en `develop`). El fondo que se propone al elegir el tipo cambia: 6 m para autos y discapacitados, 4 m para motos (hoy son 5 m y 2.2 m; decisión del usuario del 7 de diciembre de 2026). MP-10 se actualiza con esos valores.
 8. **Eliminar:** el elemento sale de la lista y del mapa, y se puede recuperar solo desde la base. **Ocultar** se queda para lo temporal.
 9. **Jardineras**, tipo nuevo:
    - se dibujan como polígono;
@@ -221,7 +221,7 @@ La posición de cada árbol no cambia. Su tamaño sí puede cambiar, porque pasa
 
 | # | Etapa | Qué entrega |
 |---|---|---|
-| 1 | Eliminar y espacios por edificio | MP-07 reescrita y la Action de eliminar, con su cascada a filas; el botón y su modal; la pestaña Espacios dentro del edificio |
+| 1 | Eliminar, espacios por edificio y fondos de cajón | Los fondos propuestos de 6 m (autos y discapacitados) y 4 m (motos) con MP-10 al día; MP-07 reescrita y la Action de eliminar, con su cascada a filas; el botón y su modal; la pestaña Espacios dentro del edificio |
 | 2 | Motor de dibujo | Modo de dibujo en `edit.js` (vista 2D, puntos, cerrar o terminar, deshacer, manijas, insertar y borrar puntos, medidas) conectado al formulario; aplicado a andadores (con pegado), áreas verdes, estacionamientos y filas de cajones |
 | 3 | Jardineras | Tipo, MP-14, alta y edición con dibujo, dibujo en el Inicio, obstáculo en las rutas |
 | 4 | Árboles | Tipo, MP-15, captura de `arboles.json`, carga inicial, lista en la publicación, árboles como datos en el Inicio con respaldo, pestaña Árboles |
