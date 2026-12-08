@@ -78,7 +78,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public int $step = 1;
 
-    /** 'preparar' o 'monitor'. */
+    /** 'preparar', 'monitor' o 'dia' (SEL-30, «Turnos del día»: el componente `staffing::components.selection-day`). */
     public string $tab = 'preparar';
 
     public $csvFile = null;
@@ -496,7 +496,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public function setTab(string $tab): void
     {
-        $this->tab = $tab === 'monitor' ? 'monitor' : 'preparar';
+        $this->tab = in_array($tab, ['monitor', 'dia'], true) ? $tab : 'preparar';
     }
 
     /**

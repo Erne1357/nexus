@@ -34,7 +34,15 @@
         <div role="tablist" class="tabs tabs-border mb-4">
             <button type="button" role="tab" wire:click="setTab('preparar')" @class(['tab', 'tab-active' => $tab === 'preparar'])>Preparar</button>
             <button type="button" role="tab" wire:click="setTab('monitor')" @class(['tab', 'tab-active' => $tab === 'monitor'])>Monitor</button>
+            @if ($monitor !== null)
+                <button type="button" role="tab" wire:click="setTab('dia')" @class(['tab', 'tab-active' => $tab === 'dia']) data-testid="tab-day">Turnos del día</button>
+            @endif
         </div>
+    @endif
+
+    {{-- SEL-30: «Turnos del día», un componente propio que se autoriza solo --}}
+    @if ($selection && $tab === 'dia' && $monitor !== null)
+        <livewire:staffing::components.selection-day :selection-id="$selection->id" wire:key="selection-day-{{ $selection->id }}" />
     @endif
 
     @if (! $selection || $tab === 'preparar')
