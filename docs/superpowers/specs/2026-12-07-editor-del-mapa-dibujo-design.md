@@ -1,6 +1,6 @@
 # Editor del mapa, ronda 2: dibujo, espacios por edificio, eliminar, jardineras y árboles — diseño
 
-**Fecha:** 7 de diciembre de 2026 · **Estado:** borrador para el usuario · **Antecede:** `docs/superpowers/specs/2026-12-03-editor-del-mapa-design.md` (ronda 1, mezclada a `develop` en el PR #1025) · **Módulo:** Facilities · **Riel:** `riel/editor-mapa` (PR nuevo a `develop`)
+**Fecha:** 7 de diciembre de 2026 · **Estado:** aprobado por el usuario el 7 de diciembre de 2026 · **Antecede:** `docs/superpowers/specs/2026-12-03-editor-del-mapa-design.md` (ronda 1, mezclada a `develop` en el PR #1025) · **Módulo:** Facilities · **Riel:** `riel/editor-mapa` (PR nuevo a `develop`)
 
 ## 1. Intención
 
@@ -37,7 +37,7 @@ El mapa es el Inicio de todos. Sigue en pie la restricción de la ronda 1: el In
   - `st`: filas de cajones.
 - **Ocultar** (MP-07): `is_active` en falso. Hoy nada se borra.
 - **Árboles:** no son datos. `app.js` reparte hasta 380 árboles con un sorteo de semilla fija sobre las celdas de área verde de la cuadrícula de rutas, así que salen siempre en el mismo lugar.
-- **Rutas:** se calculan sobre una cuadrícula de celdas de 1.5 m (`app.js`). Solo los edificios y lo que queda fuera del terreno bloquean. Cada celda tiene un costo: el andador cuesta 6, el suelo abierto 10, el estacionamiento o la cancha 11 y el área verde 30. La ruta prefiere los andadores, pero también cruza suelo abierto. Un andador que no toca a otro se sigue usando; lo que pasa es que la ruta brinca por suelo abierto entre los dos.
+- **Rutas:** se calculan sobre una cuadrícula de celdas de 1.5 m (`app.js`). Solo los edificios y lo que queda fuera del terreno bloquean. Cada celda tiene un costo: el andador cuesta 6, el suelo abierto 10, el estacionamiento 11, el área verde 30 y la cancha 70. La ruta prefiere los andadores, pero también cruza suelo abierto. Un andador que no toca a otro se sigue usando; lo que pasa es que la ruta brinca por suelo abierto entre los dos.
 - **Carga inicial** (`facilities:import-campus-map`): ya corrió en la base de desarrollo del usuario (964 elementos). **No ha corrido en producción.**
 
 ## 3. Metas, no metas y anti-metas
@@ -169,7 +169,7 @@ Pegar puntos, medir y forzar la vista 2D no son reglas de negocio: son ayudas de
 **Fila de cajones.**
 - Tocar el inicio y el fin llena las dos coordenadas.
 - El número de cajones se propone con el largo entre el ancho usual del tipo y se puede editar. Anchos usuales: 2.5 m normal, 3.8 m discapacitados, 1.2 m motos.
-- El lado y el tipo se cambian en el formulario y la vista previa de los cajones se redibuja al instante, con la misma malla que el Inicio (`stalls.js`).
+- El lado y el tipo se cambian en el formulario y la vista previa de los cajones se redibuja al instante, con la misma malla que el Inicio (`stalls.js`). Hoy el editor no la usa (la fila se ve como una línea), así que esta ronda la carga en el modo de edición.
 
 ### 6.4 Editor (pantalla)
 
