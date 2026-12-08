@@ -27,11 +27,12 @@ final class MapElementQuery
     public function __construct(private readonly MapElementRules $rules, private readonly CampusMapPayload $payload) {}
 
     /**
-     * El campus que tiene mapa en la base (hoy uno solo), o null si todavía no se importa.
+     * El campus que tiene mapa en la base (hoy uno solo), o null si todavía no se importa. Con elementos de dos campus
+     * es el del más antiguo: sin orden, la fila que da la base cambia de una lectura a otra.
      */
     public function mapCampus(): ?Campus
     {
-        return Campus::query()->whereIn('id', MapElement::query()->select('campus_id')->limit(1))->first();
+        return Campus::query()->whereIn('id', MapElement::query()->select('campus_id')->orderBy('id')->limit(1))->first();
     }
 
     /**
@@ -41,7 +42,7 @@ final class MapElementQuery
      */
     public function mapCampusId(): ?string
     {
-        return MapElement::query()->value('campus_id')
+        return MapElement::query()->orderBy('id')->value('campus_id')
             ?? DB::table('buildings')->whereNotNull('map_key')->whereNull('deleted_at')->value('campus_id');
     }
 

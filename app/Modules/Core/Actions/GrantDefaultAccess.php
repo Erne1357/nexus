@@ -12,8 +12,9 @@ use Spatie\Activitylog\Enums\ActivityEvent;
 /**
  * Activa la cuenta con la contraseña por defecto y cambio obligatorio (`password_origin = default`, CO-11). Solo la usa
  * el comando `core:provision-staff` (C8): es la excepción a AC-03, porque el panel ya no da esta contraseña. No toca a
- * quien eligió la suya (`password_origin = user`) ni a quien ya la tiene por defecto, y devuelve si escribió. La
- * bitácora nunca lleva la contraseña.
+ * quien eligió la suya (`password_origin = user`), a quien tiene una temporal que se le mandó por correo (`temporary`,
+ * CF-11: ponerle la por defecto, que es la misma para todos, es justo lo que CF-11 evita) ni a quien ya la tiene por
+ * defecto, y devuelve si escribió. La bitácora nunca lleva la contraseña.
  */
 final class GrantDefaultAccess
 {
@@ -24,7 +25,7 @@ final class GrantDefaultAccess
         return DB::transaction(function () use ($user, $by): bool {
             $locked = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
-            if ($locked->password_origin === PasswordOrigin::User && $locked->password !== null) {
+            if (in_array($locked->password_origin, [PasswordOrigin::User, PasswordOrigin::Temporary], true) && $locked->password !== null) {
                 return false;
             }
 

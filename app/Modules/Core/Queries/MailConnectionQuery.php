@@ -32,6 +32,16 @@ final readonly class MailConnectionQuery
         return $connection === null || $connection->expired_at !== null ? self::NO_ACCOUNT : null;
     }
 
+    /**
+     * ADR-0024 (punto 4): si el transporte del correo no lo manda de verdad sino que lo escribe completo en el log (`log`)
+     * o lo guarda en memoria (`array`). Con él, un correo no lleva secretos: el enlace de restablecer (PasswordResetLink)
+     * sale sin el enlace y las credenciales temporales (SendTemporaryCredentials, CF-11) no salen.
+     */
+    public static function keepsMailInClear(): bool
+    {
+        return in_array(config('mail.mailers.'.config('mail.default').'.transport'), ['log', 'array'], true);
+    }
+
     public function current(): ?MailConnection
     {
         return MailConnection::query()->where('provider', MailProvider::Microsoft)->first();

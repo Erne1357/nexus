@@ -32,7 +32,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class AdvanceSelections
 {
-    private const SOON_MINUTES = 10;
+    /** El aviso de «falta poco» sale estos minutos antes del turno (MoveSelectionTurn lo da por dado si queda menos). */
+    public const SOON_MINUTES = 10;
 
     public function __construct(
         private readonly RecipientsQuery $recipients,
@@ -77,9 +78,9 @@ final class AdvanceSelections
         }
 
         if ($selection->status === SelectionStatus::Published) {
-            $first = $selection->entries()->min('slot_starts_at');
+            $first = RecomputeSelectionOrder::firstTurnStart($selection);
 
-            if ($first === null || $now < CarbonImmutable::parse($first)) {
+            if ($first === null || $now < $first) {
                 return $this->add($result, 0, $this->noticesFor($selection, $now));
             }
 

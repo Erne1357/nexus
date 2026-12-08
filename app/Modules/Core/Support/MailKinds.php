@@ -14,6 +14,7 @@ final class MailKinds
     private const array LABELS = [
         'AccessInvitation' => 'Invitación de acceso',
         'PasswordResetLink' => 'Restablecer contraseña',
+        'TemporaryCredentials' => 'Credenciales temporales',
         'UserEmailChanged' => 'Aviso de cambio de correo',
         'MailAccountTest' => 'Correo de prueba de la cuenta de envío',
         'CatalogReviewsPending' => 'Validación de catálogos pendiente',
