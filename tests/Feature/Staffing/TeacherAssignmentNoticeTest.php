@@ -13,6 +13,7 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Notifications\TeacherAssignmentChanged;
 use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\TeacherAssignmentMail;
+use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\Staffing\SelectionWorld;
@@ -131,3 +132,55 @@ it('VC-06: el correo exige los dos parámetros y la campana sale siempre', funct
     'aviso apagado' => [TeacherAssignmentMail::SETTING, ['database']],
     'correos automáticos apagados' => [SelectionMail::SETTING, ['database']],
 ]);
+
+it('VC-06: si el aviso falla, la asignación y el quitar se guardan igual', function () {
+    $dispatcher = Mockery::mock(Dispatcher::class);
+    $dispatcher->shouldReceive('send')->andThrow(new RuntimeException('correo caído'));
+    app()->instance(Dispatcher::class, $dispatcher);
+
+    app(AssignTeacher::class)->handle($this->group, $this->first, $this->world->admin, 'Motivo de prueba');
+    expect($this->group->fresh()->teacher_id)->toBe($this->first->id);
+
+    app(UnassignTeacher::class)->handle($this->group->fresh(), $this->world->admin, 'Ya no puede');
+    expect($this->group->fresh()->teacher_id)->toBeNull();
+});
+
+it('VC-06: con el aviso apagado en la llamada (paquetes, importadores, demostración) no sale ninguno', function () {
+    app(AssignTeacher::class)->handle($this->group, $this->first, $this->world->admin, 'Motivo de prueba', notify: false);
+    app(AssignTeacher::class)->handle($this->group->fresh(), $this->second, $this->world->admin, 'Cambio', notify: false);
+    app(UnassignTeacher::class)->handle($this->group->fresh(), $this->world->admin, 'Ya no puede', notify: false);
+
+    Notification::assertNothingSent();
+});
+
+it('VC-06: al reemplazar, el docente anterior no ve como motivo el texto genérico de la selección', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Running]);
+    app(AssignTeacher::class)->handle($this->group, $this->first, $this->world->admin, 'Motivo de prueba');
+    Notification::fake();
+
+    app(AssignTeacher::class)->handle($this->group->fresh(), $this->second, $this->world->admin);
+
+    $body = assignmentNoticesTo($this->first)[0]->message($this->first->user)->body;
+
+    expect($body)->toContain('otro docente')->not->toContain('Motivo');
+});
+
+it('VC-06: al reemplazar con un motivo escrito, el docente anterior lo ve', function () {
+    app(AssignTeacher::class)->handle($this->group, $this->first, $this->world->admin, 'Motivo de prueba');
+    Notification::fake();
+
+    app(AssignTeacher::class)->handle($this->group->fresh(), $this->second, $this->world->admin, 'Cambio de plan');
+
+    expect(assignmentNoticesTo($this->first)[0]->message($this->first->user)->body)->toContain('Motivo: Cambio de plan');
+});
+
+it('VC-06: si la asignación vigente ya era del mismo docente no se le avisa que perdió el grupo', function () {
+    app(AssignTeacher::class)->handle($this->group, $this->first, $this->world->admin, 'Motivo de prueba');
+    Notification::fake();
+    $this->group->newQuery()->whereKey($this->group->id)->update(['teacher_id' => null]);
+
+    app(AssignTeacher::class)->handle($this->group->fresh(), $this->first, $this->world->admin, 'Motivo de prueba');
+
+    expect(assignmentNoticesTo($this->first))->toHaveCount(1)
+        ->and(assignmentNoticesTo($this->first)[0]->message($this->first->user)->title)->toContain('Te asignaron');
+});

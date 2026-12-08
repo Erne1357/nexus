@@ -216,7 +216,7 @@ stateDiagram-v2
 - `HC-21` — el jefe o el JPD puede asignar a un docente de cualquier departamento que encuentre buscando.
 - `PL-01`, `PL-02`, `PL-03`, `PL-04` — de dónde salen las horas frente a grupo, qué materias cuentan 0 h, la plaza
   administrativa sin banda y las horas extra con su decisión.
-- `VC-06` — la jefatura que asigna, quita o reemplaza al docente de un grupo le avisa por la campana y, según los parámetros, por correo; no avisa lo que el docente hace en su turno.
+- `VC-06` — la jefatura que asigna, quita o reemplaza al docente de un grupo le avisa por la campana y, según los parámetros, por correo; no avisa lo que el docente hace en su turno ni los paquetes de datos, los importadores y los datos de demostración.
 - `GD-01` — el grupo que imparte otro departamento es de ese departamento en todo: su jefatura lo asigna, entra a su ranking (con sus docentes adscritos), a su carga por docente, a su validación y a su orden de selección.
 - `EXP-01` a `EXP-05` — en el ranking, la experiencia académica y las veces que impartió la materia cuentan también por sus equivalentes (el mejor nivel; sin contar dos veces el mismo grupo); el `preferente` de otro departamento en una equivalente entra como candidato. El ranking aún no muestra de qué materia viene (EXP-06).
 - `LV-01`, `LV-02`, `LV-03` — todo grupo con docente se pinta «asignado» (lila) en esta pantalla y en las demás de la carga; nombres de docente, salones y materias son enlace solo si quien mira puede abrir el destino; «Sin docente» es la misma ficha punteada `warning` en todas.

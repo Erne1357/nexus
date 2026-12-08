@@ -1036,7 +1036,7 @@ final class StaffingDemoSeeder extends Seeder
     private function assignWithAction(Group $group, string $teacherId, User $head, ?string $reason): bool
     {
         try {
-            app(AssignTeacher::class)->handle($group, Teacher::query()->findOrFail($teacherId), $head, $reason);
+            app(AssignTeacher::class)->handle($group, Teacher::query()->findOrFail($teacherId), $head, $reason, notify: false);
         } catch (ValidationException) {
             return false;
         }
@@ -1099,7 +1099,7 @@ final class StaffingDemoSeeder extends Seeder
             }
 
             try {
-                app(AssignTeacher::class)->handle($groups[$groupId], Teacher::query()->findOrFail($next), $head, $this->next(self::REPLACEMENT_REASONS));
+                app(AssignTeacher::class)->handle($groups[$groupId], Teacher::query()->findOrFail($next), $head, $this->next(self::REPLACEMENT_REASONS), notify: false);
             } catch (ValidationException) {
                 continue;
             }
@@ -1118,7 +1118,7 @@ final class StaffingDemoSeeder extends Seeder
     {
         foreach ($groupIds as $groupId) {
             try {
-                app(UnassignTeacher::class)->handle($groups[$groupId], $head, $this->next(self::REMOVAL_REASONS));
+                app(UnassignTeacher::class)->handle($groups[$groupId], $head, $this->next(self::REMOVAL_REASONS), notify: false);
             } catch (ValidationException) {
                 continue;
             }

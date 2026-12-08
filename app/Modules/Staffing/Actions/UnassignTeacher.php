@@ -28,13 +28,13 @@ final class UnassignTeacher
     /**
      * @throws ValidationException
      */
-    public function handle(Group $group, User $actor, string $reason): void
+    public function handle(Group $group, User $actor, string $reason, bool $notify = true): void
     {
         $reason = trim($reason);
 
         $editability = app(LoadEditability::class);
 
-        $editability->guard(fn () => DB::transaction(function () use ($group, $actor, $reason, $editability): void {
+        $editability->guard(fn () => DB::transaction(function () use ($group, $actor, $reason, $editability, $notify): void {
             $load = $editability->lockLoad($group);
             $group->setRawAttributes($group->newQuery()->lockForUpdate()->findOrFail($group->getKey())->getAttributes(), sync: true);
 
@@ -66,7 +66,9 @@ final class UnassignTeacher
                 ->withProperties(['previous_teacher_id' => $previous, 'reason' => $reason])
                 ->log("Quitó el docente del grupo {$group->code}");
 
-            $this->notify->handle($group, $load, $previous, $actor, false, $reason);
+            if ($notify) {
+                $this->notify->handle($group, $load, $previous, $actor, false, $reason);
+            }
         }), 'group');
     }
 }

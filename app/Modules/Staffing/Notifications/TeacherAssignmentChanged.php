@@ -24,6 +24,7 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice
         private readonly string $termId,
         private readonly string $modalityId,
         private readonly bool $toOffer,
+        private readonly bool $replaced = false,
     ) {
         $this->afterCommit();
     }
@@ -85,8 +86,10 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice
     {
         $subject = $this->subject === null ? '' : " de {$this->subject}";
 
-        return $this->assigned
-            ? "La jefatura te asignó el grupo {$this->group}{$subject}."
-            : "La jefatura te quitó el grupo {$this->group}{$subject}.".($this->reason === null ? '' : " Motivo: {$this->reason}");
+        if ($this->assigned) {
+            return "La jefatura te asignó el grupo {$this->group}{$subject}.";
+        }
+
+        return "La jefatura te quitó el grupo {$this->group}{$subject}".($this->replaced ? ': se asignó a otro docente.' : '.').($this->reason === null ? '' : " Motivo: {$this->reason}");
     }
 }

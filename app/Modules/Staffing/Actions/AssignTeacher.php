@@ -29,7 +29,8 @@ use Illuminate\Validation\ValidationException;
  * el motivo. Quién puede lo decide GroupTeacherAssignmentPolicy::create antes de llamarla.
  *
  * VC-06: al asignar avisa al docente nuevo y, si reemplaza a otro, también al que pierde el grupo
- * (NotifyTeacherAssignmentChange; no avisa si el actor es el propio docente).
+ * (NotifyTeacherAssignmentChange; no avisa si el actor es el propio docente). Con `notify: false` no avisa a nadie: lo
+ * usan los paquetes de datos y los datos de demostración.
  *
  * Con una selección viva (publicada, en curso o en ronda extra) o ya terminada que incluye la carga del grupo, el orden
  * de selección reemplaza al ranking: HC-16 no se exige (diseño 1.33, 6.7, supuesto por confirmar; ya terminada, decisión
@@ -49,9 +50,9 @@ final class AssignTeacher
     /**
      * @throws ValidationException
      */
-    public function handle(Group $group, Teacher $teacher, User $actor, ?string $reason = null): GroupTeacherAssignment
+    public function handle(Group $group, Teacher $teacher, User $actor, ?string $reason = null, bool $notify = true): GroupTeacherAssignment
     {
-        return $this->handleWithNotice($group, $teacher, $actor, $reason)[0];
+        return $this->handleWithNotice($group, $teacher, $actor, $reason, $notify)[0];
     }
 
     /**
@@ -63,13 +64,13 @@ final class AssignTeacher
      *
      * @throws ValidationException
      */
-    public function handleWithNotice(Group $group, Teacher $teacher, User $actor, ?string $reason = null): array
+    public function handleWithNotice(Group $group, Teacher $teacher, User $actor, ?string $reason = null, bool $notify = true): array
     {
         $reason = filled($reason) ? trim($reason) : null;
 
         $editability = app(LoadEditability::class);
 
-        return $editability->guard(fn (): array => DB::transaction(function () use ($group, $teacher, $actor, $reason, $editability): array {
+        return $editability->guard(fn (): array => DB::transaction(function () use ($group, $teacher, $actor, $reason, $editability, $notify): array {
             $load = $editability->lockLoad($group);
             $group->setRawAttributes($group->newQuery()->lockForUpdate()->findOrFail($group->getKey())->getAttributes(), sync: true);
 
@@ -112,10 +113,13 @@ final class AssignTeacher
 
             $assignment = $this->record->handle($group, $teacher, $actor, $reason, $position, $size);
 
-            $this->notify->handle($group, $load, $teacher->id, $actor, true, null);
+            if ($notify) {
+                $this->notify->handle($group, $load, $teacher->id, $actor, true, null);
 
-            if ($current !== null) {
-                $this->notify->handle($group, $load, $current->teacher_id, $actor, false, $reason);
+                if ($current !== null && $current->teacher_id !== $teacher->id) {
+                    // El texto genérico de la selección no es un motivo que mostrarle a quien pierde el grupo.
+                    $this->notify->handle($group, $load, $current->teacher_id, $actor, false, $reason === self::SELECTION_REASON ? null : $reason, replaced: true);
+                }
             }
 
             return [$assignment, $notice];
