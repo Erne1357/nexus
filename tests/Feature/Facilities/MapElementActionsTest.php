@@ -3,13 +3,16 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\CreateMapElement;
+use App\Modules\Facilities\Actions\DeleteMapElement;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Events\MapElementCreated;
+use App\Modules\Facilities\Events\MapElementDeleted;
 use App\Modules\Facilities\Events\MapElementUpdated;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Facilities\Queries\MapElementQuery;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -313,4 +316,42 @@ it('no guarda sobre un cambio más nuevo: con un updated_at viejo falla sobre up
 
     $current = $office->fresh()->updated_at;
     expect(app(UpdateMapElement::class)->handle($office, ['name' => 'La mía'], $current)->name)->toBe('La mía');
+});
+
+it('MP-07: eliminar un andador lo saca del borrador y deja «Eliminó del mapa» en la bitácora', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    Event::fake([MapElementDeleted::class]);
+
+    app(DeleteMapElement::class)->handle($walkway);
+
+    expect(MapElement::withTrashed()->find($walkway->id)->trashed())->toBeTrue()
+        ->and(Activity::query()->where('subject_id', $walkway->id)->where('event', 'deleted')->sole()->description)->toStartWith('Eliminó del mapa:')
+        ->and(app(MapElementQuery::class)->draft($this->campus->id)->pluck('key'))->not->toContain($walkway->key);
+    Event::assertDispatched(MapElementDeleted::class, 1);
+});
+
+it('MP-07: eliminar un estacionamiento elimina sus filas de cajones', function () {
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    $rows = MapElement::factory()->for($this->campus)->stallRow($parking)->count(2)->create();
+
+    expect(app(DeleteMapElement::class)->handle($parking))->toBe(3)
+        ->and(MapElement::withTrashed()->whereIn('id', [$parking->id, ...$rows->pluck('id')])->whereNotNull('deleted_at')->count())->toBe(3);
+});
+
+it('MP-07: una entrada se elimina', function () {
+    $entrance = MapElement::factory()->for($this->campus)->entrance($this->building)->create();
+
+    app(DeleteMapElement::class)->handle($entrance);
+
+    expect(MapElement::query()->find($entrance->id))->toBeNull()->and($entrance->fresh()->trashed())->toBeTrue();
+});
+
+it('MP-07: el terreno, un edificio y un espacio no se eliminan', function () {
+    $space = MapElement::factory()->for($this->campus)->space($this->building, 1)->create();
+
+    foreach ([$this->terrain, $this->building, $space] as $element) {
+        expect(fn () => app(DeleteMapElement::class)->handle($element))->toThrow(ValidationException::class);
+    }
+
+    expect(MapElement::onlyTrashed()->count())->toBe(0);
 });

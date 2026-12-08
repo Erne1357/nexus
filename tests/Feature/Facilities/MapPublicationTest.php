@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\ActivateMapPublication;
+use App\Modules\Facilities\Actions\DeleteMapElement;
 use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
@@ -295,4 +296,22 @@ it('MP-12: publicar lee el borrador una sola vez, así lo que revisa es lo que p
     DB::disableQueryLog();
 
     expect($reads)->toHaveCount(1);
+});
+
+it('MP-07: eliminar cuenta como cambio sin publicar y la publicación nueva no trae el elemento', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $this->travel(1)->minutes();
+    $first = ($this->publish)();
+
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(0);
+
+    $this->travel(1)->minutes();
+    app(DeleteMapElement::class)->handle($walkway);
+
+    expect(app(MapElementQuery::class)->unpublishedCount($this->campus->id))->toBe(1);
+
+    $this->travel(1)->minutes();
+
+    expect(($this->publish)()->hash)->not->toBe($first->hash)
+        ->and(app(MapElementQuery::class)->draft($this->campus->id)->pluck('key'))->not->toContain($walkway->key);
 });

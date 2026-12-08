@@ -322,7 +322,7 @@ final class MapElementQuery
     }
 
     /**
-     * Elementos del campus, también los ocultos, modificados después de la última vez que el borrador quedó igual a la
+     * Elementos del campus, también los ocultos y los eliminados (MP-07), modificados después de la última vez que el borrador quedó igual a la
      * publicación viva (`synced_at`; sin ese dato, desde que se creó); todos, si no hay publicación viva.
      */
     public function unpublishedCount(string $campusId): int
@@ -330,9 +330,10 @@ final class MapElementQuery
         $live = MapPublication::query()->where('campus_id', $campusId)->where('is_live', true)->first(['synced_at', 'created_at']);
         $since = $live?->synced_at ?? $live?->created_at;
 
-        return MapElement::query()
+        return MapElement::withTrashed()
             ->where('campus_id', $campusId)
             ->when($since !== null, fn ($query) => $query->where('updated_at', '>', $since))
+            ->when($since === null, fn ($query) => $query->whereNull('deleted_at'))
             ->count();
     }
 }

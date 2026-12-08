@@ -142,4 +142,17 @@ enum MapElementKind: string
             default => false,
         };
     }
+
+    /**
+     * Si el editor puede eliminarlo (MP-07): no el terreno ni el edificio; la entrada sí; lo demás, solo si no es de un
+     * edificio (un espacio se liga a los catálogos, MP-09).
+     */
+    public function deletable(?string $buildingId): bool
+    {
+        return match ($this) {
+            self::Terrain, self::Building => false,
+            self::Entrance => true,
+            default => $buildingId === null,
+        };
+    }
 }
