@@ -97,6 +97,23 @@ describe('memoria de la petición', function () {
         expect($calls->getArrayCopy())->toBe([['ok-1', 'no-2'], ['ok-3'], ['ok-4']]);
     });
 
+    it('LV-02: cuenta los ids que url() tuvo que resolver sin prime(), para que una lista sin preparar se note en sus pruebas', function () {
+        countingEntityLinks();
+        $this->actingAs(User::factory()->create());
+        $urls = app(EntityLinkUrls::class);
+
+        $urls->prime(EntityType::Teacher, ['ok-1']);
+        $urls->url(EntityType::Teacher, 'ok-1');
+
+        expect($urls->unprimed())->toBe(0);
+
+        $urls->url(EntityType::Teacher, 'ok-2');
+        $urls->url(EntityType::Teacher, 'ok-2');
+        $urls->url(EntityType::Teacher, 'no-3');
+
+        expect($urls->unprimed())->toBe(2);
+    });
+
     it('LV-02: lo resuelto para un usuario no vale para otro, y sin sesión nada enlaza', function () {
         $calls = countingEntityLinks();
         $urls = app(EntityLinkUrls::class);
@@ -169,18 +186,20 @@ describe('docente (Faculty)', function () {
 });
 
 describe('salón (Scheduling)', function () {
-    it('LV-02: enlaza al mapa con el salón abierto solo si está en el mapa del campus', function () {
+    it('LV-02: enlaza al mapa con el salón abierto solo si está en el mapa del campus (activo, como lo pinta el mapa)', function () {
         $c2 = Campus::factory()->create(['code' => 'C2']);
         $c1 = Campus::factory()->create(['code' => 'C1']);
         $building = Building::factory()->create(['campus_id' => $c2->id, 'map_key' => 'edificio-a']);
         $onMap = Room::factory()->for($building)->create(['campus_id' => $c2->id, 'code' => '703', 'map_key' => 'aula-703']);
         $offMap = Room::factory()->for($building)->create(['campus_id' => $c2->id, 'code' => '704', 'map_key' => null]);
+        $inactive = Room::factory()->for($building)->create(['campus_id' => $c2->id, 'code' => '705', 'map_key' => 'aula-705', 'is_active' => false]);
         $otherCampus = Room::factory()->for(Building::factory()->create(['campus_id' => $c1->id]))->create(['campus_id' => $c1->id, 'code' => 'LC-1', 'map_key' => 'lc-1']);
         $this->actingAs(User::factory()->withRole(Role::Docente)->create());
         $urls = app(EntityLinkUrls::class);
 
         expect($urls->url(EntityType::Room, $onMap->id))->toBe(route('home', ['lugar' => 's:aula-703']))
             ->and($urls->url(EntityType::Room, $offMap->id))->toBeNull()
+            ->and($urls->url(EntityType::Room, $inactive->id))->toBeNull()
             ->and($urls->url(EntityType::Room, $otherCampus->id))->toBeNull();
     });
 });
@@ -202,6 +221,8 @@ describe('materia (Academic)', function () {
     });
 
     it('LV-02: el jefe solo enlaza las materias de su departamento (las que ve en el catálogo); el docente, ninguna', function () {
+        placeInActivePlan($this->poo);
+        placeInActivePlan($this->calidad);
         $this->actingAs(User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create());
         $urls = app(EntityLinkUrls::class);
 
@@ -211,6 +232,36 @@ describe('materia (Academic)', function () {
         $this->actingAs(User::factory()->withRole(Role::Docente)->create());
 
         expect(app(EntityLinkUrls::class)->url(EntityType::Subject, $this->poo->id))->toBeNull();
+    });
+
+    it('LV-02 y SEL-19: el jefe no enlaza una materia de su departamento que no está en una retícula activa (su catálogo no la lista)', function () {
+        $fueraDePlan = Subject::factory()->create(['code' => 'SCD-1027', 'department_id' => $this->sc->id]);
+        placeInActivePlan($this->poo);
+        $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
+        $this->actingAs($jefe);
+        $urls = app(EntityLinkUrls::class);
+
+        expect($urls->url(EntityType::Subject, $this->poo->id))->toBe(route('academic.subjects', ['q' => 'SCC-1013']))
+            ->and($urls->url(EntityType::Subject, $fueraDePlan->id))->toBeNull();
+
+        Livewire::withQueryParams(['q' => 'SCD-1027'])->actingAs($jefe)->test('academic::pages.subjects')->assertDontSee('SCD-1027');
+    });
+
+    it('LV-02: el enlace muestra la materia aunque el catálogo recuerde otros filtros (departamento, tipo, estado y espacio)', function () {
+        $admin = User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)->test('academic::pages.subjects')
+            ->set('departmentFilter', $this->ii->id)
+            ->set('kindFilter', 'none')
+            ->set('status', 'inactive')
+            ->set('spaceFilter', 'none');
+
+        Livewire::withQueryParams(['q' => 'SCC-1013'])->actingAs($admin)->test('academic::pages.subjects')
+            ->assertSet('departmentFilter', '')
+            ->assertSet('kindFilter', '')
+            ->assertSet('status', '')
+            ->assertSet('spaceFilter', '')
+            ->assertSee('Programación Orientada a Objetos');
     });
 
     it('LV-02: el catálogo de Materias abre con la búsqueda de la clave que trae el enlace, aunque recuerde otra', function () {

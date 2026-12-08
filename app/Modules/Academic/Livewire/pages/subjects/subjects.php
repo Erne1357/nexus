@@ -109,11 +109,13 @@ new #[Title('Materias')] class extends Component
     {
         $this->authorize('viewAny', Subject::class);
 
-        // LV-02: el nombre de una materia en la carga enlaza aquí con su clave en `?q=`; gana a la búsqueda recordada.
+        // LV-02: el nombre de una materia en la carga enlaza aquí con su clave en `?q=`; gana a la búsqueda recordada, y
+        // los demás filtros recordados se limpian para que ninguno esconda la materia del enlace.
         $query = request()->query('q');
 
         if (is_string($query) && trim($query) !== '') {
             $this->search = trim($query);
+            $this->departmentFilter = $this->kindFilter = $this->status = $this->spaceFilter = '';
         }
     }
 

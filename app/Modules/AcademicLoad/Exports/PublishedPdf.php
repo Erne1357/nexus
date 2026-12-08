@@ -36,7 +36,7 @@ abstract class PublishedPdf implements PublishedExport
     public const int FORMAT = 3;
 
     /** Los tokens `chain-N` del tema claro de DESIGN.md: el PDF no carga `app.css`. */
-    public const array CHAINS = ['#853050', '#0f7c8c', '#b0457f', '#c2661a', '#3b56b8', '#6b7a1f', '#1f86c7', '#8a5a3c', '#4d6b7a', '#9c4fd1', '#2f8f5b', '#c24f9b'];
+    public const array CHAINS = ['#853050', '#0f7c8c', '#b0457f', '#c2661a', '#3b56b8', '#6b7a1f', '#1f86c7', '#8a5a3c', '#4d6b7a', '#555000', '#2f8f5b', '#c24f9b'];
 
     public function __construct(
         public readonly string $termId,

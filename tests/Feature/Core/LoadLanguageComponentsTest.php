@@ -224,12 +224,41 @@ describe('superficie y tema', function () {
         }
     });
 
-    it('chain-1 ya no es lila, en los dos temas y en los PDF publicados, que copian el tema claro', function () {
-        $css = file_get_contents(base_path('resources/css/app.css'));
-        preg_match_all('/--nexus-chain-(\d+): (#[0-9a-f]{6});/', preg_split('/@plugin \'daisyui\/theme\'/', $css)[1], $light);
-        preg_match_all('/--nexus-chain-1: (#[0-9a-f]{6});/', $css, $chainOne);
+    it('LV-01: ninguna cadena de seriación es lila, en los dos temas y en los PDF publicados, que copian el tema claro', function () {
+        // Tono OKLCH (grados) de un color hex; el lila de «asignado» y una cadena deben quedar a más de 20° (chain-10 era 309°, el lila 293°-295°).
+        $hue = function (string $hex): float {
+            $linear = array_map(function (string $pair): float {
+                $value = hexdec($pair) / 255;
 
-        expect($chainOne[1])->toBe(['#853050', '#efbbbd'])
-            ->and(PublishedPdf::CHAINS)->toBe($light[2]);
+                return $value <= 0.04045 ? $value / 12.92 : (($value + 0.055) / 1.055) ** 2.4;
+            }, str_split(ltrim($hex, '#'), 2));
+            [$r, $g, $b] = $linear;
+            $l = (0.4122214708 * $r + 0.5363325363 * $g + 0.0514459929 * $b) ** (1 / 3);
+            $m = (0.2119034982 * $r + 0.6806995451 * $g + 0.1073969566 * $b) ** (1 / 3);
+            $s = (0.0883024619 * $r + 0.2817188376 * $g + 0.6299787005 * $b) ** (1 / 3);
+            $a = 1.9779984951 * $l - 2.4285922050 * $m + 0.4505937099 * $s;
+            $bb = 0.0259040371 * $l + 0.7827717662 * $m - 0.8086757660 * $s;
+
+            return fmod(rad2deg(atan2($bb, $a)) + 360, 360);
+        };
+        $css = file_get_contents(base_path('resources/css/app.css'));
+        $themes = preg_split('/@plugin \'daisyui\/theme\'/', $css);
+
+        foreach ([1, 2] as $theme) {
+            preg_match('/--nexus-assigned-border: (#[0-9a-f]{6});/', $themes[$theme], $assigned);
+            preg_match_all('/--nexus-chain-(\d+): (#[0-9a-f]{6});/', $themes[$theme], $chains);
+
+            expect($chains[2])->toHaveCount(12);
+
+            foreach ($chains[2] as $index => $color) {
+                $distance = abs($hue($color) - $hue($assigned[1]));
+
+                expect(min($distance, 360 - $distance))->toBeGreaterThan(20.0, "chain-{$chains[1][$index]} ({$color}) se lee como el lila de «asignado».");
+            }
+
+            if ($theme === 1) {
+                expect(PublishedPdf::CHAINS)->toBe($chains[2]);
+            }
+        }
     });
 });

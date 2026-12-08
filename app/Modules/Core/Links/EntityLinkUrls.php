@@ -12,12 +12,16 @@ use Illuminate\Contracts\Auth\Factory as AuthFactory;
  *
  * Una Query o la clase del componente Livewire que arma una lista llama a prime() con todos los ids de la pantalla, y la
  * función del módulo los revisa de una vez (sin una consulta por renglón). Los componentes `x-core::*-link` piden
- * después url(); un id que nadie preparó se resuelve solo, uno por uno.
+ * después url(); un id que nadie preparó se resuelve solo, uno por uno, y se cuenta en unprimed(): en una lista eso es una
+ * consulta por renglón, así que la prueba de cada pantalla migrada pide que sea cero.
  */
 final class EntityLinkUrls
 {
     /** @var array<string, ?string> */
     private array $resolved = [];
+
+    /** Cuántos ids resolvió url() sin que prime() los preparara. */
+    private int $unprimed = 0;
 
     public function __construct(private readonly EntityLinks $links, private readonly AuthFactory $auth) {}
 
@@ -67,9 +71,23 @@ final class EntityLinkUrls
             return null;
         }
 
-        $this->prime($type, [$id]);
+        $key = $this->key($type, $id, $user);
 
-        return $this->resolved[$this->key($type, $id, $user)] ?? null;
+        if (! array_key_exists($key, $this->resolved)) {
+            $this->unprimed++;
+            $this->prime($type, [$id]);
+        }
+
+        return $this->resolved[$key] ?? null;
+    }
+
+    /**
+     * Cuántos ids resolvió url() uno por uno en esta petición porque nadie llamó prime() con ellos. Una pantalla con
+     * lista debe dejarlo en cero (su prueba lo revisa).
+     */
+    public function unprimed(): int
+    {
+        return $this->unprimed;
     }
 
     private function user(): ?User

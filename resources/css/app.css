@@ -152,7 +152,7 @@
     --nexus-band-muted: #b4c3d1;
     --nexus-secondary-muted: #59585a;
 
-    /* Vino (tarea 1.121): el lila es «asignado» (LV-01), así que ninguna cadena usa ese tono. */
+    /* chain-1 vino y chain-10 caqui (tarea 1.121): el lila es «asignado» (LV-01), así que ninguna cadena usa ese tono. */
     --nexus-chain-1: #853050;
     --nexus-chain-2: #0f7c8c;
     --nexus-chain-3: #b0457f;
@@ -162,7 +162,7 @@
     --nexus-chain-7: #1f86c7;
     --nexus-chain-8: #8a5a3c;
     --nexus-chain-9: #4d6b7a;
-    --nexus-chain-10: #9c4fd1;
+    --nexus-chain-10: #555000;
     --nexus-chain-11: #2f8f5b;
     --nexus-chain-12: #c24f9b;
 
@@ -251,7 +251,7 @@
     --nexus-chain-7: #6cc0f2;
     --nexus-chain-8: #d4a585;
     --nexus-chain-9: #a3b9c6;
-    --nexus-chain-10: #d29cf5;
+    --nexus-chain-10: #e1e1b4;
     --nexus-chain-11: #7fd6a4;
     --nexus-chain-12: #f29ad0;
 

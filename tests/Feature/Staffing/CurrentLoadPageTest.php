@@ -6,6 +6,7 @@ use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
@@ -278,6 +279,8 @@ describe('lenguaje de la carga (tarea 1.121)', function () {
     });
 
     it('LV-02 y LV-03: el docente es la ficha enlazada a su ficha, la materia enlaza al catálogo y lo que falta va en el faltante único', function () {
+        // El jefe solo ve en el catálogo las materias de retículas activas (SEL-19); solo esas enlazan.
+        placeInActivePlan($this->poo);
         $dom = domOf(currentLoadPage($this->jefe));
         $teacher = $dom->querySelector('[data-group="'.$this->g->id.'"] a[data-entity="teacher"]');
 
@@ -287,7 +290,8 @@ describe('lenguaje de la carga (tarea 1.121)', function () {
             ->and($dom->querySelector('[data-group="'.$this->d->id.'"] [data-testid="no-teacher"]')->hasAttribute('data-missing'))->toBeTrue()
             ->and(textOf($dom->querySelector('[data-group="'.$this->g->id.'"] [data-missing]')))->toBe('Sin salón')
             ->and($dom->querySelector('[data-subject="SCC-1013"] a[data-entity="subject"]')?->getAttribute('href'))->toBe(route('academic.subjects', ['q' => 'SCC-1013']))
-            ->and($dom->querySelector('[data-testid="space-SCC-1013"] ~ [data-testid="space-unmarked"]')?->hasAttribute('data-missing'))->toBeTrue();
+            ->and($dom->querySelector('[data-testid="space-SCC-1013"] ~ [data-testid="space-unmarked"]')?->hasAttribute('data-missing'))->toBeTrue()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
     it('LV-02: el salón que está en el mapa enlaza a Inicio con el salón abierto', function () {

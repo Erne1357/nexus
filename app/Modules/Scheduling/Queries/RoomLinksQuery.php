@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
 /**
  * El enlace de la clave de un salón en la carga (LV-02): Inicio, el mapa del campus, con el salón abierto
  * (`/?lugar=s:<map_key>`, como el buscador del mapa). El mapa lo ve todo el que tiene sesión, así que no pregunta
- * permisos; solo enlaza el salón que está en el mapa: con `map_key` y en el campus del mapa. Los demás son texto.
+ * permisos; solo enlaza el salón que está en el mapa: activo, con `map_key` y en el campus del mapa (CampusMapQuery no
+ * pinta los inactivos). Los demás son texto.
  * Lo registra SchedulingServiceProvider en EntityLinks de Core.
  */
 final class RoomLinksQuery
@@ -30,7 +31,7 @@ final class RoomLinksQuery
             return [];
         }
 
-        return Room::query()->whereIn('id', $ids)->where('campus_id', $campusId)->whereNotNull('map_key')->pluck('map_key', 'id')
+        return Room::query()->whereIn('id', $ids)->where('campus_id', $campusId)->where('is_active', true)->whereNotNull('map_key')->pluck('map_key', 'id')
             ->map(fn (string $key): string => route('home', ['lugar' => 's:'.$key]))
             ->all();
     }
