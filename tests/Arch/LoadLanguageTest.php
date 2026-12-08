@@ -30,8 +30,6 @@ const LOAD_LANGUAGE_RAW_BADGES = [
     'app/Modules/Scheduling/Views/conflicts/detail.blade.php',
     'app/Modules/Scheduling/Views/editor/controls.blade.php',
     'app/Modules/Staffing/Views/change-requests/alternative-panel.blade.php',
-    'app/Modules/Staffing/Views/offer/selection/order.blade.php',
-    'app/Modules/Staffing/Views/offer/selection/rooms.blade.php',
 ];
 
 /**

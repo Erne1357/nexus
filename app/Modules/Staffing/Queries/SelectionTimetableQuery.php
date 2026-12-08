@@ -42,7 +42,7 @@ use Illuminate\Support\Facades\DB;
  * `cells` va por sesión con llave `"{día}|{H:i}"`; strips() lo junta en un renglón por hora con los días de cada grupo
  * como marcas, que es lo que pinta la pantalla.
  *
- * @phpstan-type Cell array{group_id: string, subject_code: string, subject_name: string, group_code: string, capacity: int, required_space: string, teacher: ?string, taken: bool, mine: bool, room: ?string, in_profile: bool, clashes: bool, clash_with: ?string, teacher_id: ?string, semester: ?int, hours: int, department_id: ?string, modality_id: ?string, campus_id: ?string, ends_at: string}
+ * @phpstan-type Cell array{group_id: string, subject_code: string, subject_name: string, group_code: string, capacity: int, required_space: string, teacher: ?string, taken: bool, mine: bool, prior: bool, subject_id: ?string, room: ?string, in_profile: bool, clashes: bool, clash_with: ?string, teacher_id: ?string, semester: ?int, hours: int, department_id: ?string, modality_id: ?string, campus_id: ?string, ends_at: string}
  */
 final class SelectionTimetableQuery
 {
@@ -209,13 +209,14 @@ final class SelectionTimetableQuery
         $entry ??= $teacher === null ? null : $this->entryOf($selection, $teacher);
         $groups = $this->load($this->groups->of($selection));
         $context = $this->teacherContext($selection, $teacher);
+        $prior = $this->priorTeachers($selection);
         $cells = [];
         $days = [1, 2, 3, 4, 5];
         $hours = range(self::FIRST_HOUR, self::LAST_HOUR - 1);
         $mine = [];
 
         foreach ($groups as $group) {
-            $card = $this->describe($group, $teacher, $context, $reveals !== null && $reveals($group));
+            $card = $this->describe($group, $teacher, $context, $reveals !== null && $reveals($group), $prior);
 
             if ($card['mine']) {
                 $mine[] = $this->summary($group, $card);
@@ -262,7 +263,7 @@ final class SelectionTimetableQuery
     public function card(Selection $selection, Group $group, ?Teacher $teacher, bool $reveal = false): array
     {
         $group = $this->load(Group::query()->whereKey($group->getKey()))->firstOrFail();
-        $card = $this->describe($group, $teacher, $this->teacherContext($selection, $teacher), $reveal);
+        $card = $this->describe($group, $teacher, $this->teacherContext($selection, $teacher), $reveal, $this->priorTeachers($selection));
         $sessions = $group->sessions;
 
         return $card + $this->summary($group, $card) + [
@@ -409,10 +410,28 @@ final class SelectionTimetableQuery
     }
 
     /**
+     * Los docentes de la selección que ya traen sus grupos por elección previa (SEL-16): sus grupos dicen «Elección
+     * previa» en lugar de «Asignado» (LV-01), sin decir de quién son (SEL-05).
+     *
+     * @return array<string, true>
+     */
+    private function priorTeachers(Selection $selection): array
+    {
+        return SelectionEntry::query()
+            ->where('selection_id', $selection->getKey())
+            ->whereNotNull('prior_choice_at')
+            ->whereNotNull('teacher_id')
+            ->pluck('teacher_id')
+            ->mapWithKeys(fn (string $id): array => [$id => true])
+            ->all();
+    }
+
+    /**
      * @param  array{profile: array<string, true>, own: BaseCollection<int, object>}  $context
+     * @param  array<string, true>  $prior
      * @return array<string, mixed>
      */
-    private function describe(Group $group, ?Teacher $teacher, array $context, bool $reveal): array
+    private function describe(Group $group, ?Teacher $teacher, array $context, bool $reveal, array $prior = []): array
     {
         $mine = $teacher !== null && $group->teacher_id === $teacher->getKey();
         $clash = $teacher === null || $mine ? null : $context['own']->first(fn (object $own): bool => $own->group_id !== $group->id
@@ -429,6 +448,9 @@ final class SelectionTimetableQuery
             'teacher' => $reveal ? $group->teacher?->name : null,
             'taken' => $group->teacher_id !== null,
             'mine' => $mine,
+            // LV-01: el grupo lo trae su docente por elección previa (SEL-16).
+            'prior' => $group->teacher_id !== null && isset($prior[$group->teacher_id]),
+            'subject_id' => $group->subject_id,
             'in_profile' => $teacher === null || isset($context['profile'][$group->subject_id]),
             'clashes' => $clash !== null,
             'clash_with' => $clash === null ? null : "{$clash->subject_code} {$clash->code}",
@@ -449,11 +471,12 @@ final class SelectionTimetableQuery
      * empieza su primera clase (`starts`, para ordenar; un grupo sin sesiones va al final).
      *
      * @param  array<string, mixed>  $card
-     * @return array{group_id: string, subject_code: string, group_code: string, subject_name: string, schedule: string, rooms: list<string>, hours: int, starts: int}
+     * @return array{group_id: string, subject_code: string, group_code: string, subject_name: string, schedule: string, rooms: list<string>, room_refs: list<array{id: string, code: string}>, hours: int, starts: int}
      */
     private function summary(Group $group, array $card): array
     {
         $sessions = $group->sessions;
+        $rooms = $sessions->map(fn (GroupSession $session): ?Room => $session->room)->filter()->unique('id')->values();
 
         return [
             'group_id' => $group->id,
@@ -462,6 +485,8 @@ final class SelectionTimetableQuery
             'subject_name' => $card['subject_name'],
             'schedule' => ScheduleSummary::of($sessions->map(fn (GroupSession $session): array => ['day' => $session->day, 'starts_at' => $session->starts_at, 'ends_at' => $session->ends_at]))->label(),
             'rooms' => $sessions->map(fn (GroupSession $session): ?string => $session->room?->code)->filter()->unique()->values()->all(),
+            // Los salones con su id para enlazarlos al mapa (LV-02).
+            'room_refs' => $rooms->map(fn (Room $room): array => ['id' => $room->id, 'code' => $room->code])->all(),
             'hours' => $card['hours'],
             'starts' => $sessions->min(fn (GroupSession $session): int => Minutes::of($session->starts_at)) ?? PHP_INT_MAX,
         ];
