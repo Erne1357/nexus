@@ -58,12 +58,15 @@
                 {{-- Desde md, la tabla; en celular cada materia es un bloque apilado (DESIGN.md, «Revisión por registro»). --}}
                 <ul class="space-y-3 md:hidden" data-testid="validation-cards">
                     @foreach ($visible as $row)
-                        <li class="space-y-2 rounded-box border border-base-300 bg-base-100 p-3" wire:key="card-{{ $row->subject->id }}" data-subject="{{ $row->subject->code }}">
+                        <li class="space-y-2 rounded-box border border-base-300 bg-base-100 p-3" wire:key="card-{{ $row->subject->id }}-{{ $row->department->id }}" data-subject="{{ $row->subject->code }}">
                             <div class="flex items-start gap-3">
                                 <span class="font-mono text-sm tabular-nums text-neutral">Sem. {{ $row->semester }}</span>
                                 <div class="min-w-0">
                                     <div class="font-semibold leading-snug">{{ $row->subject->name }}</div>
                                     <div class="font-mono text-xs text-neutral">{{ $row->subject->code }}@if ((string) $row->department->getKey() !== (string) $majorityDepartment) · {{ $row->department->code }}@endif</div>
+@if ((string) $row->department->getKey() !== (string) $row->subject->department_id)
+<span class="badge badge-sm badge-info badge-soft mt-1" data-testid="teaching-tag">Imparte: {{ $row->department->name }}</span>
+@endif
                                 </div>
                             </div>
                             <div class="flex flex-wrap gap-1.5">
@@ -84,6 +87,11 @@
 @else
 <button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
 <x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
+</button>
+@endif
+@if ($canTeach)
+<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openTeaching('{{ $row->subject->id }}')" aria-label="Departamento que imparte {{ $row->subject->name }}" data-testid="teaching-open">
+<x-icon name="o-building-office-2" class="h-4 w-4" aria-hidden="true" />Imparte
 </button>
 @endif
                         </li>
@@ -110,11 +118,14 @@
                         </thead>
                         <tbody>
                             @foreach ($visible as $row)
-                                <tr wire:key="subject-{{ $row->subject->id }}" data-subject="{{ $row->subject->code }}">
+                                <tr wire:key="subject-{{ $row->subject->id }}-{{ $row->department->id }}" data-subject="{{ $row->subject->code }}">
                                     <td class="text-right font-mono tabular-nums">{{ $row->semester }}</td>
                                     <td>
                                         <div class="font-semibold">{{ $row->subject->name }}</div>
                                         <div class="font-mono text-xs text-neutral">{{ $row->subject->code }}@if ((string) $row->department->getKey() !== (string) $majorityDepartment) · {{ $row->department->code }}@endif</div>
+@if ((string) $row->department->getKey() !== (string) $row->subject->department_id)
+<span class="badge badge-sm badge-info badge-soft mt-1" data-testid="teaching-tag">Imparte: {{ $row->department->name }}</span>
+@endif
                                     </td>
                                     <td><div class="flex flex-wrap gap-1.5">
 @foreach ($row->groups as $line)
@@ -136,6 +147,11 @@
 @else
 <button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
 <x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
+</button>
+@endif
+@if ($canTeach)
+<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openTeaching('{{ $row->subject->id }}')" aria-label="Departamento que imparte {{ $row->subject->name }}" data-testid="teaching-open">
+<x-icon name="o-building-office-2" class="h-4 w-4" aria-hidden="true" />Imparte
 </button>
 @endif
                                     </td>
@@ -252,7 +268,7 @@
                     </div>
 
                     <p class="text-sm text-neutral" data-testid="destination">
-                        Va a: <span class="font-medium text-base-content">{{ $formDepartment?->name ?? 'el departamento de la materia' }}</span>
+                        Va a: <span class="font-medium text-base-content">{{ $formDepartment?->name ?? 'el departamento que imparte la materia' }}</span>
                     </p>
                 </div>
 
@@ -261,6 +277,38 @@
                     <x-button type="submit" label="Guardar la observación" icon="o-check" class="btn-primary max-sm:h-11" spinner="saveObservation" data-testid="save-observation" />
                 </footer>
             </form>
+        </x-drawer>
+
+        <x-drawer wire:model.live="showTeaching" right close-on-escape class="w-full max-w-[480px] p-0!" role="dialog" aria-modal="true" aria-labelledby="teaching-title" data-testid="teaching-drawer">
+            <div class="flex min-h-dvh flex-col">
+                <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
+                    <div class="min-w-0 flex-1">
+                        <h2 id="teaching-title" class="text-xl font-bold leading-tight">Departamento que imparte</h2>
+                        @if ($teachingSubjectRow)
+                            <p class="mt-1 text-sm text-neutral"><span class="font-mono">{{ $teachingSubjectRow->subject->code }}</span> {{ $teachingSubjectRow->subject->name }}</p>
+                        @endif
+                    </div>
+                    <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="$wire.showTeaching = false" aria-label="Cerrar el panel" />
+                </header>
+
+                <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
+                    <p class="text-sm text-neutral">El departamento que imparte el grupo le pone salón, lo asigna, lo valida y lo lleva en su orden de selección. Solo se cambia mientras el grupo no tenga docente; se avisa a los jefes de los departamentos.</p>
+                    <ul class="space-y-3">
+                        @foreach ($teaching as $line)
+                            <li class="space-y-2 rounded-box border border-base-300 p-3" wire:key="teaching-{{ $line['group']->id }}" data-group="{{ $line['group']->code }}">
+                                <div class="font-semibold">Grupo <span class="font-mono">{{ $line['group']->code }}</span></div>
+                                <x-select wire:model="teachingChoice.{{ $line['group']->id }}" label="Departamento que imparte" :options="$line['options']" :disabled="$line['blocked'] !== null" data-testid="teaching-select" />
+                                @if ($line['blocked'])
+                                    <p class="text-sm text-neutral" data-testid="teaching-blocked">{{ $line['blocked'] }}</p>
+                                @else
+                                    <x-button label="Guardar" icon="o-check" class="btn-primary btn-sm max-md:h-11 max-md:w-full" wire:click="saveTeaching('{{ $line['group']->id }}')" spinner="saveTeaching('{{ $line['group']->id }}')" data-testid="teaching-save" />
+                                @endif
+                                @error('teaching.'.$line['group']->id) <p class="text-sm text-error" role="alert">{{ $message }}</p> @enderror
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </div>
         </x-drawer>
 
         <x-modal wire:model="showValidate" title="Validar la carga" box-class="max-w-lg" separator data-testid="validate-modal">

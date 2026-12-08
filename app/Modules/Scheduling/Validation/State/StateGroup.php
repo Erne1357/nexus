@@ -6,6 +6,8 @@ namespace App\Modules\Scheduling\Validation\State;
  * Un grupo en el estado que valida el validador: lo que las reglas necesitan de `groups`, con su modalidad (de la que
  * sale su perfil) y su campus (el lugar: salones, HC-03 por campus, traslados). `packageId` y `packageNumber` son el
  * paquete de primer semestre del que nace (DM-09) y cuál de los que abrió el campus; nulos en un grupo suelto.
+ * `departmentId` es el departamento que imparte el grupo (GD-01; Group::teachingDepartmentId()): el de su carga y el
+ * dueño de sus salones propios (HC-10).
  */
 final readonly class StateGroup
 {

@@ -34,7 +34,7 @@ final class CampusGroupCountsQuery
             ->join('campuses', 'campuses.id', '=', 'groups.campus_id')
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
-            ->where('groups.department_id', $departmentId)
+            ->whereRaw(Group::TEACHING_DEPARTMENT.' = ?', [$departmentId])
             ->groupBy('campuses.code')
             ->orderBy('campuses.code')
             ->selectRaw('campuses.code, count(*) as total')

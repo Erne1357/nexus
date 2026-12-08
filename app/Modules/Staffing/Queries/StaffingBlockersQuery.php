@@ -50,7 +50,8 @@ final class StaffingBlockersQuery
     }
 
     /**
-     * Los grupos de la carga: los del departamento en su modalidad y periodo, de todos los campus (M1).
+     * Los grupos de la carga: los que imparte el departamento (GD-01) en su modalidad y periodo, de todos los campus
+     * (M1); el mismo filtro que el veto.
      *
      * @return Builder<Group>
      */
@@ -59,7 +60,7 @@ final class StaffingBlockersQuery
         return Group::query()
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id);
+            ->taughtBy($load->department_id);
     }
 
     private function unscheduled(AcademicLoad $load): int

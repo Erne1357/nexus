@@ -6,6 +6,7 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Term;
 use App\Modules\Facilities\Queries\MapElementQuery;
+use App\Modules\Scheduling\Models\Group;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -266,7 +267,7 @@ final class CampusMapQuery
             ->join('academic_loads', function ($join): void {
                 $join->on('academic_loads.term_id', '=', 'groups.term_id')
                     ->on('academic_loads.modality_id', '=', 'groups.modality_id')
-                    ->on('academic_loads.department_id', '=', 'groups.department_id');
+                    ->on('academic_loads.department_id', '=', DB::raw(Group::TEACHING_DEPARTMENT));
             })
             ->where('groups.term_id', $term->id)
             ->where('groups.campus_id', $campusId)
@@ -383,7 +384,7 @@ final class CampusMapQuery
             ->join('academic_loads', function ($join): void {
                 $join->on('academic_loads.term_id', '=', 'groups.term_id')
                     ->on('academic_loads.modality_id', '=', 'groups.modality_id')
-                    ->on('academic_loads.department_id', '=', 'groups.department_id');
+                    ->on('academic_loads.department_id', '=', DB::raw(Group::TEACHING_DEPARTMENT));
             })
             ->leftJoin('rooms', 'rooms.id', '=', 'group_sessions.room_id')
             ->leftJoin('careers', 'careers.id', '=', 'groups.owner_career_id')

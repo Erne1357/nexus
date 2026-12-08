@@ -100,9 +100,19 @@ final class GroupPolicy
         return $this->manage($user, $group) || $this->manageQuotas($user, $group);
     }
 
+    /**
+     * GD-01: el departamento que imparte el grupo lo pone la coordinación de la carrera dueña (quien envía su propuesta,
+     * donde abre sus grupos; confirmado el 8 de diciembre de 2026) o el admin. Qué departamento y cuándo lo decide
+     * SetGroupTeachingDepartment.
+     */
+    public function setTeachingDepartment(User $user, Group $group): bool
+    {
+        return $this->actor($user)->allows(AcademicLoadPermission::ProposalSubmit, Target::of(modality: $group->modality_id, career: $group->owner_career_id));
+    }
+
     public function justify(User $user, Group $group): bool
     {
-        return $this->actor($user)->allows(AcademicLoadPermission::LoadClose, Target::of(modality: $group->modality_id, unit: $group->department_id));
+        return $this->actor($user)->allows(AcademicLoadPermission::LoadClose, Target::of(modality: $group->modality_id, unit: $group->teachingDepartmentId()));
     }
 
     /**
@@ -119,7 +129,7 @@ final class GroupPolicy
      */
     private function managesWholeDepartment(User $user, Group $group): bool
     {
-        return $this->actor($user)->allows(SchedulingPermission::GroupManage, Target::of(modality: $group->modality_id, unit: $group->department_id));
+        return $this->actor($user)->allows(SchedulingPermission::GroupManage, Target::of(modality: $group->modality_id, unit: $group->teachingDepartmentId()));
     }
 
     /**
@@ -130,7 +140,7 @@ final class GroupPolicy
         return $this->actor($user)->allows($permission, Target::of(
             modality: $group->modality_id,
             campus: in_array(Dimension::Campus, $permission->dimensions(), true) ? ($campusId ?? $group->campus_id) : null,
-            unit: $group->department_id,
+            unit: $group->teachingDepartmentId(),
             career: $group->owner_career_id,
         ));
     }

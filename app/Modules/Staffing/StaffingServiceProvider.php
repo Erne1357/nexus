@@ -47,6 +47,8 @@ use App\Modules\Scheduling\Events\GroupsCancelling;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentMoved;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Queries\ClosingBlockersQuery;
 use App\Modules\Scheduling\Queries\PendingPlacements;
@@ -72,11 +74,13 @@ use App\Modules\Staffing\Listeners\BlockCancellingWithOpenChangeRequests;
 use App\Modules\Staffing\Listeners\BlockClosingWithPendingChangeRequests;
 use App\Modules\Staffing\Listeners\BlockReturnWithApprovedChangeRequests;
 use App\Modules\Staffing\Listeners\FollowGroupMovedToCampus;
+use App\Modules\Staffing\Listeners\FollowTeachingDepartmentOfGroup;
 use App\Modules\Staffing\Listeners\QueueTeacherLoadRefresh;
 use App\Modules\Staffing\Listeners\RerankOnFacultyChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
 use App\Modules\Staffing\Listeners\RerankOnSubjectTeacherHours;
+use App\Modules\Staffing\Listeners\RerankOnTeachingDepartmentChange;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
 use App\Modules\Staffing\Models\LoadObservation;
@@ -171,6 +175,8 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         Event::listen(GroupsCancelling::class, BlockCancellingWithOpenChangeRequests::class);
         Event::listen(GroupsCreated::class, RerankOnGroupsCreated::class);
         Event::listen(GroupMovedToCampus::class, FollowGroupMovedToCampus::class);
+        Event::listen(GroupTeachingDepartmentMoved::class, FollowTeachingDepartmentOfGroup::class);
+        Event::listen(GroupTeachingDepartmentChanged::class, RerankOnTeachingDepartmentChange::class);
         Event::listen([GroupScheduleChanged::class, GroupCancelled::class, GroupTeacherChanged::class], RerankOnGroupChange::class);
         Event::listen([
             PositionChanged::class, ExternalLoadChanged::class, AvailabilityChanged::class, QualificationChanged::class,
@@ -438,7 +444,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                     ->whereExists(Group::query()->active()->selectRaw('1')
                         ->whereColumn('groups.term_id', 'academic_loads.term_id')
                         ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-                        ->whereColumn('groups.department_id', 'academic_loads.department_id')
+                        ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
                         ->whereIn('groups.campus_id', Campus::query()->whereIn('code', $demo->campuses)->select('id'))
                         ->whereIn('groups.modality_id', Modality::query()->whereIn('code', $demo->volume->modalities())->select('id'))
                         ->toBase())
@@ -514,7 +520,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             ->whereExists(Group::query()->active()->selectRaw('1')
                 ->whereColumn('groups.term_id', 'academic_loads.term_id')
                 ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-                ->whereColumn('groups.department_id', 'academic_loads.department_id')
+                ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
                 ->toBase(), not: ! $withGroups);
         $groups = fn (DemoContext $demo): Builder => Group::query()->active()->where('term_id', $demo->term()->getKey())
             ->whereIn('campus_id', Campus::query()->whereIn('code', $demo->campuses)->select('id'))

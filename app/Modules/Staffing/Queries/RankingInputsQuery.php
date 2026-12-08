@@ -110,7 +110,7 @@ final class RankingInputsQuery
         $previousRanks = $this->previousRanks($term, $groups, $teacherIds);
 
         return $groups->mapWithKeys(function (Group $group) use ($adscribed, $preferred, $names, $hours, $history, $evaluations, $levels, $previousRanks): array {
-            $own = $adscribed[$group->department_id] ?? [];
+            $own = $adscribed[$group->teachingDepartmentId()] ?? [];
             $others = array_diff($preferred[$group->subject_id] ?? [], $own);
             $inputs = [];
 

@@ -89,7 +89,7 @@ final class TeacherSearchQuery
                 $teacher->name,
                 $teacher->rfc,
                 $mine->map(fn (TeacherDepartment $adscription): string => (string) $adscription->department?->name)->unique()->values()->all(),
-                $mine->doesntContain('department_id', $group->department_id),
+                $mine->doesntContain('department_id', $group->teachingDepartmentId()),
                 isset($places[$teacher->id]) ? (int) $places[$teacher->id] : null,
                 $hours[$teacher->id]['before']['assigned_hours'] ?? null,
                 $hours[$teacher->id]['before']['base_hours'] ?? null,
