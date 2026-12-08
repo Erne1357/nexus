@@ -176,6 +176,7 @@ new #[Title('Mi carga')] class extends Component
         $links->prime(EntityType::Room, array_column($blocks, 'room_id'));
 
         $mine = $load === null ? null : $requests->forTeacher($teacher, (string) $user->getKey(), $term);
+        $links->prime(EntityType::Subject, array_column($mine['requests'] ?? [], 'subject_id'));
         $options = $load === null ? [] : self::optionsFor($load['groups'], $mine['groups']);
 
         return [

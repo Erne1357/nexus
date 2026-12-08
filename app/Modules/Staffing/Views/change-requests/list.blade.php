@@ -39,7 +39,7 @@
                         <span class="truncate font-semibold">{{ $request->teacher?->name ?? $request->requestedBy?->name }}</span>
                         <span class="text-sm text-neutral tabular-nums group-aria-[current=true]:text-secondary-muted">{{ $request->created_at->timezone($tz)->translatedFormat('j M') }}</span>
                         <span class="col-span-2 truncate text-sm text-neutral group-aria-[current=true]:text-secondary-muted">
-                            {{ $request->group->subject->name }} · <span class="font-mono font-semibold text-base-content group-aria-[current=true]:text-secondary-content">{{ $request->group->code }}</span> {{ $request->group->ownerCareer?->code }}
+                            {{ $request->group->subject->name }} · <span class="font-mono font-semibold text-base-content group-aria-[current=true]:text-secondary-content">{{ $request->group->code }}</span> <x-core::career-tag :code="$request->group->ownerCareer?->code" :name="$request->group->ownerCareer?->name" />
                         </span>
                         <span class="col-span-2 flex flex-wrap items-center gap-1.5">
                             @if ($multiCampus && $request->group->campus !== null)

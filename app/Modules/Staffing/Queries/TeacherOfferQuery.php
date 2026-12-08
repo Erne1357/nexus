@@ -65,7 +65,7 @@ final class TeacherOfferQuery
                 ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->whereIn('academic_loads.status', self::visibleStatuses())
                 ->whereNotIn('academic_loads.id', $published->loadIds()))
-            ->with(['subject:id,code,name', 'ownerCareer:id,code', 'campus:id,code,name', 'teacher:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
+            ->with(['subject:id,code,name', 'ownerCareer:id,code,name', 'campus:id,code,name', 'teacher:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
             ->get();
 
         $groups = [
@@ -161,6 +161,7 @@ final class TeacherOfferQuery
             'subject_code' => $group->subject->code,
             'subject_name' => $group->subject->name,
             'career' => $group->ownerCareer->code,
+            'career_name' => $group->ownerCareer->name,
             'campus_code' => $group->campus->code,
             'campus_name' => $group->campus->name,
             'schedule' => SessionLabels::schedule($group->sessions),
@@ -190,6 +191,7 @@ final class TeacherOfferQuery
             'subject_code' => $group->subject['code'],
             'subject_name' => $group->subject['name'],
             'career' => $owner['career']['code'],
+            'career_name' => $owner['career']['name'] ?? null,
             'campus_code' => $campus?->code ?? ($group->campus['code'] ?? ''),
             'campus_name' => $campus?->name ?? ($group->campus['name'] ?? ''),
             'schedule' => SessionLabels::published($group->sessions),
