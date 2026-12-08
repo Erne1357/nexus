@@ -95,7 +95,6 @@
                         @php
                             $pending = $csvRows->whereNull('teacher_id');
                             $visible = match ($csvFilter) { 'pendientes' => $pending, 'resueltas' => $csvRows->whereNotNull('teacher_id'), default => $csvRows };
-                            app(\App\Modules\Core\Links\EntityLinkUrls::class)->prime(\App\Modules\Core\Links\EntityType::Teacher, [...$csvRows->pluck('teacher_id')->filter()->all(), ...$appended->pluck('teacher_id')->filter()->all()]);
                         @endphp
                         <div class="join mt-4" role="group" aria-label="Filas">
                             <button type="button" wire:click="$set('csvFilter', 'todas')" @class(['btn btn-sm join-item', 'btn-neutral' => $csvFilter === 'todas'])>Todas {{ $csvRows->count() }}</button>
@@ -271,8 +270,6 @@
                     <p class="mb-4 text-sm text-neutral">Así queda el orden con el CSV y la antigüedad. Revísalo antes de publicar.</p>
                     @php
                         $priorEntries = $entries->whereNotNull('prior_choice_at');
-                        // LV-02: los docentes de las listas, preguntados una sola vez (solo la presentación; la lógica de la pantalla no cambia).
-                        app(\App\Modules\Core\Links\EntityLinkUrls::class)->prime(\App\Modules\Core\Links\EntityType::Teacher, $entries->pluck('teacher_id')->filter()->all());
                     @endphp
                     @if ($priorEntries->isNotEmpty())
                         <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Elección previa · {{ $priorEntries->count() }}</h3>

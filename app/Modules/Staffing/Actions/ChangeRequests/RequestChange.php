@@ -154,7 +154,7 @@ final class RequestChange
      */
     private function create(Group $group, User $actor, ChangeRequestKind $kind, string $description, string $reason, array $structured): ChangeRequest
     {
-        $ids = Group::query()->findOrFail($group->getKey(), ['id', 'term_id', 'modality_id', 'department_id']);
+        $ids = Group::query()->findOrFail($group->getKey(), ['id', 'term_id', 'modality_id', 'department_id', 'teaching_department_id']);
         Modality::withTrashed()->whereKey($ids->modality_id)->sharedLock()->firstOrFail();
         $this->editability->lockLoad($ids);
         $group = Group::query()->with(['teacher', 'sessions.room'])->lockForUpdate()->findOrFail($group->getKey());

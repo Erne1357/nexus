@@ -39,7 +39,7 @@ final class QueueRankings
 
     /**
      * Los alcances de los grupos de esas materias (EXP-03, EXP-04: cambió una equivalencia), en los periodos con carga
-     * abierta.
+     * abierta. El departamento del alcance es el que imparte el grupo (GD-01), como en RankGroups.
      *
      * @param  list<string>  $subjectIds
      */
@@ -52,8 +52,10 @@ final class QueueRankings
         $this->dispatch(Group::query()->active()->toBase()
             ->whereIn('subject_id', $subjectIds)
             ->whereIn('term_id', AcademicLoad::query()->whereIn('status', self::OPEN_STATUSES)->select('term_id'))
+            ->select(['term_id', 'modality_id'])
+            ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id')
             ->distinct()
-            ->get(['term_id', 'modality_id', 'department_id'])
+            ->get()
             ->map(fn (object $row): array => [$row->term_id, $row->modality_id, $row->department_id])
             ->all());
     }

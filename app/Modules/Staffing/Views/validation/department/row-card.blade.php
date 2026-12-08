@@ -13,9 +13,9 @@
     @class([
         'grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1 py-3 pr-3',
         'pl-3' => ! $assigned && $line['row']->conflicts === [],
-        'pl-4 bg-assigned shadow-[inset_4px_0_0_var(--color-assigned-border)]' => $assigned && $line['row']->conflicts === [],
+        'pl-4 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $assigned && $line['row']->conflicts === [],
         'pl-4 shadow-[inset_4px_0_0_var(--color-error)]' => $line['row']->conflicts !== [],
-        'bg-assigned' => $assigned && $line['row']->conflicts !== [],
+        \App\Modules\Core\Support\AssignedSurface::FILL => $assigned && $line['row']->conflicts !== [],
     ])>
     <div class="pt-0.5">
         @if ($pending)

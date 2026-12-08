@@ -15,8 +15,14 @@ namespace App\Modules\Core\Support;
  */
 final class AssignedSurface
 {
+    /** Solo el relleno lila (una fila de tabla, cuyo riel va en su primera celda). */
+    public const string FILL = 'bg-assigned';
+
+    /** Solo el riel de 4 px (la primera celda de una fila de tabla: el riel en `tr` no se pinta con las celdas). */
+    public const string RAIL = 'shadow-[inset_4px_0_0_var(--color-assigned-border)]';
+
     /** El relleno lila y el riel de 4 px. */
-    public const string SURFACE = 'bg-assigned shadow-[inset_4px_0_0_var(--color-assigned-border)]';
+    public const string SURFACE = self::FILL.' '.self::RAIL;
 
     /** El borde de una ficha asignada que ya tiene filete propio (tarjetas, bloques de la semana). */
     public const string BORDER = 'border-assigned-border/45';

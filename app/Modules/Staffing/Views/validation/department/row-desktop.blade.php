@@ -13,8 +13,8 @@
 @php($assigned = $line['row']->hasTeacher())
 <tr wire:key="row-{{ $group->id }}" data-row="{{ $group->id }}" data-group="{{ $group->id }}" @if ($pending) data-pending @endif @if ($assigned) data-assigned @endif tabindex="-1" aria-label="{{ $subject->code }} · {{ $group->code }}"
     x-bind:class="isSelected('{{ $group->id }}') && 'bg-primary/10!'"
-    @class(['border-base-300 outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2', 'bg-assigned' => $assigned])>
-    <td @class(['w-1', 'shadow-[inset_4px_0_0_var(--color-assigned-border)]' => $assigned && $line['row']->conflicts === [], 'shadow-[inset_4px_0_0_var(--color-error)]' => $line['row']->conflicts !== []])>
+    @class(['border-base-300 outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2', \App\Modules\Core\Support\AssignedSurface::FILL => $assigned])>
+    <td @class(['w-1', \App\Modules\Core\Support\AssignedSurface::RAIL => $assigned && $line['row']->conflicts === [], 'shadow-[inset_4px_0_0_var(--color-error)]' => $line['row']->conflicts !== []])>
         @if ($pending)
             <input type="checkbox" class="checkbox checkbox-sm" aria-label="Elegir el grupo {{ $group->code }} de {{ $subject->code }}" data-testid="select-{{ $group->code }}" x-bind:checked="isSelected('{{ $group->id }}')" x-on:change="toggle('{{ $group->id }}')">
         @endif
