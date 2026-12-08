@@ -67,6 +67,8 @@
         "Tests\\Browser\\Core\\TermsTest": 28.1959,
         "Tests\\Browser\\Facilities\\MapEditorDrawEditTest": 122.0,
         "Tests\\Browser\\Facilities\\MapEditorDrawModeTest": 93.8,
+        "Tests\\Browser\\Facilities\\MapEditorDrawSnapEditTest": 112.7,
+        "Tests\\Browser\\Facilities\\MapEditorDrawSnapTest": 109.0,
         "Tests\\Browser\\Facilities\\MapEditorDrawTest": 120.8,
         "Tests\\Browser\\Facilities\\MapEditorPointsTest": 116.1,
         "Tests\\Browser\\Facilities\\MapEditorSaveTest": 138.3,
@@ -898,6 +900,6 @@
         "Tests\\Unit\\Students\\SubjectStandingTest": 0.0546,
         "Tests\\Unit\\Students\\TrajectorySimulatorTest": 0.2082
     },
-    "checksum": "cc122a29b5318cf4412060d12af11aba",
-    "updated_at": "2026-12-07T22:52:28-06:00"
+    "checksum": "8b6c94395c8e22da87bef3159896e787",
+    "updated_at": "2026-12-07T23:14:01-06:00"
 }

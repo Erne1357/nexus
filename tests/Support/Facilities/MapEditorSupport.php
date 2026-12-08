@@ -4,6 +4,8 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Support\MapCoordinate;
+use App\Modules\Facilities\Support\MapProjection;
 
 /*
 | El modo de edición del visor en el editor del mapa (MP-06): el visor dibuja el borrador con el id de cada elemento, la
@@ -113,6 +115,51 @@ function mapEditorDrawing(): Closure
 }
 
 /**
+ * Lo común de los casos del pegado de andadores (`snapPoint` en resources/js/ubicatec/draw.js), después de los otros dos:
+ * `beforeEach(mapEditorWorld()); beforeEach(mapEditorDrawing()); beforeEach(mapEditorSnapping());`. Deja:
+ *
+ * - `$this->walk`: el otro andador, de [0, 0] a [20, 0];
+ * - `($this->near)()`: abre el editor en la pestaña Andadores con la cámara de cerca sobre ese andador. Con el campus entero
+ *   a la vista un pixel es cerca de un metro, y un toque «a 1.5 m» no se distingue de uno a 2.5 m; aquí son menos de 25 cm;
+ * - `($this->startNear)()`: además abre el alta de un andador y espera a que el motor empiece a trazar;
+ * - `($this->last)($x, $z)`: el script que da a cuántos metros queda de [x, z] el último punto puesto o soltado (`lastPoint`
+ *   de la sonda, en metros sin redondear), en el eje en que más se aparta;
+ * - `($this->away)($point, $x, $z)`: lo mismo, ya en PHP, de un par [lat, lng] guardado o del texto de un renglón del
+ *   formulario.
+ */
+function mapEditorSnapping(): Closure
+{
+    return function () {
+        $this->walk = MapElement::factory()->for($this->campus)->walkway()->create(['points' => mapLatLng([[0, 0], [20, 0]])]);
+        $this->near = function () {
+            $page = ($this->editor)();
+            $page->script(mapEditorOnce($this->listen));
+            $page->script(mapEditorOnce('(() => { window.UbicaTec.preview({shape: "line", points: [[0, -10], [30, 10]]}); return true; })()'));
+            $page->assertScript('(() => { const t = document.querySelector("three-d-stage")._controls.target; return Math.hypot(t.x - 15, t.z) < 0.5; })()', true)
+                ->assertScript(mapEditorCameraStill(), true)
+                ->assertScript('(() => { const a = window.UbicaTec.screenOf(0, 0), b = window.UbicaTec.screenOf(20, 0); return 20 / Math.hypot(b.x - a.x, b.y - a.y) < 0.25; })()', true);
+            $page->script(mapEditorOnce('window.__click("[data-testid=tab-walkways]")'));
+            $page->assertScript('window.UbicaTec.state.edit.tab', 'walkways');
+
+            return $page;
+        };
+        $this->startNear = function () {
+            $page = ($this->near)();
+            $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
+            $page->assertScript(mapEditorDrawState('active', 'adding', 'points'), [true, true, 0]);
+
+            return $page;
+        };
+        $this->last = fn (float $x, float $z): string => '(([x, z]) => Math.max(Math.abs(x - '.$x.'), Math.abs(z - '.$z.')))(window.UbicaTec.drawState().lastPoint)';
+        $this->away = function (array|string $point, float $x, float $z): float {
+            [$px, $pz] = (new MapProjection)->toMeters(...(is_string($point) ? MapCoordinate::parse($point) : $point));
+
+            return max(abs($px - $x), abs($pz - $z));
+        };
+    };
+}
+
+/**
  * El mundo de los casos del editor del mapa: se registra en cada archivo con `beforeEach(mapEditorWorld());`.
  */
 function mapEditorWorld(): Closure
@@ -127,7 +174,7 @@ function mapEditorWorld(): Closure
         $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
             ->assertPathIs('/')->navigate('/facilities/map')->wait(3);
         // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros; con
-        // `window.__tap(x, z, 0, off)`, `off` pixeles a su derecha),
+        // `window.__tap(x, z, 0, off)`, `off` pixeles a su derecha; con `window.__tap(x, z, 0, 0, true)`, con Alt oprimido),
         // `window.__click(selector)`, `window.__type(selector, texto)` y `window.__select(selector, valor)`. Para el motor
         // de dibujo: `window.__drag(fromX, fromZ, toX, toZ, mid)` arrastra de un punto del suelo a otro (pointerdown, 5
         // pointermove y pointerup; `mid`, si llega, corre antes de soltar) y `window.__key(key, ctrl)` oprime una tecla
@@ -138,10 +185,10 @@ function mapEditorWorld(): Closure
                 window.__points = [];
                 window.addEventListener('map-element-picked', (e) => window.__picked.push(e.detail.id));
                 window.addEventListener('map-point-picked', (e) => window.__points.push(e.detail));
-                window.__tap = (x, z, drag = 0, off = 0) => {
+                window.__tap = (x, z, drag = 0, off = 0, alt = false) => {
                     const p = window.UbicaTec.screenOf(x, z);
                     const stage = document.querySelector('three-d-stage');
-                    const o = { clientX: p.x + off, clientY: p.y, pointerType: 'mouse', bubbles: true };
+                    const o = { clientX: p.x + off, clientY: p.y, pointerType: 'mouse', altKey: alt, bubbles: true };
                     stage.dispatchEvent(new PointerEvent('pointerdown', o));
                     stage.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: p.x + off + drag }));
                     return true;

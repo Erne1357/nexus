@@ -157,5 +157,5 @@ addEventListener('map-draw-command',e=>DR?.command(e.detail?.name),sig);
 // Un arrastre que el navegador cancela termina como si se soltara: los controles de la cámara no se quedan apagados.
 stage.addEventListener('pointercancel',e=>DR?.pointerUp(e),sig);
 return{tap,down:e=>!!DR?.pointerDown(e),move:e=>!!DR?.pointerMove(e),up:e=>!!DR?.pointerUp(e),key:e=>!!DR?.key(e),
-  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0}}};
+  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0,snapped:null,lastPoint:null}}};
 }
