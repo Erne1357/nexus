@@ -316,6 +316,16 @@ it('MP-07: eliminar cuenta como cambio sin publicar y la publicación nueva no t
         ->and(app(MapElementQuery::class)->draft($this->campus->id)->pluck('key'))->not->toContain($walkway->key);
 });
 
+it('MP-14: una jardinera que quedó encimada con un edificio impide publicar', function () {
+    MapElement::factory()->for($this->campus)->planter()->create();
+    // El edificio se mueve encima de la jardinera (de [100, 40] a [104, 44]): ya no hay quien la rechace.
+    app(UpdateMapElement::class)->handle($this->building, ['points' => mapLatLng([[90, 30], [130, 30], [130, 50], [90, 50]])]);
+
+    expect($this->publish)->toThrow(ValidationException::class, 'Una jardinera va dentro del terreno y sin encimarse con un edificio.')
+        ->and(MapPublication::count())->toBe(0)
+        ->and(app(MapElementQuery::class)->violations($this->campus->id))->toHaveCount(1);
+});
+
 it('MP-15: un árbol que quedó dentro de un edificio no impide publicar, no se publica y el borrador del editor sí lo trae', function () {
     $query = app(MapElementQuery::class);
     $inside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[60, 10]])]);
@@ -327,7 +337,7 @@ it('MP-15: un árbol que quedó dentro de un edificio no impide publicar, no se 
 
     expect($payload['v'])->toBe(2)
         ->and(array_map(fn (array $tree): array => [round($tree[0]), round($tree[1])], $payload['tr']))->toEqual([[-60, 10]])
-        ->and($query->treesInsideBuildings($this->campus->id))->toBe([$inside->id])
+        ->and($query->markedTrees($this->campus->id))->toBe([$inside->id])
         ->and($query->draft($this->campus->id, true)->where('kind', MapElementKind::Tree)->pluck('id')->all())->toContain($inside->id, $outside->id)
         ->and($query->startsAtOrigin($this->campus->id))->toBeTrue();
 });

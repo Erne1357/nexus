@@ -43,6 +43,9 @@ final class MapElementRules
     /** El ancho usual de un cajón por tipo, en metros: con él se propone cuántos caben en una fila dibujada. */
     public const array STALL_WIDTHS = ['normal' => 2.5, 'accessible' => 3.8, 'motorcycle' => 1.2];
 
+    /** Cuántos cajones lleva una fila a lo sumo (MP-10). */
+    public const int MAX_STALLS = 200;
+
     /** El ancho permitido de un cajón, en metros (MP-10). */
     public const float MIN_STALL_WIDTH = 0.8;
 
@@ -447,8 +450,8 @@ final class MapElementRules
     {
         $count = $attributes['count'] ?? null;
 
-        if (! is_numeric($count) || $count < 1 || $count > 200 || (int) $count != $count) {
-            return ['attributes.count' => 'Una fila lleva de 1 a 200 cajones.'];
+        if (! is_numeric($count) || $count < 1 || $count > self::MAX_STALLS || (int) $count != $count) {
+            return ['attributes.count' => 'Una fila lleva de 1 a '.self::MAX_STALLS.' cajones.'];
         }
 
         $depth = $attributes['depth'] ?? null;

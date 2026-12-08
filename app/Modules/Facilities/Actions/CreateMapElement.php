@@ -186,7 +186,7 @@ final class CreateMapElement
             throw ValidationException::withMessages(['points' => 'Un árbol no va dentro de un edificio.']);
         }
 
-        if (MapElement::query()->where('campus_id', $values['campus_id'])->where('kind', MapElementKind::Tree)->count() >= MapElementRules::MAX_TREES) {
+        if ($this->elements->treeCount($values['campus_id']) >= MapElementRules::MAX_TREES) {
             throw ValidationException::withMessages(['points' => 'El campus ya tiene '.number_format(MapElementRules::MAX_TREES).' árboles.']);
         }
     }

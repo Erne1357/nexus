@@ -48,7 +48,7 @@
         <x-modal wire:model="showDelete" title="Eliminar" box-class="max-w-md" separator data-testid="map-element-delete-modal">
             <p class="text-sm">¿Eliminar {{ $heading }}? Se quita del mapa. El Inicio no cambia hasta publicar.</p>
             @if ($rowCount > 0)
-                <p class="mt-2 text-sm font-medium">Se eliminan también sus {{ $rowCount }} filas de cajones.</p>
+                <p class="mt-2 text-sm font-medium">{{ $rowCount === 1 ? 'Se elimina también 1 fila de cajones.' : "Se eliminan también sus {$rowCount} filas de cajones." }}</p>
             @endif
             <x-slot:actions>
                 <x-button label="Cancelar" wire:click="$set('showDelete', false)" />

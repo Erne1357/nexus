@@ -18,8 +18,8 @@ use Livewire\Attributes\Locked;
  * para los demás) sin pisar el que el admin tecleó mientras el tipo no cambie de grupo. Las reglas (1 a 200 cajones, de
  * 0.8 a 4 m por cajón, la fila dentro de su estacionamiento) son de la Action y sus errores caen en el campo.
  *
- * Usa del componente `form`, `parentId`, `elementId`, `changed()`, `campus()` y `plainSave()`. Manda solo lo que cambió y,
- * en un alta, el estacionamiento.
+ * Usa del componente `form`, `parentId`, `elementId`, `changed()`, `campus()`, `text()` y `plainSave()`. Manda solo lo que
+ * cambió y, en un alta, el estacionamiento.
  */
 trait EditsMapStallRows
 {
@@ -88,12 +88,12 @@ trait EditsMapStallRows
             return;
         }
 
-        if (isset(MapElementRules::STALL_WIDTHS[(string) $this->form['stall']]) && ($length = $this->pointsLength()) > 0) {
+        if (($length = $this->pointsLength()) > 0) {
             $this->proposeStallCount($length);
         }
 
         $depth = fn (?string $stall): float|int => $stall === 'motorcycle' ? 4 : 6;
-        $stall = (string) $this->form['stall'];
+        $stall = $this->text('stall');
 
         if ($depth($stall) !== $depth($this->stallSeen)) {
             $this->form['depth'] = $depth($stall);
@@ -118,11 +118,14 @@ trait EditsMapStallRows
 
     /**
      * Propone cuántos cajones caben en `$length` metros con el ancho usual del tipo (y los suficientes para que ninguno pase del ancho máximo, MP-10), mientras el admin no teclee el número.
+     * Sin un tipo de la lista (el formulario es del navegador: puede llegar vacío o no ser un texto) no propone nada.
      */
     private function proposeStallCount(float $length): void
     {
-        if (! $this->countTouched) {
-            $this->form['count'] = max(1, (int) floor($length / MapElementRules::STALL_WIDTHS[$this->form['stall']] + 1e-9), (int) ceil($length / MapElementRules::MAX_STALL_WIDTH - 1e-9));
+        $width = MapElementRules::STALL_WIDTHS[$this->text('stall')] ?? null;
+
+        if ($width !== null && ! $this->countTouched) {
+            $this->form['count'] = max(1, (int) floor($length / $width + 1e-9), (int) ceil($length / MapElementRules::MAX_STALL_WIDTH - 1e-9));
         }
     }
 }

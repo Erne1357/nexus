@@ -55,10 +55,11 @@ it('conserva lo que el visor necesita de cada espacio, área y entrada', functio
         ->and($this->payload['w'][0])->toBe(['w' => 4.5, 'p' => [[-276.45, -250.5], [-276.21, -245.82]]]);
 });
 
-it('no pesa más que los cuatro archivos de hoy y su hash solo depende del contenido', function () {
+it('comprimido no pasa del presupuesto del Inicio y su hash solo depende del contenido', function () {
     $json = $this->builder->encode($this->payload);
 
-    expect(strlen(gzencode($json, 9)))->toBeLessThan(33500)
+    // El presupuesto: los 26,064 B de antes de los árboles más unos 5 KB. Hoy mide cerca de 28,600.
+    expect(strlen(gzencode($json, 9)))->toBeLessThan(31500)
         ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
         // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
         ->and($this->builder->hash($json))->toBe('0d95d9f88274ab12')

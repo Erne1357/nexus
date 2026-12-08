@@ -251,6 +251,12 @@ it('Andadores: un andador sin nombre se lista con su tipo y el número de su lla
         ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
 });
 
+it('Áreas: una jardinera se lista como un área verde, con su tipo y el número de su llave', function () {
+    MapElement::factory()->for($this->campus)->planter()->create(['key' => 'planter-3']);
+
+    Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->set('tab', 'areas')->assertSee('Jardinera 3')->assertDontSee('planter-3');
+});
+
 it('Áreas: el terreno va primero, una cancha con edificio no sale, y el alta no ofrece el terreno', function () {
     MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Court, 'name' => 'Cancha Sur']);
     MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Green, 'key' => 'green-3']);
@@ -586,9 +592,25 @@ describe('pestaña Árboles (MP-15)', function () {
         $outside = MapElement::factory()->for($this->campus)->tree()->create();
         $inside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[20, 10]])]);
 
-        ($this->trees)()->assertSet('markedTreeIds', [$inside->id])->assertSee('2 árboles')->assertSee('1 árbol dentro de un edificio no se publica')
-            ->call('removeTree', $inside->id)->assertSet('markedTreeIds', [])->assertSee('1 árbol')->assertDontSee('dentro de un edificio');
+        ($this->trees)()->assertSet('markedTreeIds', [$inside->id])->assertSee('2 árboles')->assertSee('1 árbol en rojo. Dentro de un edificio, un árbol no se publica')
+            ->call('removeTree', $inside->id)->assertSet('markedTreeIds', [])->assertSee('1 árbol')->assertDontSee('en rojo');
         expect($outside->fresh()->trashed())->toBeFalse();
+    });
+
+    it('MP-15: un árbol que quedó fuera del terreno por más de 0.5 m también va marcado, y sigue impidiendo publicar', function () {
+        MapElement::factory()->for($this->campus)->tree()->create();
+        // El terreno llega a x = 300: a 0.4 m afuera cabe en la tolerancia; a 1 m, no.
+        MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[300.4, 0]])]);
+        $outside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[301, 0]])]);
+
+        ($this->trees)()->assertSet('markedTreeIds', [$outside->id])->assertSet('violationIds', [$outside->id])
+            ->assertSee('1 árbol en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévelo o quítalo.');
+        expect(array_column(app(MapElementQuery::class)->violations($this->campus->id), 'message'))->toBe(['Un árbol va dentro del terreno.']);
+    });
+
+    it('Árboles: un `creating` que llega del navegador no monta el formulario', function () {
+        ($this->trees)()->set('creating', true)->assertOk()->assertDontSeeLivewire('facilities::components.map-element-form')
+            ->assertSeeHtml('data-testid="map-editor-trees"');
     });
 
     it('MP-06: sin el permiso, addTree, moveTree y removeTree dan 403', function () {

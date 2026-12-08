@@ -143,7 +143,7 @@ new class extends Component
             $this->isActive = $element->is_active;
             $this->spacesOf = $element->kind === MapElementKind::Building && $element->building_id !== null ? $element->id : null;
             $this->deletable = $element->kind->deletable($element->building_id);
-            $this->rowCount = $element->kind === MapElementKind::Parking ? $element->children()->where('kind', MapElementKind::StallRow)->count() : 0;
+            $this->rowCount = $element->kind === MapElementKind::Parking ? app(MapElementQuery::class)->stallRowCount($element->id) : 0;
             $this->loadedAt = $element->updated_at?->toIso8601String();
         }
 
@@ -724,6 +724,16 @@ new class extends Component
     }
 
     /**
+     * Un campo del formulario como texto. `form` es del navegador: lo que falta o no es un texto es vacío.
+     */
+    private function text(string $key): string
+    {
+        $value = $this->form[$key] ?? null;
+
+        return is_string($value) ? $value : '';
+    }
+
+    /**
      * El visor dibuja lo que se teclea. Con `draw`, todos los puntos legibles (se está trazando); sin él, nada mientras no
      * alcancen para la forma. `$echo` es el `seq` de `drawn()`.
      */
@@ -745,7 +755,9 @@ new class extends Component
         }
 
         if ($this->kind() === MapElementKind::StallRow) {
-            $detail['row'] = ['n' => is_numeric($this->form['count'] ?? null) ? (int) $this->form['count'] : 0, 't' => (string) $this->form['stall'], 'side' => (string) $this->form['side'], 'depth' => (float) ($this->form['depth'] ?? 0)];
+            // El visor arma un plano por cajón en cada vista previa: no más de los que MP-10 deja guardar.
+            $count = is_numeric($this->form['count'] ?? null) ? min((int) $this->form['count'], MapElementRules::MAX_STALLS) : 0;
+            $detail['row'] = ['n' => $count, 't' => $this->text('stall'), 'side' => $this->text('side'), 'depth' => (float) ($this->form['depth'] ?? 0)];
         }
 
         $this->dispatch('map-editor-preview', ...$detail);

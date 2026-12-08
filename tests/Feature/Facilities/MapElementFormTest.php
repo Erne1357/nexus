@@ -984,6 +984,12 @@ it('MP-07: Eliminar un estacionamiento avisa cuántas filas se van con él', fun
 
     Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $parking->id])
         ->assertSee('Se eliminan también sus 2 filas de cajones.');
+
+    $single = MapElement::factory()->for($this->campus)->parking()->create();
+    MapElement::factory()->stallRow($single)->create();
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $single->id])
+        ->assertSee('Se elimina también 1 fila de cajones.')->assertDontSee('filas de cajones');
 });
 
 /*
@@ -1067,6 +1073,15 @@ describe('dibujo en el formulario', function () {
         ($this->row)()->set('form.stall', 'accessible')->call('drawn', [[100, 5], [115, 5]])->assertSet('form.count', 4);
         ($this->row)()->call('drawn', [[100, 5], [104.5, 5]])->assertSet('form.count', 2);
         ($this->row)()->set('form.count', 3)->call('drawn', [[100, 5], [125, 5]])->assertSet('form.count', 3);
+    });
+
+    it('un tipo de fila vacío o que no es un texto (un navegador manipulado) no rompe drawn() ni propone cajones', function (mixed $stall) {
+        ($this->row)()->set('form.stall', $stall)->call('drawn', [[100, 5], [125, 5]])->assertOk()->assertSet('form.count', null)
+            ->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['row']['t'] === '' && count($p['points']) === 2);
+    })->with(['vacío' => [null], 'una lista' => [['normal']]]);
+
+    it('MP-10: la vista previa de una fila no lleva más de 200 cajones, por más que se tecleen', function () {
+        ($this->row)()->set('form.count', 200000)->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['row']['n'] === 200);
     });
 
     it('cambiar el lado o el tipo de una fila manda la vista previa con row', function () {

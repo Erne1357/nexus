@@ -29,7 +29,7 @@ trait PlacesMapTrees
     public ?string $selectedTreeId = null;
 
     /**
-     * Los árboles activos dentro de un edificio (no se publican; el visor los dibuja en rojo).
+     * Los árboles activos que el visor dibuja en rojo: dentro de un edificio (no se publican) o fuera del terreno (impiden publicar).
      *
      * @var list<string>
      */
@@ -78,12 +78,12 @@ trait PlacesMapTrees
     }
 
     /**
-     * Deja en `markedTreeIds` los árboles que MP-15 no publica; el visor los pinta de rojo.
+     * Deja en `markedTreeIds` los árboles que ya no están donde MP-15 los deja ir; el visor los pinta de rojo.
      */
     private function refreshMarkedTrees(MapElementQuery $elements): void
     {
         $campusId = $elements->mapCampus()?->id;
-        $this->markedTreeIds = $campusId === null ? [] : $elements->treesInsideBuildings($campusId);
+        $this->markedTreeIds = $campusId === null ? [] : $elements->markedTrees($campusId);
     }
 
     /**

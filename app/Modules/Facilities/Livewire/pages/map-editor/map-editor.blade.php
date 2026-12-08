@@ -86,23 +86,24 @@
 
         <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
             <div data-testid="map-editor-left">
-                @if ($editingId !== null || $creating)
-                    <div data-testid="map-editor-form-slot">
-                        <x-button :label="$tab === 'spaces' && $buildingElement !== null ? 'Volver a '.$buildingElement->listLabel : 'Volver a la lista'" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
-                        <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
-                    </div>
-                @elseif ($treeCount !== null)
+                {{-- Árboles va primero: no tiene formulario, y `creating` es del navegador. --}}
+                @if ($treeCount !== null)
                     <div class="space-y-3" data-testid="map-editor-trees">
                         <p class="text-lg font-bold tabular-nums" data-testid="map-trees-count">{{ number_format($treeCount) }} {{ $treeCount === 1 ? 'árbol' : 'árboles' }}</p>
                         <p class="text-sm text-neutral">Toca el suelo para agregar un árbol, arrástralo para moverlo y, con uno elegido, oprime Supr (o Retroceso) para quitarlo.</p>
                         @if (count($markedTreeIds) > 0)
                             <x-alert icon="o-exclamation-triangle" class="alert-warning" data-testid="map-trees-marked">
-                                {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol dentro de un edificio no se publica' : 'árboles dentro de un edificio no se publican' }}.
+                                {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol' : 'árboles' }} en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévelo o quítalo.
                             </x-alert>
                         @endif
                         @if ($selectedTreeId !== null)
                             <x-button label="Quitar árbol" icon="o-trash" class="btn-ghost btn-sm text-error" wire:click="removeTree('{{ $selectedTreeId }}')" spinner="removeTree" data-testid="map-tree-remove" />
                         @endif
+                    </div>
+                @elseif ($editingId !== null || $creating)
+                    <div data-testid="map-editor-form-slot">
+                        <x-button :label="$tab === 'spaces' && $buildingElement !== null ? 'Volver a '.$buildingElement->listLabel : 'Volver a la lista'" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
+                        <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
                     </div>
                 @else
                     <div class="mb-3 flex flex-wrap items-center gap-3">

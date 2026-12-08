@@ -50,11 +50,11 @@ new #[Title('Editor del mapa')] class extends Component
     #[Session]
     public bool $withHidden = true;
 
-    /** Espacios: el edificio del catálogo (`building_id`) cuyos espacios se listan y en el que se da de alta; null, todos. */
+    /** Espacios: el edificio del catálogo (`building_id`) cuyos espacios se listan y en el que se da de alta; null fuera de esa pestaña (sin un edificio válido, Espacios abre Edificios). */
     #[Url]
     public ?string $buildingFilter = null;
 
-    /** Espacios: el piso que se lista y que el visor abre, 1 o 2; null, los dos. */
+    /** Espacios: el piso que se lista y que el visor abre, 1 o 2 (el 1 si el edificio no tiene el que llega); null fuera de esa pestaña. */
     #[Url]
     public ?int $floorFilter = null;
 
@@ -363,9 +363,10 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * Los filtros de Espacios llegan en la dirección o del navegador: un edificio que no está en el mapa de este campus
-     * y un piso que no es 1 o 2 se ignoran, y fuera de esa pestaña no hay filtros. Deja también el elemento de ese
-     * edificio, que es el que el visor abre por dentro.
+     * Los filtros llegan en la dirección o del navegador, y cada uno es de su pestaña: fuera de ella queda en null. En
+     * Espacios, un edificio que no está en el mapa de este campus se quita, y el piso que ese edificio no tiene pasa a
+     * ser el 1; deja también el elemento de ese edificio, que es el que el visor abre por dentro. En Estacionamientos, un
+     * estacionamiento que no es uno de afuera de este campus se quita.
      */
     private function normalizeFilters(MapElementQuery $elements): void
     {

@@ -241,16 +241,29 @@ final class MapElementQuery
     }
 
     /**
-     * Los ids de los árboles activos del campus que caen dentro de un edificio activo (MP-15): no se publican.
+     * Cuántas filas de cajones vivas cuelgan de ese estacionamiento: las que se van con él al eliminarlo (MP-07).
+     */
+    public function stallRowCount(string $parkingId): int
+    {
+        return MapElement::query()->where('parent_id', $parkingId)->where('kind', MapElementKind::StallRow)->count();
+    }
+
+    /**
+     * Los ids de los árboles activos del campus que el editor marca en rojo (MP-15), porque ya no están donde un árbol
+     * puede ir: los que caen dentro de un edificio activo, que no se publican, y los que rompen su regla de captura
+     * (quedaron fuera del terreno por más de su tolerancia), que impiden publicar (MP-12). Sin terreno no hay contra
+     * qué medir y solo cuentan los primeros.
      *
      * @return list<string>
      */
-    public function treesInsideBuildings(string $campusId): array
+    public function markedTrees(string $campusId): array
     {
         $outlines = $this->activeBuildingOutlines($campusId);
+        $terrain = $this->terrain($campusId);
 
         return MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Tree)->where('is_active', true)->orderBy('position')->orderBy('id')->get()
-            ->filter(fn (MapElement $tree): bool => $this->rules->isInsideBuilding($tree->points[0], $outlines))
+            ->filter(fn (MapElement $tree): bool => $this->rules->isInsideBuilding($tree->points[0], $outlines)
+                || ($terrain !== null && $this->rules->check(MapElementKind::Tree, ['points' => $tree->points], $terrain) !== []))
             ->pluck('id')->all();
     }
 

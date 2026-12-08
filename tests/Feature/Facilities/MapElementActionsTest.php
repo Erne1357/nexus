@@ -357,6 +357,18 @@ it('MP-07: el terreno, un edificio y un espacio no se eliminan', function () {
     expect(MapElement::onlyTrashed()->count())->toBe(0);
 });
 
+it('MP-14: una jardinera no se da de alta ni se mueve encima de un edificio activo', function () {
+    $create = fn (array $points): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Planter, ['points' => mapLatLng($points)]);
+    $planter = $create([[100, 40], [104, 40], [104, 44], [100, 44]]);
+    // Medio dentro del edificio, que va de [0, 0] a [40, 20].
+    $over = [[30, 5], [50, 5], [50, 15], [30, 15]];
+    $message = 'Una jardinera va dentro del terreno y sin encimarse con un edificio.';
+
+    expect(fn () => $create($over))->toThrow(ValidationException::class, $message)
+        ->and(fn () => app(UpdateMapElement::class)->handle($planter, ['points' => mapLatLng($over)]))->toThrow(ValidationException::class, $message)
+        ->and(MapElement::query()->where('kind', MapElementKind::Planter)->count())->toBe(1);
+});
+
 it('MP-15: un árbol no se agrega ni se mueve dentro de un edificio', function () {
     $create = fn (float $x, float $z): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Tree, ['points' => mapLatLng([[$x, $z]])]);
     $tree = $create(60, 10);
