@@ -396,3 +396,28 @@ it('SEL-07: la vista previa del paso 6 pone aparte a quien tiene puesto administ
         ->assertSeeHtml('data-testid="preview-admin"')
         ->assertSee('Puesto administrativo');
 });
+
+it('SEL-06: la vista previa del paso 6 pone al final de todo a quien falla un criterio, aunque tenga puesto administrativo', function () {
+    $s = adminScope();
+    $head = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $s['department']->id])->create();
+    Teacher::factory()->adscribedTo($s['department'])->create(['name' => 'Rosa Jefa Soto', 'user_id' => $head->id]);
+    Teacher::factory()->adscribedTo($s['department'])->create(['name' => 'Ana Perez Lara']);
+    Teacher::factory()->adscribedTo($s['department'])->create(['name' => 'Beto Nuevo Gil', 'hired_on' => '2024-08-01']);
+
+    Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->set('termId', $s['term']->id)
+        ->set('modalityId', $s['modality']->id)
+        ->set('departmentId', $s['department']->id)
+        ->call('start')
+        ->call('goTo', 2)
+        ->set('csvFile', UploadedFile::fake()->createWithContent('criterios.csv', ADMIN_HEADER."ana perez lara;20;si;si;si;si;2\nrosa jefa soto;40;no;si;si;si;20\n"))
+        ->call('importCsv')
+        ->call('setSpace', $s['subject']->id, 'aula')
+        ->set('startsOn', now()->addDays(3)->format('Y-m-d'))
+        ->call('schedule')
+        ->call('goTo', 6)
+        ->assertSeeHtml('data-testid="preview-last"')
+        ->assertDontSeeHtml('data-testid="preview-admin"')
+        ->assertSee('Al final · no cumplen todos los criterios')
+        ->assertSeeInOrder(['Ana Perez Lara', 'Beto Nuevo Gil', 'no cumplen todos los criterios', 'Rosa Jefa Soto', '1 criterio fallido']);
+});

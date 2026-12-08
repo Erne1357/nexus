@@ -125,7 +125,11 @@
                 </div>
                 @if ($today['state'] === 'between_terms')
                     <p class="px-4 py-3 text-neutral md:px-5" data-testid="today-between">
-                        @if ($today['ended'] !== null){{ $today['ended']['term'] }} terminó el {{ $today['ended']['ended_on']->locale('es')->isoFormat('D [de] MMMM') }}@endif@if ($today['ended'] !== null && $today['upcoming'] !== null); @endif@if ($today['upcoming'] !== null){{ $today['upcoming']['term'] }} empieza el {{ $today['upcoming']['starts_on']->locale('es')->isoFormat('D [de] MMMM') }}@endif.
+                        {{-- Armado en PHP: un @if pegado a un @endif no se compila y salía tal cual. --}}
+                        {{ implode('; ', array_filter([
+                            $today['ended'] === null ? null : $today['ended']['term'].' terminó el '.$today['ended']['ended_on']->locale('es')->isoFormat('D [de] MMMM'),
+                            $today['upcoming'] === null ? null : $today['upcoming']['term'].' empieza el '.$today['upcoming']['starts_on']->locale('es')->isoFormat('D [de] MMMM'),
+                        ])) }}.
                     </p>
                 @elseif ($today['state'] === 'none')
                     <p class="px-4 py-3 md:px-5" data-testid="today-none"><b>Hoy no tienes clases.</b>@if ($today['next'] !== null) <span class="text-neutral">{{ $today['next']['day_label'] }} a las <span class="font-mono">{{ $today['next']['time'] }}</span>, {{ $today['next']['subject'] }}.</span>@endif</p>

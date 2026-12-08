@@ -228,6 +228,8 @@ Qué hace el deployer, en orden:
 
 ### Comandos de una sola vez después de un release
 
+**Correcciones y altas puntuales de datos reales: paquetes de datos** (`nexus datos aplicar`, [ADR-0042](../decisiones/0042-paquetes-de-datos.md)). Un YAML en `/opt/nexus/datos/` con operaciones tipificadas: el deployer respalda, simula, pregunta, aplica y borra el archivo, y la corrida queda en `nexus datos historial`. Formato, tipos, ensayo obligatorio en el espejo y cómo agregar un tipo: [datos-produccion.md](datos-produccion.md). Lo de esta sección queda para los importadores masivos y los recálculos de un release.
+
 El despliegue automático solo hace lo que es idempotente y seguro mientras conviven dos versiones (migraciones expand/contract). Los ajustes de datos de una sola vez (reimportar algo, derivar datos nuevos, corregir o desactivar registros reales) **no** van en una migración, ni en un seeder, ni en el deployer. Son comandos de Artisan que traen `--dry-run` (solo cuenta) y que toman sus datos de un archivo puesto en el servidor, fuera del repositorio, o de sus argumentos; el repositorio es público (decisión del usuario, 24 de noviembre de 2026; CLAUDE.md §5). Se corren a mano, una vez, en el color activo, cuando el release que los necesita ya atiende:
 
 ```bash

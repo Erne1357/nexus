@@ -442,7 +442,7 @@ it('busca otra persona por nombre o usuario', function () {
     personPage($this->rosa)
         ->set('find', 'beto')->assertSee('Beto Bravo')->assertSee('19110002')
         ->set('find', '19110001')->assertViewHas('found', fn ($found): bool => $found->isEmpty())
-        ->set('find', 'zzz')->assertSee('Nadie coincide con «zzz».')
+        ->set('find', 'zz-sin-coincidencia')->assertSee('Nadie coincide con «zz-sin-coincidencia».')
         ->set('find', '')->assertDontSee('Nadie coincide');
 });
 

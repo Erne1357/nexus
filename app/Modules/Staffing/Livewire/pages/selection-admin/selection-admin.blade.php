@@ -290,6 +290,8 @@
                     @endif
                     @php
                         $queue = $entries->whereNull('prior_choice_at');
+                        $last = $queue->filter(fn ($entry) => $entry->failsCriteria());
+                        $queue = $queue->reject(fn ($entry) => $entry->failsCriteria());
                         $withPost = $queue->filter(fn ($entry) => $entry->administrative_post !== null);
                     @endphp
                     @if ($withPost->isNotEmpty())
@@ -327,6 +329,24 @@
                             </table>
                         </div>
                     @endforeach
+                    @if ($last->isNotEmpty())
+                        <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Al final · no cumplen todos los criterios · {{ $last->count() }}</h3>
+                        <p class="text-xs text-neutral">Fallan uno o más criterios del CSV: eligen al final de todo, aunque tengan puesto administrativo (SEL-06); entre ellos, por escalón, criterios y antigüedad.</p>
+                        <div class="mt-1 overflow-x-auto rounded-box border border-base-300" data-testid="preview-last">
+                            <table class="table table-sm">
+                                <tbody>
+                                    @foreach ($last as $entry)
+                                        <tr wire:key="last-{{ $entry->id }}">
+                                            <td class="w-10 font-mono">{{ $entry->position }}</td>
+                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}@if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
+                                            <td class="text-xs text-neutral">{{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }} · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}</td>
+                                            <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 @endif
 
                 {{-- 7. Publicar --}}
