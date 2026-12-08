@@ -56,6 +56,18 @@ describe('TeacherRules::institutionalEmail', function () {
         expect(fn () => app(TeacherRules::class)->institutionalEmail($input))->toThrow(ValidationException::class);
     })->with(['con espacio' => ['ana perez'], 'completo con espacio' => ['ana perez@cdjuarez.tecnm.mx'], 'paréntesis' => ['ana(1)'], 'dos arrobas' => ['a@b@cdjuarez.tecnm.mx'], 'coma' => ['ana,perez']]);
 
+    it('AC-06: una parte local inválida dice qué se escribe antes de la arroba y no habla de otro dominio', function (string $input) {
+        expect(fn () => app(TeacherRules::class)->institutionalEmail($input))
+            ->toThrow(ValidationException::class, 'Antes de @cdjuarez.tecnm.mx solo van letras (con acento y «ñ»), números y . _ - +.');
+    })->with(['con espacio' => ['ana perez'], 'signo' => ['peña(1)'], 'completo con espacio' => ['ana perez@cdjuarez.tecnm.mx']]);
+
+    it('AC-06: la «ñ» descompuesta (n + tilde) se guarda compuesta y cuenta como la misma dirección', function () {
+        $decomposed = "mun\u{303}oz";
+
+        expect(app(TeacherRules::class)->institutionalEmail($decomposed))->toBe('muñoz@cdjuarez.tecnm.mx')
+            ->and(app(TeacherRules::class)->institutionalEmail("MUN\u{303}OZ@cdjuarez.tecnm.mx"))->toBe('muñoz@cdjuarez.tecnm.mx');
+    });
+
     it('AC-06: vacío es sin correo', function () {
         expect(app(TeacherRules::class)->institutionalEmail('  '))->toBeNull()
             ->and(app(TeacherRules::class)->institutionalEmail(null))->toBeNull();
@@ -82,7 +94,16 @@ describe('EmailAddress y otras reglas', function () {
             ->and(EmailAddress::isValid('muñoz'))->toBeFalse()
             ->and(EmailAddress::localPart('Muñoz@CDJuarez.tecnm.mx', 'cdjuarez.tecnm.mx'))->toBe('Muñoz')
             ->and(EmailAddress::localPart('ana@gmail.com', 'cdjuarez.tecnm.mx'))->toBe('ana@gmail.com')
-            ->and(EmailAddress::localPart(null, 'cdjuarez.tecnm.mx'))->toBe('');
+            ->and(EmailAddress::localPart(null, 'cdjuarez.tecnm.mx'))->toBe('')
+            ->and(EmailAddress::localPart('@cdjuarez.tecnm.mx', 'cdjuarez.tecnm.mx'))->toBe('@cdjuarez.tecnm.mx');
+    });
+
+    it('AC-06: pegar solo el dominio no vacía el campo: queda para que el error lo diga', function () {
+        $teacher = Teacher::factory()->create(['institutional_email' => 'ana@cdjuarez.tecnm.mx']);
+
+        expect(fn () => app(UpdateTeacher::class)->handle($teacher, ['institutional_email' => '@cdjuarez.tecnm.mx']))
+            ->toThrow(ValidationException::class)
+            ->and($teacher->fresh()->institutional_email)->toBe('ana@cdjuarez.tecnm.mx');
     });
 
     it('AC-06: el correo institucional de una persona (Core) sigue la misma regla', function () {
@@ -92,6 +113,36 @@ describe('EmailAddress y otras reglas', function () {
 
     it('el correo personal con «ñ» pasa la validación de las pantallas', function () {
         expect(validator(['email' => 'muñoz@correo.com'], ['email' => ['nullable', 'email', 'max:255']])->passes())->toBeTrue();
+    });
+});
+
+describe('correo personal con «ñ»', function () {
+    it('el campo del correo personal no es type=email: el navegador no deja la «ñ» antes de la arroba en ese tipo', function () {
+        $department = Department::factory()->create(['code' => 'SC']);
+        $teacher = Teacher::factory()->adscribedTo($department)->create(['institutional_email' => null]);
+        $admin = User::factory()->admin()->create();
+        $personalInput = fn (string $html): ?string => preg_match('/<input\b[^>]*name="email"[^>]*>/', $html, $found) === 1 ? $found[0] : null;
+
+        $ficha = Livewire::actingAs($admin)->test('faculty::pages.teacher', ['teacher' => $teacher->id])->call('editData')->html();
+        $editar = Livewire::actingAs($admin)->test('faculty::pages.teachers')->call('edit', $teacher->id)->html();
+        $alta = Livewire::actingAs($admin)->test('faculty::pages.teachers')->call('create')->html();
+
+        foreach ([$ficha, $editar, $alta] as $html) {
+            expect($personalInput($html))->not->toBeNull()->not->toContain('type="email"')->toContain('inputmode="email"');
+        }
+    });
+
+    it('la ficha guarda un correo personal con «ñ»', function () {
+        $department = Department::factory()->create(['code' => 'SC']);
+        $teacher = Teacher::factory()->adscribedTo($department)->create(['institutional_email' => null, 'email' => null]);
+
+        Livewire::actingAs(User::factory()->admin()->create())->test('faculty::pages.teacher', ['teacher' => $teacher->id])
+            ->call('editData')
+            ->set('email', 'muñoz@gmail.com')
+            ->call('saveData')
+            ->assertHasNoErrors();
+
+        expect($teacher->fresh()->email)->toBe('muñoz@gmail.com');
     });
 });
 

@@ -74,7 +74,7 @@
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <x-select label="Grado" name="degree" wire:model="degree" :options="$degrees" placeholder="Sin grado" placeholder-value="" />
                             <x-input label="Fecha de ingreso" name="hired_on" wire:model="hired_on" type="date" />
-                            <x-input label="Correo personal" name="email" wire:model="email" type="email" />
+                            <x-input label="Correo personal" name="email" wire:model="email" type="text" inputmode="email" autocomplete="off" spellcheck="false" />
                             @if ($editing['canInstitutionalEmail'] ?? false)
                                 <x-input label="Correo institucional" name="institutional_email" wire:model="institutional_email" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="usuario" :suffix="'@'.$emailDomain" />
                             @else

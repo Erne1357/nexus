@@ -85,8 +85,10 @@ final class UserAccountRules
             return null;
         }
 
-        if ($domain === '' || ! EmailAddress::isValid($email) || ! str_ends_with($email, "@{$domain}")) {
-            throw ValidationException::withMessages(['email' => "El correo institucional debe terminar en @{$domain}."]);
+        $problem = EmailAddress::institutionalProblem($email, $domain);
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['email' => $problem]);
         }
 
         return $email;

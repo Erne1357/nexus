@@ -108,8 +108,10 @@ final class TeacherRules
             return null;
         }
 
-        if (! EmailAddress::isValid($email) || ! str_ends_with($email, "@{$domain}")) {
-            throw ValidationException::withMessages(['institutional_email' => "El correo institucional debe terminar en @{$domain}."]);
+        $problem = EmailAddress::institutionalProblem($email, $domain);
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['institutional_email' => $problem]);
         }
 
         return $email;

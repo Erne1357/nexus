@@ -78,6 +78,13 @@ it('1.123: el drawer del docente muestra el correo institucional sin dominio con
     expect($this->teacher->fresh()->institutional_email)->toBe('muñoz.peña@cdjuarez.tecnm.mx');
 });
 
+it('1.123: el correo personal del drawer no es type=email, para que el navegador deje la «ñ»', function () {
+    $html = openTeacher()->html();
+
+    expect(preg_match('/<input\b[^>]*name="email"[^>]*>/', $html, $found))->toBe(1)
+        ->and($found[0])->not->toContain('type="email"')->toContain('inputmode="email"');
+});
+
 it('CV17: el jefe edita tipo y horas de una plaza, agrega una y cierra otra, todo con bitácora', function () {
     openTeacher()
         ->set('positions.0.kind', 'tiempo_completo')
