@@ -15,6 +15,7 @@ use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -24,8 +25,13 @@ use Illuminate\Support\Facades\DB;
  * la cola: con acceso, invitado (invitación vigente), pendiente (con su motivo) o sin correo. Una consulta por cada
  * cosa, sin importar la cola.
  *
+ * SEL-24: el monitor es donde el admin invita a mano. `missing` (sin acceso ni invitación vigente) e `invited` (con una
+ * vigente, que todavía no entra) llevan cuándo salió su última invitación (`users.access_invited_at`, null si nunca);
+ * `resendable` dice si se ofrece mandarla desde ahí: a quien se puede invitar y no la tiene o ya venció, y a todo invitado.
+ *
  * @phpstan-type Row array{entry: SelectionEntry, name: string, hours: int, target: int, administrative: ?int, groups: list<string>, current: bool, access: string, confirmation: ?string}
- * @phpstan-type Access array{counts: array{access: int, invited: int, pending: int, no_email: int}, missing: list<array{teacher_id: ?string, name: string, state: string, reason: string, resendable: bool}>}
+ * @phpstan-type AccessRow array{teacher_id: ?string, name: string, state: string, reason: string, resendable: bool, invited_at: ?CarbonInterface}
+ * @phpstan-type Access array{counts: array{access: int, invited: int, pending: int, no_email: int}, missing: list<AccessRow>, invited: list<AccessRow>}
  */
 final class SelectionMonitorQuery
 {
@@ -34,6 +40,9 @@ final class SelectionMonitorQuery
 
     /** El motivo de quien se puede invitar pero su invitación no salió o venció: el monitor ofrece reenviarla (SEL-13). */
     public const string NOT_SENT = 'Su invitación todavía no sale o ya venció.';
+
+    /** El motivo de quien tiene una invitación vigente y todavía no entra: el monitor ofrece reenviarla (SEL-24). */
+    public const string INVITED = 'Su invitación sigue vigente y todavía no entra.';
 
     public function __construct(
         private readonly SelectionTurnQuery $turns,
@@ -85,15 +94,15 @@ final class SelectionMonitorQuery
                 },
             ];
         })->values();
-        $missing = $rows->filter(fn (array $row): bool => ! in_array($row['access'], ['access', 'invited'], true))
-            ->map(fn (array $row): array => [
-                'teacher_id' => $row['entry']->teacher_id,
-                'name' => (string) $row['name'],
-                'state' => $row['access'],
-                'reason' => $access[$row['entry']->teacher_id]['reason'] ?? 'El renglón no tiene docente.',
-                'resendable' => ($access[$row['entry']->teacher_id]['reason'] ?? null) === self::NOT_SENT,
-            ])
-            ->values();
+        $accessRow = fn (array $row): array => [
+            'teacher_id' => $row['entry']->teacher_id,
+            'name' => (string) $row['name'],
+            'state' => $row['access'],
+            'reason' => $access[$row['entry']->teacher_id]['reason'] ?? 'El renglón no tiene docente.',
+            'resendable' => in_array($access[$row['entry']->teacher_id]['reason'] ?? null, [self::NOT_SENT, self::INVITED], true),
+            'invited_at' => $access[$row['entry']->teacher_id]['invited_at'] ?? null,
+        ];
+        $missing = $rows->filter(fn (array $row): bool => ! in_array($row['access'], ['access', 'invited'], true))->map($accessRow)->values();
 
         $taken = $groups->whereNotNull('teacher_id');
 
@@ -115,6 +124,7 @@ final class SelectionMonitorQuery
             'access' => [
                 'counts' => array_map(fn (string $state): int => $rows->where('access', $state)->count(), ['access' => 'access', 'invited' => 'invited', 'pending' => 'pending', 'no_email' => 'no_email']),
                 'missing' => $missing->all(),
+                'invited' => $rows->where('access', 'invited')->map($accessRow)->values()->all(),
             ],
         ];
     }
@@ -122,10 +132,11 @@ final class SelectionMonitorQuery
     /**
      * SEL-13: el acceso a Nexus de cada docente de la cola, por id del docente: `access` (ya tiene contraseña), `invited`
      * (invitación vigente), `no_email` (sin correo institucional ni personal) o `pending`, con el motivo (sin usuario,
-     * usuario inactivo, otro puesto o la invitación todavía no sale o ya venció). Tres consultas.
+     * usuario inactivo, otro puesto o la invitación todavía no sale o ya venció), y cuándo salió su última invitación
+     * (SEL-24). Tres consultas.
      *
      * @param  Collection<int, SelectionEntry>  $entries
-     * @return array<string, array{state: string, reason: ?string}>
+     * @return array<string, array{state: string, reason: ?string, invited_at: ?CarbonInterface}>
      */
     private function accessOf(Collection $entries): array
     {
@@ -140,15 +151,15 @@ final class SelectionMonitorQuery
         return $teachers->mapWithKeys(function (Teacher $teacher) use ($users, $staff, $validUntil, $hasEmail): array {
             $user = $teacher->user_id === null ? null : $users->get($teacher->user_id);
 
-            return [$teacher->getKey() => match (true) {
+            return [$teacher->getKey() => [...match (true) {
                 $user !== null && (bool) $user->has_access => ['state' => 'access', 'reason' => null],
-                $user !== null && $user->access_invited_at !== null && $user->access_invited_at->greaterThan($validUntil) => ['state' => 'invited', 'reason' => null],
+                $user !== null && $user->access_invited_at !== null && $user->access_invited_at->greaterThan($validUntil) => ['state' => 'invited', 'reason' => self::INVITED],
                 ! $hasEmail($teacher->email) && ! $hasEmail($teacher->institutional_email) => ['state' => 'no_email', 'reason' => self::NO_EMAIL],
                 $user === null => ['state' => 'pending', 'reason' => 'El docente no tiene usuario.'],
                 ! $user->is_active => ['state' => 'pending', 'reason' => 'Su usuario está inactivo.'],
                 isset($staff[$user->getKey()]) => ['state' => 'pending', 'reason' => SendAccessInvitation::STAFF],
                 default => ['state' => 'pending', 'reason' => self::NOT_SENT],
-            }];
+            }, 'invited_at' => $user?->access_invited_at]];
         })->all();
     }
 }

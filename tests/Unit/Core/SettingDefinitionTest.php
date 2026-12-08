@@ -133,11 +133,11 @@ it('CF-S7: el catálogo real de los módulos se arma y cada valor por omisión e
         ->and(ProposalAnomalies::fromValue($registry->get(ProposalAnomalies::SETTING)->default))->toEqual(new ProposalAnomalies);
 });
 
-it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21, y el cierre por inactividad, AC-25), Asignación docente (con el lugar del docente en la Oferta, SEL-21), Horarios, Proyección de demanda, Motor de horarios, Alumnos (plazos de las solicitudes de credencial, CO-07) y Acuerdos entre departamentos (préstamos de salón, 1.53) declaran sus parámetros', function () {
+it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21, y el cierre por inactividad, AC-25), Asignación docente (con el lugar del docente en la Oferta, SEL-21, y los correos automáticos del orden de selección, SEL-24), Horarios, Proyección de demanda, Motor de horarios, Alumnos (plazos de las solicitudes de credencial, CO-07) y Acuerdos entre departamentos (préstamos de salón, 1.53) declaran sus parámetros', function () {
     expect(array_map(fn (SettingDefinition $d): string => $d->key, app(SettingRegistry::class)->all()))->toEqualCanonicalizing([
         'core.academic_load_visible', 'core.academic_load_heads_by_stage', 'core.department_heads_focused', 'core.role_access',
         'staffing.weights', 'staffing.history_terms', 'staffing.evaluation_terms', 'staffing.extra_hours_tolerance', 'staffing.administrative_max_hours', 'staffing.max_hours_with_honorarios',
-        'staffing.honorarios_max_hours', 'staffing.min_campus_travel_minutes', 'staffing.offer_shows_ranking', 'scheduling.weekly_hours_tolerance', 'scheduling.closing_waives_planned_conflicts',
+        'staffing.honorarios_max_hours', 'staffing.min_campus_travel_minutes', 'staffing.offer_shows_ranking', 'staffing.selection_mail_automatic', 'staffing.selection_slot_minutes', 'scheduling.weekly_hours_tolerance', 'scheduling.closing_waives_planned_conflicts',
         'demand.history_terms', 'demand.target_group_size', 'demand.min_group_size', 'demand.highlight_threshold', 'solver.time_limits', 'solver.soft_weights',
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
         'catalog_validation.invite_on_validation',

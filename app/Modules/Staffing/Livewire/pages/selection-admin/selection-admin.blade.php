@@ -221,7 +221,7 @@
                 {{-- 5. Horario de turnos --}}
                 @if ($step === 5)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">5.</span> Horario de turnos</h2>
-                    <p class="mb-4 text-sm text-neutral">Cuándo elige cada quien. Los turnos duran {{ $selection->slot_minutes ?? 30 }} minutos y no se recorren si alguien termina antes.</p>
+                    <p class="mb-4 text-sm text-neutral">Cuándo elige cada quien. Los turnos duran {{ $selection->slot_minutes }} minutos y no se recorren si alguien termina antes.</p>
                     <div class="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
                         <div class="space-y-3">
                             @if ($selection->hasFixedOrder())
@@ -234,9 +234,11 @@
                                 <x-input label="A las" type="time" wire:model.live.debounce.500ms="startsAt" />
                                 <x-input label="Cada día, desde" type="time" wire:model.live.debounce.500ms="windowStarts" />
                                 <x-input label="Hasta" type="time" wire:model.live.debounce.500ms="windowEnds" />
+                                <x-input label="Duración del turno (minutos)" type="number" min="10" max="120" wire:model.live.debounce.500ms="slotMinutes" class="col-span-2" />
                             </div>
                             @error('weekdays')<p class="text-sm text-error">{{ $message }}</p>@enderror
                             @error('window_starts')<p class="text-sm text-error">{{ $message }}</p>@enderror
+                            @error('slot_minutes')<p class="text-sm text-error">{{ $message }}</p>@enderror
                             <div>
                                 <span class="label-text mb-1 block text-sm font-semibold">Días</span>
                                 <div class="join" role="group" aria-label="Días">
@@ -404,7 +406,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta Académica», y les llega el aviso a la campana. Los turnos quedan fijos. La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
+                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta Académica», y les llega el aviso a la campana. Los turnos quedan publicados y puede cambiar el de un docente desde «Avance por docente». La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
                     <div class="mt-4 flex flex-wrap gap-2">
                         <x-button label="Publicar el orden" icon="o-paper-airplane" class="btn-primary" wire:click="$set('showPublish', true)" />
                         <x-button label="Cancelar la selección" class="btn-ghost" wire:click="$set('showCancel', true)" />
@@ -433,7 +435,7 @@
             </x-card>
 
             <x-modal wire:model="showPublish" title="¿Publicar el orden?" box-class="max-w-lg">
-                <p>Los docentes verán su turno y las cargas pasan a asignación. Los turnos quedan fijos.</p>
+                <p>Los docentes verán su turno y las cargas pasan a asignación. Después puede cambiar el turno de un docente desde «Avance por docente».</p>
                 <x-slot:actions>
                     <x-button label="Volver" wire:click="$set('showPublish', false)" />
                     <x-button label="Publicar" class="btn-primary" wire:click="publish" spinner="publish" />
@@ -477,21 +479,24 @@
                     $accessLabels = ['access' => 'Con acceso', 'invited' => 'Invitado', 'pending' => 'Pendiente', 'no_email' => 'Sin correo'];
                 @endphp
                 <x-card title="Acceso a Nexus" shadow class="mt-4" data-testid="monitor-access">
-                    <p class="text-sm text-neutral">Al publicar se invita a quien no tiene acceso: a su correo institucional si su departamento validó el catálogo de docentes y, si no, al personal.</p>
+                    <p class="text-sm text-neutral">{{ $mailAutomatic ? 'Al publicar se invita a quien no tiene acceso: a su correo institucional si su departamento validó el catálogo de docentes y, si no, al personal.' : 'Los correos automáticos del orden de selección están apagados: Nexus no invita por su cuenta. Invita a cada docente con «Enviar invitación».' }}</p>
                     <dl class="mt-3 grid grid-cols-2 overflow-hidden rounded-box border border-base-300 text-center sm:grid-cols-4">
                         @foreach ($accessLabels as $state => $label)
                             <div class="p-3"><dt class="text-xs text-neutral">{{ $label }}</dt><dd @class(['text-xl font-bold', 'text-warning' => in_array($state, ['pending', 'no_email'], true) && $monitor['access']['counts'][$state] > 0])>{{ $monitor['access']['counts'][$state] }}</dd></div>
                         @endforeach
                     </dl>
-                    @if ($monitor['access']['missing'] !== [])
+                    @if ($monitor['access']['missing'] !== [] || $monitor['access']['invited'] !== [])
                         <ul class="mt-3 divide-y divide-base-300 rounded-box border border-base-300">
-                            @foreach ($monitor['access']['missing'] as $row)
-                                <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="access-{{ $loop->index }}">
+                            @foreach ([...$monitor['access']['missing'], ...$monitor['access']['invited']] as $row)
+                                <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="access-{{ $loop->index }}" data-testid="monitor-access-{{ $row['teacher_id'] }}">
                                     <b>{{ $row['name'] }}</b>
                                     <span class="flex flex-wrap items-center gap-x-3 text-sm text-neutral">
                                         {{ $row['state'] === 'no_email' ? $row['reason'] : 'Sin acceso: '.mb_lcfirst($row['reason']) }}
+                                        @if ($row['invited_at'] !== null)
+                                            <span>Última invitación: <span class="font-mono">{{ $row['invited_at']->locale('es')->isoFormat('D MMM, H:mm') }}</span></span>
+                                        @endif
                                         @if ($row['resendable'])
-                                            <x-button label="Reenviar invitación" icon="o-paper-airplane" class="btn-ghost btn-sm" wire:click="resendInvitation('{{ $row['teacher_id'] }}')" spinner="resendInvitation('{{ $row['teacher_id'] }}')" data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
+                                            <x-button :label="$row['invited_at'] === null ? 'Enviar invitación' : 'Reenviar invitación'" icon="o-paper-airplane" class="btn-ghost btn-sm" wire:click="resendInvitation('{{ $row['teacher_id'] }}')" spinner="resendInvitation('{{ $row['teacher_id'] }}')" data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
                                         @endif
                                     </span>
                                 </li>
@@ -528,7 +533,12 @@
                                     <tr wire:key="mon-{{ $row['entry']->id }}" @class(['bg-info/10' => $row['current']])>
                                         <td class="font-mono">{{ $row['entry']->position }}</td>
                                         <td class="font-semibold">{{ $row['name'] }}@if ($row['admin_post'] !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" title="{{ $row['admin_post'] }}" data-testid="monitor-admin-post" />@endif</td>
-                                        <td class="whitespace-nowrap font-mono text-xs">{{ $row['entry']->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') }}</td>
+                                        <td class="whitespace-nowrap text-xs">
+                                            <span class="font-mono">{{ $row['entry']->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') }}</span>
+                                            @if (in_array((string) $row['entry']->id, $movable, true))
+                                                <x-button label="Cambiar turno" icon="o-clock" class="btn-ghost btn-xs" wire:click="openMove('{{ $row['entry']->id }}')" spinner="openMove('{{ $row['entry']->id }}')" data-testid="monitor-move-{{ $row['entry']->id }}" />
+                                            @endif
+                                        </td>
                                         <td>{{ $row['current'] ? 'En turno' : $row['entry']->status->label() }}</td>
                                         <td><span class="font-mono">{{ $row['hours'] }}</span> <span class="text-neutral">@if ($row['administrative'] !== null)· plaza administrativa: {{ $row['administrative'] }} h @else· frente a grupo: {{ $row['target'] }} h ({{ $row['target'] - 2 }} a {{ $row['target'] + 2 }}) @endif</span></td>
                                         <td class="font-mono text-xs">{{ $row['groups'] === [] ? '—' : implode(', ', $row['groups']) }}</td>
@@ -557,6 +567,35 @@
                     </x-card>
                 </div>
             </div>
+
+            {{-- SEL-25: cambiar el turno de quien todavía no elige --}}
+            <x-drawer wire:model.live="showMove" right close-on-escape class="w-full max-w-[480px] p-0!" role="dialog" aria-modal="true" aria-labelledby="move-turn-title" data-testid="move-turn-drawer">
+                @if ($moving)
+                    <form wire:submit="moveTurn" class="flex min-h-dvh flex-col">
+                        <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
+                            <div class="min-w-0 flex-1">
+                                <h2 id="move-turn-title" class="text-xl font-bold leading-tight">Cambiar turno</h2>
+                                <p class="mt-1 text-sm text-neutral">{{ $moving['name'] }}</p>
+                            </div>
+                            <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
+                        </header>
+
+                        <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
+                            <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
+                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás, y no puede encimarse con otro. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                            <div class="grid grid-cols-2 gap-3">
+                                <x-input label="Empieza" type="date" wire:model="moveOn" data-testid="move-turn-on" />
+                                <x-input label="A las" type="time" wire:model="moveAt" data-testid="move-turn-at" />
+                            </div>
+                        </div>
+
+                        <footer class="flex flex-col-reverse gap-2 border-t border-base-300 px-5 py-3 sm:flex-row sm:justify-end">
+                            <x-button label="Volver" class="max-sm:h-11" @click="close()" />
+                            <x-button type="submit" label="Cambiar turno" icon="o-check" class="btn-primary max-sm:h-11" spinner="moveTurn" data-testid="move-turn-save" />
+                        </footer>
+                    </form>
+                @endif
+            </x-drawer>
         @endif
     @endif
 
@@ -565,7 +604,7 @@
             @if ($draft)
                 <p>Se descarta el borrador y no se avisa a nadie. Puedes abrir otra después.</p>
             @else
-                <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana y por correo.</p>
+                <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
                 <p class="mt-2 text-sm text-neutral">Las cargas que ya pasaron a asignación se quedan así. Puedes preparar y publicar otra selección después.</p>
             @endif
             <x-slot:actions>

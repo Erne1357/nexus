@@ -21,6 +21,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\CancelSelection;
 use App\Modules\Staffing\Actions\Selection\CreateSelection;
 use App\Modules\Staffing\Actions\Selection\ImportSelectionCsv;
+use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
 use App\Modules\Staffing\Actions\Selection\ResolveSelectionEntry;
@@ -33,6 +34,7 @@ use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -104,12 +106,23 @@ new #[Title('Orden de selección')] class extends Component
 
     public string $windowEnds = '14:00';
 
+    public ?int $slotMinutes = null;
+
     /** @var list<int> */
     public array $weekdays = [1, 2, 3, 4, 5];
 
     public bool $showPublish = false;
 
     public bool $showCancel = false;
+
+    /** SEL-25: el renglón cuyo turno se cambia en el drawer, y la fecha y hora del inicio nuevo. */
+    public string $moveEntryId = '';
+
+    public string $moveOn = '';
+
+    public string $moveAt = '';
+
+    public bool $showMove = false;
 
     public function mount(string $seleccion = ''): void
     {
@@ -294,7 +307,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['startsOn', 'startsAt', 'windowStarts', 'windowEnds'], true) && $this->selectionId !== '') {
+        if (in_array($name, ['startsOn', 'startsAt', 'windowStarts', 'windowEnds', 'slotMinutes'], true) && $this->selectionId !== '') {
             $this->schedule();
         }
     }
@@ -322,7 +335,7 @@ new #[Title('Orden de selección')] class extends Component
             return;
         }
 
-        app(ScheduleSelection::class)->handle($selection, $startsAt, $this->windowStarts, $this->windowEnds, $this->weekdays, $this->actor());
+        app(ScheduleSelection::class)->handle($selection, $startsAt, $this->windowStarts, $this->windowEnds, $this->weekdays, $this->actor(), $this->slotMinutes);
     }
 
     public function publish(): void
@@ -363,6 +376,52 @@ new #[Title('Orden de selección')] class extends Component
         $this->info('Selección cancelada.');
     }
 
+    /**
+     * «Cambiar turno» del monitor (SEL-25): abre el drawer con el turno actual del renglón.
+     */
+    public function openMove(string $entryId): void
+    {
+        $entry = $this->queueEntry($entryId);
+
+        $this->moveEntryId = (string) $entry->getKey();
+        $this->moveOn = (string) $entry->slot_starts_at?->format('Y-m-d');
+        $this->moveAt = (string) $entry->slot_starts_at?->format('H:i');
+        $this->resetErrorBag('moveOn');
+        $this->showMove = true;
+    }
+
+    /**
+     * Guarda el turno nuevo (MoveSelectionTurn); un rechazo sale como error del campo.
+     */
+    public function moveTurn(MoveSelectionTurn $move): void
+    {
+        $entry = $this->queueEntry($this->moveEntryId);
+        $this->resetErrorBag('moveOn');
+
+        try {
+            $startsAt = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->moveOn} {$this->moveAt}", config('app.timezone'));
+        } catch (Throwable) {
+            $startsAt = false;
+        }
+
+        if ($startsAt === false) {
+            $this->addError('moveOn', 'Escribe la fecha y la hora de inicio.');
+
+            return;
+        }
+
+        try {
+            $move->handle($entry, $startsAt, $this->actor());
+        } catch (ValidationException $e) {
+            $this->addError('moveOn', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->showMove = false;
+        $this->success('Turno cambiado.', e((string) $entry->teacher?->name));
+    }
+
     public function with(): array
     {
         $selection = $this->selection();
@@ -393,15 +452,21 @@ new #[Title('Orden de selección')] class extends Component
         $data['monitor'] = $selection->status !== SelectionStatus::Draft && $selection->status !== SelectionStatus::Cancelled
             ? app(SelectionMonitorQuery::class)->for($selection, CarbonImmutable::now())
             : null;
+        // SEL-25: las filas del monitor que admiten «Cambiar turno», y la del drawer.
+        $rows = collect($data['monitor']['rows'] ?? []);
+        $data['movable'] = $rows->filter(fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null)->map(fn (array $row): string => (string) $row['entry']->getKey())->values()->all();
+        $data['moving'] = $rows->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->moveEntryId);
+        // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.
+        $data['mailAutomatic'] = SelectionMail::automatic();
 
         return $data;
     }
 
     /**
-     * «Reenviar invitación» del monitor (SEL-13) a un docente de la cola cuya invitación no salió o venció: con correo
-     * institucional, la de siempre (la del admin si la puede mandar, CF-07; si no, la de AC-07); sin él, a su correo
-     * personal (InviteTeacherAccess::resendToPersonal). Quién puede lo decide TeacherPolicy (`inviteAccess`). Un rechazo,
-     * en un toast.
+     * «Enviar invitación» o «Reenviar invitación» del monitor (SEL-13, SEL-24) a un docente de la cola sin acceso: con
+     * correo institucional, la de siempre (la del admin si la puede mandar, CF-07; si no, la de AC-07); sin él, a su
+     * correo personal (InviteTeacherAccess::resendToPersonal). Sale aunque los correos automáticos del orden de selección
+     * estén apagados. Quién puede lo decide TeacherPolicy (`inviteAccess`). Un rechazo, en un toast.
      */
     public function resendInvitation(string $teacherId, InviteTeacherAccess $invite): void
     {
@@ -409,6 +474,7 @@ new #[Title('Orden de selección')] class extends Component
         $teacher = KeyLookup::findOrFail(Teacher::query()->whereIn('id', $selection->entries()->select('teacher_id')), $teacherId);
         $this->authorize('inviteAccess', $teacher);
         $actor = $this->actor();
+        $invited = $teacher->user?->access_invited_at !== null;
 
         try {
             if ($teacher->institutional_email === null) {
@@ -420,12 +486,12 @@ new #[Title('Orden de selección')] class extends Component
                 $email = $teacher->institutional_email;
             }
         } catch (ValidationException $e) {
-            $this->error('No se reenvió la invitación', e(collect($e->errors())->flatten()->first()));
+            $this->error($invited ? 'No se reenvió la invitación' : 'No se envió la invitación', e(collect($e->errors())->flatten()->first()));
 
             return;
         }
 
-        $this->success('Invitación reenviada', e("{$teacher->name}: a {$email}. El enlace anterior ya no sirve."));
+        $this->success($invited ? 'Invitación reenviada' : 'Invitación enviada', e("{$teacher->name}: a {$email}.".($invited ? ' El enlace anterior ya no sirve.' : '')));
     }
 
     public function setTab(string $tab): void
@@ -469,6 +535,14 @@ new #[Title('Orden de selección')] class extends Component
         return $selection;
     }
 
+    /**
+     * Un renglón de la cola de la selección que se maneja (el id viene del navegador).
+     */
+    private function queueEntry(string $entryId): SelectionEntry
+    {
+        return KeyLookup::findOrFail(SelectionEntry::query()->with('teacher:id,name')->where('selection_id', $this->managed()->getKey()), $entryId);
+    }
+
     private function authorizeManage(Selection $selection): void
     {
         Gate::authorize('manage', $selection);
@@ -489,6 +563,8 @@ new #[Title('Orden de selección')] class extends Component
             $this->startsOn = $selection->starts_at->format('Y-m-d');
             $this->startsAt = $selection->starts_at->format('H:i');
         }
+
+        $this->slotMinutes = (int) $selection->slot_minutes;
 
         if ($selection->window_starts !== null) {
             $this->windowStarts = substr((string) $selection->window_starts, 0, 5);

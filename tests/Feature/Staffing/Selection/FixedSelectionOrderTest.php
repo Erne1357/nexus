@@ -2,7 +2,9 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
@@ -20,6 +22,7 @@ use App\Modules\Staffing\Enums\SelectionOrderMode;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
+use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Notification;
@@ -188,7 +191,7 @@ it('SEL-22: regresar a borrador conserva el orden fijo; vaciar la cola vuelve al
 
     expect($selection->order_mode)->toBe(SelectionOrderMode::Criteria)
         ->and($selection->starts_at)->toBeNull()
-        ->and($selection->slot_minutes)->toBe(30)
+        ->and($selection->slot_minutes)->toBe(40)
         ->and(SelectionEntry::query()->where('selection_id', $selection->id)->exists())->toBeFalse();
 });
 
@@ -264,4 +267,20 @@ it('SEL-22: si el primer turno ya pasó, publicar pide volver a cargar el orden'
 
     expect(fn () => app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin))
         ->toThrow(ValidationException::class, 'El primer turno del orden fijo ya pasó');
+});
+
+it('SEL-08: los minutos que trae el paquete del orden fijo ganan al parámetro', function () {
+    Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => SelectionSlotMinutes::SETTING], ['value' => 40]);
+    $first = fixedTeacher($this->world, 'Primera');
+    $second = fixedTeacher($this->world, 'Segundo');
+
+    setFixedOrder($this->world, fixedTurns([$first, $second], $this->start, 35), 35);
+
+    $selection = $this->world->selection->fresh();
+    $entries = SelectionEntry::query()->where('selection_id', $selection->id)->orderBy('position')->get();
+
+    expect($selection->slot_minutes)->toBe(35)
+        ->and($entries[0]->slot_ends_at->equalTo($this->start->addMinutes(35)))->toBeTrue()
+        ->and($entries[1]->slot_starts_at->equalTo($this->start->addMinutes(35)))->toBeTrue()
+        ->and($entries[1]->slot_ends_at->equalTo($this->start->addMinutes(70)))->toBeTrue();
 });

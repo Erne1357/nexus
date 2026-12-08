@@ -8,6 +8,7 @@ use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Models\Group;
+use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\Violation;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Lo que hoy impediría pasar la carga de un departamento a asignación docente, para que la asignación deshabilite
  * «Pasar a asignación docente» con su motivo en lugar de dejar que el jefe choque con el veto (tarea 3.9). Hace la
  * misma cuenta que el veto de Scheduling (BlockStaffingWithHardConflicts, docs/proceso/proceso-propuesto.md): los grupos
- * del departamento con choques duros, con el validador sobre la foto de ahora de la modalidad de la carga (una sola
+ * del departamento con choques duros (sin los que el cierre tolera, ClosingWaivedRules), con el validador sobre la foto de ahora de la modalidad de la carga (una sola
  * validación con los grupos de todos sus campus; olvida la que tuviera, es scoped), y,
  * en una modalidad con bloques de tiempo, los grupos no cancelados sin sesiones (de todos los campus de la carga, M1). El
  * veto sigue siendo quien decide al
@@ -35,9 +36,10 @@ final class StaffingBlockersQuery
         $department = KeyLookup::findOrFail(Department::query()->withTrashed(), $load->department_id);
 
         $this->validator->forget();
+        $waived = ClosingWaivedRules::rules();
         $hard = array_filter(
             $this->validator->validateLoad($load->term, $load->modality, $department)->violations(),
-            fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard,
+            fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, $waived, true),
         );
 
         return [

@@ -65,7 +65,8 @@ Los avisos de los procesos (los que heredan de `NexusNotification`) siempre qued
 sin campana, la invitación de acceso, el aviso al correo anterior cuando cambia el correo y el enlace para restablecer
 la contraseña (de [Acceso y cuenta](01-acceso-y-cuenta.md)), además del correo de prueba de la cuenta de envío. En un
 aviso de puesto, solo la primera copia de cada puesto lleva el correo; las demás copias de ese puesto se quedan en la
-campana.
+campana. Los avisos de la orden de selección llevan correo solo con «Correos automáticos del orden de selección»
+encendido (SEL-24); apagado, se quedan en la campana y su correo no entra al camino de abajo.
 
 ### El camino de un correo
 
@@ -333,6 +334,9 @@ stateDiagram-v2
   `ChangeAlternativeMovesCareerGroup` y `SelectionFinishedWithPending`) va al buzón del puesto; el puesto es el
   nombramiento por el que la persona cubre lo avisado. Gana el buzón activo más específico (columnas vacías son
   comodín; a la par, el más viejo). Sin buzón, el correo espera.
+- `SEL-24` — con `staffing.selection_mail_automatic` apagado, `SelectionNotice` y sus hijas (los avisos de la orden de
+  selección, también el de pendientes al buzón del puesto) no llevan el canal `mail`: no pasan por las guardias ni
+  quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual. La decisión se toma al crear cada aviso (`SelectionNotice::via()`): un correo que ya estaba en cola al apagar el parámetro sí sale, y uno fallido que se reintenta a mano desde «Correos y colas» también. Un correo retenido para el buzón de un puesto antes de apagarlo se entrega cuando ese buzón exista (`DeliverHeldPositionMail` lo manda por `mail` sin consultar `via()`), y el administrador puede descartarlo en «Buzones de puesto».
 - `CF-S8` — cada correo que sale o falla en la cola queda en el registro, sin el cuerpo. Un correo sin cola que falla
   lanza en quien lo manda y no se anota.
 - `CF-S9` — una sola cuenta de envío por Microsoft Graph con permisos delegados; a lo más 5 correos cada 15 segundos;
@@ -364,7 +368,8 @@ Cualquier módulo avisa así, sin conocer a las personas:
    (`PositionNotice`), solo la primera copia de cada puesto (mismo rol y alcance) lleva el correo; las demás van solo a
    la campana. Dos puestos distintos que resuelven al mismo buzón le mandan un correo cada uno.
 3. **Lo decide la clase del aviso** (en `<Modulo>/Notifications`, hija de `NexusNotification`): los canales (`via()`:
-   siempre `database`; `mail` si tiene a dónde mandarlo o si es aviso de puesto), la dirección (`RoutesMailAddress` o
+   siempre `database`; `mail` si tiene a dónde mandarlo o si es aviso de puesto, salvo los de la orden de selección con
+   su correo automático apagado, SEL-24), la dirección (`RoutesMailAddress` o
    el institucional de la persona), si sale por la cola (`ShouldQueue`; hoy todas las hijas de `NexusNotification` que
    llevan correo), si es de la carga (`AcademicLoadNotice`) o de puesto (`PositionNotice`), y cuándo deja de poder
    abrirse (`unavailableReason`).

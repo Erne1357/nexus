@@ -6,6 +6,7 @@ use App\Modules\CatalogValidation\Queries\HeadMailAddressQuery;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\RoutesMailAddress;
+use App\Modules\Staffing\Rules\SelectionMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -21,6 +22,9 @@ use Illuminate\Notifications\AnonymousNotifiable;
  * dentro de su transacción, y si se revierte no sale nada. La campana se guarda al confirmar (conexión `sync`); el correo
  * va por la cola (Microsoft Graph, unos 25 por minuto). No son avisos de la carga (AcademicLoadNotice): llevan a
  * «Oferta», que siempre se ve, así que el correo sale aunque el admin tenga oculta la carga académica.
+ *
+ * SEL-24: el correo de todos ellos sale solo con «Correos automáticos del orden de selección» encendido (SelectionMail);
+ * se decide en via(), al mandar el aviso, así que lo que se mandó apagado no se reenvía al encenderlo.
  */
 abstract class SelectionNotice extends NexusNotification implements RoutesMailAddress, ShouldQueueAfterCommit
 {
@@ -49,15 +53,20 @@ abstract class SelectionNotice extends NexusNotification implements RoutesMailAd
     }
 
     /**
+     * Los canales de toda la familia, también los del aviso de puesto (CE-02, positionChannels()): ninguna hija los
+     * cambia. SEL-24: con `staffing.selection_mail_automatic` apagado se quita el correo y la campana queda igual.
+     *
      * @return list<string>
      */
-    public function via(object $notifiable): array
+    final public function via(object $notifiable): array
     {
-        if ($notifiable instanceof AnonymousNotifiable) {
-            return ['mail'];
-        }
+        $channels = $this->positionChannels() ?? match (true) {
+            $notifiable instanceof AnonymousNotifiable => ['mail'],
+            $notifiable instanceof User && $this->mailAddressFor($notifiable) !== null => ['database', 'mail'],
+            default => ['database'],
+        };
 
-        return $notifiable instanceof User && $this->mailAddressFor($notifiable) !== null ? ['database', 'mail'] : ['database'];
+        return SelectionMail::automatic() ? $channels : array_values(array_diff($channels, ['mail']));
     }
 
     public function mailAddressFor(User $user): ?string

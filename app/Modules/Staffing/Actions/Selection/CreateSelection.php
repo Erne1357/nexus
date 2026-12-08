@@ -9,6 +9,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Queries\LoadsOfDepartmentQuery;
+use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -43,6 +44,7 @@ final class CreateSelection
                 'modality_id' => $modality->getKey(),
                 'department_id' => $department->getKey(),
                 'status' => SelectionStatus::Draft,
+                'slot_minutes' => SelectionSlotMinutes::current(),
                 'created_by' => $actor->getKey(),
             ]);
 
