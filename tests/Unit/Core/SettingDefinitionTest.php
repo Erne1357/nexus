@@ -137,7 +137,7 @@ it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21
     expect(array_map(fn (SettingDefinition $d): string => $d->key, app(SettingRegistry::class)->all()))->toEqualCanonicalizing([
         'core.academic_load_visible', 'core.academic_load_heads_by_stage', 'core.department_heads_focused', 'core.role_access',
         'staffing.weights', 'staffing.history_terms', 'staffing.evaluation_terms', 'staffing.extra_hours_tolerance', 'staffing.administrative_max_hours', 'staffing.max_hours_with_honorarios',
-        'staffing.honorarios_max_hours', 'staffing.min_campus_travel_minutes', 'staffing.offer_shows_ranking', 'staffing.selection_mail_automatic', 'scheduling.weekly_hours_tolerance', 'scheduling.closing_waives_planned_conflicts',
+        'staffing.honorarios_max_hours', 'staffing.min_campus_travel_minutes', 'staffing.offer_shows_ranking', 'staffing.selection_mail_automatic', 'staffing.selection_slot_minutes', 'scheduling.weekly_hours_tolerance', 'scheduling.closing_waives_planned_conflicts',
         'demand.history_terms', 'demand.target_group_size', 'demand.min_group_size', 'demand.highlight_threshold', 'solver.time_limits', 'solver.soft_weights',
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
         'catalog_validation.invite_on_validation',

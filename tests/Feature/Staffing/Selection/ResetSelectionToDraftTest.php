@@ -106,7 +106,7 @@ it('desde la ronda extra deja el borrador con la ventana por omisión y la cola 
         ->finished_at->toBeNull()
         ->cancelled_at->toBeNull()
         ->weekdays->toBe([1, 2, 3, 4, 5])
-        ->slot_minutes->toBe(30)
+        ->slot_minutes->toBe(15)
         ->and(substr((string) $selection->window_starts, 0, 5))->toBe('09:00')
         ->and(substr((string) $selection->window_ends, 0, 5))->toBe('14:00');
 

@@ -7,7 +7,7 @@
 ## Resumen
 
 El administrador arma la orden de selección de un departamento en un periodo y modalidad: sube un CSV de criterios,
-Nexus calcula el orden y reparte turnos fijos de 30 minutos. Al publicarla, las cargas incluidas pasan a Asignación y
+Nexus calcula el orden y reparte turnos fijos (40 minutos por omisión, SEL-08). Al publicarla, las cargas incluidas pasan a Asignación y
 cada docente recibe su día y hora. Un reloj que corre cada minuto avisa, abre y cierra los turnos, arma una ronda
 extra para quien no terminó y cierra la selección. En su turno el docente toma grupos con su salón en «Oferta
 Académica» y termina su carga; la jefatura puede asignar a mano en cualquier momento. Termina con la selección
@@ -114,7 +114,7 @@ flowchart TB
         P4["Empata o descarta los nombres sin docente"]
         P5["Paso 3: marca el tipo de espacio de las materias"]
         P6["Paso 4: corrige el tipo de los salones"]
-        P7["Paso 5: fecha de inicio, ventana diaria y días"]
+        P7["Paso 5: fecha de inicio, ventana diaria, días y duración del turno"]
         P8["Paso 6: revisa la vista previa del orden"]
         P9["Paso 7: publica el orden"]
         P10["Corrige lo que dice el aviso"]
@@ -433,13 +433,13 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
-| 1 | Admin | Paso 1 «Alcance», «Crear borrador» | `CreateSelection` (si ya hay una no cancelada, la abre) | `staffing.selection.manage` en la modalidad y el departamento elegidos | Crea la selección en `draft` (ventana 09:00 a 14:00, lunes a viernes, turnos de 30 min) con la carga del departamento y, completas y de todos los campus, las de otros departamentos que tienen algún grupo no cancelado de sus carreras (`LoadsOfDepartmentQuery`); bitácora `selection_created` | Nadie |
+| 1 | Admin | Paso 1 «Alcance», «Crear borrador» | `CreateSelection` (si ya hay una no cancelada, la abre) | `staffing.selection.manage` en la modalidad y el departamento elegidos | Crea la selección en `draft` (ventana 09:00 a 14:00, lunes a viernes, turnos de la duración del parámetro `staffing.selection_slot_minutes`, 40 min por omisión) con la carga del departamento y, completas y de todos los campus, las de otros departamentos que tienen algún grupo no cancelado de sus carreras (`LoadsOfDepartmentQuery`); bitácora `selection_created` | Nadie |
 | 2 | Admin | Paso 1, «Quitar» junto a una carga | `SetSelectionLoads` | Borrador; la pantalla solo quita (la Action acepta cualquier carga del mismo periodo y modalidad). Para avanzar, al menos una carga | Cambia las cargas incluidas; bitácora `selection_loads_set` | Nadie |
 | 3 | Admin | Paso 2 «CSV» | `ImportSelectionCsv` | Borrador; archivo `.csv` o `.txt` de hasta 2 MB, separado por `;`, con las columnas de SEL-06. Un renglón inválido va a la lista de errores; si ninguno es válido no toca la cola | Reemplaza la cola: un renglón por renglón válido con su escalón; empata cada nombre con un docente activo adscrito; con 0 o 2 o más coincidencias, o dos renglones con el mismo docente, queda sin docente; agrega al final a los adscritos que no vienen; recalcula orden y turnos; bitácora `selection_csv_imported`. El archivo se borra al leerlo | Nadie |
 | 4 | Admin | Paso 2, «Elige al docente…» o «Descartar» en cada fila por resolver | `ResolveSelectionEntry` | Borrador; el docente activo y adscrito; que no tenga ya su renglón del CSV. Para avanzar, ninguna fila sin docente | Empata la fila (y borra su renglón agregado) o la borra; recalcula; bitácora `selection_entry_resolved` o `selection_entry_discarded` | Nadie |
 | 5 | Admin | Paso 3 «Tipo de espacio de las materias» | `SetSubjectRequiredSpace` (Academic) | `update` sobre la materia. Para avanzar, ninguna materia de los grupos sin revisar | `subjects.required_space` | Nadie |
 | 6 | Admin | Paso 4 «Tipo de los salones» | `UpdateRoom` (Facilities) | `update` sobre el salón; salones del departamento confirmados en su revisión validada. Sin revisión validada, un aviso dice que no se ofrecerá salón | `rooms.type` | Nadie |
-| 7 | Admin | Paso 5 «Horario de turnos» (se guarda al cambiar cada campo) | `ScheduleSelection` | Borrador; al menos un día; ventana `HH:MM` que dure al menos un turno. Para avanzar, inicio en el futuro, salvo si todos traen elección previa | Inicio, ventana y días; recalcula la hora de cada turno y el fin de la primera ronda; bitácora `selection_scheduled` | Nadie |
+| 7 | Admin | Paso 5 «Horario de turnos» (se guarda al cambiar cada campo) | `ScheduleSelection` | Borrador; al menos un día; ventana `HH:MM` que dure al menos un turno; duración del turno de 10 a 120 minutos (SEL-08). Para avanzar, inicio en el futuro, salvo si todos traen elección previa | Inicio, ventana y días; recalcula la hora de cada turno y el fin de la primera ronda; bitácora `selection_scheduled` | Nadie |
 | 8 | Admin | Paso 6 «Vista previa del orden» | — (lee la cola) | — | Nada: muestra «Elección previa», «Puesto administrativo», los escalones y «Al final · no cumplen todos los criterios», y la cuadrícula de turnos | — |
 | 9 | Admin | Paso 7, «Publicar el orden» (modal) | `PublishSelection` → `OpenLoadForSelection` por carga | Borrador; renglones del CSV; ninguno sin docente; al menos una carga; cada carga en Borrador, Propuesta, Ajustes o Asignación; ninguna materia sin tipo de espacio; inicio en el futuro, salvo si todos traen elección previa | Recalcula la cola (entra al final quien se adscribió después), pasa cada carga incluida a Asignación con su fila de transición y bitácora, sin las guardas de la transición normal: ni HC-14 ni HC-20, ni el diagrama de estados (de Borrador va directo), ni el veto de Scheduling (choques duros y grupos sin horario), ni, desde Ajustes, el de solicitudes de cambio aprobadas sin aplicar; cierra los renglones de elección previa, deja la selección `published` (o `finished` si todos traen elección previa); bitácora `selection_published` | A cada docente con cuenta y turno: «Ya puedes consultar tu turno de selección». A quien trae elección previa arriba de su banda: «Confirma tus horas de la elección previa». Encola las invitaciones de acceso, solo con «Correos automáticos del orden de selección» encendido (SEL-24) |
 
@@ -491,7 +491,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
   al final de todo.
 - `SEL-07` — primero quien tiene puesto administrativo, luego los demás; dentro, escalón, criterios fallidos y
   antigüedad; los iguales comparten turno.
-- `SEL-08` — turnos de 30 minutos consecutivos en la ventana y los días; la ronda extra empieza al menos 30 minutos
+- `SEL-08` — turnos consecutivos de la duración de la selección (40 minutos por omisión) en la ventana y los días; la ronda extra empieza al menos 30 minutos
   después del fin de la primera ronda (o de ahora, si el reloj corre tarde), alineada a la cuadrícula.
 - `SEL-09` — el reloj cada minuto: pendientes, ronda extra, sin resolver, avisos de 10 minutos y de inicio.
 - `SEL-10` — quien no viene en el CSV va después de los del CSV que cumplen, por fecha de contratación; la cola se

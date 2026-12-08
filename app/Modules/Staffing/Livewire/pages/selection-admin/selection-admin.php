@@ -35,6 +35,7 @@ use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
 use App\Modules\Staffing\Rules\SelectionMail;
+use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -105,6 +106,8 @@ new #[Title('Orden de selección')] class extends Component
     public string $windowStarts = '09:00';
 
     public string $windowEnds = '14:00';
+
+    public ?int $slotMinutes = SelectionSlotMinutes::DEFAULT;
 
     /** @var list<int> */
     public array $weekdays = [1, 2, 3, 4, 5];
@@ -305,7 +308,7 @@ new #[Title('Orden de selección')] class extends Component
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['startsOn', 'startsAt', 'windowStarts', 'windowEnds'], true) && $this->selectionId !== '') {
+        if (in_array($name, ['startsOn', 'startsAt', 'windowStarts', 'windowEnds', 'slotMinutes'], true) && $this->selectionId !== '') {
             $this->schedule();
         }
     }
@@ -333,7 +336,7 @@ new #[Title('Orden de selección')] class extends Component
             return;
         }
 
-        app(ScheduleSelection::class)->handle($selection, $startsAt, $this->windowStarts, $this->windowEnds, $this->weekdays, $this->actor());
+        app(ScheduleSelection::class)->handle($selection, $startsAt, $this->windowStarts, $this->windowEnds, $this->weekdays, $this->actor(), $this->slotMinutes);
     }
 
     public function publish(): void
@@ -561,6 +564,8 @@ new #[Title('Orden de selección')] class extends Component
             $this->startsOn = $selection->starts_at->format('Y-m-d');
             $this->startsAt = $selection->starts_at->format('H:i');
         }
+
+        $this->slotMinutes = (int) $selection->slot_minutes;
 
         if ($selection->window_starts !== null) {
             $this->windowStarts = substr((string) $selection->window_starts, 0, 5);

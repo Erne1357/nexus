@@ -221,7 +221,7 @@
                 {{-- 5. Horario de turnos --}}
                 @if ($step === 5)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">5.</span> Horario de turnos</h2>
-                    <p class="mb-4 text-sm text-neutral">Cuándo elige cada quien. Los turnos duran {{ $selection->slot_minutes ?? 30 }} minutos y no se recorren si alguien termina antes.</p>
+                    <p class="mb-4 text-sm text-neutral">Cuándo elige cada quien. Los turnos duran {{ $selection->slot_minutes }} minutos y no se recorren si alguien termina antes.</p>
                     <div class="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
                         <div class="space-y-3">
                             @if ($selection->hasFixedOrder())
@@ -234,9 +234,11 @@
                                 <x-input label="A las" type="time" wire:model.live.debounce.500ms="startsAt" />
                                 <x-input label="Cada día, desde" type="time" wire:model.live.debounce.500ms="windowStarts" />
                                 <x-input label="Hasta" type="time" wire:model.live.debounce.500ms="windowEnds" />
+                                <x-input label="Duración del turno (minutos)" type="number" min="10" max="120" wire:model.live.debounce.500ms="slotMinutes" class="col-span-2" />
                             </div>
                             @error('weekdays')<p class="text-sm text-error">{{ $message }}</p>@enderror
                             @error('window_starts')<p class="text-sm text-error">{{ $message }}</p>@enderror
+                            @error('slot_minutes')<p class="text-sm text-error">{{ $message }}</p>@enderror
                             <div>
                                 <span class="label-text mb-1 block text-sm font-semibold">Días</span>
                                 <div class="join" role="group" aria-label="Días">

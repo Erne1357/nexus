@@ -240,7 +240,7 @@ final class ResetSelectionToDraft
     }
 
     /**
-     * Como la crea CreateSelection: orden por criterios, sin inicio y con la ventana por omisión.
+     * Como la crea CreateSelection: orden por criterios, sin inicio y con la ventana por omisión y la duración del turno que ya tenía (SEL-08).
      *
      * @return array<string, mixed>
      */
@@ -253,7 +253,6 @@ final class ResetSelectionToDraft
             'window_starts' => '09:00',
             'window_ends' => '14:00',
             'weekdays' => [1, 2, 3, 4, 5],
-            'slot_minutes' => 30,
         ];
     }
 

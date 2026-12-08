@@ -308,7 +308,7 @@ it('SEL-08: en la página, una ventana más corta que un turno se dice en el cam
         ->set('startsOn', now()->addDays(3)->format('Y-m-d'))
         ->set('windowStarts', '09:00')
         ->set('windowEnds', '09:15')
-        ->assertHasErrors(['window_starts' => 'La ventana diaria debe durar al menos 30 minutos, lo que dura un turno.']);
+        ->assertHasErrors(['window_starts' => 'La ventana diaria debe durar al menos 40 minutos, lo que dura un turno.']);
 });
 
 describe('el CSV temporal (lleva datos personales) se borra siempre', function () {

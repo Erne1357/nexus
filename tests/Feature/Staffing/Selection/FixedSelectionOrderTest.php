@@ -188,7 +188,7 @@ it('SEL-22: regresar a borrador conserva el orden fijo; vaciar la cola vuelve al
 
     expect($selection->order_mode)->toBe(SelectionOrderMode::Criteria)
         ->and($selection->starts_at)->toBeNull()
-        ->and($selection->slot_minutes)->toBe(30)
+        ->and($selection->slot_minutes)->toBe(40)
         ->and(SelectionEntry::query()->where('selection_id', $selection->id)->exists())->toBeFalse();
 });
 
