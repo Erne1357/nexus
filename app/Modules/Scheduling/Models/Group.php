@@ -24,18 +24,51 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Oferta concreta de una materia en un periodo y campus (glosario, «Grupo»): su carrera dueña, el plan y semestre
- * reticular donde se acomoda, su clave del SII, su docente vigente, su capacidad y su estado. Su departamento es el
- * de la materia.
+ * reticular donde se acomoda, su clave del SII, su docente vigente, su capacidad y su estado. Su departamento
+ * (`department_id`) es el de la materia; el que lo imparte (GD-01) es `teaching_department_id` o, si es nulo, ese mismo:
+ * teachingDepartmentId() en PHP y TEACHING_DEPARTMENT en SQL. El que imparte es el que decide «de quién es» el grupo:
+ * su carga, sus salones propios (HC-10, SEL-01), quién lo asigna y valida y en qué selección entra.
  */
-#[Fillable(['term_id', 'campus_id', 'modality_id', 'subject_id', 'department_id', 'owner_career_id', 'study_plan_id', 'semester', 'code', 'code_is_manual', 'teacher_id', 'capacity', 'status', 'proposal_item_id', 'package_id', 'package_number', 'notes', 'close_justification', 'close_justified_by', 'close_justified_at'])]
+#[Fillable(['term_id', 'campus_id', 'modality_id', 'subject_id', 'department_id', 'teaching_department_id', 'owner_career_id', 'study_plan_id', 'semester', 'code', 'code_is_manual', 'teacher_id', 'capacity', 'status', 'proposal_item_id', 'package_id', 'package_number', 'notes', 'close_justification', 'close_justified_by', 'close_justified_at'])]
 #[UseFactory(GroupFactory::class)]
 class Group extends Model
 {
     /** @use HasFactory<GroupFactory> */
     use HasFactory, HasUuids;
+
+    /**
+     * GD-01 en SQL: el departamento que imparte el grupo, sobre la tabla `groups` sin alias.
+     */
+    public const string TEACHING_DEPARTMENT = 'coalesce(groups.teaching_department_id, groups.department_id)';
+
+    /**
+     * GD-01 en SQL con otro alias de la tabla `groups`.
+     */
+    public static function teachingDepartmentSql(string $alias): string
+    {
+        return "coalesce({$alias}.teaching_department_id, {$alias}.department_id)";
+    }
+
+    /**
+     * GD-01: el departamento que imparte el grupo; sin uno puesto, el de la materia. Quien lea el grupo con columnas
+     * escogidas debe traer `teaching_department_id`.
+     */
+    public function teachingDepartmentId(): string
+    {
+        return $this->teaching_department_id ?? $this->department_id;
+    }
+
+    /**
+     * Si lo imparte un departamento distinto al de su materia (GD-01).
+     */
+    public function isTaughtByAnotherDepartment(): bool
+    {
+        return $this->teaching_department_id !== null && $this->teaching_department_id !== $this->department_id;
+    }
 
     /**
      * @return array<string, string>
@@ -94,6 +127,16 @@ class Group extends Model
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /**
+     * El departamento que imparte el grupo cuando no es el de la materia (GD-01); nulo si es el de la materia.
+     *
+     * @return BelongsTo<Department, $this>
+     */
+    public function teachingDepartment(): BelongsTo
+    {
+        return $this->belongsTo(Department::class, 'teaching_department_id');
     }
 
     /**
@@ -170,6 +213,18 @@ class Group extends Model
     public function conflicts(): HasMany
     {
         return $this->hasMany(ScheduleConflict::class);
+    }
+
+    /**
+     * GD-01: los grupos que imparte el departamento (o alguno de los departamentos).
+     *
+     * @param  Builder<self>  $query
+     * @param  string|list<string>  $departmentIds
+     */
+    #[Scope]
+    protected function taughtBy(Builder $query, string|array $departmentIds): void
+    {
+        $query->whereIn(DB::raw(self::TEACHING_DEPARTMENT), (array) $departmentIds);
     }
 
     /**

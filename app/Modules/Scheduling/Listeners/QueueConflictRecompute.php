@@ -15,6 +15,7 @@ use App\Modules\Faculty\Events\TeachingHoursChanged;
 use App\Modules\Scheduling\Events\GroupCancelled;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
 use App\Modules\Scheduling\Jobs\RecomputeScheduleConflicts;
 use App\Modules\Scheduling\Queries\ConflictRecomputeTargetsQuery;
@@ -33,7 +34,7 @@ final class QueueConflictRecompute
     public function handle(object $event): void
     {
         $targets = match (true) {
-            $event instanceof GroupsCreated => [[$event->termId, $event->modalityId]],
+            $event instanceof GroupsCreated, $event instanceof GroupTeachingDepartmentChanged => [[$event->termId, $event->modalityId]],
             $event instanceof GroupScheduleChanged, $event instanceof GroupCancelled => $this->targets->forGroup($event->group, [$event->group->teacher_id]),
             $event instanceof GroupTeacherChanged => $this->targets->forGroup($event->group, [$event->oldTeacherId, $event->newTeacherId]),
             $event instanceof RoomUpdated => $this->targets->forRoom($event->room),

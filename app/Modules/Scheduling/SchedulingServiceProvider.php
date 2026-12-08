@@ -58,6 +58,7 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Events\GroupCancelled;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
 use App\Modules\Scheduling\Events\ParallelGroupsArranged;
 use App\Modules\Scheduling\Listeners\AssignCodeOnScheduleChange;
@@ -66,6 +67,7 @@ use App\Modules\Scheduling\Listeners\BlockStaffingWithHardConflicts;
 use App\Modules\Scheduling\Listeners\ConfirmGroupsOnLoadClosing;
 use App\Modules\Scheduling\Listeners\CreateGroupsOnPartAccepted;
 use App\Modules\Scheduling\Listeners\NotifyCareersOnParallelGroupsArranged;
+use App\Modules\Scheduling\Listeners\NotifyHeadsOnTeachingDepartmentChanged;
 use App\Modules\Scheduling\Listeners\NotifyDeciderOnAgreementRequested;
 use App\Modules\Scheduling\Listeners\NotifyOwnerOnLoanCancelled;
 use App\Modules\Scheduling\Listeners\NotifyRequesterOnAgreementDecided;
@@ -109,6 +111,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         GroupScheduleChanged::class,
         GroupTeacherChanged::class,
         GroupCancelled::class,
+        GroupTeachingDepartmentChanged::class,
         RoomUpdated::class,
         RoomBlockAdded::class,
         RoomBlockRemoved::class,
@@ -158,6 +161,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         Event::listen(AgreementRejected::class, NotifyRequesterOnAgreementDecided::class);
         Event::listen(AgreementCancelled::class, NotifyOwnerOnLoanCancelled::class);
         Event::listen(ParallelGroupsArranged::class, NotifyCareersOnParallelGroupsArranged::class);
+        Event::listen(GroupTeachingDepartmentChanged::class, NotifyHeadsOnTeachingDepartmentChanged::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([RecomputeConflicts::class, ImportLoadProjectionCommand::class, SetGroupCodeCommand::class]);

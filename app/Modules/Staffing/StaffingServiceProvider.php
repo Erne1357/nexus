@@ -42,6 +42,7 @@ use App\Modules\Faculty\Rules\TeachingHours;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Events\GroupCancelled;
 use App\Modules\Scheduling\Events\GroupMovedToCampus;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\GroupsCancelling;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
@@ -71,6 +72,7 @@ use App\Modules\Staffing\Listeners\BlockCancellingWithOpenChangeRequests;
 use App\Modules\Staffing\Listeners\BlockClosingWithPendingChangeRequests;
 use App\Modules\Staffing\Listeners\BlockReturnWithApprovedChangeRequests;
 use App\Modules\Staffing\Listeners\FollowGroupMovedToCampus;
+use App\Modules\Staffing\Listeners\RerankOnTeachingDepartmentChange;
 use App\Modules\Staffing\Listeners\QueueTeacherLoadRefresh;
 use App\Modules\Staffing\Listeners\RerankOnFacultyChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupChange;
@@ -167,6 +169,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         Event::listen(GroupsCancelling::class, BlockCancellingWithOpenChangeRequests::class);
         Event::listen(GroupsCreated::class, RerankOnGroupsCreated::class);
         Event::listen(GroupMovedToCampus::class, FollowGroupMovedToCampus::class);
+        Event::listen(GroupTeachingDepartmentChanged::class, RerankOnTeachingDepartmentChange::class);
         Event::listen([GroupScheduleChanged::class, GroupCancelled::class, GroupTeacherChanged::class], RerankOnGroupChange::class);
         Event::listen([
             PositionChanged::class, ExternalLoadChanged::class, AvailabilityChanged::class, QualificationChanged::class,
