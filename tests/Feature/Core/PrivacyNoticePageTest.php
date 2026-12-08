@@ -92,3 +92,15 @@ it('AC-23: la pantalla de cambio de contraseña enlaza el aviso, en el primer ac
         ->assertSee('href="'.route('privacy-notice').'"', false)
         ->assertSee('Aviso de privacidad');
 })->with(['primer acceso' => true, 'cambio voluntario' => false]);
+
+it('AC-23 y LG-03: la página pública del aviso lleva la línea de derechos en el pie', function () {
+    $this->get('/aviso-de-privacidad')
+        ->assertOk()
+        ->assertSee('© '.PrivacyNotice::COPYRIGHT_YEAR.' Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo');
+});
+
+it('LG-03: el login conserva la línea de derechos', function () {
+    $this->get('/login')
+        ->assertOk()
+        ->assertSee('Nexus. Todos los derechos reservados | Centro de Cómputo');
+});
