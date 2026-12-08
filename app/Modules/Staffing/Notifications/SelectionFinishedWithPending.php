@@ -14,7 +14,8 @@ use Illuminate\Notifications\Messages\MailMessage;
  * aunque no sean docentes y aunque el admin tenga oculta la carga académica; ahí asignan o quitan docentes.
  *
  * CE-02 (confirmado el 26 de noviembre de 2026): compete al puesto (PositionNotice): su correo va al buzón del
- * nombramiento por el que lo recibe el jefe o el JPD y, sin buzón, espera; la campana llega igual.
+ * nombramiento por el que lo recibe el jefe o el JPD y, sin buzón, espera; la campana llega igual. Sus canales los da
+ * SelectionNotice::via(), que también apaga el correo con SEL-24.
  */
 final class SelectionFinishedWithPending extends SelectionNotice implements PositionNotice
 {
@@ -32,14 +33,6 @@ final class SelectionFinishedWithPending extends SelectionNotice implements Posi
     public static function typeKey(): string
     {
         return 'selection-finished-with-pending';
-    }
-
-    /**
-     * @return list<string>
-     */
-    public function via(object $notifiable): array
-    {
-        return $this->positionChannels() ?? parent::via($notifiable);
     }
 
     /**

@@ -33,6 +33,7 @@ use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -393,15 +394,17 @@ new #[Title('Orden de selección')] class extends Component
         $data['monitor'] = $selection->status !== SelectionStatus::Draft && $selection->status !== SelectionStatus::Cancelled
             ? app(SelectionMonitorQuery::class)->for($selection, CarbonImmutable::now())
             : null;
+        // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.
+        $data['mailAutomatic'] = SelectionMail::automatic();
 
         return $data;
     }
 
     /**
-     * «Reenviar invitación» del monitor (SEL-13) a un docente de la cola cuya invitación no salió o venció: con correo
-     * institucional, la de siempre (la del admin si la puede mandar, CF-07; si no, la de AC-07); sin él, a su correo
-     * personal (InviteTeacherAccess::resendToPersonal). Quién puede lo decide TeacherPolicy (`inviteAccess`). Un rechazo,
-     * en un toast.
+     * «Enviar invitación» o «Reenviar invitación» del monitor (SEL-13, SEL-24) a un docente de la cola sin acceso: con
+     * correo institucional, la de siempre (la del admin si la puede mandar, CF-07; si no, la de AC-07); sin él, a su
+     * correo personal (InviteTeacherAccess::resendToPersonal). Sale aunque los correos automáticos del orden de selección
+     * estén apagados. Quién puede lo decide TeacherPolicy (`inviteAccess`). Un rechazo, en un toast.
      */
     public function resendInvitation(string $teacherId, InviteTeacherAccess $invite): void
     {
@@ -409,6 +412,7 @@ new #[Title('Orden de selección')] class extends Component
         $teacher = KeyLookup::findOrFail(Teacher::query()->whereIn('id', $selection->entries()->select('teacher_id')), $teacherId);
         $this->authorize('inviteAccess', $teacher);
         $actor = $this->actor();
+        $invited = $teacher->user?->access_invited_at !== null;
 
         try {
             if ($teacher->institutional_email === null) {
@@ -420,12 +424,12 @@ new #[Title('Orden de selección')] class extends Component
                 $email = $teacher->institutional_email;
             }
         } catch (ValidationException $e) {
-            $this->error('No se reenvió la invitación', e(collect($e->errors())->flatten()->first()));
+            $this->error($invited ? 'No se reenvió la invitación' : 'No se envió la invitación', e(collect($e->errors())->flatten()->first()));
 
             return;
         }
 
-        $this->success('Invitación reenviada', e("{$teacher->name}: a {$email}. El enlace anterior ya no sirve."));
+        $this->success($invited ? 'Invitación reenviada' : 'Invitación enviada', e("{$teacher->name}: a {$email}.".($invited ? ' El enlace anterior ya no sirve.' : '')));
     }
 
     public function setTab(string $tab): void

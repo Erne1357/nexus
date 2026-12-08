@@ -477,21 +477,24 @@
                     $accessLabels = ['access' => 'Con acceso', 'invited' => 'Invitado', 'pending' => 'Pendiente', 'no_email' => 'Sin correo'];
                 @endphp
                 <x-card title="Acceso a Nexus" shadow class="mt-4" data-testid="monitor-access">
-                    <p class="text-sm text-neutral">Al publicar se invita a quien no tiene acceso: a su correo institucional si su departamento validó el catálogo de docentes y, si no, al personal.</p>
+                    <p class="text-sm text-neutral">{{ $mailAutomatic ? 'Al publicar se invita a quien no tiene acceso: a su correo institucional si su departamento validó el catálogo de docentes y, si no, al personal.' : 'Los correos automáticos del orden de selección están apagados: Nexus no invita por su cuenta. Invita a cada docente con «Enviar invitación».' }}</p>
                     <dl class="mt-3 grid grid-cols-2 overflow-hidden rounded-box border border-base-300 text-center sm:grid-cols-4">
                         @foreach ($accessLabels as $state => $label)
                             <div class="p-3"><dt class="text-xs text-neutral">{{ $label }}</dt><dd @class(['text-xl font-bold', 'text-warning' => in_array($state, ['pending', 'no_email'], true) && $monitor['access']['counts'][$state] > 0])>{{ $monitor['access']['counts'][$state] }}</dd></div>
                         @endforeach
                     </dl>
-                    @if ($monitor['access']['missing'] !== [])
+                    @if ($monitor['access']['missing'] !== [] || $monitor['access']['invited'] !== [])
                         <ul class="mt-3 divide-y divide-base-300 rounded-box border border-base-300">
-                            @foreach ($monitor['access']['missing'] as $row)
-                                <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="access-{{ $loop->index }}">
+                            @foreach ([...$monitor['access']['missing'], ...$monitor['access']['invited']] as $row)
+                                <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="access-{{ $loop->index }}" data-testid="monitor-access-{{ $row['teacher_id'] }}">
                                     <b>{{ $row['name'] }}</b>
                                     <span class="flex flex-wrap items-center gap-x-3 text-sm text-neutral">
                                         {{ $row['state'] === 'no_email' ? $row['reason'] : 'Sin acceso: '.mb_lcfirst($row['reason']) }}
+                                        @if ($row['invited_at'] !== null)
+                                            <span>Última invitación: <span class="font-mono">{{ $row['invited_at']->locale('es')->isoFormat('D MMM, H:mm') }}</span></span>
+                                        @endif
                                         @if ($row['resendable'])
-                                            <x-button label="Reenviar invitación" icon="o-paper-airplane" class="btn-ghost btn-sm" wire:click="resendInvitation('{{ $row['teacher_id'] }}')" spinner="resendInvitation('{{ $row['teacher_id'] }}')" data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
+                                            <x-button :label="$row['invited_at'] === null ? 'Enviar invitación' : 'Reenviar invitación'" icon="o-paper-airplane" class="btn-ghost btn-sm" wire:click="resendInvitation('{{ $row['teacher_id'] }}')" spinner="resendInvitation('{{ $row['teacher_id'] }}')" data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
                                         @endif
                                     </span>
                                 </li>
@@ -565,7 +568,7 @@
             @if ($draft)
                 <p>Se descarta el borrador y no se avisa a nadie. Puedes abrir otra después.</p>
             @else
-                <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana y por correo.</p>
+                <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
                 <p class="mt-2 text-sm text-neutral">Las cargas que ya pasaron a asignación se quedan así. Puedes preparar y publicar otra selección después.</p>
             @endif
             <x-slot:actions>
