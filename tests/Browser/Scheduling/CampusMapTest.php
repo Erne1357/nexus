@@ -68,21 +68,26 @@ it('el mapa sigue el tema de la app: oscuro enciende la noche y claro el día, s
     $campus = Campus::factory()->create(['code' => 'C2']);
     User::factory()->withRole(Role::Docente, ['campus_id' => $campus->id])->create(['username' => '19110003']);
 
-    // El tema lo cambia la banda con este mismo evento; el manejador del mapa deja `data-map-theme` en su raíz.
-    $toggle = "(window.__sinRecarga = true, window.dispatchEvent(new CustomEvent('mary-toggle-theme')), true)";
+    // El tema lo cambia el control real de la credencial; el manejador del mapa deja `data-map-theme` en su raíz.
+    // Se espera a que Alpine (que registra el oyente del tema) haya arrancado antes de tocar el control.
+    // El visor pinta WebGL sin parar y a Playwright le cuesta dar el clic por «estable»; el clic va por script sobre el mismo radio.
+    $marca = '(window.__sinRecarga = true)';
+    $elegir = fn (string $tema) => "(document.querySelector('input[name=\"nexus-theme\"][value=\"{$tema}\"]').click(), true)";
 
     visit('/login')->fill('username', '19110003')->fill('password', 'password')->press('Entrar')
         ->assertPathIs('/')
+        ->assertScript('window.Alpine?.$data(document.body).menuOpen === false')
         ->wait(3)
         ->assertScript("document.documentElement.dataset.theme !== 'nexus-dark'", true)
         ->assertScript("document.querySelector('#ubicatec-root').dataset.mapTheme", 'day')
-        ->assertScript($toggle, true)
+        ->assertScript($marca, true)
+        ->assertScript($elegir('nexus-dark'), true)
         ->wait(2)
         ->assertScript('document.documentElement.dataset.theme', 'nexus-dark')
         ->assertScript("document.querySelector('#ubicatec-root').dataset.mapTheme", 'night')
         ->assertScript("document.querySelector('#ubicatec-root').classList.contains('ut-night')", true)
         ->assertScript('window.__sinRecarga', true)
-        ->assertScript($toggle, true)
+        ->assertScript($elegir('nexus'), true)
         ->wait(2)
         ->assertScript("document.querySelector('#ubicatec-root').dataset.mapTheme", 'day')
         ->assertNoJavaScriptErrors();
