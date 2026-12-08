@@ -28,6 +28,9 @@ use Illuminate\Validation\ValidationException;
  * asignación vigente, cambia `groups.teacher_id` con SetGroupTeacher, crea la nueva fila y deja bitácora con el lugar y
  * el motivo. Quién puede lo decide GroupTeacherAssignmentPolicy::create antes de llamarla.
  *
+ * VC-06: al asignar avisa al docente nuevo y, si reemplaza a otro, también al que pierde el grupo
+ * (NotifyTeacherAssignmentChange; no avisa si el actor es el propio docente).
+ *
  * Con una selección viva (publicada, en curso o en ronda extra) o ya terminada que incluye la carga del grupo, el orden
  * de selección reemplaza al ranking: HC-16 no se exige (diseño 1.33, 6.7, supuesto por confirmar; ya terminada, decisión
  * del coordinador del riel del 24 de noviembre de 2026). Sin motivo, el historial guarda SELECTION_REASON: la base exige
@@ -40,6 +43,7 @@ final class AssignTeacher
     public function __construct(
         private readonly RecordTeacherAssignment $record,
         private readonly SelectionGroupsQuery $groups,
+        private readonly NotifyTeacherAssignmentChange $notify,
     ) {}
 
     /**
@@ -106,7 +110,15 @@ final class AssignTeacher
 
             $notice = $result->forRule('HC-08')[0]->message ?? null;
 
-            return [$this->record->handle($group, $teacher, $actor, $reason, $position, $size), $notice];
+            $assignment = $this->record->handle($group, $teacher, $actor, $reason, $position, $size);
+
+            $this->notify->handle($group, $load, $teacher->id, $actor, true, null);
+
+            if ($current !== null) {
+                $this->notify->handle($group, $load, $current->teacher_id, $actor, false, $reason);
+            }
+
+            return [$assignment, $notice];
         }), 'group');
     }
 

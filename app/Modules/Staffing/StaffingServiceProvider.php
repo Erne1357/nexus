@@ -105,6 +105,7 @@ use App\Modules\Staffing\Rules\RankingWindowSizes;
 use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use App\Modules\Staffing\Rules\SelectionSlotMinutes;
+use App\Modules\Staffing\Rules\TeacherAssignmentMail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -327,6 +328,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             SelectionMail::definition(),
             SelectionOrderPeersVisibility::definition(),
             SelectionSlotMinutes::definition(),
+            TeacherAssignmentMail::definition(),
         ];
     }
 

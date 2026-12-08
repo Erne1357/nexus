@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Modules\Staffing\Notifications;
+
+use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Staffing\Rules\SelectionMail;
+use App\Modules\Staffing\Rules\TeacherAssignmentMail;
+use Illuminate\Notifications\Messages\MailMessage;
+
+/**
+ * VC-06: llega al docente cuando la jefatura (o el jefe de proyecto docente) le asigna un grupo o se lo quita, también
+ * al reemplazarlo. Dice el grupo, la materia y, al quitar, el motivo. Lleva a «Oferta» si hay una selección a la vista
+ * del docente y, si no, a «Mi carga». La campana sale siempre; el correo, solo con `staffing.notify_teacher_on_assignment`
+ * y `staffing.selection_mail_automatic` encendidos (se decide al mandar, en via()).
+ */
+final class TeacherAssignmentChanged extends ChangeAlternativeNotice
+{
+    public function __construct(
+        private readonly bool $assigned,
+        private readonly string $group,
+        private readonly ?string $subject,
+        private readonly ?string $reason,
+        private readonly string $termId,
+        private readonly string $modalityId,
+        private readonly bool $toOffer,
+    ) {
+        $this->afterCommit();
+    }
+
+    public static function typeKey(): string
+    {
+        return 'teacher-assignment-changed';
+    }
+
+    public static function typeLabel(): string
+    {
+        return 'Cambió tu asignación de grupos';
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function via(object $notifiable): array
+    {
+        $channels = parent::via($notifiable);
+
+        return TeacherAssignmentMail::enabled() && SelectionMail::automatic() ? $channels : array_values(array_diff($channels, ['mail']));
+    }
+
+    public function message(object $notifiable): NotificationMessage
+    {
+        return new NotificationMessage(
+            title: $this->title(),
+            body: $this->detail(),
+            icon: 'o-user-plus',
+            route: $this->routeName(),
+            termId: $this->termId,
+            tone: $this->assigned ? 'info' : 'warning',
+            modalityId: $this->modalityId,
+        );
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $mail = (new MailMessage)
+            ->subject($this->title())
+            ->greeting($notifiable instanceof User ? "Hola, {$notifiable->name}" : 'Hola')
+            ->line($this->detail());
+
+        return $mail->action($this->toOffer ? 'Abrir Oferta Académica' : 'Ver mi carga', route($this->routeName()));
+    }
+
+    private function routeName(): string
+    {
+        return $this->toOffer ? 'staffing.offer' : 'staffing.my-load';
+    }
+
+    private function title(): string
+    {
+        return $this->assigned ? "Te asignaron el grupo {$this->group}" : "Te quitaron el grupo {$this->group}";
+    }
+
+    private function detail(): string
+    {
+        $subject = $this->subject === null ? '' : " de {$this->subject}";
+
+        return $this->assigned
+            ? "La jefatura te asignó el grupo {$this->group}{$subject}."
+            : "La jefatura te quitó el grupo {$this->group}{$subject}.".($this->reason === null ? '' : " Motivo: {$this->reason}");
+    }
+}

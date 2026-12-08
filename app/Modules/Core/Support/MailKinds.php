@@ -21,6 +21,7 @@ final class MailKinds
         'LoadRepublished' => 'Carga republicada',
         'ChangeAlternativeMovesCareerGroup' => 'Grupo movido por una solicitud de cambio',
         'ChangeRequestMovedTeacherGroups' => 'Cambió el horario de tus grupos',
+        'TeacherAssignmentChanged' => 'Cambió tu asignación de grupos',
         'SelectionTurnPublished' => 'Turno de selección publicado',
         'SelectionTurnStarting' => 'Turno de selección por empezar',
         'SelectionExtraRoundScheduled' => 'Ronda extra de selección',
