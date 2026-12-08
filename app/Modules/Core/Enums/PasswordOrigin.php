@@ -11,13 +11,17 @@ namespace App\Modules\Core\Enums;
  * - **NIP del SII**: la del alumno, que trae la migración del SII (AC-10). Solo con este origen el login completa con
  *   ceros un NIP corto (AC-11) y una nueva corrida la pone al día.
  * - **Propia**: la eligió el usuario al cambiarla (UpdateUserPassword), al restablecerla por correo
- *   (ResetForgottenPassword) o al activar su acceso con la invitación (AcceptAccessInvitation, AC-08); nadie la pisa.
+ *   (ResetForgottenPassword) o al activar su acceso con la invitación (AcceptAccessInvitation, AC-08); nadie la pisa
+ *   salvo «Enviar credenciales» (CF-11), que avisa que la reemplazó.
+ * - **Temporal**: la generó Nexus para esa persona y se la mandó por correo con su usuario (SendTemporaryCredentials,
+ *   CF-11); siempre con `must_change_password`, que obliga a cambiarla al entrar.
  */
 enum PasswordOrigin: string
 {
     case Default = 'default';
     case SiiNip = 'sii_nip';
     case User = 'user';
+    case Temporary = 'temporary';
 
     public function label(): string
     {
@@ -25,6 +29,7 @@ enum PasswordOrigin: string
             self::Default => 'Por defecto',
             self::SiiNip => 'NIP del SII',
             self::User => 'Propia',
+            self::Temporary => 'Temporal',
         };
     }
 }

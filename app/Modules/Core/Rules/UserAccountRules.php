@@ -24,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  *   pide; `defaultResetBlocker()` dice por qué no.
  * - CF-07: el admin invita a una cuenta activa, sin contraseña y con correo institucional, tenga o no un puesto;
  *   `invitationBlocker()` dice por qué no.
+ * - CF-11: el admin manda credenciales temporales con las condiciones de la invitación, con o sin contraseña, y no a
+ *   su propia cuenta; `credentialsBlocker()` dice por qué no.
  */
 final class UserAccountRules
 {
@@ -243,10 +245,30 @@ final class UserAccountRules
      */
     public function invitationBlocker(User $user, ?string $email = null): ?string
     {
+        return $user->is_active && $user->password !== null && ! $this->isStudent($user)
+            ? self::INVITE_HAS_ACCESS
+            : $this->mailAccessBlocker($user, $email);
+    }
+
+    /**
+     * CF-11: por qué `$actor` no le manda a `$user` su usuario y una contraseña temporal (SendTemporaryCredentials); nulo
+     * si sí. Lo mismo que la invitación del admin (invitationBlocker()), salvo que tener contraseña no lo impide (se
+     * reemplaza), y nunca a la propia cuenta, como CF-10.
+     */
+    public function credentialsBlocker(User $user, User $actor, ?string $email = null): ?string
+    {
+        return $user->is($actor) ? self::DEFAULT_RESET_SELF : $this->mailAccessBlocker($user, $email);
+    }
+
+    /**
+     * Lo que piden la invitación del admin (CF-07) y las credenciales temporales (CF-11): cuenta activa, que no sea de un
+     * alumno (CF-S4) y un correo del dominio institucional a dónde mandarlo (`$email`, o el suyo; CE-01).
+     */
+    private function mailAccessBlocker(User $user, ?string $email): ?string
+    {
         return match (true) {
             ! $user->is_active => self::INVITE_INACTIVE,
             $this->isStudent($user) => self::STUDENT,
-            $user->password !== null => self::INVITE_HAS_ACCESS,
             ! $this->passwordReset->isInstitutionalEmail($email ?? $user->email) => self::INVITE_NO_EMAIL,
             default => null,
         };
