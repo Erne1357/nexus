@@ -78,7 +78,7 @@ final class CreateMapElement
             $this->ensureNotTaken($kind, $values);
 
             $terrain = $kind === MapElementKind::Terrain ? null : $this->elements->terrain($campus->getKey());
-            $this->rules->ensure($kind, $values, $terrain, $this->container($kind, $values));
+            $this->rules->ensure($kind, $values, $terrain, $this->container($kind, $values), $kind === MapElementKind::Planter ? $this->elements->activeBuildingOutlines($campus->getKey()) : []);
 
             try {
                 $element = MapElement::create([

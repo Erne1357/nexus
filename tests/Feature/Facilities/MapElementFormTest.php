@@ -671,7 +671,7 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
             ->set('form.kind', 'green')->set('form.sport', 'basketball')->call('saveElement')->assertHasNoErrors();
         expect($court->fresh())->kind->toBe(MapElementKind::Court)->and($court->fresh()->attributes['sport'])->toBe('basketball');
 
-        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green'])
+        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green', 'planter'])
             ->set('form.kind', 'terrain')->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasErrors('form.kind');
     });
 
@@ -1037,6 +1037,14 @@ describe('dibujo en el formulario', function () {
 
         ($this->open)('buildings')->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === false);
         ($this->open)('spaces', null, $building->building_id)->set('form.kind', 'parking')->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === false);
+    });
+
+    it('Áreas da de alta una jardinera sin nombre y su vista previa trae draw', function () {
+        ($this->open)('areas')->set('form.kind', 'planter')->assertViewHas('withName', false)
+            ->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === true)
+            ->call('drawn', [[200, 100], [230, 100], [230, 115], [200, 115]])->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::Planter)->sole()->name)->toBeNull();
     });
 
     it('con draw, la vista previa trae un solo punto aunque falten para la forma', function () {

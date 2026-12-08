@@ -4,6 +4,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Rules\MapElementRules;
 use Illuminate\Validation\ValidationException;
 
@@ -208,4 +209,29 @@ it('normalizeAttributes: un float entero en floors o count pasa a int', function
 it('normalizeAttributes: un float con parte decimal en floors sigue siendo falta', function () {
     expect(fn () => $this->rules->normalizeAttributes(MapElementKind::Building, ['floors' => 2.5]))
         ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(['attributes.floors' => ['Escribe un número.']]));
+});
+
+it('MP-14: una jardinera va dentro del terreno, sin el margen de 100 m', function () {
+    $check = fn (float $x): array => $this->rules->check(MapElementKind::Planter, ['points' => ($this->box)($x, 0, 5, 5)], $this->terrain);
+
+    expect($check(100))->toBe([])
+        ->and($check(297))->toBe(['points' => 'Una jardinera va dentro del terreno y sin encimarse con un edificio.']);  // el terreno llega a x = 300
+});
+
+it('MP-14: una jardinera no se encima con un edificio activo', function () {
+    $outline = fn (): array => $this->rules->outlinesOf([$this->building]);
+    $check = fn (float $x): array => $this->rules->check(MapElementKind::Planter, ['points' => ($this->box)($x, 5, 5, 5)], $this->terrain, null, $outline());
+
+    expect($check(30))->toBe(['points' => 'Una jardinera va dentro del terreno y sin encimarse con un edificio.'])
+        ->and($check(50))->toBe([]);
+});
+
+it('MP-14: un edificio oculto no estorba a una jardinera', function () {
+    $query = app(MapElementQuery::class);
+    $data = ['points' => ($this->box)(30, 5, 5, 5)];
+    $check = fn (): array => $this->rules->check(MapElementKind::Planter, $data, $this->terrain, null, $query->activeBuildingOutlines($this->campus->id));
+
+    expect($check())->toHaveKey('points');
+    $this->building->update(['is_active' => false]);
+    expect($check())->toBe([]);
 });

@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
  * - MP-08: un espacio queda dentro del contorno de su edificio (0.5 m de tolerancia) y en un piso que el edificio tiene;
  *   igual la cancha o el estacionamiento que tiene edificio.
  * - Una entrada queda a 10 m o menos del contorno de su edificio.
+ * - MP-14: una jardinera queda dentro del terreno (0.5 m de tolerancia, sin el margen de MP-11) y no se encima con un edificio activo.
  * - MP-10: una fila de cajones queda dentro de su estacionamiento (0.5 m de tolerancia) y sus cajones miden de 0.8 a 4 m.
  * - Atributos: andador de 0.5 a 20 m de ancho; edificio de 1 o 2 pisos y altura vacía o de 2 a 60 m.
  *
@@ -215,14 +216,15 @@ final class MapElementRules
      * @param  array{points: list<array{0: float, 1: float}>, floor?: ?int, attributes?: array<string, mixed>}  $data
      * @param  ?MapElement  $terrain  el terreno del campus; null solo si $kind es Terrain o aún no existe
      * @param  ?MapElement  $container  el elemento de su edificio (espacios y entradas) o de su estacionamiento (filas)
+     * @param  list<list<array{0: float, 1: float}>>  $buildingOutlines  contornos en metros de los edificios activos; solo los lee la jardinera
      * @return array<string, string>
      */
-    public function check(MapElementKind $kind, array $data, ?MapElement $terrain, ?MapElement $container = null): array
+    public function check(MapElementKind $kind, array $data, ?MapElement $terrain, ?MapElement $container = null, array $buildingOutlines = []): array
     {
         $errors = [];
         $attributes = $data['attributes'] ?? [];
 
-        $points = $this->checkPoints($kind, $data['points'], $terrain, $container);
+        $points = $this->checkPoints($kind, $data['points'], $terrain, $container, $buildingOutlines);
 
         if ($points !== null) {
             $errors['points'] = $points;
@@ -253,9 +255,9 @@ final class MapElementRules
      *
      * @throws ValidationException con lo que devuelva check()
      */
-    public function ensure(MapElementKind $kind, array $data, ?MapElement $terrain, ?MapElement $container = null): void
+    public function ensure(MapElementKind $kind, array $data, ?MapElement $terrain, ?MapElement $container = null, array $buildingOutlines = []): void
     {
-        $errors = $this->check($kind, $data, $terrain, $container);
+        $errors = $this->check($kind, $data, $terrain, $container, $buildingOutlines);
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
@@ -294,7 +296,7 @@ final class MapElementRules
     /**
      * @param  list<array{0: float, 1: float}>  $latLngs
      */
-    private function checkPoints(MapElementKind $kind, array $latLngs, ?MapElement $terrain, ?MapElement $container): ?string
+    private function checkPoints(MapElementKind $kind, array $latLngs, ?MapElement $terrain, ?MapElement $container, array $buildingOutlines): ?string
     {
         $shape = $kind->shape();
         $count = count($latLngs);
@@ -325,6 +327,10 @@ final class MapElementRules
         } else {
             $outline = $this->toMeters($terrain->points);
 
+            if ($kind === MapElementKind::Planter) {
+                return $this->checkPlanter($points, $outline, $buildingOutlines, $geometry);
+            }
+
             foreach ($points as $i => $point) {
                 if ($geometry->distanceOutside($outline, $point) > self::TERRAIN_MARGIN + self::EPSILON) {
                     return 'La coordenada '.($i + 1).' queda a más de 100 m del terreno del campus.';
@@ -333,6 +339,39 @@ final class MapElementRules
         }
 
         return $container === null ? null : $this->checkContainer($kind, $points, $this->toMeters($container->points), $geometry);
+    }
+
+    /**
+     * MP-14. Todo en metros.
+     *
+     * @param  list<array{0: float, 1: float}>  $points
+     * @param  list<array{0: float, 1: float}>  $terrain
+     * @param  list<list<array{0: float, 1: float}>>  $buildingOutlines
+     */
+    private function checkPlanter(array $points, array $terrain, array $buildingOutlines, MapGeometry $geometry): ?string
+    {
+        $inside = array_all($points, fn (array $point): bool => $geometry->distanceOutside($terrain, $point) <= self::CONTAINER_TOLERANCE + self::EPSILON);
+
+        return $inside && ! array_any($buildingOutlines, fn (array $outline): bool => $geometry->polygonsOverlap($points, $outline))
+            ? null
+            : 'Una jardinera va dentro del terreno y sin encimarse con un edificio.';
+    }
+
+    /**
+     * Los contornos de esos elementos, en metros (lo que `check` espera en `$buildingOutlines`).
+     *
+     * @param  iterable<MapElement>  $elements
+     * @return list<list<array{0: float, 1: float}>>
+     */
+    public function outlinesOf(iterable $elements): array
+    {
+        $outlines = [];
+
+        foreach ($elements as $element) {
+            $outlines[] = $this->toMeters($element->points);
+        }
+
+        return $outlines;
     }
 
     /**

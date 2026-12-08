@@ -30,6 +30,7 @@ it('MP-05: la publicación armada desde los archivos actuales trae el mapa de ho
         ->and($this->payload['w'])->toHaveCount(384)
         ->and($this->payload['d'])->toHaveCount(44)
         ->and($this->payload['st'])->toBe([])
+        ->and($this->payload['pl'])->toBe([])
         ->and($this->payload['t'])->toHaveCount(12)
         ->and($this->payload['t'][0])->toBe([-289.55, -62.9])
         ->and($this->payload['c'])->toBe([22.47, 11.56])
@@ -59,7 +60,7 @@ it('no pesa más que los cuatro archivos de hoy y su hash solo depende del conte
     expect(strlen(gzencode($json, 9)))->toBeLessThan(28500)
         ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
         // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
-        ->and($this->builder->hash($json))->toBe('66ccabac08b03f65')
+        ->and($this->builder->hash($json))->toBe('5b2b8c704c73f991')
         ->and($this->builder->hash($this->builder->encode($this->builder->build(app(LegacyCampusMap::class)->elements()))))->toBe($this->builder->hash($json));
 });
 
@@ -82,4 +83,12 @@ it('MP-10: publica las filas de cajones de los estacionamientos activos', functi
     $payload = app(CampusMapPayload::class)->build(app(MapElementQuery::class)->draft($campus->id));
 
     expect($payload['st'])->toBe([['a' => [105.0, 5.0], 'b' => [130.0, 5.0], 'n' => 10, 't' => 'accessible', 'side' => 'both', 'depth' => 5]]);
+});
+
+it('la publicación trae las jardineras en pl', function () {
+    $points = [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]];
+    $elements = [new MapElementData(MapElementKind::Planter, 'pl-1', points: $points, id: 'P1')];
+
+    expect($this->builder->build($elements)['pl'])->toHaveCount(1)->and($this->builder->build($elements)['pl'][0])->toHaveKey('p')->not->toHaveKey('id')
+        ->and($this->builder->build($elements, withIds: true)['pl'][0]['id'])->toBe('P1');
 });

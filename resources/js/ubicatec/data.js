@@ -61,5 +61,6 @@ export async function load(srv=readServer(),url){
   const DOORS=M.d.map(d=>({b:d.b,c:d.c,name:d.n,declared:!d.est,eid:d.id}));
   // El borrador del editor trae el `id` de cada elemento (aquí `eid`) y el del terreno; la publicación no. Un área verde llega como sus puntos en la publicación y como {id,p} en el borrador: aquí siempre queda como sus puntos.
   const GREENS=M.gr.map(g=>g.p?Object.assign(g.p,{eid:g.id}):g),WALKS=M.w.map(w=>({...w,eid:w.id}));
-  return {SRV:srv,AREAS,TERRAIN:M.t,TERRAIN_ID:M.tid,CENTER:M.c,WALKS,STALLS:M.st,DOORS,GREENS,BUILDINGS,GROUNDS,SPACES,SUBJECTS,GROUPS,PROFS,CLASSES,DEPTS,DAYS:DAYS_ALL.slice(0,nd),DAYS_LONG:LONG_ALL.slice(0,nd),HOURS,START:M.s};
+  const PLANTERS=(M.pl||[]).map(l=>({poly:l.p,eid:l.id}));
+  return {SRV:srv,AREAS,TERRAIN:M.t,TERRAIN_ID:M.tid,CENTER:M.c,WALKS,STALLS:M.st,PLANTERS,DOORS,GREENS,BUILDINGS,GROUNDS,SPACES,SUBJECTS,GROUPS,PROFS,CLASSES,DEPTS,DAYS:DAYS_ALL.slice(0,nd),DAYS_LONG:LONG_ALL.slice(0,nd),HOURS,START:M.s};
 }

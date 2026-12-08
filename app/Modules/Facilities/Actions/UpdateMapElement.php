@@ -166,7 +166,7 @@ final class UpdateMapElement
     private function ensureRules(MapElement $element, array $old): void
     {
         $terrain = $element->kind === MapElementKind::Terrain ? null : $this->elements->terrain($element->campus_id);
-        $this->rules->ensure($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $this->elements->containerOf($element));
+        $this->rules->ensure($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $this->elements->containerOf($element), $element->kind === MapElementKind::Planter ? $this->elements->activeBuildingOutlines($element->campus_id) : []);
 
         $floors = (int) ($element->attributes['floors'] ?? 1);
 

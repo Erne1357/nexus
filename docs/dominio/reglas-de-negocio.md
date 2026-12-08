@@ -797,6 +797,7 @@ Tarea 1.21 (14 de noviembre de 2026). Inicio saluda y muestra el bloque del perf
 | MP-11 | Toda coordenada del mapa cae dentro del terreno del campus o a no más de 100 m de su contorno. Las esquinas del propio terreno, a no más de 1.5 km del origen del campus. De lo que va directo sobre el terreno: un andador mide de 0.5 a 20 m de ancho, y en el editor un estacionamiento y una cancha llevan nombre, y la cancha, su deporte (fútbol, fútbol americano, béisbol o basquetbol). | Facilities | R1 |
 | MP-12 | No se publica un borrador sin terreno ni con algún elemento activo que rompa una regla; publicar dice cuáles. | Facilities | R1 |
 | MP-13 | Con edificios en el mapa del editor, la normalización del catálogo (`SyncCampusMap`, paso `mapa` de la migración del SII) sigue al editor y no al dataset fijo: no crea, renombra ni reactiva desde el dataset; solo regresa cada salón al edificio y a la `map_key` que le da el mapa, y desactiva únicamente los edificios que no están en el mapa y no tienen salones activos. | Facilities | R1 |
+| MP-14 | Una jardinera es un polígono (tipo `planter`, sin nombre ni atributos) que cae completo dentro del terreno del campus, con 0.5 m de tolerancia y en lugar del margen de 100 m de MP-11, y sin encimarse con el contorno de ningún edificio activo; uno oculto no estorba. Se publica en la lista `pl` del JSON del mapa. | Facilities | R1 |
 
 ## Pantalla de acceso
 

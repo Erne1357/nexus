@@ -30,6 +30,7 @@ enum MapElementKind: string
     case Entrance = 'entrance';
     case Walkway = 'walkway';
     case StallRow = 'stall_row';
+    case Planter = 'planter';
 
     public function label(): string
     {
@@ -54,6 +55,7 @@ enum MapElementKind: string
             self::Entrance => 'Entrada',
             self::Walkway => 'Andador',
             self::StallRow => 'Fila de cajones',
+            self::Planter => 'Jardinera',
         };
     }
 
@@ -78,7 +80,7 @@ enum MapElementKind: string
             self::Lounge => 13,
             self::Storage => 14,
             self::Court => 15,
-            self::Terrain, self::Green, self::Entrance, self::Walkway, self::StallRow => null,
+            self::Terrain, self::Green, self::Entrance, self::Walkway, self::StallRow, self::Planter => null,
         };
     }
 
@@ -162,7 +164,7 @@ enum MapElementKind: string
     public function isDrawn(): bool
     {
         return match ($this) {
-            self::Walkway, self::StallRow, self::Green, self::Parking => true,
+            self::Walkway, self::StallRow, self::Green, self::Parking, self::Planter => true,
             default => false,
         };
     }

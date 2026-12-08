@@ -30,3 +30,11 @@ it('MP-08: dentro de un edificio van los tipos interiores, el estacionamiento y 
     expect($inside)->toHaveCount(14)->toContain(MapElementKind::Classroom, MapElementKind::Lounge, MapElementKind::Parking, MapElementKind::Court)
         ->not->toContain(MapElementKind::Building, MapElementKind::Terrain, MapElementKind::Green, MapElementKind::Entrance, MapElementKind::Walkway, MapElementKind::StallRow);
 });
+
+it('la jardinera es un polígono sin código del visor que se dibuja y se puede eliminar', function () {
+    expect(MapElementKind::Planter->label())->toBe('Jardinera')
+        ->and(MapElementKind::Planter->legacyCode())->toBeNull()
+        ->and(MapElementKind::Planter->shape())->toBe(MapShape::Polygon)
+        ->and(MapElementKind::Planter->isDrawn())->toBeTrue()
+        ->and(MapElementKind::Planter->deletable(null))->toBeTrue();
+});

@@ -94,6 +94,14 @@ class MapElementFactory extends Factory
         ]);
     }
 
+    public function planter(): static
+    {
+        return $this->state([
+            'kind' => MapElementKind::Planter,
+            'points' => self::latLng([[100, 40], [104, 40], [104, 44], [100, 44]]),
+        ]);
+    }
+
     public function walkway(): static
     {
         return $this->state([

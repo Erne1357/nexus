@@ -25,7 +25,7 @@ final class CampusMapPayload
      */
     public function build(iterable $elements, bool $withIds = false): array
     {
-        $payload = ['v' => self::VERSION, 't' => [], 'c' => [0, 0], 's' => [0, 0], 'b' => [], 'sp' => [], 'g' => [], 'gr' => [], 'w' => [], 'd' => [], 'st' => []];
+        $payload = ['v' => self::VERSION, 't' => [], 'c' => [0, 0], 's' => [0, 0], 'b' => [], 'sp' => [], 'g' => [], 'gr' => [], 'w' => [], 'd' => [], 'st' => [], 'pl' => []];
         $hullPoints = [];
         $start = null;
 
@@ -39,6 +39,7 @@ final class CampusMapPayload
                 MapElementKind::Walkway => 'w',
                 MapElementKind::Entrance => 'd',
                 MapElementKind::StallRow => 'st',
+                MapElementKind::Planter => 'pl',
                 default => $element->buildingKey !== null && $element->floor !== null ? 'sp' : 'g',
             };
 
@@ -143,7 +144,7 @@ final class CampusMapPayload
                 'p' => $points,
                 ...$this->present(['sport' => $element->kind === MapElementKind::Court ? $attributes['sport'] ?? null : null]),
             ],
-            'gr' => ['p' => $points],
+            'gr', 'pl' => ['p' => $points],
             'w' => ['w' => $attributes['width'] ?? null, 'p' => $points],
             'd' => [
                 'b' => $element->buildingKey,

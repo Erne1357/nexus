@@ -284,14 +284,25 @@ final class MapElementQuery
     {
         $terrain = array_find($publishable, fn (array $pair): bool => $pair[0]->kind === MapElementKind::Terrain)[0] ?? null;
         $violations = [];
+        $outlines = $this->rules->outlinesOf(array_filter(array_column($publishable, 0), fn (MapElement $element): bool => $element->kind === MapElementKind::Building));
 
         foreach ($publishable as [$element, $container]) {
-            foreach ($this->rules->check($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $container) as $message) {
+            foreach ($this->rules->check($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $container, $outlines) as $message) {
                 $violations[] = ['element' => $element, 'message' => $message];
             }
         }
 
         return $violations;
+    }
+
+    /**
+     * Los contornos en metros de los edificios activos del campus (MP-14).
+     *
+     * @return list<list<array{0: float, 1: float}>>
+     */
+    public function activeBuildingOutlines(string $campusId): array
+    {
+        return $this->rules->outlinesOf(MapElement::query()->where('campus_id', $campusId)->where('kind', MapElementKind::Building)->where('is_active', true)->get());
     }
 
     /**
