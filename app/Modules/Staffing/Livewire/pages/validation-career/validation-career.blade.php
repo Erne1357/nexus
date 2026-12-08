@@ -4,7 +4,9 @@
     observación»); la tabla de materias con sus grupos, lugares, espacio y observación, y al final «Falta una materia». A
     la derecha (desde 1100 px; debajo de la tabla en pantallas menores) un panel fijo con «Tus observaciones» y la tarjeta
     de «Validar la carga». La observación va en un cajón y la confirmación de validar en un modal (ADR-0023). Todo sale de
-    CareerLoadQuery.
+    CareerLoadQuery. La materia, sus grupos y sus botones son los parciales `staffing::validation.career.*`, los mismos en la
+    tabla y en la tarjeta, con las piezas del lenguaje de la carga (1.121): el grupo con docente va en la superficie lila y la
+    materia es enlace si se puede abrir su catálogo.
 --}}
 <div class="space-y-5" data-testid="validation-career-page">
     @if ($board === null)
@@ -61,39 +63,11 @@
                         <li class="space-y-2 rounded-box border border-base-300 bg-base-100 p-3" wire:key="card-{{ $row->subject->id }}-{{ $row->department->id }}" data-subject="{{ $row->subject->code }}">
                             <div class="flex items-start gap-3">
                                 <span class="font-mono text-sm tabular-nums text-neutral">Sem. {{ $row->semester }}</span>
-                                <div class="min-w-0">
-                                    <div class="font-semibold leading-snug">{{ $row->subject->name }}</div>
-                                    <div class="font-mono text-xs text-neutral">{{ $row->subject->code }}@if ((string) $row->department->getKey() !== (string) $majorityDepartment) · {{ $row->department->code }}@endif</div>
-@if ((string) $row->department->getKey() !== (string) $row->subject->department_id)
-<span class="badge badge-sm badge-info badge-soft mt-1" data-testid="teaching-tag">Imparte: {{ $row->department->name }}</span>
-@endif
-                                </div>
+                                <div class="min-w-0">@include('staffing::validation.career.subject')</div>
                             </div>
-                            <div class="flex flex-wrap gap-1.5">
-@foreach ($row->groups as $line)
-@forelse ($line['chips'] as $chip)
-<span class="whitespace-nowrap rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium"><b>{{ $line['group']->code }}</b> {{ $chip['label'] }}</span>
-@empty
-<span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 font-mono text-xs"><b>{{ $line['group']->code }}</b> Sin horario</span>
-@endforelse
-@endforeach
-                            </div>
-                            <p class="text-sm text-neutral"><span class="font-mono tabular-nums text-base-content">{{ $row->seats }}</span> lugares · {{ $row->subject->required_space?->label() ?? 'Sin marcar' }}</p>
-@if ($row->observation)
-<button type="button" class="btn btn-sm max-md:h-11 max-md:w-full {{ $row->observation->isPending() ? 'btn-warning btn-soft' : 'btn-success btn-soft' }}"
-@if ($row->observation->isPending()) wire:click="editObservation('{{ $row->observation->id }}')" @else wire:click="openObservation('{{ $row->subject->id }}')" @endif data-testid="observation-badge">
-<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />{{ $row->observation->kind->label() }}@unless ($row->observation->isPending()) · atendida @endunless
-</button>
-@else
-<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
-<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
-</button>
-@endif
-@if ($canTeach)
-<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openTeaching('{{ $row->subject->id }}')" aria-label="Departamento que imparte {{ $row->subject->name }}" data-testid="teaching-open">
-<x-icon name="o-building-office-2" class="h-4 w-4" aria-hidden="true" />Imparte
-</button>
-@endif
+                            @include('staffing::validation.career.groups')
+                            <p class="text-sm text-neutral"><span class="font-mono tabular-nums text-base-content">{{ $row->seats }}</span> lugares · @if ($row->subject->required_space) {{ $row->subject->required_space->label() }} @else <x-core::missing-chip label="Sin marcar" /> @endif</p>
+                            @include('staffing::validation.career.actions')
                         </li>
                     @endforeach
                     @if ($visible === [])
@@ -120,41 +94,11 @@
                             @foreach ($visible as $row)
                                 <tr wire:key="subject-{{ $row->subject->id }}-{{ $row->department->id }}" data-subject="{{ $row->subject->code }}">
                                     <td class="text-right font-mono tabular-nums">{{ $row->semester }}</td>
-                                    <td>
-                                        <div class="font-semibold">{{ $row->subject->name }}</div>
-                                        <div class="font-mono text-xs text-neutral">{{ $row->subject->code }}@if ((string) $row->department->getKey() !== (string) $majorityDepartment) · {{ $row->department->code }}@endif</div>
-@if ((string) $row->department->getKey() !== (string) $row->subject->department_id)
-<span class="badge badge-sm badge-info badge-soft mt-1" data-testid="teaching-tag">Imparte: {{ $row->department->name }}</span>
-@endif
-                                    </td>
-                                    <td><div class="flex flex-wrap gap-1.5">
-@foreach ($row->groups as $line)
-@forelse ($line['chips'] as $chip)
-<span class="whitespace-nowrap rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium"><b>{{ $line['group']->code }}</b> {{ $chip['label'] }}</span>
-@empty
-<span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 font-mono text-xs"><b>{{ $line['group']->code }}</b> Sin horario</span>
-@endforelse
-@endforeach
-                                    </div></td>
+                                    <td>@include('staffing::validation.career.subject')</td>
+                                    <td>@include('staffing::validation.career.groups')</td>
                                     <td class="text-right font-mono tabular-nums">{{ $row->seats }}</td>
-                                    <td class="whitespace-nowrap">{{ $row->subject->required_space?->label() ?? 'Sin marcar' }}</td>
-                                    <td class="text-right whitespace-nowrap">
-@if ($row->observation)
-<button type="button" class="btn btn-sm max-md:h-11 max-md:w-full {{ $row->observation->isPending() ? 'btn-warning btn-soft' : 'btn-success btn-soft' }}"
-@if ($row->observation->isPending()) wire:click="editObservation('{{ $row->observation->id }}')" @else wire:click="openObservation('{{ $row->subject->id }}')" @endif data-testid="observation-badge">
-<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />{{ $row->observation->kind->label() }}@unless ($row->observation->isPending()) · atendida @endunless
-</button>
-@else
-<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openObservation('{{ $row->subject->id }}')" aria-label="Observar {{ $row->subject->name }}" data-testid="observe">
-<x-icon name="o-flag" class="h-4 w-4" aria-hidden="true" />Observación
-</button>
-@endif
-@if ($canTeach)
-<button type="button" class="btn btn-sm btn-ghost max-md:h-11 max-md:w-full max-md:border-base-300" wire:click="openTeaching('{{ $row->subject->id }}')" aria-label="Departamento que imparte {{ $row->subject->name }}" data-testid="teaching-open">
-<x-icon name="o-building-office-2" class="h-4 w-4" aria-hidden="true" />Imparte
-</button>
-@endif
-                                    </td>
+                                    <td class="whitespace-nowrap">@if ($row->subject->required_space) {{ $row->subject->required_space->label() }} @else <x-core::missing-chip label="Sin marcar" /> @endif</td>
+                                    <td><div class="flex flex-wrap justify-end gap-1">@include('staffing::validation.career.actions')</div></td>
                                 </tr>
                             @endforeach
                             @if ($visible === [])
