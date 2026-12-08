@@ -16,6 +16,7 @@ use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Authorization\RoleAccess;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Authorization\SessionTimeout;
+use App\Modules\Core\Authorization\UnitTabs;
 use App\Modules\Core\Console\ApplyDataPackageCommand;
 use App\Modules\Core\Console\ListDataOperationsCommand;
 use App\Modules\Core\Console\MigrationPlanCommand;
@@ -188,6 +189,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las pestañas del personal de área que declaran los módulos (CO-14).
+        $this->app->singleton(UnitTabs::class, fn (Application $app): UnitTabs => UnitTabs::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 

@@ -139,7 +139,7 @@
                 <div class="space-y-3" data-testid="assignments">
                     @forelse ($record->assignments as $row)
                         <div wire:key="assignment-{{ $row['assignment']->id }}">
-                            @include('core::people.assignment', ['row' => $row, 'mayEnd' => $mayEnd])
+                            @include('core::people.assignment', ['row' => $row, 'mayEnd' => $mayEnd, 'tabs' => $tabsOf[$row['assignment']->id] ?? null, 'mayEditTabs' => $mayAppoint])
                         </div>
                     @empty
                         <p class="text-neutral" data-testid="assignments-empty">Todavía no tiene nombramientos.</p>
@@ -227,6 +227,10 @@
         <x-drawer wire:model.live="showModal" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="appoint-title" data-testid="appoint-drawer">
             @include('core::people.appoint-drawer', ['person' => $person, 'isCoordinator' => $isCoordinator])
         </x-drawer>
+    @endif
+
+    @if ($mayAppoint)
+        @include('core::people.tabs-drawer')
     @endif
 
     @if ($abilities['deactivate'])

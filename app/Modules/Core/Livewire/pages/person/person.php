@@ -2,11 +2,14 @@
 
 use App\Modules\Core\Actions\AppointRole;
 use App\Modules\Core\Actions\EndRoleAssignment;
+use App\Modules\Core\Authorization\UnitTab;
+use App\Modules\Core\Authorization\UnitTabs;
 use App\Modules\Core\Enums\AssignmentEnding;
 use App\Modules\Core\Enums\DeactivationReason;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Livewire\Concerns\AppointsRoles;
+use App\Modules\Core\Livewire\Concerns\EditsAssignmentTabs;
 use App\Modules\Core\Livewire\Concerns\ManagesAccount;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
@@ -52,6 +55,7 @@ use Mary\Traits\Toast;
 new #[Title('Ficha de la persona')] class extends Component
 {
     use AppointsRoles;
+    use EditsAssignmentTabs;
     use ManagesAccount;
     use Toast;
 
@@ -92,17 +96,20 @@ new #[Title('Ficha de la persona')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(PeopleQuery $people, PersonRecordQuery $records, RoleAssignmentRules $rules, AssignmentLabels $labels, UserAccountQuery $accounts, DeactivationPreviewQuery $previews, PasswordResetTokens $tokens): array
+    public function with(PeopleQuery $people, PersonRecordQuery $records, RoleAssignmentRules $rules, AssignmentLabels $labels, UserAccountQuery $accounts, DeactivationPreviewQuery $previews, PasswordResetTokens $tokens, UnitTabs $unitTabs): array
     {
         $this->authorize('viewAny', RoleAssignment::class);
 
         $person = $people->findOrFail($this->personId);
+        $record = $records->for($person);
         $role = Role::tryFrom($this->role);
         $whoRole = Role::tryFrom($this->whoRole);
         $abilities = $this->accountAbilities($person);
 
         return [
-            'record' => $records->for($person),
+            'record' => $record,
+            'tabsOf' => $this->tabsOf($record->assignments, $unitTabs),
+            'tabsDrawer' => $this->tabsDrawer(),
             'access' => UserAccess::of($person),
             'account' => $accounts->for($person, auth()->user()),
             'abilities' => $abilities,
@@ -135,6 +142,10 @@ new #[Title('Ficha de la persona')] class extends Component
 
         $this->appointFieldUpdated($property);
 
+        if ($property === 'showTabs' && ! $this->showTabs) {
+            $this->forgetTabs();
+        }
+
         if ($property === 'whoRole') {
             $this->reset('whoCampus', 'whoUnit', 'whoCareer');
             $this->whoModality = app(PeopleQuery::class)->defaultModalityId() ?? '';
@@ -166,6 +177,42 @@ new #[Title('Ficha de la persona')] class extends Component
         }
 
         $this->showModal = false;
+    }
+
+    /**
+     * CO-14: el nombramiento de personal de área de esta persona, que no ha terminado, cuyas pestañas edita el admin
+     * (EditsAssignmentTabs); 404 si es de otro puesto o ya terminó.
+     */
+    protected function tabsAssignment(string $id): RoleAssignment
+    {
+        $this->authorize('create', RoleAssignment::class);
+
+        $assignment = app(PersonRecordQuery::class)->assignmentOf(app(PeopleQuery::class)->findOrFail($this->personId), $id);
+
+        abort_unless($assignment->role === Role::Personal && ($assignment->valid_to === null || $assignment->valid_to->gte(today())), 404);
+
+        return $assignment;
+    }
+
+    /**
+     * Las pestañas que da cada nombramiento de personal de área (CO-14), por id; los demás puestos no salen.
+     *
+     * @param  list<array{assignment: RoleAssignment}>  $rows
+     * @return array<string, list<UnitTab>>
+     */
+    private function tabsOf(array $rows, UnitTabs $unitTabs): array
+    {
+        $tabs = [];
+
+        foreach ($rows as $row) {
+            $assignment = $row['assignment'];
+
+            if ($assignment->role === Role::Personal && $assignment->orgUnit !== null) {
+                $tabs[$assignment->id] = $unitTabs->given($assignment->orgUnit->code, $assignment->permission_limit);
+            }
+        }
+
+        return $tabs;
     }
 
     /**

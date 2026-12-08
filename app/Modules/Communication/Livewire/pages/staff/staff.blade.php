@@ -1,12 +1,12 @@
 {{--
-    «Personal» de Comunicación y Difusión (CO-02): el personal de área de la unidad en renglones (el mismo en todos los
-    tamaños), «Nombrar» en un x-drawer (elegir a la persona de su personal adscrito, CO-13; desde y hasta) y «Terminar…» en un x-modal con el
+    «Personal» de Comunicación y Difusión (CO-02, CO-14): el personal de área de la unidad en renglones con sus pestañas en
+    chips, «Editar pestañas» (x-drawer) y «Acciones» › «Terminar…»; debajo de 768 px el renglón se apila, «Nombrar» en un x-drawer (elegir a la persona de su personal adscrito, CO-13; desde y hasta) y «Terminar…» en un x-modal con el
     último día (ADR-0023).
 --}}
 <div>
     <x-header title="Personal" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
-            Quién trabaja contigo en Nexus como personal de área de {{ $unit->name }}: maneja los avisos y los atajos de la pantalla de acceso y las fotos.
+            Quién trabaja contigo en Nexus como personal de área de {{ $unit->name }} y qué pestañas usa cada quien.
         </x-slot:subtitle>
     </x-header>
 
@@ -20,8 +20,8 @@
         @else
             <ul class="divide-y divide-base-300" data-testid="staff-list">
                 @foreach ($appointments as $assignment)
-                    <li wire:key="staff-{{ $assignment->id }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3" data-testid="staff-row">
-                        <div class="min-w-0 flex-1">
+                    <li wire:key="staff-{{ $assignment->id }}" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 max-md:flex-col max-md:items-stretch" data-testid="staff-row">
+                        <div class="min-w-0 md:w-72 md:shrink-0">
                             <p class="font-semibold">{{ $assignment->user->name }}</p>
                             <p class="text-sm text-neutral">
                                 <span class="font-mono tabular-nums">{{ $assignment->user->username }}</span>
@@ -30,18 +30,34 @@
                                     hasta <span class="font-mono tabular-nums">{{ $assignment->valid_to->format('d/m/Y') }}</span>
                                 @endif
                             </p>
+                            @if ($assignment->valid_from->isFuture())
+                                <x-core::status-badge tone="info" label="Por empezar" class="mt-1" />
+                            @endif
                         </div>
 
-                        @if ($assignment->valid_from->isFuture())
-                            <x-core::status-badge tone="info" label="Por empezar" />
-                        @else
-                            <x-core::status-badge tone="success" label="Vigente" />
-                        @endif
+                        <ul class="flex min-w-0 flex-1 flex-wrap gap-1.5" aria-label="Pestañas de {{ $assignment->user->name }}" data-testid="staff-tabs">
+                            @forelse ($given[$assignment->id] as $tab)
+                                <li class="inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/10 px-2 py-0.5 text-sm font-medium text-primary" data-testid="staff-tab-{{ $tab->key }}">
+                                    <x-icon :name="$tab->icon" class="h-4 w-4" aria-hidden="true" />{{ $tab->label }}
+                                </li>
+                            @empty
+                                <li><x-core::status-badge tone="neutral" label="Sin pestañas" data-testid="staff-no-tabs" /></li>
+                            @endforelse
+                        </ul>
 
-                        <x-button label="Terminar…" icon="o-stop-circle" class="btn-outline btn-sm max-md:h-11" wire:click="confirmEnd('{{ $assignment->id }}')" spinner="confirmEnd('{{ $assignment->id }}')" aria-label="Terminar el nombramiento de {{ $assignment->user->name }}" />
+                        <div class="flex items-center gap-2 max-md:justify-end">
+                            <x-button label="Editar pestañas" icon="o-pencil-square" class="btn-ghost btn-sm max-md:h-11" wire:click="openTabs('{{ $assignment->id }}')" spinner="openTabs('{{ $assignment->id }}')" aria-label="Editar las pestañas de {{ $assignment->user->name }}" data-testid="staff-edit-tabs" />
+                            <x-core::row-menu :name="$assignment->user->name">
+                                <x-core::row-menu-item label="Terminar…" wire:click="confirmEnd('{{ $assignment->id }}')" spinner="confirmEnd('{{ $assignment->id }}')" />
+                            </x-core::row-menu>
+                        </div>
                     </li>
                 @endforeach
             </ul>
+            <p class="flex flex-wrap justify-between gap-2 border-t border-base-300 px-4 py-3 text-sm text-neutral" data-testid="staff-footer">
+                <span>{{ $appointments->count() === 1 ? '1 persona' : $appointments->count().' personas' }} · {{ $current }} vigentes</span>
+                <span>Cada cambio queda en la bitácora.</span>
+            </p>
         @endif
     </div>
 
@@ -104,6 +120,15 @@
                         @enderror
                     </div>
 
+                    <div role="group" aria-labelledby="staff-tabs-label" class="grid gap-2" data-testid="staff-appoint-tabs">
+                        <h3 id="staff-tabs-label" class="font-semibold">Pestañas</h3>
+                        @include('core::people.tabs-checklist', ['options' => $tabOptions, 'model' => 'tabs', 'checked' => $tabs])
+
+                        @error('tabs')
+                            <p class="text-sm text-error" data-testid="staff-tabs-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <div class="grid gap-4 sm:grid-cols-2">
                         <x-input label="Desde" name="from" wire:model="from" type="date" />
                         <x-input label="Hasta (si tiene)" name="to" wire:model="to" type="date" hint="Vacío es sin fecha de fin." />
@@ -117,6 +142,8 @@
             </form>
         @endif
     </x-drawer>
+
+    @include('core::people.tabs-drawer')
 
     <x-modal wire:model="showEnd" title="Terminar nombramiento" box-class="max-w-lg" separator>
         @if ($ending)

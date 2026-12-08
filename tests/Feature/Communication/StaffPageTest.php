@@ -1,15 +1,11 @@
 <?php
 
-use App\Modules\Core\Authorization\Actor;
-use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\StaffUnitMembership;
 use App\Modules\Core\Models\User;
-use App\Modules\Core\Navigation\MenuEntry;
-use App\Modules\Core\Navigation\Navigation;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
@@ -28,28 +24,6 @@ beforeEach(function () {
     StaffUnitMembership::factory()->create(['user_id' => $this->pablo->id, 'org_unit_id' => $this->unit->id]);
 });
 
-/**
- * Las entradas del área Comunicación y Difusión que ve `$user` en su menú.
- *
- * @return list<string>
- */
-function communicationMenuOf(User $user): array
-{
-    test()->actingAs($user);
-
-    $labels = [];
-
-    foreach (app(Navigation::class)->visibleByArea(app(Actor::class)) as $area) {
-        if ($area['area'] === NavigationArea::Comunicacion) {
-            foreach ($area['groups'] as $group) {
-                array_push($labels, ...array_map(fn (MenuEntry $entry): string => $entry->item->label, $group['entries']));
-            }
-        }
-    }
-
-    return $labels;
-}
-
 it('CO-02: la jefa de Comunicación nombra a una persona del personal como Personal de área en su unidad y la termina', function () {
     $older = RoleAssignment::factory()->create(['user_id' => User::factory()->create(['name' => 'Olga Ortiz'])->id, 'role' => Role::Personal, 'org_unit_id' => $this->unit->id, 'valid_from' => today()->subMonth()->toDateString()]);
 
@@ -60,6 +34,7 @@ it('CO-02: la jefa de Comunicación nombra a una persona del personal como Perso
         ->set('findPerson', 'pablo')
         ->assertSee('Pablo Pérez')
         ->call('choosePerson', $this->pablo->id)
+        ->set('tabs', ['student_photos'])
         ->call('appoint')
         ->assertHasNoErrors();
 
@@ -143,6 +118,7 @@ it('CO-02: lo que AppointRole rechaza sale bajo la persona: nombrar dos veces a 
     $page = Livewire::actingAs($this->head)->test('communication::pages.staff')
         ->call('openAppoint')
         ->call('choosePerson', $this->pablo->id)
+        ->set('tabs', ['student_photos'])
         ->call('appoint')
         ->assertHasErrors(['personId']);
 
@@ -177,6 +153,7 @@ it('el admin también nombra al personal de área desde la pantalla, y la ve en 
     Livewire::actingAs($admin)->test('communication::pages.staff')
         ->call('openAppoint')
         ->call('choosePerson', $this->pablo->id)
+        ->set('tabs', ['student_photos', 'staff_photos', 'credential_requests', 'login_notices', 'login_shortcuts'])
         ->call('appoint')
         ->assertHasNoErrors();
 
@@ -212,7 +189,7 @@ it('CO-13: «Nombrar» lista sin teclear solo al personal adscrito a la unidad o
     $page->call('choosePerson', $hector->id)->assertNotFound();
     Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $nobody->id)->assertNotFound();
 
-    Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $karla->id)->call('appoint')->assertHasNoErrors();
+    Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $karla->id)->set('tabs', ['login_notices'])->call('appoint')->assertHasNoErrors();
 
     expect(RoleAssignment::query()->where('user_id', $karla->id)->sole()->org_unit_id)->toBe($this->unit->id)
         ->and(RoleAssignment::query()->whereIn('user_id', [$hector->id, $nobody->id])->exists())->toBeFalse();
