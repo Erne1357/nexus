@@ -132,7 +132,7 @@ final class CurrentLoadQuery
      */
     public function loadOf(Group $group): ?AcademicLoad
     {
-        return AcademicLoad::query()->ofDepartment($group->term_id, $group->modality_id, $group->department_id)->first();
+        return AcademicLoad::query()->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId())->first();
     }
 
     /**
@@ -176,7 +176,7 @@ final class CurrentLoadQuery
         return Group::query()->active()
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
-            ->where('groups.department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->when($campusId !== null, fn (Builder $query) => $query->where('groups.campus_id', $campusId));
     }
 

@@ -15,8 +15,8 @@ use App\Modules\Faculty\Events\TeachingHoursChanged;
 use App\Modules\Scheduling\Events\GroupCancelled;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
-use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Jobs\RecomputeScheduleConflicts;
 use App\Modules\Scheduling\Queries\ConflictRecomputeTargetsQuery;
 

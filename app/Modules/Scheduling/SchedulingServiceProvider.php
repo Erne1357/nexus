@@ -58,8 +58,8 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Events\GroupCancelled;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
-use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\ParallelGroupsArranged;
 use App\Modules\Scheduling\Listeners\AssignCodeOnScheduleChange;
 use App\Modules\Scheduling\Listeners\BlockClosingWithPendingGroups;
@@ -67,8 +67,8 @@ use App\Modules\Scheduling\Listeners\BlockStaffingWithHardConflicts;
 use App\Modules\Scheduling\Listeners\ConfirmGroupsOnLoadClosing;
 use App\Modules\Scheduling\Listeners\CreateGroupsOnPartAccepted;
 use App\Modules\Scheduling\Listeners\NotifyCareersOnParallelGroupsArranged;
-use App\Modules\Scheduling\Listeners\NotifyHeadsOnTeachingDepartmentChanged;
 use App\Modules\Scheduling\Listeners\NotifyDeciderOnAgreementRequested;
+use App\Modules\Scheduling\Listeners\NotifyHeadsOnTeachingDepartmentChanged;
 use App\Modules\Scheduling\Listeners\NotifyOwnerOnLoanCancelled;
 use App\Modules\Scheduling\Listeners\NotifyRequesterOnAgreementDecided;
 use App\Modules\Scheduling\Listeners\ProvideLoadSnapshot;
@@ -322,8 +322,8 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         return [
             new DemoCheck([DemoCheckpoint::Reanalysis], 'Cada foto publicada tiene los grupos no cancelados de su carga', function (DemoContext $demo) use ($groups): true|string {
                 $live = $groups($demo)->where('status', '!=', GroupStatus::Cancelled->value)
-                    ->get(['id', 'modality_id', 'department_id'])
-                    ->groupBy(fn (Group $group): string => "{$group->modality_id}|{$group->department_id}")
+                    ->get(['id', 'modality_id', 'department_id', 'teaching_department_id'])
+                    ->groupBy(fn (Group $group): string => "{$group->modality_id}|{$group->teachingDepartmentId()}")
                     ->map(fn ($rows) => $rows->pluck('id')->sort()->values()->all());
                 $inDemo = fn (LoadSnapshot $snapshot): array => collect(SnapshotPayload::normalize($snapshot->payload)['groups'])
                     ->filter(fn (array $group): bool => in_array($group['campus']['code'] ?? null, $demo->campuses, true))->pluck('id')->sort()->values()->all();

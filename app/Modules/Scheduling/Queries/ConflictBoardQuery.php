@@ -51,7 +51,8 @@ final class ConflictBoardQuery
         $shared = $this->sharedPlacements($term, $modality, $campus);
 
         return $this->scoped($actor, $term, $modality, $campus)
-            ->select(['groups.id', 'groups.code', 'groups.subject_id', 'groups.department_id', 'groups.owner_career_id', 'groups.study_plan_id', 'groups.semester', 'groups.teacher_id'])
+            ->select(['groups.id', 'groups.code', 'groups.subject_id', 'groups.owner_career_id', 'groups.study_plan_id', 'groups.semester', 'groups.teacher_id'])
+            ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.is_active) as has_sessions')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.room_id is null and s.kind <> ?) as missing_room', [SessionKind::Virtual->value])
             ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as has_hard', [ConflictSeverity::Hard->value])
@@ -266,7 +267,7 @@ final class ConflictBoardQuery
      */
     public function hasDepartment(Actor $actor, Term $term, Modality $modality, ?Campus $campus, string $departmentId): bool
     {
-        return $this->scoped($actor, $term, $modality, $campus)->where('groups.department_id', $departmentId)->exists();
+        return $this->scoped($actor, $term, $modality, $campus)->taughtBy($departmentId)->exists();
     }
 
     /**
@@ -284,7 +285,7 @@ final class ConflictBoardQuery
 
         return $actor->constrain($query, SchedulingPermission::ScheduleView, [
             'modality' => 'groups.modality_id',
-            'unit' => 'groups.department_id',
+            'unit' => Group::teachingDepartmentIn(),
             'career' => fn (Builder $careers, array $ids) => $careers->whereIn('groups.owner_career_id', $ids)
                 ->orWhereExists(GroupQuota::query()->toBase()->whereColumn('group_quotas.group_id', 'groups.id')->whereIn('group_quotas.career_id', $ids)),
         ]);

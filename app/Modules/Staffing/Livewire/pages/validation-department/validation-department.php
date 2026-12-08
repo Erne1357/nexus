@@ -384,7 +384,7 @@ new #[Title('Validar la carga')] class extends Component
             Group::query()->active()
                 ->where('groups.term_id', $this->termId)
                 ->where('groups.modality_id', $this->modalityId)
-                ->where('groups.department_id', $this->departmentId),
+                ->taughtBy($this->departmentId),
             $id,
         );
 

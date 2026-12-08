@@ -164,7 +164,7 @@ final class RequestChange
         }
 
         $load = AcademicLoad::query()
-            ->ofDepartment($group->term_id, $group->modality_id, $group->department_id)
+            ->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId())
             ->first();
 
         if ($load === null || ! in_array($load->status, [LoadStatus::Staffing, LoadStatus::Adjusting], true)) {
@@ -182,7 +182,7 @@ final class RequestChange
         $request = ChangeRequest::query()->create([
             'term_id' => $group->term_id,
             'modality_id' => $group->modality_id,
-            'department_id' => $group->department_id,
+            'department_id' => $group->teachingDepartmentId(),
             'group_id' => $group->getKey(),
             'requested_by' => $actor->getKey(),
             'teacher_id' => $teacherId,

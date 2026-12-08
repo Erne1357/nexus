@@ -390,7 +390,7 @@ new #[Title('Oferta Académica')] class extends Component
         };
         $canAssign = fn (array $card): bool => $canAssignIn($card['modality_id'], $card['campus_id'], $card['department_id']);
         // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente ve «Asignado».
-        $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->department_id));
+        $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->teachingDepartmentId()));
 
         $needle = self::fold($this->search);
         $matches = fn (array $card): bool => $needle === '' || str_contains(self::fold("{$card['subject_name']} {$card['subject_code']} {$card['group_code']}"), $needle);

@@ -15,6 +15,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Database\Factories\GroupFactory;
 use App\Modules\Scheduling\Enums\GroupStatus;
+use Closure;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,6 +53,16 @@ class Group extends Model
     public static function teachingDepartmentSql(string $alias): string
     {
         return "coalesce({$alias}.teaching_department_id, {$alias}.department_id)";
+    }
+
+    /**
+     * GD-01 para Actor::constrain(): la dimensión «unidad» del grupo es el departamento que lo imparte.
+     *
+     * @return Closure(QueryBuilder|Builder<self>, list<string>): void
+     */
+    public static function teachingDepartmentIn(): Closure
+    {
+        return fn (QueryBuilder|Builder $query, array $ids) => $query->whereIn(DB::raw(self::TEACHING_DEPARTMENT), $ids);
     }
 
     /**

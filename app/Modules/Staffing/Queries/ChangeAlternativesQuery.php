@@ -400,7 +400,7 @@ final class ChangeAlternativesQuery
         $colors = [];
         $subjects = [];
         $index = function (Group $group) use (&$subjects, $request): ?int {
-            if ($group->department_id !== $request->department_id) {
+            if ($group->teachingDepartmentId() !== $request->department_id) {
                 return null;
             }
 

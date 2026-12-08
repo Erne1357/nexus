@@ -184,7 +184,7 @@ final class MyLoadQuery
             ->where('teacher_id', $teacher->id)
             ->with(['subject:id,code,name,theory_hours,practice_hours,counts_teacher_hours', 'campus:id,code,name', 'department:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
             ->get()
-            ->reject(fn (Group $group): bool => $published->isPublished($group->modality_id, $group->department_id));
+            ->reject(fn (Group $group): bool => $published->isPublished($group->modality_id, $group->teachingDepartmentId()));
 
         $publishedGroups = $published->teacher($teacher->id);
         // PL-02: la versión publicada no guarda si la materia cuenta en la carga del docente; se lee de la materia de hoy.

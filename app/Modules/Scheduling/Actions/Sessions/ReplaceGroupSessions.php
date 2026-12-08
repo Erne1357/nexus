@@ -133,7 +133,7 @@ final class ReplaceGroupSessions
             throw ValidationException::withMessages(['session' => 'Uno de los grupos ya no existe.']);
         }
 
-        foreach ($groups->unique(fn (Group $group): string => "{$group->term_id}|{$group->modality_id}|{$group->department_id}") as $group) {
+        foreach ($groups->unique(fn (Group $group): string => "{$group->term_id}|{$group->modality_id}|{$group->teachingDepartmentId()}") as $group) {
             $this->editability->lockLoad($group);
         }
 
