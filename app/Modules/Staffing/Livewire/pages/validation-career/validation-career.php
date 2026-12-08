@@ -1,9 +1,13 @@
 <?php
 
 use App\Modules\Academic\Models\Career;
+use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Scheduling\Actions\TeachingDepartment\SetGroupTeachingDepartment;
+use App\Modules\Scheduling\Models\Group;
+use App\Modules\Scheduling\Queries\TeachingDepartmentOptionsQuery;
 use App\Modules\Staffing\Actions\Validation\RecordLoadObservation;
 use App\Modules\Staffing\Actions\Validation\UpdateLoadObservation;
 use App\Modules\Staffing\Actions\Validation\ValidateCareerLoad;
@@ -15,6 +19,7 @@ use App\Modules\Staffing\Queries\CareerLoad;
 use App\Modules\Staffing\Queries\CareerLoadQuery;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -28,7 +33,9 @@ use Mary\Traits\Toast;
  * VC-S1), observa lo que falta o sobra en un cajón y valida con confirmación. Lee con CareerLoadQuery y escribe con las
  * Actions de Staffing/Validation. Quién la abre lo decide StaffingPermission::LoadValidationCareer con la carrera
  * (CareerLoadQuery::careersFor); la modalidad se resuelve como en las demás pantallas de la carga. No se oculta con la
- * carga académica (VC-01).
+ * carga académica (VC-01). «Departamento que imparte» (GD-01, tarea 1.120): cada materia sale una vez por departamento
+ * que la imparte, con «Imparte: …» si no es el de la materia, y el cajón «Departamento que imparte» cambia el de cada
+ * grupo sin docente con SetGroupTeachingDepartment (GroupPolicy::setTeachingDepartment).
  */
 new #[Title('Validar la carga')] class extends Component
 {
@@ -67,6 +74,15 @@ new #[Title('Validar la carga')] class extends Component
 
     #[Locked]
     public ?string $editingId = null;
+
+    public bool $showTeaching = false;
+
+    /** Materia del cajón «Departamento que imparte» (id). */
+    #[Locked]
+    public string $teachingSubject = '';
+
+    /** @var array<string, string> el departamento elegido para cada grupo del cajón, por id del grupo */
+    public array $teachingChoice = [];
 
     #[Locked]
     public ?string $termId = null;
@@ -203,7 +219,7 @@ new #[Title('Validar la carga')] class extends Component
 
         $this->showObservation = false;
         $this->resetForm();
-        $this->success('Observación guardada', 'La atiende el departamento de la materia.');
+        $this->success('Observación guardada', 'La atiende el departamento que imparte la materia.');
     }
 
     public function withdraw(string $id, WithdrawLoadObservation $action): void
@@ -219,6 +235,47 @@ new #[Title('Validar la carga')] class extends Component
         }
 
         $this->success('Observación retirada');
+    }
+
+    /** GD-01: abre el cajón con los grupos de la materia en la carga de la carrera. */
+    public function openTeaching(string $subjectId, CareerLoadQuery $query): void
+    {
+        $groups = $this->groupsOfSubject($this->board($query), $subjectId);
+        abort_if($groups === [], 404);
+        $this->authorize('setTeachingDepartment', $groups[0]);
+
+        $this->teachingSubject = $subjectId;
+        $this->teachingChoice = collect($groups)->mapWithKeys(fn (Group $group): array => [$group->id => $group->teachingDepartmentId()])->all();
+        $this->resetErrorBag();
+        $this->showTeaching = true;
+    }
+
+    /** GD-01: guarda el departamento que imparte un grupo del cajón. */
+    public function saveTeaching(string $groupId, CareerLoadQuery $query, SetGroupTeachingDepartment $action): void
+    {
+        $group = collect($this->groupsOfSubject($this->board($query), $this->teachingSubject))->first(fn (Group $each): bool => $each->id === $groupId);
+        abort_if($group === null, 404);
+        $this->authorize('setTeachingDepartment', $group);
+        $this->resetErrorBag();
+
+        /** @var Department|null $department */
+        $department = KeyLookup::find(Department::query(), (string) ($this->teachingChoice[$groupId] ?? ''));
+
+        if ($department === null) {
+            $this->addError("teaching.{$groupId}", 'Elige un departamento.');
+
+            return;
+        }
+
+        try {
+            $action->handle($group, $department, Auth::user());
+        } catch (ValidationException $e) {
+            $this->addError("teaching.{$groupId}", (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->success("Grupo {$group->code}: lo imparte {$department->name}", 'Se avisó a los jefes de los departamentos.');
     }
 
     public function confirmValidate(CareerLoadQuery $query): void
@@ -256,6 +313,13 @@ new #[Title('Validar la carga')] class extends Component
             : [];
         $missing = EloquentCollection::make($missing)->load('department');
         $kindSubject = collect($board->subjects)->first(fn ($row): bool => $row->subject->getKey() === $this->subjectId);
+        $anyGroup = collect($board->subjects)->flatMap(fn ($row): array => $row->groups)->first()['group'] ?? null;
+        $options = app(TeachingDepartmentOptionsQuery::class);
+        $teaching = $this->showTeaching ? collect($this->groupsOfSubject($board, $this->teachingSubject))->map(fn (Group $group): array => [
+            'group' => $group,
+            'blocked' => TeachingDepartmentOptionsQuery::blockedReason($group),
+            'options' => $options->for($group)->map(fn (Department $department): array => ['id' => $department->id, 'name' => $department->id === $group->department_id ? "{$department->name} (de la materia)" : $department->name])->all(),
+        ])->all() : [];
 
         return [
             ...$scope,
@@ -272,6 +336,9 @@ new #[Title('Validar la carga')] class extends Component
                 ? $missing->firstWhere('id', $this->subjectId)?->department
                 : $kindSubject?->department,
             'validatedBy' => $board->validation?->validator,
+            'canTeach' => $anyGroup !== null && Gate::allows('setTeachingDepartment', $anyGroup),
+            'teaching' => $teaching,
+            'teachingSubjectRow' => collect($board->subjects)->first(fn ($row): bool => $row->subject->getKey() === $this->teachingSubject),
         ];
     }
 
@@ -287,6 +354,21 @@ new #[Title('Validar la carga')] class extends Component
         abort_if($this->career === null, 403);
 
         return $query->board($this->termId, $this->modalityId, $this->career->getKey());
+    }
+
+    /**
+     * Los grupos de la materia en la carga de la carrera, de todos los departamentos que la imparten.
+     *
+     * @return list<Group>
+     */
+    private function groupsOfSubject(CareerLoad $board, string $subjectId): array
+    {
+        return collect($board->subjects)
+            ->filter(fn ($row): bool => $row->subject->getKey() === $subjectId)
+            ->flatMap(fn ($row): array => array_column($row->groups, 'group'))
+            ->sortBy('code')
+            ->values()
+            ->all();
     }
 
     private function observationOrFail(string $id): LoadObservation
