@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Invita a activar su acceso a los docentes del departamento de una revisión de docentes validada (AC-09, confirmado
  * el 11 de noviembre de 2026): los activos adscritos a él con usuario sin contraseña, correo institucional y sin
- * invitación vigente (TeacherAccessQuery), cada uno con InviteTeacherAccess a nombre de `$actor` o, sin él, de quien
+ * invitación vigente (TeacherAccessQuery; no el que carga el jefe, SEL-27), cada uno con InviteTeacherAccess a nombre de `$actor` o, sin él, de quien
  * validó. Con `$teacherId`, solo ese docente (quedó en condiciones después de validar). La invitación vigente se
  * vuelve a revisar con el usuario bloqueado, así dos corridas a la vez no mandan dos. Los que no tienen correo
  * institucional no se invitan ni detienen a los demás (supuesto por confirmar), y a un docente en dos departamentos lo invita la
@@ -37,7 +37,7 @@ final class InviteReviewTeachers
         $invited = 0;
         $failed = [];
 
-        foreach ($this->teachers->awaitingInvitation($review->department_id, $teacherId) as $teacher) {
+        foreach ($this->teachers->awaitingInvitation($review->department_id, $review->term->starts_on, $teacherId) as $teacher) {
             try {
                 $invited += $this->inviteTeacherAccess->handle($teacher, $actor, unlessInvited: true) ? 1 : 0;
             } catch (ValidationException $exception) {

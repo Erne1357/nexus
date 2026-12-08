@@ -17,8 +17,9 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Enums\ActivityEvent;
 
 /**
- * Cambia los datos de un docente: nombre, correo, correo institucional (AC-06), grado y fecha de ingreso, solo las
- * claves que recibe. Quién puede lo decide TeacherPolicy (`update`) antes de llamarla. Hace cumplir las mismas reglas
+ * Cambia los datos de un docente: nombre, correo, correo institucional (AC-06), grado, fecha de ingreso y quién lo carga
+ * en el orden de selección (SEL-27: nulo «Según su plaza», `true` «Lo carga el jefe», `false` «Elige en su turno»), solo
+ * las claves que recibe. Quién puede lo decide TeacherPolicy (`update`) antes de llamarla. Hace cumplir las mismas reglas
  * que CreateTeacher (TeacherRules). Si su usuario ya tenía una invitación de acceso y sigue sin contraseña, cambiar el
  * correo institucional la manda de nuevo al correo nuevo, así que el enlace anterior deja de servir; borrarlo, o
  * cambiarlo a un docente inactivo o que ya tiene otro puesto, la deja sin efecto (AC-07, supuesto por confirmar). Va
@@ -35,7 +36,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
 final class UpdateTeacher
 {
     /** Lo que se edita y se registra en la bitácora. */
-    public const array FIELDS = ['name', 'email', 'institutional_email', 'degree', 'hired_on'];
+    public const array FIELDS = ['name', 'email', 'institutional_email', 'degree', 'hired_on', 'loaded_by_head'];
 
     public function __construct(
         private readonly TeacherRules $rules,
@@ -45,7 +46,7 @@ final class UpdateTeacher
     ) {}
 
     /**
-     * @param  array{name?: string, email?: ?string, institutional_email?: ?string, degree?: TeacherDegree|string|null, hired_on?: ?string}  $data
+     * @param  array{name?: string, email?: ?string, institutional_email?: ?string, degree?: TeacherDegree|string|null, hired_on?: ?string, loaded_by_head?: ?bool}  $data
      * @param  User|null  $actor  quien hace el cambio; sin él, el de la sesión (una importación corre en la cola, sin
      *                            sesión, y lo pasa)
      *
@@ -73,6 +74,10 @@ final class UpdateTeacher
             if (array_key_exists($field, $data)) {
                 $data[$field] = $this->rules->optional($data[$field]);
             }
+        }
+
+        if (array_key_exists('loaded_by_head', $data) && $data['loaded_by_head'] !== null) {
+            $data['loaded_by_head'] = (bool) $data['loaded_by_head'];
         }
 
         return DB::transaction(function () use ($teacher, $data, $actor): Teacher {
