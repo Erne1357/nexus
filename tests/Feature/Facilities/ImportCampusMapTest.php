@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Actions\ImportCampusMap;
+use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Actions\SyncCampusMap;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapElementKind;
@@ -161,23 +162,27 @@ it('con un edificio del mapa sin registro en el catálogo, la simulación lo lis
 
 it('la carga no recrea árboles si el campus ya tuvo, aunque estén eliminados', function () {
     ($this->import)();
-    MapElement::query()->where('kind', MapElementKind::Tree)->get()->each->delete();
+    MapElement::withTrashed()->where('kind', MapElementKind::Tree)->forceDelete();
+    // Un árbol eliminado cuya llave no está en el archivo: solo la guarda de «ya tuvo árboles» lo distingue de un campus nuevo.
+    MapElement::factory()->for($this->campus)->tree()->create(['key' => 'extra'])->delete();
 
     $report = ($this->import)();
 
     expect($report['created'])->not->toHaveKey('tree')
         ->and(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(0)
-        ->and(MapElement::withTrashed()->where('kind', MapElementKind::Tree)->count())->toBe($this->trees);
+        ->and(MapElement::withTrashed()->where('kind', MapElementKind::Tree)->count())->toBe(1);
 });
 
 it('si la carga solo crea árboles y hay publicación viva, no publica', function () {
     ($this->import)();
-    $published = MapPublication::query()->where('is_live', true)->sole()->hash;
     MapElement::withTrashed()->where('kind', MapElementKind::Tree)->forceDelete();
+    // La viva se publica sin árboles: si la carga publicara, el hash sería otro.
+    $published = app(PublishCampusMap::class)->handle($this->campus)->hash;
 
     $report = ($this->import)();
 
     expect($report['created'])->toBe(['tree' => $this->trees])
         ->and($report['published'])->toBe($published)
-        ->and(MapPublication::count())->toBe(1);
+        ->and(MapPublication::query()->where('is_live', true)->sole()->hash)->toBe($published)
+        ->and(MapPublication::count())->toBe(2);
 });

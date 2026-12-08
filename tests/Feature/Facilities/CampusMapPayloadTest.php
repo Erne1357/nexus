@@ -68,7 +68,11 @@ it('no pesa más que los cuatro archivos de hoy y su hash solo depende del conte
 it('con ids marca cada elemento para el editor', function () {
     $elements = [new MapElementData(MapElementKind::Terrain, 'terrain', points: [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]], id: 'T1'),
         new MapElementData(MapElementKind::Green, 'green-1', points: [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]], id: 'G1')];
+    $elements[] = new MapElementData(MapElementKind::Tree, 'tree-1', points: [[31.72, -106.42]], id: 'R1');
     $payload = $this->builder->build($elements, withIds: true);
+
+    expect($payload['tr'][0])->toHaveKeys(['id', 'p'])->and($payload['tr'][0]['id'])->toBe('R1')->and($payload['tr'][0]['p'])->toHaveCount(2)
+        ->and($this->builder->build($elements)['tr'][0])->toHaveCount(2)->not->toHaveKey('p');
 
     expect($payload['tid'])->toBe('T1')->and($payload['gr'][0]['id'])->toBe('G1')->and($payload['gr'][0]['p'])->toHaveCount(3);
 });
