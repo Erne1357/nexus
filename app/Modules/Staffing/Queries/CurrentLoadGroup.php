@@ -11,7 +11,7 @@ use App\Modules\Scheduling\Models\Group;
 final readonly class CurrentLoadGroup
 {
     /**
-     * @param  list<array{label: string, room: ?string, virtual: bool}>  $chips
+     * @param  list<array{label: string, room: ?string, roomId: ?string, virtual: bool}>  $chips
      * @param  list<array{rule: string, message: string}>  $conflicts
      */
     public function __construct(

@@ -84,9 +84,12 @@ final class SubjectQuery
     }
 
     /**
+     * Deja en `$query` solo las materias de retículas activas (SEL-19), la regla de la lista del jefe de departamento.
+     * También la usa SubjectLinksQuery para no enlazar al catálogo una materia que esa lista no trae (LV-02).
+     *
      * @param  Builder<Subject>  $query
      */
-    private function inActivePlans(Builder $query): void
+    public function inActivePlans(Builder $query): void
     {
         $planIds = $this->activePlans->ids();
 

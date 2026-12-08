@@ -477,7 +477,7 @@ La ficha del alumno muestra su retícula como la del SII, que es la que conocen 
 | Curso especial reprobado | rojo | filete del tono | `o-x-circle` |
 | Puede seleccionarla | azul | doble | `o-arrow-right-circle` |
 | No permitida aún | gris | punteado | `o-lock-closed` |
-| Seleccionada solamente | lila (sin estado en la retícula hasta la inscripción, R3; hoy lo usan las fichas de los grupos asignados de la orden de selección) | | |
+| Seleccionada solamente | lila (sin estado en la retícula hasta la inscripción, R3); son los mismos valores del token `assigned` de «Lenguaje de la carga» (`--nexus-standing-seleccionada*` apunta a `--nexus-assigned*`) | | |
 
 - **Tokens de los estados.** Por cada estado, `--nexus-standing-<caso>` (relleno), `-border` y `-content` (clave, icono y cifras), definidos en los temas `nexus` y `nexus-dark` de `resources/css/app.css` y expuestos como `--color-standing-<caso>[-border|-content]` (utilidades `bg-standing-<caso>`, `border-standing-<caso>-border`, `text-standing-<caso>-content`). Acreditada conserva exactamente el verde de antes (`success` al 10 % de relleno, al 40 % de borde y a pleno de texto, ya mezclados contra `base-100`). Contraste medido (WCAG, `contrast.mjs` de las maquetas): el texto y el icono contra su relleno piden 4.5, el borde contra `base-100` y `base-200` pide 3, y el nombre en `base-content` sobre cada relleno pasa de 11.
 
@@ -499,22 +499,22 @@ La ficha del alumno muestra su retícula como la del SII, que es la que conocen 
 - **Cadenas de seriación.** Cada grupo de materias unidas por su seriación tiene su color, que se ve siempre como una **franja a la izquierda** de cada materia: una sombra interior con el token `chain-N` en `--chain`, que no toca el borde del estado. **Debajo de la retícula**, una leyenda nombra cada cadena por su primera materia y dice cuántas tiene (`ChainColor::swatchClasses()`). Tocar una materia resalta su cadena completa (lo que pide y lo que abre) y atenúa lo demás; tocar una cadena de la leyenda resalta todas sus materias; tocar lo mismo otra vez, «Quitar resaltado» o Esc lo quita. Solo al tocar, no al pasar el cursor, y sin líneas entre materias (decidido por el usuario el 29 de octubre de 2026). Lo hace el componente Alpine `studentGrid` (`resources/js/app.js`). En celular (menos de 768 px) la leyenda de cadenas va plegada: «Cadenas de seriación (N)» se abre con un toque (decidido por el usuario el 29 de octubre de 2026).
 - **La barra de selección** dice lo resaltado («ACF-0902 Cálculo Integral: pide … · abre …» o «Cadena de X: N materias.») con «Quitar resaltado» a la derecha. Va pegada al pie de la ventana (`sticky`) mientras la retícula está a la vista, con la sombra flotante, y solo se ve con algo resaltado. Su texto es `aria-live="polite"` y está siempre en la página, vacío cuando no hay nada, para que el lector de pantalla diga cada cambio.
 - **Materias sin semestre** (D18): las de su plan que esperan semestre en «Por validar» van debajo de la retícula, en una caja blanca con filete como el kárdex: el título «Por validar» (o «Sin semestre en el SII» si el plan es una retícula histórica) en la franja `bg-base-200/60`, y un renglón por materia, en el orden del SII, con la clave en Mono, el nombre, los créditos en Mono y la insignia «Acreditada» (`success`) o «Sin acreditar» en `text-neutral`. Un plan sin ningún semestre no pinta la cuadrícula ni la leyenda de estados: solo esa lista.
-- **Tokens de las cadenas** (`--color-chain-1` a `--color-chain-12`, utilidades `chain-N`). Son elementos gráficos, así que piden 3:1; la razón es la mínima contra los rellenos de la retícula (blanco, `base-200` y los tintes al 10 % de cada tono). Con más de doce cadenas los colores se repiten, y la leyenda las distingue:
+- **Tokens de las cadenas** (`--color-chain-1` a `--color-chain-12`, utilidades `chain-N`). Son elementos gráficos, así que piden 3:1; la razón es la mínima contra los rellenos de la retícula (blanco, `base-200` y los tintes al 10 % de cada tono). Con más de doce cadenas los colores se repiten, y la leyenda las distingue. `chain-1` era violeta (`#6d4fc2` / `#b19cf0`) y pasó a vino (tarea 1.121, supuesto por confirmar): el lila es «asignado» en toda la carga (LV-01, «Lenguaje de la carga») y un grupo no puede leerse como «cadena» en una pantalla y como «asignado» en otra. El vino es el tono más lejano (OKLab) de las otras once cadenas, del lila y de `warning`, `error`, `success` e `info`; las cifras de abajo se midieron igual que las demás. Por lo mismo `chain-10`, que era morado (`#9c4fd1` / `#d29cf5`), pasó a caqui (`#555000` / `#e1e1b4`, tarea 1.121, supuesto por confirmar): el editor de horarios, la semana publicada y sus PDF reparten las cadenas entre todas las materias de la carga, así que `chain-10` sale en una de cada doce, y con el riel de 4 px una sesión sin docente en morado se leía como «asignada». El caqui es el color más lejano (OKLab) de las otras once cadenas, del lila de «asignado» y de `warning`, `error`, `success` e `info`, en la misma luminosidad y saturación que las demás; en el tema oscuro su tinte al 10 % es más claro, así que las mínimas del tema oscuro se midieron de nuevo. Una prueba pide que ninguna cadena quede a 20° o menos (tono OKLCH) del lila de «asignado» en los dos temas. Los PDF publicados copian la lista del tema claro (`PublishedPdf::CHAINS`, la misma prueba la compara con `app.css`):
 
 | Token | Claro · mínima | Oscuro · mínima |
 |---|---|---|
-| `chain-1` | `#6d4fc2` · 5.02 | `#b19cf0` · 5.58 |
-| `chain-2` | `#0f7c8c` · 4.16 | `#5cc8d6` · 6.71 |
-| `chain-3` | `#b0457f` · 4.45 | `#e88cc0` · 5.62 |
-| `chain-4` | `#c2661a` · 3.42 | `#f0a565` · 6.45 |
-| `chain-5` | `#3b56b8` · 5.55 | `#8ea6f5` · 5.61 |
-| `chain-6` | `#6b7a1f` · 4.02 | `#bfd06a` · 7.82 |
-| `chain-7` | `#1f86c7` · 3.37 | `#6cc0f2` · 6.57 |
-| `chain-8` | `#8a5a3c` · 4.94 | `#d4a585` · 5.98 |
-| `chain-9` | `#4d6b7a` · 4.81 | `#a3b9c6` · 6.48 |
-| `chain-10` | `#9c4fd1` · 4.0 | `#d29cf5` · 6.17 |
-| `chain-11` | `#2f8f5b` · 3.42 | `#7fd6a4` · 7.57 |
-| `chain-12` | `#c24f9b` · 3.65 | `#f29ad0` · 6.48 |
+| `chain-1` | `#853050` · 7.03 | `#efbbbd` · 7.61 |
+| `chain-2` | `#0f7c8c` · 4.16 | `#5cc8d6` · 6.5 |
+| `chain-3` | `#b0457f` · 4.45 | `#e88cc0` · 5.44 |
+| `chain-4` | `#c2661a` · 3.42 | `#f0a565` · 6.25 |
+| `chain-5` | `#3b56b8` · 5.55 | `#8ea6f5` · 5.42 |
+| `chain-6` | `#6b7a1f` · 4.02 | `#bfd06a` · 7.57 |
+| `chain-7` | `#1f86c7` · 3.37 | `#6cc0f2` · 6.36 |
+| `chain-8` | `#8a5a3c` · 4.94 | `#d4a585` · 5.79 |
+| `chain-9` | `#4d6b7a` · 4.81 | `#a3b9c6` · 6.27 |
+| `chain-10` | `#555000` · 7.03 | `#e1e1b4` · 9.51 |
+| `chain-11` | `#2f8f5b` · 3.42 | `#7fd6a4` · 7.33 |
+| `chain-12` | `#c24f9b` · 3.65 | `#f29ad0` · 6.27 |
 
 ### Resumen del alumno
 El «Resumen» del alumno (`/resumen`) y la pestaña «Resumen» de su ficha (primera y por omisión) son el mismo **tablero** (maqueta A «Tablero», elegida por el usuario el 26 de noviembre de 2026, `.impeccable/mocks/decision/alumnos-2026-11/resumen-a.html`; tarea 1.67; AC-15 y AC-24). Un solo componente de Students, `students::components.student-summary`, que Core pinta con `HomePanels` sin conocer a Students; el alumno lo ve en segunda persona y el personal en tercera. Modo Operar: se escanea, no se lee. Todo en cajas `rounded-box border border-base-300 bg-base-100`, sin sombra, sobre `base-200`, con los tokens de siempre y los de la retícula (`bg-standing-*`); nada de CSS a mano.
@@ -973,6 +973,36 @@ Un módulo con estados propios los traduce a un tono con `tone()` en su enum, co
 | Periodo actual | `primary` | `badge badge-primary` | — |
 
 Los contadores (por ejemplo, «12 filas») van en `badge-neutral badge-soft` con cifra Mono.
+
+### Lenguaje de la carga
+Tarea 1.121 (#1054): el mismo grupo se ve igual en toda pantalla de la carga (AcademicLoad, Scheduling y Staffing). Maquetas en `.impeccable/mocks/consistencia/lenguaje/` (A «Tinte lila», B «Píldora y ficha», C «Filete y enlace-ficha»). Se tomó un **híbrido** (supuesto por confirmar, 8 de diciembre de 2026; el usuario confirmó que toda materia asignada va en morado en toda la carga): el relleno lila y el riel de 4 px de la A para todo grupo con docente, y los enlaces y el faltante de la C. Las piezas viven en Core y reciben datos ya resueltos; la primera pantalla que las usa es «Carga actual» y las demás se migran por PR (la prueba `tests/Arch/LoadLanguageTest.php` lleva la lista de lo que falta).
+
+| Familia | Cómo se ve | Pieza |
+|---|---|---|
+| Estado (validado, pendiente, choque…) | Sin cambios: «Insignias de estado» | `x-core::status-badge` |
+| Asignado (el grupo tiene docente: elección previa, orden de selección o a mano; LV-01) | Relleno `assigned` y riel de 4 px `assigned-border` a la izquierda (sombra interior; el contenido lleva `pl-5`); la clave del grupo en `assigned-content` | `AssignedSurface::SURFACE` / `::classes()` / `::KEY` / `::BORDER` |
+| Docente (LV-02) | Ficha redonda de 24 px: filete `assigned-border/45`, fondo `base-100`, texto `assigned-content` en negritas de 13.5 px y `o-user`. Enlace: al pasar el cursor, relleno `assigned` y filete pleno | `x-core::teacher-link` |
+| Salón y materia (LV-02) | Negritas con subrayado punteado (1.5 px, `currentColor` al 55 %, desfase 3 px); al pasar el cursor, continuo. El salón en Mono | `x-core::room-link`, `x-core::subject-link` |
+| Sin enlace (sin permiso o sin destino) | La misma pieza como `<span>`: mismo tamaño, color y ficha, **sin** subrayado ni cambio al pasar el cursor. Nunca un enlace que acaba en 403 | `x-core::entity-link` sin `href` |
+| Lo que falta («Sin docente», «Sin salón», «Sin horario», «Sin marcar»; LV-03) | Una sola ficha: borde punteado `warning`, fondo `warning/10`, texto `warning` en negritas de 12.5 px y `o-exclamation-triangle` de 14 px | `x-core::missing-chip` |
+| Choque | Ficha con filete `error`, fondo `error/10`, `o-x-circle` y el texto corto; el mensaje en `title` | `x-core::conflict-chip` |
+| Carrera | Su clave en Mono 600 de 11.5 px en una caja de 20 px con fondo `neutral/15`; el nombre en `title` y para lectores de pantalla. En Paralelos lleva su estado (`accepted`) | `x-core::career-tag` |
+| Campus | Sin cambios: «Alcance de la carga» | `x-core::campus-tag` |
+| Referencia al grupo | La materia arriba (si un encabezado no la dice ya), «CLAVE · letra» en Mono 700 de 15 px (20 px con `size="lg"`) que abre el grupo, la carrera, «Sem. N» en 12.5 px `neutral` y el campus | `x-core::group-ref` |
+| Sesión | «Lu–Vi 10–11 · 703» en Mono 600 de 12.5 px sobre `base-content/6`, con el salón enlazado o «Virtual» con `o-computer-desktop`; sin salón, el faltante al lado; el choque al lado | `x-core::session-chip` |
+
+**Contraste** (WCAG; los tokens `assigned` son los de «Seleccionada», ya medidos en «Retícula del alumno»): texto del docente `#4f3590` sobre `base-100` 9.36 (oscuro `#cfc1f8` sobre `#0f2133`, 9.83); texto `base-content` sobre el relleno 12.07 (oscuro 12.73); texto `neutral` sobre el relleno 4.93 (oscuro 6.10); riel contra `base-100` 5.02 y contra el relleno 4.27 (oscuro 6.28 y 5.82); faltante `warning` sobre `warning/10` 5.15 (oscuro 8.35) y su borde contra `base-100` 5.93 (oscuro 10.30). Todo cambia solo con el tema: las piezas usan tokens, ninguna lleva `dark:`.
+
+**Enlaces sin consultas en Blade (LV-02).** Core no conoce a Faculty, Facilities ni Academic: cada módulo registra en `Core\Links\EntityLinks` (singleton, closures sin estado) una función por `EntityType` que recibe los ids y el usuario y devuelve solo las URL que ese usuario puede abrir: docente → `faculty.teachers.show` si TeacherPolicy `view` (Faculty, `TeacherLinksQuery`, con las adscripciones de una vez); salón → Inicio con `?lugar=s:<map_key>` si el salón está activo y en el mapa del campus (Scheduling, `RoomLinksQuery`; el mapa lo ve todo el que tiene sesión); materia → `academic.subjects?q=<clave>` si ve esa materia en el catálogo, con las retículas activas para quien no ve el catálogo completo (Academic, `SubjectLinksQuery`; el catálogo lee `?q=` y limpia los demás filtros recordados). `Core\Links\EntityLinkUrls` (`scoped`) recuerda cada (tipo, id, usuario) en la petición: la clase del componente Livewire llama `prime()` con los ids de la pantalla y los componentes piden `url()`. En una lista `prime()` es obligatorio: un id sin preparar se resuelve solo, uno por uno, y suma a `unprimed()`, que la prueba de cada pantalla migrada pide en cero. El componente nunca agrega un nombre: una pantalla que oculta quién tiene un grupo (SEL-05) no lo pasa.
+
+```blade
+<li @class(['py-3 pr-4', 'pl-4' => ! $row->hasTeacher(), 'pl-5 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $row->hasTeacher()])>
+    <x-core::group-ref :subject-code="$subject->code" :group-code="$group->code" :career="$career->code" :career-name="$career->name"
+        :semester="$group->semester" :campus="$group->campus" :assigned="$row->hasTeacher()" click="openGroup('{{ $group->id }}')" />
+    <x-core::session-chip :label="$chip['label']" :room-id="$chip['roomId']" :room="$chip['room']" :virtual="$chip['virtual']" />
+    <x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" />
+</li>
+```
 
 ### Inputs / Fields
 Los de MaryUI: 40 px en barras de herramientas y 44 px en la credencial y en celular. Borde de filete, fondo blanco y foco visible. Las etiquetas van arriba, en español, con el error asociado debajo.
