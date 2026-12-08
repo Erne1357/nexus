@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Faculty\Models\TeacherSubjectHistory;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
@@ -75,9 +77,33 @@ it('la materia está en su experiencia académica si la tiene calificada o en su
 
     $cells = collect($this->query->forTeacher($this->world->selection, $this->teacher, CarbonImmutable::now())['cells'])->flatten(1)->keyBy('group_id');
 
-    expect($cells[$qualified->id]['in_profile'])->toBeTrue()
+    expect($cells[$qualified->id])->toMatchArray(['in_profile' => true, 'profile_via' => null])
         ->and($cells[$taught->id]['in_profile'])->toBeTrue()
         ->and($cells[$other->id]['in_profile'])->toBeFalse();
+});
+
+it('EXP-06: una materia equivalente o del mismo nombre cuenta en su experiencia y dice con cuál', function () {
+    $byName = $this->world->group('N', [[1, '09:00', '10:00']]);
+    $declared = $this->world->group('D', [[2, '09:00', '10:00']]);
+    $vetoed = $this->world->group('V', [[3, '09:00', '10:00']]);
+    $byName->subject->update(['name' => 'Sistemas Operativos']);
+    $vetoed->subject->update(['name' => 'Redes de Computadoras']);
+    $sameName = Subject::factory()->create(['code' => 'AEC-1061', 'name' => 'SISTEMAS OPERATIVOS']);
+    $equivalent = Subject::factory()->create(['code' => 'MEA-1001']);
+    $sameNameVetoed = Subject::factory()->create(['code' => 'TIF-1025', 'name' => 'Redes de Computadora']);
+    SubjectEquivalence::factory()->between($declared->subject, $equivalent)->create();
+    SubjectEquivalence::factory()->between($vetoed->subject, $sameNameVetoed)->veto()->create();
+    TeacherSubjectHistory::factory()->create(['teacher_id' => $this->teacher->id, 'subject_id' => $sameName->id]);
+    TeacherSubjectQualification::factory()->create(['teacher_id' => $this->teacher->id, 'subject_id' => $equivalent->id]);
+    TeacherSubjectQualification::factory()->create(['teacher_id' => $this->teacher->id, 'subject_id' => $sameNameVetoed->id]);
+
+    $cells = collect($this->query->forTeacher($this->world->selection, $this->teacher, CarbonImmutable::now())['cells'])->flatten(1)->keyBy('group_id');
+    $card = $this->query->card($this->world->selection, $declared, $this->teacher);
+
+    expect($cells[$byName->id])->toMatchArray(['in_profile' => true, 'profile_via' => 'AEC-1061'])
+        ->and($cells[$declared->id])->toMatchArray(['in_profile' => true, 'profile_via' => 'MEA-1001'])
+        ->and($cells[$vetoed->id])->toMatchArray(['in_profile' => false, 'profile_via' => null])
+        ->and($card['profile_via'])->toBe('MEA-1001');
 });
 
 it('strips() junta cada grupo en su hora con sus días, y marca la hora que no es de una hora exacta', function () {

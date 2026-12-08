@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing\Queries;
 
+use App\Modules\Academic\Queries\EquivalentSubjectsQuery;
 use App\Modules\Core\Models\Term;
 use App\Modules\Faculty\Enums\QualificationLevel;
 use App\Modules\Faculty\Models\Teacher;
@@ -21,10 +22,14 @@ use Illuminate\Support\Collection;
  * Los insumos de Faculty del ranking docente para los grupos de un periodo (reglas-de-negocio.md, «Ranking docente
  * (desempate)»), en un número fijo de consultas por lotes, sin importar cuántos grupos ni docentes sean.
  *
+ * - «La materia» es la materia del grupo y sus equivalentes (EquivalentSubjectsQuery: el mismo nombre normalizado o
+ *   declaradas, sin las vetadas; EXP-01 a EXP-04), que cuentan igual que ella (EXP-05).
  * - Candidatos de un grupo: docentes activos y no borrados con adscripción vigente al departamento del grupo, y los
  *   activos de otros departamentos con experiencia académica `preferente` en la materia (`fromOtherDepartment`).
+ * - Experiencia académica: el mejor nivel entre la materia y sus equivalentes.
  * - Historial: filas de `teacher_subject_history` de la materia dentro de `RankingWindow::semestersBefore` con el
- *   tamaño de `staffing.history_terms`; de cualquier campus y origen (supuesto por confirmar, ya documentado).
+ *   tamaño de `staffing.history_terms`; de cualquier campus y origen (supuesto por confirmar, ya documentado). El mismo
+ *   grupo (periodo, campus y grupo) con dos claves equivalentes cuenta una vez (EXP-05).
  * - Evaluación: promedio simple de todas las evaluaciones de la ventana de `staffing.evaluation_terms` (supuesto
  *   por confirmar, ya documentado); null si no hay.
  * - Puesto anterior: el mejor puesto del docente en los grupos de la misma materia, la misma modalidad y el mismo
@@ -34,7 +39,10 @@ use Illuminate\Support\Collection;
  */
 final class RankingInputsQuery
 {
-    public function __construct(private readonly TeacherBaseHoursQuery $baseHours) {}
+    public function __construct(
+        private readonly TeacherBaseHoursQuery $baseHours,
+        private readonly EquivalentSubjectsQuery $equivalents,
+    ) {}
 
     /**
      * @param  Collection<int, Group>  $groups  grupos de un mismo periodo
@@ -50,6 +58,15 @@ final class RankingInputsQuery
 
         $departmentIds = $groups->pluck('department_id')->unique()->values()->all();
         $subjectIds = $groups->pluck('subject_id')->unique()->values()->all();
+        /** @var array<string, list<string>> $countsFor materia de la experiencia => materias de los grupos donde cuenta */
+        $countsFor = [];
+
+        foreach ($this->equivalents->for($subjectIds) as $subjectId => $equivalents) {
+            foreach (array_keys($equivalents) as $equivalentId) {
+                $countsFor[$equivalentId][] = $subjectId;
+            }
+        }
+
         $sizes = RankingWindowSizes::fromSettings();
 
         /** @var array<string, list<string>> $adscribed department id => teacher ids */
@@ -69,16 +86,22 @@ final class RankingInputsQuery
         $preferred = [];
         $qualifications = TeacherSubjectQualification::query()
             ->join('teachers', 'teachers.id', '=', 'teacher_subject_qualifications.teacher_id')
-            ->whereIn('teacher_subject_qualifications.subject_id', $subjectIds)
+            ->whereIn('teacher_subject_qualifications.subject_id', array_keys($countsFor))
             ->where('teachers.is_active', true)
             ->whereNull('teachers.deleted_at')
             ->get(['teacher_subject_qualifications.subject_id', 'teacher_subject_qualifications.teacher_id', 'teacher_subject_qualifications.level']);
 
         foreach ($qualifications as $row) {
-            $levels[$row->subject_id.'|'.$row->teacher_id] = $row->level;
+            foreach ($countsFor[$row->subject_id] ?? [] as $subjectId) {
+                $key = $subjectId.'|'.$row->teacher_id;
 
-            if ($row->level === QualificationLevel::Preferente) {
-                $preferred[$row->subject_id][] = $row->teacher_id;
+                if (($levels[$key] ?? null) !== QualificationLevel::Preferente) {
+                    $levels[$key] = $row->level;
+                }
+
+                if ($row->level === QualificationLevel::Preferente) {
+                    $preferred[$subjectId][] = $row->teacher_id;
+                }
             }
         }
 
@@ -91,14 +114,24 @@ final class RankingInputsQuery
         $names = Teacher::query()->whereIn('id', $teacherIds)->pluck('name', 'id');
         $hours = $this->baseHours->forTerm($term, $teacherIds);
 
-        $history = TeacherSubjectHistory::query()
+        /** @var array<string, array<string, true>> $taught "subject|teacher" => grupos impartidos, sin repetir */
+        $taught = [];
+        $historyRows = TeacherSubjectHistory::query()
             ->whereIn('teacher_id', $teacherIds)
-            ->whereIn('subject_id', $subjectIds)
+            ->whereIn('subject_id', array_keys($countsFor))
             ->whereIn('term_code', RankingWindow::semestersBefore($term->code, $sizes->history))
-            ->selectRaw('teacher_id, subject_id, count(*) as total')
-            ->groupBy('teacher_id', 'subject_id')
-            ->get()
-            ->mapWithKeys(fn ($row): array => [$row->subject_id.'|'.$row->teacher_id => (int) $row->total]);
+            ->toBase()
+            ->get(['id', 'teacher_id', 'subject_id', 'term_code', 'campus_id', 'group_code']);
+
+        foreach ($historyRows as $row) {
+            $taughtGroup = $row->group_code === null ? $row->id : $row->term_code.'|'.$row->campus_id.'|'.$row->group_code;
+
+            foreach ($countsFor[$row->subject_id] ?? [] as $subjectId) {
+                $taught[$subjectId.'|'.$row->teacher_id][$taughtGroup] = true;
+            }
+        }
+
+        $history = array_map(count(...), $taught);
 
         $evaluations = TeacherEvaluation::query()
             ->whereIn('teacher_id', $teacherIds)

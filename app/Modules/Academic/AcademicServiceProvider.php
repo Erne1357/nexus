@@ -7,6 +7,7 @@ use App\Modules\Academic\Console\ExcludeTeacherHoursCommand;
 use App\Modules\Academic\Console\MarkCurrentSpecialtiesCommand;
 use App\Modules\Academic\Console\PositionMailboxesFromDepartmentsCommand;
 use App\Modules\Academic\Console\PositionMailboxesFromOrgChartCommand;
+use App\Modules\Academic\Console\SubjectNameKeysCommand;
 use App\Modules\Academic\Contracts\ActiveStudyPlans;
 use App\Modules\Academic\Contracts\AllStudyPlansActive;
 use App\Modules\Academic\Database\Seeders\AcademicDemoSeeder;
@@ -14,12 +15,14 @@ use App\Modules\Academic\Database\Seeders\DemoStaffSeeder;
 use App\Modules\Academic\Enums\AcademicPermission;
 use App\Modules\Academic\Enums\PrerequisiteKind;
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Academic\Enums\SubjectEquivalenceKind;
 use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Academic\Models\SubjectPrerequisite;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Demo\DemoContext;
@@ -53,7 +56,7 @@ final class AcademicServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class, PositionMailboxesFromOrgChartCommand::class]);
+            $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class, PositionMailboxesFromOrgChartCommand::class, SubjectNameKeysCommand::class]);
         }
     }
 
@@ -133,6 +136,7 @@ final class AcademicServiceProvider extends ModuleServiceProvider
             SubjectPrerequisite::class => ['kind' => ['Tipo de seriación', PrerequisiteKind::class]],
             StudyPlan::class => ['version' => 'Versión', 'semesters_count' => 'Semestres', 'total_credits' => 'Créditos totales', 'is_historical' => 'Histórico', 'valid_from' => 'Vigente desde'],
             StudyPlanSubject::class => ['is_required' => 'Obligatoria', 'position' => 'Posición'],
+            SubjectEquivalence::class => ['kind' => ['Equivalencia', SubjectEquivalenceKind::class], 'is_active' => 'Vigente', 'notes' => 'Nota'],
         ];
     }
 }

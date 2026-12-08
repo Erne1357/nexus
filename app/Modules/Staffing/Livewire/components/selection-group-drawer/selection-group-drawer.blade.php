@@ -126,6 +126,11 @@
                                 </div>
                             </div>
                         @endif
+                        @if ($entry !== null && $card['in_profile'] && ($card['profile_via'] ?? null) !== null && (! $card['taken'] || $card['mine']))
+                            <p class="flex items-center gap-1.5 text-sm text-neutral" data-testid="selection-profile-via">
+                                <x-icon name="o-academic-cap" class="h-4 w-4" aria-hidden="true" />En tu experiencia académica por equivalencia con <b class="font-mono">{{ $card['profile_via'] }}</b>
+                            </p>
+                        @endif
                         @if ($entry !== null && ! $card['in_profile'] && (! $card['taken'] || $card['mine']))
                             <div role="note" class="alert alert-warning alert-soft items-start text-sm" data-testid="selection-out-of-profile">
                                 <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5" aria-hidden="true" />

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing;
 
+use App\Modules\Academic\Events\SubjectEquivalenceChanged;
 use App\Modules\Academic\Events\SubjectUpdated;
 use App\Modules\AcademicLoad\Database\Seeders\ReanalysisDemoSeeder;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
@@ -75,6 +76,7 @@ use App\Modules\Staffing\Listeners\QueueTeacherLoadRefresh;
 use App\Modules\Staffing\Listeners\RerankOnFacultyChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
+use App\Modules\Staffing\Listeners\RerankOnSubjectEquivalence;
 use App\Modules\Staffing\Listeners\RerankOnSubjectTeacherHours;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
@@ -173,6 +175,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             AdscriptionChanged::class, TeacherUpdated::class, TeacherAccessChanged::class, TeachingHoursChanged::class,
         ], RerankOnFacultyChange::class);
         Event::listen(SubjectUpdated::class, RerankOnSubjectTeacherHours::class);
+        Event::listen(SubjectEquivalenceChanged::class, RerankOnSubjectEquivalence::class);
     }
 
     /**
