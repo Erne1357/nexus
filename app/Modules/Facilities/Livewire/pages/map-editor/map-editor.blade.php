@@ -94,7 +94,7 @@
                 @elseif ($treeCount !== null)
                     <div class="space-y-3" data-testid="map-editor-trees">
                         <p class="text-lg font-bold tabular-nums" data-testid="map-trees-count">{{ number_format($treeCount) }} {{ $treeCount === 1 ? 'árbol' : 'árboles' }}</p>
-                        <p class="text-sm text-neutral">Toca el suelo para agregar un árbol, arrástralo para moverlo y, con uno elegido, oprime Supr para quitarlo.</p>
+                        <p class="text-sm text-neutral">Toca el suelo para agregar un árbol, arrástralo para moverlo y, con uno elegido, oprime Supr (o Retroceso) para quitarlo.</p>
                         @if (count($markedTreeIds) > 0)
                             <x-alert icon="o-exclamation-triangle" class="alert-warning" data-testid="map-trees-marked">
                                 {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol dentro de un edificio no se publica' : 'árboles dentro de un edificio no se publican' }}.

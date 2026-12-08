@@ -173,10 +173,10 @@ function seededTrees(){let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647
     if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;trees.push([x,z,.7+rr()*.7])}
   return trees}
 // Árboles (MP-15): los de la publicación, cada uno en su punto y con la escala que sale de su posición (de .7 a 1.4, como la del sorteo), para que un árbol no cambie de tamaño entre una carga y otra. Una publicación de la versión 1 no los trae (D.TREES es null) y se siembran como antes. El que cae en una jardinera va sobre ella, .4 m arriba. TR es lo que contesta la sonda window.UbicaTec.trees(): cuántos se dibujaron, cuántos sobre una jardinera y de dónde salieron.
-// drawTrees() los dibuja: el editor del mapa la vuelve a llamar cada vez que cambia D.TREES (edit.js), y entonces se rehacen solo estas dos mallas.
+// drawTrees() los dibuja y deja en cada árbol de D.TREES su escala (`sc`): el editor del mapa la vuelve a llamar cada vez que cambia D.TREES (edit.js), y entonces se rehacen solo estas dos mallas; con `sc` mide la copa de cada uno.
 const TR={count:0,onPlanters:0,source:D.TREES?'data':'seeded'};let TM=[];
 function drawTrees(){const trunks=[],crowns=[],fract=v=>v-Math.floor(v);TM.forEach(m=>{root.remove(m);m.geometry.dispose();m.dispose()});TM=[];TR.count=TR.onPlanters=0;
-  for(const [x,z,sc] of D.TREES?D.TREES.map(({p:[x,z]})=>[x,z,.7+.7*fract(Math.sin(x*12.9898+z*78.233)*43758.5453)]):seededTrees()){const y=D.PLANTERS.some(l=>inPoly(l.poly,x,z))?.4:0;TR.count++;if(y)TR.onPlanters++;
+  for(const [x,z,sc] of D.TREES?D.TREES.map(t=>{const [x,z]=t.p;return[x,z,t.sc=.7+.7*fract(Math.sin(x*12.9898+z*78.233)*43758.5453)]}):seededTrees()){const y=D.PLANTERS.some(l=>inPoly(l.poly,x,z))?.4:0;TR.count++;if(y)TR.onPlanters++;
     trunks.push(new THREE.Matrix4().makeTranslation(x,y+1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,y+3+2.4*sc,z))}
   // Una malla instanciada por parte del árbol: 2 draw calls en lugar de dos por árbol (hasta 3,000), que pesaban en celulares. Sin árboles no se crea ninguna.
   if(TR.count)for(const [geo,mat,ms,name] of [[new THREE.CylinderGeometry(.35,.5,3,6),MT.tronco,trunks,'arboles_troncos'],[new THREE.IcosahedronGeometry(2.8,1),MT.copa,crowns,'arboles_copas']]){const im=new THREE.InstancedMesh(geo,mat,ms.length);ms.forEach((m,i)=>im.setMatrixAt(i,m));im.name=name;root.add(im);TM.push(im)}}

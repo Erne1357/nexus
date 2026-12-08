@@ -7,41 +7,18 @@ use App\Modules\Facilities\Support\MapProjection;
 require_once __DIR__.'/../../Support/Facilities/MapEditorSupport.php';
 
 beforeEach(mapEditorWorld());
+beforeEach(mapEditorTrees());
 
 /*
 | La pestaña Árboles del editor del mapa en el visor (MP-15; resources/js/ubicatec/edit.js y el modo de árboles de
-| draw.js): tocar suelo libre agrega un árbol, tocar uno lo elige, arrastrarlo lo mueve y Supr quita el elegido. La
-| página contesta cada cambio con `map-trees-changed` y el visor rehace solo la malla de árboles: no se arma otra vez
-| (`window.__viewer` sigue siendo `window.UbicaTec`). La sonda `window.UbicaTec.trees()` dice en el editor, además,
-| cuántos árboles dibujó en rojo (`marked`) y si ya llegó el arrastre (`drag`). Sus lecturas van con `?.`: un undefined
-| se reintenta; un error falla de inmediato.
+| draw.js): tocar suelo libre agrega un árbol, tocar uno (su copa) lo elige, arrastrarlo lo mueve y Supr quita el
+| elegido. La página contesta cada cambio con `map-trees-changed` y el visor rehace solo la malla de árboles: no se arma
+| otra vez (`window.__viewer` sigue siendo `window.UbicaTec`). La sonda `window.UbicaTec.trees()` dice en el editor,
+| además, cuántos árboles marcó en rojo (`marked`) y si ya llegó el arrastre (`drag`). Sus lecturas van con `?.`: un
+| undefined se reintenta; un error falla de inmediato. La vista (2D y 3D) va en MapEditorTreesViewTest.
 */
 
 beforeEach(function () {
-    // Abre el editor en Árboles con la cámara de cerca sobre el suelo de [25, 0] a [75, 20] (un pixel, menos de 40 cm; con el
-    // campus entero a la vista es cerca de un metro): ahí quedan medio edificio (de [0, 0] a [40, 20]) y suelo libre. Anota
-    // en `window.__trees` cada `map-trees-changed`.
-    $this->trees = function () {
-        $page = ($this->editor)();
-        $page->script(mapEditorOnce($this->listen));
-        $page->script(mapEditorOnce(<<<'JS'
-            (() => {
-                window.__trees = [];
-                window.addEventListener('map-trees-changed', (e) => window.__trees.push(e.detail));
-                window.__viewer = window.UbicaTec;
-                window.UbicaTec.preview({ shape: 'line', points: [[25, 0], [75, 20]] });
-                return true;
-            })()
-            JS));
-        $page->assertScript('(() => { const t = document.querySelector("three-d-stage")._controls.target; return Math.hypot(t.x - 50, t.z - 10) < 0.5; })()', true)
-            ->assertScript(mapEditorCameraStill(), true)
-            ->assertScript('(() => { const a = window.UbicaTec.screenOf(50, 10), b = window.UbicaTec.screenOf(70, 10); return 20 / Math.hypot(b.x - a.x, b.y - a.y) < 0.4; })()', true);
-        $page->script(mapEditorOnce('window.__click("[data-testid=tab-trees]")'));
-        $page->assertScript('window.UbicaTec.state.edit.tab', 'trees')
-            ->assertScript('window.UbicaTec?.trees?.()?.drag', true);
-
-        return $page;
-    };
     // A cuántos metros de [x, z] dibuja el visor su primer árbol, y dónde quedó guardado uno, en el eje en que más se aparta.
     $this->drawn = fn (float $x, float $z): string => '(([x, z]) => Math.max(Math.abs(x - '.$x.'), Math.abs(z - '.$z.')))(window.UbicaTec.data.TREES[0].p)';
     $this->saved = function (MapElement $tree, float $x, float $z): float {
@@ -64,12 +41,22 @@ it('tocar suelo libre en Árboles agrega un árbol y Supr lo quita', function ()
     $tree = MapElement::query()->where('kind', MapElementKind::Tree)->sole();
     expect(($this->saved)($tree, 60, 10))->toBeLessThan(0.5);
 
-    // Tocarlo lo elige (no agrega otro): la página ofrece quitarlo y el visor le pone su aro.
-    $page->script(mapEditorOnce('window.__tap(60, 10)'));
+    // Sin rayo (la sonda `elementAt`), un árbol se elige hasta el radio de su copa, 1.5 m como mínimo: justo dentro sí y
+    // justo fuera no.
+    $page->assertScript(<<<'JS'
+        (() => {
+            const { p: [x, z], sc } = window.UbicaTec.data.TREES[0], reach = Math.max(1.5, 2.8 * sc);
+            return [window.UbicaTec.elementAt({ x: x + reach - 0.1, z }, 'trees') !== null, window.UbicaTec.elementAt({ x: x + reach + 0.1, z }, 'trees')];
+        })()
+        JS, [true, null]);
+
+    // Tocar su copa lo elige, aunque el toque caiga a más de 1.5 m de su punto (aquí a 1.8 m; ninguna copa mide menos de
+    // 1.96 m de radio), y no agrega otro: la página ofrece quitarlo y el visor le pone un aro más ancho que su copa.
+    $page->script(mapEditorOnce('(() => { const [x, z] = window.UbicaTec.data.TREES[0].p; return window.__tap(x + 1.8, z); })()'));
     $page->assertScript('window.__picked', [$tree->id])
         ->assertScript('!!document.querySelector("[data-testid=map-tree-remove]")', true)
-        ->assertScript('document.querySelector("three-d-stage")._scene.getObjectByName("arbol_elegido")?.visible', true)
-        ->assertScript('window.__trees.length', 1);
+        ->assertScript('(() => { const halo = document.querySelector("three-d-stage")._scene.getObjectByName("arbol_elegido"); return halo.visible && halo.scale.x > 2.8 * window.UbicaTec.data.TREES[0].sc; })()', true)
+        ->assertScript('[window.__placed, window.__trees.length]', [1, 1]);
 
     // Supr dentro de un diálogo es del diálogo: no avisa nada.
     $page->assertScript(mapEditorOnce(<<<'JS'
@@ -147,6 +134,13 @@ it('un árbol que quedó dentro de un edificio sale en rojo', function () {
             const colors = document.querySelector('three-d-stage')._scene.getObjectByName('arboles_copas').instanceColor.array;
             return window.UbicaTec.data.TREES.map((tree, i) => (colors[i * 3] > colors[i * 3 + 1] ? 'rojo' : 'verde') + (tree.p[0] < 40 ? ' adentro' : ' afuera')).sort();
         })()
-        JS, ['rojo adentro', 'verde afuera'])
+        JS, ['rojo adentro', 'verde afuera']);
+    // El techo de un edificio tapa esa copa: el árbol lleva además un disco rojo que no mira la profundidad, sobre su copa.
+    $page->assertScript(<<<'JS'
+        (() => {
+            const marks = document.querySelector('three-d-stage')._scene.getObjectByName('arboles_marcados')?.children ?? [];
+            return marks.map((mark) => [mark.material.depthTest, Math.hypot(mark.position.x - 20, mark.position.z - 10) < 0.1, mark.position.y > 3]);
+        })()
+        JS, [[false, true, true]])
         ->assertNoJavaScriptErrors();
 });

@@ -12,7 +12,8 @@
 //                                en el piso del filtro (`floor`). Sin edificio, o en otra pestaña, el interior se cierra.
 //                                Con la pestaña `entrances` marca dónde está cada entrada (abajo, «entradas»). Con
 //                                la pestaña `trees`, `selected` es el árbol elegido y `marked`, que llega en todas, los
-//                                ids de los árboles que van en rojo (abajo, «árboles»).
+//                                ids de los árboles que van en rojo (abajo, «árboles»); al entrar a esa pestaña el
+//                                visor pasa a la vista de arriba, como al dibujar.
 //   disableEdit()                lo apaga: un clic ya no avisa nada.
 //   preview({shape, points, stay})
 //                                dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
@@ -21,8 +22,8 @@
 //                                que manda el formulario al abrirse y con cada cambio, siempre con `stay`: lo tecleado no
 //                                mueve la cámara.
 //   drawState()                  la sonda del motor de dibujo (abajo, «dibujo»).
-//   trees()                      la sonda de los árboles de app.js y, además, `marked` (cuántos árboles se dibujaron en
-//                                rojo) y `drag` (si ya llegó el arrastre, que es del motor de dibujo).
+//   trees()                      la sonda de los árboles de app.js y, además, `marked` (cuántos árboles llevan la
+//                                marca roja) y `drag` (si ya llegó el arrastre, que es del motor de dibujo).
 // Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo o, con un
 // edificio abierto por dentro, el del techo de los espacios del piso abierto; en metros con 2 decimales) y, si la pestaña
 // encendida elige ahí un elemento, `map-element-picked` con {id}: cuál, lo decide `elementAt` (abajo). Con la pestaña
@@ -87,35 +88,53 @@ let selected,tapped=null;
 const floorIn=(bid,fl)=>{if(fl>=1&&fl<=(D.BUILDINGS.find(b=>b.id===bid)?.floors||1))return fl;const f=D.SPACES.filter(s=>s.building===bid).map(s=>s.floor);return f.includes(fl)?fl:f.length?Math.min(...f):0};
 // Deja abierto por dentro el edificio `bid` en ese piso; sin edificio, o si no tiene espacios, cierra el que esté abierto.
 function inside(bid,fl){const f=bid?floorIn(bid,fl):0;if(!f){if(S.open)closeInterior();return}if(S.open!==bid||S.floor!==f)openInterior(bid,f)}
-function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor:o?.floor||1};showDoors(tab==='entrances');
+function enable(o){const tab=o?.tab||null,id=o?.selected??null,was=S.edit?.tab;S.edit={tab,floor:o?.floor||1};showDoors(tab==='entrances');
   // Antes de la vista previa: el contorno se dibuja a la altura del piso que queda abierto.
   const sp=tab==='spaces'?D.SPACES.find(s=>s.eid===id):null;
   inside(sp?sp.building:tab==='spaces'?D.BUILDINGS.find(b=>b.eid===o.building)?.id:null,sp?sp.floor:S.edit.floor);
   // Sin formulario no hay qué dibujar. Abrir un elemento no apaga el motor: eso lo decide la vista previa de su formulario.
   if(id!==selected){selected=id;if(id==null)drawOff();preview(OUT.get(id),id===tapped)}tapped=null;
-  // Árboles: no hay formulario, así que el motor de dibujo se queda apagado y solo presta su arrastre (llega aquí, sin esperar una vista previa).
-  marked=new Set(o?.marked);tint();if(tab==='trees'){drawOff();loadDraw()}}
+  // Árboles: no hay formulario, así que el motor de dibujo se queda apagado y solo presta su arrastre (llega aquí, sin esperar
+  // una vista previa). Al entrar a la pestaña el visor pasa a la vista de arriba, como al dibujar; después el admin puede volver a 3D.
+  marked=new Set(o?.marked);tint();if(tab==='trees'){drawOff();loadDraw();if(was!=='trees'&&S.view!=='2d')setView('2d')}}
 function disable(){S.edit=null;showDoors(false);drawOff();tint()}
 
 // ---------- árboles ----------
-// La pestaña Árboles no tiene formulario. Tocar suelo libre avisa en window `map-tree-placed` con {x, z}; tocar un árbol,
-// `map-element-picked` con su id, como en las demás; arrastrarlo (el arrastre es del motor de dibujo, draw.js: un arrastre
-// que no pasa del umbral del toque es un toque) lo mueve en el visor y, al soltarlo, avisa `map-tree-moved` con {id, x, z};
-// Supr o Retroceso con un árbol elegido avisa `map-tree-removed` con {id}, una vez por árbol. Metros con 2 decimales.
+// La pestaña Árboles no tiene formulario. Tocar suelo libre avisa en window `map-tree-placed` con {x, z}, solo en la vista
+// de arriba: en 3D el punto del suelo queda detrás de lo que se toca (un muro, una copa) y un toque nunca agrega un árbol.
+// Tocar un árbol avisa `map-element-picked` con su id, como en las demás; arrastrarlo (el arrastre es del motor de dibujo,
+// draw.js, y solo en la vista de arriba: un arrastre que no pasa del umbral del toque es un toque) lo mueve en el visor y,
+// al soltarlo, avisa `map-tree-moved` con {id, x, z}; Supr o Retroceso con un árbol elegido avisa `map-tree-removed` con
+// {id}, una vez por árbol. Metros con 2 decimales.
+// Qué árbol se toca o se agarra: el de la copa que toca el rayo del puntero (`crownAt`), que es lo que se ve; la cámara
+// de la vista de arriba es de perspectiva, y lejos del centro una copa cae en pantalla a 2 o 3 m de su punto del suelo.
+// Si el rayo no toca ninguna copa, el árbol más cercano al punto del suelo, hasta el radio de su copa (`elementAt`).
 // La página contesta cada uno con `map-trees-changed` ({added: {id, p}}, {moved: {id, p}}, {removed: id} o
 // {refused: {id, message}}): el visor cambia su lista (D.TREES) y rehace solo las mallas de los árboles (drawTrees, de
 // app.js); no se arma otra vez. Un movimiento rechazado devuelve el árbol a `ok`, el último lugar que la página confirmó.
 // En el editor la copa lleva el color por instancia: el suyo o, los de `marked` (dentro de un edificio: no se publican,
-// MP-15), el de error del tema. El árbol elegido lleva alrededor un aro del color de acento, más ancho que cualquier copa.
-const bad=token('--color-error','#b42318'),TREES=D.TREES||[],treeOf=id=>TREES.find(t=>t.eid===id);
-const halo=new THREE.Mesh(new THREE.RingGeometry(3.6,4.2,32),dotM);halo.name='arbol_elegido';halo.rotation.x=-Math.PI/2;halo.renderOrder=998;halo.visible=false;scene.add(halo);
-// `reds`: cuántos árboles quedaron en rojo. `white`, `green`: el material de las copas sin su color, y ese color. `gone`: el árbol que ya se pidió quitar.
-let marked=new Set(),reds=0,white=null,green=null,gone=null;
-// Pone los colores y el aro sobre las mallas que haya; las mallas son nuevas después de cada drawTrees().
-function tint(){const c=scene.getObjectByName('arboles_copas'),s=S.edit?.tab==='trees'&&treeOf(selected);reds=0;
-  halo.visible=!!s;if(s)halo.position.set(s.p[0],.6,s.p[1]);if(!c)return;
-  if(!white){white=c.material.clone();green=white.color.clone();white.color.set('#fff')}
-  c.material=white;TREES.forEach((t,i)=>{const m=marked.has(t.eid);reds+=m;c.setColorAt(i,m?bad:green)});if(c.instanceColor)c.instanceColor.needsUpdate=true}
+// MP-15), el de error del tema. Como el techo de un edificio de dos pisos tapa esa copa, cada marcado lleva además, sobre
+// su copa y de su tamaño, un disco de ese rojo que no mira la profundidad (`arboles_marcados`): se ve desde arriba
+// aunque el árbol no. El árbol elegido lleva un aro del color de acento alrededor de su copa (`arbol_elegido`). El disco
+// y el aro van en el centro de la copa como está dibujada (su matriz en la malla), no en el punto del suelo, y se miden
+// con la escala del árbol (`sc`, que deja drawTrees; la copa mide 2.8 m por esa escala).
+const bad=token('--color-error','#b42318'),badM=new THREE.MeshBasicMaterial({color:bad,...over}),TREES=D.TREES||[],treeOf=id=>TREES.find(t=>t.eid===id);
+const halo=new THREE.Mesh(new THREE.RingGeometry(1,1.15,32),dotM),marks=new THREE.Group(),M=new THREE.Matrix4();
+halo.name='arbol_elegido';halo.rotation.x=-Math.PI/2;halo.renderOrder=998;halo.visible=false;marks.name='arboles_marcados';scene.add(halo,marks);
+// `crowns`: la malla de las copas que hay (cambia con cada drawTrees). `white`, `green`: su material sin su color, y ese color. `gone`: el árbol que ya se pidió quitar.
+let marked=new Set(),crowns=null,white=null,green=null,gone=null;
+// Deja `o` en el centro de la copa del árbol `i`, con `r` metros de radio.
+const onCrown=(o,i,r)=>{crowns.getMatrixAt(i,M);o.position.setFromMatrixPosition(M);o.scale.setScalar(r)};
+// Pone los colores, las marcas y el aro sobre las mallas que haya; las mallas son nuevas después de cada drawTrees().
+function tint(){crowns=scene.getObjectByName('arboles_copas')||null;const s=crowns&&S.edit?.tab==='trees'?TREES.findIndex(t=>t.eid===selected):-1;
+  marks.clear();halo.visible=s>=0;if(!crowns)return;
+  if(s>=0)onCrown(halo,s,2.8*TREES[s].sc+.4);
+  if(!white){white=crowns.material.clone();green=white.color.clone();white.color.set('#fff')}
+  crowns.material=white;TREES.forEach((t,i)=>{const m=marked.has(t.eid);crowns.setColorAt(i,m?bad:green);if(!m)return;
+    const d=new THREE.Mesh(dotG,badM);d.rotation.x=-Math.PI/2;d.renderOrder=997;onCrown(d,i,2.8*t.sc);marks.add(d)});
+  if(crowns.instanceColor)crowns.instanceColor.needsUpdate=true}
+// El árbol cuya copa toca el rayo del puntero, el que dejan hit() y under(); null si no toca ninguna.
+const crownAt=()=>{if(!crowns)return null;crowns.updateWorldMatrix(true,false);return TREES[ray.intersectObject(crowns,false)[0]?.instanceId]?.eid??null};
 function redraw(){drawTrees();tint()}
 // Lo llama el arrastre del motor: el árbol sigue al puntero y, al soltarlo (`done`), se avisa a la página.
 function moveTree(id,p,done){const t=treeOf(id);if(!t)return;t.ok??=t.p;t.p=[r2(p.x),r2(p.z)];redraw();if(done)emit('map-tree-moved',{id,x:t.p[0],z:t.p[1]})}
@@ -147,14 +166,16 @@ const least=(items,score,max=()=>1/0)=>{let best=null,bs=1/0;for(const it of ite
 //              más chico) o, si ninguno, el terreno cuando lo contiene
 //   parkings   la fila de cajones cuya línea de frente queda a 1.5 m o menos (si son varias, la más cercana) y, si
 //              ninguna, el estacionamiento que contiene el punto
-//   trees      el árbol más cercano, a 1.5 m o menos
+//   trees      el árbol cuya copa tocó el rayo (`h.tree`, de `crownAt`); sin él, el árbol más cercano al punto, hasta el
+//              radio de su copa (2.8 m por su escala) y 1.5 m como mínimo. Un toque dentro de una copa nunca agrega un
+//              árbol: uno pegado a otro se agrega un poco más lejos y se arrastra
 // En las demás decide `h`, lo que el rayo del clic tocó (hit()): el espacio, con el interior de su edificio abierto, o el
 // edificio. Se publica tal cual como window.UbicaTec.elementAt({x, z}, tab), la sonda de las pruebas de navegador, que no
-// trae rayo: en esas pestañas contesta null.
+// trae rayo: en esas pestañas contesta null, y en `trees` mide solo desde el punto.
 function elementAt(p,tab,h={}){
-  if(!['walkways','entrances','areas','parkings','trees'].includes(tab))return h.sid?SP[h.sid].eid:h.bid?B[h.bid].eid:null;
+  if(tab==='trees')return h.tree??(p?least(TREES,t=>Math.hypot(p.x-t.p[0],p.z-t.p[1]),t=>Math.max(1.5,2.8*t.sc)):null);
+  if(!['walkways','entrances','areas','parkings'].includes(tab))return h.sid?SP[h.sid].eid:h.bid?B[h.bid].eid:null;
   if(!p)return null;
-  if(tab==='trees')return least(TREES,t=>Math.hypot(p.x-t.p[0],p.z-t.p[1]),()=>1.5);
   if(tab==='walkways')return least(D.WALKS,w=>Math.min(...w.p.slice(1).map((b,i)=>segDist(p,w.p[i],b))),w=>w.w/2+1.5);
   if(tab==='entrances')return least(D.DOORS,d=>Math.hypot(p.x-d.c[0],p.z-d.c[1]),()=>3);
   // Una fila del borrador trae su id como `id` (data.js no la toca); `least` lo lee de `eid`.
@@ -169,7 +190,8 @@ function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=
   if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
   // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
   if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
-  const id=tapped=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id});else if(p&&S.edit.tab==='trees')emit('map-tree-placed',{x:r2(p.x),z:r2(p.z)})}
+  const trees=S.edit.tab==='trees';if(trees)h.tree=crownAt();
+  const id=tapped=elementAt(p,S.edit.tab,h);if(id)emit('map-element-picked',{id});else if(p&&trees&&S.view==='2d')emit('map-tree-placed',{x:r2(p.x),z:r2(p.z)})}
 // Lo llama app.js con cada tecla que no va a un campo. Primero el motor de dibujo; después, Supr sobre el árbol elegido.
 function key(e){if(e.target?.closest?.('dialog,[role=dialog],.modal,.drawer'))return false;if(DR?.key(e))return true;
   if(S.edit?.tab!=='trees'||selected==null||selected===gone||e.key!=='Delete'&&e.key!=='Backspace')return false;
@@ -185,7 +207,7 @@ function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,se
 // Mientras el trozo llega, y si no baja (el rechazo queda a la vista a propósito), lo tecleado se dibuja como siempre.
 // La pestaña Árboles lo pide al abrirse (enable), por su arrastre: `trees` es lo que el motor usa de aquí para eso.
 let DR=null,asked=null,want=null;
-const loadDraw=()=>asked??=import('./draw.js').then(m=>{DR=m.default({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected:()=>selected,stage,scene,preview,under,lift,accent,mergeGeoms,line,trees:{at:p=>elementAt(p,'trees'),move:moveTree,pick:id=>emit('map-element-picked',{id:tapped=id})}});if(want&&!sig.signal.aborted)DR.preview(want);want=null});
+const loadDraw=()=>asked??=import('./draw.js').then(m=>{DR=m.default({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected:()=>selected,stage,scene,preview,under,lift,accent,mergeGeoms,line,trees:{at:p=>elementAt(p,'trees',{tree:crownAt()}),move:moveTree,pick:id=>emit('map-element-picked',{id:tapped=id})}});if(want&&!sig.signal.aborted)DR.preview(want);want=null});
 // Apunta el rayo al puntero y da el punto del plano que se lee.
 const under=e=>{setRay(e);seen.constant=-seenY();return ray.ray.intersectPlane(seen,new THREE.Vector3())};
 function drawOff(){want=null;DR?.reset()}
@@ -204,5 +226,5 @@ addEventListener('map-draw-command',e=>DR?.command(e.detail?.name),sig);
 // Un arrastre que el navegador cancela termina como si se soltara: los controles de la cámara no se quedan apagados.
 stage.addEventListener('pointercancel',e=>DR?.pointerUp(e),sig);
 return{tap,down:e=>!!DR?.pointerDown(e),move:e=>!!DR?.pointerMove(e),up:e=>!!DR?.pointerUp(e),key,
-  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,trees:()=>({...TR,marked:reds,drag:!!DR}),drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0,snapped:null,lastPoint:null,rowStalls:0,rowSide:null}}};
+  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,trees:()=>({...TR,marked:marks.children.length,drag:!!DR}),drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0,snapped:null,lastPoint:null,rowStalls:0,rowSide:null}}};
 }

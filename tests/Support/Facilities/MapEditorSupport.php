@@ -160,6 +160,44 @@ function mapEditorSnapping(): Closure
 }
 
 /**
+ * Lo común de los casos de la pestaña Árboles (resources/js/ubicatec/edit.js y el modo de árboles de draw.js), después
+ * del mundo del editor: `beforeEach(mapEditorWorld()); beforeEach(mapEditorTrees());`. Deja `($this->trees)()`, que abre
+ * el editor en Árboles, ya con el arrastre de los árboles cargado, y anota en `window.__trees` cada `map-trees-changed`,
+ * en `window.__placed` cuántos `map-tree-placed` y en `window.__viewer` el visor con que abrió (si la página lo arma otra
+ * vez, `window.UbicaTec` es otro).
+ */
+function mapEditorTrees(): Closure
+{
+    return function () {
+        // La cámara queda de cerca sobre el suelo de [25, 0] a [75, 20] (un pixel, menos de 40 cm; con el campus entero a la
+        // vista es cerca de un metro): ahí quedan medio edificio (de [0, 0] a [40, 20]) y suelo libre.
+        $this->trees = function () {
+            $page = ($this->editor)();
+            $page->script(mapEditorOnce($this->listen));
+            $page->script(mapEditorOnce(<<<'JS'
+                (() => {
+                    window.__trees = [];
+                    window.addEventListener('map-trees-changed', (e) => window.__trees.push(e.detail));
+                    window.__placed = 0;
+                    window.addEventListener('map-tree-placed', () => window.__placed++);
+                    window.__viewer = window.UbicaTec;
+                    window.UbicaTec.preview({ shape: 'line', points: [[25, 0], [75, 20]] });
+                    return true;
+                })()
+                JS));
+            $page->assertScript('(() => { const t = document.querySelector("three-d-stage")._controls.target; return Math.hypot(t.x - 50, t.z - 10) < 0.5; })()', true)
+                ->assertScript(mapEditorCameraStill(), true)
+                ->assertScript('(() => { const a = window.UbicaTec.screenOf(50, 10), b = window.UbicaTec.screenOf(70, 10); return 20 / Math.hypot(b.x - a.x, b.y - a.y) < 0.4; })()', true);
+            $page->script(mapEditorOnce('window.__click("[data-testid=tab-trees]")'));
+            $page->assertScript('window.UbicaTec.state.edit.tab', 'trees')
+                ->assertScript('window.UbicaTec?.trees?.()?.drag', true);
+
+            return $page;
+        };
+    };
+}
+
+/**
  * El mundo de los casos del editor del mapa: se registra en cada archivo con `beforeEach(mapEditorWorld());`.
  */
 function mapEditorWorld(): Closure
