@@ -860,16 +860,24 @@ describe('pestaña Estacionamientos', function () {
         $at = $this->at;
         $form = fn (): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'parkings', 'elementId' => null, 'parentId' => $parking->id]);
 
-        $form()->assertSet('form.depth', 5)->assertSet('form.side', 'left')
-            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 2.2)
-            ->set('form.stall', 'accessible')->assertSet('form.depth', 5)
+        $form()->assertSet('form.depth', 6)->assertSet('form.side', 'left')
+            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 4)
+            ->set('form.stall', 'accessible')->assertSet('form.depth', 6)
             ->set('form.points', [$at([105, 5]), $at([130, 5])])->set('form.count', 10)->assertSee('Cada cajón: 2.5 m')
             ->call('saveElement')->assertHasNoErrors();
         $form()->set('form.points', [$at([95, 5]), $at([130, 5])])->set('form.count', 10)->call('saveElement')->assertHasErrors('form.points');
         $form()->set('form.points', [$at([105, 5]), $at([130, 5])])->set('form.count', 50)->call('saveElement')->assertHasErrors('form.count');
 
         expect(MapElement::query()->where('kind', MapElementKind::StallRow)->sole())->parent_id->toBe($parking->id)
-            ->and(MapElement::query()->where('kind', MapElementKind::StallRow)->sole()->attributes)->toMatchArray(['count' => 10, 'stall' => 'accessible', 'side' => 'left', 'depth' => 5]);
+            ->and(MapElement::query()->where('kind', MapElementKind::StallRow)->sole()->attributes)->toMatchArray(['count' => 10, 'stall' => 'accessible', 'side' => 'left', 'depth' => 6]);
+    });
+
+    it('MP-10: elegir el tipo propone su fondo: 6 m autos y discapacitados, 4 m motos', function () {
+        $form = fn (): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'parkings', 'elementId' => null, 'parentId' => $this->parking->id]);
+
+        $form()->assertSet('form.depth', 6)
+            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 4)
+            ->set('form.stall', 'accessible')->assertSet('form.depth', 6);
     });
 
     it('MP-10: un fondo fuera de 1 a 15 m no se guarda', function () {
@@ -880,7 +888,7 @@ describe('pestaña Estacionamientos', function () {
 
     it('cambiar el tipo no pisa el fondo que el admin tecleó para el mismo tipo', function () {
         ($this->row)()->set('form.stall', 'motorcycle')->set('form.depth', 2)->set('form.stall', 'motorcycle')->assertSet('form.depth', 2)
-            ->set('form.stall', 'normal')->assertSet('form.depth', 5)->set('form.depth', 4)
+            ->set('form.stall', 'normal')->assertSet('form.depth', 6)->set('form.depth', 4)
             ->set('form.stall', 'accessible')->assertSet('form.depth', 4);
     });
 

@@ -16,7 +16,7 @@ use Livewire\Attributes\Locked;
  *
  * Una fila de cajones es una línea de dos puntos (inicio y fin) dentro de un estacionamiento de afuera, con su número de
  * cajones, su tipo, su lado (visto del inicio al fin) y su fondo en metros; solo se dibuja, ningún cajón es un registro.
- * Un alta nace con lado izquierdo, tipo normal y fondo 5, y elegir el tipo pone el fondo de ese tipo (2.2 para motos, 5
+ * Un alta nace con lado izquierdo, tipo normal y fondo 6, y elegir el tipo pone el fondo de ese tipo (4 para motos, 6
  * para los demás) sin pisar el que el admin tecleó mientras el tipo no cambie de grupo. Las reglas (1 a 200 cajones, de
  * 0.8 a 4 m por cajón, la fila dentro de su estacionamiento) son de la Action y sus errores caen en el campo.
  *
@@ -67,7 +67,7 @@ trait EditsMapStallRows
         if ($element === null) {
             $parking = $this->parentId === null ? null : app(MapElementQuery::class)->exteriorParking($this->campus()->id, $this->parentId);
             abort_if($parking === null, 404);
-            $this->form = [...$this->form, 'count' => null, 'stall' => 'normal', 'side' => 'left', 'depth' => 5];
+            $this->form = [...$this->form, 'count' => null, 'stall' => 'normal', 'side' => 'left', 'depth' => 6];
         } else {
             $parking = $element->parent;
         }
@@ -86,7 +86,7 @@ trait EditsMapStallRows
             return;
         }
 
-        $depth = fn (?string $stall): float|int => $stall === 'motorcycle' ? 2.2 : 5;
+        $depth = fn (?string $stall): float|int => $stall === 'motorcycle' ? 4 : 6;
         $stall = (string) $this->form['stall'];
 
         if ($depth($stall) !== $depth($this->stallSeen)) {
