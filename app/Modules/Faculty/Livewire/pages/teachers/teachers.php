@@ -243,7 +243,7 @@ new #[Title('Docentes')] class extends Component
         $this->rfc = $teacher->rfc;
         $this->name = $teacher->name;
         $this->email = (string) $teacher->email;
-        $this->institutional_email = (string) $teacher->institutional_email;
+        $this->fillInstitutionalEmail($teacher);
         $this->degree = $teacher->degree?->value ?? '';
         $this->hired_on = $teacher->hired_on?->toDateString() ?? '';
         $this->showModal = true;

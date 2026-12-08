@@ -99,6 +99,20 @@ it('CF-07: si quien da de alta no puede invitar, el alta queda sin acceso y no s
     Notification::assertNothingSent();
 });
 
+it('1.123: el correo institucional de la alta lleva el dominio fijo, acepta la «ñ» y quita el dominio pegado', function () {
+    peopleAccountsPage()
+        ->call('openCreate')
+        ->assertSeeHtml('@cdjuarez.tecnm.mx')
+        ->set('newEmail', 'Peña@CDJuarez.tecnm.mx')
+        ->assertSet('newEmail', 'Peña')
+        ->set('newUsername', 'PEPA800101AB1')
+        ->set('newName', 'Pedro Peña')
+        ->call('createUser')
+        ->assertHasNoErrors();
+
+    expect(User::where('username', 'PEPA800101AB1')->sole()->email)->toBe('peña@cdjuarez.tecnm.mx');
+});
+
 it('CF-S3: los errores salen junto a su campo y no da de alta', function (array $fields, string $field, string $message) {
     User::factory()->create(['username' => 'TOMADO', 'email' => 'Tomado@cdjuarez.tecnm.mx']);
 

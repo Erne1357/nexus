@@ -199,7 +199,7 @@ describe('admin', function () {
         Livewire::actingAs($this->admin)->test('faculty::pages.teachers')
             ->call('edit', $this->dario->id)
             ->assertSee('Correo personal')->assertSee('Correo institucional')->assertSee('Correo del puesto')
-            ->assertSet('institutional_email', 'dario@cdjuarez.tecnm.mx')->assertSee('jefatura_syc@cdjuarez.tecnm.mx');
+            ->assertSet('institutional_email', 'dario')->assertSee('jefatura_syc@cdjuarez.tecnm.mx');
     });
 
     it('el select de departamento marca los inactivos', function () {

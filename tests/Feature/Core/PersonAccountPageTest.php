@@ -69,7 +69,7 @@ it('Editar datos: el modal trae nombre y correo, guarda con UpdateUserProfile y 
         ->call('openProfile')
         ->assertSet('showProfile', true)
         ->assertSet('profileName', 'Rosa Ruiz')
-        ->assertSet('profileEmail', 'rosa.ruiz@cdjuarez.tecnm.mx');
+        ->assertSet('profileEmail', 'rosa.ruiz');
 
     $page->set('profileEmail', 'rosa@gmail.com')->call('saveProfile')
         ->assertHasErrors(['profileEmail'])
@@ -81,6 +81,35 @@ it('Editar datos: el modal trae nombre y correo, guarda con UpdateUserProfile y 
 
     expect($this->rosa->fresh()->only(['name', 'email']))->toBe(['name' => 'Rosa Ruiz Almanza', 'email' => 'rosa.almanza@cdjuarez.tecnm.mx'])
         ->and(lastToastOf($page))->title->toBe('Datos guardados');
+});
+
+it('1.123: «Editar datos» lleva el dominio fijo, carga el correo sin dominio, quita el dominio pegado y acepta la «ñ»', function () {
+    $page = accountPage($this->rosa)
+        ->call('openProfile')
+        ->assertSeeHtml('@cdjuarez.tecnm.mx')
+        ->assertSet('profileEmail', 'rosa.ruiz');
+
+    $html = $page->html();
+
+    expect(preg_match('/<input\b[^>]*name="profileEmail"[^>]*>/', $html, $found))->toBe(1)
+        ->and($found[0])->not->toContain('type="email"');
+
+    $page->set('profileEmail', 'Peña@CDJuarez.tecnm.mx')
+        ->assertSet('profileEmail', 'Peña')
+        ->call('saveProfile')
+        ->assertHasNoErrors();
+
+    expect($this->rosa->fresh()->email)->toBe('peña@cdjuarez.tecnm.mx');
+
+    $page->call('openProfile')->assertSet('profileEmail', 'peña');
+});
+
+it('1.123: «Editar datos» sin correo guarda solo la parte local con el dominio y otro dominio da error una vez', function () {
+    $page = accountPage($this->rosa)->call('openProfile')->set('profileEmail', 'ana@gmail.com')->call('saveProfile')
+        ->assertHasErrors(['profileEmail']);
+
+    expect(substr_count($page->html(), 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.'))->toBe(1)
+        ->and($this->rosa->fresh()->email)->toBe('rosa.ruiz@cdjuarez.tecnm.mx');
 });
 
 it('CF-08: Restablecer y enviar por correo manda el enlace y dice a qué correo', function () {
