@@ -38,7 +38,7 @@ final class ResetForgottenPassword
     public function handle(string $username, #[SensitiveParameter] string $token, #[SensitiveParameter] array $input): ?User
     {
         return DB::transaction(function () use ($username, $token, $input): ?User {
-            $user = User::query()->where('username', $username)->lockForUpdate()->first();
+            $user = User::query()->whereUsername($username)->lockForUpdate()->first();
 
             if (! $this->tokens->opens($user, $token)) {
                 return null;

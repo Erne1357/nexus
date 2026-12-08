@@ -191,7 +191,7 @@ final class LoadClosingDemoSeeder extends Seeder
         $started = hrtime(true);
         $this->random = new Randomizer(new Mt19937($seed));
         $termModel = Term::query()->where('code', $term)->first() ?? throw new RuntimeException("El periodo {$term} no existe: corre antes DemoTermSeeder.");
-        $this->admin = User::query()->where('username', 'admin')->first() ?? User::query()->first()
+        $this->admin = User::query()->whereUsername('admin')->first() ?? User::query()->first()
             ?? throw new RuntimeException('Hace falta un usuario para la bitácora: corre antes AdminUserSeeder.');
         $found = Campus::query()->whereIn('code', $campuses)->orderBy('code')->get();
         $previousQueue = config('queue.default');

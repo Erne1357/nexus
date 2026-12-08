@@ -37,7 +37,7 @@ it('AC-04 y CF-07: sin contraseña, la ficha dice «Sin acceso» y «Enviar invi
     expect(textOf($dom->querySelector('[data-testid="user-access"]')))->toBe('Sin acceso')
         ->and($dom->querySelector('[data-testid="grant-access"]'))->toBeNull()
         ->and(textOf($item))->toBe('Enviar invitación')
-        ->and($item->getAttribute('data-confirm-title'))->toBe('¿Enviar invitación a rosa?')
+        ->and($item->getAttribute('data-confirm-title'))->toBe('¿Enviar invitación a ROSA?')
         ->and($item->getAttribute('x-confirm'))->toBe('Le llegan a rosa.ruiz@cdjuarez.tecnm.mx su usuario y un enlace para elegir su contraseña. Vale 7 días.');
 
     $page = personInvitePage($this->rosa)->call('invite');

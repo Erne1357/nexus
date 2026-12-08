@@ -26,7 +26,7 @@ final class SyncStaffMember
     public function handle(string $rfc, string $name, ?string $email, ?StaffType $type): User
     {
         return DB::transaction(function () use ($rfc, $name, $email, $type): User {
-            $user = User::query()->where('username', $rfc)->lockForUpdate()->first() ?? $this->create($rfc, $name, $email);
+            $user = User::query()->whereUsername($rfc)->lockForUpdate()->first() ?? $this->create($rfc, $name, $email);
 
             if ($type !== null && $user->staff_type !== $type) {
                 $old = $user->staff_type?->value;
@@ -54,7 +54,7 @@ final class SyncStaffMember
         try {
             return $this->createStaffUser->handle($rfc, $name, $email);
         } catch (ValidationException $exception) {
-            $taken = User::query()->where('username', $rfc)->first();
+            $taken = User::query()->whereUsername($rfc)->first();
 
             if ($taken !== null) {
                 return $taken;

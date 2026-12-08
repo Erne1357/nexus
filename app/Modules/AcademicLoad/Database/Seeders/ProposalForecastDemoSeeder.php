@@ -722,7 +722,7 @@ final class ProposalForecastDemoSeeder extends Seeder
      */
     private function columnActor(CareerProposal $proposal, ?string $campusId): User
     {
-        return $this->columnHolder($proposal, $campusId) ?: $this->rememberActor('admin', fn (): User => User::query()->where('username', 'admin')->firstOrFail());
+        return $this->columnHolder($proposal, $campusId) ?: $this->rememberActor('admin', fn (): User => User::query()->whereUsername('admin')->firstOrFail());
     }
 
     /**

@@ -92,7 +92,7 @@ final class SyncTeacherAccess
         $user = $teacher->user_id === null ? null : User::query()->lockForUpdate()->findOrFail($teacher->user_id);
 
         if ($user === null) {
-            $user = User::query()->where('username', $teacher->rfc)->lockForUpdate()->first();
+            $user = User::query()->whereUsername($teacher->rfc)->lockForUpdate()->first();
 
             if ($user !== null && ! $this->linkable($user)) {
                 return AccessSync::Conflict;
@@ -105,7 +105,7 @@ final class SyncTeacherAccess
                     $user = $this->createStaffUser->handle($teacher->rfc, $teacher->name, email: $this->freeEmail($teacher->email));
                 } catch (ValidationException $exception) {
                     // Otra sesión (la importación del personal) creó al usuario entre la revisión y el alta.
-                    $user = User::query()->where('username', $teacher->rfc)->lockForUpdate()->first() ?? throw $exception;
+                    $user = User::query()->whereUsername($teacher->rfc)->lockForUpdate()->first() ?? throw $exception;
 
                     if (! $this->linkable($user)) {
                         return AccessSync::Conflict;
