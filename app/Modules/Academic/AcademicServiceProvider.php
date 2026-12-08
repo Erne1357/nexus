@@ -94,7 +94,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * Los catálogos van en Administración. «Materias por colocar» (tarea 1.21, supuesto por confirmar) es la única
+     * Los catálogos van en Administración. «Equivalencias de materias» (tarea 1.118, EXP-03) va en Académico, para quien
+     * las configura (de fábrica, solo el admin). «Materias por colocar» (tarea 1.21, supuesto por confirmar) es la única
      * tarea de Servicios Escolares en Academic, las materias por validar de la migración del SII (D19): va en su área,
      * solo para quien las coloca, después de Alumnos, y abre la lista de planes con el filtro «Por validar».
      */
@@ -109,6 +110,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
                 ability: 'viewAny', arguments: [Subject::class]),
             new NavigationItem('Planes de estudio', 'academic.plans', 'o-rectangle-group', NavigationArea::Administracion, group: NavigationGroup::Catalogos,
                 ability: 'viewAny', arguments: [StudyPlan::class], childRoutes: ['academic.plans.show']),
+            new NavigationItem('Equivalencias de materias', 'academic.subject-equivalences', 'o-arrows-right-left', NavigationArea::Academico, group: NavigationGroup::Experiencia,
+                ability: 'viewAny', arguments: [SubjectEquivalence::class]),
             new NavigationItem('Materias por colocar', 'academic.placements', 'o-queue-list', NavigationArea::ServiciosEscolares,
                 ability: 'validatePlacements', arguments: [StudyPlan::class], order: 10),
         ];
