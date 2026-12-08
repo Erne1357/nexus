@@ -88,6 +88,8 @@ use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Policies\ActivityPolicy;
+use App\Modules\Core\Queries\HomeDestination;
+use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
 use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Core\Settings\SettingRegistry;
@@ -155,6 +157,9 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // `scoped` por lo mismo: guarda en la instancia la huella y el mapa de la petición en curso.
         $this->app->scoped(OrgTree::class, fn (Application $app): OrgTree => new OrgTree($app['cache.store']));
         $this->app->scoped(DrawerIds::class);
+
+        // SEL-22: el Inicio es el mapa salvo que un módulo de la derecha (Staffing) diga otra pantalla de llegada.
+        $this->app->bindIf(HomeDestination::class, NoHomeDestination::class);
 
         // Singleton a propósito: las fuentes de fotos se registran una vez al arrancar (boot) y son closures sin estado;
         // nada de lo que guarda cambia por petición, así que es seguro con Octane.

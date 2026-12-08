@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
 use App\Modules\Scheduling\Queries\CampusMapQuery;
 use Livewire\Attributes\Layout;
@@ -18,11 +19,23 @@ use Livewire\Component;
  * Bandera `config('nexus.campus_map_3d')` (env CAMPUS_MAP_3D, por omisión true): con false vive un marcador estático con el
  * título y el periodo, sin assets de ubicatec ni visor (phpunit.xml la apaga para no pagar WebGL en las pruebas). El mismo
  * marcador sale si no hay publicación del mapa (`mapUrl` nulo).
+ *
+ * SEL-22: si un módulo dice que el Inicio de este perfil es otra pantalla (HomeDestination: el docente en su orden de
+ * selección va a la Oferta), la página redirige ahí, salvo con `?mapa=1`, que pide el mapa.
  */
 new #[Layout('layouts::app', ['fullBleed' => true])] #[Title('Inicio')] class extends Component
 {
     #[Url]
     public ?string $lugar = null;
+
+    public function mount(HomeDestination $destination, Actor $context): void
+    {
+        $other = request()->boolean(HomeDestination::MAP_QUERY) ? null : $destination->urlFor($context);
+
+        if ($other !== null) {
+            $this->redirect($other, navigate: true);
+        }
+    }
 
     /**
      * @return array{map: array<string, mixed>, mapUrl: ?string}
