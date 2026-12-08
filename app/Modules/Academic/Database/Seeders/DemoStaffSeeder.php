@@ -12,6 +12,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\Username;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
@@ -155,7 +156,7 @@ class DemoStaffSeeder extends Seeder
     private function user(string $username, string $name, Role $role, array $scope): User
     {
         $scope = ['campus_id' => null, 'org_unit_id' => null, 'career_id' => null, 'modality_id' => null, ...$scope];
-        $user = User::query()->where('username', $username)->first();
+        $user = User::query()->whereUsername($username)->first();
 
         if ($user === null) {
             return User::factory()
@@ -189,7 +190,7 @@ class DemoStaffSeeder extends Seeder
             ->where('org_unit_id', $unit)
             ->notEnded()
             ->where(fn (Builder $query) => $query
-                ->whereRelation('user', 'username', '<>', $username)
+                ->whereRelation('user', 'username', '<>', Username::normalize($username))
                 ->orWhere('valid_from', '>', $today))
             ->exists();
     }

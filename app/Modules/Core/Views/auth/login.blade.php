@@ -115,8 +115,10 @@
                                         error-field="username"
                                         placeholder="Control o empleado"
                                         autocomplete="username"
-                                        autocapitalize="none"
+                                        autocapitalize="characters"
                                         spellcheck="false"
+                                        class="uppercase"
+                                        x-on:input="const at = $el.selectionStart; $el.value = $el.value.toUpperCase(); $el.setSelectionRange(at, at)"
                                         autofocus
                                         required
                                     />

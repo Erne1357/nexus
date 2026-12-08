@@ -23,7 +23,7 @@ it('MS3: siembra Campus I y Campus II, activos y solo como lugares: EAD, En lín
 it('crea el admin activo, con nombramiento admin, la contraseña inicial configurada y obligado a cambiarla', function () {
     $this->seed(DatabaseSeeder::class);
 
-    $admin = User::where('username', 'admin')->sole();
+    $admin = User::whereUsername('admin')->sole();
 
     expect($admin->is_active)->toBeTrue()
         ->and($admin->must_change_password)->toBeTrue()
@@ -35,7 +35,7 @@ it('AdminUserSeeder da al admin un nombramiento admin sin alcance, desde hoy y s
     $this->seed(DatabaseSeeder::class);
     $this->seed(AdminUserSeeder::class);
 
-    $assignments = User::where('username', 'admin')->sole()->roleAssignments()->get();
+    $assignments = User::whereUsername('admin')->sole()->roleAssignments()->get();
 
     expect($assignments)->toHaveCount(1)
         ->and($assignments->first()->role)->toBe(Role::Admin)
@@ -53,7 +53,7 @@ it('genera y muestra una contraseña aleatoria para el admin en local o testing 
         ->expectsOutputToContain('ADMIN_INITIAL_PASSWORD')
         ->assertSuccessful();
 
-    $admin = User::where('username', 'admin')->sole();
+    $admin = User::whereUsername('admin')->sole();
 
     expect($admin->must_change_password)->toBeTrue()
         ->and(Hash::check('password', $admin->password))->toBeFalse()
@@ -62,7 +62,7 @@ it('genera y muestra una contraseña aleatoria para el admin en local o testing 
 
 it('exige ADMIN_INITIAL_PASSWORD para crear el admin fuera de local y testing', function () {
     $this->seed(DatabaseSeeder::class);
-    User::where('username', 'admin')->sole()->forceFill(['username' => 'admin-anterior'])->save();
+    User::whereUsername('admin')->sole()->forceFill(['username' => 'admin-anterior'])->save();
 
     $this->app->detectEnvironment(fn () => 'production');
     config(['auth.admin_initial_password' => null]);
@@ -70,7 +70,7 @@ it('exige ADMIN_INITIAL_PASSWORD para crear el admin fuera de local y testing', 
     expect(fn () => $this->app->make(AdminUserSeeder::class)->run())
         ->toThrow(RuntimeException::class, 'ADMIN_INITIAL_PASSWORD');
 
-    expect(User::where('username', 'admin')->exists())->toBeFalse();
+    expect(User::whereUsername('admin')->exists())->toBeFalse();
 });
 
 it('no duplica ni pisa lo sembrado al volver a sembrar', function () {
@@ -85,6 +85,6 @@ it('no duplica ni pisa lo sembrado al volver a sembrar', function () {
     expect(Campus::withTrashed()->count())->toBe(2)
         ->and(Campus::where('code', 'C1')->exists())->toBeFalse()
         ->and(Campus::where('code', 'C2')->sole()->name)->toBe('Campus Dos')
-        ->and(User::where('username', 'admin')->count())->toBe(1)
-        ->and(Hash::check('Inicial-2026!', User::where('username', 'admin')->sole()->password))->toBeTrue();
+        ->and(User::whereUsername('admin')->count())->toBe(1)
+        ->and(Hash::check('Inicial-2026!', User::whereUsername('admin')->sole()->password))->toBeTrue();
 });

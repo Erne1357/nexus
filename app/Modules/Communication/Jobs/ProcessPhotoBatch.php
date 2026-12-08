@@ -179,7 +179,7 @@ final class ProcessPhotoBatch implements ShouldQueue
             return $row(PhotoOutcome::Repetida, 'Otro archivo del lote ya traía este usuario.');
         }
 
-        $person = User::query()->whereRaw('lower(username) = ?', [mb_strtolower($key)])->first();
+        $person = User::query()->whereUsername($key)->first();
 
         if ($person === null) {
             return $row(PhotoOutcome::SinPersona, 'No hay personal con ese usuario.');
