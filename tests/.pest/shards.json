@@ -76,6 +76,7 @@
         "Tests\\Browser\\Facilities\\MapEditorStallsDrawTest": 60.0,
         "Tests\\Browser\\Facilities\\MapEditorStallsTest": 108.2,
         "Tests\\Browser\\Facilities\\MapEditorTabsTest": 141.8,
+        "Tests\\Browser\\Facilities\\MapEditorTreesTest": 96.6,
         "Tests\\Browser\\Facilities\\MapEditorViewerTest": 93.3,
         "Tests\\Browser\\Facilities\\RoomsTest": 41.6729,
         "Tests\\Browser\\Faculty\\AvailabilityTest": 43.3222,
@@ -904,6 +905,6 @@
         "Tests\\Unit\\Students\\SubjectStandingTest": 0.0546,
         "Tests\\Unit\\Students\\TrajectorySimulatorTest": 0.2082
     },
-    "checksum": "be5614bb68c002aa66cbed1ae2639e2f",
-    "updated_at": "2026-12-08T01:53:38-06:00"
+    "checksum": "a7e2b964276c7bacbdd3876d76077cfa",
+    "updated_at": "2026-12-08T02:37:21-06:00"
 }

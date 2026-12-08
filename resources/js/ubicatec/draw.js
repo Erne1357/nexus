@@ -22,6 +22,11 @@
 //   command(name)     `finish` cierra, `undo` quita el último punto y `restart` vacía y vuelve a trazar.
 //   cajones           con `row` en la vista previa (una fila de cajones), los cajones de la fila entre sus dos primeros puntos (stalls.js), redibujados en cada vista previa y cambio de puntos; `state()` da `rowStalls` y `rowSide`.
 //   reset()           lo apaga: quita manijas, etiquetas, aviso y vista previa.
+//   árboles           en la pestaña Árboles (S.edit.tab `trees`) no hay formulario y el motor se queda apagado: no toma
+//                     vistas previas y solo presta su arrastre, en la vista de arriba. Oprimir sobre un árbol
+//                     (`trees.at(p)`, de edit.js) lo agarra; al pasar del umbral del toque (6 px) el árbol sigue al
+//                     puntero (`trees.move(id, p)`) y al soltarlo se avisa (`trees.move(id, p, true)`); soltarlo antes
+//                     fue un toque sobre ese árbol (`trees.pick(id)`). Sin árbol bajo el puntero no consume nada.
 //   state()           la sonda window.UbicaTec.drawState(). `snapped` dice a qué se pegó el último punto puesto o
 //                     arrastrado ('vertex', 'segment', 'entrance' o null) y `lastPoint`, dónde quedó: [x, z] en metros sin
 //                     redondear.
@@ -40,7 +45,7 @@ export function snapPoint(p,{walks=[],doors=[],exceptId=null,off=false}={}){
   const onSide=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l)):0;return[a[0]+t*dx,a[1]+t*dz]};
   return near('vertex',ws.flatMap(w=>w.p))||near('segment',ws.flatMap(w=>w.p.slice(1).map((b,i)=>onSide(w.p[i],b))))||near('entrance',doors.map(d=>d.c))||{p,kind:null}}
 
-export default function draw({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected,stage,scene,preview,under,lift,accent,mergeGeoms,line}){
+export default function draw({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected,stage,scene,preview,under,lift,accent,mergeGeoms,line,trees}){
 // Mínimo y máximo de puntos de cada forma que se dibuja (MapShape); el servidor los valida al guardar.
 const LIM={polygon:[3,60],line:[2,60],segment:[2,2]};
 const r2=v=>Math.round(v*100)/100,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -89,7 +94,7 @@ function tick(){if(!on)return;raf=requestAnimationFrame(tick);place()}
 // ---------- cambios ----------
 const emit=closed=>window.dispatchEvent(new CustomEvent('map-points-drawn',{detail:{points:pts.map(p=>[r2(p[0]),r2(p[1])]),closed,seq:++seq}}));
 function close(){adding=pts.length<LIM[shape][0];emit(!adding);show();return true}
-function onPreview(d){const got=(Array.isArray(d.points)?d.points:[]).filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])).map(p=>[p[0],p[1]]);
+function onPreview(d){if(S.edit?.tab==='trees')return;const got=(Array.isArray(d.points)?d.points:[]).filter(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])).map(p=>[p[0],p[1]]);
   // Antes de cualquier salida: toda vista previa, también la que enciende y la que es eco, dice la forma y si hay pegado.
   shape=LIM[d.shape]?d.shape:'polygon';snap=!!d.snap;row=d.row&&typeof d.row==='object'?d.row:null;
   // setView vuela desde donde esté la cámara: solo si hace falta, para no cortar el vuelo que abrió el elemento; y ahí la cámara va al contorno.
@@ -116,19 +121,23 @@ function key(e){if(!on||S.view!=='2d')return false;const undo=(e.ctrlKey||e.meta
   return true}
 
 // ---------- arrastre ----------
-function pointerDown(e){if(!on||adding||drag||e.button||S.view!=='2d')return false;
-  // Las manijas se acomodan en cada cuadro: aquí se ponen al día antes de lanzar el rayo. Sobre la de un lado gana la de un punto.
-  under(e);place();hs.updateMatrixWorld(true);const hit=ray.intersectObjects(hs.children,false),h=(hit.find(x=>!x.object.userData.mid)||hit[0])?.object.userData;if(!h)return false;
-  drag={i:h.i,mid:h.mid,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};if(!h.mid&&sel!==h.i){sel=h.i;show()}
+function pointerDown(e){if(drag||e.button||S.view!=='2d')return false;let h;
+  if(S.edit?.tab==='trees'){const p=under(e);h={tree:p&&trees.at(p)};if(!h.tree)return false}
+  else{if(!on||adding)return false;
+    // Las manijas se acomodan en cada cuadro: aquí se ponen al día antes de lanzar el rayo. Sobre la de un lado gana la de un punto.
+    under(e);place();hs.updateMatrixWorld(true);const hit=ray.intersectObjects(hs.children,false);h=(hit.find(x=>!x.object.userData.mid)||hit[0])?.object.userData;if(!h)return false}
+  drag={i:h.i,mid:h.mid,tree:h.tree,id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};if(!h.tree&&!h.mid&&sel!==h.i){sel=h.i;show()}
   controls.enabled=false;try{stage.setPointerCapture(e.pointerId)}catch(err){} // un evento sintético (las pruebas) no tiene puntero activo
   return true}
 function pointerMove(e){if(!drag)return false;if(e.pointerId!==drag.id||!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=6)return true;
   const p=under(e);if(!p)return true;
+  if(drag.tree){drag.moved=true;drag.p=p;trees.move(drag.tree,p);return true}
   // La manija del centro de un lado se vuelve un punto nuevo, después del primero de ese lado, al empezar a moverse.
   if(drag.mid){drag.mid=false;drag.ins=true;pts.splice(++drag.i,0,[0,0]);sel=drag.i}
   drag.moved=true;drag.p=p;land(p,e);pts[drag.i]=[r2(p.x),r2(p.z)];show();return true}
 function pointerUp(e){if(!drag)return false;if(e.pointerId!==drag.id)return true;
   const d=drag;drag=null;controls.enabled=true;try{stage.releasePointerCapture(d.id)}catch(err){}
+  if(d.tree){if(d.moved)trees.move(d.tree,d.p,true);else trees.pick(d.tree);return true}
   // Al soltar, el punto se pega (con Alt en ese momento, no) y la marca del pegado se va.
   if(d.moved)pts[d.i]=land(d.p,e);
   if(d.later){const kept=pts[d.i];pts=d.later;if(d.moved){if(d.ins)pts.splice(d.i,0,kept);else if(d.i<pts.length)pts[d.i]=kept}if(sel>=pts.length)sel=-1}
