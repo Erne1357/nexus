@@ -4,6 +4,7 @@ use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectEquivalence;
+use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Enums\Role;
@@ -125,6 +126,24 @@ it('EXP-06: el drawer dice con qué materia equivalente cuenta en su experiencia
         ->assertSee('por equivalencia con')
         ->assertSee('AEF-1031')
         ->assertDontSeeHtml('data-testid="selection-out-of-profile"');
+});
+
+it('SEL-01: si al guardar el salón una sesión lo rechaza, el error sale bajo «Salón» del drawer y no se toma', function () {
+    InterdepartmentalAgreement::factory()->create([
+        'term_id' => $this->group->term_id, 'campus_id' => $this->group->campus_id, 'modality_id' => $this->group->modality_id,
+        'room_id' => $this->room->id, 'day' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00',
+    ]);
+
+    selectionDrawer($this->uno->user)
+        ->call('open', $this->group->id)
+        ->assertSee('Tomar en A1')
+        ->call('take')
+        ->assertHasErrors(['room'])
+        ->assertHasNoErrors(['session', 'room_id'])
+        ->assertSet('show', true)
+        ->assertSeeHtml('role="alert">El salón A1 ya está pedido para otro grupo');
+
+    expect($this->group->fresh()->teacher_id)->toBeNull();
 });
 
 it('en su turno suelta un grupo que tomó', function () {

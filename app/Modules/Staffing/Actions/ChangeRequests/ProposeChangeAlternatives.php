@@ -372,7 +372,7 @@ final class ProposeChangeAlternatives
         foreach ($impact['affected_groups'] as $affected) {
             $other = $state->group((string) $affected['id']);
 
-            if ($other !== null && $other->id !== $group->id && $other->isActive && $other->modalityId === $group->modality_id && $other->departmentId === $group->department_id
+            if ($other !== null && $other->id !== $group->id && $other->isActive && $other->modalityId === $group->modality_id && $other->departmentId === $group->teachingDepartmentId()
                 && $other->campusId === (string) $group->campus_id) {
                 $ids[] = $other->id;
             }

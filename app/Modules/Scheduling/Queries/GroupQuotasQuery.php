@@ -99,7 +99,7 @@ final class GroupQuotasQuery
             'capacity' => $group->capacity,
             'counted' => (int) $quotas->sum('max_seats'),
             'proposed' => (int) $agreements->sum('max_seats'),
-            'department' => $this->department(KeyLookup::findOrFail(Department::withTrashed(), $group->department_id)),
+            'department' => $this->department(KeyLookup::findOrFail(Department::withTrashed(), $group->teachingDepartmentId())),
             'rows' => $rows,
             'addable' => $this->addable($group, array_merge($quotas->pluck('career_id')->all(), $agreements->pluck('career_id')->all())),
         ];
@@ -141,7 +141,7 @@ final class GroupQuotasQuery
                 'code' => $career->code,
                 'name' => $career->name,
                 'department' => $this->department($career->department),
-                'needs_agreement' => $career->department_id !== $group->department_id,
+                'needs_agreement' => $career->department_id !== $group->teachingDepartmentId(),
             ])
             ->values()
             ->all();

@@ -100,6 +100,7 @@ final class ActivityEvents
         'career_load_validated' => 'Carga de la carrera validada',
         'load_groups_reviewed' => 'Grupos de la carga marcados como revisados',
         'load_group_unreviewed' => 'Marca de revisión de un grupo quitada',
+        'load_group_followed_teaching_department' => 'Grupo movido al departamento que lo imparte',
         'load_observation_resolved' => 'Observación de carga atendida',
         'department_load_validated' => 'Carga del departamento validada',
         'credential_requested' => 'Credencial solicitada',

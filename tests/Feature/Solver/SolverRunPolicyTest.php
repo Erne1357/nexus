@@ -119,3 +119,16 @@ it('el coordinador no ve la corrida de una carga de otro departamento sin grupos
     expect($coordinador->can('view', $this->departmentRun))->toBeFalse()
         ->and($coordinador->can('view', $otherLoad))->toBeTrue();
 });
+
+it('GD-01: la carga que toca la carrera es la del departamento que imparte su grupo, no la del de la materia', function () {
+    $coordinador = solverUser(Role::Coordinador, ['career_id' => careerKey(20)]);
+    Group::factory()->create([
+        'term_id' => $this->departmentRun->term_id, 'modality_id' => $this->presencial->id, 'owner_career_id' => careerKey(20),
+        'subject_id' => Subject::factory()->create(['department_id' => departmentKey(11)])->id, 'teaching_department_id' => departmentKey(10),
+    ]);
+    $subjectLoad = SolverRun::factory()->done()->create(['term_id' => $this->departmentRun->term_id, 'modality_id' => $this->presencial->id, 'department_id' => departmentKey(11)]);
+
+    expect($coordinador->can('view', $this->departmentRun))->toBeTrue()
+        ->and($coordinador->can('view', $subjectLoad))->toBeFalse()
+        ->and(app(CareerLoadsQuery::class)->departmentsOf($this->departmentRun->term_id, $this->presencial->id, careerKey(20)))->toBe([departmentKey(10)]);
+});
