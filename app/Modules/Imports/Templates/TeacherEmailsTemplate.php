@@ -118,7 +118,7 @@ class TeacherEmailsTemplate extends ImportTemplate
         }
 
         if (is_string($row['email']) && mb_check_encoding($row['email'], 'UTF-8')) {
-            $row['email'] = EmailAddress::complete($row['email'], (string) config('nexus.institutional_email_domain'));
+            $row['email'] = EmailAddress::complete($row['email'], fn (): string => (string) config('nexus.institutional_email_domain'));
         }
 
         return $row;

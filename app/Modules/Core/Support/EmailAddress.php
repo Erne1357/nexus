@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Support;
 
+use Closure;
 use Normalizer;
 
 /**
@@ -21,9 +22,9 @@ final class EmailAddress
 
     /**
      * Lo capturado sin espacios, con las letras compuestas (una «ñ» pegada como `n` + tilde queda «ñ») y en minúsculas (con `mb_strtolower`, que respeta la «ñ»), con `@dominio` si solo trae la
-     * parte local; si trae arroba se deja como viene, para que quien valida vea el otro dominio. Vacío sigue vacío.
+     * parte local (el dominio puede ser un Closure, que solo se llama entonces); si trae arroba se deja como viene, para que quien valida vea el otro dominio. Vacío sigue vacío.
      */
-    public static function complete(?string $input, string $domain): string
+    public static function complete(?string $input, string|Closure $domain): string
     {
         $input = mb_strtolower(self::composed(trim((string) $input)));
 
@@ -31,7 +32,7 @@ final class EmailAddress
             return $input;
         }
 
-        return $input.'@'.mb_strtolower($domain);
+        return $input.'@'.mb_strtolower($domain instanceof Closure ? $domain() : $domain);
     }
 
     /**
