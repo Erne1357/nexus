@@ -4,6 +4,7 @@ use App\Modules\Academic\Enums\SubjectEquivalenceKind;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectEquivalence;
+use App\Modules\Academic\Queries\SubjectEquivalencesQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\User;
@@ -88,6 +89,73 @@ it('EXP-04: no se veta una materia consigo misma ni una de fuera de la familia',
         ->assertHasErrors('vetoB');
 
     expect(SubjectEquivalence::query()->count())->toBe(0);
+});
+
+it('EXP-02: la familia por nombre muestra sus materias inactivas y borradas, marcadas, y el admin las puede vetar', function () {
+    $this->old->update(['is_active' => false]);
+    $deleted = Subject::factory()->create(['code' => 'AEF-0002', 'name' => 'Fundamentos de Base de Datos']);
+    $deleted->delete();
+
+    $this->actingAs($this->admin)->get(route('academic.subject-equivalences'))
+        ->assertOk()
+        ->assertSeeInOrder(['AEF-0002', 'AEF-1031', 'CBD-2416']);
+
+    Livewire::actingAs($this->admin)->test('academic::pages.subject-equivalences')
+        ->call('openFamily', $this->new->name_key)
+        ->assertSeeHtml('data-testid="family-panel"')
+        ->assertSeeInOrder(['AEF-0002', 'Borrada', 'AEF-1031', 'Inactiva', 'CBD-2416'])
+        ->set('vetoA', $this->new->id)
+        ->set('vetoB', $deleted->id)
+        ->call('veto')
+        ->assertHasNoErrors()
+        ->set('vetoA', $this->new->id)
+        ->set('vetoB', $this->old->id)
+        ->call('veto')
+        ->assertHasNoErrors();
+
+    expect(SubjectEquivalence::query()->where('kind', SubjectEquivalenceKind::NotEquivalent)->count())->toBe(2);
+});
+
+it('EXP-04: el número de vetos de una familia solo cuenta los vetos entre sus propias materias', function () {
+    $twin = Subject::factory()->create(['code' => 'QUI-2001', 'name' => 'Quimica organica']);
+    SubjectEquivalence::factory()->between($this->old, $this->unrelated)->veto()->create();
+    SubjectEquivalence::factory()->between($this->new, $twin)->veto()->create();
+    $inside = SubjectEquivalence::factory()->between($this->unrelated, $twin)->veto()->create();
+
+    $this->actingAs($this->admin);
+    $vetoes = collect(app(SubjectEquivalencesQuery::class)->families()->items())->pluck('vetoes', 'key')->all();
+
+    expect($vetoes)->toBe([$this->new->name_key => 0, $twin->name_key => 1]);
+
+    Livewire::actingAs($this->admin)->test('academic::pages.subject-equivalences')
+        ->call('openFamily', $twin->name_key)
+        ->assertSeeHtml('data-testid="veto-'.$inside->id.'"');
+});
+
+it('EXP-03: aceptar una sugerencia es todo o nada: si falla un par, no queda ninguno', function () {
+    Subject::factory()->create(['code' => 'INC-2005', 'name' => 'Algoritmos y Lenguajes de Programacion']);
+    $saves = 0;
+    SubjectEquivalence::saving(function () use (&$saves): void {
+        if (++$saves === 2) {
+            throw new RuntimeException('Falla a propósito el segundo par.');
+        }
+    });
+
+    expect(fn () => Livewire::actingAs($this->admin)->test('academic::pages.subject-equivalences')
+        ->call('accept', $this->algorithms->name_key, $this->programming->name_key))
+        ->toThrow(RuntimeException::class);
+
+    SubjectEquivalence::flushEventListeners();
+
+    expect(SubjectEquivalence::query()->withTrashed()->count())->toBe(0);
+});
+
+it('el drawer de una familia que ya no casa por nombre conserva su título y su botón de cerrar', function () {
+    Livewire::actingAs($this->admin)->test('academic::pages.subject-equivalences')
+        ->call('openFamily', 'YA NO EXISTE')
+        ->assertSee('Estas materias ya no casan por nombre.')
+        ->assertSeeHtml('id="equivalences-drawer-title"')
+        ->assertSeeHtml('aria-label="Cerrar el panel"');
 });
 
 it('EXP-03: sugiere los pares parecidos (Jaccard de 0.6 o más); aceptar los declara y descartar los veta', function () {

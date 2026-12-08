@@ -5,6 +5,7 @@ use App\Modules\Academic\Actions\RevokeSubjectEquivalence;
 use App\Modules\Academic\Enums\SubjectEquivalenceKind;
 use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Academic\Queries\SubjectEquivalencesQuery;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Session;
@@ -152,7 +153,7 @@ new #[Title('Equivalencias de materias')] class extends Component
             'in' => 'Elige una materia de esta familia.',
         ]);
 
-        $declare->handle($equivalences->subjectOrFail($this->vetoA), $equivalences->subjectOrFail($this->vetoB), SubjectEquivalenceKind::NotEquivalent, auth()->user());
+        $declare->handle($equivalences->familySubjectOrFail($this->vetoA), $equivalences->familySubjectOrFail($this->vetoB), SubjectEquivalenceKind::NotEquivalent, auth()->user());
         $this->reset('vetoA', 'vetoB');
         $this->success('Marcadas como no equivalentes');
     }
@@ -203,13 +204,17 @@ new #[Title('Equivalencias de materias')] class extends Component
     {
         $this->authorize('manage', SubjectEquivalence::class);
 
-        foreach ($equivalences->idsWithKey($left) as $a) {
-            foreach ($equivalences->idsWithKey($right) as $b) {
-                if ($a !== $b) {
-                    $declare->handle($equivalences->subjectOrFail($a), $equivalences->subjectOrFail($b), $kind, auth()->user(), $note);
+        // Todo o nada: si falla un par, no queda la sugerencia aceptada o descartada a medias. Las transacciones de la
+        // Action quedan como savepoints y SubjectEquivalenceChanged sale una vez, al confirmar esta.
+        DB::transaction(function () use ($left, $right, $kind, $note, $equivalences, $declare): void {
+            foreach ($equivalences->idsWithKey($left) as $a) {
+                foreach ($equivalences->idsWithKey($right) as $b) {
+                    if ($a !== $b) {
+                        $declare->handle($equivalences->subjectOrFail($a), $equivalences->subjectOrFail($b), $kind, auth()->user(), $note);
+                    }
                 }
             }
-        }
+        });
     }
 
     /**

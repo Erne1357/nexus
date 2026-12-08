@@ -15,12 +15,13 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 /**
- * Lecturas de la pantalla «Equivalencias de materias» (tarea 1.118, EXP-02 a EXP-04): las familias de materias activas
- * que casan solas por su nombre normalizado, con sus vetos; las sugerencias por parecido de palabras (Jaccard de 0.6 o
+ * Lecturas de la pantalla «Equivalencias de materias» (tarea 1.118, EXP-02 a EXP-04): las familias de materias que
+ * casan solas por su nombre normalizado, también las inactivas y las borradas (EXP-02 las cuenta), con sus vetos; las
+ * sugerencias por parecido de palabras (Jaccard de 0.6 o
  * más entre llaves distintas, EXP-03), sin los pares que ya tienen una declaración vigente; y las declaraciones
  * vigentes. La búsqueda va por clave o nombre, sin distinguir mayúsculas ni acentos (también por la llave).
  *
- * @phpstan-type SubjectRow array{id: string, code: string, name: string, department: ?string}
+ * @phpstan-type SubjectRow array{id: string, code: string, name: string, department: ?string, active: bool, deleted: bool}
  */
 final class SubjectEquivalencesQuery
 {
@@ -30,44 +31,48 @@ final class SubjectEquivalencesQuery
     private const int MIN_OVERLAP_DENOMINATOR = 5;
 
     /**
-     * Las familias por nombre (EXP-02): cada llave con dos o más materias activas, por llave, con sus materias y cuántos
-     * vetos vigentes hay entre ellas.
+     * Las familias por nombre (EXP-02): cada llave con dos o más materias, activas o no, borradas o no, por llave, con
+     * sus materias y cuántos vetos vigentes hay entre ellas (los dos lados en la familia, como en family()).
      *
      * @return LengthAwarePaginatorContract<int, array{key: string, subjects: list<SubjectRow>, vetoes: int}>
      */
     public function families(string $search = '', int $perPage = 20): LengthAwarePaginatorContract
     {
-        $keys = $this->active()
+        $keys = Subject::query()->withTrashed()
             ->whereNotNull('name_key')->where('name_key', '<>', '')
             ->groupBy('name_key')
             ->havingRaw('count(*) > 1')
-            ->when(trim($search) !== '', fn (Builder $query) => $query->whereIn('name_key', $this->matching($search)->select('name_key')))
+            ->when(trim($search) !== '', fn (Builder $query) => $query->whereIn('name_key', $this->matching($search, all: true)->select('name_key')))
             ->orderBy('name_key')
             ->pluck('name_key');
 
         $page = LengthAwarePaginator::resolveCurrentPage();
         $shown = $keys->forPage($page, $perPage)->values();
-        $subjects = $this->subjectsByKey($shown->all());
+        $subjects = $this->subjectsByKey($shown->all(), all: true);
         $vetoes = $this->vetoesAmong(array_column(array_merge([], ...array_values($subjects)), 'id'));
 
-        $items = $shown->map(fn (string $key): array => [
-            'key' => $key,
-            'subjects' => $subjects[$key] ?? [],
-            'vetoes' => collect($vetoes)->filter(fn (array $veto): bool => in_array($veto['a'], array_column($subjects[$key] ?? [], 'id'), true))->count(),
-        ]);
+        $items = $shown->map(function (string $key) use ($subjects, $vetoes): array {
+            $ids = array_flip(array_column($subjects[$key] ?? [], 'id'));
+
+            return [
+                'key' => $key,
+                'subjects' => $subjects[$key] ?? [],
+                'vetoes' => count(array_filter($vetoes, fn (array $veto): bool => isset($ids[$veto['a']], $ids[$veto['b']]))),
+            ];
+        });
 
         return new LengthAwarePaginator($items, $keys->count(), $perPage, $page, ['path' => LengthAwarePaginator::resolveCurrentPath()]);
     }
 
     /**
-     * Una familia por nombre, para su drawer: sus materias activas y los vetos vigentes entre ellas, o null si ya no es
-     * una familia (menos de dos materias).
+     * Una familia por nombre, para su drawer: sus materias (también las inactivas y las borradas) y los vetos vigentes
+     * entre ellas, o null si ya no es una familia (menos de dos materias).
      *
      * @return ?array{key: string, subjects: list<SubjectRow>, vetoes: list<array{id: string, a: string, b: string}>}
      */
     public function family(string $key): ?array
     {
-        $subjects = $this->subjectsByKey([$key])[$key] ?? [];
+        $subjects = $this->subjectsByKey([$key], all: true)[$key] ?? [];
 
         if (count($subjects) < 2) {
             return null;
@@ -166,6 +171,17 @@ final class SubjectEquivalencesQuery
     }
 
     /**
+     * Una materia de una familia para vetar un par (EXP-04): puede estar inactiva o borrada, porque también cuenta por
+     * nombre.
+     *
+     * @throws ModelNotFoundException<Subject>
+     */
+    public function familySubjectOrFail(string $id): Subject
+    {
+        return KeyLookup::findOrFail(Subject::query()->withTrashed(), $id);
+    }
+
+    /**
      * Las opciones del buscador de materias del drawer «Declarar», a lo más `$limit`, por clave.
      *
      * @return list<SubjectRow>
@@ -180,7 +196,7 @@ final class SubjectEquivalencesQuery
             ->with(['department' => fn ($query) => $query->withTrashed()->select(['id', 'code'])])
             ->orderBy('code')
             ->limit($limit)
-            ->get(['id', 'code', 'name', 'department_id'])
+            ->get(['id', 'code', 'name', 'department_id', 'is_active', 'deleted_at'])
             ->map(self::row(...))
             ->all();
     }
@@ -194,33 +210,35 @@ final class SubjectEquivalencesQuery
     }
 
     /**
-     * Las materias activas cuya clave o nombre contiene el texto, o cuya llave contiene la del texto.
+     * Las materias activas (con `$all`, todas, también las borradas) cuya clave o nombre contiene el texto, o cuya llave
+     * contiene la del texto.
      *
      * @return Builder<Subject>
      */
-    private function matching(string $search): Builder
+    private function matching(string $search, bool $all = false): Builder
     {
         $key = SubjectNameKey::of($search);
 
-        return $this->active()->where(fn (Builder $query) => $query
+        return ($all ? Subject::query()->withTrashed() : $this->active())->where(fn (Builder $query) => $query
             ->tap(fn (Builder $query) => TextSearch::apply($query, ['code', 'name'], $search))
             ->when($key !== '', fn (Builder $query) => $query->orWhereLike('name_key', '%'.TextSearch::escape($key).'%')));
     }
 
     /**
-     * Las materias activas por llave, por clave; todas las llaves con `$keys` en null.
+     * Las materias activas (con `$all`, todas, también las borradas) por llave, por clave; todas las llaves con `$keys`
+     * en null.
      *
      * @param  list<string>|null  $keys
      * @return array<string, list<SubjectRow>>
      */
-    private function subjectsByKey(?array $keys): array
+    private function subjectsByKey(?array $keys, bool $all = false): array
     {
-        return $this->active()
+        return ($all ? Subject::query()->withTrashed() : $this->active())
             ->whereNotNull('name_key')->where('name_key', '<>', '')
             ->when($keys !== null, fn (Builder $query) => $query->whereIn('name_key', $keys))
             ->with(['department' => fn ($query) => $query->withTrashed()->select(['id', 'code'])])
             ->orderBy('code')
-            ->get(['id', 'code', 'name', 'name_key', 'department_id'])
+            ->get(['id', 'code', 'name', 'name_key', 'department_id', 'is_active', 'deleted_at'])
             ->groupBy('name_key')
             ->map(fn (Collection $subjects): array => $subjects->map(self::row(...))->values()->all())
             ->all();
@@ -304,6 +322,13 @@ final class SubjectEquivalencesQuery
      */
     private static function row(Subject $subject): array
     {
-        return ['id' => $subject->id, 'code' => $subject->code, 'name' => $subject->name, 'department' => $subject->department?->code];
+        return [
+            'id' => $subject->id,
+            'code' => $subject->code,
+            'name' => $subject->name,
+            'department' => $subject->department?->code,
+            'active' => (bool) $subject->is_active,
+            'deleted' => $subject->deleted_at !== null,
+        ];
     }
 }

@@ -43,7 +43,7 @@
                                 <p class="font-semibold">{{ $row['subjects'][0]['name'] }}</p>
                                 <p class="flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-neutral">
                                     @foreach ($row['subjects'] as $subject)
-                                        <span><span class="font-mono">{{ $subject['code'] }}</span> {{ $subject['name'] }}@if ($subject['department']) · {{ $subject['department'] }}@endif</span>
+                                        <span><span class="font-mono">{{ $subject['code'] }}</span> {{ $subject['name'] }}@if ($subject['department']) · {{ $subject['department'] }}@endif{{ $subject['deleted'] ? ' · Borrada' : ($subject['active'] ? '' : ' · Inactiva') }}</span>
                                     @endforeach
                                 </p>
                             </div>
@@ -97,7 +97,13 @@
         @if ($panel === 'family' && $family !== null)
             @include('academic::subject-equivalences.family-panel')
         @elseif ($panel === 'family')
-            <p class="p-5 text-neutral">Estas materias ya no casan por nombre.</p>
+            <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
+                <div class="min-w-0 flex-1">
+                    <h2 id="equivalences-drawer-title" class="text-xl font-bold leading-tight">Familia por nombre</h2>
+                    <p class="mt-1 text-neutral">Estas materias ya no casan por nombre.</p>
+                </div>
+                <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle" @click="close()" aria-label="Cerrar el panel" />
+            </header>
         @elseif ($panel === 'declare')
             @include('academic::subject-equivalences.declare-panel')
         @endif

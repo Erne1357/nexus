@@ -7,7 +7,7 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <h2 id="equivalences-drawer-title" class="text-xl font-bold leading-tight">{{ $family['subjects'][0]['name'] }}</h2>
-            <p class="mt-1 text-neutral">Se llaman igual, así que la experiencia en una cuenta en las demás. Veta los pares que no son la misma materia.</p>
+            <p class="mt-1 text-neutral">Se llaman igual, así que la experiencia en una cuenta en las demás, aunque una esté inactiva o borrada. Veta los pares que no son la misma materia.</p>
         </div>
         <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle" @click="close()" aria-label="Cerrar el panel" />
     </header>
@@ -17,6 +17,11 @@
             @foreach ($family['subjects'] as $subject)
                 <li class="px-3.5 py-2.5" wire:key="family-subject-{{ $subject['id'] }}">
                     <span class="font-mono font-semibold">{{ $subject['code'] }}</span> {{ $subject['name'] }}@if ($subject['department'])<span class="text-neutral"> · {{ $subject['department'] }}</span>@endif
+                    @if ($subject['deleted'])
+                        <x-core::status-badge tone="neutral" label="Borrada" class="ms-1" />
+                    @elseif (! $subject['active'])
+                        <x-core::status-badge tone="neutral" label="Inactiva" class="ms-1" />
+                    @endif
                 </li>
             @endforeach
         </ul>
