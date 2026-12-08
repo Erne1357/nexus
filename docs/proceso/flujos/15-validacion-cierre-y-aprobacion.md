@@ -31,16 +31,21 @@ cerrada, aprobada o publicada. Lo que sigue es la [publicación](16-publicacion-
 |---|---|---|
 | «Validar la carga» de la carrera (`/validacion/carga/carrera`) | Académico › Validación, para quien tiene `staffing.load_validation.career` y no el del departamento. No depende de la carga oculta (MN-05) ni de la etapa (MN-06). | El aviso «Atendieron tu observación». |
 | «Validar la carga» del departamento (`/validacion/carga/departamento`) | Académico › Validación, para el jefe y el JPD. El jefe enfocado (MN-09) la conserva en su menú. No depende de la carga oculta ni de la etapa. | El aviso «La coordinación de … validó la carga». |
-| «Cierre de la carga» (`/staffing/closing`) | Carga académica › Cierre y publicación, para quien tiene `academic_load.load.close`, mientras el periodo tenga una carga en curso (MN-04). Al jefe, solo en las etapas de cierre y publicación de su carga (MN-06): carga en Asignación, Ajustes, Cerrada, Aprobada, Publicada o Re-análisis. Al jefe enfocado (MN-09), nunca. Subdirección, mientras la carga académica esté visible (MN-05). | Los avisos de la campana «Subdirección reabrió la carga de …», «Subdirección dio el visto bueno a la carga de …» y, a Subdirección, «La carga de … espera tu visto bueno»; «Cerrar re-análisis» en la pantalla de re-análisis ([flujo 17](17-reanalisis.md)); «Abrir en Cierre de la carga» en el cajón de «Avance del cierre»; la dirección. |
+| «Cierre de la carga» (`/staffing/closing`) | Carga académica › Cierre y publicación, para quien tiene `academic_load.load.close`, mientras el periodo tenga una carga en curso (MN-04). Al jefe, solo en las etapas de cierre y publicación de su carga (MN-06): carga en Asignación, Ajustes, Cerrada, Aprobada, Publicada o Re-análisis. Al jefe enfocado (MN-09), nunca. Subdirección, mientras la carga académica esté visible (MN-05). | Los avisos de la campana «Subdirección reabrió la carga de …», «Subdirección dio el visto bueno a la carga de …» y, a Subdirección, «La carga de … espera tu visto bueno»; «Cerrar re-análisis» en la pantalla de re-análisis ([flujo 17](17-reanalisis.md)); «Abrir en Cierre de la carga» en el cajón de «Avance del cierre»; la franja de «Validar la carga» del departamento; la dirección. |
 | «Avance del cierre» (`/staffing/closing-board`) | Carga académica › Cierre y publicación, para quien tiene `academic_load.load.reopen` (Subdirección y el admin), mientras haya carga en curso y la carga académica esté visible. | — |
 
 El jefe enfocado (MN-09) es el jefe de un departamento académico con el parámetro «Jefes de departamento enfocados en
 validar» (`core.department_heads_focused`) encendido, que es lo de fábrica: su menú, el buscador, la banda y los atajos
 de Inicio solo traen Inicio, Mi espacio, «Validar catálogos» y «Validar la carga» del departamento. Las demás pantallas
-le abren por enlace o por la campana, con su permiso y su etapa. Para cerrar la carga por primera vez desde Asignación no
-le llega un aviso del cierre ni hay un enlace a «Cierre de la carga» desde las pantallas de su menú: llega por la
-dirección. Con el
-parámetro apagado, la ve en el menú según su etapa.
+le abren por enlace o por la campana, con su permiso y su etapa. Para llegar a «Cierre de la carga» y a
+«Carga por docente» sin el menú, «Validar la carga» del departamento trae una franja (`staffing::components.closing-strip`,
+`ClosingStripQuery`; carga en diferido porque su cuenta corre el validador). Con la carga en Asignación o en Re-análisis,
+a quien la puede cerrar le dice «Faltan N grupos y N trámites para cerrar» o «Lista para cerrar», con la misma cuenta de
+«Cierre de la carga». Lleva a «Cierre de la carga» (`academic_load.load.close`), a «Carga por docente»
+(`staffing.teacher_load.view`), a «Orden de selección» (con la condición de esa entrada del menú: una selección a la
+vista de su departamento) y, con la carga publicada o en re-análisis, a «Re-análisis de la carga». Con la carga publicada
+dice las dos salidas: Subdirección la reabre o el jefe inicia un re-análisis. Cada enlace sale solo con el permiso de su
+pantalla. Con el parámetro apagado, el jefe ve «Cierre de la carga» en el menú según su etapa.
 
 ## Diagrama
 
