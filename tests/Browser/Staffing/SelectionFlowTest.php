@@ -49,6 +49,44 @@ it('el docente en su turno toma grupo y salón y termina su carga', function () 
         ->and($world->entryOf($uno)->status)->not->toBe(SelectionEntryStatus::Waiting);
 });
 
+it('SEL-30: el administrador abre «Turnos del día» y da más tiempo a un turno; ve su fin nuevo, el siguiente no se mueve, el cajón sobrevive al refresco y no hay desborde a 390 px', function () {
+    $world = SelectionWorld::create();
+    $world->selection->update(['starts_at' => CarbonImmutable::now()->subHour()]);
+    $world->admin->update(['username' => 'admin.seleccion']);
+    $uno = $world->teacher(name: 'Docente Uno');
+    $dos = $world->teacher(slotStartsAt: CarbonImmutable::now()->addMinutes(25), position: 2, name: 'Docente Dos');
+    $entry = $world->entryOf($uno);
+    $next = $world->entryOf($dos);
+    $endsAt = $entry->slot_ends_at->addMinutes(15)->setTimezone(config('app.timezone'))->format('H:i');
+
+    visit('/login')
+        ->fill('username', 'admin.seleccion')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->navigate('/staffing/orden-de-seleccion?seleccion='.$world->selection->id)
+        ->click('[data-testid="tab-day"]')
+        ->waitForText('En su turno')
+        ->click('[data-testid="day-extend-'.$entry->id.'"]')
+        ->waitForText('Otros minutos')
+        ->fill('[data-testid="extend-turn-minutes"]', '15')
+        // Pasa un refresco (wire:poll.10s): el cajón sigue abierto y conserva lo escrito.
+        ->wait(11)
+        ->assertVisible('[data-testid="extend-turn-save"]')
+        ->assertValue('[data-testid="extend-turn-minutes"]', '15')
+        ->click('[data-testid="extend-turn-save"]')
+        ->waitForText('Turno alargado')
+        ->assertSee($endsAt)
+        ->screenshot(filename: 'selection-day-desktop')
+        ->resize(390, 844)
+        ->screenshot(filename: 'selection-day-390')
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->assertNoJavaScriptErrors();
+
+    expect($world->entryOf($uno)->slot_ends_at->equalTo($entry->slot_ends_at->addMinutes(15)))->toBeTrue()
+        ->and($world->entryOf($dos)->slot_starts_at->equalTo($next->slot_starts_at))->toBeTrue()
+        ->and($world->entryOf($dos)->slot_ends_at->equalTo($next->slot_ends_at))->toBeTrue();
+});
+
 it('el docente siguiente ve el grupo tomado por el anterior', function () {
     $world = SelectionWorld::create();
     $uno = $world->teacher(base: 5, name: 'Docente Uno');
