@@ -1,15 +1,15 @@
 # Correo y avisos: cómo le llega un aviso a una persona
 
 > **Qué es este archivo.** Cómo funciona hoy este proceso en Nexus, reconstruido del código de `develop`
-> (commit `c69e88a5`, 7 de diciembre de 2026). Describe lo que el sistema hace, no lo que debería hacer. Quien cambie
+> (commit `c69e88a5`, 7 de diciembre de 2026; credenciales temporales, CF-11, el 8 de diciembre de 2026). Describe lo que el sistema hace, no lo que debería hacer. Quien cambie
 > el proceso actualiza este archivo en el mismo PR. Índice y simbología: [README.md](README.md).
 
 ## Resumen
 
 Cuando un proceso tiene algo que avisar, su módulo busca a quien ocupa el puesto que lo atiende (por permiso y
 alcance) y le manda una copia del aviso a cada persona. Los avisos de los procesos siempre quedan en la campana; si la
-clase del aviso lo pide, también sale un correo por la cola. La invitación de acceso, el aviso de cambio de correo y el
-enlace para restablecer la contraseña van solo por correo, sin campana. Todo correo de un aviso pasa por tres guardias
+clase del aviso lo pide, también sale un correo por la cola. La invitación de acceso, las credenciales temporales, el
+aviso de cambio de correo y el enlace para restablecer la contraseña van solo por correo, sin campana. Todo correo de un aviso pasa por tres guardias
 (carga oculta, buzón del puesto, correo solo institucional) y sale por Microsoft Graph con la cuenta de envío que conectó el admin. Lo que compete al puesto va al
 buzón del puesto y, si el puesto aún no tiene buzón, espera hasta que el admin lo capture. El admin atiende todo desde
 «Correos y colas» y «Buzones de puesto»; la persona abre sus avisos desde la campana.
@@ -62,8 +62,8 @@ flowchart TB
 ```
 
 Los avisos de los procesos (los que heredan de `NexusNotification`) siempre quedan en la campana. Van solo por correo,
-sin campana, la invitación de acceso, el aviso al correo anterior cuando cambia el correo y el enlace para restablecer
-la contraseña (de [Acceso y cuenta](01-acceso-y-cuenta.md)), además del correo de prueba de la cuenta de envío. En un
+sin campana, la invitación de acceso, las credenciales temporales (CF-11), el aviso al correo anterior cuando cambia el
+correo y el enlace para restablecer la contraseña (de [Acceso y cuenta](01-acceso-y-cuenta.md)), además del correo de prueba de la cuenta de envío. En un
 aviso de puesto, solo la primera copia de cada puesto lleva el correo; las demás copias de ese puesto se quedan en la
 campana. Los avisos de la orden de selección llevan correo solo con «Correos automáticos del orden de selección»
 encendido (SEL-24); apagado, se quedan en la campana y su correo no entra al camino de abajo.
@@ -330,15 +330,17 @@ stateDiagram-v2
   institucional; si no, el que den Faculty (su ficha de docente) o Students (su número de control); si no, no le sale
   correo. Solo `AccessInvitation` (SEL-13) y `SelectionTeacherNotice` y sus hijas (SEL-15 y SEL-16, «Confirma tus
   horas») pueden ir a un personal, y solo si la instancia lo pide. `GuardMailRecipient` cancela el resto y lo anota como bloqueado.
+  Las credenciales temporales (`TemporaryCredentials`) van solo al institucional; no son excepción.
 - `CE-02` — lo que compete al puesto (hoy `CatalogReviewsPending`, `LoadRepublished`,
   `ChangeAlternativeMovesCareerGroup` y `SelectionFinishedWithPending`) va al buzón del puesto; el puesto es el
   nombramiento por el que la persona cubre lo avisado. Gana el buzón activo más específico (columnas vacías son
   comodín; a la par, el más viejo). Sin buzón, el correo espera.
 - `SEL-24` — con `staffing.selection_mail_automatic` apagado, `SelectionNotice` y sus hijas (los avisos de la orden de
   selección, también el de pendientes al buzón del puesto) no llevan el canal `mail`: no pasan por las guardias ni
-  quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual. La decisión se toma al crear cada aviso (`SelectionNotice::via()`): un correo que ya estaba en cola al apagar el parámetro sí sale, y uno fallido que se reintenta a mano desde «Correos y colas» también. Un correo retenido para el buzón de un puesto antes de apagarlo se entrega cuando ese buzón exista (`DeliverHeldPositionMail` lo manda por `mail` sin consultar `via()`), y el administrador puede descartarlo en «Buzones de puesto».
+  quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual, y también las credenciales temporales que manda el admin (CF-11). La decisión se toma al crear cada aviso (`SelectionNotice::via()`): un correo que ya estaba en cola al apagar el parámetro sí sale, y uno fallido que se reintenta a mano desde «Correos y colas» también. Un correo retenido para el buzón de un puesto antes de apagarlo se entrega cuando ese buzón exista (`DeliverHeldPositionMail` lo manda por `mail` sin consultar `via()`), y el administrador puede descartarlo en «Buzones de puesto».
 - `CF-S8` — cada correo que sale o falla en la cola queda en el registro, sin el cuerpo. Un correo sin cola que falla
-  lanza en quien lo manda y no se anota.
+  lanza en quien lo manda y no se anota. El registro anota las credenciales temporales como cualquier correo (destino,
+  asunto, tipo «Credenciales temporales»), sin el cuerpo ni la contraseña.
 - `CF-S9` — una sola cuenta de envío por Microsoft Graph con permisos delegados; a lo más 5 correos cada 15 segundos;
   conectar, desconectar y probar son solo del admin.
 - `CF-03` — `core.mail.*` y `core.queue.*` son candados del admin.
@@ -394,6 +396,15 @@ $notified += $this->notifyHolders->handle($heads, new ProposalSubmitted($proposa
   panel del admin sale en la misma petición (`SendUserPasswordReset`); sin cuenta de envío conectada esa entrada sale
   deshabilitada (CF-08), y «Restablecer sin correo» (`ResetUserPasswordToDefault`, CF-10) no usa Notification, Mail ni cola. Uno que falla en la petición le muestra el error
   a quien lo pidió y no se anota en el registro.
+- `TemporaryCredentials` (CF-11) lleva la contraseña temporal y sale de la cola cifrado (`ShouldBeEncrypted`, también en
+  `failed_jobs`). A diferencia de los demás avisos, se encola antes del commit de quien lo manda: si no se puede encolar,
+  la contraseña no cambia. Si se encola y el servicio de correo no lo entrega (la cola agota sus intentos), la contraseña
+  nueva ya quedó: el correo queda «Fallido» y el admin lo reintenta en «Correos y colas», donde llega la misma
+  contraseña, o vuelve a mandar las credenciales, que llegan con otra. Si la cola está detenida, el correo queda
+  pendiente, no fallido, y sale cuando la cola vuelve a correr. Antes de cambiar nada, `SendTemporaryCredentials` revisa
+  que el correo salga de verdad: con el transporte `log` o `array` no lo manda, porque la contraseña quedaría escrita en
+  el registro (ADR-0024, la misma comprobación `MailConnectionQuery::keepsMailInClear()` con la que el enlace de
+  restablecer sale sin el enlace). Tampoco lo manda sin cuenta de envío conectada (CF-08).
 - `MicrosoftGraphTransport` falla en el acto si la app de Azure está mal configurada, si no hay cuenta o si venció.
   Lleva su propio ritmo (5 correos cada 15 s, contado entre todos los trabajadores); dentro de la cola espera hasta 30
   segundos por correo, en una petición web no espera. Ante un 401 renueva el token una vez; ante un 429, o un 503 con
@@ -457,7 +468,8 @@ $notified += $this->notifyHolders->handle($heads, new ProposalSubmitted($proposa
   `app/Modules/Core/CoreServiceProvider.php`.
 - Avisos: `app/Modules/Core/Notifications/NexusNotification.php`, `NotificationMessage.php`, `PositionNotice.php`,
   `PositionRef.php`, `RoutesMailAddress.php`, `AcademicLoadNotice.php`, `InstitutionalMail.php`,
-  `PersonMailAddresses.php`, `PersonalMailExceptions.php`, `AllowsPersonalMail.php`, `MailAccountTest.php`;
+  `PersonMailAddresses.php`, `PersonalMailExceptions.php`, `AllowsPersonalMail.php`, `MailAccountTest.php`,
+  `TemporaryCredentials.php` (CF-11);
   `User::routeNotificationForMail()` en `app/Modules/Core/Models/User.php`.
 - Consultas: `app/Modules/Core/Queries/RecipientsQuery.php`, `PositionMailboxQuery.php`, `NotificationQuery.php`,
   `MailConnectionQuery.php`, `MailLogQuery.php`, `FailedJobsQuery.php`, `QueueSizesQuery.php`.
