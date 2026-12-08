@@ -159,6 +159,7 @@ final class ParallelsQuery
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
             ->where('groups.department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->whereNull('groups.package_id')
             ->whereNotNull('groups.campus_id')
             ->when($subjectId !== null, fn (Builder $query) => $query->where('groups.subject_id', $subjectId))

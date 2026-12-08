@@ -267,7 +267,7 @@ final class SelectionTimetableQuery
 
         return $card + $this->summary($group, $card) + [
             'days' => $sessions->pluck('day')->unique()->sort()->values()->all(),
-            'department' => $group->department_id === $selection->department_id ? null : $group->department?->name,
+            'department' => $group->teachingDepartmentId() === $selection->department_id ? null : ($group->teachingDepartment ?? $group->department)?->name,
         ];
     }
 
@@ -438,7 +438,7 @@ final class SelectionTimetableQuery
             // Las que le cuenta al docente en su banda (PL-02): las de la materia, o 0 si no cuenta en su carga (tutorías).
             'teacher_hours' => (int) ($group->subject?->teacher_hours ?? 0),
             'counts_teacher_hours' => (bool) ($group->subject?->counts_teacher_hours ?? true),
-            'department_id' => $group->department_id,
+            'department_id' => $group->teachingDepartmentId(),
             'modality_id' => $group->modality_id,
             'campus_id' => $group->campus_id,
         ];

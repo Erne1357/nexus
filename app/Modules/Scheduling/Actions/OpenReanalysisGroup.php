@@ -118,12 +118,16 @@ final class OpenReanalysisGroup
      */
     public static function draft(AcademicLoad $load, NewGroupSpec $spec): Group
     {
+        // GD-01: el departamento del grupo es el de su materia; si la carga es de otro, ese lo imparte.
+        $subjectDepartment = Subject::withTrashed()->whereKey($spec->subjectId)->value('department_id') ?? $load->department_id;
+
         return new Group([
             'term_id' => $load->term_id,
             'campus_id' => $spec->campusId,
             'modality_id' => $load->modality_id,
             'subject_id' => $spec->subjectId,
-            'department_id' => $load->department_id,
+            'department_id' => $subjectDepartment,
+            'teaching_department_id' => $subjectDepartment === $load->department_id ? null : $load->department_id,
             'owner_career_id' => $spec->careerId,
             'study_plan_id' => $spec->studyPlanId,
             'semester' => $spec->semester,
@@ -154,7 +158,7 @@ final class OpenReanalysisGroup
             ->active()
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->where('subject_id', $spec->subjectId)
             ->where('campus_id', $spec->campusId)
             ->orderBy('id')

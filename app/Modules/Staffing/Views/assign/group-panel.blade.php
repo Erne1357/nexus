@@ -1,5 +1,5 @@
 {{--
-    El grupo elegido en los dos paneles: encabezado con su clave y su materia, sus datos y su docente con «Quitar
+    El grupo elegido en los dos paneles: encabezado (en la superficie «asignado» si tiene docente, LV-01) con su clave y su materia, sus datos y su docente con «Quitar
     docente» (staffing::assign.unassign-button); las pestañas
     «Ranking» e «Historial» y, a su derecha, «Siguiente sin docente», que elige el que sigue en la lista. Debajo de lg
     es una hoja a pantalla completa (entra desde la derecha) con «Grupos» para volver; Esc también la cierra.
@@ -16,15 +16,19 @@
         'max-lg:fixed max-lg:inset-0 max-lg:z-50 max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-none max-lg:border-0 max-lg:transition-transform max-lg:duration-500 max-lg:ease-(--ease-open) max-lg:starting:translate-x-full motion-reduce:transition-none' => $sheet,
         'max-lg:hidden' => ! $sheet,
     ])>
-    <header class="space-y-3 border-b border-base-300 px-4 py-3.5 sm:px-5 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-base-100">
+    <header @class([
+        'space-y-3 border-b border-base-300 py-3.5 pe-4 sm:pe-5 max-lg:sticky max-lg:top-0 max-lg:z-10',
+        'ps-4 sm:ps-5 max-lg:bg-base-100' => ! $row->hasTeacher(),
+        'ps-5 sm:ps-6 max-lg:bg-assigned '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $row->hasTeacher(),
+    ]) @if ($row->hasTeacher()) data-assigned @endif>
         <button type="button" wire:click="closeSheet" class="btn btn-ghost btn-sm -ms-2 lg:hidden max-md:h-11" data-testid="sheet-back"><x-icon name="o-chevron-left" class="h-4 w-4" />Grupos</button>
 
         <div class="flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
             <div class="min-w-0">
-                <h2 id="group-title" tabindex="-1" class="text-xl font-bold leading-tight focus:outline-none" data-testid="group-title"><span class="font-mono">{{ $group->code }}</span> · {{ $group->subject?->name }}</h2>
+                <h2 id="group-title" tabindex="-1" class="text-xl font-bold leading-tight focus:outline-none" data-testid="group-title"><span class="font-mono">{{ $group->code }}</span> · <x-core::subject-link :id="$group->subject_id" :name="(string) $group->subject?->name" /></h2>
                 <p class="mt-1.5 flex flex-wrap gap-x-3.5 gap-y-1 text-sm text-neutral">
                     <span class="font-mono font-semibold text-base-content">{{ $group->subject?->code }}</span>
-                    <span><span class="font-mono">{{ $group->ownerCareer?->code }}</span> · semestre {{ $group->semester }}</span>
+                    <span class="inline-flex items-center gap-1.5"><x-core::career-tag :code="$group->ownerCareer?->code" :name="$group->ownerCareer?->name" /> semestre {{ $group->semester }}</span>
                     <span class="font-mono">{{ $row->schedule }}</span>
                     <span><span class="font-mono tabular-nums">{{ $row->hours }}</span> h por semana</span>
                     @if ($group->campus !== null)
@@ -34,8 +38,8 @@
             </div>
             <div class="grid justify-items-start gap-1.5 text-sm md:justify-items-end md:text-right">
                 @if ($row->hasTeacher())
-                    <x-core::status-badge tone="success" label="Con docente" />
-                    <span class="font-semibold">{{ $group->teacher?->name }}</span>
+                    @include('staffing::assign.assigned-label', ['label' => 'Con docente'])
+                    <x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" />
                     @if ($row->assignment !== null)
                         <span class="text-neutral">
                             @if ($row->assignment->ranking_position_at_assignment === null)
@@ -50,7 +54,7 @@
                         <span class="-ms-3 md:-me-3 md:ms-0">@include('staffing::assign.unassign-button', ['group' => $group])</span>
                     @endif
                 @else
-                    <x-core::status-badge tone="warning" label="Sin docente" icon="o-clock" />
+                    <x-core::missing-chip label="Sin docente" />
                 @endif
             </div>
         </div>

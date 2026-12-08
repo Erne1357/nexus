@@ -309,7 +309,7 @@ final class ScheduleEditorQuery
     {
         $withTrashed = fn (Relation $query) => $query->withTrashed();
         $session = KeyLookup::find(GroupSession::query()
-            ->with(['group', 'group.subject' => $withTrashed, 'group.subject.department' => $withTrashed, 'group.teacher' => $withTrashed, 'group.ownerCareer' => $withTrashed, 'room' => $withTrashed]), $sessionId);
+            ->with(['group', 'group.subject' => $withTrashed, 'group.subject.department' => $withTrashed, 'group.teachingDepartment' => $withTrashed, 'group.teacher' => $withTrashed, 'group.ownerCareer' => $withTrashed, 'room' => $withTrashed]), $sessionId);
 
         if ($session === null || $session->group->term_id !== $term->id || $session->group->campus_id !== $campus->id) {
             return null;
@@ -322,7 +322,9 @@ final class ScheduleEditorQuery
         $groupWide = array_values(array_filter($violations, fn (Violation $violation): bool => ! isset($violation->related['session_id'])));
         $blocked = $this->editability->blockedReasons([$group])[$group->id];
         $grid = WeekGrid::of($this->validator->stateFor($group->term_id, $group->modality_id)->profile($group->modality_id));
-        $department = $group->subject->department?->name ?? $group->subject->department?->code;
+        // GD-01: lo acomoda y le pone salón el departamento que imparte el grupo, no el de su materia.
+        $teaching = $group->teachingDepartment ?? $group->subject->department;
+        $department = $teaching?->name ?? $teaching?->code;
         $editCampuses = SemesterBoardQuery::editableCampusesElsewhere($actor, $group);
 
         return [
@@ -352,7 +354,7 @@ final class ScheduleEditorQuery
     public function groupPanel(Group $group): array
     {
         $withTrashed = fn (Relation $query) => $query->withTrashed();
-        $group->load(['modality' => $withTrashed, 'subject' => $withTrashed, 'subject.department' => $withTrashed, 'teacher' => $withTrashed, 'sessions' => fn (Relation $query) => $query->orderBy('day')->orderBy('starts_at'), 'sessions.room' => $withTrashed]);
+        $group->load(['modality' => $withTrashed, 'subject' => $withTrashed, 'subject.department' => $withTrashed, 'teachingDepartment' => $withTrashed, 'teacher' => $withTrashed, 'sessions' => fn (Relation $query) => $query->orderBy('day')->orderBy('starts_at'), 'sessions.room' => $withTrashed]);
         $short = array_column(WeekGrid::of($group->modality->profile)->days, 'short', 'day');
 
         return [
@@ -365,7 +367,7 @@ final class ScheduleEditorQuery
             'career' => $group->owner_career_code,
             'careerName' => $group->owner_career_name,
             'semester' => $group->semester,
-            'department' => trim(($group->subject->department?->code ?? '').' · '.($group->subject->department?->name ?? ''), ' ·'),
+            'department' => trim((($group->teachingDepartment ?? $group->subject->department)?->code ?? '').' · '.(($group->teachingDepartment ?? $group->subject->department)?->name ?? ''), ' ·'),
             'capacity' => $group->capacity,
             'teacher' => $group->teacher?->name,
             'teacherId' => $group->teacher_id,

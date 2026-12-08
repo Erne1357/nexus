@@ -93,7 +93,7 @@ final class PriorChoiceState implements DataOperation
 
                 if ($mark !== null
                     && $groups->every(fn (Group $group): bool => $group->teacher_id === $this->teacher->getKey())
-                    && array_diff($groups->pluck('department_id')->unique()->all(), $mark->department_ids ?? []) === []) {
+                    && array_diff($groups->map(fn (Group $group): string => $group->teachingDepartmentId())->unique()->all(), $mark->department_ids ?? []) === []) {
                     return OperationOutcome::unchanged("{$who} ya tiene elección previa en {$where} con {$labels}");
                 }
 

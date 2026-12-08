@@ -650,6 +650,19 @@ describe('jefe del departamento de la materia', function () {
 });
 
 describe('Subdirección', function () {
+    it('GD-01: si el grupo lo imparte otro departamento, los cajones nombran al que imparte y no al de la materia', function () {
+        $this->calcGroup->update(['teaching_department_id' => $this->sc->id]);
+        $session = GroupSession::factory()->for($this->calcGroup)->on(1, '07:00', '09:00')->create();
+        $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
+
+        editorDrawerAs($subdireccion, SESSION_DRAWER)->dispatch('open-session', id: $session->id)
+            ->assertSee('Solo lectura: acomodan sus sesiones el coordinador de ISC y el jefe de Sistemas y Computación.')
+            ->assertDontSee('el jefe de Ciencias Básicas');
+        editorDrawerAs($subdireccion, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id)
+            ->assertSee('SC · Sistemas y Computación')
+            ->assertDontSee('CB · Ciencias Básicas');
+    });
+
     it('ve el semestre y los grupos sin editar: el motivo va una vez en la barra y las celdas no colocan', function () {
         $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
         $page = editorAs($subdireccion, ['carrera' => $this->isc->id])->assertSee('ACF-0904 · A')->call('pick', $this->calcGroup->id)->assertSee('Solo lectura');

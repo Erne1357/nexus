@@ -58,11 +58,11 @@ final class TeacherOfferQuery
         $live = Group::query()
             ->active()
             ->where('groups.term_id', $term->id)
-            ->whereIn('groups.department_id', $departmentIds)
+            ->taughtBy($departmentIds)
             ->whereExists(fn (QueryBuilder $load) => $load->select(DB::raw(1))->from('academic_loads')
                 ->whereColumn('academic_loads.term_id', 'groups.term_id')
                 ->whereColumn('academic_loads.modality_id', 'groups.modality_id')
-                ->whereColumn('academic_loads.department_id', 'groups.department_id')
+                ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->whereIn('academic_loads.status', self::visibleStatuses())
                 ->whereNotIn('academic_loads.id', $published->loadIds()))
             ->with(['subject:id,code,name', 'ownerCareer:id,code', 'campus:id,code,name', 'teacher:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
@@ -154,7 +154,7 @@ final class TeacherOfferQuery
     {
         return [
             'id' => $group->id,
-            'department_id' => $group->department_id,
+            'department_id' => $group->teachingDepartmentId(),
             'code' => $group->code,
             'semester' => $group->semester,
             'subject_code' => $group->subject->code,

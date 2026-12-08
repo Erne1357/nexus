@@ -28,12 +28,12 @@ final class LocksChangeRequestScope
      */
     public function lock(ChangeRequest $request): ?AcademicLoad
     {
-        $group = Group::query()->findOrFail($request->group_id, ['id', 'term_id', 'modality_id', 'department_id']);
+        $group = Group::query()->findOrFail($request->group_id, ['id', 'term_id', 'modality_id', 'department_id', 'teaching_department_id']);
 
         Modality::withTrashed()->whereKey($group->modality_id)->sharedLock()->firstOrFail();
 
         $load = AcademicLoad::query()
-            ->ofDepartment($group->term_id, $group->modality_id, $group->department_id)
+            ->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId())
             ->lockForUpdate()
             ->first();
 

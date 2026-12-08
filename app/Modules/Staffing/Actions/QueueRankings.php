@@ -11,6 +11,7 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Jobs\ComputeRankings;
 use App\Modules\Staffing\Models\StaffingRanking;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Encola ComputeRankings para los alcances (periodo, modalidad y departamento; M1: con los grupos de todos sus campus)
@@ -46,7 +47,7 @@ final class QueueRankings
     public function forGroup(Group $group, array $teacherIds = []): void
     {
         $this->dispatch([
-            [$group->term_id, $group->modality_id, $group->department_id],
+            [$group->term_id, $group->modality_id, $group->teachingDepartmentId()],
             ...$this->teacherScopes(array_values(array_filter($teacherIds)), $group->term_id),
         ]);
     }
@@ -77,20 +78,22 @@ final class QueueRankings
 
         $candidate = Group::query()->active()->toBase()
             ->where(fn (Builder $query) => $query
-                ->whereIn('department_id', TeacherDepartment::query()->whereIn('teacher_id', $teacherIds)->select('department_id'))
-                ->orWhereIn('department_id', TeacherSubjectQualification::query()
+                ->whereIn(DB::raw(Group::TEACHING_DEPARTMENT), TeacherDepartment::query()->whereIn('teacher_id', $teacherIds)->select('department_id'))
+                ->orWhereIn(DB::raw(Group::TEACHING_DEPARTMENT), TeacherSubjectQualification::query()
                     ->join('subjects', 'subjects.id', '=', 'teacher_subject_qualifications.subject_id')
                     ->whereIn('teacher_subject_qualifications.teacher_id', $teacherIds)
                     ->where('teacher_subject_qualifications.level', QualificationLevel::Preferente)
                     ->select('subjects.department_id')))
             ->tap(fn (Builder $query) => $terms($query, 'groups.term_id'))
-            ->select(['groups.term_id', 'groups.modality_id', 'groups.department_id']);
+            ->select(['groups.term_id', 'groups.modality_id'])
+            ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id');
 
         $ranked = StaffingRanking::query()->toBase()
             ->join('groups', 'groups.id', '=', 'staffing_rankings.group_id')
             ->whereIn('staffing_rankings.teacher_id', $teacherIds)
             ->tap(fn (Builder $query) => $terms($query, 'staffing_rankings.term_id'))
-            ->select(['groups.term_id', 'groups.modality_id', 'groups.department_id']);
+            ->select(['groups.term_id', 'groups.modality_id'])
+            ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id');
 
         return $candidate->union($ranked)->get()
             ->map(fn (object $row): array => [$row->term_id, $row->modality_id, $row->department_id])

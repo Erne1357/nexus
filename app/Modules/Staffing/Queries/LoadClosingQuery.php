@@ -70,7 +70,7 @@ final class LoadClosingQuery
         ])
             ->groupBy('academic_loads.department_id')
             ->select('academic_loads.department_id')
-            ->selectRaw('bool_or(exists (select 1 from groups where groups.term_id = academic_loads.term_id and groups.modality_id = academic_loads.modality_id and groups.department_id = academic_loads.department_id and groups.status <> ?)) as has_groups', [GroupStatus::Cancelled->value])
+            ->selectRaw('bool_or(exists (select 1 from groups where groups.term_id = academic_loads.term_id and groups.modality_id = academic_loads.modality_id and '.Group::TEACHING_DEPARTMENT.' = academic_loads.department_id and groups.status <> ?)) as has_groups', [GroupStatus::Cancelled->value])
             ->toBase()->pluck('has_groups', 'department_id');
 
         return Department::query()->withTrashed()->whereIn('id', $withGroups->keys()->all())->orderBy('code')->get(['id', 'code', 'name'])
@@ -316,7 +316,7 @@ final class LoadClosingQuery
         return Group::query()
             ->where('groups.term_id', $load->term_id)
             ->where('groups.modality_id', $load->modality_id)
-            ->where('groups.department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->where('groups.status', '<>', GroupStatus::Cancelled->value);
     }
 
@@ -325,7 +325,7 @@ final class LoadClosingQuery
         $groups->selectRaw('1')->from('groups')
             ->whereColumn('groups.term_id', 'academic_loads.term_id')
             ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-            ->whereColumn('groups.department_id', 'academic_loads.department_id')
+            ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
             ->where('groups.status', '<>', GroupStatus::Cancelled->value);
     }
 
@@ -334,7 +334,7 @@ final class LoadClosingQuery
         return Group::query()->toBase()->selectRaw('count(*)')
             ->whereColumn('groups.term_id', 'academic_loads.term_id')
             ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-            ->whereColumn('groups.department_id', 'academic_loads.department_id')
+            ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
             ->where('groups.status', '<>', GroupStatus::Cancelled->value);
     }
 }

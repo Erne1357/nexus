@@ -32,7 +32,7 @@ final class MarkGroupsReviewed
             $valid = Group::query()->active()
                 ->where('groups.term_id', $termId)
                 ->where('groups.modality_id', $modalityId)
-                ->where('groups.department_id', $departmentId)
+                ->taughtBy($departmentId)
                 ->whereIn('groups.id', $ids)
                 ->pluck('groups.id')
                 ->all();

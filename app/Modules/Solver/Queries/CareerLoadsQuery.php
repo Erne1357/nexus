@@ -7,7 +7,8 @@ use App\Modules\Scheduling\Models\Group;
 /**
  * Qué cargas tocan una carrera (tarea 6.10; decisión del usuario del 17 de noviembre de 2026): el coordinador ve las
  * corridas de departamento de las cargas que tocan su carrera. Una carga (departamento en una modalidad y un periodo)
- * toca una carrera si tiene al menos un grupo sin cancelar cuya carrera dueña es esa.
+ * toca una carrera si tiene al menos un grupo sin cancelar cuya carrera dueña es esa; un grupo es de la carga del
+ * departamento que lo imparte (GD-01).
  *
  * SolverRunPolicy::view la pregunta por cada corrida de departamento que ve un coordinador, así que recuerda la
  * respuesta por carga: el provider de Solver la registra `scoped` (una instancia por petición, sin estado estático,
@@ -28,7 +29,7 @@ final class CareerLoadsQuery
         return $this->careers["{$termId}|{$modalityId}|{$departmentId}"] ??= Group::query()->active()
             ->where('term_id', $termId)
             ->where('modality_id', $modalityId)
-            ->where('department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->distinct()
             ->orderBy('owner_career_id')
             ->pluck('owner_career_id')
@@ -46,9 +47,10 @@ final class CareerLoadsQuery
             ->where('term_id', $termId)
             ->where('modality_id', $modalityId)
             ->where('owner_career_id', $careerId)
+            ->selectRaw(Group::TEACHING_DEPARTMENT.' as teaching_department')
             ->distinct()
-            ->orderBy('department_id')
-            ->pluck('department_id')
+            ->orderBy('teaching_department')
+            ->pluck('teaching_department')
             ->all();
     }
 }

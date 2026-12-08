@@ -25,6 +25,7 @@ use App\Modules\Scheduling\Rules\Reanalysis\AdvisorRoom;
 use App\Modules\Scheduling\Rules\Reanalysis\AdvisorSession;
 use App\Modules\Scheduling\Rules\Reanalysis\NewGroupBase;
 use App\Modules\Scheduling\Rules\ReanalysisAdvisor;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -60,7 +61,7 @@ final class ReanalysisSuggestionsQuery
             ->active()
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->where('subject_id', $block->subjectId)
             ->when($campusId === null, fn (Builder $query) => $query->whereNull('campus_id'), fn (Builder $query) => $query->where('campus_id', $campusId))
             ->with([
@@ -190,7 +191,7 @@ final class ReanalysisSuggestionsQuery
                         $room->id,
                         $room->code,
                         $room->capacity,
-                        $room->department_id !== null && $room->department_id !== $group->department_id ? ($room->department?->name ?? 'su departamento') : null,
+                        RoomOwnership::needsLoan($room->department_id, $group) ? ($room->department?->name ?? 'su departamento') : null,
                     ))
                     ->sort(fn (AdvisorRoom $a, AdvisorRoom $b): int => [$a->loanFrom !== null, $a->capacity, $a->code] <=> [$b->loanFrom !== null, $b->capacity, $b->code])
                     ->values()
