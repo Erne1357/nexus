@@ -41,7 +41,9 @@ it('dibujar un área verde tocando cuatro puntos llena sus coordenadas', functio
     expect(MapElement::query()->where('kind', MapElementKind::Green)->count())->toBe(0);
     $page->script(mapEditorOnce('window.__click("[data-testid=map-form-save]")'));
     $page->assertMissing('[data-testid=map-element-form]')
-        ->assertScript('window.UbicaTec.drawState().active', false)
+        // Guardar vuelve a armar el visor (`map-editor-reload`): mientras no está, `window.UbicaTec` no existe y el script
+        // lanzaría; el script solo contesta true cuando el visor volvió y el motor quedó apagado, y assertScript reintenta.
+        ->assertScript('window.UbicaTec?.drawState?.().active === false', true)
         ->assertNoJavaScriptErrors();
 
     expect(MapElement::query()->where('kind', MapElementKind::Green)->sole()->points)->toHaveCount(4);
