@@ -35,10 +35,11 @@ it('en Espacios, el edificio del filtro se abre por dentro y tocar un espacio ab
         ->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 1)
         ->assertPresent('[data-testid=map-editor-new]');
 
-    // Tocar otro edificio lo abre por dentro (su piso 1 no tiene espacios y el visor muestra el que sí) y la lista pasa a ese edificio, sin abrir su formulario.
+    // Tocar otro edificio lo abre por dentro (en su piso 1, aunque no tenga espacios) y la lista pasa a ese edificio, sin abrir su formulario.
     $page->script(mapEditorOnce('window.__tap(220, 10)'));
     $page->wait(2)->assertScript('window.__picked', [$this->building->id, $other->id])
         ->assertScript('window.UbicaTec.state.open', $other->key)
+        ->assertScript('window.UbicaTec.state.floor', 1)
         ->assertMissing('[data-testid=map-element-form]');
     $page->script(mapEditorOnce('window.__click("[data-testid=map-floor-2]")'));
     $page->wait(2)->assertScript('window.UbicaTec.state.floor', 2)
@@ -101,4 +102,33 @@ it('el admin da de alta una oficina en Espacios y sale en la lista y en el borra
         ->assertNoJavaScriptErrors();
 
     expect(MapElement::query()->where('kind', MapElementKind::Office)->sole())->name->toBe('Cubículo 7')->floor->toBe(1)->building_id->toBe($this->building->building_id);
+});
+
+it('«Piso 1» y «Piso 2» llevan al visor a ese piso, también el que no tiene espacios', function () {
+    $other = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Z', 'name' => 'Edificio Z']))
+        ->create(['points' => mapLatLng([[200, 0], [240, 0], [240, 20], [200, 20]]), 'attributes' => ['category' => 'Salones', 'floors' => 2]]);
+    MapElement::factory()->space($other, 2)->create(['key' => 'Oficina 2', 'name' => 'Oficina 2', 'points' => mapLatLng([[205, 3], [235, 3], [235, 17], [205, 17]])]);
+    $page = ($this->editor)();
+    $page->script(mapEditorOnce($this->listen));
+
+    $page->script(mapEditorOnce('window.__tap(220, 10)'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-building-spaces]")'));
+    $page->wait(2)->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$other->key, 1]);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-floor-2]")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.floor', 2);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-floor-1]")'));
+    $page->wait(2)->assertScript('window.UbicaTec.state.floor', 1)
+        ->assertScript('window.UbicaTec.state.open', $other->key)
+        ->assertNoJavaScriptErrors();
+});
+
+it('un edificio sin ningún espacio se abre por dentro en el piso elegido', function () {
+    $page = ($this->editor)();
+    $page->script(mapEditorOnce($this->listen));
+    $page->script(mapEditorOnce('window.__tap(20, 10)'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-building-spaces]")'));
+    $page->wait(2)->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$this->building->key, 1])
+        ->assertNoJavaScriptErrors();
 });

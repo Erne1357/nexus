@@ -326,7 +326,7 @@ describe('pestaña Espacios', function () {
         ($this->office)($this->other, 'Cubículo Z2', 2);
 
         Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')->call('edit', $this->other->id)->assertSee('Datos')
-            ->call('openBuildingSpaces', $this->other->id)
+            ->set('search', 'Edificio Z')->call('openBuildingSpaces', $this->other->id)->assertSet('search', '')
             ->assertSet('tab', 'spaces')->assertSet('buildingFilter', $this->other->building_id)->assertSet('floorFilter', 1)->assertSet('editingId', null)
             ->assertSee('Cubículo Z1')->assertDontSee('Cubículo Z2')->assertDontSee('Cubículo Y1')->assertSeeHtml('data-testid="map-editor-new"')
             ->set('floorFilter', 2)->assertDontSee('Cubículo Z1')->assertSee('Cubículo Z2');
@@ -417,6 +417,7 @@ describe('pestaña Espacios', function () {
             // Un contorno sin edificio del catálogo no tiene espacios: la lista se queda donde estaba.
             ->call('pickElement', $unlinked->id)->assertSet('buildingFilter', $this->other->building_id)->assertSet('editingId', null)->assertSet('tab', 'spaces')
             ->call('pickElement', $office->id)->assertSet('editingId', $office->id)->assertSet('tab', 'spaces')
+            ->assertSee('Volver a Edificio Z')->assertDontSee('Volver a la lista')
             ->assertSeeHtml('wire:key="form-spaces-'.$office->id.'-'.$this->other->building_id.'-1"');
     });
 

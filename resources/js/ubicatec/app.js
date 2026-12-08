@@ -194,7 +194,8 @@ const INT={};
 function interior(bid){if(INT[bid])return INT[bid];const st=BLD[bid];const out={floors:{},rooms:[]};
   const ghost=new THREE.Mesh(st.shell.geometry,new THREE.MeshBasicMaterial({color:'#092d48',transparent:true,opacity:.07,depthWrite:false}));ghost.rotation.x=-Math.PI/2;ghost.visible=false;fx.add(ghost);out.ghost=ghost;
   const edges=new THREE.LineSegments(new THREE.EdgesGeometry(st.shell.geometry,30),new THREE.LineBasicMaterial({color:'#092d48',transparent:true,opacity:.35}));edges.rotation.x=-Math.PI/2;edges.visible=false;fx.add(edges);out.edges=edges;
-  for(const fl of [1,2]){const sp=spacesOf(bid,fl);if(!sp.length)continue;const g=new THREE.Group();g.visible=false;fx.add(g);const y=(fl-1)*FH;
+  for(const fl of [1,2]){const sp=spacesOf(bid,fl);if(!sp.length&&!(S.edit&&fl<=(st.b.floors||1)))continue; // el editor muestra el piso elegido aunque no tenga espacios
+   const g=new THREE.Group();g.visible=false;fx.add(g);const y=(fl-1)*FH;
     const slab=new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(st.b.poly),{depth:.5,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:'#F3EEE7',roughness:.95}));slab.rotation.x=-Math.PI/2;slab.position.y=y;slab.receiveShadow=true;g.add(slab);
     const wallM=new THREE.MeshStandardMaterial({color:'#FFFFFF',roughness:.9});
     for(const s of sp){const top=new THREE.MeshStandardMaterial({color:KIND_COLORS[s.kind]||'#E5DED3',roughness:.85});const hh=s.kind===4?.12:s.kind===15?.2:1.4;

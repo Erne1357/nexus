@@ -83,7 +83,7 @@
             <div data-testid="map-editor-left">
                 @if ($editingId !== null || $creating)
                     <div data-testid="map-editor-form-slot">
-                        <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
+                        <x-button :label="$tab === 'spaces' && $buildingElement !== null ? 'Volver a '.$buildingElement->listLabel : 'Volver a la lista'" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
                         <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
                     </div>
                 @else

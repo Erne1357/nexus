@@ -68,9 +68,9 @@ put(D.TERRAIN_ID,'polygon',D.TERRAIN);D.BUILDINGS.forEach(b=>put(b.eid,'polygon'
 D.WALKS.forEach(w=>put(w.eid,'line',w.p));D.DOORS.forEach(d=>put(d.eid,'point',[d.c]));D.STALLS.forEach(s=>put(s.id,'segment',[s.a,s.b]));
 // `tapped`: el id que el último toque eligió, hasta que la página conteste (enable): si es lo que abre, la cámara no se mueve.
 let selected,tapped=null;
-// El piso en que se puede abrir por dentro el edificio `bid`: `fl` o, si ese piso no tiene espacios, el primero que sí (el
-// visor no sabe mostrar un piso vacío); 0 si el edificio no tiene ningún espacio.
-const floorIn=(bid,fl)=>{const f=D.SPACES.filter(s=>s.building===bid).map(s=>s.floor);return f.includes(fl)?fl:f.length?Math.min(...f):0};
+// El piso en que se abre por dentro el edificio `bid`: `fl` si el edificio lo tiene (aunque no tenga espacios: el editor muestra
+// el piso vacío) o, si no, el primero que tenga espacios; 0 si no tiene ni piso ni espacios.
+const floorIn=(bid,fl)=>{if(fl>=1&&fl<=(D.BUILDINGS.find(b=>b.id===bid)?.floors||1))return fl;const f=D.SPACES.filter(s=>s.building===bid).map(s=>s.floor);return f.includes(fl)?fl:f.length?Math.min(...f):0};
 // Deja abierto por dentro el edificio `bid` en ese piso; sin edificio, o si no tiene espacios, cierra el que esté abierto.
 function inside(bid,fl){const f=bid?floorIn(bid,fl):0;if(!f){if(S.open)closeInterior();return}if(S.open!==bid||S.floor!==f)openInterior(bid,f)}
 function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor:o?.floor||1};showDoors(tab==='entrances');

@@ -163,6 +163,8 @@ new #[Title('Editor del mapa')] class extends Component
         }
 
         $this->closeForm();
+        // La búsqueda de Edificios no vale para sus espacios (el nombre del edificio no los lista).
+        $this->search = '';
         $this->tab = MapEditorTab::Spaces->value;
         $this->buildingFilter = $element->building_id;
         $this->floorFilter = 1;
