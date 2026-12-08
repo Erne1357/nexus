@@ -98,7 +98,7 @@ El mapa es el Inicio de todos. Sigue en pie la restricción de la ronda 1: el In
 - El código del dibujo vive en el archivo del modo edición (`edit.js`) o en otro que solo pida el editor; nunca en lo que descarga el Inicio. Lo que el Inicio sí necesita dibujar (jardineras y árboles como datos) va en `app.js` y cuenta contra el presupuesto de §3.
 - Un cambio al modelo actualiza `docs/dominio/modelo-de-datos.md` en el mismo PR.
 - La carga inicial aún no corre en producción. Puede crecer, por ejemplo para traer los árboles, siempre que siga siendo idempotente y que su JSON publicado siga siendo idéntico al armado desde los archivos.
-- **Datos en producción (CLAUDE.md, decisión del 7 de diciembre de 2026):** una feature entrega su importador o su tipo de operación, nunca los datos. La carga inicial del mapa es la excepción aprobada en la ronda 1: lee la geometría pública de `public/ubicatec/geo/`, que ya está en el repositorio y se borra en la etapa 7. `arboles.json` (§6.6) sigue esa misma excepción.
+- **Datos en producción (CLAUDE.md, decisión del 7 de diciembre de 2026):** una feature entrega su importador o su tipo de operación, nunca los datos. La carga inicial del mapa es la excepción aprobada en la ronda 1: lee la geometría pública de `public/ubicatec/geo/`, que ya está en el repositorio y se borra en la etapa 7. `arboles.json` (§6.6) sigue esa misma excepción: el usuario la aceptó el 7 de diciembre de 2026 con la condición de que se borre al final, y quedó en la lista de borrado de la etapa 7 (Task 14 del plan 2 de la ronda 1).
 
 ## 5. Enfoques considerados
 
