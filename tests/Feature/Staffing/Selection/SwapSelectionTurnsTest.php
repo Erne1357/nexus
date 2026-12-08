@@ -2,11 +2,13 @@
 
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\User;
+use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
 use App\Modules\Staffing\Actions\Selection\SwapSelectionTurns;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionOrderMode;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
+use App\Modules\Staffing\Notifications\SelectionTurnStarting;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Notifications\Dispatcher;
@@ -47,7 +49,9 @@ it('SEL-29: intercambia los turnos, los deja en espera sin marcas de aviso con s
         ->and($two->slot_starts_at->equalTo(swapTurnClock('09:30')))->toBeTrue()
         ->and($two->slot_ends_at->equalTo(swapTurnClock('10:00')))->toBeTrue()
         ->and([$one->status, $two->status])->toBe([SelectionEntryStatus::Waiting, SelectionEntryStatus::Waiting])
-        ->and([$one->notified_soon_at, $one->notified_start_at, $two->notified_soon_at, $two->notified_start_at])->toBe([null, null, null, null])
+        // El turno de las 09:30 empieza en 5 minutos: su «en 10 minutos» se da por dado (ya le llega el aviso del cambio).
+        ->and([$one->notified_soon_at, $one->notified_start_at, $two->notified_start_at])->toBe([null, null, null])
+        ->and($two->notified_soon_at->equalTo(swapTurnClock('09:25')))->toBeTrue()
         ->and([$one->position, $one->slot_index, $two->position, $two->slot_index])->toBe([1, 0, 2, 1])
         ->and($world->selection->fresh()->first_round_ends_at->equalTo(swapTurnClock('10:30')))->toBeTrue();
 
@@ -73,6 +77,7 @@ it('SEL-29: no intercambia si un turno ya empezó, si es el mismo docente, si ti
         'empatado' => $world->entryOf($world->teacher(slotStartsAt: swapTurnClock('09:30'), position: 3, name: 'Docente Empatado Ficticio', entry: ['slot_index' => 1])),
         'terminó' => $world->entryOf($world->teacher(slotStartsAt: swapTurnClock('10:00'), position: 4, name: 'Docente Terminó Ficticio', entry: ['status' => SelectionEntryStatus::Done])),
         'último' => $world->entryOf($world->teacher(slotStartsAt: swapTurnClock('10:30'), position: 5, name: 'Docente Último Ficticio')),
+        'vencido' => $world->entryOf($world->teacher(slotStartsAt: swapTurnClock('08:00'), position: 6, name: 'Docente Vencido Ficticio', entry: ['status' => SelectionEntryStatus::PendingExtra])),
     ];
     $other = SelectionWorld::create(SelectionStatus::Running);
     $entries['otra selección'] = $other->entryOf($other->teacher(slotStartsAt: swapTurnClock('11:00'), name: 'Docente Ajeno Ficticio'));
@@ -88,11 +93,39 @@ it('SEL-29: no intercambia si un turno ya empezó, si es el mismo docente, si ti
 })->with([
     'uno ya empezó' => ['en turno', 'último', 'Docente En Turno Ficticio. Su turno ya empezó'],
     'el otro ya empezó' => ['último', 'en turno', 'Docente En Turno Ficticio. Su turno ya empezó'],
+    'el otro ya terminó su turno' => ['último', 'vencido', 'Docente Vencido Ficticio. Su turno ya empezó'],
     'mismo renglón' => ['último', 'último', 'es el mismo docente'],
     'mismo turno' => ['después', 'empatado', 'Tienen el mismo turno'],
     'uno no se puede mover' => ['último', 'terminó', 'Docente Terminó Ficticio. Ya terminó su carga'],
     'otra selección' => ['último', 'otra selección', 'no está en esta selección'],
 ]);
+
+it('SEL-29: a quien le toca un turno que empieza en menos de 10 minutos no le llega «empieza en 10 minutos» y, al empezar, sí «empieza tu turno»; a quien le toca uno lejano le llega a su hora', function () {
+    Notification::fake();
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $near = $world->teacher(slotStartsAt: swapTurnClock('11:25'), position: 1, name: 'Docente Cerca Ficticio');
+    $far = $world->teacher(slotStartsAt: swapTurnClock('09:28'), position: 2, name: 'Docente Lejos Ficticio');
+
+    app(SwapSelectionTurns::class)->handle($world->entryOf($near), $world->entryOf($far), $world->admin);
+
+    $tick = function (string $time): void {
+        CarbonImmutable::setTestNow(swapTurnClock($time));
+        app(AdvanceSelections::class)->handle(swapTurnClock($time));
+    };
+
+    $tick('09:26');
+    Notification::assertNotSentTo($near->user, SelectionTurnStarting::class);
+
+    $tick('09:28');
+    Notification::assertSentToTimes($near->user, SelectionTurnStarting::class, 1);
+
+    $tick('09:29');
+    Notification::assertSentToTimes($near->user, SelectionTurnStarting::class, 1);
+    Notification::assertNotSentTo($far->user, SelectionTurnStarting::class);
+
+    $tick('11:15');
+    Notification::assertSentToTimes($far->user, SelectionTurnStarting::class, 1);
+});
 
 it('SEL-29: no intercambia con la ronda extra ya iniciada', function () {
     Notification::fake();

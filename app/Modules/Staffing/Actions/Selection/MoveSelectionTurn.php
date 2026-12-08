@@ -120,8 +120,7 @@ final class MoveSelectionTurn
                 'slot_starts_at' => $startsAt,
                 'slot_ends_at' => $endsAt,
                 'status' => SelectionEntryStatus::Waiting,
-                // A menos de 10 minutos, «tu turno empieza en 10 minutos» mentiría: ya le llega el aviso del cambio con su hora.
-                'notified_soon_at' => $startsAt->lessThanOrEqualTo(now()->addMinutes(AdvanceSelections::SOON_MINUTES)) ? now() : null,
+                'notified_soon_at' => self::soonNoticeMark($startsAt),
                 'notified_start_at' => null,
             ]);
 

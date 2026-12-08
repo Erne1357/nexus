@@ -118,7 +118,8 @@ final class SwapSelectionTurns
     }
 
     /**
-     * El turno que recibe un renglón: vuelve a esperar sin marcas de aviso, para que el reloj lo avise a su hora nueva.
+     * El turno que recibe un renglón: vuelve a esperar sin marcas de aviso, para que el reloj lo avise a su hora nueva; si
+     * empieza en menos de 10 minutos, el «en 10 minutos» se da por dado (soonNoticeMark).
      *
      * @return array<string, mixed>
      */
@@ -128,7 +129,7 @@ final class SwapSelectionTurns
             'slot_starts_at' => $startsAt->setTimezone(config('app.timezone')),
             'slot_ends_at' => $endsAt->setTimezone(config('app.timezone')),
             'status' => SelectionEntryStatus::Waiting,
-            'notified_soon_at' => null,
+            'notified_soon_at' => self::soonNoticeMark($startsAt),
             'notified_start_at' => null,
         ];
     }

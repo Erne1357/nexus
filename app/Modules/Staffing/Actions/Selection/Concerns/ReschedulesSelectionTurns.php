@@ -2,16 +2,19 @@
 
 namespace App\Modules\Staffing\Actions\Selection\Concerns;
 
+use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
  * Para las Actions con que el administrador cambia turnos ya publicados (MoveSelectionTurn SEL-25, ExtendSelectionTurn
- * SEL-28, SwapSelectionTurns SEL-29): el candado de la selección, cómo se nombra un turno y el aviso del turno nuevo.
+ * SEL-28, SwapSelectionTurns SEL-29): el candado de la selección, cómo se nombra un turno, la marca del «en 10 minutos»
+ * de un turno nuevo y el aviso del turno nuevo.
  */
 trait ReschedulesSelectionTurns
 {
@@ -31,6 +34,16 @@ trait ReschedulesSelectionTurns
     private static function turn(CarbonImmutable $startsAt, CarbonImmutable $endsAt): string
     {
         return $startsAt->locale('es')->isoFormat('dddd D [de] MMMM [de] H:mm').' a '.$endsAt->format('G:i');
+    }
+
+    /**
+     * La marca del aviso «Tu turno empieza en 10 minutos» (`notified_soon_at`) para un turno nuevo que empieza en
+     * `$startsAt`: a menos de AdvanceSelections::SOON_MINUTES (o ya empezado) se da por dado, porque el reloj lo mandaría
+     * con «10 minutos» que no son y al docente ya le llega el aviso del cambio con su hora; si no, queda por dar.
+     */
+    private static function soonNoticeMark(CarbonInterface $startsAt): ?CarbonImmutable
+    {
+        return $startsAt->lessThanOrEqualTo(CarbonImmutable::now()->addMinutes(AdvanceSelections::SOON_MINUTES)) ? CarbonImmutable::now() : null;
     }
 
     /**
