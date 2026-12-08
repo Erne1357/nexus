@@ -32,7 +32,7 @@ final class GroupClosingFlagsQuery
         return $this->read($this->query()
             ->where('groups.term_id', $load->term_id)
             ->where('groups.modality_id', $load->modality_id)
-            ->where('groups.department_id', $load->department_id)
+            ->whereRaw(Group::TEACHING_DEPARTMENT.' = ?', [$load->department_id])
             ->when($groupIds !== null, fn (Builder $query) => $query->whereIn('groups.id', $groupIds)))
             ->keyBy('id');
     }
@@ -51,7 +51,8 @@ final class GroupClosingFlagsQuery
     {
         return Group::query()->toBase()
             ->where('groups.status', '<>', GroupStatus::Cancelled->value)
-            ->select(['groups.id', 'groups.campus_id', 'groups.modality_id', 'groups.department_id', 'groups.teacher_id'])
+            ->select(['groups.id', 'groups.campus_id', 'groups.modality_id', 'groups.teacher_id'])
+            ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.is_active) as has_sessions')
             ->selectRaw('(select count(*) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is null and s.kind <> ?) as roomless_sessions', [SessionKind::Virtual->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')

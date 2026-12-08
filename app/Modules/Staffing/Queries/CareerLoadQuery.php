@@ -22,7 +22,8 @@ use Illuminate\Support\Str;
 
 /**
  * Lecturas de «Revisar la carga» del coordinador (VC-01, tarea 1.93): los grupos de su carrera en el periodo y la
- * modalidad, de todos los departamentos y campus (VC-S1), por materia, con las observaciones y la validación vigente.
+ * modalidad, de todos los departamentos y campus (VC-S1), por materia y departamento que la imparte (GD-01), con las
+ * observaciones y la validación vigente.
  * Un número fijo de consultas sin importar cuántos grupos haya. Quién la ve lo decide
  * StaffingPermission::LoadValidationCareer con la carrera.
  */
@@ -62,6 +63,7 @@ final class CareerLoadQuery
             ->with([
                 'subject' => fn ($query) => $query->withTrashed(),
                 'department' => fn ($query) => $query->withTrashed(),
+                'teachingDepartment' => fn ($query) => $query->withTrashed(),
                 'sessions' => fn ($query) => $query->where('is_active', true)->with('room:id,code')->orderBy('day')->orderBy('starts_at'),
             ])
             ->get();
@@ -75,9 +77,10 @@ final class CareerLoadQuery
             ->orderByDesc('id')
             ->get();
 
-        $bySubject = $observations->groupBy('subject_id');
+        $bySubject = $observations->groupBy(fn (LoadObservation $observation): string => $observation->subject_id.'|'.$observation->department_id);
 
-        $subjects = $groups->groupBy('subject_id')
+        // GD-01: una fila por materia y departamento que la imparte, para no mezclar grupos que atienden departamentos distintos.
+        $subjects = $groups->groupBy(fn (Group $group): string => $group->subject_id.'|'.$group->teachingDepartmentId())
             ->map(function (Collection $rows) use ($bySubject): CareerLoadSubject {
                 $rows = $rows->sortBy(fn (Group $group): array => [$group->semester, $group->code])->values();
                 $first = $rows->first();
@@ -85,7 +88,7 @@ final class CareerLoadQuery
                 return new CareerLoadSubject(
                     subject: $first->subject,
                     semester: (int) $rows->min('semester'),
-                    department: $first->department,
+                    department: $first->teachingDepartment ?? $first->department,
                     groups: $rows->map(fn (Group $group): array => [
                         'group' => $group,
                         'chips' => SessionChips::of($group->sessions->map(fn ($session): array => [
@@ -97,7 +100,7 @@ final class CareerLoadQuery
                         ])),
                     ])->all(),
                     seats: (int) $rows->sum('capacity'),
-                    observation: $bySubject->get($first->subject_id)?->first(),
+                    observation: $bySubject->get($first->subject_id.'|'.$first->teachingDepartmentId())?->first(),
                 );
             })
             ->sortBy(fn (CareerLoadSubject $subject): array => [$subject->semester, Str::lower(Str::ascii((string) $subject->subject->name)), $subject->subject->id])

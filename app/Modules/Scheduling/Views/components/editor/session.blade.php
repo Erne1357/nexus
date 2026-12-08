@@ -33,9 +33,11 @@
         match (true) {
             $item['external'] => 'border-dashed border-base-300 bg-base-200 shadow-[inset_4px_0_0_var(--chain)]',
             $item['dim'] => 'bg-base-100 text-neutral shadow-[inset_4px_0_0_color-mix(in_oklab,var(--chain)_40%,var(--color-base-100))]',
+            // LV-01: con docente, el relleno lila de «asignado»; el riel conserva el color de su cadena.
+            $item['assigned'] => 'bg-assigned shadow-[inset_4px_0_0_var(--chain)]',
             default => 'bg-[color-mix(in_oklab,var(--chain)_9%,var(--color-base-100))] shadow-[inset_4px_0_0_var(--chain)]',
         },
-        $item['rules'] !== [] ? 'border-2 border-error' : ($item['external'] ? '' : 'border-base-300'),
+        $item['rules'] !== [] ? 'border-2 border-error' : ($item['external'] ? '' : ($item['assigned'] && ! $item['dim'] ? \App\Modules\Core\Support\AssignedSurface::BORDER : 'border-base-300')),
         $item['mine'] ? 'outline-2 outline-offset-1 outline-primary' : '',
         $item['open'] ? 'cursor-pointer hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary' : '',
         $mobile ? 'relative min-h-14 w-full gap-0.5 py-1.5 ps-3 pe-2' : 'absolute top-[calc(var(--top)*3.25rem+1px)] left-[calc(var(--lane)*100%/var(--lanes)+2px)] z-[2] h-[calc(var(--span)*3.25rem-2px)] w-[calc(100%/var(--lanes)-4px)] py-0.5 ps-2 pe-1',

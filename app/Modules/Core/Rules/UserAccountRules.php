@@ -19,6 +19,8 @@ use Illuminate\Validation\ValidationException;
  *   vigente (AZ-S12, RoleAssignmentRules::deactivationGap()).
  * - CF-08: el restablecimiento sigue AC-16 (PasswordResetRules) sin pedir el correo confirmado; `resetBlocker()` dice
  *   por qué no.
+ * - CF-10: «Restablecer sin correo» (contraseña por defecto, sin correo) sirve a toda cuenta activa que no sea la de quien lo
+ *   pide; `defaultResetBlocker()` dice por qué no.
  * - CF-07: el admin invita a una cuenta activa, sin contraseña y con correo institucional, tenga o no un puesto;
  *   `invitationBlocker()` dice por qué no.
  */
@@ -45,6 +47,8 @@ final class UserAccountRules
     public const string RESET_NO_EMAIL = PasswordResetRules::NO_EMAIL;
 
     public const string RESET_RECENT = 'Ya se le mandó un enlace hace menos de un minuto.';
+
+    public const string DEFAULT_RESET_SELF = 'No puedes restablecer tu propia contraseña.';
 
     public const string INVITE_INACTIVE = PasswordResetRules::INACTIVE;
 
@@ -201,6 +205,19 @@ final class UserAccountRules
     public function resetBlocker(User $user): ?string
     {
         return $this->passwordReset->denial($user, issuedByAdmin: true);
+    }
+
+    /**
+     * CF-10: por qué `$actor` no restablece a la contraseña por defecto la de `$user`, sin mandar correo; nulo si puede.
+     * Sirve a cualquier cuenta activa, tenga o no contraseña y correo, salvo la propia.
+     */
+    public function defaultResetBlocker(User $user, User $actor): ?string
+    {
+        return match (true) {
+            ! $user->is_active => PasswordResetRules::INACTIVE,
+            $user->is($actor) => self::DEFAULT_RESET_SELF,
+            default => null,
+        };
     }
 
     /**

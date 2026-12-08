@@ -2,6 +2,7 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
@@ -248,6 +249,22 @@ describe('atención', function () {
         expect($rows)->toHaveCount(2)
             ->and(collect($rows)->pluck('detail')->all())->toContain('No hay otro horario disponible.')
             ->and(collect($rows)->pluck('title')->join(' | '))->not->toContain('aplicada');
+    });
+
+    it('EXP-02 y EXP-03: una materia de su carga equivalente a su experiencia no sale como fuera de ella', function () {
+        $byName = tsGroup($this->planning, 'A', [[1, '07:00', '09:00']], subject: ['name' => 'Estructura de Datos']);
+        $declared = tsGroup($this->planning, 'B', [[2, '07:00', '09:00']]);
+        $outside = tsGroup($this->planning, 'C', [[3, '07:00', '09:00']], subject: ['name' => 'Cómputo Forense']);
+        $old = Subject::factory()->create(['name' => 'ESTRUCTURA DE DATOS']);
+        $equivalent = Subject::factory()->create();
+        SubjectEquivalence::factory()->between($declared->subject, $equivalent)->create();
+        TeacherSubjectQualification::factory()->for($this->teacher)->for($old)->create();
+        TeacherSubjectQualification::factory()->for($this->teacher)->for($equivalent)->create();
+
+        $row = collect(tsSummary()->attention)->firstWhere('kind', 'experience');
+
+        expect($row['title'])->toBe('Una materia de tu carga no está en tu experiencia académica')
+            ->and($row['detail'])->toStartWith('Cómputo Forense.');
     });
 
     it('las materias fuera de su experiencia solo salen si la carga las trae', function () {

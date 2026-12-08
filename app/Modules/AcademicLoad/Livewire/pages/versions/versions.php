@@ -11,6 +11,8 @@ use App\Modules\AcademicLoad\Rules\SnapshotDiff;
 use App\Modules\AcademicLoad\Rules\VersionChanges;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Queries\CampusQuery;
 use App\Modules\Core\Queries\KeyLookup;
@@ -119,7 +121,7 @@ new #[Title('Versiones publicadas')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(LoadVersionsQuery $query, PublishedScheduleQuery $published, CampusQuery $campuses): array
+    public function with(LoadVersionsQuery $query, PublishedScheduleQuery $published, CampusQuery $campuses, EntityLinkUrls $links): array
     {
         $scope = ['modalityOptions' => $this->modalityOptions()];
 
@@ -144,15 +146,21 @@ new #[Title('Versiones publicadas')] class extends Component
             ? ['bell' => false, 'mail' => false, 'sent' => false]
             : $query->noticeChannels($load, $selected['publishedAt'], $next['publishedAt'] ?? null);
 
+        $sections = $diff === null ? [] : VersionChanges::byKind($diff);
+        $affected = $this->showAffected && $diff !== null ? $this->affected($diff, $query, $notices) : null;
+        // LV-02: la materia de cada grupo que cambió y los docentes afectados, preguntados una sola vez.
+        $links->prime(EntityType::Subject, array_merge([], ...array_map(fn (array $section): array => array_column(array_column($section['rows'], 'group'), 'subject_id'), $sections)));
+        $links->prime(EntityType::Teacher, array_column($affected['teachers'] ?? [], 'id'));
+
         return [
             'load' => $load,
             'versions' => $versions,
             'current' => $load->current_version,
             'selected' => $selected,
             'diff' => $diff,
-            'sections' => $diff === null ? [] : VersionChanges::byKind($diff),
+            'sections' => $sections,
             'notices' => $notices,
-            'affected' => $this->showAffected && $diff !== null ? $this->affected($diff, $query, $notices) : null,
+            'affected' => $affected,
             'until' => $next['publishedAt'] ?? null,
             'campuses' => $campuses->of($load->modality)->keyBy('code'),
             'files' => $this->files($load, $published),

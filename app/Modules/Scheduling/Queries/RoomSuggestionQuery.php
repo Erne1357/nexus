@@ -17,6 +17,7 @@ use App\Modules\Facilities\Models\SubjectRoomDefault;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Rules\SessionRules;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Database\Eloquent\Builder;
@@ -95,7 +96,7 @@ final class RoomSuggestionQuery
     {
         $group = $session->group;
         $subject = Subject::withTrashed()->whereKey($group->subject_id)->firstOrFail(['id', 'code', 'needs_lab']);
-        $department = Department::withTrashed()->whereKey($group->department_id)->firstOrFail(['code', 'name']);
+        $department = Department::withTrashed()->whereKey($group->teachingDepartmentId())->firstOrFail(['code', 'name']);
         $withTrashed = fn (Relation $query) => $query->withTrashed();
 
         $rooms = Room::query()
@@ -193,7 +194,7 @@ final class RoomSuggestionQuery
 
         $busy = $context['busy'][$room->id] ?? null;
         $block = $context['blocks'][$room->id] ?? null;
-        $needsLoan = $room->department_id !== null && $room->department_id !== $group->department_id;
+        $needsLoan = RoomOwnership::needsLoan($room->department_id, $group);
         $loans = $context['loans'][$room->id] ?? [];
         $accepted = array_map(fn (array $loan): array => [$loan['start'], $loan['end']], array_filter($loans, fn (array $loan): bool => $loan['accepted']));
         $covered = $needsLoan && RoomLoansQuery::uncovered($accepted, Minutes::of($session->starts_at), Minutes::of($session->ends_at)) === [];

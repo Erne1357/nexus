@@ -188,6 +188,7 @@ it('AC-22: la pantalla del aviso muestra el simplificado, el enlace al integral,
         ->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO')
         ->assertSee('href="'.route('privacy-notice').'#integral"', false)
         ->assertSee('action="'.route('privacy-notice.accept.store').'"', false)
+        ->assertSee('Nexus. Todos los derechos reservados | Centro de Cómputo')
         ->assertSee('Acepto')
         ->assertSee('action="'.route('logout').'"', false)
         ->assertSee('Salir');

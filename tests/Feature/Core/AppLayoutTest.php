@@ -123,7 +123,7 @@ describe('tarjeta de la credencial', function () {
         expect($card?->getAttribute('role'))->toBe('dialog')
             ->and($card->getAttribute('aria-label'))->toBe('Tu credencial')
             ->and($card->getAttribute('data-open'))->toBe('false')
-            ->and(textOf($card->querySelector('[data-testid="credential-header"]')))->toBe('AL Ana López Administración · alopez');
+            ->and(textOf($card->querySelector('[data-testid="credential-header"]')))->toBe('AL Ana López Administración · ALOPEZ');
     });
 
     it('trae el selector de periodo (sin campus), el tema, el cambio de contraseña y el cierre de sesión', function () {

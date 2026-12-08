@@ -1,12 +1,12 @@
 {{--
-    El docente vigente de un grupo, en un renglón: la insignia «Con docente» (la única señal verde), su nombre y su
+    El docente vigente de un grupo, en un renglón: la marca lila «Con docente» (LV-01), su ficha (LV-02, enlace si quien mira puede abrirla) y su
     plaza, el lugar que ocupaba en el ranking al asignarlo (o «Fuera del ranking») y quién lo asignó y cuándo. Un docente
     puesto sin asignación (otra vía) solo lleva su nombre.
 --}}
 @php($assignment = $row->assignment)
 <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="assigned-card">
-    <x-core::status-badge tone="success" label="Con docente" />
-    <span class="font-semibold">{{ $row->group->teacher?->name }}</span>
+    @include('staffing::assign.assigned-label', ['label' => 'Con docente'])
+    <x-core::teacher-link :id="$row->group->teacher_id" :name="$row->group->teacher?->name" />
     @if ($row->teacherPositions !== null)
         <span class="badge badge-sm badge-neutral badge-soft whitespace-nowrap font-mono font-semibold">{{ $row->teacherPositions }}</span>
     @endif

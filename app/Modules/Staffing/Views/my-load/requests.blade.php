@@ -74,7 +74,7 @@
                         <div role="row" wire:key="my-request-{{ $request['id'] }}" data-testid="my-request-{{ $request['id'] }}"
                             @class(['grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 px-4 py-3', $requestGrid])>
                             <div role="cell" class="min-w-0">
-                                <p class="line-clamp-2 font-semibold leading-snug">{{ $request['subject_name'] }}</p>
+                                <p class="line-clamp-2 leading-snug"><x-core::subject-link :id="$request['subject_id']" :name="$request['subject_name']" /></p>
                                 <p class="text-sm text-neutral"><span class="font-mono font-semibold text-base-content">{{ $request['group_code'] }}</span> · {{ $request['campus_code'] }}</p>
                             </div>
                             <div role="cell" class="col-span-2 min-w-0 text-sm @[44rem]:col-span-1">

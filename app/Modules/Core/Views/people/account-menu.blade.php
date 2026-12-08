@@ -1,7 +1,8 @@
 {{--
     El menú «Acciones» de la cuenta en el encabezado de la ficha (1.22-C1 y C2; DESIGN.md, «Acciones de fila»): con la
     cuenta activa, «Editar datos», «Enviar invitación» o «Reenviar invitación» si no tiene contraseña (CF-07) o
-    «Restablecer contraseña» si la tiene (CF-08), y «Dar de baja»; dada de baja, «Editar datos» y «Reactivar». Lo que
+    «Restablecer y enviar por correo» si la tiene (CF-08, sin cuenta de envío sale deshabilitada), «Restablecer sin
+    correo» (CF-10, la contraseña por defecto con cambio obligatorio; cualquier cuenta activa menos la propia) y «Dar de baja»; dada de baja, «Editar datos» y «Reactivar». Lo que
     no se puede queda deshabilitado con su motivo en un segundo renglón (UserAccountQuery) y sin los atributos de acción.
     Invitar, Restablecer y Reactivar se confirman con `x-confirm`, que dice a qué correo va el enlace (también el de la
     invitación que sale al reactivar, CF-06); Editar abre un `x-modal` y Dar de baja un `x-drawer` (ADR-0023). Espera $account, $abilities, $resetMinutes y $inviteDays.
@@ -42,7 +43,7 @@
         @if ($abilities['resetPassword'] && $account->access->hasPassword())
             @if ($account->resetBlocker === null)
                 <x-core::row-menu-item
-                    label="Restablecer contraseña"
+                    label="Restablecer y enviar por correo"
                     wire:click="sendPasswordReset"
                     spinner="sendPasswordReset"
                     x-confirm="Le llega a {{ $person->email }} un enlace para elegir una contraseña nueva. Vale {{ $resetMinutes }} minutos."
@@ -52,7 +53,24 @@
                     data-testid="account-reset"
                 />
             @else
-                <x-core::row-menu-item label="Restablecer contraseña" :reason="$account->resetBlocker" disabled />
+                <x-core::row-menu-item label="Restablecer y enviar por correo" :reason="$account->resetBlocker" disabled />
+            @endif
+        @endif
+
+        @if ($abilities['resetPassword'])
+            @if ($account->resetDefaultBlocker === null)
+                <x-core::row-menu-item
+                    label="Restablecer sin correo"
+                    wire:click="resetPasswordToDefault"
+                    spinner="resetPasswordToDefault"
+                    x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verás: dásela en persona. Se cierran sus sesiones abiertas."
+                    data-confirm-title="¿Restablecer la contraseña de {{ $person->username }} sin correo?"
+                    data-confirm-button="Restablecer"
+                    data-confirm-tone="warning"
+                    data-testid="account-reset-default"
+                />
+            @else
+                <x-core::row-menu-item label="Restablecer sin correo" :reason="$account->resetDefaultBlocker" disabled data-testid="account-reset-default" />
             @endif
         @endif
 

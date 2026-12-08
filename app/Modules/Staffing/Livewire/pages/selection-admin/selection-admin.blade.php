@@ -122,7 +122,7 @@
                                                     </div>
                                                 @else
                                                     <span class="text-xs font-semibold text-success">{{ ($confirmed[$row->id] ?? false) ? 'Confirmado' : 'Coincide' }}</span>
-                                                    <span class="ml-1">{{ $row->teacher->name }}</span>
+                                                    <span class="ml-1"><x-core::teacher-link :id="$row->teacher_id" :name="$row->teacher->name" /></span>
                                                 @endif
                                             </td>
                                             <td class="text-right font-mono">{{ $row->base_hours }} → {{ [0 => 'TC', 1 => '¾', 2 => '½'][$row->plaza_tier] ?? 'Asignatura' }}</td>
@@ -139,7 +139,7 @@
                             <div class="mt-4 rounded-box border border-dashed border-base-300 p-3">
                                 <p class="text-xs font-semibold uppercase text-neutral">De Sistemas y no vienen en el CSV · {{ $appended->count() }}</p>
                                 <p class="text-xs text-neutral">Van al final del orden, por su antigüedad en Nexus.</p>
-                                <p class="mt-1 flex flex-wrap gap-x-4 font-semibold">@foreach ($appended as $row)<span>{{ $row->teacher->name }}</span>@endforeach</p>
+                                <p class="mt-1 flex flex-wrap gap-x-4 font-semibold">@foreach ($appended as $row)<span><x-core::teacher-link :id="$row->teacher_id" :name="$row->teacher->name" /></span>@endforeach</p>
                             </div>
                         @endif
                     @endif
@@ -279,7 +279,7 @@
                                     @foreach ($priorEntries as $entry)
                                         <tr wire:key="prior-{{ $entry->id }}">
                                             <td class="w-10 font-mono">—</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif</td>
                                             <td class="text-xs text-neutral">Ya trae sus grupos escritos en la relación de materias</td>
                                             <td class="text-right font-mono text-xs">{{ ($priorHours[$entry->teacher_id] ?? 0) }} h · sin turno</td>
                                         </tr>
@@ -303,7 +303,7 @@
                                     @foreach ($withPost as $entry)
                                         <tr wire:key="admin-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }} <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" /></td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" /></td>
                                             <td class="text-xs text-neutral">{{ $entry->administrative_post }}@if ($entry->source === \App\Modules\Staffing\Enums\SelectionEntrySource::Csv) · {{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }}@if ($entry->failed_criteria > 0) · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}@endif @endif</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>
@@ -320,7 +320,7 @@
                                     @foreach ($group as $entry)
                                         <tr wire:key="order-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif</td>
                                             <td class="text-xs text-neutral">{{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }}@if ($entry->failed_criteria > 0) · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}@endif</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>
@@ -338,7 +338,7 @@
                                     @foreach ($last as $entry)
                                         <tr wire:key="last-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}@if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif @if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
                                             <td class="text-xs text-neutral">{{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }} · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>

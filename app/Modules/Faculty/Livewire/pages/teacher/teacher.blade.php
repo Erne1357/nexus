@@ -2,7 +2,7 @@
     Ficha del docente (DESIGN.md, "Ficha del docente"), con la forma de la ficha del alumno: un enlace de regreso a
     Docentes, el encabezado con su nombre, número y estado, sus datos clave y a la derecha «Editar datos» y
     «Acciones» (baja o reactivación y, según su acceso, «Enviar invitación» o «Reenviar invitación» si su usuario no
-    tiene contraseña, CF-07 y AC-07, o «Restablecer contraseña» por enlace si la tiene, CF-08, cada una deshabilitada con
+    tiene contraseña, CF-07 y AC-07, o «Restablecer y enviar por correo» (o «Restablecer sin correo», CF-10) si la tiene, CF-08, cada una deshabilitada con
     su motivo para quien no la puede; con la cuenta dada de baja en el panel, CF-09, solo «Se reactiva desde el panel»);
     una franja de cifras (horas base del periodo activo, plazas con las que cuenta y asignaciones) y cinco
     pestañas (`tabs tabs-border`): Datos, Plazas, Disponibilidad, Experiencia académica (materias apto/preferente y «Carga académica en
@@ -17,11 +17,10 @@
     <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div class="flex min-w-0 items-start gap-4">
             {{-- CO-04: la foto del docente (URL firmada de 2 horas); sin foto, sus iniciales. --}}
-            @if ($record->user !== null && ($photo = \App\Modules\Core\Support\StaffPhotoUrl::for($record->user, mini: true)) !== null)
-                <img src="{{ $photo }}" alt="" data-testid="teacher-photo" class="h-14 w-14 shrink-0 rounded-full bg-base-300 object-cover object-top" />
-            @else
-                <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-base-300 text-lg font-semibold" aria-hidden="true">{{ \Illuminate\Support\Str::of($record->teacher->name)->explode(' ')->filter()->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->implode('') }}</span>
-            @endif
+            <x-core::avatar :photo="$record->user !== null ? \App\Modules\Core\Support\StaffPhotoUrl::for($record->user, mini: true) : null"
+                :initials="\Illuminate\Support\Str::of($record->teacher->name)->explode(' ')->filter()->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->implode('')"
+                data-testid="teacher-photo" class="h-14 w-14 shrink-0 rounded-full bg-base-300 object-cover object-top"
+                initials-class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-base-300 text-lg font-semibold" />
 
         <div class="min-w-0">
             <h1 class="flex flex-wrap items-center gap-3 text-[1.625rem] font-bold leading-tight md:text-3xl">
@@ -68,7 +67,7 @@
                 @endif
                 @if ($resetReason === '')
                     <x-core::row-menu-item
-                        label="Restablecer contraseña"
+                        label="Restablecer y enviar por correo"
                         wire:click="resetPassword"
                         x-confirm="Le llega a {{ $record->user->email }} un enlace para elegir una contraseña nueva. Vale {{ $resetMinutes }} minutos."
                         data-confirm-title="¿Mandar el enlace a {{ $record->teacher->rfc }}?"
@@ -78,7 +77,21 @@
                         data-testid="reset-password"
                     />
                 @elseif ($resetReason !== null)
-                    <x-core::row-menu-item label="Restablecer contraseña" :reason="$resetReason" disabled data-testid="reset-password" />
+                    <x-core::row-menu-item label="Restablecer y enviar por correo" :reason="$resetReason" disabled data-testid="reset-password" />
+                @endif
+                @if ($resetDefaultReason === '')
+                    <x-core::row-menu-item
+                        label="Restablecer sin correo"
+                        wire:click="resetPasswordToDefault"
+                        x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verás: dásela en persona. Se cierran sus sesiones abiertas."
+                        data-confirm-title="¿Restablecer la contraseña de {{ $record->teacher->rfc }} sin correo?"
+                        data-confirm-button="Restablecer"
+                        data-confirm-tone="warning"
+                        spinner="resetPasswordToDefault"
+                        data-testid="reset-password-default"
+                    />
+                @elseif ($resetDefaultReason !== null)
+                    <x-core::row-menu-item label="Restablecer sin correo" :reason="$resetDefaultReason" disabled data-testid="reset-password-default" />
                 @endif
                 @if ($personalInvite !== null)
                     <x-core::row-menu-item

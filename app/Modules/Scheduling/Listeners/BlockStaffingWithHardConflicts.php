@@ -38,7 +38,7 @@ final class BlockStaffingWithHardConflicts
         $department = Department::query()->withTrashed()->findOrFail($load->department_id);
 
         $this->validator->forget();
-        $loadGroups = Group::query()->where('term_id', $load->term_id)->where('modality_id', $load->modality_id)->where('department_id', $load->department_id);
+        $loadGroups = Group::query()->where('term_id', $load->term_id)->where('modality_id', $load->modality_id)->taughtBy($load->department_id);
         $hard = array_filter(
             $this->validator->validateLoad($load->term, $load->modality, $department)->violations(),
             fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard,

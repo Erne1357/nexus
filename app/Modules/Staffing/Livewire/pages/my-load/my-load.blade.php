@@ -6,7 +6,13 @@
     56rem o más; antes, uno debajo de otro. Al final «Mis solicitudes» con el modal «Solicitar cambio» (tarea 3.11).
     Con una carga publicada, bajo el título, «Publicado el … · vN» (P8). Todo viene de MyLoadQuery y
     MyChangeRequestsQuery.
+
+    Lenguaje de la carga (tarea 1.121): todo bloque es un grupo suyo, así que va en lila con el riel de 4 px (LV-01; antes
+    el color decía el campus). El campus lo dice `x-core::campus-tag` y el cambio de campus, la línea «Traslado» (SC-09,
+    en `warning` si el tiempo no alcanza). La materia es `x-core::subject-link` y el salón `x-core::room-link` (al mapa)
+    o el faltante «Sin salón» (LV-03).
 --}}
+@use('App\Modules\Core\Support\AssignedSurface')
 <div class="space-y-4">
     <div>
         <h1 class="text-2xl font-bold leading-tight md:text-3xl">Mi carga</h1>
@@ -123,21 +129,17 @@
                                     @if ($block['gap'])
                                         <p class="px-1 text-xs text-neutral" data-testid="gap">Hueco de {{ $this::span($block['gap']) }}</p>
                                     @endif
-                                    <div @class(['flex min-w-0 flex-col gap-0.5 rounded-field border-l-4 px-2.5 py-2', 'border-l-primary bg-primary/10' => $block['campus_code'] === $load['home'], 'border-l-warning bg-warning/10' => $block['campus_code'] !== $load['home']]) data-testid="block-{{ $block['group_id'] }}">
-                                        <b class="line-clamp-2 text-sm leading-tight">{{ $block['subject_name'] }}</b>
+                                    <div class="flex min-w-0 flex-col gap-0.5 rounded-field border {{ AssignedSurface::BORDER }} py-2 ps-3.5 pe-2.5 {{ AssignedSurface::SURFACE }}" data-testid="block-{{ $block['group_id'] }}" data-campus="{{ $block['campus_code'] }}">
+                                        <b class="line-clamp-2 text-sm leading-tight"><x-core::subject-link :id="$block['subject_id'] ?? null" :name="$block['subject_name']" /></b>
                                         <span class="font-mono text-xs text-neutral">{{ $block['time'] }}</span>
                                         @unless ($block['counts_teacher_hours'])
                                             {{-- PL-02 (tarea 1.73): ocupa tu horario, pero sus horas no cuentan en tu carga (supuesto por confirmar). --}}
                                             <span class="text-xs text-neutral" data-testid="no-teacher-hours-{{ $block['group_id'] }}"><span class="font-mono">0 h</span> · no cuenta en tu carga</span>
                                         @endunless
-                                        <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                                            <span class="font-mono font-semibold">{{ $block['group_code'] }}</span>
-                                            @if ($block['room'])
-                                                <span class="font-mono font-semibold">{{ $block['room'] }}</span>
-                                            @else
-                                                <span class="inline-flex items-center gap-1 text-warning"><x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" aria-hidden="true" />Sin salón</span>
-                                            @endif
-                                            <span class="badge badge-neutral badge-soft badge-sm font-mono" title="{{ $block['campus_name'] }}">{{ $block['campus_code'] }}</span>
+                                        <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                                            <span class="font-mono font-semibold {{ AssignedSurface::KEY }}">{{ $block['group_code'] }}</span>
+                                            <x-core::room-link :id="$block['room_id'] ?? null" :code="$block['room']" />
+                                            <x-core::campus-tag :campus="($block['campus_code'] ?? '') === '' ? null : (object) ['code' => $block['campus_code'], 'name' => $block['campus_name']]" size="xs" />
                                         </span>
                                         @if ($open = $mine['groups'][$block['group_id']]['open'] ?? null)
                                             <span @class(['mt-0.5 flex items-start gap-1 text-xs font-medium', 'text-warning' => $open === \App\Modules\Staffing\Enums\ChangeRequestStatus::Pending, 'text-info' => $open === \App\Modules\Staffing\Enums\ChangeRequestStatus::Approved]) data-testid="request-open-{{ $block['group_id'] }}">

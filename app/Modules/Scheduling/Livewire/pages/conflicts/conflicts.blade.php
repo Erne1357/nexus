@@ -64,7 +64,7 @@
                         @if ($tab['count']->isReady())
                             <x-icon name="o-check-circle" class="h-4 w-4 text-success" aria-hidden="true" /><span class="sr-only">lista para cerrar</span>
                         @else
-                            <span @class(['badge badge-sm badge-soft font-mono', 'badge-error' => $tab['count']->hard > 0, 'badge-warning' => $tab['count']->hard === 0])>{{ $tab['count']->missing }}<span class="sr-only"> grupos con pendientes</span></span>
+                            <x-core::status-badge :tone="$tab['count']->hard > 0 ? 'error' : 'warning'" icon="" :label="$tab['count']->missing" class="font-mono tabular-nums"><span class="sr-only"> grupos con pendientes</span></x-core::status-badge>
                         @endif
                     </button>
                 @endforeach
@@ -104,7 +104,7 @@
                                     @php($selected = $cellPlan !== null && $cellPlan['id'] === $plan['id'] && $cellSemester === $s)
                                     <td class="border-t border-base-300 p-1.5 align-top">
                                         @if ($count === null)
-                                            <div class="flex h-16 flex-col justify-between rounded-field border border-base-300 bg-[repeating-linear-gradient(135deg,var(--color-base-200)_0_6px,var(--color-base-100)_6px_12px)] px-2 py-1.5 text-xs text-neutral/70" aria-label="Semestre {{ $s }}: sin grupos">
+                                            <div class="flex h-16 flex-col justify-between rounded-field border border-base-300 bg-[repeating-linear-gradient(135deg,var(--color-base-200)_0_6px,var(--color-base-100)_6px_12px)] px-2 py-1.5 text-xs text-neutral" aria-label="Semestre {{ $s }}: sin grupos">
                                                 <span class="font-mono">—</span><span class="whitespace-nowrap">Sin grupos</span>
                                             </div>
                                         @else
@@ -237,7 +237,7 @@
                                     @if ($row['count']->isReady())<x-core::status-badge tone="success" label="Listo" />@else<x-core::status-badge tone="neutral" icon="o-clock" :label="'Faltan '.$row['count']->missing" class="font-mono" />@endif
                                 </span>
                                 <span class="flex flex-wrap gap-1.5">
-                                    <span class="badge badge-neutral badge-soft font-mono">{{ $row['count']->groups }} grupos</span>
+                                    <x-core::status-badge tone="neutral" icon="" :label="$row['count']->groups.' grupos'" class="font-mono" />
                                     @foreach (['hard' => $row['count']->hard, 'unscheduled' => $row['count']->unscheduled, 'teacher' => $row['count']->withoutTeacher, 'room' => $row['count']->withoutRoom] as $kind => $n)
                                         @if ($n > 0)@include('scheduling::conflicts.count', ['kind' => $kind, 'n' => $n])@endif
                                     @endforeach

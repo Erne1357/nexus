@@ -94,7 +94,7 @@ it('el cajón y la pestaña se capturan a 768, 1920 y 2560 px y en oscuro', func
 
     foreach ([768, 1920, 2560] as $width) {
         $page->resize($width, 1000)->click('@appoint')->assertSee('Todas las de Presencial')->screenshot(filename: "appoint-drawer-{$width}");
-        $page->press('Cancelar');
+        $page->click('[data-testid="appoint-drawer"] button:has-text("Cancelar")');
     }
 
     $page->navigate('/people')->click('@tab-appointments')->assertSee('Carrera o departamento');
