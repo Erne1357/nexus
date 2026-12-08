@@ -180,16 +180,22 @@ final class ConflictBoardQuery
             ->join('subjects', 'subjects.id', '=', 'groups.subject_id')
             ->join('careers', 'careers.id', '=', 'groups.owner_career_id')
             ->leftJoin('campuses', 'campuses.id', '=', 'groups.campus_id')
-            ->get(['groups.id', 'groups.code', 'groups.semester', 'subjects.code as subject_code', 'subjects.name as subject_name', 'careers.code as career_code', 'campuses.code as campus_code', 'campuses.name as campus_name'])
+            ->leftJoin('teachers', 'teachers.id', '=', 'groups.teacher_id')
+            ->get(['groups.id', 'groups.code', 'groups.semester', 'groups.subject_id', 'groups.teacher_id', 'subjects.code as subject_code', 'subjects.name as subject_name', 'careers.code as career_code', 'careers.name as career_name', 'campuses.code as campus_code', 'campuses.name as campus_name', 'teachers.name as teacher_name'])
             ->keyBy('id');
 
         $describe = fn (GroupBoardStatus $status): array => [
             'id' => $status->id,
             'code' => $status->code,
             'semester' => $status->semester,
+            'subject_id' => $groups[$status->id]->subject_id ?? null,
             'subject_code' => $groups[$status->id]->subject_code ?? '',
             'subject_name' => $groups[$status->id]->subject_name ?? '',
             'career_code' => $groups[$status->id]->career_code ?? '',
+            'career_name' => $groups[$status->id]->career_name ?? '',
+            // LV-01: el grupo con docente activo va «asignado»; el dado de baja cuenta como sin docente (su insignia lo dice).
+            'teacher_id' => $status->inactiveTeacher ? null : ($groups[$status->id]->teacher_id ?? null),
+            'teacher_name' => $status->inactiveTeacher ? null : ($groups[$status->id]->teacher_name ?? null),
             'campus_code' => $groups[$status->id]->campus_code ?? '',
             'campus_name' => $groups[$status->id]->campus_name ?? '',
             'inactive_teacher' => $status->inactiveTeacher,
@@ -213,21 +219,23 @@ final class ConflictBoardQuery
             ->values()->all();
 
         $rooms = $this->roomsPerDay($mixed->pluck('id')->all());
+        $roomLists = array_map(fn (array $entries): string => implode(' · ', array_map(fn (array $entry): string => $entry['day'].' '.$entry['code'], $entries)), $rooms);
 
         return [
             'conflicts' => $conflicts,
             'unscheduled' => $missing->where('unscheduled', true)->map($describe)->values()->all(),
             'withoutTeacher' => $missing->where('withoutTeacher', true)->map($describe)->values()->all(),
             'withoutRoom' => $missing->where('withoutRoom', true)->map($describe)->values()->all(),
-            'mixedRooms' => $mixed->map(fn (GroupBoardStatus $status): array => [...$describe($status), 'rooms' => $rooms[$status->id] ?? ''])->values()->all(),
+            'mixedRooms' => $mixed->map(fn (GroupBoardStatus $status): array => [...$describe($status), 'rooms' => $roomLists[$status->id] ?? '', 'room_list' => $rooms[$status->id] ?? []])->values()->all(),
         ];
     }
 
     /**
-     * Los salones de las sesiones activas de cada grupo, por día («Lun 704 · Mar 705»), en una consulta (HC-23).
+     * Los salones de las sesiones activas de cada grupo, por día (el día corto, la clave y el id del salón: «Lun 704»,
+     * «Mar 705»), en una consulta (HC-23).
      *
      * @param  list<string>  $groupIds
-     * @return array<string, string>
+     * @return array<string, list<array{day: string, code: string, id: string}>>
      */
     private function roomsPerDay(array $groupIds): array
     {
@@ -242,12 +250,12 @@ final class ConflictBoardQuery
             ->whereIn('group_sessions.group_id', $groupIds)
             ->where('group_sessions.is_active', true)
             ->orderBy('group_sessions.day')->orderBy('group_sessions.starts_at')
-            ->get(['group_sessions.group_id', 'group_sessions.day', 'rooms.code'])
+            ->get(['group_sessions.group_id', 'group_sessions.day', 'rooms.code', 'rooms.id as room_id'])
             ->groupBy('group_id')
-            ->map(fn (Collection $sessions): string => $sessions
+            ->map(fn (Collection $sessions): array => $sessions
                 ->unique(fn (object $row): string => $row->day.'|'.$row->code)
-                ->map(fn (object $row): string => ($days[(int) $row->day] ?? (string) $row->day).' '.$row->code)
-                ->implode(' · '))
+                ->map(fn (object $row): array => ['day' => $days[(int) $row->day] ?? (string) $row->day, 'code' => $row->code, 'id' => $row->room_id])
+                ->values()->all())
             ->all();
     }
 

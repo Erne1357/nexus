@@ -103,7 +103,8 @@ final class ScheduleEditorQuery
      */
     public function groupOrFail(Term $term, Campus $campus, string $id): Group
     {
-        return KeyLookup::findOrFail(Group::query()->active()->where('term_id', $term->id)->where('campus_id', $campus->id), $id);
+        // La carrera dueña viaja en la misma consulta (la etiqueta del cajón del grupo, sin otra lectura).
+        return KeyLookup::findOrFail(Group::query()->active()->where('term_id', $term->id)->where('campus_id', $campus->id)->withAggregate('ownerCareer', 'code')->withAggregate('ownerCareer', 'name'), $id);
     }
 
     /**
@@ -334,7 +335,7 @@ final class ScheduleEditorQuery
             'kind' => $session->kind->value,
             'updated_at' => (string) $session->updated_at?->getTimestamp(),
             'room' => $session->room?->code,
-            'group' => ['id' => $group->id, 'label' => "{$group->subject->code} · {$group->code}", 'subject' => $group->subject->name, 'teacher' => $group->teacher?->name],
+            'group' => ['id' => $group->id, 'label' => "{$group->subject->code} · {$group->code}", 'subject' => $group->subject->name, 'subject_id' => $group->subject_id, 'teacher' => $group->teacher?->name, 'teacher_id' => $group->teacher_id],
             'hard' => array_map(self::plain(...), array_values(array_filter($mine, self::isHard(...)))),
             'soft' => array_map(self::plain(...), array_values(array_filter([...$mine, ...$groupWide], fn (Violation $violation): bool => ! self::isHard($violation)))),
             'editReason' => $blocked ?? ($gate->allows('editSessions', $group) ? null : $this->readOnlyReason($group->ownerCareer?->code ?? 'su carrera', $department, $editCampuses)),
@@ -359,10 +360,17 @@ final class ScheduleEditorQuery
         return [
             'id' => $group->id,
             'code' => "{$group->subject->code} · {$group->code}",
+            'subjectCode' => $group->subject->code,
+            'groupCode' => $group->code,
+            'subjectId' => $group->subject_id,
             'subject' => $group->subject->name,
+            'career' => $group->owner_career_code,
+            'careerName' => $group->owner_career_name,
+            'semester' => $group->semester,
             'department' => trim((($group->teachingDepartment ?? $group->subject->department)?->code ?? '').' · '.(($group->teachingDepartment ?? $group->subject->department)?->name ?? ''), ' ·'),
             'capacity' => $group->capacity,
             'teacher' => $group->teacher?->name,
+            'teacherId' => $group->teacher_id,
             'placed' => WeekGrid::hours((int) $group->sessions->sum('minutes')),
             'required' => $group->subject->theory_hours + $group->subject->practice_hours,
             'sessions' => $group->sessions->map(fn (GroupSession $session): array => [
@@ -371,6 +379,7 @@ final class ScheduleEditorQuery
                 'hours' => WeekGrid::range(Clock::of($session->starts_at), Clock::of($session->ends_at)),
                 'kind' => $session->kind->label(),
                 'room' => $session->room?->code,
+                'roomId' => $session->room_id,
             ])->all(),
         ];
     }

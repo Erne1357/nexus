@@ -5,6 +5,7 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
@@ -199,6 +200,26 @@ it('el grupo con docente sin lugar se dice en lo que pasa y no deja armar', func
         ->assertSeeHtml('data-testid="parallels-blocked"')
         ->assertSee("El grupo {$second->code} de IIND tiene docente y el arreglo no le deja lugar")
         ->assertSeeHtml('data-testid="parallels-arm" disabled');
+});
+
+it('LV-02: la materia de cada renglón enlaza al catálogo, el docente del grupo que estorba es su ficha y el renglón apilado queda como texto', function () {
+    $isic = $this->world->request($this->isic, 20, 1, subject: $this->algebra);
+    $iind = $this->world->request($this->iind, 10, 1, subject: $this->algebra);
+    [$first] = $this->world->groupsOf($isic);
+    [$second] = $this->world->groupsOf($iind);
+    $this->world->withTeacher($first);
+    $this->world->withTeacher($second);
+
+    $second->teacher->adscriptions()->create(['department_id' => $this->world->department->id, 'is_primary' => true]); // la ficha la abre quien cubre al docente
+    placeInActivePlan($this->algebra); // el jefe solo ve en el catálogo las materias de retículas activas (SEL-19)
+    $page = parallelsPageAs($this->jefe)->call('open', $this->algebra->id, $this->world->campus->id);
+    $dom = domOf($page);
+    $row = $dom->querySelector('[data-testid="parallels-table"] [data-testid="parallels-row-ACF-0903-C2"]');
+
+    expect($row->querySelector('a[data-entity="subject"]')?->getAttribute('href'))->toBe(route('academic.subjects', ['q' => 'ACF-0903']))
+        ->and($dom->querySelector('[data-testid="parallels-stack"] a[data-entity="subject"]'))->toBeNull()
+        ->and($dom->querySelector('[data-testid="parallels-blocked"] a[data-entity="teacher"]')?->getAttribute('href'))->toBe(route('faculty.teachers.show', $second->fresh()->teacher_id))
+        ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
 });
 
 it('G-05: el renglón pendiente nombra todos los grupos con docente que estorban y enlaza a Asignación docente, en la materia y el grupo', function () {

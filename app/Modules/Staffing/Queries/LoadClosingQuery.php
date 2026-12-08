@@ -178,7 +178,7 @@ final class LoadClosingQuery
      * `$campusId`, solo los de ese campus (el filtro de la pantalla).
      *
      * @param  list<string>|null  $groupIds
-     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
+     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, subject_id: string, career_name: string, teacher_id: ?string, teacher_name: ?string, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
      */
     public function items(AcademicLoad $load, ?array $groupIds = null, ?string $campusId = null): array
     {
@@ -229,7 +229,7 @@ final class LoadClosingQuery
 
     /**
      * @param  SupportCollection<string, GroupClosingFlags>  $flags
-     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
+     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, subject_id: string, career_name: string, teacher_id: ?string, teacher_name: ?string, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
      */
     private function itemsOf(AcademicLoad $load, SupportCollection $flags): array
     {
@@ -247,8 +247,9 @@ final class LoadClosingQuery
             ->join('careers', 'careers.id', '=', 'groups.owner_career_id')
             ->leftJoin('users as justifiers', 'justifiers.id', '=', 'groups.close_justified_by')
             ->leftJoin('campuses', 'campuses.id', '=', 'groups.campus_id')
-            ->select(['groups.id', 'groups.code', 'groups.campus_id', 'groups.semester', 'groups.close_justification', 'groups.close_justified_at'])
-            ->addSelect(['subjects.code as subject_code', 'subjects.name as subject_name', 'careers.code as career_code', 'justifiers.name as justified_by', 'campuses.code as campus_code'])
+            ->leftJoin('teachers', 'teachers.id', '=', 'groups.teacher_id')
+            ->select(['groups.id', 'groups.code', 'groups.campus_id', 'groups.semester', 'groups.subject_id', 'groups.teacher_id', 'groups.close_justification', 'groups.close_justified_at'])
+            ->addSelect(['subjects.code as subject_code', 'subjects.name as subject_name', 'careers.code as career_code', 'careers.name as career_name', 'justifiers.name as justified_by', 'campuses.code as campus_code', 'teachers.name as teacher_name'])
             ->orderBy('subjects.code')->orderBy('groups.code')
             ->toBase()->get();
 
@@ -273,6 +274,11 @@ final class LoadClosingQuery
                     'day' => $session->day, 'starts_at' => $session->starts_at, 'ends_at' => $session->ends_at,
                 ]))->label(),
                 'lacks_teacher' => $group->lacksTeacher(),
+                'subject_id' => $row->subject_id,
+                'career_name' => $row->career_name,
+                // LV-01: el docente solo cuenta si el grupo no «le falta» (uno dado de baja sigue faltando).
+                'teacher_id' => $group->lacksTeacher() ? null : $row->teacher_id,
+                'teacher_name' => $group->lacksTeacher() ? null : $row->teacher_name,
                 'roomless_sessions' => $profile->usesRooms ? $group->roomlessSessions : 0,
                 'justification' => $group->justified ? $row->close_justification : null,
                 'justified_by' => $row->justified_by,

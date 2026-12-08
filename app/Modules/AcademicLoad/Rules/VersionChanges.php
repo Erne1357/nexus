@@ -35,7 +35,7 @@ final class VersionChanges
      * o cancelado, su detalle (horario, docente y carreras); si cambió, lo que tenía (`from`) y lo que quedó (`to`).
      *
      * @param  array<string, mixed>  $diff
-     * @return list<array{kind: string, label: string, icon: string, rows: list<array{group: array{code: string, subject_code: string, subject_name: string, campus: ?string}, detail: ?string, from: ?string, to: ?string}>}>
+     * @return list<array{kind: string, label: string, icon: string, rows: list<array{group: array{code: string, subject_code: string, subject_name: string, campus: ?string, subject_id: ?string, assigned: bool}, detail: ?string, from: ?string, to: ?string}>}>
      */
     public static function byKind(array $diff): array
     {
@@ -64,11 +64,12 @@ final class VersionChanges
      * Cada docente afectado (SnapshotDiff::teachers()), por nombre, con las líneas que le dijo el aviso.
      *
      * @param  array<string, mixed>  $diff
-     * @return list<array{name: string, lines: list<string>}>
+     * @return list<array{id: ?string, name: string, lines: list<string>}>
      */
     public static function byTeacher(array $diff): array
     {
         $teachers = array_map(fn (array $teacher): array => [
+            'id' => $teacher['teacher']['id'] ?? null,
             'name' => $teacher['teacher']['name'],
             'lines' => array_map(SnapshotDiffText::entry(...), $teacher['entries']),
         ], array_values(SnapshotDiff::teachers($diff)));
@@ -131,7 +132,7 @@ final class VersionChanges
 
     /**
      * @param  list<array{group: array<string, mixed>, detail: ?string, from: ?string, to: ?string}>  $rows
-     * @return array{kind: string, label: string, icon: string, rows: list<array{group: array{code: string, subject_code: string, subject_name: string, campus: ?string}, detail: ?string, from: ?string, to: ?string}>}
+     * @return array{kind: string, label: string, icon: string, rows: list<array{group: array{code: string, subject_code: string, subject_name: string, campus: ?string, subject_id: ?string, assigned: bool}, detail: ?string, from: ?string, to: ?string}>}
      */
     private static function section(string $kind, string $label, string $icon, array $rows): array
     {
@@ -145,7 +146,10 @@ final class VersionChanges
     private static function row(array $group, ?string $detail = null, ?string $from = null, ?string $to = null): array
     {
         return [
-            'group' => ['code' => $group['code'], 'subject_code' => $group['subject']['code'], 'subject_name' => $group['subject']['name'], 'campus' => $group['campus']],
+            'group' => [
+                'code' => $group['code'], 'subject_code' => $group['subject']['code'], 'subject_name' => $group['subject']['name'], 'campus' => $group['campus'],
+                'subject_id' => $group['subject']['id'] ?? null, 'assigned' => ($group['teacher'] ?? null) !== null,
+            ],
             'detail' => $detail,
             'from' => $from,
             'to' => $to,

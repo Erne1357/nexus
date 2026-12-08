@@ -208,6 +208,7 @@ final class ParallelsQuery
             ownerCareerId: $group->owner_career_id,
             capacity: $group->capacity,
             teacher: $group->teacher_id === null ? null : ($group->teacher?->name ?? 'Docente'),
+            teacherId: $group->teacher_id,
             sessions: (int) $group->sessions_count,
             minutes: (int) $group->scheduled_minutes,
             quotas: $group->quotas->sortByDesc('is_owner')->mapWithKeys(fn (GroupQuota $quota): array => [$quota->career_id => $quota->max_seats])->all(),

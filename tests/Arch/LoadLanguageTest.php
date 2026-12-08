@@ -18,15 +18,15 @@ const LOAD_LANGUAGE_MODULES = ['AcademicLoad', 'Scheduling', 'Staffing'];
 
 /** Vistas que aún arman a mano la ficha punteada `warning` de lo que falta. */
 const LOAD_LANGUAGE_HANDMADE_MISSING = [
-    'app/Modules/Scheduling/Livewire/components/group-quotas/group-quotas.blade.php',
     'app/Modules/Staffing/Livewire/components/current-load-drawer/current-load-drawer.blade.php',
 ];
 
 /** Vistas que aún pintan insignias con `badge badge-<tono>` crudo. */
 const LOAD_LANGUAGE_RAW_BADGES = [
     'app/Modules/AcademicLoad/Livewire/pages/proposal/proposal.blade.php',
-    'app/Modules/Scheduling/Views/conflicts/detail.blade.php',
-    'app/Modules/Scheduling/Views/editor/controls.blade.php',
+    'app/Modules/Staffing/Livewire/components/teacher-search/teacher-search.blade.php',
+    'app/Modules/Staffing/Views/assign/teacher-tags.blade.php',
+    'app/Modules/Staffing/Views/offer/position.blade.php',
 ];
 
 /**
@@ -61,7 +61,7 @@ it('load screens build the missing chip with x-core::missing-chip (LV-03), excep
 });
 
 it('load screens paint states with x-core::status-badge, not raw badge-<tone> classes, except the allowlist', function () {
-    $offenders = loadLanguageViewsMatching('/\bbadge badge-(success|warning|error|info)\b/');
+    $offenders = loadLanguageViewsMatching('/(?<![\w-])badge(?![\w-])[^\n]*\bbadge-(success|warning|error|info)\b/');
 
     expect(array_values(array_diff($offenders, LOAD_LANGUAGE_RAW_BADGES)))->toBe([])
         ->and(array_values(array_diff(LOAD_LANGUAGE_RAW_BADGES, $offenders)))->toBe([]);

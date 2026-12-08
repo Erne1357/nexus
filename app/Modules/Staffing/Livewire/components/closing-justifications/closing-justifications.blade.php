@@ -46,7 +46,7 @@
                     @foreach (['pending' => 'Por justificar', 'done' => 'Justificados', 'all' => 'Todos'] as $value => $label)
                         <button type="button" role="tab" aria-selected="{{ $activeTab === $value ? 'true' : 'false' }}" wire:click="$set('tab', '{{ $value }}')"
                             @class(['tab flex-nowrap gap-2 whitespace-nowrap max-md:h-11 max-sm:px-2.5', 'tab-active font-semibold' => $activeTab === $value]) data-testid="{{ $prefix }}-tab-{{ $value }}">
-                            {{ $label }} <span @class(['badge badge-sm badge-soft font-mono tabular-nums', 'badge-warning' => $value === 'pending' && $counts['pending'] > 0, 'badge-neutral' => ! ($value === 'pending' && $counts['pending'] > 0)])>{{ $counts[$value] }}</span>
+                            {{ $label }} <x-core::status-badge :tone="$value === 'pending' && $counts['pending'] > 0 ? 'warning' : 'neutral'" icon="" :label="$counts[$value]" class="font-mono tabular-nums" />
                         </button>
                     @endforeach
                 </div>
@@ -90,7 +90,8 @@
             </div>
             @forelse ($rows as $item)
                 @php($justified = $item['justification'] !== null)
-                <div role="listitem" wire:key="{{ $prefix }}-item-{{ $item['id'] }}" class="flex border-b border-base-300 last:border-b-0" data-code="{{ $item['code'] }}" data-testid="{{ $prefix }}-item-{{ $item['code'] }}">
+                {{-- LV-01: el grupo con docente (le falta solo el salón) va en la superficie «asignado». --}}
+                <div role="listitem" wire:key="{{ $prefix }}-item-{{ $item['id'] }}" @class(['flex border-b border-base-300 last:border-b-0', \App\Modules\Core\Support\AssignedSurface::SURFACE => $item['teacher_id'] !== null]) @if ($item['teacher_id'] !== null) data-assigned @endif data-code="{{ $item['code'] }}" data-testid="{{ $prefix }}-item-{{ $item['code'] }}">
                     @if ($canJustify)
                         <label class="flex w-11 shrink-0 cursor-pointer justify-center pt-3.5 ps-2">
                             <input type="checkbox" class="checkbox checkbox-sm" value="{{ $item['id'] }}" wire:model="selected" aria-label="Elegir {{ $item['code'] }} · {{ $item['subject_name'] }}" data-testid="select-{{ $item['code'] }}" />
@@ -102,11 +103,11 @@
                         'px-5' => ! $canJustify,
                     ])>
                         <div class="min-w-0 @min-[34rem]:row-span-3 @min-[62rem]:row-span-1">
-                            <span class="font-mono text-[15px] font-semibold">{{ $item['code'] }}</span>
-                            <span class="block text-[12.5px] text-neutral">{{ $item['career_code'] }} · Sem. {{ $item['semester'] }}</span>
+                            <span @class(['font-mono text-[15px] font-semibold', \App\Modules\Core\Support\AssignedSurface::KEY => $item['teacher_id'] !== null]) data-group-key>{{ $item['code'] }}</span>
+                            <span class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-neutral"><x-core::career-tag :code="$item['career_code']" :name="$item['career_name']" />Sem. {{ $item['semester'] }}</span>
                         </div>
                         <div class="col-start-1 min-w-0 @min-[34rem]:col-start-2 @min-[34rem]:row-start-1 @min-[62rem]:col-start-auto @min-[62rem]:row-start-auto">
-                            <span class="block">{{ $item['subject_name'] }} <span class="whitespace-nowrap font-mono text-[12.5px] text-neutral">{{ $item['subject_code'] }}</span></span>
+                            <span class="block"><x-core::subject-link :id="$item['subject_id']" :name="$item['subject_name']" /> <span class="whitespace-nowrap font-mono text-[12.5px] text-neutral">{{ $item['subject_code'] }}</span></span>
                             <span class="flex flex-wrap gap-x-3 font-mono text-[12.5px] text-neutral">
                                 @foreach (explode(' · ', $item['schedule']) as $block)
                                     <span class="whitespace-nowrap">{{ $block }}</span>
@@ -114,11 +115,14 @@
                             </span>
                         </div>
                         <div class="col-start-1 flex flex-wrap gap-1.5 @min-[34rem]:col-start-2 @min-[62rem]:col-start-auto">
+                            {{-- LV-03: lo que falta va siempre en la misma ficha; que ya esté justificado lo dice la columna «Justificación». --}}
                             @if ($item['lacks_teacher'])
-                                <x-core::status-badge :tone="$justified ? 'neutral' : 'warning'" icon="o-user" label="Sin docente" />
+                                <x-core::missing-chip label="Sin docente" />
+                            @else
+                                <x-core::teacher-link :id="$item['teacher_id']" :name="$item['teacher_name']" />
                             @endif
                             @if ($item['roomless_sessions'] > 0)
-                                <x-core::status-badge :tone="$justified ? 'neutral' : 'warning'" icon="o-map-pin" :label="'Sin salón · '.$item['roomless_sessions'].' '.($item['roomless_sessions'] === 1 ? 'sesión' : 'sesiones')" />
+                                <x-core::missing-chip :label="'Sin salón · '.$item['roomless_sessions'].' '.($item['roomless_sessions'] === 1 ? 'sesión' : 'sesiones')" />
                             @endif
                         </div>
                         <div class="col-start-1 min-w-0 @min-[34rem]:col-start-2 @min-[62rem]:col-start-auto">

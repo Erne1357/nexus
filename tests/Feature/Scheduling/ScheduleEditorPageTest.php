@@ -8,12 +8,14 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -401,7 +403,8 @@ describe('coordinador de la carrera dueña', function () {
             ->and($save?->hasAttribute('disabled'))->toBeTrue()
             ->and($save?->hasAttribute('x-bind:disabled'))->toBeFalse()
             ->and($dom->querySelector('[data-testid=room-gate]'))->toBeNull()
-            ->and($dom->querySelector('[data-testid=session-room]'))->not->toBeNull();
+            ->and($dom->querySelector('[data-testid=session-room]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
     it('cambiar el tipo en el cajón no vuelve a validar el grupo: valida al abrir y al guardar', function () {
@@ -427,6 +430,38 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSee('Lo asigna Asignación docente')
             ->assertSeeText('2 de 2 h')
             ->assertSee('Cupos por carrera');
+    });
+
+    it('LV-01 y LV-03: en la bandeja el grupo con docente lleva el relleno «asignado» y la cadena sigue siendo su riel; el que no, el faltante único', function () {
+        $this->calcGroup->update(['teacher_id' => Teacher::factory()->create(['name' => 'Ana Ruiz'])->id]);
+        $dom = domOf(editorAs($this->coordinator));
+        $piece = $dom->querySelector('[data-testid=tray] [data-group="'.$this->calcGroup->id.'"]');
+        $other = $dom->querySelector('[data-testid=tray] [data-group]:not([data-group="'.$this->calcGroup->id.'"])');
+
+        expect($piece->getAttribute('class'))->toContain('bg-assigned')->toContain('shadow-[inset_4px_0_0_var(--chain)]')
+            ->and(textOf($piece->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
+            ->and($piece->querySelector('a[data-entity="teacher"]'))->toBeNull()
+            ->and($other->getAttribute('class'))->not->toContain('bg-assigned')
+            ->and(textOf($other->querySelector('[data-missing]')))->toBe('Sin docente');
+    });
+
+    it('LV-01, LV-02 y LV-03: el cajón del grupo pinta «asignado» al que tiene docente, con su materia y su ficha; sin docente, el faltante', function () {
+        $drawer = editorDrawerAs($this->coordinator, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id);
+        $free = domOf($drawer)->querySelector('[data-testid="group-drawer-teacher"]');
+
+        expect($free->hasAttribute('data-assigned'))->toBeFalse()
+            ->and(textOf($free->querySelector('[data-missing]')))->toBe('Sin docente');
+
+        $teacher = Teacher::factory()->create(['name' => 'Ana Ruiz']);
+        $this->calcGroup->update(['teacher_id' => $teacher->id]);
+        $dom = domOf(editorDrawerAs($this->coordinator, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id));
+        $box = $dom->querySelector('[data-testid="group-drawer-teacher"]');
+
+        expect($box->hasAttribute('data-assigned'))->toBeTrue()
+            ->and($box->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and(textOf($box->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
+            ->and($dom->querySelector('[data-testid="group-drawer"] [data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and($dom->querySelector('[data-testid="group-drawer"] h2 [data-entity="subject"]'))->not->toBeNull();
     });
 
     it('marca la sesión con choque duro con su regla y la lista en «Choques del semestre» con «Ver»', function () {

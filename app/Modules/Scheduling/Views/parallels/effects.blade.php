@@ -25,7 +25,7 @@
         @if ($slot->keeps)
             <li class="flex items-start gap-2.5" wire:key="kept-{{ $slot->keeps->id }}">
                 <x-icon name="o-check" class="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
-                <span><b class="font-mono">{{ $slot->keeps->code }}</b> de {{ $draft->code($slot->keeps->ownerCareerId) }} se queda como <b>{{ $slot->full ? 'su completo' : $draft->slotName($index) }}</b>{{ $slot->keeps->minutes > 0 ? ': conserva su horario ('.$duration($slot->keeps->minutes).')' : '' }}{{ $slot->keeps->hasTeacher() ? ($slot->keeps->minutes > 0 ? ' y su docente' : ': conserva su docente') : '' }}{{ $slot->full ? '' : '; sus cupos pasan a '.$quotaLine($slot) }}.</span>
+                <span><b @class(['font-mono', \App\Modules\Core\Support\AssignedSurface::KEY => $slot->keeps->hasTeacher()])>{{ $slot->keeps->code }}</b> de {{ $draft->code($slot->keeps->ownerCareerId) }} se queda como <b>{{ $slot->full ? 'su completo' : $draft->slotName($index) }}</b>{{ $slot->keeps->minutes > 0 ? ': conserva su horario ('.$duration($slot->keeps->minutes).')' : '' }}{{ $slot->keeps->hasTeacher() ? ($slot->keeps->minutes > 0 ? ' y su docente' : ': conserva su docente') : '' }}{{ $slot->full ? '' : '; sus cupos pasan a '.$quotaLine($slot) }}.</span>
             </li>
         @endif
     @endforeach
@@ -33,7 +33,7 @@
         @if (in_array($group->id, $blockedIds, true))
             <li class="flex items-start gap-2.5 text-error" wire:key="blocked-{{ $group->id }}" data-testid="parallels-blocked">
                 <x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{{ $group->lockReason($draft->code($group->ownerCareerId)) }}@if ($group->hasTeacher()) <span class="text-neutral">(docente: {{ $group->teacher }})</span>@endif
+                <span>{{ $group->lockReason($draft->code($group->ownerCareerId)) }}@if ($group->hasTeacher()) <span class="text-neutral">(docente: <x-core::teacher-link :id="$group->teacherId" :name="$group->teacher" />)</span>@endif
                     @php($toAssign = $canArrange && $group->hasTeacher() ? $assignUrl($group) : null)
                     @if ($toAssign !== null)
                         <a href="{{ $toAssign }}" wire:navigate class="link inline-flex min-h-11 items-center gap-1 font-semibold text-base-content no-underline hover:underline md:min-h-0">Ir a Asignación docente<x-icon name="o-arrow-right" class="h-3.5 w-3.5" aria-hidden="true" /></a>

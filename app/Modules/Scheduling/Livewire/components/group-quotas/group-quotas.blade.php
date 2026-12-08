@@ -49,7 +49,7 @@
         @foreach ($rows as $row)
             @php($proposedRow = $row['state'] === 'proposed')
             <div wire:key="quota-{{ $row['career_id'] }}" data-quota="{{ $row['code'] }}" data-state="{{ $row['state'] }}"
-                class="grid grid-cols-[3.25rem_1fr_auto_2.5rem] items-center gap-x-2.5 gap-y-1 rounded-box border px-3 py-2.5 max-sm:grid-cols-[3.25rem_1fr_2.5rem] {{ $proposedRow ? 'border-dashed border-warning/50 bg-warning/8' : 'border-base-300 bg-base-100' }}">
+                class="grid grid-cols-[3.25rem_1fr_auto_2.5rem] items-center gap-x-2.5 gap-y-1 rounded-box border px-3 py-2.5 max-sm:grid-cols-[3.25rem_1fr_2.5rem] {{ $proposedRow ? 'border-warning/50 bg-warning/8' : 'border-base-300 bg-base-100' }}">
                 <span class="font-mono text-[15px] font-semibold">{{ $row['code'] }}</span>
                 <span class="min-w-0 leading-snug">{{ $row['name'] }}</span>
                 <div class="max-sm:order-last max-sm:col-span-3 max-sm:col-start-1">
