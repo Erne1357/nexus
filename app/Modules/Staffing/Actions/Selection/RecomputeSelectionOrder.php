@@ -28,9 +28,11 @@ use Illuminate\Validation\ValidationException;
  *
  * SEL-22: con el orden fijo del departamento (`order_mode = fixed`) no se agrega a nadie a la fila ni se reordena: cada
  * renglón conserva el lugar y el turno con que lo cargó SetFixedSelectionOrder. Solo entran, sin turno, los docentes del
- * departamento con elección previa (SEL-16) y, en borrador, los que carga el jefe (SEL-27); en borrador, el que ya no
- * tiene ninguna de las dos marcas se borra, porque no tiene turno en el orden. Un docente con turno en el orden fijo no
- * recibe elección previa ni puede quedar como que lo carga el jefe (se rechaza): primero se vuelve a cargar el orden sin él.
+ * departamento con elección previa (SEL-16) y, en borrador, los del departamento que no vienen en el orden y carga el
+ * jefe (SEL-27); en borrador, el que ya no tiene ninguna de las dos marcas se borra, porque no tiene turno en el orden.
+ * El orden manda sobre «Según su plaza»: quien viene en él conserva su turno aunque sus plazas sean de honorarios. Un
+ * docente con turno en el orden fijo no recibe elección previa ni puede tener en su ficha «Lo carga el jefe» (se
+ * rechaza): primero se vuelve a cargar el orden sin él o se cambia su ficha.
  */
 final class RecomputeSelectionOrder
 {
@@ -98,7 +100,7 @@ final class RecomputeSelectionOrder
      *
      * @return Builder<Teacher>
      */
-    public function headLoadedTeachers(Selection $selection): Builder
+    private function headLoadedTeachers(Selection $selection): Builder
     {
         return Teacher::query()->loadedByHead($selection->term()->firstOrFail(['id', 'starts_on'])->starts_on)->select('teachers.id');
     }
@@ -222,14 +224,17 @@ final class RecomputeSelectionOrder
         }
 
         if ($draft) {
-            $this->markHeadLoaded($selection);
-
-            // SEL-27, como SEL-16: quien tiene turno en el orden fijo no puede quedar como que lo carga el jefe.
-            $listed = $selection->entries()->with('teacher:id,name')->where('loaded_by_head', true)->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->get();
+            // SEL-27, como SEL-16: quien tiene turno en el orden fijo no puede tener en su ficha «Lo carga el jefe».
+            $listed = $selection->entries()->with('teacher:id,name')->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')
+                ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('loaded_by_head', true))->get();
 
             if ($listed->isNotEmpty()) {
-                throw ValidationException::withMessages(['teacher' => $listed->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno».")->all()]);
+                throw ValidationException::withMessages(['teacher' => $listed->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».")->all()]);
             }
+
+            $this->markHeadLoaded($selection);
+            // El orden del departamento manda sobre «Según su plaza»: quien viene en él conserva su turno.
+            $selection->entries()->where('loaded_by_head', true)->whereNotNull('slot_starts_at')->update(['loaded_by_head' => false]);
 
             // Sin turno en el orden, sin elección previa y sin que lo cargue el jefe ya no tiene lugar en la cola.
             $selection->entries()->whereNull('slot_starts_at')->where('loaded_by_head', false)->whereNotIn('teacher_id', $prior)->delete();

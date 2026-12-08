@@ -267,6 +267,26 @@ it('SEL-27: el monitor los lista aparte, no los cuenta en el avance y deja invit
     Livewire::actingAs($jefe)->test('staffing::pages.offer')->assertSee('1 docentes en la cola.');
 });
 
+it('SEL-27: en su «Oferta Académica» quien carga el jefe ve un aviso en lugar de la barra del turno; quien tiene turno sigue viendo su barra', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    $peer = $world->teacher(name: 'Docente Con Turno', position: 1, slotStartsAt: CarbonImmutable::now()->addDay());
+
+    foreach ([$head, $peer] as $teacher) {
+        RoleAssignment::factory()->for($teacher->user)->create(['role' => Role::Docente]);
+    }
+
+    Livewire::actingAs($head->user)->test('staffing::pages.offer')
+        ->assertSeeHtml('data-testid="selection-head-loaded"')
+        ->assertSee('Tu carga la captura la jefatura de tu departamento')
+        ->assertDontSeeHtml('data-testid="selection-turn-bar"');
+
+    Livewire::actingAs($peer->user)->test('staffing::pages.offer')
+        ->assertSeeHtml('data-testid="selection-turn-bar"')
+        ->assertSeeHtml('data-testid="selection-my-slot"')
+        ->assertDontSeeHtml('data-testid="selection-head-loaded"');
+});
+
 describe('con el orden fijo del departamento (SEL-22)', function () {
     beforeEach(function () {
         $this->world = SelectionWorld::create(SelectionStatus::Draft);
@@ -275,12 +295,29 @@ describe('con el orden fijo del departamento (SEL-22)', function () {
         $this->honorarios = honorariosTeacher($this->world, 'Docente Honorarios');
     });
 
-    it('SEL-27: el paquete no acepta con turno a quien carga el jefe', function () {
-        expect(fn () => headFixedOrder($this->world, [$this->listed, $this->honorarios], $this->start))
-            ->toThrow(ValidationException::class, 'Docente Honorarios lo carga el jefe (SEL-27)');
+    it('SEL-27: el orden fijo manda sobre «Según su plaza»: la docente de honorarios que viene en él conserva su turno y se publica', function () {
+        Notification::fake();
+        headFixedOrder($this->world, [$this->listed, $this->honorarios], $this->start);
+
+        $published = app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin);
+
+        expect($published->status)->toBe(SelectionStatus::Published)
+            ->and($this->world->entryOf($this->honorarios))
+            ->loaded_by_head->toBeFalse()
+            ->hasTurn()->toBeTrue()
+            ->position->toBe(2)
+            ->and($this->world->entryOf($this->honorarios)->slot_starts_at->equalTo($this->start->addMinutes(40)))->toBeTrue();
+        Notification::assertSentTo($this->honorarios->user, SelectionTurnPublished::class);
     });
 
-    it('SEL-27: quien carga el jefe entra a la cola sin turno y no gasta un turno del orden', function () {
+    it('SEL-27: el paquete no acepta con turno a quien su ficha dice «Lo carga el jefe»', function () {
+        $this->honorarios->update(['loaded_by_head' => true]);
+
+        expect(fn () => headFixedOrder($this->world, [$this->listed, $this->honorarios], $this->start))
+            ->toThrow(ValidationException::class, 'Docente Honorarios lo carga el jefe (SEL-27): no lleva turno; quítalo del orden o cambia su ficha a «Elige en su turno» o «Según su plaza».');
+    });
+
+    it('SEL-27: la docente de honorarios del departamento que no viene en el orden entra a la cola sin turno y no gasta un turno', function () {
         headFixedOrder($this->world, [$this->listed], $this->start);
 
         expect($this->world->entryOf($this->honorarios))->loaded_by_head->toBeTrue()->slot_starts_at->toBeNull()->position->toBe(0)
@@ -293,7 +330,7 @@ describe('con el orden fijo del departamento (SEL-22)', function () {
         app(UpdateTeacher::class)->handle($this->listed, ['loaded_by_head' => true], $this->world->admin);
 
         expect(fn () => app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin))
-            ->toThrow(ValidationException::class, 'Docente Listada tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27)');
+            ->toThrow(ValidationException::class, 'Docente Listada tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».');
 
         expect($this->world->selection->fresh()->status)->toBe(SelectionStatus::Draft);
     });
