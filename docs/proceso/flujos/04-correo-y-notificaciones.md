@@ -336,7 +336,7 @@ stateDiagram-v2
   comodín; a la par, el más viejo). Sin buzón, el correo espera.
 - `SEL-24` — con `staffing.selection_mail_automatic` apagado, `SelectionNotice` y sus hijas (los avisos de la orden de
   selección, también el de pendientes al buzón del puesto) no llevan el canal `mail`: no pasan por las guardias ni
-  quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual.
+  quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual. La decisión se toma al crear cada aviso (`SelectionNotice::via()`): un correo que ya estaba en cola al apagar el parámetro sí sale, y uno fallido que se reintenta a mano desde «Correos y colas» también. Un correo retenido para el buzón de un puesto antes de apagarlo se entrega cuando ese buzón exista (`DeliverHeldPositionMail` lo manda por `mail` sin consultar `via()`), y el administrador puede descartarlo en «Buzones de puesto».
 - `CF-S8` — cada correo que sale o falla en la cola queda en el registro, sin el cuerpo. Un correo sin cola que falla
   lanza en quien lo manda y no se anota.
 - `CF-S9` — una sola cuenta de envío por Microsoft Graph con permisos delegados; a lo más 5 correos cada 15 segundos;

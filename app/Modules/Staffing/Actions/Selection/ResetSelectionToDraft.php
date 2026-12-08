@@ -29,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * CreateSelection, con sus cargas incluidas:
  *
  * - `draft`, sin fechas (inicio, publicación, rondas, fin y cancelación) y con la ventana por omisión de la tabla
- *   (09:00 a 14:00, de lunes a viernes, turnos de 30 minutos);
+ *   (09:00 a 14:00, de lunes a viernes) y la duración del turno que ya tenía;
  * - los renglones del CSV conservan sus criterios y su nombre resuelto, pero sin lo del turno ni el cierre (horario,
  *   lugar, `closed_*`, elección previa, la casilla de fuera de banda y las marcas de aviso) y esperando; los agregados se
  *   borran (el siguiente cálculo de la cola los vuelve a poner). Con `$emptyQueue` se borran todos, también en un

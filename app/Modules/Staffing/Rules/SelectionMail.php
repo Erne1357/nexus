@@ -34,7 +34,7 @@ final class SelectionMail
     public static function definition(): SettingDefinition
     {
         return new SettingDefinition(self::SETTING, 'staffing', 'Asignación docente', label: 'Correos automáticos del orden de selección',
-            help: 'Apagado, Nexus no manda por su cuenta las invitaciones ni los avisos de turno por correo; la campana sigue igual y el administrador invita a cada docente desde el monitor.',
+            help: 'Apagado, Nexus no manda por su cuenta las invitaciones ni ningún aviso del orden de selección por correo, ni a docentes ni a jefaturas; la campana sigue igual y el administrador invita a cada docente desde el monitor.',
             type: SettingType::Boolean, default: self::DEFAULT);
     }
 }

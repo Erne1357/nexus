@@ -406,7 +406,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta Académica», y les llega el aviso a la campana. Los turnos quedan fijos. La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
+                    <x-alert title="Al publicar" description="Los docentes ven el orden completo y su turno en «Oferta Académica», y les llega el aviso a la campana. Los turnos quedan publicados y puede cambiar el de un docente desde «Avance por docente». La jefatura puede asignar a mano en cualquier momento." icon="o-information-circle" class="alert-info mt-4" />
                     <div class="mt-4 flex flex-wrap gap-2">
                         <x-button label="Publicar el orden" icon="o-paper-airplane" class="btn-primary" wire:click="$set('showPublish', true)" />
                         <x-button label="Cancelar la selección" class="btn-ghost" wire:click="$set('showCancel', true)" />
@@ -435,7 +435,7 @@
             </x-card>
 
             <x-modal wire:model="showPublish" title="¿Publicar el orden?" box-class="max-w-lg">
-                <p>Los docentes verán su turno y las cargas pasan a asignación. Los turnos quedan fijos.</p>
+                <p>Los docentes verán su turno y las cargas pasan a asignación. Después puede cambiar el turno de un docente desde «Avance por docente».</p>
                 <x-slot:actions>
                     <x-button label="Volver" wire:click="$set('showPublish', false)" />
                     <x-button label="Publicar" class="btn-primary" wire:click="publish" spinner="publish" />

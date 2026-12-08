@@ -113,7 +113,7 @@ it('SEL-24: el parámetro está en «Parámetros › Asignación docente», ence
     expect($definition->module)->toBe('staffing')
         ->and($definition->default)->toBeTrue()
         ->and($definition->label)->toBe('Correos automáticos del orden de selección')
-        ->and($definition->help)->toBe('Apagado, Nexus no manda por su cuenta las invitaciones ni los avisos de turno por correo; la campana sigue igual y el administrador invita a cada docente desde el monitor.')
+        ->and($definition->help)->toBe('Apagado, Nexus no manda por su cuenta las invitaciones ni ningún aviso del orden de selección por correo, ni a docentes ni a jefaturas; la campana sigue igual y el administrador invita a cada docente desde el monitor.')
         ->and(SelectionMail::automatic())->toBeTrue()
         ->and($admin->can('update', [Setting::class, $definition]))->toBeTrue()
         ->and($jefe->can('update', [Setting::class, $definition]))->toBeFalse()

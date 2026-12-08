@@ -280,8 +280,8 @@ volver primero a Asignación. El código tiene tres vías:
 
 A Ajustes se llega con choques HC-03 o HC-12 cuando ya estaban con la carga en Asignación (aparecieron después de
 entrar, o la carga entró por la selección, que no revisa choques) y se aprueba una solicitud de cambio, que solo bloquea
-los choques que el cambio agrega; o cuando Subdirección reabre una carga cerrada, aprobada o publicada que los tenía,
-porque el cierre no los cuenta.
+los choques que el cambio agrega; o cuando Subdirección reabre una carga cerrada, aprobada o publicada que los tenía.
+Esos choques no vetan el regreso a Asignación mientras `scheduling.closing_waives_planned_conflicts` esté encendido.
 
 ### Las marcas de la validación (sin enum)
 
