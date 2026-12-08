@@ -1,8 +1,13 @@
 <?php
 
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\ImportCampusMap;
 use App\Modules\Facilities\Actions\SyncCampusMap;
+use App\Modules\Facilities\Actions\UpdateMapElement;
+use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Imports\ImportsServiceProvider;
 use App\Modules\Imports\Sii\SiiExport;
@@ -60,4 +65,26 @@ it('en un ensayo no escribe nada y reporta lo que haría', function () {
     expect(Building::count())->toBe($buildings)->and(Room::count())->toBe($rooms)
         ->and(Room::query()->whereNotNull('map_key')->count())->toBe(0)
         ->and($report->created)->toBeGreaterThan(100)->and($report->changed)->toBe(1);
+});
+
+it('MP-13: con el mapa en el editor lo dice en una nota y ya no crea salones desde el dataset', function () {
+    $note = 'El mapa ya se administra en el editor: no se creó ni se renombró nada desde el dataset; solo se regresaron a su lugar los salones movidos.';
+    $this->actingAs(User::factory()->admin()->create());
+
+    [$before] = campusMapStepRun(dry: true);
+    app(ImportCampusMap::class)->handle('C1');
+    [$after] = campusMapStepRun(dry: false);
+
+    expect($before->notes)->not->toContain($note)
+        ->and($after->notes)->toContain($note)
+        ->and($after->created)->toBe(0)->and($after->changed)->toBe(0);
+
+    // Un elemento que se liga a otro salón: el que entra se mueve y el que tenía ese lugar lo suelta; los dos son cambios.
+    $classroom = MapElement::query()->where('kind', MapElementKind::Classroom)->where('key', '105')->sole();
+    app(UpdateMapElement::class)->handle($classroom, ['room_id' => Room::query()->where('code', 'ZZ9')->sole()->id]);
+    [$relinked] = campusMapStepRun(dry: false);
+
+    expect($relinked->created)->toBe(0)->and($relinked->changed)->toBe(2)
+        ->and(Room::query()->where('code', 'ZZ9')->sole()->map_key)->toBe('Edificio Rivera Lara|105')
+        ->and(Room::query()->where('code', '105')->sole()->map_key)->toBeNull();
 });

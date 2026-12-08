@@ -108,6 +108,15 @@ final class BuildingQuery
     }
 
     /**
+     * El edificio del campus con esa clave, ya normalizada (BuildingRules), también entre los borrados: la clave de uno
+     * borrado sigue reservada.
+     */
+    public function byCode(string $campusId, string $code): ?Building
+    {
+        return Building::withTrashed()->where('campus_id', $campusId)->where('code', $code)->first();
+    }
+
+    /**
      * El edificio que se va a editar, sin los borrados. El id llega del navegador: uno que no es uuid no
      * existe (ADR-0014).
      *
