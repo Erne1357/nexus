@@ -155,4 +155,15 @@ enum MapElementKind: string
             default => $buildingId === null,
         };
     }
+
+    /**
+     * Si el admin lo traza en el visor, punto por punto, en vez de solo teclear sus coordenadas.
+     */
+    public function isDrawn(): bool
+    {
+        return match ($this) {
+            self::Walkway, self::StallRow, self::Green, self::Parking => true,
+            default => false,
+        };
+    }
 }

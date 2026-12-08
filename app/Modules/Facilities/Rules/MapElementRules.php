@@ -38,6 +38,14 @@ final class MapElementRules
 
     public const array STALLS = ['normal' => 'Normal', 'accessible' => 'Discapacitados', 'motorcycle' => 'Motos'];
 
+    /** El ancho usual de un cajón por tipo, en metros: con él se propone cuántos caben en una fila dibujada. */
+    public const array STALL_WIDTHS = ['normal' => 2.5, 'accessible' => 3.8, 'motorcycle' => 1.2];
+
+    /** El ancho permitido de un cajón, en metros (MP-10). */
+    public const float MIN_STALL_WIDTH = 0.8;
+
+    public const float MAX_STALL_WIDTH = 4.0;
+
     /** El fondo de un cajón, en metros (MP-10); la regla y la pista del formulario leen estos dos. */
     public const float MIN_STALL_DEPTH = 1.0;
 
@@ -395,7 +403,7 @@ final class MapElementRules
         [$from, $to] = $this->toMeters($latLngs);
         $width = hypot($to[0] - $from[0], $to[1] - $from[1]) / (int) $count;
 
-        if ($width < 0.8 - self::EPSILON || $width > 4 + self::EPSILON) {
+        if ($width < self::MIN_STALL_WIDTH - self::EPSILON || $width > self::MAX_STALL_WIDTH + self::EPSILON) {
             $shown = rtrim(rtrim(number_format($width, 2, '.', ''), '0'), '.');
 
             return ['attributes.count' => "Cada cajón quedaría de {$shown} m de ancho; debe medir entre 0.8 y 4 m."];

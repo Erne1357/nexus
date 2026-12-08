@@ -5,8 +5,6 @@ namespace App\Modules\Facilities\Livewire\Concerns;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
 use App\Modules\Facilities\Rules\MapElementRules;
-use App\Modules\Facilities\Support\MapCoordinate;
-use App\Modules\Facilities\Support\MapProjection;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 
@@ -28,6 +26,10 @@ trait EditsMapStallRows
     /** El tipo para el que se puso el fondo por última vez: de él depende si elegir otro tipo cambia el fondo. */
     #[Locked]
     public ?string $stallSeen = null;
+
+    /** Si el admin ya tecleó el número de cajones: dibujar la fila ya no lo propone. */
+    #[Locked]
+    public bool $countTouched = false;
 
     /** El nombre del estacionamiento de la fila, de solo lectura. */
     #[Locked]
@@ -86,6 +88,10 @@ trait EditsMapStallRows
             return;
         }
 
+        if (isset(MapElementRules::STALL_WIDTHS[(string) $this->form['stall']]) && ($length = $this->pointsLength()) > 0) {
+            $this->proposeStallCount($length);
+        }
+
         $depth = fn (?string $stall): float|int => $stall === 'motorcycle' ? 4 : 6;
         $stall = (string) $this->form['stall'];
 
@@ -107,28 +113,16 @@ trait EditsMapStallRows
             'stallOptions' => $options(MapElementRules::STALLS),
             'sideOptions' => $options(MapElementRules::SIDES),
             'parkingName' => $this->parkingName,
-            'cellWidth' => $this->cellWidth(),
         ];
     }
 
     /**
-     * Lo que mide cada cajón, en metros y sin ceros de sobra: el largo entre los dos puntos tecleados entre el número de
-     * cajones; null mientras falte uno o no se pueda leer.
+     * Propone cuántos cajones caben en `$length` metros con el ancho usual del tipo, mientras el admin no teclee el número.
      */
-    private function cellWidth(): ?string
+    private function proposeStallCount(float $length): void
     {
-        $count = $this->form['count'] ?? null;
-        $from = MapCoordinate::parse((string) ($this->form['points'][0] ?? ''));
-        $to = MapCoordinate::parse((string) ($this->form['points'][1] ?? ''));
-
-        if (! is_numeric($count) || $count < 1 || $from === null || $to === null) {
-            return null;
+        if (! $this->countTouched) {
+            $this->form['count'] = max(1, (int) floor($length / MapElementRules::STALL_WIDTHS[$this->form['stall']] + 1e-9));
         }
-
-        $projection = app(MapProjection::class);
-        [$ax, $az] = $projection->toMeters(...$from);
-        [$bx, $bz] = $projection->toMeters(...$to);
-
-        return rtrim(rtrim(number_format(hypot($bx - $ax, $bz - $az) / $count, 2, '.', ''), '0'), '.');
     }
 }

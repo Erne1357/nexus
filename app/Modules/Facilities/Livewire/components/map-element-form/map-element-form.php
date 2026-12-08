@@ -150,6 +150,7 @@ new class extends Component
         $definition['load']($element, $floor);
         // Después de `load`: en un alta, el tipo que la pestaña deja elegido decide cuántos renglones abren.
         $this->form['points'] ??= array_fill(0, $this->defaultRows(), '');
+        $this->previewPoints();
 
         if ($element !== null) {
             $this->loadedPoints = $this->form['points'];
@@ -185,11 +186,56 @@ new class extends Component
             return;
         }
 
+        if ($key === 'count') {
+            $this->countTouched = true;
+        }
+
         $updated = $this->tab()['updated'] ?? null;
 
         if ($updated !== null) {
             $updated($key);
         }
+
+        if (in_array($key, ['kind', 'count', 'stall', 'side', 'depth'], true)) {
+            $this->previewPoints();
+        }
+    }
+
+    /**
+     * El visor devuelve lo que el admin dibujó (metros): se vuelven los renglones del formulario. El renglón que no se
+     * movió (a 0.06 m o menos) conserva su texto; `$seq` vuelve en la vista previa para que el visor reconozca su eco.
+     *
+     * @param  list<array{0: float, 1: float}>  $points
+     */
+    public function drawn(array $points, bool $closed = false, int $seq = 0): void
+    {
+        $this->guard();
+
+        $valid = array_is_list($points) && count($points) <= $this->shape()->maxPoints() && array_all($points, fn (mixed $point): bool => is_array($point)
+            && array_is_list($point) && count($point) === 2 && is_numeric($point[0]) && is_numeric($point[1]) && is_finite((float) $point[0]) && is_finite((float) $point[1]));
+
+        if (! $valid) {
+            $this->failWith(ValidationException::withMessages(['points' => 'El dibujo no es una lista de puntos válida.']));
+
+            return;
+        }
+
+        $projection = app(MapProjection::class);
+        $texts = [];
+
+        foreach (array_values($points) as $index => [$x, $z]) {
+            $old = MapCoordinate::parse((string) ($this->form['points'][$index] ?? ''));
+            $kept = $old !== null && hypot(...array_map(fn (float $a, float $b): float => $a - $b, $projection->toMeters(...$old), [(float) $x, (float) $z])) <= 0.06;
+            $texts[] = $kept ? $this->form['points'][$index] : MapCoordinate::format(...$projection->toLatLng((float) $x, (float) $z));
+        }
+
+        $this->form['points'] = $texts;
+
+        if ($this->kind() === MapElementKind::StallRow && count($points) === 2) {
+            $this->proposeStallCount(hypot($points[1][0] - $points[0][0], $points[1][1] - $points[0][1]));
+        }
+
+        $this->previewPoints($seq);
     }
 
     public function saveElement(): void
@@ -301,6 +347,8 @@ new class extends Component
             'creating' => $this->elementId === null,
             'canAddPoint' => count($this->form['points']) < $shape->maxPoints(),
             'canRemovePoint' => count($this->form['points']) > $shape->minPoints(),
+            'draw' => $this->isDrawn(),
+            'measures' => $this->measures(),
             'preview' => $this->photo !== null && $this->photo->isPreviewable() ? $this->photo->temporaryUrl() : $this->photoPath,
         ];
     }
@@ -594,9 +642,22 @@ new class extends Component
     }
 
     /**
-     * El visor dibuja lo que se teclea: las coordenadas legibles en metros, o nada si no alcanzan para la forma.
+     * Si el visor deja trazar este elemento: su tipo se dibuja y no es de un edificio (un estacionamiento interior no).
      */
-    private function previewPoints(): void
+    private function isDrawn(): bool
+    {
+        // La pestaña Espacios guarda lo de dentro de un edificio; lo de las demás está afuera.
+        $insideBuilding = $this->editorTab() === MapEditorTab::Spaces;
+
+        return $this->kind()->isDrawn() && ! $insideBuilding;
+    }
+
+    /**
+     * Los puntos legibles del formulario, en metros.
+     *
+     * @return list<array{0: float, 1: float}>
+     */
+    private function metersOfPoints(): array
     {
         $projection = app(MapProjection::class);
         $points = [];
@@ -609,6 +670,83 @@ new class extends Component
             }
         }
 
-        $this->dispatch('map-editor-preview', shape: $this->shape()->value, points: count($points) < $this->shape()->minPoints() ? [] : $points);
+        return $points;
+    }
+
+    /** El largo de la línea que forman los puntos del formulario, en metros. */
+    private function pointsLength(): float
+    {
+        $points = $this->metersOfPoints();
+        $length = 0.0;
+
+        for ($i = 1; $i < count($points); $i++) {
+            $length += hypot($points[$i][0] - $points[$i - 1][0], $points[$i][1] - $points[$i - 1][1]);
+        }
+
+        return $length;
+    }
+
+    /**
+     * Largo, área y ancho de cajón de lo que hay en el formulario, en metros con un decimal.
+     *
+     * @return array{length?: float, area?: float, cellWidth?: float, cellWarning?: bool}
+     */
+    private function measures(): array
+    {
+        $points = $this->metersOfPoints();
+        $measures = [];
+
+        if (in_array($this->shape(), [MapShape::Line, MapShape::Segment], true) && count($points) >= 2) {
+            $length = $this->pointsLength();
+            $measures['length'] = round($length, 1);
+            $count = $this->form['count'] ?? null;
+
+            if ($this->kind() === MapElementKind::StallRow && is_numeric($count) && $count >= 1) {
+                $width = $length / (int) $count;
+                $measures['cellWidth'] = round($width, 1);
+                $measures['cellWarning'] = $width < MapElementRules::MIN_STALL_WIDTH || $width > MapElementRules::MAX_STALL_WIDTH;
+            }
+        }
+
+        if ($this->shape() === MapShape::Polygon && count($points) >= 3) {
+            $twice = 0.0;
+
+            foreach ($points as $i => [$x, $z]) {
+                [$nx, $nz] = $points[($i + 1) % count($points)];
+                $twice += $x * $nz - $nx * $z;
+            }
+
+            $measures['area'] = round(abs($twice) / 2, 1);
+        }
+
+        return $measures;
+    }
+
+    /**
+     * El visor dibuja lo que se teclea. Con `draw`, todos los puntos legibles (se está trazando); sin él, nada mientras no
+     * alcancen para la forma. `$echo` es el `seq` de `drawn()`.
+     */
+    private function previewPoints(?int $echo = null): void
+    {
+        $draw = $this->isDrawn();
+        $points = $this->metersOfPoints();
+        $detail = [
+            'shape' => $this->shape()->value,
+            'points' => $draw || count($points) >= $this->shape()->minPoints() ? $points : [],
+            'draw' => $draw,
+            'snap' => $this->kind() === MapElementKind::Walkway,
+            'adding' => $this->elementId === null,
+            'stay' => true,
+        ];
+
+        if ($echo !== null) {
+            $detail['echo'] = $echo;
+        }
+
+        if ($this->kind() === MapElementKind::StallRow) {
+            $detail['row'] = ['n' => is_numeric($this->form['count'] ?? null) ? (int) $this->form['count'] : 0, 't' => (string) $this->form['stall'], 'side' => (string) $this->form['side'], 'depth' => (float) ($this->form['depth'] ?? 0)];
+        }
+
+        $this->dispatch('map-editor-preview', ...$detail);
     }
 };
