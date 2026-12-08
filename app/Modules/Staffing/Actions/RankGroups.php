@@ -54,7 +54,7 @@ final class RankGroups
         $groups = Group::query()->active()
             ->where('term_id', $term->id)
             ->where('modality_id', $modality->id)
-            ->where('department_id', $department->id)
+            ->taughtBy($department->id)
             ->orderBy('id')
             ->get();
 
@@ -65,7 +65,7 @@ final class RankGroups
                 ->whereIn('group_id', Group::query()
                     ->where('term_id', $term->id)
                     ->where('modality_id', $modality->id)
-                    ->where('department_id', $department->id)
+                    ->taughtBy($department->id)
                     ->select('id'))
                 ->delete();
 

@@ -1,7 +1,7 @@
 {{--
-    El drawer de un docente (staffing::pages.teacher-loads): sus cifras (frente a grupo con su banda, otra modalidad,
+    El drawer de un docente (staffing::pages.teacher-loads): su nombre (enlace a su ficha, LV-02), sus cifras (frente a grupo con su banda, otra modalidad,
     asignadas y restantes), el aviso de HC-08 si pasa su banda (tarea 1.50: oficio de conformidad pendiente, o aceptado
-    por el docente con la casilla), sus grupos por campus y su semana de lunes a viernes de 7 a 21 h, con el campus por
+    por el docente con la casilla), sus grupos por campus (cada uno en la superficie «asignado», LV-01, con su materia enlazada al catálogo) y su semana de lunes a viernes de 7 a 21 h, con el campus por
     color. `close()` es del x-drawer.
 --}}
 @php
@@ -17,7 +17,7 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <p class="font-mono text-[15px] font-semibold">{{ $row->rfc !== '' ? $row->rfc : 'Sin RFC' }} · {{ implode(' + ', $row->positionLabels) ?: 'Sin plaza' }}</p>
-            <h2 id="teacher-drawer-title" class="mt-0.5 text-xl font-bold leading-tight">{{ $row->name }}</h2>
+            <h2 id="teacher-drawer-title" class="mt-0.5 text-xl font-bold leading-tight"><x-core::entity-link type="teacher" :id="$row->teacherId" :label="$row->name" /></h2>
             <p class="mt-2 flex flex-wrap gap-1.5">
                 @if ($status === 'over')
                     <x-core::status-badge tone="warning" icon="o-document-text" :label="'Excede +'.$row->excessHours().' h'" />
@@ -88,11 +88,12 @@
                     <span class="badge badge-sm badge-neutral badge-soft font-mono">{{ $groups->sum('hours') }} h</span>
                     <span class="badge badge-sm badge-neutral badge-soft font-mono">{{ $groups->count() }} {{ $groups->count() === 1 ? 'grupo' : 'grupos' }}</span>
                 </h3>
-                <ul class="divide-y divide-base-300 rounded-box border border-base-300">
+                {{-- LV-01: todo grupo del docente tiene docente, así que va en la superficie «asignado». --}}
+                <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300">
                     @foreach ($groups as $group)
-                        <li class="flex items-center gap-3 px-3 py-2">
-                            <span class="w-14 shrink-0 font-mono text-[15px] font-semibold">{{ $group['code'] }}</span>
-                            <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ $group['subject'] }}</span><span class="font-mono text-xs text-neutral">{{ $group['subject_code'] }}</span></span>
+                        <li class="flex items-center gap-3 py-2 pe-3 ps-4 {{ \App\Modules\Core\Support\AssignedSurface::SURFACE }}" data-assigned data-group="{{ $group['id'] ?? '' }}">
+                            <x-core::group-ref class="shrink-0" :subject-code="$group['subject_code']" :group-code="$group['code']" :assigned="true" />
+                            <span class="min-w-0 flex-1 truncate"><x-core::subject-link :id="$group['subject_id'] ?? null" :name="$group['subject']" /></span>
                             @if ($group['counts_teacher_hours'] ?? true)
                                 <span class="font-mono text-sm tabular-nums">{{ $group['hours'] }} h</span>
                             @else

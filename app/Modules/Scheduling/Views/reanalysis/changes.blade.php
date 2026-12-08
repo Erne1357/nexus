@@ -22,15 +22,15 @@
         @else
             <ul class="grid" data-testid="changes-list">
                 @foreach ($entries as $entry)
-                    <li class="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-3 border-t border-base-300 py-3 first:border-t-0" data-kind="{{ $entry['kind'] }}">
+                    {{-- LV-01: el grupo con docente va en la superficie «asignado». --}}
+                    <li @class(['grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-3 border-t border-base-300 py-3 pe-2 first:border-t-0', 'ps-0' => ! $entry['assigned'], 'ps-3 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $entry['assigned']]) data-kind="{{ $entry['kind'] }}">
                         <x-icon :name="$entry['icon']" class="mt-0.5 h-5 w-5 text-neutral" aria-hidden="true" />
                         <div class="grid gap-0.5">
                             <span class="flex flex-wrap items-center gap-2">
-                                <span class="font-mono text-[13.5px] font-semibold tabular-nums">{{ $entry['subject'] }} · {{ $entry['group'] }}</span>
-                                <x-core::campus-tag :campus="$campusOptions->firstWhere('code', $entry['campus'])" />
+                                <x-core::group-ref :subject-code="$entry['subject']" :group-code="$entry['group']" :campus="$campusOptions->firstWhere('code', $entry['campus'])" :assigned="$entry['assigned']" />
                                 <b class="font-semibold">{{ $entry['title'] }}</b>
                             </span>
-                            <span class="text-sm text-neutral">{{ $entry['subjectName'] }} · {{ $entry['detail'] }}</span>
+                            <span class="text-sm text-neutral"><x-core::subject-link :id="$entry['subjectId']" :name="$entry['subjectName']" /> · {{ $entry['detail'] }}</span>
                         </div>
                     </li>
                 @endforeach

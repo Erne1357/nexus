@@ -30,7 +30,7 @@
                 <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
                     <div class="min-w-0 flex-1">
                         <h2 id="session-drawer-title" class="text-xl leading-tight font-bold">Sesión de {{ $panel['group']['label'] }}</h2>
-                        <p class="mt-1 text-neutral">{{ $panel['group']['subject'] }} · {{ $panel['group']['teacher'] ?? 'Sin docente' }}</p>
+                        <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-neutral"><x-core::subject-link :id="$panel['group']['subject_id']" :name="$panel['group']['subject']" /> · <x-core::teacher-link :id="$panel['group']['teacher_id']" :name="$panel['group']['teacher']" /></p>
                         <x-button label="Ver el grupo" icon-right="o-arrow-right" class="btn-ghost btn-sm -ms-3 mt-1" data-drawer-switch
                             x-on:click="close()" wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $panel['group']['id'] }}' })" />
                     </div>
@@ -105,7 +105,7 @@
                             <h3 id="room-gate-title" class="text-base font-semibold">Salón</h3>
                             <div role="note" class="grid gap-2 rounded-box border border-dashed border-base-300 bg-base-200 px-3 py-2.5">
                                 <p class="flex items-start gap-2"><x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 shrink-0 text-neutral" aria-hidden="true" /><span>Guarda el horario para ver los salones libres a esa hora.</span></p>
-                                <p class="ps-6 text-sm text-neutral">Salón actual: @if ($panel['room'])<span class="font-mono text-base-content">{{ $panel['room'] }}</span>@else sin salón @endif</p>
+                                <p class="ps-6 text-sm text-neutral">Salón actual: <x-core::room-link :code="$panel['room']" :link="false" /></p>
                                 <x-button label="Descartar cambios" icon="o-arrow-uturn-left" class="btn-ghost btn-sm ms-4 justify-self-start" x-on:click="discard()" />
                             </div>
                         </section>

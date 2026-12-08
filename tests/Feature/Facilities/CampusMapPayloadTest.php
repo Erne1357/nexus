@@ -1,0 +1,85 @@
+<?php
+
+use App\Modules\Core\Models\Campus;
+use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Queries\MapElementQuery;
+use App\Modules\Facilities\Support\CampusMapPayload;
+use App\Modules\Facilities\Support\LegacyCampusMap;
+use App\Modules\Facilities\Support\MapElementData;
+
+/*
+| CampusMapPayload (1.105): el JSON compacto, en metros, que lee el visor del mapa. Aquí se arma desde los archivos de hoy,
+| así que los valores esperados son el mapa de hoy: salen de replicar las cuentas de resources/js/ubicatec.
+*/
+
+beforeEach(function () {
+    $this->builder = app(CampusMapPayload::class);
+    $this->payload = $this->builder->build(app(LegacyCampusMap::class)->elements());
+});
+
+it('MP-05: la publicación armada desde los archivos actuales trae el mapa de hoy', function () {
+    $rivera = collect($this->payload['b'])->firstWhere('k', 'Edificio Rivera Lara');
+    $guillot = collect($this->payload['b'])->firstWhere('k', 'Edificio Guillot');
+
+    expect($this->payload['v'])->toBe(1)
+        ->and($this->payload['b'])->toHaveCount(25)
+        ->and($this->payload['sp'])->toHaveCount(497)
+        ->and($this->payload['g'])->toHaveCount(8)
+        ->and($this->payload['gr'])->toHaveCount(5)
+        ->and($this->payload['w'])->toHaveCount(384)
+        ->and($this->payload['d'])->toHaveCount(44)
+        ->and($this->payload['st'])->toBe([])
+        ->and($this->payload['t'])->toHaveCount(12)
+        ->and($this->payload['t'][0])->toBe([-289.55, -62.9])
+        ->and($this->payload['c'])->toBe([22.47, 11.56])
+        ->and($this->payload['s'])->toBe([-118.18, -2.96])
+        ->and($rivera['p'][0])->toBe([-160.63, -219.75])
+        ->and($rivera)->toMatchArray(['n' => 'Edificio Rivera Lara', 'c' => 'RL', 'cat' => 'Salones', 'img' => '/ubicatec/img/rivera_lara.webp'])
+        ->and($guillot['p'][0])->toBe([-82.8, -3.04])
+        ->and($guillot)->not->toHaveKey('deps');
+});
+
+it('conserva lo que el visor necesita de cada espacio, área y entrada', function () {
+    $room = collect($this->payload['sp'])->first(fn (array $s): bool => $s['b'] === 'Edificio Rivera Lara' && $s['n'] === '105');
+    $stairs = collect($this->payload['sp'])->first(fn (array $s): bool => $s['k'] === 'Escaleras#3');
+
+    expect($room)->toMatchArray(['f' => 1, 't' => 3, 'k' => '105'])
+        ->and($room['p'][0])->toBe([-184.51, -166.94])
+        ->and($stairs['n'])->toBe('Escaleras')
+        ->and(collect($this->payload['g'])->firstWhere('n', 'Cancha de Baseball'))->toMatchArray(['t' => 15, 'sport' => 'baseball'])
+        ->and(collect($this->payload['g'])->firstWhere('n', 'Estacionamiento principal'))->not->toHaveKey('sport')
+        ->and(collect($this->payload['d'])->where('est', true))->toHaveCount(39)
+        ->and($this->payload['w'][0])->toBe(['w' => 4.5, 'p' => [[-276.45, -250.5], [-276.21, -245.82]]]);
+});
+
+it('no pesa más que los cuatro archivos de hoy y su hash solo depende del contenido', function () {
+    $json = $this->builder->encode($this->payload);
+
+    expect(strlen(gzencode($json, 9)))->toBeLessThan(28500)
+        ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
+        // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
+        ->and($this->builder->hash($json))->toBe('66ccabac08b03f65')
+        ->and($this->builder->hash($this->builder->encode($this->builder->build(app(LegacyCampusMap::class)->elements()))))->toBe($this->builder->hash($json));
+});
+
+it('con ids marca cada elemento para el editor', function () {
+    $elements = [new MapElementData(MapElementKind::Terrain, 'terrain', points: [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]], id: 'T1'),
+        new MapElementData(MapElementKind::Green, 'green-1', points: [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]], id: 'G1')];
+    $payload = $this->builder->build($elements, withIds: true);
+
+    expect($payload['tid'])->toBe('T1')->and($payload['gr'][0]['id'])->toBe('G1')->and($payload['gr'][0]['p'])->toHaveCount(3);
+});
+
+it('MP-10: publica las filas de cajones de los estacionamientos activos', function () {
+    $campus = Campus::factory()->create(['code' => 'C1']);
+    MapElement::factory()->for($campus)->terrain()->create();
+    $parking = MapElement::factory()->for($campus)->parking()->create();
+    MapElement::factory()->for($campus)->stallRow($parking)->create(['attributes' => ['count' => 10, 'stall' => 'accessible', 'side' => 'both', 'depth' => 5]]);
+    $hiddenParking = MapElement::factory()->for($campus)->parking()->hidden()->create(['points' => mapLatLng([[100, 100], [160, 100], [160, 130], [100, 130]])]);
+    MapElement::factory()->for($campus)->stallRow($hiddenParking)->create();
+
+    $payload = app(CampusMapPayload::class)->build(app(MapElementQuery::class)->draft($campus->id));
+
+    expect($payload['st'])->toBe([['a' => [105.0, 5.0], 'b' => [130.0, 5.0], 'n' => 10, 't' => 'accessible', 'side' => 'both', 'depth' => 5]]);
+});

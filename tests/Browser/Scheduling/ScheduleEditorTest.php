@@ -176,3 +176,30 @@ it('AZ-02: quien trabaja en varios campus elige el campus en la página y la URL
         ->assertQueryStringHas('campus', 'C3')
         ->assertAttribute('@campus-filter-C3', 'aria-pressed', 'true');
 });
+
+it('con cinco retículas el segmentado se desplaza dentro de su caja: la página no desborda a 1024, 1440 ni 1920 px', function () {
+    foreach (['ISIC-2005-001', 'ISIC-2006-002', 'ISIC-2007-003', 'ISIC-2008-004'] as $code) {
+        $old = StudyPlan::factory()->create(['career_id' => $this->career->id, 'code' => $code, 'is_current' => false]);
+        $subject = Subject::factory()->create(['code' => 'X'.substr($code, -3), 'name' => 'Materia '.$code, 'department_id' => $this->career->department_id, 'theory_hours' => 2, 'practice_hours' => 0]);
+        placeInPlan($old, $subject, 1);
+        Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $subject->id, 'owner_career_id' => $this->career->id, 'study_plan_id' => $old->id, 'semester' => 1, 'code' => 'A']);
+    }
+
+    $page = visit('/login')
+        ->fill('username', '19110005')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/scheduling/editor')
+        ->waitForText('Grupos del semestre')
+        ->assertPresent('@plan-strip');
+
+    foreach ([[1920, 1000], [1440, 900], [1024, 800]] as [$width, $height]) {
+        $page->resize($width, $height)
+            ->wait(0.5)
+            ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth', true)
+            ->assertScript("document.querySelector('[data-testid=plan-strip]').getBoundingClientRect().right <= window.innerWidth", true);
+    }
+
+    $page->assertNoJavaScriptErrors();
+});

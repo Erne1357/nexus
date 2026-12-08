@@ -4,7 +4,7 @@
     media hora), escalón («TC → ¾» y cuántos criterios, o las horas del CSV), los cuatro criterios con su marca (y su
     texto para lectores de pantalla), antigüedad y estado. Quien no viene en el CSV va después, sin datos (SEL-10), y quien falla un criterio del CSV, al final de todo (SEL-06). Quien
     ya trae sus grupos (elección previa, SEL-16) va arriba y aparte, sin lugar ni turno y con sus horas. Todos
-    los de la cola lo ven completo (decisión 16). Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
+    los de la cola lo ven completo (decisión 16). Con el orden fijo del departamento (SEL-22) va por día, sin escalón ni criterios. Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
 --}}
 @use('App\Modules\Scheduling\Validation\Minutes')
 @use('Carbon\CarbonImmutable')
@@ -25,7 +25,8 @@
 
         return Minutes::dayLabel($at->dayOfWeekIso, true).' '.$at->format('G:i');
     };
-    $tiers = collect($order)->groupBy(fn ($row) => match (true) { $row['prior'] => 'prior', $row['last'] => 'last', $row['admin_post'] !== null => 'admin', $row['source'] === 'appended' => 'nd', default => (string) $row['tier'] }, preserveKeys: false);
+    $fixed = $selection->hasFixedOrder();
+    $tiers = collect($order)->groupBy(fn ($row) => match (true) { $row['prior'] => 'prior', $row['fixed'] && $row['slot'] !== null => 'day-'.CarbonImmutable::parse($row['slot'])->setTimezone(config('app.timezone'))->format('Y-m-d'), $row['last'] => 'last', $row['admin_post'] !== null => 'admin', $row['source'] === 'appended' => 'nd', default => (string) $row['tier'] }, preserveKeys: false);
     $extraStarts = $selection->extra_round_starts_at?->setTimezone(config('app.timezone'));
 @endphp
 <x-drawer wire:model.live="showOrder" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="selection-order-title" data-testid="selection-order-drawer">
@@ -45,14 +46,18 @@
             <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                 <p class="flex gap-2 text-sm text-neutral">
                     <x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+                    @if ($fixed)
+                    <span data-testid="order-fixed-note">El departamento armó este orden: cada quien tiene su turno de {{ $selection->slot_minutes }} minutos, el día y la hora que se ven aquí. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
+                    @else
                     <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Después va quien no viene en el CSV, por su antigüedad en Nexus. Quien no cumple uno o más criterios del CSV va al final de todo, aunque tenga puesto administrativo; ahí cada criterio que no cumple baja un escalón. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
+                    @endif
                 </p>
 
                 <div class="space-y-4">
                     @foreach ($tiers as $key => $rows)
                         <section wire:key="tier-{{ $key }}" aria-labelledby="tier-title-{{ $key }}" class="min-w-0">
                             <h3 id="tier-title-{{ $key }}" class="mb-1.5 flex items-baseline gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">
-                                {{ match ($key) { 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · por antigüedad en Nexus', 'last' => 'Al final · no cumplen todos los criterios', default => $rows->first()['tier_label'] } }}
+                                {{ str_starts_with($key, 'day-') ? ucfirst(CarbonImmutable::parse(substr($key, 4))->locale('es')->isoFormat('dddd D [de] MMMM')) : match ($key) { 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · por antigüedad en Nexus', 'last' => 'Al final · no cumplen todos los criterios', default => $rows->first()['tier_label'] } }}
                                 <span class="font-mono">{{ $rows->count() }}</span>
                             </h3>
                             <ol class="divide-y divide-base-300 rounded-box border border-base-300 [&>li:first-child]:rounded-t-box [&>li:last-child]:rounded-b-box">
@@ -63,8 +68,8 @@
                                         <div class="min-w-0 space-y-1">
                                             <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                                                 <p class="flex min-w-[10rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <b class="min-w-0 break-words">{{ $row['name'] }}</b>
-                                                    @if ($me)<span class="badge badge-info badge-sm">tú</span>@endif
+                                                    <x-core::teacher-link :id="$row['teacher_id']" :name="$row['name']" :title="$row['name']" class="min-w-0" />
+                                                    @if ($me)<x-core::status-badge tone="info" label="tú" :icon="false" class="badge-sm" />@endif
                                                     {{-- Lugar de las etiquetas cortas por fila: «Puesto administrativo» (SEL-07, 1.54). --}}
                                                     <span class="contents" data-slot="order-row-tags">@if ($row['admin_post'] !== null)<x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$row['admin_post']" data-testid="order-admin-post" />@endif</span>
                                                 </p>
@@ -82,7 +87,8 @@
                                                     @if ($row['admin_post'] !== null)
                                                         <span class="text-base-content">{{ $row['admin_post'] }}</span>
                                                     @endif
-                                                    @if ($row['source'] === 'appended')
+                                                    @if ($row['fixed'])
+                                                    @elseif ($row['source'] === 'appended')
                                                         <span>Sin datos · no viene en el CSV{{ $row['hired_on'] ? ' · ingresó en '.substr($row['hired_on'], 0, 4) : '' }}</span>
                                                     @else
                                                         <span><b class="text-base-content">{{ $row['plaza_tier_label'] }}</b>@if ($row['tier_label'] !== $row['plaza_tier_label']) → <b class="text-base-content">{{ $row['tier_label'] }}</b>@endif · {{ $row['failed_criteria'] > 0 ? $row['failed_criteria'].' '.($row['failed_criteria'] === 1 ? 'criterio' : 'criterios') : $row['base_hours'].' h en el CSV' }}</span>
@@ -94,11 +100,13 @@
                                                     @endif
                                                 @endif
                                             </p>
+                                            @unless ($fixed)
                                             <p class="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
                                                 @foreach ($criteria as $field => [$short, $long])
                                                     <span class="inline-flex items-center gap-1">@include('staffing::offer.selection.criterion', ['value' => $row['criteria'][$field] ?? null, 'label' => $long, 'noData' => $row['criteria'] === null]){{ $short }}</span>
                                                 @endforeach
                                             </p>
+                                            @endunless
                                         </div>
                                     </li>
                                 @endforeach

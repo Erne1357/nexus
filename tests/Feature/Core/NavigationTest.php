@@ -387,6 +387,7 @@ it('MN-01: el admin ve Académico con la validación, Carga académica por etapa
 
     expect(navigationGroupsFor($admin, NavigationArea::Academico))->toBe([
         'validacion' => ['Validación de catálogos', 'Avance de validación', 'Validar la carga'],
+        'experiencia' => ['Equivalencias de materias'],
     ])->and(navigationGroupsFor($admin, NavigationArea::CargaAcademica))->toBe([
         'propuesta' => ['Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección'],
         'horarios' => ['Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor'],
@@ -395,7 +396,7 @@ it('MN-01: el admin ve Académico con la validación, Carga académica por etapa
     ])
         ->and(navigationGroupsFor($admin, NavigationArea::Administracion))->toBe([
             'institucion' => ['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos'],
-            'catalogos' => ['Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones'],
+            'catalogos' => ['Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Editor del mapa'],
             'datos' => ['Importaciones'],
             'configuracion' => ['Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto'],
         ])
@@ -514,11 +515,11 @@ describe('menú', function () {
         $this->actingAs(User::factory()->admin()->create());
 
         expect(menuAreasIn(domOf(Livewire::test('core::components.navigation'))))
-            ->{'Académico'}->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga'])
+            ->{'Académico'}->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga', 'Equivalencias de materias'])
             ->{'Carga académica'}->toContain('Propuesta de carrera', 'Horarios publicados')->not->toContain('Campus', 'Materias', 'Validación de catálogos')
             ->{'Servicios escolares'}->toContain('Alumnos', 'Saludo')
             ->{'Recursos humanos'}->toContain('Docentes', 'Elementos')
-            ->{'Administración'}->toBe(['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Importaciones', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']);
+            ->{'Administración'}->toBe(['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Editor del mapa', 'Importaciones', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']);
     });
 
     it('muestra al docente «Mi carga» y «Oferta» en Mi espacio, sin grupo (MN-05, desde el 20 de noviembre de 2026)', function () {
@@ -632,8 +633,8 @@ describe('menú', function () {
 
         $page = domOf(Livewire::test('core::components.navigation'));
 
-        // Académico, con un solo grupo, es una lista plana; Carga académica lleva sus encabezados.
-        expect(menuRowsIn($page, 'academico'))->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga'])
+        // Académico tiene dos grupos pero menos de ocho entradas, así que es una lista plana; Carga académica lleva sus encabezados.
+        expect(menuRowsIn($page, 'academico'))->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga', 'Equivalencias de materias'])
             ->and(menuRowsIn($page, 'carga_academica'))->toBe([
                 'Propuesta', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección',
                 'Horarios', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor',

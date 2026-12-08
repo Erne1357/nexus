@@ -31,7 +31,7 @@ class TermOpeningDemoSeeder extends Seeder
     {
         $this->refuseProduction();
 
-        $admin = User::query()->where('username', 'admin')->first()
+        $admin = User::query()->whereUsername('admin')->first()
             ?? throw new RuntimeException('Falta el usuario admin (AdminUserSeeder).');
 
         $guard = Auth::guard();

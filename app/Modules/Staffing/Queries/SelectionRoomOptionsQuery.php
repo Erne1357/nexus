@@ -12,6 +12,7 @@ use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Rules\RoomEligibility;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,9 +20,13 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Los salones que un docente puede elegir para un grupo durante la selección (tarea 1.33, SEL-01 a SEL-04).
  *
- * SEL-01: salones activos del campus del grupo, del departamento de la selección y confirmados en su revisión de salones
- * validada del periodo (ConfirmedRoomsQuery; los sin dueño ya no se ofrecen, tarea 1.53), sin bloqueo y sin otro
- * grupo del periodo en **todas** las sesiones del grupo. La ocupación y los bloqueos salen de una consulta cada una,
+ * SEL-01: salones activos del campus del grupo, del departamento que imparte el grupo (GD-01, RoomOwnership::ownerOf:
+ * sus salones propios, que no piden préstamo HC-10; enmienda confirmada el 8 de diciembre de 2026) y confirmados en la
+ * revisión de salones validada del periodo de ese departamento (ConfirmedRoomsQuery; los sin dueño ya no se ofrecen,
+ * tarea 1.53), sin bloqueo y sin otro
+ * grupo del periodo en **todas** las sesiones del grupo. PickSelectionGroup::ensureRoom pregunta aquí mismo: lo que se
+ * ofrece en verde es lo que la Action acepta. Un salón de otro departamento (el de la selección, si el grupo es de una
+ * carga de apoyo que no imparte, o un tercero) no se ofrece. La ocupación y los bloqueos salen de una consulta cada una,
  * sin importar cuántos salones haya. El tipo, la capacidad y la reserva de salas los decide `RoomEligibility`.
  *
  * @phpstan-type Option array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string}
@@ -32,7 +37,7 @@ final class SelectionRoomOptionsQuery
 
     /**
      * Los salones que el jefe o el JPD pueden ponerle al grupo a mano durante la selección (diseño 6.14): sin el filtro
-     * de SEL-02 a SEL-04, todos los activos del campus del grupo, del departamento de la selección y confirmados en su
+     * de SEL-02 a SEL-04, todos los activos del campus del grupo, del departamento que lo imparte y confirmados en su
      * revisión de salones (SEL-01, decisión del usuario del 4 de diciembre de 2026: ni sin dueño ni sin validar), de
      * cualquier tipo. `recommended` son los elegibles de forGroup(); `others`, el resto, con el motivo por el que no se
      * recomiendan si lo hay (ocupado, otro tipo, no cabe…). Las reglas de hoy (HC-02 duro; HC-05, HC-06 y
@@ -50,13 +55,14 @@ final class SelectionRoomOptionsQuery
 
         $recommended = array_column($options['eligible'], 'id');
         $reasons = array_column($options['rejected'], 'reason', 'id');
-        $confirmed = $this->confirmed->ids($selection->term_id, $selection->department_id, keepLastValidation: $selection->status->isLive()) ?? [];
+        $owner = RoomOwnership::ownerOf($group);
+        $confirmed = $this->confirmed->ids($selection->term_id, $owner, keepLastValidation: $selection->status->isLive()) ?? [];
 
         $others = Room::query()
             ->where('campus_id', $group->campus_id)
             ->where('is_active', true)
             ->whereNotIn('id', $recommended)
-            ->where('department_id', $selection->department_id)
+            ->where('department_id', $owner)
             ->whereIn('id', $confirmed)
             ->with('building')
             ->orderBy('code')
@@ -82,7 +88,8 @@ final class SelectionRoomOptionsQuery
      */
     public function forGroup(Selection $selection, Group $group): array
     {
-        $confirmed = $this->confirmed->ids($selection->term_id, $selection->department_id, keepLastValidation: $selection->status->isLive());
+        $owner = RoomOwnership::ownerOf($group);
+        $confirmed = $this->confirmed->ids($selection->term_id, $owner, keepLastValidation: $selection->status->isLive());
         $validated = $confirmed !== null;
         $confirmed ??= [];
         $sessions = GroupSession::query()
@@ -94,7 +101,7 @@ final class SelectionRoomOptionsQuery
             ->where('campus_id', $group->campus_id)
             ->where('is_active', true)
             ->whereIn('type', [RoomType::Aula->value, RoomType::Laboratorio->value, RoomType::SalaComputo->value])
-            ->where('department_id', $selection->department_id)
+            ->where('department_id', $owner)
             ->whereIn('id', $confirmed)
             ->with('building')
             ->orderBy('code')
@@ -231,7 +238,7 @@ final class SelectionRoomOptionsQuery
                 ->join('academic_loads', 'academic_loads.id', '=', 'staffing_selection_loads.academic_load_id')
                 ->whereColumn('academic_loads.term_id', 'groups.term_id')
                 ->whereColumn('academic_loads.modality_id', 'groups.modality_id')
-                ->whereColumn('academic_loads.department_id', 'groups.department_id')
+                ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->where('staffing_selection_loads.selection_id', $selection->id))
             ->where(fn (Builder $query) => $query->where(function (Builder $any) use ($sessions): void {
                 foreach ($sessions as $session) {

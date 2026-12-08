@@ -37,7 +37,7 @@ it('AC-04 y CF-07: sin contraseña, la ficha dice «Sin acceso» y «Enviar invi
     expect(textOf($dom->querySelector('[data-testid="user-access"]')))->toBe('Sin acceso')
         ->and($dom->querySelector('[data-testid="grant-access"]'))->toBeNull()
         ->and(textOf($item))->toBe('Enviar invitación')
-        ->and($item->getAttribute('data-confirm-title'))->toBe('¿Enviar invitación a rosa?')
+        ->and($item->getAttribute('data-confirm-title'))->toBe('¿Enviar invitación a ROSA?')
         ->and($item->getAttribute('x-confirm'))->toBe('Le llegan a rosa.ruiz@cdjuarez.tecnm.mx su usuario y un enlace para elegir su contraseña. Vale 7 días.');
 
     $page = personInvitePage($this->rosa)->call('invite');
@@ -77,7 +77,7 @@ it('CF-07: sin correo institucional sale deshabilitada con su motivo y la llamad
     Notification::assertNothingSent();
 })->with([null, 'rosa@itcj.edu.mx']);
 
-it('CF-07: con contraseña no se ofrece la invitación, sino «Restablecer contraseña»; la llamada no la cambia', function () {
+it('CF-07: con contraseña no se ofrece la invitación, sino «Restablecer y enviar por correo»; la llamada no la cambia', function () {
     $this->rosa->forceFill(['password' => 'Clave-propia-2026', 'must_change_password' => false])->save();
     $before = $this->rosa->fresh()->password;
 

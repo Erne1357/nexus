@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling\Rules\Constraints;
 
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Validation\Minutes;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\State\StateRoomLoan;
@@ -10,7 +11,8 @@ use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Scheduling\Validation\Violation;
 
 /**
- * HC-10: un salón con `department_id` dueño solo puede usarse por otro departamento si existe un acuerdo de préstamo
+ * HC-10: un salón con `department_id` dueño solo puede usarlo otro departamento que el que imparte el grupo (GD-01:
+ * `StateGroup::departmentId` es el que imparte) si existe un acuerdo de préstamo
  * `accepted` que cubra el día y la hora. Varios préstamos aceptados contiguos cubren juntos una sesión; uno
  * propuesto que toca la sesión da el aviso de préstamo pendiente.
  */
@@ -33,7 +35,7 @@ final class RoomLoan implements Constraint
             foreach ($state->sessionsOf($groupId) as $session) {
                 $room = $session->roomId === null ? null : $state->room($session->roomId);
 
-                if ($room === null || $room->departmentId === null || $room->departmentId === $group->departmentId) {
+                if ($room === null || RoomOwnership::isOwn($room->departmentId, $group->departmentId)) {
                     continue;
                 }
 

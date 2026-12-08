@@ -7,6 +7,8 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Queries\ConfirmedRoomsQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -31,6 +33,7 @@ use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -510,6 +513,10 @@ new #[Title('Orden de selección')] class extends Component
         $entries = $selection->entries()->with('teacher:id,name')->orderBy('position')->get();
         $csv = $entries->where('source', SelectionEntrySource::Csv)->sortBy('csv_line')->values();
         $unresolved = $csv->whereNull('teacher_id')->count();
+        // LV-02: los docentes de las listas del CSV (paso 2) y de la vista previa (paso 6), preguntados una sola vez.
+        if (in_array($this->step, [2, 6], true)) {
+            app(EntityLinkUrls::class)->prime(EntityType::Teacher, $entries->pluck('teacher_id')->filter()->all());
+        }
 
         $subjects = Subject::query()
             ->whereIn('id', $groups->of($selection)->select('subject_id'))
@@ -586,7 +593,14 @@ new #[Title('Orden de selección')] class extends Component
         ksort($times);
 
         $last = $timed->sortByDesc('slot_starts_at')->first();
-        $extra = $selection->extra_round_starts_at ?? $selection->first_round_ends_at;
+        // Antes de cerrar la primera ronda, la ronda extra cae donde la pondrá el reloj (SEL-08, SelectionSlots), no al terminar el último turno.
+        $extra = $selection->extra_round_starts_at ?? ($selection->first_round_ends_at === null ? null : SelectionSlots::extraRoundStart(
+            CarbonImmutable::instance($selection->first_round_ends_at),
+            substr((string) $selection->window_starts, 0, 5),
+            substr((string) $selection->window_ends, 0, 5),
+            array_map('intval', $selection->weekdays ?? []),
+            (int) $selection->slot_minutes,
+        ));
 
         return [
             'days' => array_map(fn (string $key, string $label): array => ['key' => $key, 'label' => $label], array_keys($days), $days),
@@ -629,6 +643,11 @@ new #[Title('Orden de selección')] class extends Component
      */
     private function csvBlockers(Selection $selection): array
     {
+        // SEL-22: el orden fijo del departamento no sale del CSV.
+        if ($selection->hasFixedOrder()) {
+            return [];
+        }
+
         if (! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
             return ['Sube el CSV de criterios.'];
         }

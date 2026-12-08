@@ -13,8 +13,8 @@ use App\Modules\Imports\Sii\SiiStep;
  * `aulas.csv` aún puede traer la clave vieja de un edificio y el paso `aulas` la crea otra vez.
  *
  * No pasa por el motor de importación: escribe por su cuenta (con las Actions de Facilities y Academic) y entrega un
- * reporte (plantilla `campus_map`): creados son los salones que salen del mapa; cambios, los que se mueven o se ligan al
- * mapa. En un ensayo (`dryRun`) SyncCampusMap revierte todo y el reporte dice lo que haría. Los salones del SII que no
+ * reporte (plantilla `campus_map`): creados son los salones que salen del mapa; cambios, los que se mueven, se ligan al
+ * mapa o lo sueltan (MP-13). En un ensayo (`dryRun`) SyncCampusMap revierte todo y el reporte dice lo que haría. Los salones del SII que no
  * tienen lugar en el mapa no son error: van como nota con su número, sin listar las claves.
  */
 final class CampusMapStep implements SiiStep
@@ -32,7 +32,7 @@ final class CampusMapStep implements SiiStep
     public function batches(SiiMigration $migration): iterable
     {
         $report = $this->sync->handle($migration->dryRun());
-        $changed = $report['rooms_moved'] + $report['rooms_linked'];
+        $changed = $report['rooms_moved'] + $report['rooms_linked'] + $report['rooms_unlinked'];
         $rows = $report['rooms_created'] + $changed;
         $unmatched = count($report['rooms_unmatched']);
 
@@ -42,6 +42,10 @@ final class CampusMapStep implements SiiStep
             "Campus II: {$report['c2_buildings_created']} edificios creados y {$report['c2_rooms_moved']} salones movidos.",
             "Departamentos con ubicación y contacto actualizados: {$report['departments_updated']}.",
         ];
+
+        if ($report['follows_editor'] ?? false) {
+            $notes[] = 'El mapa ya se administra en el editor: no se creó ni se renombró nada desde el dataset; solo se regresaron a su lugar los salones movidos.';
+        }
 
         if ($unmatched > 0) {
             $notes[] = "{$unmatched} salones del SII sin lugar en el mapa se dejaron como estaban.";

@@ -43,6 +43,8 @@ final class ActivityRecordTypes
         'Building' => 'Edificio',
         'Room' => 'Salón',
         'RoomBlock' => 'Bloqueo de salón',
+        'MapElement' => 'Elemento del mapa',
+        'MapPublication' => 'Publicación del mapa',
         'Teacher' => 'Docente',
         'TeacherAvailability' => 'Disponibilidad de docente',
         'TeacherExternalLoad' => 'Carga externa de docente',

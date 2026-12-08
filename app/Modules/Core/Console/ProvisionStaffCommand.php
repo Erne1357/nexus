@@ -71,7 +71,7 @@ final class ProvisionStaffCommand extends Command
             $username = trim((string) $row['usuario']);
 
             try {
-                $user = User::query()->whereRaw('lower(username) = ?', [mb_strtolower($username)])->first();
+                $user = User::query()->whereUsername($username)->first();
 
                 if ($user === null) {
                     throw new \RuntimeException('el usuario no existe');

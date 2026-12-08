@@ -123,6 +123,19 @@ describe('mosaicos', function () {
             ->assertSee('Ene-Jun 2027');
     });
 
+    it('LV-02: el nombre del docente en el mosaico es la ficha lila sin enlace (el mosaico es un botón) y el cajón enlaza su ficha', function () {
+        boardSeed();
+        $dom = domOf(loadsPage()->html());
+        $tile = $dom->querySelector('[data-testid=tile]');
+        $chip = $tile->querySelector('[data-entity="teacher"]');
+
+        expect($chip)->not->toBeNull()
+            ->and($chip->tagName)->toBe('SPAN')
+            ->and($chip->getAttribute('class'))->toContain('text-assigned-content')
+            ->and($chip->getAttribute('title'))->not->toBe('')
+            ->and($tile->querySelector('a'))->toBeNull();
+    });
+
     it('HC-08: las horas de más llevan «+», nunca un signo menos', function () {
         boardSeed();
         $html = loadsPage()->html();
@@ -173,7 +186,7 @@ describe('mosaicos', function () {
         loadsPage()->set('search', 'pablo')->assertSee('Pablo Libre')->assertDontSee('Olga Excedida');
         loadsPage()->set('search', 'palp8001')->assertSee('Pablo Libre')->assertDontSee('Olga Excedida');
         loadsPage()->set('plaza', 'honorarios')->assertSee('Hugo Honorarios')->assertDontSee('Pablo Libre');
-        loadsPage()->set('search', 'zzz')->assertSeeHtml('data-testid="loads-no-match"');
+        loadsPage()->set('search', 'zz-sin-coincidencia')->assertSeeHtml('data-testid="loads-no-match"');
     });
 
     it('un docente de otro departamento o inactivo no sale', function () {

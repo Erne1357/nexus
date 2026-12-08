@@ -87,7 +87,7 @@ it('CF-S3: el correo es único sin importar mayúsculas', function () {
 });
 
 it('CF-S3: si otra sesión toma el correo entre la revisión y la escritura, es el mismo error', function () {
-    User::updating(fn () => DB::table('users')->insert(['username' => 'otra-sesion', 'name' => 'Otra', 'email' => 'GANA@cdjuarez.tecnm.mx']));
+    User::updating(fn () => DB::table('users')->insert(['username' => 'OTRA-SESION', 'name' => 'Otra', 'email' => 'GANA@cdjuarez.tecnm.mx']));
 
     expect(fn () => updateProfile($this->rosa, ['email' => 'gana@cdjuarez.tecnm.mx']))
         ->toThrow(ValidationException::class, 'Otro usuario ya tiene el correo gana@cdjuarez.tecnm.mx.');

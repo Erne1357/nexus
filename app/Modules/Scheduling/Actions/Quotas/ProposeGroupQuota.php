@@ -52,7 +52,7 @@ final class ProposeGroupQuota
                 Term::query()->findOrFail($group->term_id),
                 Modality::withTrashed()->findOrFail($group->modality_id),
                 $group->campus_id === null ? null : Campus::withTrashed()->findOrFail($group->campus_id),
-                Department::withTrashed()->findOrFail($group->department_id),
+                Department::withTrashed()->findOrFail($group->teachingDepartmentId()),
                 $group->id,
                 $career,
                 $seats,

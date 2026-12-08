@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\MoveGroupToCampus;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
 use Illuminate\Validation\ValidationException;
@@ -97,7 +99,7 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(ScheduleEditorQuery $editor): array
+    public function with(ScheduleEditorQuery $editor, EntityLinkUrls $links): array
     {
         if (! $this->show || $this->groupId === null) {
             return ['panel' => null];
@@ -108,9 +110,13 @@ new class extends Component
         $campuses = $editor->campusOptions(app(Actor::class), $group);
         $shared = $campuses->isEmpty() ? null : $editor->campusMoveBlockedReason($group);
         $blocks = $campuses->isEmpty() || $shared !== null ? [] : $editor->campusMoveBlocks($group, $campuses);
+        $panel = $editor->groupPanel($group);
+        // LV-02: el docente y la materia enlazan si quien mira puede abrirlos (las sesiones del cajón son botones: su salón va como texto).
+        $links->prime(EntityType::Subject, [$panel['subjectId']]);
+        $links->prime(EntityType::Teacher, [$panel['teacherId']]);
 
         return [
-            'panel' => $editor->groupPanel($group),
+            'panel' => $panel,
             'campusOptions' => $campuses->map(fn ($option): array => ['id' => $option->code, 'name' => $option->name, 'disabled' => isset($blocks[$option->id])])->values()->all(),
             'currentCampus' => $campus,
             'moveReasons' => $shared !== null ? [$shared] : array_values($blocks),

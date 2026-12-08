@@ -27,7 +27,7 @@
                 <x-core::campus-tag :campus="$row->campus" size="lg" />
                 <x-core::status-badge :tone="$rowState['tone']" :label="$rowState['label']" :icon="$rowState['icon']" />
             </div>
-            <h2 id="parallels-drawer-title" tabindex="-1" class="mt-1 text-xl font-bold leading-tight">{{ $row->subject->name }} en {{ $row->campus->name }}</h2>
+            <h2 id="parallels-drawer-title" tabindex="-1" class="mt-1 text-xl font-bold leading-tight"><x-core::subject-link :id="$row->subject->id" :name="$row->subject->name" /> en {{ $row->campus->name }}</h2>
             <p class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-neutral">
                 <span><span class="font-mono">{{ $hours }}</span> h a la semana</span>
                 <span>Tamaño <span class="font-mono">{{ $row->size() }}</span>{{ $row->subject->needs_lab ? ', lleva laboratorio' : '' }}</span>

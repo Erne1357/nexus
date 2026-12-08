@@ -54,6 +54,7 @@
                 @php
                     $isLoan = $row['kind'] === $kindLoan;
                     $clash = $choosing ? ($blocked[$row['id']] ?? null) : null;
+                    $assigned = ($row['group']['teacher_id'] ?? null) !== null; // LV-01: el grupo con docente va en el lila de «asignado»
                     $name = $isLoan ? "{$row['room']} · {$row['day_short']} {$row['hours']}" : ($row['group']['label'] ?? 'Grupo');
                     $other = match ($row['side'] ?? null) {
                         'to' => 'De '.$row['from']['name'],
@@ -73,7 +74,7 @@
                         @class(['grid min-h-14 min-w-0 flex-1 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-0.5 py-2.5 pe-3 text-start', 'ps-3.5' => ! $choosing])>
                         <x-icon :name="$row['kind']->icon()" class="row-span-3 mt-px h-[18px] w-[18px] text-neutral" aria-hidden="true" />
                         <span class="col-start-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                            <span class="min-w-0 font-mono text-sm font-semibold break-words">{{ $name }}</span>
+                            <span @class(['min-w-0 font-mono text-sm font-semibold break-words', \App\Modules\Core\Support\AssignedSurface::KEY => $assigned && ! $isLoan])>{{ $name }}</span>
                             @if ($campusOptions->count() > 1)
                                 <x-core::campus-tag :campus="$row['campus'] === null ? null : (object) $row['campus']" data-testid="agreement-campus" />
                             @endif
@@ -83,7 +84,7 @@
                         @endif
                         <span class="col-span-2 col-start-2 flex min-w-0 flex-wrap gap-x-1.5 text-sm text-neutral">
                             @if ($isLoan)
-                                <span class="font-mono">{{ $row['group']['label'] ?? 'Grupo' }}</span>
+                                <span @class(['font-mono', \App\Modules\Core\Support\AssignedSurface::KEY => $assigned])>{{ $row['group']['label'] ?? 'Grupo' }}</span>
                             @else
                                 <span>{{ $row['seats'] }} {{ $row['seats'] === 1 ? 'lugar' : 'lugares' }} de <span class="font-mono">{{ $row['career']['code'] }}</span></span>
                             @endif

@@ -129,7 +129,7 @@ it('deja corridas en todos sus estados en tres departamentos y en una carrera de
 it('lanza las corridas reales como el jefe o el coordinador, con la heurística y el motor de prueba, y el jefe del principal y el coordinador abren una lista, el coordinador con todos los estados en su historial', function () {
     seedSolverRunsDemo();
 
-    $jefe = User::query()->where('username', 'jefe.sc')->sole();
+    $jefe = User::query()->whereUsername('jefe.sc')->sole();
     $history = array_column(app(SolverRunsQuery::class)->forDepartment($this->term, $this->pres, $this->sistemas, $jefe), 'run');
     $newest = $history[0];
 
@@ -151,7 +151,7 @@ it('lanza las corridas reales como el jefe o el coordinador, con la heurística 
     $applied = SolverRun::query()->where('status', SolverRunStatus::Applied)->sole();
 
     expect($applied->engine)->toBe('heuristic')
-        ->and($applied->applied_by)->toBe(User::query()->where('username', 'jefe.ii')->sole()->id)
+        ->and($applied->applied_by)->toBe(User::query()->whereUsername('jefe.ii')->sole()->id)
         ->and(Activity::query()->where('subject_id', $applied->id)->where('event', 'applied')->exists())->toBeTrue();
 });
 

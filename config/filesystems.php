@@ -74,6 +74,15 @@ return [
             'report' => false,
         ],
 
+        // Fotos de los elementos del mapa del campus (Facilities, editor del mapa): `<id del elemento>/<AAAAMMDDHHMMSS>.jpg`.
+        // Fuera de git y de public/; se sirven solo por la ruta `facilities.map.photo`. Las anteriores se conservan.
+        'map_photos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/mapa'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         // Exportes de lo publicado (AcademicLoad, tareas 4.5 y 4.6): PDF, Excel y archivos para el SII que arma la
         // cola. Fuera de git y sin URL pública: se descargan por una ruta que revisa el permiso de cada exporte.
         'exports' => [

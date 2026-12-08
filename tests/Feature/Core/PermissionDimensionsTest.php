@@ -79,10 +79,13 @@ function dimensionTables(): array
         'academic.department' => 'departments',
         'academic.career' => 'careers',
         'academic.subject' => 'subjects',
+        // Las equivalencias de materias (EXP-03, tarea 1.118) son de toda la institución: las configura el admin.
+        'academic.subject_equivalences' => 'subject_equivalences',
         'academic.study_plan' => 'study_plans',
         'academic.placement' => 'study_plan_subject_pendings',
         'facilities.building' => 'buildings',
         'facilities.room' => 'rooms',
+        'facilities.map' => 'map_elements',
         'faculty.teacher' => 'teachers',
         'faculty.teacher_qualification' => 'teacher_subject_qualifications',
         'faculty.teacher_department' => 'teacher_departments',

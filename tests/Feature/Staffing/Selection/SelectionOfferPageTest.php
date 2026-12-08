@@ -2,17 +2,23 @@
 
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
+use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
+use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
+use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
@@ -111,6 +117,37 @@ it('en su turno toma un grupo desde el drawer', function () {
         ->and(GroupSession::query()->where('group_id', $this->group->id)->pluck('room_id')->unique()->all())->toBe([$this->room->id]);
 });
 
+it('EXP-06: el drawer dice con qué materia equivalente cuenta en su experiencia, y no la marca fuera de ella', function () {
+    $equivalent = Subject::factory()->create(['code' => 'AEF-1031']);
+    SubjectEquivalence::factory()->between($this->group->subject, $equivalent)->create();
+    TeacherSubjectQualification::factory()->create(['teacher_id' => $this->uno->id, 'subject_id' => $equivalent->id]);
+
+    selectionDrawer($this->uno->user)
+        ->call('open', $this->group->id)
+        ->assertSeeHtml('data-testid="selection-profile-via"')
+        ->assertSee('por equivalencia con')
+        ->assertSee('AEF-1031')
+        ->assertDontSeeHtml('data-testid="selection-out-of-profile"');
+});
+
+it('SEL-01: si al guardar el salón una sesión lo rechaza, el error sale bajo «Salón» del drawer y no se toma', function () {
+    InterdepartmentalAgreement::factory()->create([
+        'term_id' => $this->group->term_id, 'campus_id' => $this->group->campus_id, 'modality_id' => $this->group->modality_id,
+        'room_id' => $this->room->id, 'day' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00',
+    ]);
+
+    selectionDrawer($this->uno->user)
+        ->call('open', $this->group->id)
+        ->assertSee('Tomar en A1')
+        ->call('take')
+        ->assertHasErrors(['room'])
+        ->assertHasNoErrors(['session', 'room_id'])
+        ->assertSet('show', true)
+        ->assertSeeHtml('role="alert">El salón A1 ya está pedido para otro grupo');
+
+    expect($this->group->fresh()->teacher_id)->toBeNull();
+});
+
 it('en su turno suelta un grupo que tomó', function () {
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
@@ -152,19 +189,61 @@ it('Review Focus 5: al recargar a mitad del turno conserva lo tomado y la hora d
         ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Tú')->toContain('A1');
 });
 
-it('toda ficha de un grupo asignado va en lila (standing-seleccionada): la del docente con barra y «Tú», la de otro con «Asignado»; la libre, no', function () {
+it('LV-01: toda ficha de un grupo con docente va en lila (assigned): la del docente con el riel y «Tú», la de otro con «Asignado»; la libre, con borde sólido', function () {
     $free = $this->world->group('X', [[2, '11:00', '12:00']]);
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
     $mine = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
     $page = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->html());
     $theirs = $page->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
+    $freeCard = $page->querySelector('[data-testid="selection-card-'.$free->id.'"]');
 
-    expect($mine->getAttribute('class'))->toContain('bg-standing-seleccionada')->toContain('border-s-4')
-        ->and(preg_replace('/\s+/u', ' ', $mine->textContent))->toContain('Tú')
-        ->and($theirs->getAttribute('class'))->toContain('bg-standing-seleccionada')->not->toContain('border-s-4')
-        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->toContain('Asignado')->not->toContain('Tú')
-        ->and($page->querySelector('[data-testid="selection-card-'.$free->id.'"]')->getAttribute('class'))->not->toContain('bg-standing-seleccionada');
+    expect($mine->getAttribute('class'))->toContain(AssignedSurface::SURFACE)->toContain('border-assigned-border')
+        ->and($mine->querySelector('[data-assigned-mark="mine"]')?->textContent)->toContain('Tú')
+        ->and($theirs->getAttribute('class'))->toContain('bg-assigned')->not->toContain(AssignedSurface::SURFACE)
+        ->and($theirs->querySelector('[data-assigned-mark="taken"]')?->textContent)->toContain('Asignado')
+        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->not->toContain('Tú')
+        ->and($freeCard->getAttribute('class'))->not->toContain('bg-assigned')->not->toContain('border-dashed')
+        ->and($page->querySelector('[data-testid="selection-strip-09"]'))->not->toBeNull();
+});
+
+it('LV-01 y SEL-16: el grupo de quien trae elección previa dice «Elección previa» con el candado, sin el nombre (SEL-05)', function () {
+    $previo = $this->world->teacher(name: 'Docente Previo', entry: ['status' => SelectionEntryStatus::Done, 'prior_choice_at' => now(), 'position' => 0, 'slot_starts_at' => null, 'slot_ends_at' => null]);
+    $prior = $this->world->group('P', [[4, '12:00', '13:00']], attributes: ['teacher_id' => $previo->id]);
+
+    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer');
+    $card = domOf($page->html())->querySelector('[data-testid="selection-card-'.$prior->id.'"]');
+
+    expect($card->getAttribute('class'))->toContain('bg-assigned')
+        ->and($card->querySelector('[data-assigned-mark="prior"]')?->getAttribute('data-testid'))->toBe('selection-taken')
+        ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Elección previa')->not->toContain('Docente Previo');
+
+    selectionDrawer($this->dos->user)->call('open', $prior->id)
+        ->assertSee('Su docente lo trae por elección previa')
+        ->assertDontSee('Docente Previo');
+});
+
+it('LV-02: en el drawer el salón enlaza al mapa, el jefe ve al docente como ficha y nada se resuelve uno por uno', function () {
+    $this->room->building->update(['map_key' => 'edificio-a']);
+    $this->room->update(['map_key' => 'a1']);
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    $html = selectionDrawer($jefe)->call('open', $this->group->id)->html();
+    $owner = domOf($html)->querySelector('[data-testid="selection-owner"]');
+
+    expect($owner->querySelector('[data-entity="teacher"]')?->textContent)->toContain('Docente Uno')
+        ->and($owner->querySelector('a[data-entity="room"]')?->getAttribute('href'))->toBe(route('home', ['lugar' => 's:a1']))
+        ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+});
+
+it('LV-02: en el orden de selección cada docente es su ficha y quien no puede abrirla lo ve como texto', function () {
+    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->set('showOrder', true);
+    $row = domOf($page->html())->querySelector('[data-testid="order-row-1"]');
+
+    expect($row->querySelector('[data-entity="teacher"]')?->textContent)->toContain('Docente Uno')
+        ->and($row->querySelector('a[data-entity="teacher"]'))->toBeNull()
+        ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
 });
 
 it('con más de una hora de turno, la cuenta regresiva lleva las horas', function () {

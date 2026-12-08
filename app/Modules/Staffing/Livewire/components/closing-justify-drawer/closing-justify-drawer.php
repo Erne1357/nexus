@@ -2,6 +2,8 @@
 
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\JustifyGroup;
 use App\Modules\Scheduling\Rules\LoadEditability;
 use App\Modules\Staffing\Queries\LoadClosingQuery;
@@ -75,7 +77,7 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(LoadClosingQuery $query): array
+    public function with(LoadClosingQuery $query, EntityLinkUrls $links): array
     {
         if (! $this->show || $this->groupId === null) {
             return ['item' => null];
@@ -85,8 +87,12 @@ new class extends Component
         $editable = in_array($load->status, LoadEditability::EDITABLE, true);
         $canClose = Gate::allows('close', $load);
 
+        $item = $query->items($load, [$this->groupId])[0] ?? null;
+        $links->prime(EntityType::Subject, [$item['subject_id'] ?? null]);
+        $links->prime(EntityType::Teacher, [$item['teacher_id'] ?? null]);
+
         return [
-            'item' => $query->items($load, [$this->groupId])[0] ?? null,
+            'item' => $item,
             'load' => $load,
             'canJustify' => $editable && $canClose,
             'justifyReason' => match (true) {

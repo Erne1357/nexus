@@ -24,7 +24,7 @@ class AdminUserSeeder extends Seeder
 
     public function run(): void
     {
-        $admin = User::firstWhere('username', self::USERNAME) ?? User::create([
+        $admin = User::query()->whereUsername(self::USERNAME)->first() ?? User::create([
             'username' => self::USERNAME,
             'name' => 'Administrador',
             'password' => $this->initialPassword(),

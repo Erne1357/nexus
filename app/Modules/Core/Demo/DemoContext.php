@@ -37,7 +37,7 @@ final readonly class DemoContext
 
     public function admin(): User
     {
-        return User::query()->where('username', 'admin')->firstOrFail();
+        return User::query()->whereUsername('admin')->firstOrFail();
     }
 
     public function info(string $line): void

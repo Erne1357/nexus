@@ -5,7 +5,16 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Actions\PublishCampusMap;
 use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\MapElement;
+use App\Modules\Facilities\Queries\CampusMapPublicationQuery;
+use App\Modules\Facilities\Support\LegacyCampusMap;
+use App\Modules\Facilities\Support\MapGeometry;
+use App\Modules\Facilities\Support\MapProjection;
+use App\Modules\Students\Models\Student;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
 
 /*
 | El Inicio es el mapa del campus (tarea 1.24.1): `/` con nombre `home`, para todo el que tiene sesión (D6 del usuario,
@@ -120,4 +129,68 @@ it('MP-02: el mapa de un periodo pasado o futuro lleva su tiempo y su aviso; el 
 
     actingAsRole($user, Role::Docente)->withSession([Actor::VIEW_TERM => $future->id])->get('/')
         ->assertOk()->assertSee('"time":"future"', false)->assertSee('Periodo por empezar');
+});
+
+it('el Inicio le da al visor la dirección de la publicación del mapa', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+    $url = app(CampusMapPublicationQuery::class)->url();
+
+    actingAsRole($user, Role::Docente)->get('/')->assertOk()->assertSee('data-map="'.$url.'"', false);
+});
+
+it('MP-05: el Inicio usa la publicación viva del campus del mapa', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $building = Building::factory()->for($this->campus)->create(['map_key' => 'Edificio Sistemas']);
+    MapElement::factory()->for($this->campus)->terrain()->create();
+    MapElement::factory()->for($this->campus)->building($building)->create();
+    $publication = app(PublishCampusMap::class)->handle($this->campus);
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+    $url = app(CampusMapPublicationQuery::class)->url($this->campus->id);
+
+    expect($url)->toEndWith("/{$publication->hash}.json");
+    actingAsRole($user, Role::Docente)->get('/')->assertOk()->assertSee('data-map="'.$url.'"', false);
+});
+
+it('sin publicación del mapa el Inicio muestra el marcador estático', function () {
+    config(['nexus.campus_map_3d' => true]);
+    // LegacyCampusMap es final (Mockery no la imita): una instancia real que apunta a una carpeta que no existe.
+    $this->app->instance(LegacyCampusMap::class, new LegacyCampusMap(app(MapProjection::class), app(MapGeometry::class), '/no/existe'));
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    actingAsRole($user, Role::Docente)->get('/')->assertOk()
+        ->assertSee('data-testid="campus-map-static"', false)->assertDontSee('id="ubicatec-root"', false);
+});
+
+it('un render del Inicio resuelve el campus del mapa una sola vez, también para el alumno', function () {
+    // Como en producción antes de cargar el mapa: edificios con map_key y ningún elemento, así que cada resolución son dos lecturas.
+    Building::factory()->for($this->campus)->create(['map_key' => 'Edificio Sistemas']);
+    Term::factory()->create(['code' => '20263', 'starts_on' => now()->subMonth()->toDateString(), 'ends_on' => now()->addMonth()->toDateString()]);
+    $user = User::factory()->withRole(Role::Alumno, ['campus_id' => $this->campus->id])->create();
+    Student::factory()->create(['campus_id' => $this->campus->id])->forceFill(['user_id' => $user->id])->save();
+    actingAsRole($user, Role::Alumno);
+
+    DB::enableQueryLog();
+    Livewire::test('scheduling::pages.map')->assertOk()->assertViewHas('map', fn (array $map): bool => $map['scope'] === 'student');
+    $queries = array_column(DB::getQueryLog(), 'query');
+    DB::disableQueryLog();
+
+    expect(array_filter($queries, fn (string $sql): bool => str_starts_with($sql, 'select "campus_id" from "map_elements"')))->toHaveCount(1)
+        ->and(array_filter($queries, fn (string $sql): bool => str_starts_with($sql, 'select "campus_id" from "buildings"')))->toHaveCount(1);
+});
+
+it('la cabecera del mapa lleva el icono del mapa, sin el logo del Tec ni el botón Noche (el tema decide)', function () {
+    config(['nexus.campus_map_3d' => true]);
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    actingAsRole($user, Role::Docente)
+        ->get('/')
+        ->assertOk()
+        ->assertDontSee('logo_itcj', false)
+        ->assertDontSee('id="vnight"', false)
+        ->assertDontSee('>Noche<', false)
+        ->assertSee('class="ut-mk"', false)
+        ->assertSee('var(--color-base-200', false);
+
+    expect(file_exists(public_path('ubicatec/img/logo_itcj.webp')))->toBeFalse();
 });

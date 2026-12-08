@@ -1,8 +1,8 @@
 import * as DD from './data.js';
 export async function boot(rootEl){
-DD.setBase(rootEl.dataset.base||'/ubicatec/');
 const stage=rootEl.querySelector('three-d-stage');
-const [{THREE},D]=await Promise.all([stage.ready,DD.load(DD.readServer())]);
+// El modo de edición (edit.js) solo lo pide el marco del editor del mapa (.ut-editor) y llega en su propio trozo: el Inicio no lo descarga.
+const [{THREE},D,EM]=await Promise.all([stage.ready,DD.load(DD.readServer(),rootEl.dataset.map),rootEl.classList.contains('ut-editor')?import('./edit.js'):null]);
 // La página pudo cambiar mientras cargaban los datos (wire:navigate): no se arma nada sobre un nodo ya desconectado.
 if(!rootEl.isConnected||stage._disposed)return null;
 const {KINDS,KIND_COLORS,KIND_GLYPH,norm}=DD;const AREAS=D.AREAS;
@@ -65,12 +65,10 @@ const offsetPoly=(poly,d)=>{const n=poly.length;let area=0;for(let i=0;i<n;i++){
   return poly.map((p,i)=>{const a=poly[(i-1+n)%n],b=poly[(i+1)%n];const e1=[p[0]-a[0],p[1]-a[1]],e2=[b[0]-p[0],b[1]-p[1]];const l1=Math.hypot(...e1)||1,l2=Math.hypot(...e2)||1;
     const n1=[e1[1]/l1*sg,-e1[0]/l1*sg],n2=[e2[1]/l2*sg,-e2[0]/l2*sg];let m=[n1[0]+n2[0],n1[1]+n2[1]];const ml=Math.hypot(...m)||1;m=[m[0]/ml,m[1]/ml];const k=Math.min(3,1/Math.max(.35,(m[0]*n1[0]+m[1]*n1[1])));return[p[0]-m[0]*d*k,p[1]-m[1]*d*k]})};
 function extrude(poly,h,m,y,name,parent=root){const g=new THREE.ExtrudeGeometry(shapeOf(poly),{depth:h,bevelEnabled:false});const me=new THREE.Mesh(g,m);me.rotation.x=-Math.PI/2;me.position.y=y;me.name=name;parent.add(me);return me}
-// terreno: envolvente convexa + margen
-const allPts=[...D.BUILDINGS.flatMap(b=>b.poly),...D.GROUNDS.flatMap(g=>g.poly)];
 function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);const lo=[],up=[];for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(const p of pts.reverse()){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}return lo.slice(0,-1).concat(up.slice(0,-1))}
-const H0=hull(allPts);const Hc=[H0.reduce((s,p)=>s+p[0],0)/H0.length,H0.reduce((s,p)=>s+p[1],0)/H0.length];
-const hullOut=offsetPoly(H0,-18);
-extrude(hullOut,1,MT.base,-1,'terreno');extrude(offsetPoly(H0,-21),.98,MT.borde,-1.0,'acera');
+// terreno y centro: los trae la publicación
+const hullOut=D.TERRAIN,Hc=D.CENTER;
+extrude(hullOut,1,MT.base,-1,'terreno');extrude(offsetPoly(hullOut,-3),.98,MT.borde,-1.0,'acera');
 MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');
 D.GREENS.forEach((p,i)=>extrude(p,.02,MT.pasto,0,'area_verde_'+i));
 // andadores: trazados del plano impreso, vectorizados a coordenadas reales
@@ -78,10 +76,12 @@ function mergeGeoms(list){let n=0;const g2=list.map(g=>{const q=g.index?g.toNonI
 {const parts=[],edge=[];const seg=(p1,p2,w,y,arr)=>{const dx=p2[0]-p1[0],dz=p2[1]-p1[1],L=Math.hypot(dx,dz);if(L<.05)return;const g=new THREE.BoxGeometry(L,.06,w);g.rotateY(-Math.atan2(dz,dx));g.translate((p1[0]+p2[0])/2,y,(p1[1]+p2[1])/2);arr.push(g)};
   const disc=(p,r,y,arr)=>{const g=new THREE.CylinderGeometry(r,r,.06,20);g.translate(p[0],y,p[1]);arr.push(g)};
   D.WALKS.forEach(e=>{for(let i=1;i<e.p.length;i++){seg(e.p[i-1],e.p[i],e.w,.1,parts);seg(e.p[i-1],e.p[i],e.w+.7,.05,edge)}e.p.forEach(p=>{disc(p,e.w/2,.1,parts);disc(p,e.w/2+.35,.05,edge)})});
-  D.PLAZAS.forEach(([x,z,r])=>{disc([x,z],Math.min(r,7),.1,parts)});
   const m1=new THREE.Mesh(mergeGeoms(parts),MT.camino);m1.name='andadores';m1.receiveShadow=true;root.add(m1);
   const m2=new THREE.Mesh(mergeGeoms(edge),MT.guarnicion);m2.name='guarnicion_andadores';m2.receiveShadow=true;root.add(m2);}
 D.GROUNDS.filter(g=>g.kind===7).forEach(g=>{extrude(g.poly,.06,MT.estac,0,'estacionamiento_'+norm(g.name).replace(/\W+/g,'_'))});
+// Cajones de las filas de un estacionamiento (stalls.js): la geometría y sus dos mallas viajan en su propio trozo, que solo se pide cuando el mapa trae filas; sin filas no se descarga ni se crea nada. Si el trozo no baja, el mapa sigue sin cajones y el rechazo queda a la vista a propósito: no esperes el import. `y` es la altura de la losa de los estacionamientos (la línea de arriba). ST es lo que contesta la sonda window.UbicaTec.stalls(): ceros hasta que el trozo dibujó.
+let ST={rows:0,lines:0,fills:0,meshes:0};
+if(D.STALLS?.length)import('./stalls.js').then(m=>{if(alive)ST=m.default({THREE,rows:D.STALLS,parent:root,mergeGeoms,line:MT.linea,y:.06})});
 function strip3(p1,p2,w,m,y,name){const dx=p2[0]-p1[0],dz=p2[1]-p1[1],L=Math.hypot(dx,dz);if(L<.01)return;const me=new THREE.Mesh(new THREE.BoxGeometry(L,.04,w),m);me.position.set((p1[0]+p2[0])/2,y,(p1[1]+p2[1])/2);me.rotation.y=-Math.atan2(dz,dx);me.name=name;root.add(me);return me}
 function ringAt(p,r,w,m,y,name,seg=48){const me=new THREE.Mesh(new THREE.RingGeometry(r-w/2,r+w/2,seg),m);me.rotation.x=-Math.PI/2;me.position.set(p[0],y,p[1]);me.name=name;root.add(me)}
 function discAt(p,r,m,y,name){const me=new THREE.Mesh(new THREE.CircleGeometry(r,32),m);me.rotation.x=-Math.PI/2;me.position.set(p[0],y,p[1]);me.name=name;root.add(me)}
@@ -89,16 +89,16 @@ function obb(poly){const h=hull(poly);let best=null;for(let i=0;i<h.length;i++){
   let {u,v,cu,cv,hu,hv}=best;if(hu<hv){const nu=v,nv=[-u[0],-u[1]];const ncu=cv,ncv=-cu;u=nu;v=nv;cu=ncu;cv=ncv;const t=hu;hu=hv;hv=t}const c=[u[0]*cu+v[0]*cv,u[1]*cu+v[1]*cv];return{c,u,v,hu,hv}}
 function rrect(o,ha,hb,r,seg=10){const P=(a,b)=>[o.c[0]+o.u[0]*a+o.v[0]*b,o.c[1]+o.u[1]*a+o.v[1]*b];const pts=[];r=Math.min(r,ha,hb);const cs=[[ha-r,hb-r,0],[-ha+r,hb-r,Math.PI/2],[-ha+r,-hb+r,Math.PI],[ha-r,-hb+r,1.5*Math.PI]];
   for(const [a,b,s] of cs)for(let k=0;k<=seg;k++){const t=s+k/seg*Math.PI/2;pts.push(P(a+Math.cos(t)*r,b+Math.sin(t)*r))}return pts}
-function sportField(g){const o=obb(g.poly);const P=(a,b)=>[o.c[0]+o.u[0]*a+o.v[0]*b,o.c[1]+o.u[1]*a+o.v[1]*b];const n=norm(g.name);const hu=o.hu,hv=o.hv;const Y=.13;
+function sportField(g){const o=obb(g.poly);const P=(a,b)=>[o.c[0]+o.u[0]*a+o.v[0]*b,o.c[1]+o.u[1]*a+o.v[1]*b];const hu=o.hu,hv=o.hv;const Y=.13;
   const L=(a0,b0,a1,b1,w=.3)=>strip3(P(a0,b0),P(a1,b1),w,MT.linea,Y,'linea_'+g.id);
   const box=(a0,b0,a1,b1)=>{L(a0,b0,a1,b0);L(a0,b1,a1,b1);L(a0,b0,a0,b1);L(a1,b0,a1,b1)};
   const fill=(a0,b0,a1,b1,m,y,name)=>extrude([P(a0,b0),P(a1,b0),P(a1,b1),P(a0,b1)],.03,m,y,name);
-  if(n.includes('basquet')){extrude(g.poly,.1,MT.duela,0,'basquet_'+g.id);const k=Math.max(1,Math.round(hu*2/30));const w=hu*2/k;
+  if(g.sport==='basketball'){extrude(g.poly,.1,MT.duela,0,'basquet_'+g.id);const k=Math.max(1,Math.round(hu*2/30));const w=hu*2/k;
     for(let i=0;i<k;i++){const a0=-hu+i*w+1,a1=-hu+(i+1)*w-1,b0=-hv+1,b1=hv-1,am=(a0+a1)/2,hb=(b1-b0)/2;box(a0,b0,a1,b1);L(am,b0,am,b1);ringAt(P(am,0),Math.min(1.8,hb*.25),.25,MT.linea,Y,'circulo');
       const kd=Math.min(5.8,(a1-a0)*.2),kw=Math.min(2.45,hb*.35);fill(a0,-kw,a0+kd,kw,MT.llave,.1,'llave');fill(a1-kd,-kw,a1,kw,MT.llave,.1,'llave')}}
-  else if(n.includes('americano')){extrude(g.poly,.08,MT.cancha,0,'americano_'+g.id);const ez=Math.min(9,hu*.1);fill(-hu+1,-hv+1,-hu+1+ez,hv-1,MT.endzone,.08,'zona_anotacion');fill(hu-1-ez,-hv+1,hu-1,hv-1,MT.endzone,.08,'zona_anotacion');
+  else if(g.sport==='american_football'){extrude(g.poly,.08,MT.cancha,0,'americano_'+g.id);const ez=Math.min(9,hu*.1);fill(-hu+1,-hv+1,-hu+1+ez,hv-1,MT.endzone,.08,'zona_anotacion');fill(hu-1-ez,-hv+1,hu-1,hv-1,MT.endzone,.08,'zona_anotacion');
     const st=(2*hu-2-2*ez)/10;for(let i=0;i<10;i++)if(i%2)fill(-hu+1+ez+i*st,-hv+1,-hu+1+ez+(i+1)*st,hv-1,MT.pasto2,.085,'franja');for(let i=0;i<=10;i++)L(-hu+1+ez+i*st,-hv+1,-hu+1+ez+i*st,hv-1,.25);box(-hu+1,-hv+1,hu-1,hv-1)}
-  else if(n.includes('baseball')){extrude(g.poly,.08,MT.cancha,0,'baseball_'+g.id);const s=Math.min(1,hv/34);const side=27.4*s,dg=side*Math.SQRT2;const hx=-hu+side*.55;
+  else if(g.sport==='baseball'){extrude(g.poly,.08,MT.cancha,0,'baseball_'+g.id);const s=Math.min(1,hv/34);const side=27.4*s,dg=side*Math.SQRT2;const hx=-hu+side*.55;
     const dia=[[hx,0],[hx+dg/2,dg/2],[hx+dg,0],[hx+dg/2,-dg/2]].map(([a,b])=>P(a,b));
     const infield=[];for(let k=0;k<=24;k++){const t=-Math.PI/4+k/24*Math.PI/2;infield.push(P(hx+Math.cos(t)*dg*1.25,Math.sin(t)*dg*1.25))}infield.push(P(hx,0));
     extrude(infield,.03,MT.tierra,.08,'cuadro_interior');extrude(offsetPoly(dia.slice(),-.5),.02,MT.cancha,.11,'pasto_interior');discAt(P(hx+dg*.5,0),2.6*s,MT.tierra,.135,'monticulo');
@@ -133,7 +133,7 @@ const cellOf=([x,z])=>[Math.max(0,Math.min(GW-1,Math.floor((x-minX)/CELL))),Math
 function eachCell(poly,pad,fn){const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);const i0=Math.max(0,Math.floor((Math.min(...xs)-minX)/CELL)-pad),i1=Math.min(GW-1,Math.ceil((Math.max(...xs)-minX)/CELL)+pad),j0=Math.max(0,Math.floor((Math.min(...zs)-minZ)/CELL)-pad),j1=Math.min(GH-1,Math.ceil((Math.max(...zs)-minZ)/CELL)+pad);for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++)fn(j*GW+i,i,j)}
 D.GREENS.forEach(p=>eachCell(p,0,(k,i,j)=>{if(inPoly(p,cx2(i),cz2(j)))cost[k]=30}));
 {const mark=(p,r)=>{const [ci,cj]=cellOf(p);const n=Math.ceil(r/CELL);for(let dj=-n;dj<=n;dj++)for(let di=-n;di<=n;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=GW||j>=GH)continue;if(Math.hypot(di,dj)*CELL<=r+.4)cost[j*GW+i]=6}};
-  D.WALKS.forEach(e=>{for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const s=Math.max(1,Math.ceil(L/1));for(let t=0;t<=s;t++)mark([a[0]+(b[0]-a[0])*t/s,a[1]+(b[1]-a[1])*t/s],e.w/2)}});D.PLAZAS.forEach(([x,z,r])=>mark([x,z],Math.min(r,7)))}
+  D.WALKS.forEach(e=>{for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const s=Math.max(1,Math.ceil(L/1));for(let t=0;t<=s;t++)mark([a[0]+(b[0]-a[0])*t/s,a[1]+(b[1]-a[1])*t/s],e.w/2)}})}
 D.GROUNDS.forEach(g=>eachCell(g.poly,0,(k,i,j)=>{if(inPoly(g.poly,cx2(i),cz2(j)))cost[k]=g.kind===15?70:11}));
 D.BUILDINGS.forEach((b,bi)=>eachCell(b.poly,1,(k,i,j)=>{if(inPoly(b.poly,cx2(i),cz2(j)))grid[k]=bi+1}));
 for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)if(!grid[j*GW+i]&&!inPoly(hullOut,cx2(i),cz2(j)))grid[j*GW+i]=-1;
@@ -283,10 +283,9 @@ function targetFor(id){const st=BLD[id];if(PK.on){const hv=HL.hover===id;return{
 // con el acento, los demás se apagan (tocar o pasar el cursor sobre uno rechazado dice por qué) y tocar uno elegible emite
 // `room-picked` en window con {key} (la map_key). Sin enablePick el mapa se comporta como siempre.
 const PK={on:false,el:new Set(),rej:new Map(),bEl:new Set(),bAll:new Set(),acc:new THREE.Color('#1f6f4f'),grey:new THREE.Color('#B9B8B8')};
-const SID2KEY={},KEY2SID={};for(const s of D.SPACES){const k=s.building+'|'+s.raw;if(!(k in KEY2SID)){KEY2SID[k]=s.id;SID2KEY[s.id]=k}}
 const pickLegend=document.createElement('div');pickLegend.id='pklg';pickLegend.innerHTML='<span><i class="ut-pk-on"></i>Disponible</span><span><i class="ut-pk-off"></i>No disponible</span><small>Toca un edificio para ver sus salones</small>';rootEl.appendChild(pickLegend);
 function enablePick(o){const el=o?.eligible||[],rj=o?.rejected||{};
-  PK.el=new Set(el.map(k=>KEY2SID[k]).filter(Boolean));PK.rej=new Map(Object.entries(rj).filter(([k])=>KEY2SID[k]).map(([k,r])=>[KEY2SID[k],String(r)]));
+  PK.el=new Set(el.filter(k=>SP[k]));PK.rej=new Map(Object.entries(rj).filter(([k])=>SP[k]).map(([k,r])=>[k,String(r)]));
   PK.bEl=new Set([...PK.el].map(i=>SP[i].building));PK.bAll=new Set([...PK.bEl,...[...PK.rej.keys()].map(i=>SP[i].building)]);
   {const cs=getComputedStyle(rootEl),tok=n=>{try{return new THREE.Color(cs.getPropertyValue(n).trim())}catch(e){return null}};
     const ok=cs.getPropertyValue('--color-success').trim();if(ok)try{PK.acc.set(ok)}catch(e){}
@@ -296,7 +295,7 @@ function enablePick(o){const el=o?.eligible||[],rj=o?.rejected||{};
   if(S.selRoom&&!PK.el.has(S.selRoom))S.selRoom=null}
 function disablePick(){if(!PK.on)return;PK.on=false;HL.hover=HL.hoverRoom=HL.hoverSet=null;PK.el=new Set();PK.rej=new Map();PK.bEl=new Set();PK.bAll=new Set();rootEl.classList.remove('ut-pickmode');S.selRoom=null;tip.style.opacity=0}
 function pickTap({bid,sid}){
-  if(sid){const s=SP[sid];if(PK.el.has(sid)){S.selRoom=sid;{const n=performance.now();if(PK.last&&PK.last.sid===sid&&n-PK.last.t<300)return;PK.last={sid,t:n}}window.dispatchEvent(new CustomEvent('room-picked',{detail:{key:SID2KEY[sid]}}))}else toast(PK.rej.has(sid)?`${s.name}: ${PK.rej.get(sid)}`:`${s.name} no está entre los salones disponibles`);return}
+  if(sid){const s=SP[sid];if(PK.el.has(sid)){S.selRoom=sid;{const n=performance.now();if(PK.last&&PK.last.sid===sid&&n-PK.last.t<300)return;PK.last={sid,t:n}}window.dispatchEvent(new CustomEvent('room-picked',{detail:{key:sid}}))}else toast(PK.rej.has(sid)?`${s.name}: ${PK.rej.get(sid)}`:`${s.name} no está entre los salones disponibles`);return}
   if(bid){if(!PK.bAll.has(bid)){toast(`${B[bid].name}: sin salones para elegir`);return}
     const fl=[...PK.el,...PK.rej.keys()].map(i=>SP[i]).filter(s=>s.building===bid).map(s=>s.floor).sort()[0]||1;openInterior(bid,fl)}}
 
@@ -347,6 +346,7 @@ stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const
 stage.addEventListener('pointerleave',()=>{HL.hover=HL.hoverRoom=null;tip.style.opacity=0});
 stage.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
 stage.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+  if(ED){ED.tap(e);return}
   if(S.picking){setRay(e);const p=new THREE.Vector3();if(ray.ray.intersectPlane(gplane,p)){const [i,j]=freeNear([p.x,p.z]);S.origin=[cx2(i),cz2(j)];placePin();toast('Punto de partida actualizado')}S.picking=false;rootEl.classList.remove('ut-picking');rerouteCurrent();return}
   if(PK.on){pickTap(hit(e));return}
   const {bid,sid}=hit(e);if(sid){const s=SP[sid];if(EK['s:'+sid])open('s:'+sid);else toast(`${s.name} · ${KINDS[s.kind]} · P${s.floor}`)}else if(bid)open('b:'+bid)});
@@ -379,13 +379,13 @@ qEl.oninput=()=>{S.q=qEl.value;$('#sbox').classList.toggle('ut-has',!!S.q);S.sta
 qEl.onfocus=()=>snap('full');
 $('#clr').onclick=()=>{qEl.value='';qEl.oninput();qEl.focus()};
 addEventListener('keydown',e=>{if(!rootEl.isConnected)return;const ed=e.target?.closest?.('input,textarea,select,[contenteditable]');if(e.key==='/'&&!ed&&document.activeElement!==qEl){e.preventDefault();qEl.focus()}if(e.key==='Escape'&&(!ed||ed===qEl)){if($('#drawer').classList.contains('ut-open'))closeDrawer();else if(S.stack.length)back();else if(S.open)closeInterior();else if(S.q){qEl.value='';qEl.oninput()}}},sig);
-const itemHTML=(e,i,q,tag)=>`<div class="ut-it" role="button" tabindex="0" data-k="${e.key}" style="--c:${colorOf(e)};--on:${onC(colorOf(e))};animation-delay:${Math.min(i,12)*25}ms"><div class="ut-bd${e.type==='prof'||e.type==='group'?' ut-o':''}">${esc(e.badge)}</div><div class="ut-tx"><div class="ut-t">${hlText(e.title,q)}</div><div class="ut-s">${esc(e.sub)}</div></div>${tag||''}</div>`;
+const itemHTML=(e,i,q,tag)=>`<div class="ut-it" role="button" tabindex="0" data-k="${esc(e.key)}" style="--c:${colorOf(e)};--on:${onC(colorOf(e))};animation-delay:${Math.min(i,12)*25}ms"><div class="ut-bd${e.type==='prof'||e.type==='group'?' ut-o':''}">${esc(e.badge)}</div><div class="ut-tx"><div class="ut-t">${hlText(e.title,q)}</div><div class="ut-s">${esc(e.sub)}</div></div>${tag||''}</div>`;
 const liveTag=e=>e.sid&&nowIn(e.sid)?'<span class="ut-tag ut-live">En clase</span>':'';
 
 const LS={get:k=>{try{const v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)?v:[]}catch(e){return[]}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let FAV=LS.get('ubicatec.fav'),REC=LS.get('ubicatec.recent');
 const syncHash=()=>{const k=S.stack[S.stack.length-1];history.replaceState(history.state,'',k?'#'+encodeURIComponent(k):location.pathname+location.search)};
-function open(k){if(!EK[k]||S.stack[S.stack.length-1]===k)return;S.stack.push(k);window.dispatchEvent(new CustomEvent('ubicatec:open',{detail:{key:k}}));HL.hoverSet=null;REC=[k,...REC.filter(x=>x!==k)].slice(0,8);LS.set('ubicatec.recent',REC);syncHash();render();snap('half')}
+function open(k){if(EM||!EK[k]||S.stack[S.stack.length-1]===k)return;S.stack.push(k);window.dispatchEvent(new CustomEvent('ubicatec:open',{detail:{key:k}}));HL.hoverSet=null;REC=[k,...REC.filter(x=>x!==k)].slice(0,8);LS.set('ubicatec.recent',REC);syncHash();render();snap('half')}
 function back(){S.stack.pop();closeDrawer();syncHash();render()}
 function toast(msg){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');rootEl.appendChild(t)}t.textContent=msg;t.style.opacity=1;clearTimeout(t._h);t._h=setTimeout(()=>t.style.opacity=0,1800)}
 
@@ -405,7 +405,7 @@ function suggestions(){const d=D.DEPTS[0],r=D.SPACES.find(s=>s.sched&&s.kind===3
 function renderHome(){const live=D.CLASSES.filter(liveAt);
   const mini=(arr,title)=>{const a=arr.filter(k=>EK[k]);return a.length?`<div class="ut-sec"><h2><span>${title}</span><span>${a.length}</span></h2>${a.map((k,i)=>itemHTML(EK[k],i,'')).join('')}</div>`:''};
   pb.innerHTML=mini(FAV,'Favoritos')+mini(REC.slice(0,5),'Recientes')+`<div class="ut-sec"><h2>Prueba a buscar</h2><div class="ut-sugg">${suggestions().map(s=>`<button data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>
-  ${!D.CLASSES.length&&MINE?`<div class="ut-empty ut-mine" role="status"><b>No tienes clases inscritas en ${esc(D.SRV.term?.name||'este periodo')}</b><span>Aquí solo aparecen los grupos que cursas. El mapa sigue mostrando los edificios, los salones y las oficinas. Para ver otro semestre, elige su periodo en tu credencial.</span></div>`:!D.CLASSES.length?`<div class="ut-empty" role="status"><b>Sin clases publicadas en ${esc(D.SRV.term?.name||'este periodo')}</b><span>El mapa muestra los edificios, las oficinas y los servicios. Para ver las clases de otro semestre, elige su periodo en tu credencial.</span></div>`:!LIVE?`<div class="ut-sec"><h2>${TT.home}</h2><div class="ut-hint">${TT.homeTx} ${esc(D.SRV.term?.name||'este periodo')}. Busca un salón, un grupo, una materia o un docente para ver su horario.</div></div>`:`<div class="ut-sec"><h2><span>${MINE?'Tu clase ahora':'En clase ahora'} · ${D.DAYS_LONG[S.day]} ${S.hour}:00</span><span>${live.length}</span></h2>${live.length?'':'<div class="ut-hint">Ninguna clase a esta hora.</div>'}${live.slice(0,6).map((c,i)=>{const s=SU[c.subject],bb=rBld(c);return `<div class="ut-it" role="button" tabindex="0" data-k="${c.room?'s:'+c.room:'m:'+c.subject}" style="--c:${AC(s?.area)};--on:${onC(AC(s?.area))};animation-delay:${i*25}ms"><div class="ut-bd">${esc(bb?.code||'·')}</div><div class="ut-tx"><div class="ut-t">${esc(sOf(c))}</div><div class="ut-s">${esc(rName(c))} · ${esc(gOf(c))} · ${esc(pOf(c))}</div></div><span class="ut-tag ut-live">${hrs(c)}</span></div>`}).join('')}</div>`}
+  ${!D.CLASSES.length&&MINE?`<div class="ut-empty ut-mine" role="status"><b>No tienes clases inscritas en ${esc(D.SRV.term?.name||'este periodo')}</b><span>Aquí solo aparecen los grupos que cursas. El mapa sigue mostrando los edificios, los salones y las oficinas. Para ver otro semestre, elige su periodo en tu credencial.</span></div>`:!D.CLASSES.length?`<div class="ut-empty" role="status"><b>Sin clases publicadas en ${esc(D.SRV.term?.name||'este periodo')}</b><span>El mapa muestra los edificios, las oficinas y los servicios. Para ver las clases de otro semestre, elige su periodo en tu credencial.</span></div>`:!LIVE?`<div class="ut-sec"><h2>${TT.home}</h2><div class="ut-hint">${TT.homeTx} ${esc(D.SRV.term?.name||'este periodo')}. Busca un salón, un grupo, una materia o un docente para ver su horario.</div></div>`:`<div class="ut-sec"><h2><span>${MINE?'Tu clase ahora':'En clase ahora'} · ${D.DAYS_LONG[S.day]} ${S.hour}:00</span><span>${live.length}</span></h2>${live.length?'':'<div class="ut-hint">Ninguna clase a esta hora.</div>'}${live.slice(0,6).map((c,i)=>{const s=SU[c.subject],bb=rBld(c);return `<div class="ut-it" role="button" tabindex="0" data-k="${esc(c.room?'s:'+c.room:'m:'+c.subject)}" style="--c:${AC(s?.area)};--on:${onC(AC(s?.area))};animation-delay:${i*25}ms"><div class="ut-bd">${esc(bb?.code||'·')}</div><div class="ut-tx"><div class="ut-t">${esc(sOf(c))}</div><div class="ut-s">${esc(rName(c))} · ${esc(gOf(c))} · ${esc(pOf(c))}</div></div><span class="ut-tag ut-live">${hrs(c)}</span></div>`}).join('')}</div>`}
   <div class="ut-sec"><h2><span>Edificios</span><span>${D.BUILDINGS.length}</span></h2>${D.BUILDINGS.slice().sort((a,b)=>a.name.localeCompare(b.name)).map((b,i)=>itemHTML(EK['b:'+b.id],i,'')).join('')}</div>`}
 function kbAct(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button]')){e.preventDefault();e.target.click();requestAnimationFrame(()=>pb.querySelector('[data-act="back"]')?.focus({preventScroll:true}))}}
 pb.addEventListener('keydown',kbAct);
@@ -417,13 +417,13 @@ pb.addEventListener('mouseleave',()=>{HL.hoverSet=null;HL.hoverRoom=null});
 const fact=(b,s)=>`<div class="ut-fact"><b>${b}</b><span>${s}</span></div>`;
 const backBtn=()=>{const k=S.stack[S.stack.length-1];const f=FAV.includes(k);return `<div style="display:flex;align-items:center;gap:6px"><button class="ut-back" data-act="back" style="flex:1">← ${S.stack.length>1?'Atrás':(S.q||S.areas.size?'Resultados':'Inicio')}</button><button class="ut-btn ut-sec2" data-act="fav" style="padding:7px 10px">${f?'★ Guardado':'☆ Guardar'}</button><button class="ut-btn ut-sec2" data-act="share" style="padding:7px 10px">Compartir</button></div>`};
 const head=(badge,c,kind,title,sub)=>`<div class="ut-dh" style="--c:${c};--on:${onC(c)}"><div class="ut-bd">${esc(badge)}</div><div><div class="ut-k">${esc(kind)}</div><h2>${esc(title)}</h2>${sub?`<div style="font-size:13px;color:var(--ink2)">${sub}</div>`:''}</div></div>`;
-const photo=src=>src?`<img class="ut-photo" src="${src}" alt="" loading="lazy" onerror="this.remove()">`:'';
+const photo=src=>src?`<img class="ut-photo" src="${esc(src)}" alt="" loading="lazy" onerror="this.remove()">`:'';
 const contact=o=>{const r=[];if(o.phone)r.push(`<span><b>Teléfono</b>${esc(o.phone)}</span>`);if(o.email)r.push(`<a href="mailto:${esc(o.email)}"><b>Correo</b>${esc(o.email)}</a>`);if(o.location)r.push(`<span><b>Ubicación</b>${esc(o.location)}</span>`);if(o.web)r.push(`<a href="${esc(o.web)}" target="_blank" rel="noopener"><b>Sitio</b>${esc(o.web.replace(/^https?:\/\//,''))}</a>`);if(o.fb)r.push(`<a href="${o.fb}" target="_blank"><b>Facebook</b>Página del departamento</a>`);return r.length?`<div class="ut-contact">${r.join('')}</div>`:''};
 const routeBtn=()=>`<button class="ut-btn ut-sec2" data-act="route">${S.route?'Ocultar ruta':'Cómo llegar'}</button>${S.route?'<button class="ut-btn ut-sec2" data-act="origin">Cambiar partida</button>':''}`;
 const clsItem=(c,mode,i)=>{const s=SU[c.subject],bb=rBld(c);const days=c.days.map(d=>D.DAYS[d]).join(' ');const live=liveAt(c);const when=`${days} ${hrs(c)}`;
   const t=mode==='subject'?`${gOf(c)} · ${pOf(c)}`:sOf(c);const sub=mode==='room'?`${gOf(c)} · ${pOf(c)} · ${when}`:mode==='subject'?[rName(c),bb?.code,when].filter(Boolean).join(' · '):[rName(c),bb?.code,mode==='prof'?gOf(c):pOf(c),when].filter(Boolean).join(' · ');
   const k=mode==='room'?(c.prof&&PR[c.prof]?'p:'+c.prof:''):(c.room?'s:'+c.room:'m:'+c.subject);
-  return `<div class="ut-it" role="button" tabindex="0"${k?` data-k="${k}"`:''} style="--c:${AC(s?.area)};--on:${onC(AC(s?.area))};animation-delay:${Math.min(i,12)*25}ms"><div class="ut-bd">${esc(bb?.code||'·')}</div><div class="ut-tx"><div class="ut-t">${esc(t)}</div><div class="ut-s">${esc(sub)}</div></div>${live?'<span class="ut-tag ut-live">Ahora</span>':''}</div>`};
+  return `<div class="ut-it" role="button" tabindex="0"${k?` data-k="${esc(k)}"`:''} style="--c:${AC(s?.area)};--on:${onC(AC(s?.area))};animation-delay:${Math.min(i,12)*25}ms"><div class="ut-bd">${esc(bb?.code||'·')}</div><div class="ut-tx"><div class="ut-t">${esc(t)}</div><div class="ut-s">${esc(sub)}</div></div>${live?'<span class="ut-tag ut-live">Ahora</span>':''}</div>`};
 
 function renderDetail(k,keepCam){
   const i=k.indexOf(':'),t=k.slice(0,i),id=k.slice(i+1);const e=EK[k];
@@ -448,7 +448,7 @@ function renderDetail(k,keepCam){
       h+=`<div class="ut-acts"><button class="ut-btn" data-act="sched">Horario semanal</button>${routeBtn()}</div>`;
       const profs=[...new Set(cl.map(c=>c.prof))].filter(p=>p&&EK['p:'+p]);if(profs.length)h+=`<div class="ut-sec"><h2><span>${LIVE?'Docentes que imparten aquí':TT.teach}</span><span>${profs.length}</span></h2>${profs.map((p,i)=>itemHTML(EK['p:'+p],i,'')).join('')}</div>`;
       openDrawer('room',id)}
-    else{h+=`<div class="ut-facts">${fact('Edificio',esc(b.code))}${fact('Planta',s.floor)}</div><div class="ut-acts">${routeBtn()}<button class="ut-btn ut-sec2" data-k2="b:${b.id}">Ver edificio</button></div>`;
+    else{h+=`<div class="ut-facts">${fact('Edificio',esc(b.code))}${fact('Planta',s.floor)}</div><div class="ut-acts">${routeBtn()}<button class="ut-btn ut-sec2" data-k2="b:${esc(b.id)}">Ver edificio</button></div>`;
       const near=spacesOf(s.building,s.floor).filter(x=>[8,9,5].includes(x.kind));if(near.length&&![8,9,5].includes(s.kind))h+=`<div class="ut-sec"><h2>Baños en esta planta</h2>${near.map((x,i)=>itemHTML(EK['s:'+x.id],i,'')).join('')}</div>`}
     h+=`<div class="ut-sec"><h2>Edificio</h2>${itemHTML(EK['b:'+b.id],0,'')}</div>`}
   else if(t==='d'){const d=DP[id];selB=d.b;selS=d.space;fl=d.space?SP[d.space].floor:null;close=true;
@@ -509,7 +509,7 @@ function openDrawer(mode,id,force){if(rootEl.clientWidth<=1100&&!force)return;le
   $('#dwl').innerHTML=areas.map(a=>`<span style="--c:${AC(a)};--on:${onC(AC(a))}"><i></i>${esc(AREAS[a].short)}</span>`).join('')+(MOB()?'':`<span style="margin-left:auto;color:var(--ink3)">Clic en una clase para ${mode==='room'?'ver al docente':'ver el salón'}</span>`);
   const ndL=Math.max(5,...cl.flatMap(c=>c.days.map(d=>d+1)));const h0=cl.length?Math.max(T0,Math.min(...cl.map(c=>c.hour))):T0,h1=cl.length?Math.min(T1,Math.max(...cl.map(c=>c.end-1))):T1;const HRS=D.HOURS.filter(x=>x>=h0&&x<=h1);const DL=(MOB()?D.DAYS:D.DAYS_LONG).slice(0,ndL);sched.style.setProperty('--nd',ndL);sched.style.setProperty('--nh',HRS.length);const row=hr=>hr-h0+2;let h='<div></div>'+DL.map((d,i)=>`<div class="ut-dh2${i===S.day?' ut-today':''}" style="grid-column:${i+2};grid-row:1">${d}</div>`).join('');
   HRS.forEach((hr,j)=>{h+=`<div class="ut-hr ut-mono" style="grid-column:1;grid-row:${j+2}">${hr}:00</div>`;for(let d=0;d<ndL;d++)h+=`<div class="ut-bg${d===S.day&&hr===S.hour?' ut-nowc':''}" style="grid-column:${d+2};grid-row:${j+2}"></div>`});
-  if(mode==='building'){const cell={};cl.forEach(c=>c.days.forEach(d=>{for(let hh=c.hour;hh<c.end;hh++)(cell[d+'-'+hh]??=[]).push(c)}));for(const key in cell){const [d,hr]=key.split('-').map(Number);if(hr<h0||hr>h1)continue;const arr=cell[key];const n=new Set(arr.map(c=>c.room)).size,tot=rooms.length;h+=`<div role="button" tabindex="0" class="ut-cls" data-cl="${arr[0].id}" style="--c:${AC(SU[arr[0].subject]?.area)};--on:${onC(AC(SU[arr[0].subject]?.area))};grid-column:${d+2};grid-row:${row(hr)};opacity:${.45+.55*Math.min(1,n/tot)}"><b>${n} de ${tot} ocupados</b><span>${[...new Set(arr.map(rRaw))].slice(0,2).join(', ')}${n>2?'…':''}</span></div>`}}
+  if(mode==='building'){const cell={};cl.forEach(c=>c.days.forEach(d=>{for(let hh=c.hour;hh<c.end;hh++)(cell[d+'-'+hh]??=[]).push(c)}));for(const key in cell){const [d,hr]=key.split('-').map(Number);if(hr<h0||hr>h1)continue;const arr=cell[key];const n=new Set(arr.map(c=>c.room)).size,tot=rooms.length;h+=`<div role="button" tabindex="0" class="ut-cls" data-cl="${arr[0].id}" style="--c:${AC(SU[arr[0].subject]?.area)};--on:${onC(AC(SU[arr[0].subject]?.area))};grid-column:${d+2};grid-row:${row(hr)};opacity:${.45+.55*Math.min(1,n/tot)}"><b>${n} de ${tot} ocupados</b><span>${esc([...new Set(arr.map(rRaw))].slice(0,2).join(', '))}${n>2?'…':''}</span></div>`}}
   else cl.forEach((c,ci)=>{const s=SU[c.subject];c.days.forEach(d=>{const l2=mode==='room'?`${gOf(c)} · ${pOf(c)}`:mode==='prof'?`${rRaw(c)} · ${gOf(c)}`:`${rRaw(c)} · ${pOf(c)}`;
     h+=`<div role="button" tabindex="0" class="ut-cls${liveAt(c)&&d===S.day?' ut-live':''}" data-cl="${c.id}" title="${esc(sOf(c))} — ${esc(gOf(c))} — ${esc(pOf(c))} — ${esc(rName(c))}" style="--c:${AC(s?.area)};--on:${onC(AC(s?.area))};grid-column:${d+2};grid-row:${row(c.hour)}/${row(Math.min(c.end,h1+1))};animation-delay:${(ci*5+d)*12}ms"><b>${esc(sOf(c))}</b><span>${esc(l2)}</span></div>`})});
   sched.innerHTML=h;drawer.classList.add('ut-open')}
@@ -528,10 +528,15 @@ if(!D.CLASSES.length||!LIVE||MINE){const b=$('#vocc');b.disabled=true;b.title=MI
 rootEl.dataset.time=TIME;
 $('#compass').onclick=()=>{const t=controls.target.clone();const d=camera.position.distanceTo(t);const pol=controls.getPolarAngle();flyRaw(new THREE.Vector3(t.x,t.y+d*Math.cos(pol),t.z+d*Math.sin(pol)),t,700)};
 const lights=scene.children.filter(o=>o.isLight);const DAYL=lights.map(l=>l.intensity);
-function setNight(on){S.night=on;$('#vnight').classList.toggle('ut-on',on);$('#vnight').setAttribute('aria-pressed',on);rootEl.classList.toggle('ut-night',on);stage.style.setProperty('--stage-bg',on?'#151821':'#E9E4DC');
+function setNight(on){S.night=on;rootEl.classList.toggle('ut-night',on);rootEl.dataset.mapTheme=on?'night':'day';stage.style.setProperty('--stage-bg',on?'#151821':'var(--color-base-200,#E9E4DC)');
   lights.forEach((l,i)=>{l.intensity=DAYL[i]*(on?(l.isHemisphereLight?.35:.22):1);if(l.isHemisphereLight)l.color.set(on?'#8FA3D9':'#ffffff')});
   MT.vidrio.emissive.set(on?'#FFC46B':'#000000');MT.vidrio.emissiveIntensity=on?1.1:0;MT.azotea.color.set(on?'#9A9488':'#E2D9CC');dotM.color.set(on?'#7FD3FF':'#092d48');pinM.emissive.set(on?'#7A4300':'#000000')}
-$('#vnight').onclick=()=>setNight(!S.night);
+// El tema de la app manda (nexus-dark = modo noche). `theme-changed` de MaryUI llega síncrono dentro del callback de la View Transition
+// del cambio de tema (nexusSwitchTheme): se recolorea y se pinta un cuadro en ese mismo turno para que la captura nueva ya traiga el mapa.
+const isDark=()=>document.documentElement.dataset.theme==='nexus-dark';
+const syncTheme=()=>{setNight(isDark());stage._renderer?.render(scene,camera)};
+window.addEventListener('theme-changed',syncTheme,sig);
+setNight(isDark());
 
 // ---------- hoja inferior (móvil) ----------
 const SNAP={peek:()=>panel.clientHeight-150,half:()=>panel.clientHeight*.5,full:()=>0};let sheet='peek';
@@ -549,15 +554,18 @@ pb.addEventListener('click',e=>{if(e.target.closest('[data-act="origin"]')){S.pi
 const _routeBtn=routeBtn;
 
 // ---------- arranque ----------
-const dec=x=>{try{return decodeURIComponent(x)}catch(e){return''}};const hk=dec(location.hash.slice(1))||rootEl.dataset.initial||'';if(hk&&EK[hk]){S.stack=[hk];render()}else render();
+const dec=x=>{try{return decodeURIComponent(x)}catch(e){return''}};const hk=dec(location.hash.slice(1))||rootEl.dataset.initial||'';if(hk&&EK[hk]&&!EM){S.stack=[hk];render()}else render();
 addEventListener('hashchange',()=>{const k=dec(location.hash.slice(1));if(EK[k]&&S.stack[S.stack.length-1]!==k)open(k)},sig);
 // Liberación: corta el bucle, los oyentes de window y el renderer (un contexto WebGL por visita no se puede acumular).
 function destroy(){if(!alive)return;alive=false;cancelAnimationFrame(rafId);ac.abort();rootRO.disconnect();stage.removeEventListener('ubicatec:stage-dispose',destroy);if(window.UbicaTec===api)delete window.UbicaTec;stage.dispose?.()}
 stage.addEventListener('ubicatec:stage-dispose',destroy);
 // Sonda para las pruebas de navegador: abre el edificio del salón y da dónde está en pantalla (coordenadas de cliente).
-function probe(key){const sid=KEY2SID[key],s=sid&&SP[sid];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
+function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
-const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,destroy};
+const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,destroy};
+// Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open) y los clics van a ED.tap.
+const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH});
+if(ED)Object.assign(api,ED.api);
 window.UbicaTec=api;
 addEventListener('ubicatec:focus',e=>{const k=e.detail?.key;if(k&&EK[k])open(k)},sig);
 rootEl.classList.add('ut-ready');

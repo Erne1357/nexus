@@ -30,7 +30,7 @@ it('el admin entra por la ruta y ve las entradas con quién, qué y tipo de regi
         ->assertOk()
         ->assertSee('Bitácora')
         ->assertSee('Editó el campus C7')
-        ->assertSee('admin01')
+        ->assertSee('ADMIN01')
         ->assertSee('updated');
 
     expect(route('core.activity', absolute: false))->toBe('/configuracion/bitacora');
