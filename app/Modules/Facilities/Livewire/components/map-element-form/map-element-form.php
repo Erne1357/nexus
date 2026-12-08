@@ -4,6 +4,7 @@ use App\Modules\Core\Exceptions\InvalidPhoto;
 use App\Modules\Core\Exceptions\PhotoNotSaved;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Actions\CreateMapElement;
+use App\Modules\Facilities\Actions\DeleteMapElement;
 use App\Modules\Facilities\Actions\UpdateMapElement;
 use App\Modules\Facilities\Enums\MapEditorTab;
 use App\Modules\Facilities\Enums\MapElementKind;
@@ -90,6 +91,17 @@ new class extends Component
     #[Locked]
     public bool $hideable = true;
 
+    /** Si el elemento abierto se elimina desde el editor (MP-07, `MapElementKind::deletable`). */
+    #[Locked]
+    public bool $deletable = false;
+
+    /** Cuántas filas de cajones se van con un estacionamiento que se elimina. */
+    #[Locked]
+    public int $rowCount = 0;
+
+    /** El modal de «Eliminar». */
+    public bool $showDelete = false;
+
     /** Lo que se edita: la etiqueta del elemento o, en un alta, la de la pestaña («Nuevo edificio», «Nuevo espacio»). */
     #[Locked]
     public string $heading = '';
@@ -125,6 +137,8 @@ new class extends Component
             $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
             $this->photoPath = $element->attributes['photo'] ?? null;
             $this->isActive = $element->is_active;
+            $this->deletable = $element->kind->deletable($element->building_id);
+            $this->rowCount = $element->kind === MapElementKind::Parking ? $element->children()->where('kind', MapElementKind::StallRow)->count() : 0;
             $this->loadedAt = $element->updated_at?->toIso8601String();
         }
 
@@ -218,6 +232,29 @@ new class extends Component
     public function showElement(): void
     {
         $this->toggleActive(true);
+    }
+
+    public function deleteElement(): void
+    {
+        $element = $this->guard();
+
+        if ($element === null) {
+            return;
+        }
+
+        abort_unless($this->deletable, 403);
+        $this->authorize('delete', $element);
+
+        try {
+            app(DeleteMapElement::class)->handle($element);
+        } catch (ValidationException $e) {
+            $this->failWith($e);
+
+            return;
+        }
+
+        $this->showDelete = false;
+        $this->finish();
     }
 
     /**

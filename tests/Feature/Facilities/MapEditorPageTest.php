@@ -485,3 +485,11 @@ describe('pestaña Estacionamientos', function () {
         ($this->parkings)()->assertSee('Fila 3 · Discapacitados · 10 cajones');
     });
 });
+
+it('MP-06: sin el permiso, el formulario no elimina un andador', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
+
+    Livewire::actingAs($user)->test('facilities::components.map-element-form', ['tab' => 'walkways', 'elementId' => $walkway->id])->assertForbidden();
+    expect($walkway->fresh()->trashed())->toBeFalse();
+});

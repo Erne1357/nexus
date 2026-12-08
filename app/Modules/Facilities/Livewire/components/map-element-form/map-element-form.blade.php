@@ -28,5 +28,21 @@
                 <x-button label="Mostrar en el mapa" icon="o-eye" class="btn-ghost" wire:click="showElement" spinner="showElement" />
             @endif
         @endunless
+        @if ($deletable)
+            <x-button label="Eliminar" icon="o-trash" class="btn-ghost text-error" wire:click="$set('showDelete', true)" data-testid="map-element-delete" />
+        @endif
     </div>
+
+    @if ($deletable)
+        <x-modal wire:model="showDelete" title="Eliminar" box-class="max-w-md" separator data-testid="map-element-delete-modal">
+            <p class="text-sm">¿Eliminar {{ $heading }}? Se quita del mapa. El Inicio no cambia hasta publicar.</p>
+            @if ($rowCount > 0)
+                <p class="mt-2 text-sm font-medium">Se eliminan también sus {{ $rowCount }} filas de cajones.</p>
+            @endif
+            <x-slot:actions>
+                <x-button label="Cancelar" wire:click="$set('showDelete', false)" />
+                <x-button label="Eliminar" class="btn-error" wire:click="deleteElement" spinner="deleteElement" data-testid="map-element-delete-confirm" />
+            </x-slot:actions>
+        </x-modal>
+    @endif
 </form>

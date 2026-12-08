@@ -959,3 +959,29 @@ describe('pestaña Estacionamientos', function () {
         expect($row->fresh()->attributes['count'])->toBe(10);
     });
 });
+
+it('MP-07: el formulario de un andador ofrece Eliminar; el de un edificio, no', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $building = MapElement::factory()->for($this->campus)->building()->create();
+    $open = fn (string $tab, MapElement $element): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => $tab, 'elementId' => $element->id]);
+
+    $open('walkways', $walkway)->assertSeeHtml('data-testid="map-element-delete"');
+    $open('buildings', $building)->assertDontSeeHtml('data-testid="map-element-delete"')->call('deleteElement')->assertForbidden();
+});
+
+it('MP-07: Eliminar un andador desde el formulario lo elimina y cierra el formulario', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'walkways', 'elementId' => $walkway->id])
+        ->call('deleteElement')->assertDispatched('map-element-saved')->assertDispatched('map-editor-reload');
+
+    expect($walkway->fresh()->trashed())->toBeTrue();
+});
+
+it('MP-07: Eliminar un estacionamiento avisa cuántas filas se van con él', function () {
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    MapElement::factory()->count(2)->stallRow($parking)->create();
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $parking->id])
+        ->assertSee('Se eliminan también sus 2 filas de cajones.');
+});
