@@ -50,6 +50,14 @@ final class SetFixedSelectionOrder
                 throw ValidationException::withMessages(['status' => 'El orden fijo solo se carga con la selección en borrador.']);
             }
 
+            // Otra escritura pudo dar de baja a un docente entre la lectura del paquete y este candado.
+            $ids = array_map(fn (array $turn): string => (string) $turn['teacher']->getKey(), $turns);
+            $gone = Teacher::query()->whereKey($ids)->where('is_active', true)->lockForUpdate()->pluck('id')->all();
+
+            if (count($gone) !== count($ids)) {
+                throw ValidationException::withMessages(['turns' => array_values(array_map(fn (array $turn): string => "{$turn['teacher']->name} está dado de baja: no puede elegir.", array_filter($turns, fn (array $turn): bool => ! in_array($turn['teacher']->getKey(), $gone, true))))]);
+            }
+
             $prior = $this->recompute->priorTeachers($selection);
             $withPrior = array_values(array_filter($turns, fn (array $turn): bool => in_array($turn['teacher']->getKey(), $prior, true)));
 

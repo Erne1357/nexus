@@ -14,6 +14,7 @@ use App\Modules\Staffing\Rules\SelectionSlots;
 use App\Modules\Staffing\Rules\TeacherNameMatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Recalcula `position` y `slot_index` de la cola de una selección (SEL-07, SEL-10; los docentes con puesto administrativo, primero) y, si ya tiene fecha de inicio, la
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
  * SEL-22: con el orden fijo del departamento (`order_mode = fixed`) no se agrega a nadie a la fila ni se reordena: cada
  * renglón conserva el lugar y el turno con que lo cargó SetFixedSelectionOrder. Solo entran, sin turno, los docentes del
  * departamento con elección previa (SEL-16); en borrador, el que ya no la tiene se borra, porque no tiene turno en el orden.
+ * Un docente con turno en el orden fijo no recibe elección previa (se rechaza): primero se vuelve a cargar el orden sin él.
  */
 final class RecomputeSelectionOrder
 {
@@ -177,6 +179,11 @@ final class RecomputeSelectionOrder
     private function handleFixed(Selection $selection): void
     {
         $prior = $this->priorTeachers($selection);
+        $withTurn = $selection->entries()->with('teacher:id,name')->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->get();
+
+        if ($withTurn->isNotEmpty()) {
+            throw ValidationException::withMessages(['teacher' => $withTurn->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22): para darle elección previa, primero vuelve a cargar el orden sin él.")->all()]);
+        }
         $present = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();
 
         foreach (self::pool($selection)->whereKey($prior)->whereKeyNot($present)->get(['id', 'hired_on']) as $teacher) {
@@ -201,8 +208,8 @@ final class RecomputeSelectionOrder
             'slot_ends_at' => null,
         ]);
 
-        $end = $selection->entries()->whereNull('prior_choice_at')->max('slot_ends_at');
+        $last = $selection->entries()->whereNull('prior_choice_at')->whereNotNull('slot_ends_at')->orderByDesc('slot_ends_at')->first(['id', 'slot_ends_at']);
 
-        $selection->update(['first_round_ends_at' => $end === null ? null : CarbonImmutable::parse($end)]);
+        $selection->update(['first_round_ends_at' => $last?->slot_ends_at]);
     }
 }

@@ -9,6 +9,7 @@ use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Staffing\Actions\RecordPriorChoice;
 use App\Modules\Staffing\Actions\Selection\ImportSelectionCsv;
+use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\ResetSelectionToDraft;
 use App\Modules\Staffing\Actions\Selection\ScheduleSelection;
@@ -231,4 +232,36 @@ it('SEL-22: el admin ve el orden fijo en lugar del CSV y la ventana, y lo public
         ->assertHasNoErrors();
 
     expect($this->world->selection->fresh()->status)->toBe(SelectionStatus::Published);
+});
+
+it('SEL-22: a quien tiene turno en el orden fijo no se le da elección previa', function () {
+    $listed = fixedTeacher($this->world, 'En el orden');
+    setFixedOrder($this->world, fixedTurns([$listed], $this->start));
+
+    expect(fn () => app(RecordPriorChoice::class)->handle($this->world->term, $this->world->selection->modality, $listed, [['group' => $this->world->group('A')]], $this->world->admin))
+        ->toThrow(ValidationException::class, 'En el orden tiene turno en el orden fijo')
+        ->and($this->world->entryOf($listed)->slot_starts_at->equalTo($this->start))->toBeTrue();
+});
+
+it('SEL-22: el docente de otro departamento toma un grupo en su turno', function () {
+    Notification::fake();
+    Bus::fake();
+    $guest = fixedTeacher($this->world, 'De otro departamento', Department::factory()->create());
+    $group = $this->world->group('A');
+    $now = CarbonImmutable::now();
+    setFixedOrder($this->world, [['teacher' => $guest, 'starts_at' => $now->addMinutes(10), 'ends_at' => $now->addMinutes(50)]]);
+    app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin);
+    $this->travel(15)->minutes();
+
+    app(PickSelectionGroup::class)->handle($this->world->selection->fresh(), $guest, $group, null, $guest->user);
+
+    expect($group->fresh()->teacher_id)->toBe($guest->id);
+});
+
+it('SEL-22: si el primer turno ya pasó, publicar pide volver a cargar el orden', function () {
+    $first = fixedTeacher($this->world, 'Primera');
+    setFixedOrder($this->world, fixedTurns([$first], CarbonImmutable::now()->subHour()));
+
+    expect(fn () => app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin))
+        ->toThrow(ValidationException::class, 'El primer turno del orden fijo ya pasó');
 });

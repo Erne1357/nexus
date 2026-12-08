@@ -79,6 +79,28 @@ it('repetirla no cambia nada', function () {
         ->and(Activity::query()->count())->toBe($activities);
 });
 
+it('repetirla ya publicada no cambia nada; otra ya publicada la rechaza la Action', function () {
+    fixedOrderApply();
+    $this->world->selection->update(['status' => SelectionStatus::Published]);
+
+    $outcome = fixedOrderApply();
+
+    expect($outcome->changed)->toBeFalse()
+        ->and($outcome->line)->toContain('ya tiene ese orden fijo (Publicada)')
+        ->and(fn () => fixedOrderApply(['minutos' => '30']))->toThrow(ValidationException::class, 'solo se carga con la selección en borrador');
+});
+
+it('la ventana por omisión va del inicio más temprano al fin más tardío de los días', function () {
+    fixedOrderApply(['dias' => [
+        ['fecha' => $this->day, 'inicio' => '10:00', 'docentes' => ['XAXX010101000']],
+        ['fecha' => $this->nextDay, 'inicio' => '09:00', 'docentes' => ['XAXX010101001']],
+    ]]);
+
+    $selection = $this->world->selection->fresh();
+
+    expect(substr((string) $selection->window_starts, 0, 5).'-'.substr((string) $selection->window_ends, 0, 5))->toBe('09:00-10:40');
+});
+
 it('con otro orden la vuelve a cargar', function () {
     fixedOrderApply();
 

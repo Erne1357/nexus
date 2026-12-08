@@ -202,7 +202,9 @@ final class PublishSelection
         $reasons = [];
 
         if ($requireStart && ($selection->starts_at === null || ! $selection->starts_at->isFuture())) {
-            $reasons[] = 'La fecha de inicio debe estar en el futuro.';
+            $reasons[] = $selection->hasFixedOrder()
+                ? 'El primer turno del orden fijo ya pasó: vuelve a cargar el orden del departamento con fechas nuevas (SEL-22).'
+                : 'La fecha de inicio debe estar en el futuro.';
         }
 
         // SEL-22: con el orden fijo del departamento la cola no sale del CSV.

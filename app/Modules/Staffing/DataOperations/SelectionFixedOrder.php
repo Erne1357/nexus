@@ -20,7 +20,8 @@ use Carbon\CarbonImmutable;
  * en borrador, tenga el orden fijo que armó el departamento. Cada día trae su fecha, su hora de inicio y los RFC en orden;
  * cada docente tiene un turno de `minutos` uno tras otro, sin huecos (FixedSelectionTurns). `ventana` (inicio y fin) y
  * `dias_semana` son los de la ronda extra (SEL-09): por omisión, del primer inicio al último fin del orden, de lunes a
- * viernes. Lo aplica SetFixedSelectionOrder; si la selección ya tiene ese orden, ese turno y esa ventana, no cambia.
+ * viernes (la ventana, del inicio más temprano al fin más tardío de los días). Lo aplica SetFixedSelectionOrder; si la
+ * selección ya tiene ese orden, ese turno y esa ventana, no cambia, aunque ya esté publicada.
  */
 final class SelectionFixedOrder implements DataOperation
 {
@@ -93,7 +94,7 @@ final class SelectionFixedOrder implements DataOperation
 
         $turns = array_map(fn (array $turn): array => ['teacher' => $teachers[$turn['key']], 'starts_at' => $turn['starts_at'], 'ends_at' => $turn['ends_at']], $layout);
         $window = [
-            $fields['ventana']['inicio'] ?? $turns[0]['starts_at']->format('H:i'),
+            $fields['ventana']['inicio'] ?? min(array_map(fn (array $turn): string => $turn['starts_at']->format('H:i'), $turns)),
             $fields['ventana']['fin'] ?? max(array_map(fn (array $turn): string => $turn['ends_at']->format('H:i'), $turns)),
         ];
         $weekdays = array_values(array_unique(array_map('intval', $fields['dias_semana'] ?? ['1', '2', '3', '4', '5'])));
@@ -122,7 +123,9 @@ final class SelectionFixedOrder implements DataOperation
                 $span = $this->turns[0]['starts_at']->format('Y-m-d H:i').' al '.$this->turns[count($this->turns) - 1]['ends_at']->format('Y-m-d H:i');
 
                 if ($this->alreadySet($selection)) {
-                    return OperationOutcome::unchanged("La selección de {$this->label} ya tiene ese orden fijo: ".count($this->turns)." docentes del {$span}");
+                    $state = $selection->status === SelectionStatus::Draft ? '' : " ({$selection->status->label()})";
+
+                    return OperationOutcome::unchanged("La selección de {$this->label} ya tiene ese orden fijo{$state}: ".count($this->turns)." docentes del {$span}");
                 }
 
                 $counts = $this->action->handle($selection, $this->turns, $this->minutes, $this->window[0], $this->window[1], $this->weekdays, $actor);
@@ -132,11 +135,12 @@ final class SelectionFixedOrder implements DataOperation
             }
 
             /**
-             * Ya en borrador con este orden: los mismos docentes con turno, en el mismo orden y horario, y la misma ventana.
+             * Ya tiene este orden, en cualquier estado: los mismos docentes con turno, en el mismo orden y horario, y la
+             * misma ventana. Así repetir el paquete después de publicar dice «sin cambios»; uno distinto lo rechaza la Action.
              */
             private function alreadySet(Selection $selection): bool
             {
-                if ($selection->status !== SelectionStatus::Draft || ! $selection->hasFixedOrder() || $selection->slot_minutes !== $this->minutes
+                if (! $selection->hasFixedOrder() || $selection->slot_minutes !== $this->minutes
                     || substr((string) $selection->window_starts, 0, 5) !== $this->window[0] || substr((string) $selection->window_ends, 0, 5) !== $this->window[1]
                     || array_map('intval', $selection->weekdays ?? []) !== $this->weekdays) {
                     return false;
