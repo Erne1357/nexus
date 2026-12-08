@@ -10,6 +10,9 @@
     @if ($board === null)
         <h1 class="text-2xl font-bold leading-tight md:text-3xl">Validar la carga</h1>
         <x-core::modality-scope :options="$modalityOptions" :selected="$shownModality->code" class="w-full md:w-56" />
+        @if (count($careerOptions) > 1)
+            <x-select label="Carrera" wire:model.live="carrera" :options="$careerOptions" class="select-sm w-full md:w-72" data-testid="validation-career-select" />
+        @endif
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="validation-career-empty">{{ $message }}</div>
     @else
         @php($validation = $board->validation)
@@ -28,6 +31,9 @@
 
         @if ($modalityOptions->count() > 1)
             <x-core::modality-scope :options="$modalityOptions" :selected="$shownModality->code" class="w-full md:w-56" />
+        @endif
+        @if (count($careerOptions) > 1)
+            <x-select label="Carrera" wire:model.live="carrera" :options="$careerOptions" class="select-sm w-full md:w-72" data-testid="validation-career-select" />
         @endif
 
         <x-alert icon="o-information-circle" class="alert-info alert-soft text-sm" data-testid="validation-note">
