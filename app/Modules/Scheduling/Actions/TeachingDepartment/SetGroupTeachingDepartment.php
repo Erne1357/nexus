@@ -5,6 +5,7 @@ namespace App\Modules\Scheduling\Actions\TeachingDepartment;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Models\User;
 use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentMoved;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Queries\GroupQuotasQuery;
 use App\Modules\Scheduling\Queries\TeachingDepartmentOptionsQuery;
@@ -27,8 +28,10 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  *   préstamo (HC-10) y los cupos de otras carreras (M12) se decidieron con el departamento de antes.
  *
  * Pasar al departamento de la materia guarda nulo (la omisión). Al mismo departamento no escribe ni avisa. Si cambia,
- * deja la bitácora con el departamento anterior y el nuevo, y avisa después del commit con GroupTeachingDepartmentChanged:
- * se recalculan los choques, el ranking de los dos departamentos y se avisa a sus jefes.
+ * deja la bitácora con el departamento anterior y el nuevo, avisa dentro de la transacción con
+ * GroupTeachingDepartmentMoved (Staffing pasa al nuevo las observaciones pendientes del grupo y quita su marca de
+ * revisado) y después del commit con GroupTeachingDepartmentChanged: se recalculan los choques, el ranking de los dos
+ * departamentos y se avisa a sus jefes.
  */
 final class SetGroupTeachingDepartment
 {
@@ -79,6 +82,7 @@ final class SetGroupTeachingDepartment
                 ->withChanges(['attributes' => ['teaching_department_id' => $to], 'old' => ['teaching_department_id' => $from]])
                 ->log("Cambió el departamento que imparte el grupo {$group->code} de {$names[$from]} a {$names[$to]}");
 
+            GroupTeachingDepartmentMoved::dispatch($group->getKey(), $from, $to, $actor->getKey());
             GroupTeachingDepartmentChanged::dispatch($group->getKey(), $group->term_id, $group->modality_id, $group->department_id, $from, $to, $actor->getKey());
 
             return $group;

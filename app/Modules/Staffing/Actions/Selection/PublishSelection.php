@@ -239,7 +239,8 @@ final class PublishSelection
 
     /**
      * @param  Collection<int, AcademicLoad>  $loads
-     * @return list<string> códigos de las materias de los grupos de las cargas con el tipo de espacio sin revisar
+     * @return list<string> códigos de las materias de los grupos de las cargas (los que imparte su departamento, GD-01)
+     *                      con el tipo de espacio sin revisar
      */
     private function unreviewedSubjects($loads): array
     {
@@ -252,7 +253,7 @@ final class PublishSelection
                 ->where(fn ($query) => $loads->each(fn (AcademicLoad $load) => $query->orWhere(fn ($pair) => $pair
                     ->where('term_id', $load->term_id)
                     ->where('modality_id', $load->modality_id)
-                    ->where('department_id', $load->department_id)))
+                    ->whereRaw(Group::TEACHING_DEPARTMENT.' = ?', [$load->department_id])))
                 )
                 ->select('subject_id'))
             ->orderBy('code')
