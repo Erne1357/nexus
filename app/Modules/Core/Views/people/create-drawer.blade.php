@@ -15,7 +15,7 @@
     <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <x-input label="Usuario" name="newUsername" wire:model="newUsername" hint="RFC o número de empleado, siempre en mayúsculas. No se edita después." class="font-mono uppercase" autocapitalize="characters" spellcheck="false" autocomplete="off" data-testid="new-username" />
         <x-input label="Nombre" name="newName" wire:model="newName" autocomplete="off" data-testid="new-name" />
-        <x-input label="Correo institucional (opcional)" name="newEmail" type="email" wire:model="newEmail" :placeholder="'nombre@'.config('nexus.institutional_email_domain')" autocomplete="off" data-testid="new-email" />
+        <x-input label="Correo institucional (opcional)" name="newEmail" type="text" inputmode="email" wire:model="newEmail" placeholder="usuario" :suffix="'@'.config('nexus.institutional_email_domain')" autocomplete="off" spellcheck="false" data-testid="new-email" />
     </div>
 
     <footer class="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-5 py-3">

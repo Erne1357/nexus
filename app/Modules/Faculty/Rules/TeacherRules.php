@@ -4,6 +4,7 @@ namespace App\Modules\Faculty\Rules;
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Models\Teacher;
 use Illuminate\Validation\ValidationException;
@@ -19,7 +20,9 @@ use Illuminate\Validation\ValidationException;
  * - `name`: sin espacios a los lados y no vacío.
  * - `email`, `degree` y `hired_on`: opcionales; vacío es null. El grado, un valor de TeacherDegree.
  * - `institutional_email` (AC-06): opcional, en minúsculas, un correo del dominio `nexus.institutional_email_domain` y
- *   único sin importar mayúsculas entre todos los docentes, también los borrados.
+ *   único sin importar mayúsculas entre todos los docentes, también los borrados. Se captura solo la parte antes de la
+ *   arroba (el dominio lo pone el sistema) o el correo completo del dominio; acepta letras con acento y «ñ»
+ *   (confirmado el 8 de diciembre de 2026).
  * - La adscripción: un departamento que existe y no está borrado (sin campus: el docente no es de un campus).
  */
 final class TeacherRules
@@ -90,23 +93,25 @@ final class TeacherRules
     }
 
     /**
-     * El correo institucional sin espacios y en minúsculas; vacío es null. Debe ser del dominio institucional (AC-06).
+     * El correo institucional sin espacios y en minúsculas; vacío es null. Llega como la parte antes de la arroba (se le
+     * pone el dominio institucional) o completo, y debe ser del dominio institucional (AC-06); la «ñ» y las letras con
+     * acento valen.
      *
      * @throws ValidationException
      */
     public function institutionalEmail(?string $email): ?string
     {
-        $email = $this->optional($email);
+        $domain = mb_strtolower((string) config('nexus.institutional_email_domain'));
+        $email = EmailAddress::complete($email, $domain);
 
-        if ($email === null) {
+        if ($email === '') {
             return null;
         }
 
-        $email = mb_strtolower($email);
-        $domain = mb_strtolower((string) config('nexus.institutional_email_domain'));
+        $problem = EmailAddress::institutionalProblem($email, $domain);
 
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || ! str_ends_with($email, "@{$domain}")) {
-            throw ValidationException::withMessages(['institutional_email' => "El correo institucional debe terminar en @{$domain}."]);
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['institutional_email' => $problem]);
         }
 
         return $email;

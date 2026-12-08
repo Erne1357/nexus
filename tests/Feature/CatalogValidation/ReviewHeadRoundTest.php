@@ -374,6 +374,17 @@ describe('correo institucional en la fila (CV1, CV-S2, AC-06; D4, D11)', functio
             ->and(headReview(Catalog::Teachers)->status)->toBe(ReviewStatus::Validated);
     });
 
+    it('1.123: la fila acepta la «ñ», el correo completo del dominio y rechaza otro dominio', function () {
+        $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['institutional_email' => null]);
+        $page = headPage($this->jefe, ['catalogo' => 'teachers']);
+
+        $page->call('saveEmail', $teacher->id, 'ana@gmail.com')->assertReturned(fn (array $result): bool => $result['saved'] === false && str_contains($result['error'], 'debe terminar en @cdjuarez.tecnm.mx'));
+        expect($teacher->fresh()->institutional_email)->toBeNull();
+
+        $page->call('saveEmail', $teacher->id, 'Muñoz@CDJuarez.tecnm.mx')->assertReturned(['saved' => true, 'error' => null]);
+        expect($teacher->fresh()->institutional_email)->toBe('muñoz@cdjuarez.tecnm.mx');
+    });
+
     it('CV1: con la revisión abierta, guardar el correo lo marca como revisado', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['institutional_email' => null]);
 

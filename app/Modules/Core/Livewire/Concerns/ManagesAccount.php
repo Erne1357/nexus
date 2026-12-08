@@ -14,6 +14,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Rules\UserAccountRules;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Core\Support\PasswordResetTokens;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -50,8 +51,16 @@ trait ManagesAccount
 
         $this->resetValidation();
         $this->profileName = $person->name;
-        $this->profileEmail = (string) $person->email;
+        $this->profileEmail = EmailAddress::localPart($person->email, (string) config('nexus.institutional_email_domain'));
         $this->showProfile = true;
+    }
+
+    /**
+     * El campo lleva el dominio institucional fijo: pegar el correo completo del dominio deja solo la parte local.
+     */
+    public function updatedProfileEmail(string $value): void
+    {
+        $this->profileEmail = EmailAddress::localPart($value, (string) config('nexus.institutional_email_domain'));
     }
 
     public function saveProfile(PeopleQuery $people, UpdateUserProfile $updateUserProfile): void

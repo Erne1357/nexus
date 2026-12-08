@@ -11,6 +11,7 @@ use App\Modules\Core\Queries\AppointmentsQuery;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Rules\UserAccountRules;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Core\Support\Username;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -140,6 +141,14 @@ new #[Title('Personas y puestos')] class extends Component
             'staffTypes' => [...array_map(fn (StaffType $type): array => ['id' => $type->value, 'name' => $type->label()], StaffType::cases()), ['id' => PeopleQuery::NO_STAFF_TYPE, 'name' => 'Sin tipo']],
             'canCreate' => Gate::allows('create', User::class),
         ];
+    }
+
+    /**
+     * El campo lleva el dominio institucional fijo: pegar el correo completo del dominio deja solo la parte local.
+     */
+    public function updatedNewEmail(string $value): void
+    {
+        $this->newEmail = EmailAddress::localPart($value, (string) config('nexus.institutional_email_domain'));
     }
 
     public function openCreate(): void
