@@ -73,6 +73,7 @@ final class ActivityEvents
         'password-reset-link-issued' => 'Enlace de contraseña',
         'password-reset-link-failed' => 'Enlace de contraseña sin enviar',
         'password-reset-with-link' => 'Contraseña restablecida',
+        'password-reset-to-default' => 'Contraseña restablecida a la predeterminada',
         'failed-job-retried' => 'Trabajo reintentado',
         'retried' => 'Reintentado',
         'failed-job-forgotten' => 'Trabajo descartado',
