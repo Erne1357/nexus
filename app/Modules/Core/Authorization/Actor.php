@@ -620,6 +620,14 @@ final class Actor
     }
 
     /**
+     * Si el puesto activo es el de docente: su Inicio puede ser la Oferta durante su orden de selección (SEL-23).
+     */
+    public function actsAsTeacher(): bool
+    {
+        return $this->activeRole() === Role::Docente;
+    }
+
+    /**
      * Si el puesto activo trabaja la carga y por eso ve el selector «Carga» (TP-04): todos menos docente y alumno
      * (supuesto por confirmar). Sin usuario, no.
      */
