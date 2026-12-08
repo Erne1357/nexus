@@ -9,9 +9,10 @@ use App\Modules\Academic\Models\SubjectEquivalence;
 
 /**
  * Las materias cuya experiencia cuenta en cada materia dada (reglas-de-negocio.md, «Experiencia académica y
- * equivalencias»): ella misma (EXP-01), las activas y no borradas con su mismo nombre normalizado (EXP-02, misma
- * `name_key`) salvo las vetadas (EXP-04), y las declaradas equivalentes por el admin (EXP-03). No es transitiva: la
- * equivalente de una equivalente no cuenta. Cuentan igual que la misma materia (EXP-05); el origen dice por qué.
+ * equivalencias»): ella misma (EXP-01), las de su mismo nombre normalizado (EXP-02, misma `name_key`), aunque estén
+ * inactivas o borradas, porque retirar una materia vieja no le quita su experiencia a la nueva, salvo las vetadas
+ * (EXP-04), y las declaradas equivalentes por el admin (EXP-03). No es transitiva: la equivalente de una equivalente
+ * no cuenta. Cuentan igual que la misma materia (EXP-05); el origen dice por qué.
  *
  * Es la única puerta a `subject_equivalences` para los demás módulos (Faculty, Staffing). Tres lecturas, sin importar
  * cuántas materias.
@@ -31,8 +32,7 @@ final class EquivalentSubjectsQuery
         }
 
         $keys = Subject::query()->withTrashed()->whereIn('id', $subjectIds)->whereNotNull('name_key')->where('name_key', '<>', '')->pluck('name_key', 'id');
-        $byKey = $keys->isEmpty() ? collect() : Subject::query()
-            ->where('is_active', true)
+        $byKey = $keys->isEmpty() ? collect() : Subject::query()->withTrashed()
             ->whereIn('name_key', $keys->unique()->values()->all())
             ->orderBy('code')
             ->get(['id', 'name_key'])

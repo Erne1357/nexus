@@ -40,18 +40,27 @@ it('EXP-02: la materia guarda la llave de su nombre al darse de alta y al cambia
         ->and($entry->attribute_changes['attributes'])->toBe(['name' => 'Taller de Base de Datos']);
 });
 
-it('EXP-01 y EXP-02: cada materia cuenta consigo misma y con las activas de su mismo nombre', function () {
-    $inactive = Subject::factory()->inactive()->create(['name' => 'Fundamentos de bases de datos']);
-    $deleted = Subject::factory()->create(['name' => 'FUNDAMENTOS DE BASE DE DATOS']);
+it('EXP-01 y EXP-02: cada materia cuenta consigo misma y con las de su mismo nombre, aunque estén inactivas o borradas', function () {
+    $inactive = Subject::factory()->inactive()->create(['code' => 'AEF-0001', 'name' => 'Fundamentos de bases de datos']);
+    $deleted = Subject::factory()->create(['code' => 'AEF-0002', 'name' => 'FUNDAMENTOS DE BASE DE DATOS']);
     $deleted->delete();
-    Subject::factory()->create(['name' => 'Fundamentos de Base de Datos II']);
+    $other = Subject::factory()->create(['name' => 'Fundamentos de Base de Datos II']);
 
     $map = app(EquivalentSubjectsQuery::class)->for([$this->new->id]);
 
     expect($map)->toBe([$this->new->id => [
         $this->new->id => EquivalenceOrigin::Same,
+        $inactive->id => EquivalenceOrigin::Name,
+        $deleted->id => EquivalenceOrigin::Name,
         $this->old->id => EquivalenceOrigin::Name,
-    ]])->and($map[$this->new->id])->not->toHaveKeys([$inactive->id, $deleted->id]);
+    ]])->and($map[$this->new->id])->not->toHaveKey($other->id);
+});
+
+it('EXP-02: la experiencia de una materia retirada sigue contando en la nueva de su mismo nombre', function () {
+    $this->old->update(['is_active' => false]);
+
+    expect(app(EquivalentSubjectsQuery::class)->for([$this->new->id])[$this->new->id])->toHaveKey($this->old->id)
+        ->and(app(EquivalentSubjectsQuery::class)->for([$this->old->id])[$this->old->id])->toHaveKey($this->new->id);
 });
 
 it('EXP-04: un veto activo quita la equivalencia por nombre; revocado, vuelve', function () {
