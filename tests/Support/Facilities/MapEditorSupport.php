@@ -126,7 +126,8 @@ function mapEditorWorld(): Closure
         $this->building = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Y', 'name' => 'Edificio Y']))->create();
         $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
             ->assertPathIs('/')->navigate('/facilities/map')->wait(3);
-        // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros),
+        // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros; con
+        // `window.__tap(x, z, 0, off)`, `off` pixeles a su derecha),
         // `window.__click(selector)`, `window.__type(selector, texto)` y `window.__select(selector, valor)`. Para el motor
         // de dibujo: `window.__drag(fromX, fromZ, toX, toZ, mid)` arrastra de un punto del suelo a otro (pointerdown, 5
         // pointermove y pointerup; `mid`, si llega, corre antes de soltar) y `window.__key(key, ctrl)` oprime una tecla
@@ -137,12 +138,12 @@ function mapEditorWorld(): Closure
                 window.__points = [];
                 window.addEventListener('map-element-picked', (e) => window.__picked.push(e.detail.id));
                 window.addEventListener('map-point-picked', (e) => window.__points.push(e.detail));
-                window.__tap = (x, z, drag = 0) => {
+                window.__tap = (x, z, drag = 0, off = 0) => {
                     const p = window.UbicaTec.screenOf(x, z);
                     const stage = document.querySelector('three-d-stage');
-                    const o = { clientX: p.x, clientY: p.y, pointerType: 'mouse', bubbles: true };
+                    const o = { clientX: p.x + off, clientY: p.y, pointerType: 'mouse', bubbles: true };
                     stage.dispatchEvent(new PointerEvent('pointerdown', o));
-                    stage.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: p.x + drag }));
+                    stage.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: p.x + off + drag }));
                     return true;
                 };
                 window.__drag = (fromX, fromZ, toX, toZ, mid) => {

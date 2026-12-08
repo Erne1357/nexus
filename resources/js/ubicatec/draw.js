@@ -9,8 +9,9 @@
 //                     trae `echo` (lo tecleado); la que lo trae es la respuesta a lo que el motor mandó, y sus puntos ya los
 //                     tiene. Una sin `echo` que llega a medio arrastre se aplica al soltar, salvo el punto arrastrado.
 //   tap(p)            con `adding`, agrega el punto al final; a menos de 1 m del último no lo duplica. Un polígono se cierra
-//                     tocando a 1.5 m o menos de su primer punto; una línea, con dos toques a menos de 400 ms y de 1 m; un
-//                     segmento, solo, en su segundo punto. Mientras el motor está encendido el toque no lee el punto.
+//                     tocando su primer punto: a 1.5 m o menos de él o, si la marca del punto mide más en pantalla, sobre
+//                     ella. Una línea, con dos toques a menos de 400 ms y de 1 m (o del radio de esa marca); un segmento,
+//                     solo, en su segundo punto. Mientras el motor está encendido el toque no lee el punto.
 //   pointerDown/Move/Up   arrastrar una manija mueve su punto (la cámara se queda quieta); la manija chica del centro de un
 //                     lado inserta un punto ahí. Una manija tocada queda elegida. Mientras se traza cada punto lleva su
 //                     marca, pero no se arrastra ni hay manijas de lado: ahí todo toque agrega o cierra.
@@ -38,13 +39,13 @@ const discG=new THREE.CircleGeometry(1,24),ringG=new THREE.RingGeometry(.68,1,24
 const knob=(x,z,i,mid)=>{const h=new THREE.Mesh(discG,mid?midM:i===sel?selM:fillM),r=new THREE.Mesh(ringG,ringM);h.rotation.x=-Math.PI/2;h.position.set(x,0,z);h.userData={i,mid};r.renderOrder=1;h.add(r);return h};
 // Los lados que se miden: un polígono ya cerrado los tiene todos; lo que se traza y las líneas, los tramos entre sus puntos.
 const sides=()=>shape==='polygon'&&!adding&&pts.length>2?pts.length:Math.max(0,pts.length-1);
+// El radio, en metros, de la marca de un punto: sus 9 px a la distancia del objetivo de la cámara. Lejos, mide varios metros.
+const mark=()=>9*big*2*camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)/(stage.clientHeight||1);
 // Acomoda lo que depende de la cámara; corre en cada cuadro mientras el motor está encendido.
 function place(){const top=S.view==='2d';hs.visible=top;
   if(top===!!note){if(top){note.remove();note=null}else{note=document.createElement('div');note.id='draw3d';note.dataset.testid='map-draw-3d';note.setAttribute('role','status');note.textContent='Cambia a la vista de arriba para dibujar';rootEl.appendChild(note)}}
   if(!top){lb.forEach(el=>el.style.display='none');return}
-  // metros que mide un pixel a la distancia del objetivo de la cámara
-  const u=2*camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)/(stage.clientHeight||1);
-  hs.position.y=lift();hs.children.forEach(h=>h.scale.setScalar((h.userData.mid?6:9)*big*u));
+  const r=mark();hs.position.y=lift();hs.children.forEach(h=>h.scale.setScalar(h.userData.mid?r*2/3:r));
   // Primero se lee todo y luego se escribe. Un lado que en pantalla mide menos que su etiqueta no la lleva.
   const rr=rootEl.getBoundingClientRect(),sp=pts.map(p=>screenOf(p[0],p[1]));
   lb.forEach((el,i)=>{const a=sp[i],b=sp[(i+1)%sp.length],fits=Math.hypot(a.x-b.x,a.y-b.y)>=48;el.style.display=fits?'':'none';if(fits)el.style.transform=`translate(-50%,-100%) translate(${(a.x+b.x)/2-rr.left}px,${(a.y+b.y)/2-rr.top-12}px)`})}
@@ -69,7 +70,8 @@ function onPreview(d){const got=(Array.isArray(d.points)?d.points:[]).filter(p=>
   pts=got;if(sel>=pts.length)sel=-1;show()}
 function tap(p){if(!on)return false;if(S.view!=='2d'||!p)return true;
   if(!adding){if(sel>=0){sel=-1;show()}return true}
-  const q=[r2(p.x),r2(p.z)],now=performance.now(),n=pts.length,twice=tapP&&now-tapT<400&&dist(q,tapP)<1,first=shape==='polygon'&&n&&dist(q,pts[0])<=1.5;tapT=now;tapP=q;
+  // Tocar el primer punto es tocar su marca: con la cámara lejos, 1.5 m son un par de pixeles y la marca mide 9 de radio.
+  const q=[r2(p.x),r2(p.z)],now=performance.now(),n=pts.length,r=mark(),twice=tapP&&now-tapT<400&&dist(q,tapP)<Math.max(1,r),first=shape==='polygon'&&n&&dist(q,pts[0])<=Math.max(1.5,r);tapT=now;tapP=q;
   if(first&&n>2||shape==='line'&&twice)return close();
   if(first||n&&dist(q,pts[n-1])<1||n>=LIM[shape][1])return true;
   pts.push(q);if(shape==='segment'&&n===1)return close();

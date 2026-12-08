@@ -66,6 +66,23 @@ it('tocar el primer punto cierra el polígono y el toque siguiente no agrega', f
         ->assertNoJavaScriptErrors();
 });
 
+it('un toque sobre la marca del primer punto, aunque no en su centro, cierra el polígono', function () {
+    $page = ($this->startDrawing)('areas');
+
+    foreach ([[100, 100], [140, 100], [140, 130]] as $index => [$x, $z]) {
+        $page->script(mapEditorOnce("window.__tap({$x}, {$z})"));
+        $page->assertScript(mapEditorDrawState('adding', 'points'), [true, $index + 1]);
+    }
+
+    // Con el campus entero a la vista, como abre el editor, 6 pixeles son más de 1.5 m y caen dentro de la marca del
+    // primer punto (9 px de radio): tocar ahí es tocar el primer punto, y no agrega una esquina pegada a él.
+    $page->assertScript('(() => { const a = window.UbicaTec.screenOf(100, 100), b = window.UbicaTec.screenOf(200, 100); return 6 * 100 / Math.hypot(b.x - a.x, b.y - a.y) > 1.5; })()', true);
+    $page->script(mapEditorOnce('window.__tap(100, 100, 0, 6)'));
+    $page->assertScript(mapEditorDrawState('active', 'adding', 'points'), [true, false, 3])
+        ->assertScript($this->rows.'.length', 3)
+        ->assertNoJavaScriptErrors();
+});
+
 it('un doble toque termina un andador', function () {
     $page = ($this->editor)();
     $page->script(mapEditorOnce($this->listen));
