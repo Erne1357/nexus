@@ -20,7 +20,8 @@ use Tests\Support\Staffing\SelectionWorld;
 /*
 | SEL-25 (decisión delegada por el usuario el 8 de diciembre de 2026; por confirmar): con la selección publicada o en
 | curso, y antes de la ronda extra, el administrador cambia el turno de un docente que todavía no elige: el inicio nuevo
-| es futuro, dura lo que los demás turnos y no se encima con otro. Nombres ficticios.
+| es futuro y dura lo que los demás turnos; puede encimarse con otro (decisión del usuario del 8 de diciembre de 2026).
+| Nombres ficticios.
 */
 
 afterEach(fn () => CarbonImmutable::setTestNow());
@@ -123,17 +124,16 @@ it('SEL-25: el turno nuevo no empieza antes que la selección; después de su in
         ->and($world->selection->fresh()->starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue();
 });
 
-it('SEL-25: el turno nuevo no se encima con el de otro docente y el rechazo lo nombra; pegado al otro, sí cabe', function () {
+it('SEL-25: el turno nuevo puede encimarse con el de otro docente, que se queda a su hora (decisión del usuario del 8 de diciembre de 2026)', function () {
     $world = SelectionWorld::create(SelectionStatus::Published);
     $moved = $world->teacher(slotStartsAt: moveTurnAt('10:00'), position: 1, name: 'Docente Uno Ficticio');
-    $world->teacher(slotStartsAt: moveTurnAt('11:00'), position: 2, name: 'Rosa Medina Ficticia');
+    $other = $world->teacher(slotStartsAt: moveTurnAt('11:00'), position: 2, name: 'Rosa Medina Ficticia');
 
-    expect(fn () => app(MoveSelectionTurn::class)->handle($world->entryOf($moved), moveTurnAt('10:45'), $world->admin))
-        ->toThrow(ValidationException::class, 'Se encima con el turno de Rosa Medina Ficticia');
+    app(MoveSelectionTurn::class)->handle($world->entryOf($moved), moveTurnAt('10:45'), $world->admin);
 
-    app(MoveSelectionTurn::class)->handle($world->entryOf($moved), moveTurnAt('11:30'), $world->admin);
-
-    expect($world->entryOf($moved)->slot_starts_at->equalTo(moveTurnAt('11:30')))->toBeTrue();
+    expect($world->entryOf($moved)->slot_starts_at->equalTo(moveTurnAt('10:45')))->toBeTrue()
+        ->and($world->entryOf($other)->slot_starts_at->equalTo(moveTurnAt('11:00')))->toBeTrue()
+        ->and($world->entryOf($other)->slot_ends_at->equalTo(moveTurnAt('11:30')))->toBeTrue();
 });
 
 it('SEL-25: el reloj avisa el turno movido a su hora nueva, aunque ya hubiera avisado el anterior', function () {
@@ -178,10 +178,10 @@ it('SEL-25: el administrador cambia el turno desde el monitor con un drawer; el 
         ->assertSet('showMove', true)
         ->assertSet('moveAt', '10:00')
         ->assertSee('dura 30 minutos')
-        ->set('moveAt', '10:15')
+        ->set('moveAt', '09:30')
         ->call('moveTurn')
         ->assertHasErrors('moveOn')
-        ->assertSee('Se encima con el turno de Docente Dos Ficticio');
+        ->assertSee('no puede empezar antes que la selección');
 
     expect($entry->fresh()->slot_starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue();
 

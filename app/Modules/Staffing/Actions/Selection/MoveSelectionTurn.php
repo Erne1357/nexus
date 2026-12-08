@@ -3,22 +3,22 @@
 namespace App\Modules\Staffing\Actions\Selection;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Staffing\Actions\Selection\Concerns\ReschedulesSelectionTurns;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
-use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 /**
  * SEL-25. El administrador cambia el turno de un docente que todavía no elige, con la selección publicada o en curso y
  * antes de la ronda extra; en borrador el horario se cambia en el paso de horario (ScheduleSelection). El inicio nuevo es
  * futuro y no antes del inicio de la selección (`starts_at`, que no cambia), el turno dura lo que los demás
- * (`slot_minutes`) y no se encima con el de otro renglón de la selección. El docente conserva su lugar y su empate
- * (`position`, `slot_index`). Igual con el orden fijo del departamento (SEL-22).
+ * (`slot_minutes`) y puede encimarse con el de otro renglón, que se queda a su hora (decisión del usuario del 8 de
+ * diciembre de 2026). El docente conserva su lugar y su empate (`position`, `slot_index`). Igual con el orden fijo del
+ * departamento (SEL-22).
  *
  * En una transacción escribe el turno, deja el renglón en `waiting` sin sus marcas de aviso (el reloj avisa el turno
  * nuevo a su hora), recalcula el fin de la primera ronda como al publicar (RecomputeSelectionOrder::refreshFirstRoundEnd)
@@ -30,6 +30,8 @@ use Throwable;
  */
 final class MoveSelectionTurn
 {
+    use ReschedulesSelectionTurns;
+
     public function __construct(private readonly RecomputeSelectionOrder $recompute) {}
 
     /**
@@ -58,9 +60,7 @@ final class MoveSelectionTurn
         $startsAt = $startsAt->setTimezone(config('app.timezone'));
 
         [$selection, $entry] = DB::transaction(function () use ($entry, $startsAt, $actor): array {
-            DB::select('select pg_advisory_xact_lock(hashtext(?))', ["staffing_selection:{$entry->selection_id}"]);
-
-            $selection = Selection::query()->lockForUpdate()->findOrFail($entry->selection_id);
+            $selection = $this->lockSelectionTurns($entry->selection_id);
             $entry = SelectionEntry::query()->lockForUpdate()->findOrFail($entry->getKey())->load('teacher.user');
 
             $refusal = self::refusal($selection, $entry) ?? match (true) {
@@ -75,17 +75,6 @@ final class MoveSelectionTurn
             }
 
             $endsAt = $startsAt->addMinutes((int) $selection->slot_minutes);
-            $blocking = $selection->entries()->with('teacher:id,name')
-                ->whereKeyNot($entry->getKey())
-                ->where('slot_starts_at', '<', $endsAt)
-                ->where('slot_ends_at', '>', $startsAt)
-                ->orderBy('slot_starts_at')
-                ->first();
-
-            if ($blocking !== null) {
-                throw ValidationException::withMessages(['starts_at' => 'Se encima con el turno de '.($blocking->teacher?->name ?? $blocking->csv_name).', el '.self::turn($blocking->slot_starts_at, $blocking->slot_ends_at).'.']);
-            }
-
             $from = ['starts_at' => $entry->slot_starts_at?->toIso8601String(), 'ends_at' => $entry->slot_ends_at?->toIso8601String()];
             $before = $entry->slot_starts_at === null ? null : self::turn($entry->slot_starts_at, $entry->slot_ends_at);
 
@@ -109,22 +98,8 @@ final class MoveSelectionTurn
             return [$selection, $entry];
         });
 
-        $user = $entry->teacher?->user;
-
-        if ($user !== null) {
-            try {
-                $user->notify((new SelectionTurnPublished($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $entry->slot_starts_at, $entry->slot_ends_at))->ofSelection((string) $selection->getKey()));
-            } catch (Throwable $e) {
-                report($e);
-            }
-        }
+        $this->announceTurns($selection, [$entry]);
 
         return $entry;
-    }
-
-    /** «lunes 4 de enero de 9:00 a 9:30». */
-    private static function turn(CarbonImmutable $startsAt, CarbonImmutable $endsAt): string
-    {
-        return $startsAt->locale('es')->isoFormat('dddd D [de] MMMM [de] H:mm').' a '.$endsAt->format('G:i');
     }
 }

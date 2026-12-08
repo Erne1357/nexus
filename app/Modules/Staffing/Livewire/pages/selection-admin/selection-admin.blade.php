@@ -582,7 +582,7 @@
 
                         <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                             <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
-                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás, y no puede encimarse con otro. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
                             <div class="grid grid-cols-2 gap-3">
                                 <x-input label="Empieza" type="date" wire:model="moveOn" data-testid="move-turn-on" />
                                 <x-input label="A las" type="time" wire:model="moveAt" data-testid="move-turn-at" />
