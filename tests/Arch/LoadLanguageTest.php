@@ -26,7 +26,6 @@ const LOAD_LANGUAGE_RAW_BADGES = [
     'app/Modules/AcademicLoad/Livewire/pages/proposal/proposal.blade.php',
     'app/Modules/Staffing/Livewire/components/teacher-search/teacher-search.blade.php',
     'app/Modules/Staffing/Views/assign/teacher-tags.blade.php',
-    'app/Modules/Staffing/Livewire/pages/validation-career/validation-career.blade.php',
     'app/Modules/Staffing/Views/offer/position.blade.php',
     'app/Modules/Staffing/Views/offer/selection/order.blade.php',
     'app/Modules/Staffing/Views/offer/selection/rooms.blade.php',
