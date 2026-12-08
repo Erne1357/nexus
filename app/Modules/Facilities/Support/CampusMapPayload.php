@@ -14,7 +14,7 @@ use App\Modules\Facilities\Enums\MapElementKind;
  */
 final class CampusMapPayload
 {
-    public const int VERSION = 1;
+    public const int VERSION = 2;
 
     public function __construct(private readonly MapProjection $projection, private readonly MapGeometry $geometry) {}
 
@@ -25,7 +25,7 @@ final class CampusMapPayload
      */
     public function build(iterable $elements, bool $withIds = false): array
     {
-        $payload = ['v' => self::VERSION, 't' => [], 'c' => [0, 0], 's' => [0, 0], 'b' => [], 'sp' => [], 'g' => [], 'gr' => [], 'w' => [], 'd' => [], 'st' => [], 'pl' => []];
+        $payload = ['v' => self::VERSION, 't' => [], 'c' => [0, 0], 's' => [0, 0], 'b' => [], 'sp' => [], 'g' => [], 'gr' => [], 'w' => [], 'd' => [], 'st' => [], 'pl' => [], 'tr' => []];
         $hullPoints = [];
         $start = null;
 
@@ -40,6 +40,7 @@ final class CampusMapPayload
                 MapElementKind::Entrance => 'd',
                 MapElementKind::StallRow => 'st',
                 MapElementKind::Planter => 'pl',
+                MapElementKind::Tree => 'tr',
                 default => $element->buildingKey !== null && $element->floor !== null ? 'sp' : 'g',
             };
 
@@ -64,6 +65,7 @@ final class CampusMapPayload
             $entry = $this->entry($list, $element, $points);
             $payload[$list][] = match (true) {
                 $withIds => ['id' => $element->id, ...$entry],
+                $list === 'tr' => $points[0],
                 $list === 'gr' => $points,
                 default => $entry,
             };
@@ -145,6 +147,7 @@ final class CampusMapPayload
                 ...$this->present(['sport' => $element->kind === MapElementKind::Court ? $attributes['sport'] ?? null : null]),
             ],
             'gr', 'pl' => ['p' => $points],
+            'tr' => ['p' => $points[0]],
             'w' => ['w' => $attributes['width'] ?? null, 'p' => $points],
             'd' => [
                 'b' => $element->buildingKey,

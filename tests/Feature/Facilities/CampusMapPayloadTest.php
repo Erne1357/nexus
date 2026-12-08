@@ -22,7 +22,8 @@ it('MP-05: la publicación armada desde los archivos actuales trae el mapa de ho
     $rivera = collect($this->payload['b'])->firstWhere('k', 'Edificio Rivera Lara');
     $guillot = collect($this->payload['b'])->firstWhere('k', 'Edificio Guillot');
 
-    expect($this->payload['v'])->toBe(1)
+    expect($this->payload['v'])->toBe(2)
+        ->and($this->payload['tr'])->toHaveCount(count(json_decode(file_get_contents(public_path('ubicatec/geo/arboles.json')), true)['trees']))
         ->and($this->payload['b'])->toHaveCount(25)
         ->and($this->payload['sp'])->toHaveCount(497)
         ->and($this->payload['g'])->toHaveCount(8)
@@ -57,10 +58,10 @@ it('conserva lo que el visor necesita de cada espacio, área y entrada', functio
 it('no pesa más que los cuatro archivos de hoy y su hash solo depende del contenido', function () {
     $json = $this->builder->encode($this->payload);
 
-    expect(strlen(gzencode($json, 9)))->toBeLessThan(28500)
+    expect(strlen(gzencode($json, 9)))->toBeLessThan(33500)
         ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
         // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
-        ->and($this->builder->hash($json))->toBe('5b2b8c704c73f991')
+        ->and($this->builder->hash($json))->toBe('0d95d9f88274ab12')
         ->and($this->builder->hash($this->builder->encode($this->builder->build(app(LegacyCampusMap::class)->elements()))))->toBe($this->builder->hash($json));
 });
 

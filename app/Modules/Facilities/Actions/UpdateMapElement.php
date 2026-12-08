@@ -31,6 +31,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - Lo que queda (lo guardado más los cambios) cumple las reglas de MapElementRules contra su terreno y su contenedor
  *   (MP-08, MP-10, MP-11). Cambiar el contorno de un edificio, de un estacionamiento o del terreno no revisa lo de
  *   adentro: eso lo hace publicar. Ocultar no se revisa, para poder sacar del mapa lo que quedó fuera de regla.
+ * - MP-15: un árbol que cambia de lugar no queda dentro de un edificio activo.
  * - A un edificio no se le bajan los pisos por debajo del piso de un espacio activo suyo.
  * - El salón nuevo (`room_id`) es del catálogo de este campus y no está en otro elemento.
  *
@@ -167,6 +168,10 @@ final class UpdateMapElement
     {
         $terrain = $element->kind === MapElementKind::Terrain ? null : $this->elements->terrain($element->campus_id);
         $this->rules->ensure($element->kind, $element->only(['points', 'floor', 'attributes']), $terrain, $this->elements->containerOf($element), $element->kind === MapElementKind::Planter ? $this->elements->activeBuildingOutlines($element->campus_id) : []);
+
+        if ($element->kind === MapElementKind::Tree && $element->isDirty('points') && $this->rules->isInsideBuilding($element->points[0], $this->elements->activeBuildingOutlines($element->campus_id))) {
+            throw ValidationException::withMessages(['points' => 'Un árbol no va dentro de un edificio.']);
+        }
 
         $floors = (int) ($element->attributes['floors'] ?? 1);
 

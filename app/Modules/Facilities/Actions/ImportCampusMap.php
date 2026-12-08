@@ -28,7 +28,8 @@ use Throwable;
  *    importa sin liga y su `map_key` va a `unlinked`. Un edificio sin registro en el catálogo no se puede importar: su
  *    llave va a `missing_buildings` y lo que tiene dentro cuenta en `omitted`. Con alguno, la corrida real no importa
  *    nada (el mapa saldría con un hueco); la simulación sigue y los lista.
- * 3. Publica con PublishCampusMap, solo si esta corrida dio de alta algún elemento o el campus aún no tiene publicación
+ * 3. Publica con PublishCampusMap, solo si esta corrida dio de alta algún elemento que no sea un árbol (MP-15: los árboles
+ *    se cargan una sola vez por campus y solos no publican) o el campus aún no tiene publicación
  *    viva. Si no, la viva se queda como está y `published` es su hash: una corrida posterior no publica el borrador que
  *    el admin no ha publicado (MP-05).
  *
@@ -78,7 +79,7 @@ final class ImportCampusMap
                 throw new RuntimeException('Faltan en el catálogo los edificios: '.implode(', ', $report['missing_buildings']).'. No se importó nada.');
             }
 
-            $report['published'] = $this->publishOrKeep($campus, $report['created'] !== []);
+            $report['published'] = $this->publishOrKeep($campus, array_diff_key($report['created'], [MapElementKind::Tree->value => 0]) !== []);
         } catch (Throwable $exception) {
             DB::rollBack();
 
@@ -100,6 +101,9 @@ final class ImportCampusMap
         $existing = MapElement::withTrashed()->where('campus_id', $campus->getKey())->get()
             ->mapWithKeys(fn (MapElement $element): array => [$this->identity($element->kind, $element->building_id, $element->key) => true])->all();
 
+        // MP-15: los árboles se cargan una sola vez por campus; si ya tuvo (aunque eliminados), son del editor.
+        $hadTrees = MapElement::withTrashed()->where('campus_id', $campus->getKey())->where('kind', MapElementKind::Tree)->exists();
+
         foreach ($this->legacy->elements() as $item) {
             $isBuilding = $item->kind === MapElementKind::Building;
             $buildingId = $buildings[$isBuilding ? $item->key : $item->buildingKey] ?? null;
@@ -115,6 +119,10 @@ final class ImportCampusMap
             if (isset($existing[$identity])) {
                 $report['skipped']++;
 
+                continue;
+            }
+
+            if ($item->kind === MapElementKind::Tree && $hadTrees) {
                 continue;
             }
 

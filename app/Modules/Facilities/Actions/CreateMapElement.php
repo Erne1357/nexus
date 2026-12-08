@@ -29,6 +29,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - El edificio de un espacio, una entrada o un área interior ya tiene su elemento en el mapa de este campus, y el
  *   estacionamiento (`parent_id`) es un elemento de este campus: la base no liga a ninguno de los dos con el campus.
  * - Un terreno por campus, un elemento por edificio del catálogo y uno por salón.
+ * - MP-15: un árbol no va dentro de un edificio activo, y el campus tiene a lo sumo 1,500.
  *
  * La `key` sale de `key`, de `name` o, sin ninguno, del valor del tipo más un consecutivo (`walkway-385`), siempre por
  * `MapElementRules::freeKey` y nunca con `|`, que se cambia por `/`; la del terreno es `terrain`. Nace activo y al final
@@ -79,6 +80,10 @@ final class CreateMapElement
 
             $terrain = $kind === MapElementKind::Terrain ? null : $this->elements->terrain($campus->getKey());
             $this->rules->ensure($kind, $values, $terrain, $this->container($kind, $values), $kind === MapElementKind::Planter ? $this->elements->activeBuildingOutlines($campus->getKey()) : []);
+
+            if ($kind === MapElementKind::Tree) {
+                $this->ensureTree($values);
+            }
 
             try {
                 $element = MapElement::create([
@@ -165,6 +170,24 @@ final class CreateMapElement
 
         if ($field !== null) {
             throw $this->taken($field);
+        }
+    }
+
+    /**
+     * MP-15: un árbol nuevo no cae dentro de un edificio activo y el campus no pasa del tope.
+     *
+     * @param  array<string, mixed>  $values
+     *
+     * @throws ValidationException sobre `points`
+     */
+    private function ensureTree(array $values): void
+    {
+        if ($this->rules->isInsideBuilding($values['points'][0], $this->elements->activeBuildingOutlines($values['campus_id']))) {
+            throw ValidationException::withMessages(['points' => 'Un árbol no va dentro de un edificio.']);
+        }
+
+        if (MapElement::query()->where('campus_id', $values['campus_id'])->where('kind', MapElementKind::Tree)->count() >= MapElementRules::MAX_TREES) {
+            throw ValidationException::withMessages(['points' => 'El campus ya tiene '.number_format(MapElementRules::MAX_TREES).' árboles.']);
         }
     }
 

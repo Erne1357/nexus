@@ -235,3 +235,17 @@ it('MP-14: un edificio oculto no estorba a una jardinera', function () {
     $this->building->update(['is_active' => false]);
     expect($check())->toBe([]);
 });
+
+it('MP-15: un árbol va dentro del terreno, sin el margen de 100 m', function () {
+    $check = fn (float $x): array => $this->rules->check(MapElementKind::Tree, ['points' => mapLatLng([[$x, 0]])], $this->terrain);
+
+    expect($check(100))->toBe([])
+        ->and($check(300.4))->toBe([])
+        ->and($check(301))->toBe(['points' => 'Un árbol va dentro del terreno.'])
+        ->and($this->rules->check(MapElementKind::Tree, ['points' => mapLatLng([[1, 0], [2, 0]])], $this->terrain))->toHaveKey('points')
+        ->and(MapElementRules::MAX_TREES)->toBe(1500);
+});
+
+it('MP-15: la regla de captura no mira los edificios: un árbol dentro de uno no rompe check', function () {
+    expect($this->rules->check(MapElementKind::Tree, ['points' => mapLatLng([[10, 10]])], $this->terrain, null, $this->rules->outlinesOf([$this->building])))->toBe([]);
+});

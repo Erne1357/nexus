@@ -17,6 +17,7 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
@@ -354,4 +355,33 @@ it('MP-07: el terreno, un edificio y un espacio no se eliminan', function () {
     }
 
     expect(MapElement::onlyTrashed()->count())->toBe(0);
+});
+
+it('MP-15: un árbol no se agrega ni se mueve dentro de un edificio', function () {
+    $create = fn (float $x, float $z): MapElement => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Tree, ['points' => mapLatLng([[$x, $z]])]);
+    $tree = $create(60, 10);
+    $before = $tree->points;
+    $update = fn (array $point) => app(UpdateMapElement::class)->handle($tree, ['points' => mapLatLng([$point])]);
+
+    expect($tree->key)->toBe('tree-1')
+        ->and(fn () => $create(10, 10))->toThrow(ValidationException::class, 'Un árbol no va dentro de un edificio.')
+        ->and(fn () => $update([10, 10]))->toThrow(ValidationException::class, 'Un árbol no va dentro de un edificio.')
+        ->and($update([70, 10])->points)->not->toBe($before);
+
+    $this->building->update(['is_active' => false]);
+
+    expect($create(10, 10)->kind)->toBe(MapElementKind::Tree);
+});
+
+it('MP-15: el campus tiene a lo sumo 1,500 árboles', function () {
+    $row = ['campus_id' => $this->campus->id, 'kind' => MapElementKind::Tree->value, 'points' => json_encode(mapLatLng([[60, 10]])), 'attributes' => '[]', 'is_active' => true, 'position' => 0];
+    DB::table('map_elements')->insert(array_map(fn (int $n): array => [...$row, 'id' => (string) Str::uuid7(), 'key' => "tree-{$n}", 'created_at' => now(), 'updated_at' => now()], range(1, 1500)));
+    $create = fn () => app(CreateMapElement::class)->handle($this->campus, MapElementKind::Tree, ['points' => mapLatLng([[60, 10]])]);
+
+    expect($create)->toThrow(ValidationException::class, 'El campus ya tiene 1,500 árboles.');
+
+    // Los eliminados no cuentan.
+    MapElement::query()->where('key', 'tree-1')->first()->delete();
+
+    expect($create()->kind)->toBe(MapElementKind::Tree);
 });

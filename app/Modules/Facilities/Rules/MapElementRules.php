@@ -21,6 +21,7 @@ use Illuminate\Validation\ValidationException;
  *   igual la cancha o el estacionamiento que tiene edificio.
  * - Una entrada queda a 10 m o menos del contorno de su edificio.
  * - MP-14: una jardinera queda dentro del terreno (0.5 m de tolerancia, sin el margen de MP-11) y no se encima con un edificio activo.
+ * - MP-15: un árbol queda dentro del terreno (0.5 m de tolerancia, sin el margen de MP-11); las Actions y la publicación cuidan que no caiga dentro de un edificio.
  * - MP-10: una fila de cajones queda dentro de su estacionamiento (0.5 m de tolerancia) y sus cajones miden de 0.8 a 4 m.
  * - Atributos: andador de 0.5 a 20 m de ancho; edificio de 1 o 2 pisos y altura vacía o de 2 a 60 m.
  *
@@ -51,6 +52,9 @@ final class MapElementRules
     public const float MIN_STALL_DEPTH = 1.0;
 
     public const float MAX_STALL_DEPTH = 6.0;
+
+    /** El tope de árboles por campus, sin contar los eliminados (MP-15). */
+    public const int MAX_TREES = 1500;
 
     public const array SIDES = ['left' => 'Izquierda', 'right' => 'Derecha', 'both' => 'Ambos'];
 
@@ -327,6 +331,10 @@ final class MapElementRules
         } else {
             $outline = $this->toMeters($terrain->points);
 
+            if ($kind === MapElementKind::Tree) {
+                return $geometry->distanceOutside($outline, $points[0]) <= self::CONTAINER_TOLERANCE + self::EPSILON ? null : 'Un árbol va dentro del terreno.';
+            }
+
             if ($kind === MapElementKind::Planter) {
                 return $this->checkPlanter($points, $outline, $buildingOutlines, $geometry);
             }
@@ -372,6 +380,20 @@ final class MapElementRules
         }
 
         return $outlines;
+    }
+
+    /**
+     * Si el punto [lat, lng] de un árbol cae dentro de alguno de esos contornos (MP-15).
+     *
+     * @param  array{0: float, 1: float}  $latLng
+     * @param  list<list<array{0: float, 1: float}>>  $buildingOutlines  en metros, como los entrega `outlinesOf`
+     */
+    public function isInsideBuilding(array $latLng, array $buildingOutlines): bool
+    {
+        $geometry = new MapGeometry;
+        $point = (new MapProjection)->toMeters(...$latLng);
+
+        return array_any($buildingOutlines, fn (array $outline): bool => $geometry->contains($outline, $point));
     }
 
     /**

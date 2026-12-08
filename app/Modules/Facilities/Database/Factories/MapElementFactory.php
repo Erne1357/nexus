@@ -102,6 +102,18 @@ class MapElementFactory extends Factory
         ]);
     }
 
+    /**
+     * Árbol en [60, 10]: libre de los estados de edificio y estacionamiento.
+     */
+    public function tree(): static
+    {
+        return $this->state([
+            'kind' => MapElementKind::Tree,
+            'key' => fake()->unique()->bothify('tree-####'),
+            'points' => self::latLng([[60, 10]]),
+        ]);
+    }
+
     public function walkway(): static
     {
         return $this->state([
