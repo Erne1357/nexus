@@ -2,6 +2,8 @@
 
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
+use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
@@ -14,6 +16,7 @@ use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
+use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
@@ -110,6 +113,19 @@ it('en su turno toma un grupo desde el drawer', function () {
 
     expect($this->group->fresh()->teacher_id)->toBe($this->uno->id)
         ->and(GroupSession::query()->where('group_id', $this->group->id)->pluck('room_id')->unique()->all())->toBe([$this->room->id]);
+});
+
+it('EXP-06: el drawer dice con qué materia equivalente cuenta en su experiencia, y no la marca fuera de ella', function () {
+    $equivalent = Subject::factory()->create(['code' => 'AEF-1031']);
+    SubjectEquivalence::factory()->between($this->group->subject, $equivalent)->create();
+    TeacherSubjectQualification::factory()->create(['teacher_id' => $this->uno->id, 'subject_id' => $equivalent->id]);
+
+    selectionDrawer($this->uno->user)
+        ->call('open', $this->group->id)
+        ->assertSeeHtml('data-testid="selection-profile-via"')
+        ->assertSee('por equivalencia con')
+        ->assertSee('AEF-1031')
+        ->assertDontSeeHtml('data-testid="selection-out-of-profile"');
 });
 
 it('SEL-01: si al guardar el salón una sesión lo rechaza, el error sale bajo «Salón» del drawer y no se toma', function () {

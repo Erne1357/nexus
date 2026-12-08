@@ -1,7 +1,9 @@
 <?php
 
+use App\Modules\Academic\Events\SubjectEquivalenceChanged;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Models\Campus;
@@ -31,6 +33,7 @@ use App\Modules\Staffing\Listeners\FollowGroupMovedToCampus;
 use App\Modules\Staffing\Listeners\RerankOnFacultyChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
+use App\Modules\Staffing\Listeners\RerankOnSubjectEquivalence;
 use App\Modules\Staffing\Models\StaffingRanking;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Event;
@@ -108,11 +111,32 @@ it('registra sus listeners en StaffingServiceProvider', function () {
     Event::assertListening(GroupScheduleChanged::class, RerankOnGroupChange::class);
     Event::assertListening(GroupCancelled::class, RerankOnGroupChange::class);
     Event::assertListening(GroupTeacherChanged::class, RerankOnGroupChange::class);
+    Event::assertListening(SubjectEquivalenceChanged::class, RerankOnSubjectEquivalence::class);
 
     foreach ([PositionChanged::class, ExternalLoadChanged::class, AvailabilityChanged::class, QualificationChanged::class,
         AdscriptionChanged::class, TeacherUpdated::class, TeacherAccessChanged::class] as $event) {
         Event::assertListening($event, RerankOnFacultyChange::class);
     }
+});
+
+it('EXP-03: cambiar una equivalencia encola los alcances de los grupos de las dos materias con carga abierta', function () {
+    SubjectEquivalenceChanged::dispatch([$this->subject->id, $this->otherSubject->id]);
+
+    expect(queuedRankingScopes())->toBe(sortedRankingScopes([
+        [$this->term->id, $this->modalityId, $this->department->id],
+        [$this->term->id, $this->modalityId, $this->otherDepartment->id],
+    ]));
+});
+
+it('EXP-05: el preferente en una materia equivalente se recalcula también donde se ofrece la equivalente', function () {
+    $third = Department::factory()->create();
+    $equivalent = Subject::factory()->create(['department_id' => $third->id]);
+    ($this->group)($this->term, $this->campus, $equivalent);
+    SubjectEquivalence::factory()->between($this->otherSubject, $equivalent)->create();
+
+    QualificationChanged::dispatch(TeacherSubjectQualification::query()->where('teacher_id', $this->teacher->id)->sole());
+
+    expect(queuedRankingScopes())->toBe(sortedRankingScopes([...$this->teacherScopes, [$this->term->id, $this->modalityId, $third->id]]));
 });
 
 it('M1: al nacer grupos encola uno por cada departamento de esos grupos en su modalidad, aunque sean de varios campus', function () {
