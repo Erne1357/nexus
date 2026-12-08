@@ -151,6 +151,8 @@ describe('lista', function () {
 
     it('la página completa hace un número constante de consultas', function () {
         $count = function (): int {
+            // Los enlaces (LV-02) se recuerdan por petición; entre dos «peticiones» de la prueba se olvidan, como en producción.
+            app()->forgetScopedInstances();
             DB::flushQueryLog();
             DB::enableQueryLog();
             crPage($this->w->jefeSc);

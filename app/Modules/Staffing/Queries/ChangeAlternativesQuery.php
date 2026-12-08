@@ -374,6 +374,7 @@ final class ChangeAlternativesQuery
             'label' => ChangeAlternatives::label($group),
             'subject' => $group->subject?->name,
             'teacher' => $group->teacher?->name,
+            'teacher_id' => $group->teacher_id,
             'requested' => $requested,
             'color' => $colors[$group->id] ?? null,
             'moves' => array_values(array_map(fn (array $move): array => [
