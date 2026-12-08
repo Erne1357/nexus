@@ -131,7 +131,7 @@ El usuario eligió **A**, sin foto de referencia, el 7 de diciembre de 2026.
 |---|---|
 | MP-07 | Se reescribe. Un elemento se oculta (`is_active` en falso) o se **elimina** (soft delete, recuperable solo desde la base). No se eliminan desde el editor el terreno, los edificios ni los espacios, porque los dos últimos se ligan a los catálogos de Edificios y Salones (MP-09). Eliminar un estacionamiento elimina también sus filas de cajones. Ocultar sigue igual. |
 | MP-14 (nueva) | Una jardinera es un polígono de 3 a 60 esquinas, de al menos la superficie mínima de los polígonos, con todas sus esquinas dentro del contorno del terreno (0.5 m de tolerancia, sin el margen de 100 m de MP-11) y sin encimarse con ningún edificio activo: ninguna esquina de uno cae dentro del otro y sus lados no se cruzan. |
-| MP-15 (nueva) | Un árbol es un punto dentro del contorno del terreno (0.5 m de tolerancia, sin el margen de 100 m de MP-11). El campus tiene a lo sumo 1,500 árboles. Un árbol que cae dentro de un edificio activo, por ejemplo porque después se movió el edificio, no impide publicar (excepción a MP-12): se queda fuera de la publicación y el editor lo marca. |
+| MP-15 (nueva) | Un árbol es un punto dentro del contorno del terreno (0.5 m de tolerancia, sin el margen de 100 m de MP-11). El campus tiene a lo sumo 1,500 árboles. Un árbol no se agrega ni se mueve dentro de un edificio activo. Si queda dentro porque después se movió el edificio, no impide publicar (excepción a MP-12): se queda fuera de la publicación y el editor lo marca. |
 
 Pegar puntos, medir y forzar la vista 2D no son reglas de negocio: son ayudas del editor.
 
@@ -141,7 +141,7 @@ Pegar puntos, medir y forzar la vista 2D no son reglas de negocio: son ayudas de
 - En un alta, el dibujo empieza solo.
 - En una edición, se ven manijas en los puntos del elemento, listas para arrastrarse, y un botón «Redibujar» empieza de cero.
 
-**Vista.** Al encenderse, el visor pasa a vista de arriba. En 3D las manijas se esconden y el formulario dice «Cambia a la vista de arriba para dibujar». El botón 3D sigue disponible para revisar cómo queda.
+**Vista.** Al encenderse, el visor pasa a vista de arriba. En 3D las manijas se esconden y el visor dice «Cambia a la vista de arriba para dibujar». El botón 3D sigue disponible para revisar cómo queda.
 
 **Puntos.**
 - Cada toque agrega un punto al final.
@@ -278,7 +278,7 @@ La decisión de la ronda 1 sigue en pie: Fable para lo difícil (el motor de dib
    - se guardan al instante en su pestaña, sin formulario por árbol;
    - el tope es de 1,500 (hoy hay hasta 380);
    - el tamaño sale de sus coordenadas, así que los árboles de hoy pueden cambiar de tamaño pero no de lugar.
-8. Las jardineras van en la pestaña Áreas y los árboles en una pestaña propia, que ocupa el lugar de Espacios.
+8. Las jardineras van en la pestaña Áreas, sin nombre, como un área verde. Los árboles tienen una pestaña propia, la última de la barra.
 9. Las jardineras son obstáculo para las rutas. Los árboles no, como hoy.
 10. MP-14 y MP-15 piden estar dentro del contorno del terreno, sin el margen de 100 m de MP-11, porque fuera del terreno no hay suelo dibujado. Solo cuentan los edificios activos: uno oculto no se publica.
 11. Un árbol que queda dentro de un edificio porque el edificio se movió no bloquea la publicación: se queda fuera y se marca en rojo. Un árbol no vale detener una publicación, y la pestaña Árboles no tiene lista donde marcarlo como error.
