@@ -21,7 +21,8 @@ use Illuminate\Validation\ValidationException;
  * desde el minuto en curso (startRefusal(): uno en ese minuto empieza de inmediato) y puede ser antes del inicio de la
  * selección. Mientras la selección está publicada, su inicio (`starts_at`) es su primer turno: después del cambio pasa
  * al primer inicio de la cola (RecomputeSelectionOrder::firstTurnStart, con el que el reloj la arranca), antes o
- * después que el anterior, porque cancelar se fía de él como la primera hora; en curso o después no se toca. El turno
+ * después que el anterior, porque cancelar se fía de él como la primera hora; uno que ya pasó (el primer turno empezó
+ * y el reloj no ha corrido) no se recorre a más tarde, y en curso o después no se toca. El turno
  * dura lo que los demás (`slot_minutes`) y puede encimarse con el de otro renglón, que se queda a su hora (decisión del
  * usuario del 8 de diciembre de 2026). A un turno que queda a menos de AdvanceSelections::SOON_MINUTES se le da por
  * avisado el «en 10 minutos» (ya le llega el aviso del cambio con su hora). El docente conserva su lugar y su empate (`position`, `slot_index`). Igual con el orden fijo del
@@ -130,7 +131,10 @@ final class MoveSelectionTurn
             // Publicada, su inicio es su primer turno (el del reloj), antes o después: cancelar se fía de `starts_at`.
             $first = $selection->status === SelectionStatus::Published ? RecomputeSelectionOrder::firstTurnStart($selection)?->setTimezone(config('app.timezone')) : null;
 
-            if ($first !== null && ($selection->starts_at === null || ! $first->equalTo($selection->starts_at))) {
+            // Un inicio que ya pasó no se recorre a más tarde: alguien ya pudo elegir y cancelar se reabriría.
+            $movable = $selection->starts_at === null || $selection->starts_at->isFuture() || $first?->lessThan($selection->starts_at);
+
+            if ($first !== null && $movable && ($selection->starts_at === null || ! $first->equalTo($selection->starts_at))) {
                 $properties['selection_starts_at'] = ['from' => $selection->starts_at?->toIso8601String(), 'to' => $first->toIso8601String()];
                 $log .= ' La selección ahora empieza el '.$first->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm')
                     .($selection->starts_at === null ? '' : ' (antes, el '.$selection->starts_at->setTimezone(config('app.timezone'))->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm').')').'.';
