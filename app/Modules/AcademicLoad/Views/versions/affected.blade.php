@@ -52,7 +52,7 @@
             <p class="text-[12.5px] text-neutral" data-testid="affected-teachers-note">{{ $teachersNote }}</p>
             @forelse ($affected['teachers'] as $teacher)
                 <article class="grid gap-1.5 border-b border-base-300 pb-3 last:border-b-0" wire:key="affected-teacher-{{ $loop->index }}">
-                    <h3 class="flex items-center gap-2 font-semibold"><x-icon name="o-user" class="h-4 w-4 shrink-0 text-neutral" aria-hidden="true" />{{ $teacher['name'] }}</h3>
+                    <h3 class="flex items-center gap-2 font-semibold"><x-icon name="o-user" class="h-4 w-4 shrink-0 text-neutral" aria-hidden="true" /><x-core::teacher-link :id="$teacher['id']" :name="$teacher['name']" /></h3>
                     <ul class="grid list-disc gap-1 ps-10 text-sm marker:text-neutral">
                         @foreach ($teacher['lines'] as $line)
                             <li>{{ $line }}</li>

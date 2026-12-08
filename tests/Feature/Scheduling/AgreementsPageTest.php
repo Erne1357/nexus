@@ -9,14 +9,17 @@ use App\Modules\AcademicLoad\Events\AgreementAccepted;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
+use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Actions\Agreements\CancelRoomLoan;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
@@ -268,6 +271,23 @@ describe('decidir uno tras otro', function () {
             ->assertDontSeeHtml('data-testid="room-week"');
 
         expect(substr_count($component->html(), 'se abre el cupo'))->toBe(1);
+    });
+
+    it('LV-01 y LV-02: el grupo compartido con docente lleva su clave «asignado» y su ficha; el préstamo muestra su salón como enlace al mapa o como texto', function () {
+        $teacher = Teacher::factory()->create(['name' => 'Ana Ruiz']);
+        $this->group->update(['teacher_id' => $teacher->id]);
+
+        $dom = domOf(agreementsAs($this->jefeSc)->call('pick', $this->share->id));
+        $facts = $dom->querySelector('[data-testid="agreement-facts"]');
+
+        expect(textOf($facts->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
+            ->and($facts->querySelector('dd .'.str_replace(' ', '.', AssignedSurface::KEY)))->not->toBeNull()
+            ->and($facts->querySelector('[data-entity="subject"]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+
+        $loan = domOf(agreementsAs($this->jefeSc)->call('pick', $this->loan->id))->querySelector('[data-testid="agreement-facts"] [data-entity="room"]');
+
+        expect(textOf($loan))->toBe('LC-201');
     });
 
     it('el grupo compartido siempre dice los lugares y el dueño del grupo, aunque el grupo no tenga sesiones', function () {

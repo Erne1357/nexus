@@ -5,6 +5,8 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Rules\AgreementRules;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Queries\KeyLookup;
@@ -356,7 +358,7 @@ new #[Title('Acuerdos')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(Actor $context, AgreementsInboxQuery $query): array
+    public function with(Actor $context, AgreementsInboxQuery $query, EntityLinkUrls $links): array
     {
         if ($this->termId === null) {
             return ['groups' => null, 'campusCounts' => null, ...$this->scopeViewData()];
@@ -367,6 +369,13 @@ new #[Title('Acuerdos')] class extends Component
         $selected = $this->selectedRow($context, $query, $groups);
         $agreement = $selected === null ? null : $this->findOrNull($selected['id'], $context, $query);
         $detail = $agreement === null ? null : $query->detail($agreement);
+
+        if ($detail !== null) {
+            // LV-02: el salón, la materia y el docente del grupo del detalle, y los salones de su semana, preguntados una sola vez.
+            $links->prime(EntityType::Room, [$detail['room_id'], ...array_column($detail['schedule']['sessions'] ?? [], 'room_id')]);
+            $links->prime(EntityType::Subject, [$detail['group']['subject_id'] ?? null]);
+            $links->prime(EntityType::Teacher, [$detail['group']['teacher_id'] ?? null]);
+        }
 
         $scope = $this->scopeViewData();
 

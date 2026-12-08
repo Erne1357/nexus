@@ -21,6 +21,7 @@ final readonly class AdvisorGroup
         public array $sessions = [],
         public int $held = 0,
         public ?string $teacherName = null,
+        public ?string $teacherId = null,
     ) {}
 
     /**

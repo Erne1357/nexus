@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
 use App\Modules\Scheduling\Jobs\RecomputeScheduleConflicts;
@@ -65,7 +67,7 @@ new #[Title('Choques y avance')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(ConflictBoardQuery $board, Actor $context): array
+    public function with(ConflictBoardQuery $board, Actor $context, EntityLinkUrls $urls): array
     {
         $this->authorizeView($context);
 
@@ -86,6 +88,9 @@ new #[Title('Choques y avance')] class extends Component
         $careerId = $this->careerIn($careers);
         $grid = $careerId === null ? null : $board->grid($statuses, $careerId);
         [$cellPlan, $cellSemester] = $this->cellIn($grid);
+        $cellDetail = $cellPlan === null ? null : $board->detail($this->inCell($statuses, $careerId, $cellPlan['id'], $cellSemester));
+        $drawer = $this->showDrawer ? $this->drawer($board, $statuses) : null;
+        $this->primeLinks($urls, array_filter([$cellDetail, $drawer['detail'] ?? null]));
 
         return [
             'term' => $term,
@@ -99,11 +104,34 @@ new #[Title('Choques y avance')] class extends Component
             'grid' => $grid,
             'cellPlan' => $cellPlan,
             'cellSemester' => $cellSemester,
-            'cellDetail' => $cellPlan === null ? null : $board->detail($this->inCell($statuses, $careerId, $cellPlan['id'], $cellSemester)),
+            'cellDetail' => $cellDetail,
             'cellCount' => $cellPlan === null ? null : ($cellPlan['cells'][$cellSemester] ?? new BoardCount),
             'departments' => $this->normalizedView() === 'departamentos' ? $board->byDepartment($statuses) : [],
-            'drawer' => $this->showDrawer ? $this->drawer($board, $statuses) : null,
+            'drawer' => $drawer,
         ];
+    }
+
+    /**
+     * LV-02: el docente, la materia y los salones de lo que se ve, preguntados una sola vez.
+     *
+     * @param  list<array<string, mixed>>  $details  Lo que devuelve ConflictBoardQuery::detail().
+     */
+    private function primeLinks(EntityLinkUrls $urls, array $details): void
+    {
+        $groups = [];
+        $rooms = [];
+
+        foreach ($details as $detail) {
+            $groups = [...$groups, ...array_column($detail['conflicts'], 'group'), ...$detail['unscheduled'], ...$detail['withoutTeacher'], ...$detail['withoutRoom'], ...$detail['mixedRooms']];
+
+            foreach ($detail['mixedRooms'] as $group) {
+                $rooms = [...$rooms, ...array_column($group['room_list'], 'id')];
+            }
+        }
+
+        $urls->prime(EntityType::Subject, array_column($groups, 'subject_id'));
+        $urls->prime(EntityType::Teacher, array_column($groups, 'teacher_id'));
+        $urls->prime(EntityType::Room, $rooms);
     }
 
     /**

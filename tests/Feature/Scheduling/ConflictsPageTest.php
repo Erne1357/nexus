@@ -5,11 +5,13 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -84,9 +86,38 @@ describe('vista por carrera y semestre', function () {
             ->call('selectCell', $this->plan->id, 5)
             ->assertSet('cell', "{$this->plan->id}:5")
             ->assertSee('Ana Pérez ya da Programación Web, grupo D el lunes de 10:00 a 12:00.')
-            ->assertSee('SCD-1015 · D')
+            ->assertSeeText('SCD-1015 · grupo D')
             ->assertSee('Corregir en el editor')
             ->assertDontSee('El editor de horarios llega con la tarea 3.5.');
+    });
+
+    it('LV-01, LV-02 y LV-03: el grupo con docente va «asignado» con su ficha y su materia enlazadas; el que no tiene, con el faltante único', function () {
+        Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $this->subject->id,
+            'owner_career_id' => $this->career->id, 'study_plan_id' => $this->plan->id, 'semester' => 5, 'code' => 'Z', 'teacher_id' => null]);
+
+        $dom = domOf(conflictsPage($this->admin)->call('selectCell', $this->plan->id, 5));
+        $assigned = $dom->querySelector('[data-testid="conflict-group-'.$this->clash->id.'"]');
+        $unscheduled = $dom->querySelector('[data-testid="pending-unscheduled"]');
+
+        expect($assigned->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and($assigned->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and($assigned->querySelector('a[data-entity="teacher"]')->getAttribute('href'))->toBe(route('faculty.teachers.show', $this->clash->teacher_id))
+            ->and($assigned->querySelector('a[data-entity="subject"]')->getAttribute('href'))->toBe(route('academic.subjects', ['q' => 'SCD-1015']))
+            ->and($unscheduled->querySelector('li:not([class*="bg-assigned"]) [data-missing]'))->not->toBeNull()
+            ->and(textOf($unscheduled->querySelector('[data-missing]')))->toBe('Sin docente')
+            ->and($dom->querySelector('[data-testid="pending-withoutTeacher"] [data-missing]'))->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+    });
+
+    it('LV-02, alcance: quien no puede abrir la ficha del docente lo ve como texto, no como un enlace', function () {
+        $coordinator = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $this->career->id])->create();
+
+        $dom = domOf(conflictsPage($coordinator)->call('selectCell', $this->plan->id, 5));
+        $teacher = $dom->querySelector('[data-testid="conflict-group-'.$this->clash->id.'"] [data-entity="teacher"]');
+
+        expect($teacher->tagName)->toBe('SPAN')
+            ->and(textOf($teacher))->toBe($this->clash->teacher->name)
+            ->and($dom->querySelector('[data-testid="conflict-group-'.$this->clash->id.'"] a[data-entity="teacher"]'))->toBeNull();
     });
 
     it('HC-23: el detalle de la celda avisa de «Salones distintos» con los salones por día y el enlace al editor; otra carrera no lo ve', function () {
@@ -95,9 +126,12 @@ describe('vista por carrera y semestre', function () {
         GroupSession::factory()->for($this->clash)->inRoom(Room::factory()->for($building)->create(['code' => '705']))->on(2, '10:00', '12:00')->create();
         $other = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => Career::factory()->create()->id])->create();
 
-        conflictsPage($this->admin)->call('selectCell', $this->plan->id, 5)
+        $page = conflictsPage($this->admin)->call('selectCell', $this->plan->id, 5)
             ->assertSeeHtml('data-testid="notice-mixedRooms"')
-            ->assertSeeText(['Salones distintos', 'Lun 704 · Mar 705', 'Abrir en el editor', 'aviso, no impide cerrar']);
+            ->assertSeeText(['Salones distintos', 'Abrir en el editor', 'aviso, no impide cerrar']);
+
+        // Cada salón es un `x-core::room-link` (LV-02): el texto lleva el día y la clave de cada sesión.
+        expect(textOf(domOf($page)->querySelector('[data-testid="mixed-rooms-'.$this->clash->id.'"]')))->toContain('Lun 704')->toContain('Mar 705');
 
         conflictsPage($other)->assertDontSeeHtml('data-testid="notice-mixedRooms"')->assertDontSee('Lun 704');
     });

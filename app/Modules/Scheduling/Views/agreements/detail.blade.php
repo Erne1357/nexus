@@ -103,13 +103,15 @@
         <div class="grid content-start gap-x-8 gap-y-[18px] px-6 py-[18px] max-lg:px-4 min-[1880px]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] min-[1880px]:grid-rows-[auto_1fr]">
             <dl @class(['grid grid-cols-2 gap-x-4 gap-y-3.5 min-[1880px]:col-start-1 min-[1880px]:row-start-1 min-[1880px]:grid-cols-2!', 'md:grid-cols-4' => $isLoan, 'md:grid-cols-3' => ! $isLoan]) data-testid="agreement-facts">
                 @if ($isLoan)
-                    <div><dt class="{{ $label }}">Salón</dt><dd class="font-mono font-medium">{{ $detail['room'] }}</dd></div>
+                    <div><dt class="{{ $label }}">Salón</dt><dd class="font-medium"><x-core::room-link :id="$detail['room_id']" :code="$detail['room']" /></dd></div>
                     <div><dt class="{{ $label }}">Grupo</dt><dd class="font-mono font-medium">{{ $group }}</dd></div>
                     <div><dt class="{{ $label }}">Día</dt><dd class="font-medium">{{ $detail['day_name'] }}</dd></div>
                     <div><dt class="{{ $label }}">Horas</dt><dd class="font-mono font-medium">{{ $detail['hours'] }}</dd></div>
                 @else
-                    <div class="max-md:col-span-2"><dt class="{{ $label }}">Materia</dt><dd class="font-medium">{{ $detail['group']['subject_name'] ?? '—' }}</dd></div>
-                    <div><dt class="{{ $label }}">Grupo</dt><dd class="font-mono font-medium">{{ $group }}</dd>
+                    <div class="max-md:col-span-2"><dt class="{{ $label }}">Materia</dt><dd class="font-medium">@if ($detail['group'] !== null)<x-core::subject-link :id="$detail['group']['subject_id']" :name="$detail['group']['subject_name']" />@else—@endif</dd></div>
+                    <div><dt class="{{ $label }}">Grupo</dt>
+                        {{-- LV-01: con docente, la clave del grupo va en el lila de «asignado» y su ficha acompaña. --}}
+                        <dd class="grid justify-items-start gap-1 font-mono font-medium"><span @class([\App\Modules\Core\Support\AssignedSurface::KEY => ($detail['group']['teacher_id'] ?? null) !== null])>{{ $group }}</span>@if ($detail['group'] !== null)<x-core::teacher-link :id="$detail['group']['teacher_id']" :name="$detail['group']['teacher_name']" />@endif</dd>
                         @if ($placement !== null)<dd class="text-sm text-neutral">Semestre {{ $placement['semester'] }} de {{ $placement['owner'] }} · <span class="whitespace-nowrap font-mono">{{ $placement['plan'] }}</span></dd>@endif
                     </div>
                     <div><dt class="{{ $label }}">Lugares</dt><dd class="font-mono font-medium">{{ $detail['seats'] }}</dd><dd class="text-sm text-neutral">para <span class="font-mono">{{ $detail['career']['code'] }}</span></dd></div>

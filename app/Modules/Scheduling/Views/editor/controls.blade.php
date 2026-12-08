@@ -36,7 +36,7 @@
                     @else
                         <x-core::status-badge tone="warning" icon="o-exclamation-triangle" label="Prioridad" />
                         @if ($plans[0]['unscheduled'] > 0)
-                            <span class="badge badge-warning badge-sm font-mono">{{ $plans[0]['unscheduled'] }}<span class="sr-only"> {{ $plans[0]['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></span>
+                            <x-core::status-badge tone="warning" icon="" :label="(string) $plans[0]['unscheduled']" class="font-mono"><span class="sr-only"> {{ $plans[0]['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></x-core::status-badge>
                         @endif
                     @endif
                 </div>
@@ -53,7 +53,7 @@
                         @else
                             <x-core::status-badge tone="warning" icon="o-exclamation-triangle" label="Prioridad" />
                             @if ($row['unscheduled'] > 0)
-                                <span class="badge badge-warning badge-sm font-mono">{{ $row['unscheduled'] }}<span class="sr-only"> {{ $row['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></span>
+                                <x-core::status-badge tone="warning" icon="" :label="(string) $row['unscheduled']" class="font-mono"><span class="sr-only"> {{ $row['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></x-core::status-badge>
                             @endif
                         @endif
                     </button>

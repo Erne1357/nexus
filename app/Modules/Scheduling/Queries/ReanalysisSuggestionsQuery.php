@@ -103,6 +103,7 @@ final class ReanalysisSuggestionsQuery
             ))->all(),
             held: (int) ($held[$group->id] ?? 0),
             teacherName: $group->teacher?->name,
+            teacherId: $group->teacher_id,
         ))->all();
 
         $seats = AdvisorGroup::seatsByCareer($advisorGroups);
