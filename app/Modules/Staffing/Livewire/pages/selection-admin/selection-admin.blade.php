@@ -341,7 +341,7 @@
                                     @foreach ($last as $entry)
                                         <tr wire:key="last-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif@if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif @if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
                                             <td class="text-xs text-neutral">{{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }} · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>
