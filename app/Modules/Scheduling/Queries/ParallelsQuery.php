@@ -159,6 +159,7 @@ final class ParallelsQuery
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
             ->where('groups.department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->whereNull('groups.package_id')
             ->whereNotNull('groups.campus_id')
             ->when($subjectId !== null, fn (Builder $query) => $query->where('groups.subject_id', $subjectId))
@@ -207,6 +208,7 @@ final class ParallelsQuery
             ownerCareerId: $group->owner_career_id,
             capacity: $group->capacity,
             teacher: $group->teacher_id === null ? null : ($group->teacher?->name ?? 'Docente'),
+            teacherId: $group->teacher_id,
             sessions: (int) $group->sessions_count,
             minutes: (int) $group->scheduled_minutes,
             quotas: $group->quotas->sortByDesc('is_owner')->mapWithKeys(fn (GroupQuota $quota): array => [$quota->career_id => $quota->max_seats])->all(),

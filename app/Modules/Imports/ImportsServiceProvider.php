@@ -9,6 +9,7 @@ use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Imports\Console\BackfillKardexGroups;
 use App\Modules\Imports\Console\ExportDemoFiles;
 use App\Modules\Imports\Console\FillPositionCategoriesCommand;
+use App\Modules\Imports\Console\FillStaffUnitsCommand;
 use App\Modules\Imports\Console\MigrateSii;
 use App\Modules\Imports\Enums\BatchStatus;
 use App\Modules\Imports\Enums\ImportsPermission;
@@ -130,7 +131,7 @@ final class ImportsServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([BackfillKardexGroups::class, ExportDemoFiles::class, FillPositionCategoriesCommand::class, MigrateSii::class]);
+            $this->commands([BackfillKardexGroups::class, ExportDemoFiles::class, FillPositionCategoriesCommand::class, FillStaffUnitsCommand::class, MigrateSii::class]);
         }
 
         // Como Navigation: se arma al arrancar, antes de la primera petición, para que Octane lo cree

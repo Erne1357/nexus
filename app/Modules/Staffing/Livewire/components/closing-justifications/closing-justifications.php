@@ -2,6 +2,8 @@
 
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\JustifyGroups;
 use App\Modules\Scheduling\Rules\LoadEditability;
 use App\Modules\Staffing\Queries\LoadClosingQuery;
@@ -163,11 +165,15 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(LoadClosingQuery $query): array
+    public function with(LoadClosingQuery $query, EntityLinkUrls $links): array
     {
         $load = $this->load($query);
         $items = $query->items($load, campusId: $this->campusId);
         ['tab' => $tab, 'pending' => $pending, 'inTab' => $inTab, 'view' => $view] = $this->filtered($items);
+        $shown = array_slice($view, 0, $this->shown);
+        // LV-02: la materia y el docente de lo que se ve, preguntados una sola vez.
+        $links->prime(EntityType::Subject, array_column($shown, 'subject_id'));
+        $links->prime(EntityType::Teacher, array_column($shown, 'teacher_id'));
 
         return [
             'load' => $load,
@@ -176,7 +182,7 @@ new class extends Component
             'lackCounts' => collect(['' => '', 'teacher' => 'teacher', 'room' => 'room'])->map(fn (string $lack): int => count(array_filter($inTab, fn (array $item): bool => self::lacks($item, $lack))))->all(),
             'usesRooms' => $load->modality->profile->usesRooms,
             'total' => count($items),
-            'rows' => array_slice($view, 0, $this->shown),
+            'rows' => $shown,
             'viewCount' => count($view),
             'viewIds' => array_column(array_slice($view, 0, JustifyGroups::MAX), 'id'),
             'canJustify' => $this->withActions && in_array($load->status, LoadEditability::EDITABLE, true) && Gate::allows('close', $load),

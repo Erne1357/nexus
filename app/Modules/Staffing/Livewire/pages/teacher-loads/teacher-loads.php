@@ -4,6 +4,8 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
@@ -197,7 +199,7 @@ new #[Title('Carga por docente')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(TeacherLoadsBoardQuery $query): array
+    public function with(TeacherLoadsBoardQuery $query, EntityLinkUrls $links): array
     {
         $board = $this->board($query);
 
@@ -232,6 +234,12 @@ new #[Title('Carga por docente')] class extends Component
 
         $totals = $board->totals();
         $selected = $this->teacherId === null ? null : collect($board->rows)->first(fn (TeacherLoadRow $row): bool => $row->teacherId === $this->teacherId);
+
+        // LV-02: el cajón del docente enlaza su ficha y las materias de sus grupos; se resuelven de una vez.
+        if ($selected !== null && $this->showDrawer) {
+            $links->prime(EntityType::Teacher, [$selected->teacherId]);
+            $links->prime(EntityType::Subject, array_column($selected->groups, 'subject_id'));
+        }
         // La carga del departamento en la modalidad de la página (M1: una por departamento y modalidad).
         $loads = AcademicLoad::query()->where('term_id', $this->termId)->where('department_id', $this->departmentId)->where('modality_id', $this->modalityId)->get(['status']);
 

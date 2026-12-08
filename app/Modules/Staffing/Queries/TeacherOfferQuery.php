@@ -58,14 +58,14 @@ final class TeacherOfferQuery
         $live = Group::query()
             ->active()
             ->where('groups.term_id', $term->id)
-            ->whereIn('groups.department_id', $departmentIds)
+            ->taughtBy($departmentIds)
             ->whereExists(fn (QueryBuilder $load) => $load->select(DB::raw(1))->from('academic_loads')
                 ->whereColumn('academic_loads.term_id', 'groups.term_id')
                 ->whereColumn('academic_loads.modality_id', 'groups.modality_id')
-                ->whereColumn('academic_loads.department_id', 'groups.department_id')
+                ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->whereIn('academic_loads.status', self::visibleStatuses())
                 ->whereNotIn('academic_loads.id', $published->loadIds()))
-            ->with(['subject:id,code,name', 'ownerCareer:id,code', 'campus:id,code,name', 'teacher:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
+            ->with(['subject:id,code,name', 'ownerCareer:id,code,name', 'campus:id,code,name', 'teacher:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
             ->get();
 
         $groups = [
@@ -154,16 +154,19 @@ final class TeacherOfferQuery
     {
         return [
             'id' => $group->id,
-            'department_id' => $group->department_id,
+            'department_id' => $group->teachingDepartmentId(),
             'code' => $group->code,
             'semester' => $group->semester,
+            'subject_id' => $group->subject->id,
             'subject_code' => $group->subject->code,
             'subject_name' => $group->subject->name,
             'career' => $group->ownerCareer->code,
+            'career_name' => $group->ownerCareer->name,
             'campus_code' => $group->campus->code,
             'campus_name' => $group->campus->name,
             'schedule' => SessionLabels::schedule($group->sessions),
             'rooms' => $group->sessions->map(fn (GroupSession $session): ?string => $session->room?->code)->filter()->unique()->values()->all(),
+            'room_refs' => $group->sessions->map(fn (GroupSession $session): ?array => $session->room === null ? null : ['id' => $session->room->id, 'code' => $session->room->code])->filter()->unique('id')->values()->all(),
             'taken' => $group->teacher_id !== null,
             'is_mine' => $group->teacher_id === $teacher->id,
             'published' => null,
@@ -184,13 +187,16 @@ final class TeacherOfferQuery
             'department_id' => $group->departmentId,
             'code' => $group->code,
             'semester' => $owner['semester'],
+            'subject_id' => $group->subject['id'] ?? null,
             'subject_code' => $group->subject['code'],
             'subject_name' => $group->subject['name'],
             'career' => $owner['career']['code'],
+            'career_name' => $owner['career']['name'] ?? null,
             'campus_code' => $campus?->code ?? ($group->campus['code'] ?? ''),
             'campus_name' => $campus?->name ?? ($group->campus['name'] ?? ''),
             'schedule' => SessionLabels::published($group->sessions),
             'rooms' => array_values(array_unique(array_filter(array_map(fn (PublishedSession $session): ?string => $session->room['code'] ?? null, $group->sessions)))),
+            'room_refs' => collect($group->sessions)->map(fn (PublishedSession $session): ?array => isset($session->room['id']) ? ['id' => $session->room['id'], 'code' => $session->room['code']] : null)->filter()->unique('id')->values()->all(),
             'taken' => ($group->teacher['id'] ?? null) !== null,
             'is_mine' => ($group->teacher['id'] ?? null) === $teacher->id,
             'published' => ['version' => $group->version, 'at' => $group->publishedAt],

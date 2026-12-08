@@ -86,10 +86,12 @@ final class CurrentLoadQuery
                     'starts_at' => $session->starts_at,
                     'ends_at' => $session->ends_at,
                     'room' => $session->room?->code,
+                    'room_id' => $session->room_id,
                     'virtual' => $session->kind === SessionKind::Virtual,
                 ])),
                 unscheduled: $profile->usesTimeBlocks && $sessions->isEmpty(),
                 withoutRoom: $profile->usesRooms && $sessions->contains(fn ($session): bool => $session->room_id === null && $session->kind !== SessionKind::Virtual),
+                mixedRooms: $profile->usesRooms && $sessions->whereNotNull('room_id')->pluck('room_id')->unique()->count() > 1,
                 conflicts: $conflicts->get($group->id, collect())->map(fn (ScheduleConflict $conflict): array => ['rule' => $conflict->rule, 'message' => $conflict->message])->values()->all(),
             );
         });
@@ -132,7 +134,7 @@ final class CurrentLoadQuery
      */
     public function loadOf(Group $group): ?AcademicLoad
     {
-        return AcademicLoad::query()->ofDepartment($group->term_id, $group->modality_id, $group->department_id)->first();
+        return AcademicLoad::query()->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId())->first();
     }
 
     /**
@@ -176,7 +178,7 @@ final class CurrentLoadQuery
         return Group::query()->active()
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
-            ->where('groups.department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->when($campusId !== null, fn (Builder $query) => $query->where('groups.campus_id', $campusId));
     }
 

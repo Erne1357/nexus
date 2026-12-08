@@ -170,7 +170,7 @@ it('un snapshot en caché con un campo faltante o de otro tipo se descarta y se 
     $user = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->c2->id, 'career_id' => careerKey(20)])->create();
     $key = snapshotKeyOf($user);
     $broken = array_filter(
-        [...['role' => 'coordinador', 'campus_id' => $this->c2->id, 'org_unit_id' => null, 'career_id' => careerKey(20), 'modality_id' => modalityOf('PRES')->id], ...$changes],
+        [...['role' => 'coordinador', 'campus_id' => $this->c2->id, 'org_unit_id' => null, 'career_id' => careerKey(20), 'modality_id' => modalityOf('PRES')->id, 'permissions' => null], ...$changes],
         fn (mixed $value): bool => $value !== '__drop__',
     );
     Cache::put($key, ['scopes' => [$broken]], now()->addHour());
@@ -180,11 +180,13 @@ it('un snapshot en caché con un campo faltante o de otro tipo se descarta y se 
     expect($context->allows(AcademicLoadPermission::ProposalView, Target::of(modality: modalityOf('PRES')->id, career: fakeKey(20))))->toBeTrue()
         ->and($context->allows(AcademicLoadPermission::ProposalView, Target::of(modality: modalityOf('PRES')->id, career: careerKey(21))))->toBeFalse()
         ->and(Cache::get($key))->toBe(['scopes' => [[
-            'role' => 'coordinador', 'campus_id' => $this->c2->id, 'org_unit_id' => null, 'career_id' => fakeKey(20), 'modality_id' => modalityOf('PRES')->id,
+            'role' => 'coordinador', 'campus_id' => $this->c2->id, 'org_unit_id' => null, 'career_id' => fakeKey(20), 'modality_id' => modalityOf('PRES')->id, 'permissions' => null,
         ]]]);
 })->with([
     'sin carrera' => [['career_id' => '__drop__']],
     'AZ-S17: sin modalidad (un snapshot de antes de la modalidad)' => [['modality_id' => '__drop__']],
+    'CO-15: sin pestañas (un snapshot de antes del límite por nombramiento)' => [['permissions' => '__drop__']],
+    'CO-15: pestañas que no son una lista de claves' => [['permissions' => 'core.staff_photo.manage']],
     'campus de otro tipo' => [['campus_id' => 7]],
     'puesto que ya no existe' => [['role' => 'decano']],
 ]);
@@ -192,14 +194,15 @@ it('un snapshot en caché con un campo faltante o de otro tipo se descarta y se 
 it('un snapshot con el formato anterior no se lee: se recarga de la base con el nuevo', function () {
     $user = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->c2->id, 'career_id' => careerKey(20)])->create();
     $version = User::find($user->id)->authz_version;
-    // Bajo la llave del formato 2, algo que el 3 sí podría leer: una Subdirección de todo el Tec. No se lee, porque la
-    // llave cambió con el formato.
-    Cache::put("authz:user:v2:{$user->id}:{$version}", ['scopes' => [[
+    // Bajo la llave del formato 3 (antes de las pestañas, CO-15), algo que el 4 podría leer si le faltara solo el
+    // límite: una Subdirección de todo el Tec. No se lee, porque la llave cambió con el formato.
+    Cache::put("authz:user:v3:{$user->id}:{$version}", ['scopes' => [[
         'role' => 'subdireccion', 'campus_id' => null, 'org_unit_id' => null, 'career_id' => null, 'modality_id' => null,
     ]]], now()->addHour());
 
-    expect(nextRequestOf($user)->heldRoles())->toBe([Role::Coordinador])
-        ->and(Cache::has("authz:user:v3:{$user->id}:{$version}"))->toBeTrue();
+    expect(AuthorizationSnapshots::FORMAT)->toBe(4)
+        ->and(nextRequestOf($user)->heldRoles())->toBe([Role::Coordinador])
+        ->and(Cache::has("authz:user:v4:{$user->id}:{$version}"))->toBeTrue();
 });
 
 it('un snapshot en caché que no es una lista de nombramientos se descarta y se recarga', function (mixed $cached) {

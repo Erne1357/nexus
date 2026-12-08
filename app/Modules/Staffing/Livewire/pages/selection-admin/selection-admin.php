@@ -7,6 +7,8 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Queries\ConfirmedRoomsQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -511,6 +513,10 @@ new #[Title('Orden de selección')] class extends Component
         $entries = $selection->entries()->with('teacher:id,name')->orderBy('position')->get();
         $csv = $entries->where('source', SelectionEntrySource::Csv)->sortBy('csv_line')->values();
         $unresolved = $csv->whereNull('teacher_id')->count();
+        // LV-02: los docentes de las listas del CSV (paso 2) y de la vista previa (paso 6), preguntados una sola vez.
+        if (in_array($this->step, [2, 6], true)) {
+            app(EntityLinkUrls::class)->prime(EntityType::Teacher, $entries->pluck('teacher_id')->filter()->all());
+        }
 
         $subjects = Subject::query()
             ->whereIn('id', $groups->of($selection)->select('subject_id'))

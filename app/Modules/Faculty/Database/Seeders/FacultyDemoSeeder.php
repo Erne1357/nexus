@@ -81,7 +81,7 @@ class FacultyDemoSeeder extends Seeder
             }
         }
 
-        $admin = User::query()->where('username', 'admin')->value('id')
+        $admin = User::query()->whereUsername('admin')->value('id')
             ?? throw new RuntimeException('Falta el usuario '.AdminUserSeeder::class.': corre antes AdminUserSeeder.');
         $terms = DB::table('terms')->pluck('id', 'code')->all();
         $started = hrtime(true);

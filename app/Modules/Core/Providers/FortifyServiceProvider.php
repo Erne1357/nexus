@@ -17,6 +17,7 @@ use App\Modules\Core\Queries\LoginScreenQuery;
 use App\Modules\Core\Support\DefaultPassword;
 use App\Modules\Core\Support\LoginThrottle;
 use App\Modules\Core\Support\SiiNip;
+use App\Modules\Core\Support\Username;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
@@ -166,14 +167,14 @@ final class FortifyServiceProvider extends ServiceProvider
 
         return (new Timebox)->call(function (Timebox $timebox) use ($request): ?User {
             $throttle = app(LoginThrottle::class);
-            $username = $request->string(Fortify::username())->value();
+            $username = Username::normalize($request->string(Fortify::username())->value());
             $wait = $throttle->waitFor($username);
 
             if ($wait > 0) {
                 throw ValidationException::withMessages([Fortify::username() => __('auth.throttle', ['seconds' => $wait])]);
             }
 
-            $user = User::query()->where('username', $username)->first();
+            $user = User::query()->whereUsername($username)->first();
             $typed = $request->string('password')->value();
             $password = $user === null ? $typed : SiiNip::forUser($user, $typed);
             $usesNip = $user?->password_origin === PasswordOrigin::SiiNip;

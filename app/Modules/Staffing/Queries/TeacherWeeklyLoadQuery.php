@@ -93,7 +93,7 @@ final class TeacherWeeklyLoadQuery implements TeacherWeeklyLoad
     }
 
     /**
-     * Parte los grupos de la semana por departamento y marca cada bloque con el suyo.
+     * Parte los grupos de la semana por el departamento que los imparte (GD-01) y marca cada bloque con el suyo.
      *
      * @param  array<int, array{name: string, short: string, hours: int, blocks: list<array<string, mixed>>}>  $days
      * @param  list<array<string, mixed>>  $groups
@@ -102,7 +102,7 @@ final class TeacherWeeklyLoadQuery implements TeacherWeeklyLoad
     private function split(Teacher $teacher, array $days, array $groups): array
     {
         $ids = array_column($groups, 'id');
-        $byGroup = Group::query()->whereIn('id', $ids)->pluck('department_id', 'id')->all();
+        $byGroup = Group::query()->whereIn('id', $ids)->selectRaw('id, '.Group::TEACHING_DEPARTMENT.' as teaching_department')->pluck('teaching_department', 'id')->all();
         $homeIds = $teacher->adscriptions()->orderByDesc('is_primary')->pluck('department_id')->all();
         $used = array_values(array_unique(array_filter(array_map(fn (string $id): ?string => $byGroup[$id] ?? null, $ids))));
         $order = [...$homeIds, ...array_values(array_diff($used, $homeIds))];

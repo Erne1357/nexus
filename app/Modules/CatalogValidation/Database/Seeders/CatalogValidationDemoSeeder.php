@@ -204,7 +204,7 @@ class CatalogValidationDemoSeeder extends Seeder
      */
     private function openValidation(Collection $terms): void
     {
-        $admin = User::query()->where('username', 'admin')->first() ?? throw new RuntimeException('Falta el usuario admin (AdminUserSeeder).');
+        $admin = User::query()->whereUsername('admin')->first() ?? throw new RuntimeException('Falta el usuario admin (AdminUserSeeder).');
 
         foreach ($terms as $term) {
             app(OpenCatalogValidation::class)->handle($term, Catalog::cases(), $admin);
@@ -472,7 +472,7 @@ class CatalogValidationDemoSeeder extends Seeder
 
     private function remindDepartments(Term $term): void
     {
-        $actor = User::query()->where('username', 'admin')->first();
+        $actor = User::query()->whereUsername('admin')->first();
 
         if ($actor === null) {
             return;
@@ -512,6 +512,6 @@ class CatalogValidationDemoSeeder extends Seeder
     private function findHead(CatalogReview $review): User
     {
         return $this->reviews->holdersOf($review->owner_id, CatalogValidationPermission::ReviewValidate)[0]['user']
-            ?? User::query()->where('username', 'admin')->firstOrFail();
+            ?? User::query()->whereUsername('admin')->firstOrFail();
     }
 }

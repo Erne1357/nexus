@@ -2,6 +2,8 @@
 
 Flujo de carga académica e inscripción para modalidad presencial, tal como lo implementa Nexus. La carga, sus coordinadores y la apertura del periodo son de una **modalidad** (departamento × modalidad la carga; carrera × modalidad la propuesta); el campus es solo el lugar donde se dan los grupos, así que Presencial es una sola carga con los grupos de Campus I y Campus II (ADR-0025). Cada etapa indica quién la ejecuta, qué entra, qué sale y en qué entrega (R1, R2, R3) queda disponible. Las reglas exactas están en `docs/dominio/reglas-de-negocio.md`.
 
+Este documento es el proceso como se diseñó. Cómo quedó implementado cada proceso, con sus diagramas, actores, pantallas y condiciones, está en [flujos/](flujos/README.md).
+
 ## Vista general
 
 ```mermaid

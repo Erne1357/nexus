@@ -175,3 +175,32 @@ it('VC-02: no edita ni retira la observación de otro coordinador', function () 
 it('el menú le muestra «Validar la carga» en Académico solo al coordinador', function () {
     expect(validationMenuOf($this->coordinator))->toBe(['Validar la carga|academico']);
 });
+
+it('VC-01: la coordinadora de dos carreras ve el selector de carrera y al cambiar cambia la tabla', function () {
+    $both = User::factory()
+        ->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => $this->isc->id])
+        ->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => $this->itic->id])
+        ->create();
+
+    Livewire::actingAs($both)->test('staffing::pages.validation-career')
+        ->assertSeeHtml('data-testid="validation-career-select"')
+        ->assertSee('Programación Orientada a Objetos')
+        ->assertDontSee('Redes de Computadoras')
+        ->set('carrera', 'ITIC')
+        ->assertSee('Redes de Computadoras')
+        ->assertDontSee('Programación Orientada a Objetos');
+});
+
+it('VC-01: con una sola carrera no hay selector de carrera', function () {
+    Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
+        ->assertDontSeeHtml('data-testid="validation-career-select"');
+});
+
+it('VC-01: una carrera fuera de su alcance en la dirección da 403 aunque tenga selector', function () {
+    $both = User::factory()
+        ->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => $this->isc->id])
+        ->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => $this->itic->id])
+        ->create();
+
+    $this->actingAs($both)->get(route('staffing.validation.career', ['carrera' => 'XXXX']))->assertForbidden();
+});

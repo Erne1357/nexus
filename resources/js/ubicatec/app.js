@@ -528,10 +528,15 @@ if(!D.CLASSES.length||!LIVE||MINE){const b=$('#vocc');b.disabled=true;b.title=MI
 rootEl.dataset.time=TIME;
 $('#compass').onclick=()=>{const t=controls.target.clone();const d=camera.position.distanceTo(t);const pol=controls.getPolarAngle();flyRaw(new THREE.Vector3(t.x,t.y+d*Math.cos(pol),t.z+d*Math.sin(pol)),t,700)};
 const lights=scene.children.filter(o=>o.isLight);const DAYL=lights.map(l=>l.intensity);
-function setNight(on){S.night=on;$('#vnight').classList.toggle('ut-on',on);$('#vnight').setAttribute('aria-pressed',on);rootEl.classList.toggle('ut-night',on);stage.style.setProperty('--stage-bg',on?'#151821':'#E9E4DC');
+function setNight(on){S.night=on;rootEl.classList.toggle('ut-night',on);rootEl.dataset.mapTheme=on?'night':'day';stage.style.setProperty('--stage-bg',on?'#151821':'var(--color-base-200,#E9E4DC)');
   lights.forEach((l,i)=>{l.intensity=DAYL[i]*(on?(l.isHemisphereLight?.35:.22):1);if(l.isHemisphereLight)l.color.set(on?'#8FA3D9':'#ffffff')});
   MT.vidrio.emissive.set(on?'#FFC46B':'#000000');MT.vidrio.emissiveIntensity=on?1.1:0;MT.azotea.color.set(on?'#9A9488':'#E2D9CC');dotM.color.set(on?'#7FD3FF':'#092d48');pinM.emissive.set(on?'#7A4300':'#000000')}
-$('#vnight').onclick=()=>setNight(!S.night);
+// El tema de la app manda (nexus-dark = modo noche). `theme-changed` de MaryUI llega síncrono dentro del callback de la View Transition
+// del cambio de tema (nexusSwitchTheme): se recolorea y se pinta un cuadro en ese mismo turno para que la captura nueva ya traiga el mapa.
+const isDark=()=>document.documentElement.dataset.theme==='nexus-dark';
+const syncTheme=()=>{setNight(isDark());stage._renderer?.render(scene,camera)};
+window.addEventListener('theme-changed',syncTheme,sig);
+setNight(isDark());
 
 // ---------- hoja inferior (móvil) ----------
 const SNAP={peek:()=>panel.clientHeight-150,half:()=>panel.clientHeight*.5,full:()=>0};let sheet='peek';

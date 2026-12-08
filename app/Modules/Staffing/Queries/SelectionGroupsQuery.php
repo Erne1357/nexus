@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Los grupos que entran a una selección (tarea 1.33, diseño 6.12): los no cancelados de sus cargas incluidas
- * (`staffing_selection_loads`), de todos sus campus (M1). También dice qué selección viva tiene una carga.
+ * (`staffing_selection_loads`), de todos sus campus (M1). Un grupo es de la carga del departamento que lo imparte (GD-01). También dice qué selección viva tiene una carga.
  */
 final class SelectionGroupsQuery
 {
@@ -30,7 +30,7 @@ final class SelectionGroupsQuery
                 ->join('academic_loads', 'academic_loads.id', '=', 'staffing_selection_loads.academic_load_id')
                 ->whereColumn('academic_loads.term_id', 'groups.term_id')
                 ->whereColumn('academic_loads.modality_id', 'groups.modality_id')
-                ->whereColumn('academic_loads.department_id', 'groups.department_id')
+                ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->where('staffing_selection_loads.selection_id', $selection->getKey()));
     }
 

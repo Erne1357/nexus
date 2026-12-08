@@ -68,8 +68,8 @@
                                         <div class="min-w-0 space-y-1">
                                             <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                                                 <p class="flex min-w-[10rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <b class="min-w-0 break-words">{{ $row['name'] }}</b>
-                                                    @if ($me)<span class="badge badge-info badge-sm">tú</span>@endif
+                                                    <x-core::teacher-link :id="$row['teacher_id']" :name="$row['name']" :title="$row['name']" class="min-w-0" />
+                                                    @if ($me)<x-core::status-badge tone="info" label="tú" :icon="false" class="badge-sm" />@endif
                                                     {{-- Lugar de las etiquetas cortas por fila: «Puesto administrativo» (SEL-07, 1.54). --}}
                                                     <span class="contents" data-slot="order-row-tags">@if ($row['admin_post'] !== null)<x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$row['admin_post']" data-testid="order-admin-post" />@endif</span>
                                                 </p>

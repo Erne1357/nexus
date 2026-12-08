@@ -5,12 +5,15 @@ use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Scheduling\Actions\SetGroupCapacity;
 use App\Modules\Scheduling\Queries\CampusGroupCountsQuery;
 use App\Modules\Staffing\Queries\CurrentLoad;
+use App\Modules\Staffing\Queries\CurrentLoadGroup;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use App\Modules\Staffing\Queries\CurrentLoadSubject;
 use Illuminate\Support\Facades\Auth;
@@ -173,7 +176,7 @@ new #[Title('Carga actual')] class extends Component
     #[On('current-load-changed')]
     public function refreshed(): void {}
 
-    public function with(CurrentLoadQuery $query, CampusGroupCountsQuery $counts, Actor $context): array
+    public function with(CurrentLoadQuery $query, CampusGroupCountsQuery $counts, Actor $context, EntityLinkUrls $links): array
     {
         $modality = $this->modalityId === null ? null : $this->modalityOptions()->first(fn (Modality $option): bool => $option->getKey() === $this->modalityId);
         $scope = [
@@ -193,6 +196,7 @@ new #[Title('Carga actual')] class extends Component
         $board = $query->board((string) $this->termId, (string) $this->modalityId, $this->departmentId, $this->campusId);
         $visible = $board->filtered($this->state, $this->careerFilter, $this->search);
         $this->syncCapacities($visible);
+        $this->primeLinks($links, $visible);
         $gate = Gate::forUser(Auth::user());
         $spaceAllowed = [];
         $manageAllowed = [];
@@ -222,6 +226,21 @@ new #[Title('Carga actual')] class extends Component
                 'sin_espacio' => 'Espacio sin marcar',
             ],
         ];
+    }
+
+    /**
+     * LV-02: resuelve de una vez a qué docentes, salones y materias de los grupos a la vista puede ir quien mira, para que
+     * los enlaces de cada renglón no pregunten uno por uno.
+     *
+     * @param  list<CurrentLoadSubject>  $visible
+     */
+    private function primeLinks(EntityLinkUrls $links, array $visible): void
+    {
+        $rows = array_merge(...array_map(fn (CurrentLoadSubject $subject): array => $subject->groups, $visible));
+
+        $links->prime(EntityType::Subject, array_map(fn (CurrentLoadSubject $subject): string => $subject->subject->id, $visible));
+        $links->prime(EntityType::Teacher, array_map(fn (CurrentLoadGroup $row): ?string => $row->group->teacher_id, $rows));
+        $links->prime(EntityType::Room, array_merge(...array_map(fn (CurrentLoadGroup $row): array => array_column($row->chips, 'roomId'), $rows)));
     }
 
     /**

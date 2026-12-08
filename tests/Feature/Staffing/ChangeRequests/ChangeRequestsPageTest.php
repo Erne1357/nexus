@@ -96,6 +96,15 @@ describe('lista', function () {
             ->assertSeeInOrder(['Marisol Quiñones Duarte', 'Fundamentos de Programación', '1A', 'ISC', 'Pendiente', 'Horario', 'Martes y jueves de 10 a 12']);
     });
 
+    it('LV-02: la carrera del renglón es x-core::career-tag con su nombre, no texto suelto', function () {
+        $request = crRequest($this->g1, $this->w->teacherUser, 'pending');
+        $tag = domOf(crPage($this->w->jefeSc)->html())->querySelector('[data-request="'.$request->id.'"] abbr');
+
+        expect($tag)->not->toBeNull()
+            ->and(trim($tag->firstChild->textContent))->toBe('ISC')
+            ->and($tag->getAttribute('title'))->not->toBe('');
+    });
+
     it('filtra por estado, por tipo y por texto sin importar acentos', function () {
         $pending = crRequest($this->g1, $this->w->teacherUser, 'pending');
         $room = crRequest($this->g2, $this->w->otherTeacherUser, 'approved', ['kind' => 'room']);
@@ -151,6 +160,8 @@ describe('lista', function () {
 
     it('la página completa hace un número constante de consultas', function () {
         $count = function (): int {
+            // Los enlaces (LV-02) se recuerdan por petición; entre dos «peticiones» de la prueba se olvidan, como en producción.
+            app()->forgetScopedInstances();
             DB::flushQueryLog();
             DB::enableQueryLog();
             crPage($this->w->jefeSc);

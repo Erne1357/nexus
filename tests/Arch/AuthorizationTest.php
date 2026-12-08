@@ -55,6 +55,10 @@ const ROLE_NAMING_EXCEPTIONS = [
     'app/Modules/CatalogValidation/Database/Seeders/CatalogValidationDemoSeeder.php',
     // «Personal» de Comunicación y Difusión nombra y termina el puesto de personal de área (CO-02).
     'app/Modules/Communication/Queries/UnitStaffQuery.php',
+    // Las pestañas son del puesto de personal de área (CO-14): solo él lleva límite y lo que se reparte es lo que él concede.
+    'app/Modules/Core/Actions/AppointRole.php',
+    'app/Modules/Core/Actions/SetAssignmentPermissions.php',
+    'app/Modules/Core/Rules/UnitTabRules.php',
     'app/Modules/Core/Actions/AppointCareerCoordinator.php',
     'app/Modules/Core/Actions/EndRoleAssignment.php',
     'app/Modules/Core/Database/Factories/RoleAssignmentFactory.php',

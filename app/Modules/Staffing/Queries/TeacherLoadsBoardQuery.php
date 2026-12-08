@@ -51,7 +51,7 @@ final class TeacherLoadsBoardQuery
             ->where('groups.status', '<>', GroupStatus::Cancelled->value)
             ->orderBy('campuses.code')->orderBy('groups.code')
             ->toBase()
-            ->get(['groups.id', 'groups.teacher_id', 'groups.code', 'campuses.code as campus', 'subjects.code as subject_code', 'subjects.name as subject', DB::raw(SubjectTeacherHours::SQL.' as hours'), 'subjects.counts_teacher_hours']);
+            ->get(['groups.id', 'groups.teacher_id', 'groups.subject_id', 'groups.code', 'campuses.code as campus', 'subjects.code as subject_code', 'subjects.name as subject', DB::raw(SubjectTeacherHours::SQL.' as hours'), 'subjects.counts_teacher_hours']);
 
         $sessions = GroupSession::query()->whereIn('group_id', $groups->pluck('id')->all())
             ->orderBy('day')->orderBy('starts_at')
@@ -97,7 +97,7 @@ final class TeacherLoadsBoardQuery
                 self::labelsOf($kinds),
                 $kinds->contains(fn (TeacherPosition $position): bool => $position->kind === PositionKind::Honorarios),
                 $byCampus,
-                $mine->map(fn (object $group): array => ['code' => $group->code, 'subject' => $group->subject, 'subject_code' => $group->subject_code,
+                $mine->map(fn (object $group): array => ['id' => $group->id, 'code' => $group->code, 'subject_id' => $group->subject_id, 'subject' => $group->subject, 'subject_code' => $group->subject_code,
                     'campus' => $group->campus, 'hours' => (int) $group->hours, 'counts_teacher_hours' => (bool) $group->counts_teacher_hours])->values()->all(),
                 $weekly,
                 $load->teaching_hours,

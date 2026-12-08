@@ -11,8 +11,9 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * «Restablecer contraseña» desde el panel (CF-08, confirmado el 14 de noviembre de 2026): el admin manda el enlace de
- * AC-16 al correo institucional del usuario; el admin nunca ve ni pone una contraseña. Es la base de
+ * «Restablecer y enviar por correo» desde el panel (CF-08, confirmado el 14 de noviembre de 2026): el admin manda el enlace de
+ * AC-16 al correo institucional del usuario; el admin nunca ve ni pone una contraseña (sin correo es CF-10,
+ * ResetUserPasswordToDefault). Es la base de
  * SendPasswordResetLink (las reglas de AC-16, los enlaces de PasswordResetTokens y el correo PasswordResetLink), pero
  * la dispara el admin: dice por qué no (UserAccountRules::resetBlocker(), o que ya se le mandó uno hace menos de un
  * minuto, AC-17) y la bitácora lleva quién lo pidió como causante, a qué correo va y nunca el token. El token lleva al

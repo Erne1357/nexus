@@ -7,6 +7,8 @@ namespace App\Modules\Scheduling\Queries;
  * sesiones (en un campus con bloques de tiempo), su docente o el salón de alguna sesión presencial (en un campus que
  * usa salones).
  *
+ * `mixedRooms` (HC-23) es un aviso, no un pendiente: sus sesiones activas usan más de un salón; no cuenta en `isMissing()`.
+ *
  * Dónde cuenta por carrera (`placements`): en la carrera dueña, con su retícula y semestre, y en cada carrera con cupo
  * del grupo, en cada retícula suya donde está la materia y en el semestre que ahí tiene (como el editor de horarios).
  */
@@ -29,6 +31,7 @@ final readonly class GroupBoardStatus
         public bool $withoutRoom,
         public array $placements = [],
         public bool $inactiveTeacher = false,
+        public bool $mixedRooms = false,
     ) {}
 
     /**

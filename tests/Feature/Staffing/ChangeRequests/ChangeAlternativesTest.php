@@ -40,6 +40,7 @@ use App\Modules\Staffing\Jobs\ComputeChangeAlternatives;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Notifications\ChangeRequestApproved;
 use App\Modules\Staffing\Notifications\ChangeRequestPendingApplication;
+use App\Modules\Staffing\Queries\ChangeAlternativesQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -603,3 +604,22 @@ it('alcance: el jefe de otro departamento, el coordinador y el docente no piden 
         ->and(fn () => app(ChooseChangeAlternative::class)->handle($request, $actor, $request->alternatives['items'][0]['id']))->toThrow(AuthorizationException::class)
         ->and($request->fresh()->status)->toBe(ChangeRequestStatus::Pending);
 })->with(['otro jefe', 'coordinador', 'docente']);
+
+it('GD-01: en la semana del alumno tipo, un grupo de su materia que imparte otro departamento sale fijo con el que lo imparte', function () {
+    $s = alternativesScenario();
+    $otro = Department::factory()->create(['code' => 'CEA']);
+    $taught = Group::factory()->create([
+        'term_id' => $s['term']->id, 'campus_id' => $s['campus']->id, 'modality_id' => modalityOf('PRES')->id,
+        'subject_id' => Subject::factory()->create(['department_id' => $s['department']->id, 'theory_hours' => 4, 'practice_hours' => 0])->id,
+        'teaching_department_id' => $otro->id,
+        'owner_career_id' => $s['career']->id, 'study_plan_id' => $s['plan']->id, 'semester' => 1, 'code' => 'K', 'capacity' => 30,
+    ]);
+    alternativesWeek($taught, '11:00');
+
+    $week = app(ChangeAlternativesQuery::class)->for(alternativesRequest($s), 'pedido')['selected']['week'];
+    $items = collect($week['laid'])->flatten(1)->where('group_id', $taught->id);
+
+    expect($items)->not->toBeEmpty()
+        ->and($items->pluck('state')->unique()->all())->toBe(['fixed'])
+        ->and($items->pluck('mark')->unique()->all())->toBe(['Fija · CEA']);
+});

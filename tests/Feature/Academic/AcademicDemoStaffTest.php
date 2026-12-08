@@ -42,14 +42,14 @@ it('crea los usuarios de prueba con su alcance: Subdirección, jefe de Servicios
     $isic = Career::query()->where('code', 'ISIC')->sole();
     $iind = Career::query()->where('code', 'IIND')->sole();
     $sc = Department::query()->where('code', 'SC')->sole();
-    $context = fn (string $username): Actor => app(Actor::class)->forUser(User::query()->where('username', $username)->sole());
-    $coordinator = User::query()->where('username', 'coord.isc.c2')->sole();
+    $context = fn (string $username): Actor => app(Actor::class)->forUser(User::query()->whereUsername($username)->sole());
+    $coordinator = User::query()->whereUsername('coord.isc.c2')->sole();
 
     expect(DemoCatalog::staff()->pluck('username')->all())->toEqualCanonicalizing([
-        'subdir', 'jefe.se',
-        'jefe.cb', 'jefe.cea', 'jefe.ii', 'jefe.sc',
-        'jpd.cb.c2', 'jpd.cea.c2', 'jpd.ii.c2', 'jpd.sc.c2',
-        'coord.isc.c2', 'coord.ii.c2', 'coord.ige.c2', 'coord.il.c2', 'coord.la.c2', 'coord.cp.c2',
+        'SUBDIR', 'JEFE.SE',
+        'JEFE.CB', 'JEFE.CEA', 'JEFE.II', 'JEFE.SC',
+        'JPD.CB.C2', 'JPD.CEA.C2', 'JPD.II.C2', 'JPD.SC.C2',
+        'COORD.ISC.C2', 'COORD.II.C2', 'COORD.IGE.C2', 'COORD.IL.C2', 'COORD.LA.C2', 'COORD.CP.C2',
     ])
         ->and($context('coord.isc.c2')->allows(AcademicLoadPermission::ProposalView, Target::of(modality: modalityOf('PRES')->id, career: $isic->id)))->toBeTrue()
         ->and($context('coord.isc.c2')->allows(AcademicLoadPermission::ProposalView, Target::of(modality: modalityOf('PRES')->id, career: $iind->id)))->toBeFalse()
@@ -63,11 +63,11 @@ it('crea los usuarios de prueba con su alcance: Subdirección, jefe de Servicios
         ->and($context('subdir')->heldScopes()->sole()->campus_id)->toBeNull()
         ->and(RoleAssignment::query()->current()->where(['org_unit_id' => $sc->id, 'role' => Role::JefeDepartamento])->sole())
         ->campus_id->toBeNull()
-        ->user->username->toBe('jefe.sc')
-        ->and(RoleAssignment::query()->current()->where(['org_unit_id' => $sc->id, 'campus_id' => $c2->id, 'role' => Role::JefeProyectoDocente])->whereHas('user', fn ($query) => $query->where('username', 'jpd.sc.c2'))->exists())->toBeTrue()
+        ->user->username->toBe('JEFE.SC')
+        ->and(RoleAssignment::query()->current()->where(['org_unit_id' => $sc->id, 'campus_id' => $c2->id, 'role' => Role::JefeProyectoDocente])->whereHas('user', fn ($query) => $query->whereUsername('jpd.sc.c2'))->exists())->toBeTrue()
         ->and(RoleAssignment::query()->whereIn('role', [Role::Coordinador, Role::JefeProyectoDocente])->get())
         ->each(fn ($assignment) => $assignment->modality_id->toBe(modalityOf('PRES')->id)->campus_id->toBe($c2->id))
-        ->and(RoleAssignment::query()->current()->where(['org_unit_id' => app(OrgTree::class)->idOf(OrgTree::SCHOOL_SERVICES), 'role' => Role::JefeDepartamento])->sole()->user->username)->toBe('jefe.se')
+        ->and(RoleAssignment::query()->current()->where(['org_unit_id' => app(OrgTree::class)->idOf(OrgTree::SCHOOL_SERVICES), 'role' => Role::JefeDepartamento])->sole()->user->username)->toBe('JEFE.SE')
         ->and(DB::table('department_heads')->count())->toBe(0)
         ->and(Hash::check('password', $coordinator->password))->toBeTrue()
         ->and($coordinator->must_change_password)->toBeFalse();
@@ -83,8 +83,8 @@ it('completa el rol y el alcance de un usuario de prueba que una corrida anterio
     $this->seed(DemoSeeder::class);
     $this->seed(DemoSeeder::class);
 
-    $coordinator = User::query()->where('username', 'coord.isc.c2')->sole();
-    $subdirection = User::query()->where('username', 'subdir')->sole();
+    $coordinator = User::query()->whereUsername('coord.isc.c2')->sole();
+    $subdirection = User::query()->whereUsername('subdir')->sole();
 
     expect(app(Actor::class)->forUser($coordinator)->allows(AcademicLoadPermission::ProposalView, Target::of(modality: modalityOf('PRES')->id, career: Career::query()->where('code', 'ISIC')->value('id'))))->toBeTrue()
         ->and(app(Actor::class)->forUser($subdirection)->allows(FacilitiesPermission::BuildingView, Target::of(campus: $c2->id)))->toBeTrue()
@@ -100,7 +100,7 @@ it('con todos los departamentos nombra jefe también a los que no tienen carrera
     $heads = RoleAssignment::query()->current()->where('role', Role::JefeDepartamento)->pluck('org_unit_id');
 
     expect(Department::query()->where('is_active', true)->pluck('id')->diff($heads)->all())->toBe([])
-        ->and(DemoCatalog::staff()->pluck('username')->all())->toContain('jefe.ee', 'jefe.mm')
-        ->and(DemoCatalog::staff()->pluck('username')->filter(fn (string $username): bool => str_starts_with($username, 'jpd.'))->sort()->values()->all())
-        ->toBe(['jpd.cb.c2', 'jpd.cea.c2', 'jpd.ii.c2', 'jpd.sc.c2']);
+        ->and(DemoCatalog::staff()->pluck('username')->all())->toContain('JEFE.EE', 'JEFE.MM')
+        ->and(DemoCatalog::staff()->pluck('username')->filter(fn (string $username): bool => str_starts_with($username, 'JPD.'))->sort()->values()->all())
+        ->toBe(['JPD.CB.C2', 'JPD.CEA.C2', 'JPD.II.C2', 'JPD.SC.C2']);
 });

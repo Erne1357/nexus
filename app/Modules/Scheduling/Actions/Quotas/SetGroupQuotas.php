@@ -170,7 +170,7 @@ final class SetGroupQuotas
 
             $career = $careers[$careerId];
 
-            if ($career->department_id !== $group->department_id) {
+            if ($career->department_id !== $group->teachingDepartmentId()) {
                 $department = Department::withTrashed()->find($career->department_id)?->name;
 
                 throw ValidationException::withMessages(["quotas.{$careerId}" => "Propón primero el cupo a {$department}."]);

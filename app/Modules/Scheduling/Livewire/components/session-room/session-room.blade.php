@@ -50,7 +50,7 @@
                     <p class="text-sm break-words"><b class="font-mono">{{ $conflict['rule'] }}</b> {{ $conflict['message'] }}</p>
                 @endforeach
             @else
-                <div><x-core::status-badge tone="warning" label="Sin salón" icon="o-exclamation-triangle" /></div>
+                <div><x-core::missing-chip label="Sin salón" /></div>
             @endif
         </div>
     </div>
