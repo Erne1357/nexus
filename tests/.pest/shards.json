@@ -88,6 +88,7 @@
         "Tests\\Browser\\Scheduling\\CampusMapStallsTest": 101.4,
         "Tests\\Browser\\Scheduling\\CampusMapTest": 7.6455,
         "Tests\\Browser\\Scheduling\\CampusMapTreesFileTest": 15.0,
+        "Tests\\Browser\\Scheduling\\CampusMapTreesTest": 72.1,
         "Tests\\Browser\\Scheduling\\ParallelsTest": 16.6265,
         "Tests\\Browser\\Scheduling\\ReanalysisBatchTest": 16.4365,
         "Tests\\Browser\\Scheduling\\ReanalysisOpenGroupTest": 5.4507,
@@ -903,6 +904,6 @@
         "Tests\\Unit\\Students\\SubjectStandingTest": 0.0546,
         "Tests\\Unit\\Students\\TrajectorySimulatorTest": 0.2082
     },
-    "checksum": "8b6c94395c8e22da87bef3159896e787",
-    "updated_at": "2026-12-07T23:14:01-06:00"
+    "checksum": "be5614bb68c002aa66cbed1ae2639e2f",
+    "updated_at": "2026-12-08T01:53:38-06:00"
 }
