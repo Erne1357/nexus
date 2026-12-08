@@ -5,7 +5,11 @@
     libre: «Con este grupo llevarías…» y el salón en pestañas Lista y Mapa; al pie, «Tomar en 704». Si es suyo y está en
     su turno, «Soltar grupo». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
+    Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
+    para quien asigna, quien lo tiene es `x-core::teacher-link`; el docente ve solo «Asignado» o «Elección previa», sin
+    nombre (SEL-05). Lo suyo va en lila con el riel y «Tú» (LV-01). Los ids los prepara la clase (prime).
 --}}
+@use('App\Modules\Core\Support\AssignedSurface')
 @use('App\Modules\Scheduling\Validation\Minutes')
 @use('App\Modules\Staffing\Rules\AdministrativeCap')
 @use('App\Modules\Staffing\Rules\LoadBand')
@@ -35,7 +39,7 @@
                                 <span class="text-xl font-bold">Asignar</span>
                             @endif
                             <span class="font-mono text-xl font-semibold">{{ $code }}</span>
-                            <span class="block text-lg font-bold">{{ $card['subject_name'] }}</span>
+                            <span class="block text-lg font-bold"><x-core::subject-link :id="$card['subject_id']" :name="$card['subject_name']" /></span>
                         </h2>
                         <p class="mt-1 text-sm text-neutral">
                             {{ $card['schedule'] }}@if ($card['semester']) · semestre {{ $card['semester'] }}@endif @if ($card['department']) · materia de {{ $card['department'] }}@endif
@@ -77,22 +81,21 @@
                     </dl>
 
                     @if ($card['taken'] && ! $card['mine'])
-                        <p class="flex items-center gap-2 text-sm" data-testid="selection-owner">
-                            <x-icon name="o-lock-closed" class="h-4 w-4 text-neutral" aria-hidden="true" />
-                            {{-- Sin directivas pegadas a una palabra («asignado@endif»): Blade no las compila y salían tal cual. --}}
-                            @php($roomsHtml = $card['rooms'] === [] ? '' : ' · salón <b class="font-mono">'.e(implode(', ', $card['rooms'])).'</b>')
-                            <span>
-                                @if ($card['teacher'] !== null)
-                                    {{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }} <b>{{ $card['teacher'] }}</b>{!! $roomsHtml !!}.
-                                @else
-                                    <span class="badge badge-sm border-standing-seleccionada-border bg-transparent font-semibold text-standing-seleccionada-content" data-testid="selection-taken">Asignado</span>
-                                    Este grupo ya fue asignado{!! $roomsHtml !!}.
-                                @endif
-                                @if ($assigning)
-                                    Si lo asignas a otro, se le quita.
-                                @endif
-                            </span>
-                        </p>
+                        <div class="{{ AssignedSurface::SURFACE }} flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field border {{ AssignedSurface::BORDER }} py-2.5 ps-5 pe-3 text-sm" data-testid="selection-owner">
+                            @if ($card['teacher'] !== null)
+                                <span>{{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }}</span>
+                                <x-core::teacher-link :id="$card['teacher_id']" :name="$card['teacher']" />
+                            @else
+                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'])
+                                <span>{{ ($card['prior'] ?? false) ? 'Su docente lo trae por elección previa' : 'Este grupo ya fue asignado' }}</span>
+                            @endif
+                            @foreach ($card['room_refs'] ?? [] as $room)
+                                <span class="inline-flex items-center gap-1"><span class="text-neutral">{{ $loop->first ? 'salón' : '·' }}</span><x-core::room-link :id="$room['id']" :code="$room['code']" /></span>
+                            @endforeach
+                            @if ($assigning)
+                                <span class="basis-full">Si lo asignas a otro, se le quita.</span>
+                            @endif
+                        </div>
                     @endif
 
                     @if ($unassigning)
@@ -109,15 +112,15 @@
                         @enderror
                     @elseif (! $assigning)
                         @if ($card['mine'])
-                            <div role="note" class="alert alert-info alert-soft items-start text-sm">
-                                <x-icon name="o-check-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
+                            <div role="note" class="{{ AssignedSurface::SURFACE }} flex items-start gap-2.5 rounded-field border {{ AssignedSurface::BORDER }} py-2.5 ps-5 pe-3 text-sm" data-testid="selection-mine">
+                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'])
                                 <div>
-                                    <p class="font-semibold">Es tuyo</p>
+                                    <p class="font-semibold">Es tuyo{{ ($card['prior'] ?? false) ? ' · elección previa' : '' }}</p>
                                     <p>
-                                        @if ($card['rooms'] === [])
+                                        @if (($card['room_refs'] ?? []) === [])
                                             Salón: <b>sin salón</b>; lo asigna la jefatura.
                                         @else
-                                            Salón: <b class="font-mono">{{ implode(', ', $card['rooms']) }}</b>.
+                                            Salón: @foreach ($card['room_refs'] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last), @endif @endforeach.
                                         @endif
                                         @if ($releasable)
                                             Lo puedes soltar mientras dure tu turno.

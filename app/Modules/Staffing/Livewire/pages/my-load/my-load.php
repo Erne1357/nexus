@@ -3,6 +3,8 @@
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Term;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\Group;
@@ -156,7 +158,7 @@ new #[Title('Mi carga')] class extends Component
         }
     }
 
-    public function with(Actor $context, MyLoadQuery $query, MyChangeRequestsQuery $requests): array
+    public function with(Actor $context, MyLoadQuery $query, MyChangeRequestsQuery $requests, EntityLinkUrls $links): array
     {
         $user = $context->user();
         abort_unless($user !== null && $context->allows(StaffingPermission::MyLoadView, Target::ownedBy((string) $user->getKey())), 403);
@@ -168,6 +170,10 @@ new #[Title('Mi carga')] class extends Component
         $term = $terms->selected($context, $teacher, $this->period);
         $load = $term === null || $teacher === null ? null : $query->forTeacher($teacher, $term);
         $fromSii = ($load['source'] ?? 'nexus') === 'sii';
+        // LV-02: la materia y el salón de cada bloque de la semana, de una vez.
+        $blocks = $load === null ? [] : array_merge(...array_values(array_column($load['days'], 'blocks')));
+        $links->prime(EntityType::Subject, array_column($blocks, 'subject_id'));
+        $links->prime(EntityType::Room, array_column($blocks, 'room_id'));
 
         $mine = $load === null ? null : $requests->forTeacher($teacher, (string) $user->getKey(), $term);
         $options = $load === null ? [] : self::optionsFor($load['groups'], $mine['groups']);

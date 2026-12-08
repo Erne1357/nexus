@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\Sessions\AssignSessionRoom;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\AssignTeacher;
@@ -281,7 +283,7 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns, SelectionRoomOptionsQuery $rooms, SelectionOrderQuery $order): array
+    public function with(Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns, SelectionRoomOptionsQuery $rooms, SelectionOrderQuery $order, EntityLinkUrls $links): array
     {
         $selection = $this->selection($timetable);
         $group = $this->show && $this->groupId !== null ? $timetable->group($selection, $this->groupId) : null;
@@ -308,6 +310,7 @@ new class extends Component
         $changesRoom = $canAssignRoom && $this->roomId !== null && $this->roomId !== '';
         $candidates = $assigning ? $timetable->candidates($selection, $group, $order->forSelection($selection)) : [];
         $needle = mb_strtolower(trim($this->teacherSearch));
+        $this->primeLinks($links, $card, $options);
 
         return [
             'card' => $card,
@@ -353,6 +356,24 @@ new class extends Component
     /**
      * Si es el turno del docente de la sesión.
      */
+    /**
+     * Prepara de una vez los enlaces del drawer (LV-02): la materia, el docente (solo si se reveló, SEL-05) y los
+     * salones del grupo y de «No se pueden elegir» y el elegido.
+     *
+     * @param  array<string, mixed>  $card
+     * @param  array{eligible: list<array<string, mixed>>, rejected: list<array<string, mixed>>}  $options
+     */
+    private function primeLinks(EntityLinkUrls $links, array $card, array $options): void
+    {
+        $links->prime(EntityType::Subject, [$card['subject_id'] ?? null]);
+        $links->prime(EntityType::Teacher, [$card['teacher_id'] ?? null]);
+        $links->prime(EntityType::Room, [
+            ...array_column($card['room_refs'] ?? [], 'id'),
+            ...array_column($options['rejected'], 'id'),
+            ...array_column($options['eligible'], 'id'),
+        ]);
+    }
+
     private function inTurn(Selection $selection, Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns): bool
     {
         $user = $context->user();

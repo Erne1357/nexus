@@ -8,10 +8,12 @@ use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -95,6 +97,46 @@ it('HC-17: muestra todos los grupos del departamento en todos los campus con su 
         ->assertSee('Sin docente')
         ->assertSee('C1')
         ->assertSee('C2');
+});
+
+describe('lenguaje de la carga (tarea 1.121)', function () {
+    it('LV-01: el grupo suyo va en lila con el riel y «Asignado a ti», el de otro en lila con «Asignado» sin nombre (SEL-05) y el libre con borde sólido y el faltante', function () {
+        $mine = offerGroup($this->sc, $this->c2, ['code' => 'MIO', 'teacher_id' => $this->me->id]);
+        $theirs = offerGroup($this->sc, $this->c2, ['code' => 'OTR', 'teacher_id' => $this->colleague->id]);
+        $free = offerGroup($this->sc, $this->c1, ['code' => 'LIB']);
+
+        $dom = domOf(Livewire::actingAs($this->user)->test('staffing::pages.offer')->html());
+        $mineCard = $dom->querySelector('[data-testid="offer-group-'.$mine->id.'"]');
+        $theirCard = $dom->querySelector('[data-testid="offer-group-'.$theirs->id.'"]');
+        $freeCard = $dom->querySelector('[data-testid="offer-group-'.$free->id.'"]');
+
+        expect($mineCard->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and(trim($mineCard->querySelector('[data-assigned-mark="mine"]')?->textContent ?? ''))->toBe('Asignado a ti')
+            ->and($theirCard->getAttribute('class'))->toContain('bg-assigned')->not->toContain(AssignedSurface::SURFACE)
+            ->and($theirCard->querySelector('[data-testid="offer-taken"]')?->getAttribute('data-assigned-mark'))->toBe('taken')
+            ->and($theirCard->textContent)->not->toContain('Óscar Nájera')
+            ->and($freeCard->getAttribute('class'))->not->toContain('bg-assigned')->not->toContain('border-dashed')
+            ->and(array_map(fn ($chip): string => trim($chip->textContent), iterator_to_array($freeCard->querySelectorAll('[data-missing]'))))->toBe(['Sin horario', 'Sin docente'])
+            ->and($freeCard->querySelector('[title="Campus I"]')?->textContent)->toContain('C1');
+    });
+
+    it('LV-02: la materia del renglón y, en el panel, el salón enlazan a donde quien mira puede ir, sin resolver nada uno por uno', function () {
+        $building = Building::factory()->create(['campus_id' => $this->c2->id, 'map_key' => 'edificio-lc']);
+        $room = Room::factory()->create(['building_id' => $building->id, 'code' => 'LC-1', 'map_key' => 'lc-1']);
+        $group = offerGroup($this->sc, $this->c2, ['code' => 'ENL']);
+        GroupSession::factory()->inRoom($room)->create(['group_id' => $group->id]);
+
+        $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $group->id);
+        $dom = domOf($page->html());
+        $card = $dom->querySelector('[data-testid="offer-group-'.$group->id.'"]');
+        $panelRoom = $dom->querySelector('[data-testid="offer-drawer"] a[data-entity="room"]');
+
+        expect($card->querySelector('a'))->toBeNull()
+            ->and($card->querySelector('[data-entity="room"]')?->textContent)->toContain('LC-1')
+            ->and($panelRoom?->getAttribute('href'))->toBe(route('home', ['lugar' => 's:lc-1']))
+            ->and($dom->querySelector('[data-testid="offer-drawer"] [data-entity="subject"]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+    });
 });
 
 it('HC-17: no muestra la oferta mientras la carga está en borrador o propuesta, y sí desde staffing en adelante', function () {

@@ -10,8 +10,14 @@
     segmento «Entre tus 3 primeros» y, en el panel, su lugar y su desglose. «Asignado a ti» y las marcas van siempre.
 
     Con una orden de selección viva a la vista (tarea 1.33), la pantalla es su horario: offer/selection/page.
+
+    Lenguaje de la carga (tarea 1.121): todo grupo con docente va en lila (LV-01): el suyo con el riel de 4 px y «Tú», el
+    de otro con «Asignado» y sin nombre (SEL-05); sin docente, borde sólido y el faltante «Sin docente» (LV-03). La
+    materia del renglón es `x-core::subject-link`; dentro de la ficha (un botón) el salón va como texto con el estilo del
+    enlace y el enlace al mapa queda en el panel. El campus es `x-core::campus-tag`.
 --}}
 @use('App\Modules\Core\Enums\StatusTone')
+@use('App\Modules\Core\Support\AssignedSurface')
 <div class="relative space-y-4 overflow-x-clip" x-data="{ opener: null }"
     x-init="$wire.$watch('showDrawer', (open) => { if (! open) { $nextTick(() => { if (opener?.isConnected) { opener.focus(); } }); } })"
     x-on:click.capture="opener = $event.target.closest('[data-opener]') ?? opener">
@@ -98,7 +104,7 @@
                     @foreach ($inSemester->groupBy('subject_code') as $subjectCode => $ofSubject)
                         <div class="grid gap-x-5 gap-y-2 border-t border-base-300 px-4 py-3.5 first:border-t-0 xl:grid-cols-[14.5rem_minmax(0,1fr)]" wire:key="subj-{{ $number }}-{{ $subjectCode }}" data-testid="offer-subject-{{ $subjectCode }}">
                             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 xl:block">
-                                <b class="block text-base leading-snug">{{ $ofSubject->first()['subject_name'] }}</b>
+                                <b class="block text-base leading-snug"><x-core::subject-link :id="$ofSubject->first()['subject_id'] ?? null" :name="$ofSubject->first()['subject_name']" /></b>
                                 <span class="font-mono text-sm text-neutral">{{ $subjectCode }}</span>
                                 @if ($showRanking)
                                     @php($best = $ofSubject->filter(fn ($g) => $g['rank'] !== null)->sortBy('rank')->first() ?? $ofSubject->first())
@@ -112,13 +118,13 @@
                                 @foreach ($ofSubject as $group)
                                     <button type="button" wire:click="open('{{ $group['id'] }}')" wire:key="group-{{ $group['id'] }}" data-opener data-testid="offer-group-{{ $group['id'] }}"
                                         @class([
-                                            'flex min-w-0 flex-col gap-1.5 rounded-field border px-3 py-2.5 text-left hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary',
-                                            'border-info/40 bg-info/5' => $group['is_mine'],
-                                            'border-base-300 bg-base-100' => ! $group['is_mine'],
-                                            'border-dashed' => ! $group['taken'],
+                                            'flex min-w-0 flex-col gap-1.5 rounded-field border py-2.5 pe-3 text-left focus-visible:outline-2 focus-visible:outline-primary',
+                                            'ps-4 border-assigned-border hover:border-assigned-content '.AssignedSurface::SURFACE => $group['is_mine'],
+                                            'ps-3 bg-assigned hover:border-assigned-border '.AssignedSurface::BORDER => $group['taken'] && ! $group['is_mine'],
+                                            'ps-3 border-base-content/50 bg-base-100 hover:bg-base-200' => ! $group['taken'],
                                         ])>
                                         <span class="flex items-center gap-2">
-                                            <b class="font-mono text-base">{{ $group['code'] }}</b>
+                                            <b @class(['font-mono text-base', AssignedSurface::KEY => $group['taken']])>{{ $group['code'] }}</b>
                                             <span class="text-sm text-neutral">{{ $group['career'] }}</span>
                                             @if ($showRanking || $group['is_mine'])
                                                 <span class="ml-auto">@include('staffing::offer.position', ['group' => $group])</span>
@@ -128,22 +134,27 @@
                                             @forelse ($group['schedule'] as $line)
                                                 <span class="whitespace-nowrap">{{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span></span>@if (! $loop->last) · @endif
                                             @empty
-                                                <span class="text-neutral">Sin horario</span>
+                                                <x-core::missing-chip label="Sin horario" />
                                             @endforelse
                                         </span>
-                                        <span class="flex items-center gap-1.5 text-sm">
-                                            <b class="font-mono">{{ $group['rooms'] === [] ? '—' : implode(', ', $group['rooms']) }}</b>
-                                            <span class="badge badge-neutral badge-soft badge-sm font-mono" title="{{ $group['campus_name'] }}">{{ $group['campus_code'] }}</span>
+                                        <span class="flex flex-wrap items-center gap-1.5 text-sm">
+                                            @forelse ($group['rooms'] as $room)
+                                                <x-core::room-link :code="$room" :link="false" />@if (! $loop->last)<span class="text-neutral" aria-hidden="true">,</span>@endif
+                                            @empty
+                                                <b class="font-mono">—</b>
+                                            @endforelse
+                                            <x-core::campus-tag :campus="($group['campus_code'] ?? '') === '' ? null : (object) ['code' => $group['campus_code'], 'name' => $group['campus_name']]" />
                                         </span>
-                                        <span class="truncate text-sm">
-                                            @if ($group['is_mine'])
-                                                <b>Tú</b>
-                                            @elseif ($group['taken'])
-                                                <span class="badge badge-neutral badge-sm font-semibold" data-testid="offer-taken">Asignado</span>
-                                            @else
-                                                <span class="font-semibold text-warning">Sin docente</span>
-                                            @endif
-                                        </span>
+                                        {{-- Lo suyo ya lo dice «Asignado a ti» arriba a la derecha (offer/position). --}}
+                                        @unless ($group['is_mine'])
+                                            <span class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
+                                                @if ($group['taken'])
+                                                    @include('staffing::offer.assigned-mark', ['markKind' => 'taken', 'markTestid' => 'offer-taken'])
+                                                @else
+                                                    <x-core::missing-chip label="Sin docente" />
+                                                @endif
+                                            </span>
+                                        @endunless
                                         @if ($group['marks'] !== [])
                                             <span class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs font-medium" data-testid="offer-marks">
                                                 @foreach ($group['marks'] as $mark)
