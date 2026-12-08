@@ -355,7 +355,7 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 
 - `HC-01` — un docente no da dos sesiones a la vez en ningún campus: la base lo rechaza, el editor no guarda la sesión y el motor no escribe nada si queda.
 - `HC-02` — un salón no tiene dos sesiones a la vez: la base lo rechaza; al mover una sesión a una hora donde su salón está ocupado, la sesión pierde el salón.
-- `HC-03` — el alumno tipo (plan, semestre y campus) y cada paquete de primer semestre necesitan una combinación sin empalmes: choque duro que se guarda marcado. Con `scheduling.closing_waives_planned_conflicts` encendido no veta el cierre ni la publicación, pero sí pasar la carga a asignación.
+- `HC-03` — el alumno tipo (plan, semestre y campus) y cada paquete de primer semestre necesitan una combinación sin empalmes: choque duro que se guarda marcado. Con `scheduling.closing_waives_planned_conflicts` encendido no veta el cierre ni la publicación, ni pasar la carga a asignación.
 - `HC-04` — día del perfil de la modalidad, dentro de su ventana y alineado a sus bloques: se revisa antes de validar y rechaza la sesión.
 - `HC-05` — la capacidad no pasa la del salón: se guarda marcado; `SetGroupCapacity` no sube la capacidad más que el salón más chico.
 - `HC-06`, `HC-10`, `HC-11` — tipo de salón, préstamo aceptado y bloqueos: se guardan marcados. «Otro departamento» en HC-10 es cualquiera distinto del que imparte el grupo (GD-01).
@@ -387,7 +387,7 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 - **Ranking:** Staffing escucha `GroupsCreated`, `GroupScheduleChanged`, `GroupCancelled` y `GroupTeacherChanged`
   ([flujo 12](12-asignacion-docente.md)).
 - **Vetos de la carga:** `BlockStaffingWithHardConflicts` valida en el momento y veta pasar a asignación (desde
-  propuesta o ajustes) con choques duros de cualquier regla y, en una modalidad con bloques de tiempo, con grupos sin
+  propuesta o ajustes) con choques duros (sin HC-03 ni HC-12 mientras el parámetro de HC-15 esté encendido) y, en una modalidad con bloques de tiempo, con grupos sin
   sesiones; `BlockClosingWithPendingGroups` y `ClosingBlockersQuery` vetan el cierre (desde asignación o re-análisis) y
   la publicación (desde cerrada o aprobada), sin contar HC-03 ni HC-12 mientras el parámetro de HC-15 esté encendido; `ConfirmGroupsOnLoadClosing` confirma los grupos al cerrar ([flujo 09](09-estados-de-la-carga.md) y
   [flujo 15](15-validacion-cierre-y-aprobacion.md)).

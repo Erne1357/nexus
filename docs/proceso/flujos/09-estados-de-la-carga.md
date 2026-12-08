@@ -187,10 +187,10 @@ cierre muestran los motivos sin el id de la regla.
 - `SEL-11` y `SEL-20` — la orden de selección, o la apertura sin ella, pasa la carga a asignación desde borrador,
   propuesta o ajustes sin HC-14 (`OpenLoadForSelection`).
 - `HC-15` — cerrar y publicar exigen cero choques duros, grupos con horario, docente activo y salón, o su
-  justificación; tampoco se cierra con solicitudes pendientes ni acuerdos sin respuesta. Al cerrar y publicar no
-  cuentan el empalme del alumno tipo (HC-03) ni las horas semanales del grupo (HC-12) mientras el parámetro
-  `scheduling.closing_waives_planned_conflicts` esté encendido (su valor por omisión; `ClosingWaivedRules`). El veto
-  de choques duros al pasar a asignación cita el mismo id, pero cuenta también HC-03 y HC-12.
+  justificación; tampoco se cierra con solicitudes pendientes ni acuerdos sin respuesta. Al pasar a asignación
+  (o volver a ella), cerrar y publicar no cuentan el empalme del alumno tipo (HC-03) ni las horas semanales del grupo
+  (HC-12) mientras el parámetro `scheduling.closing_waives_planned_conflicts` esté encendido (su valor por omisión;
+  `ClosingWaivedRules`). El veto de choques duros al pasar a asignación cita el mismo id.
 - `HC-17` — desde asignación la oferta del departamento es visible para sus docentes.
 - `HC-18` — `load_transitions` solo se inserta: un trigger de PostgreSQL rechaza UPDATE, DELETE y TRUNCATE.
 - `MS36` — una carga publicada de una modalidad inactiva o borrada no sale de publicada; `M11` — desactivar una

@@ -5,11 +5,15 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ClosingWaivedRules;
+use App\Modules\Staffing\Queries\StaffingBlockersQuery;
 
 /*
 | La carga pasa a asignación de docentes (proposed → staffing, o adjusting → staffing) solo con grupos y sesiones sin
@@ -68,3 +72,31 @@ it('sin bloques de tiempo no pide horario', function () {
 
     expect(staffingVeto()->blocked())->toBeFalse();
 });
+
+/** Un grupo de 2 h con 3 h de sesión: solo choca HC-12 (horas semanales). */
+function hc12Group(): Group
+{
+    $group = loadGroup();
+    GroupSession::factory()->for($group)->on(1, '07:00', '10:00')->create();
+
+    return $group;
+}
+
+it('HC-15 (8 de diciembre de 2026): HC-12 no veta pasar ni volver a asignación con el parámetro encendido; apagado, sí', function (LoadStatus $from) {
+    hc12Group();
+
+    expect(staffingVeto($from)->blocked())->toBeFalse()
+        ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBe(0);
+
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
+
+    expect(staffingVeto($from)->reasons()[0])->toContain('1 grupo tiene choques duros')
+        ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBe(1);
+})->with([LoadStatus::Proposed, LoadStatus::Adjusting]);
+
+it('HC-15: veta aunque HC-12 esté tolerado si el grupo tiene además otro choque duro', function (LoadStatus $from) {
+    $room = Room::factory()->capacity(20)->create(['building_id' => Building::factory()->create(['campus_id' => loadCampus()->id])->id]);
+    GroupSession::factory()->for(loadGroup())->inRoom($room)->on(1, '07:00', '10:00')->create();
+
+    expect(staffingVeto($from)->reasons()[0])->toContain('1 grupo tiene choques duros');
+})->with([LoadStatus::Proposed, LoadStatus::Adjusting]);
