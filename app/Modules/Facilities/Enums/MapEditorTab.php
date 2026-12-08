@@ -47,6 +47,14 @@ enum MapEditorTab: string
     }
 
     /**
+     * Si la pestaña sale en la barra: Espacios no, se entra por el formulario de su edificio.
+     */
+    public function inTabBar(): bool
+    {
+        return $this !== self::Spaces;
+    }
+
+    /**
      * Si lo que lista va dentro de un edificio (true), afuera (false) o da igual (null).
      */
     public function inBuilding(): ?bool

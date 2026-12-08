@@ -95,9 +95,12 @@ it('con un piso alto abierto, el punto leído es el que se tocó sobre sus espac
         JS);
     $read = fn (int $x, int $z): string => '(() => { const p = window.__points.at(-1); return Math.hypot(p.x - '.$x.', p.z - '.$z.') < 0.05 ? "leído" : JSON.stringify(p); })()';
 
-    $page->script(mapEditorOnce('window.__click("[data-testid=tab-spaces]")'));
+    // Se llega a los espacios por el formulario del edificio: tocarlo en Edificios lo abre, y «Espacios» y «Piso 2» siguen.
+    $page->script(mapEditorOnce('window.__tap(220, 10)'));
     $page->wait(2);
-    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "'.$other->building_id.'")'));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-building-spaces]")'));
+    $page->wait(2);
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-floor-2]")'));
     $page->wait(2)
         ->assertScript('[window.UbicaTec.state.open, window.UbicaTec.state.floor]', [$other->key, 2])
         // Lejos del centro de la pantalla: en el centro el suelo y el piso alto caen en el mismo pixel.
@@ -110,7 +113,7 @@ it('con un piso alto abierto, el punto leído es el que se tocó sobre sus espac
         ->assertScript('(() => { const a = window.UbicaTec.screenOf(235, 17), b = window.__screen(235, 7.9, 17); return Math.hypot(a.x - b.x, a.y - b.y) < 1; })()', true);
 
     // Sin interior abierto se lee el suelo, como siempre.
-    $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-building]", "")'));
+    $page->script(mapEditorOnce('window.__click("[data-testid=map-building-back]")'));
     $page->wait(2)->assertScript('window.UbicaTec.state.open', null);
     $page->script(mapEditorOnce('window.__tapScene(235, 0, 17)'));
     $page->assertScript($read(235, 17), 'leído')->assertNoJavaScriptErrors();

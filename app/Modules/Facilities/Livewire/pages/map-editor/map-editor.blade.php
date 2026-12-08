@@ -4,7 +4,7 @@
     con la dirección del borrador). Sin la bandera `nexus.campus_map_3d` queda un aviso en lugar del visor. Sin mapa en la
     base, el aviso del comando que lo carga.
 
-    Cada pestaña lleva su botón de alta (`$newLabel`) y su formulario. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio;
+    Cada pestaña lleva su botón de alta (`$newLabel`) y su formulario. La de Espacios (dentro de un edificio, sin pestaña en la barra) lleva la cabecera «← edificio» y los botones de piso;
     la de Estacionamientos, su filtro de estacionamiento (`$parkingOptions`), y su alta pide primero el estacionamiento.
 
     Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña,
@@ -72,8 +72,8 @@
     @else
         <div role="tablist" aria-label="Grupos de elementos del mapa" class="tabs tabs-border mb-4 flex-nowrap overflow-x-auto" data-testid="map-editor-tabs">
             @foreach ($tabs as $key => $label)
-                <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" data-testid="tab-{{ $key }}"
-                    wire:click="$set('tab', '{{ $key }}')" @class(['tab shrink-0', 'tab-active font-bold' => $tab === $key])>
+                <button type="button" role="tab" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}" data-testid="tab-{{ $key }}"
+                    wire:click="$set('tab', '{{ $key }}')" @class(['tab shrink-0', 'tab-active font-bold' => $activeTab === $key])>
                     {{ $label }}
                 </button>
             @endforeach
@@ -95,14 +95,18 @@
                         @endif
                     </div>
 
-                    @if ($buildingOptions !== null)
-                        <div class="mb-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]" data-testid="map-editor-filters">
-                            <x-select wire:model.live="buildingFilter" :options="$buildingOptions" placeholder="Todos los edificios" placeholder-value="" aria-label="Edificio" data-testid="map-filter-building" />
-                            <x-select wire:model.live="floorFilter" :options="[['id' => 1, 'name' => 'Piso 1'], ['id' => 2, 'name' => 'Piso 2']]" placeholder="Todos los pisos" placeholder-value="" aria-label="Piso" data-testid="map-filter-floor" />
+                    @if ($buildingElement !== null)
+                        <div class="mb-3 flex flex-wrap items-center gap-3" data-testid="map-editor-filters">
+                            <x-button :label="'← '.$buildingElement->listLabel" class="btn-ghost btn-sm" wire:click="backToBuilding" data-testid="map-building-back" />
+                            @if (($buildingElement->attributes['floors'] ?? 1) > 1)
+                                <div class="join" role="group" aria-label="Piso">
+                                    @foreach ([1, 2] as $floor)
+                                        <button type="button" wire:click="$set('floorFilter', {{ $floor }})" data-testid="map-floor-{{ $floor }}" aria-pressed="{{ $floorFilter === $floor ? 'true' : 'false' }}"
+                                            @class(['btn btn-sm join-item', 'btn-primary' => $floorFilter === $floor])>Piso {{ $floor }}</button>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
-                        @if ($newLabel === null)
-                            <p class="mb-3 text-sm text-neutral">Elige un edificio para dar de alta un espacio.</p>
-                        @endif
                     @endif
 
                     @if ($parkingOptions !== null)

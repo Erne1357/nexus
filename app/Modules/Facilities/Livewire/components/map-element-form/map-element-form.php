@@ -99,6 +99,10 @@ new class extends Component
     #[Locked]
     public int $rowCount = 0;
 
+    /** El elemento del edificio abierto, si tiene edificio del catálogo: la sección «Espacios» lo abre. */
+    #[Locked]
+    public ?string $spacesOf = null;
+
     /** El modal de «Eliminar». */
     public bool $showDelete = false;
 
@@ -137,6 +141,7 @@ new class extends Component
             $this->form['points'] = array_map(fn (array $point): string => MapCoordinate::format($point[0], $point[1]), $element->points);
             $this->photoPath = $element->attributes['photo'] ?? null;
             $this->isActive = $element->is_active;
+            $this->spacesOf = $element->kind === MapElementKind::Building && $element->building_id !== null ? $element->id : null;
             $this->deletable = $element->kind->deletable($element->building_id);
             $this->rowCount = $element->kind === MapElementKind::Parking ? $element->children()->where('kind', MapElementKind::StallRow)->count() : 0;
             $this->loadedAt = $element->updated_at?->toIso8601String();

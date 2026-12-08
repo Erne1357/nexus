@@ -7,6 +7,13 @@
 <form wire:submit="saveElement" class="space-y-4 rounded-box border border-base-300 bg-base-100 p-4" data-testid="map-element-form">
     <h2 class="text-lg font-semibold">{{ $heading }}</h2>
 
+    @if ($spacesOf !== null)
+        <div class="join" role="group" aria-label="Secciones del edificio" data-testid="map-building-sections">
+            <button type="button" class="btn btn-sm btn-primary join-item" aria-pressed="true">Datos</button>
+            <button type="button" class="btn btn-sm join-item" aria-pressed="false" wire:click="$dispatch('open-building-spaces', { elementId: '{{ $spacesOf }}' })" data-testid="map-building-spaces">Espacios</button>
+        </div>
+    @endif
+
     @include("facilities::map-editor.fields.{$view}")
 
     @if ($hasPhoto)
