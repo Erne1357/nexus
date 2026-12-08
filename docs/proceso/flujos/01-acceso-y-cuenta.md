@@ -11,7 +11,9 @@ control. Las cuentas del personal y de los docentes **nacen activas y sin acceso
 una **invitación de acceso**: un correo con el usuario y un enlace de 7 días para elegir la contraseña. Las de los
 alumnos las crea la migración del SII con su NIP. Al entrar, Nexus obliga a cambiar la contraseña por defecto o el
 NIP del SII y a aceptar el aviso de privacidad vigente; después la persona trabaja con su **perfil activo**. El admin
-da de baja, reactiva y restablece; la contraseña olvidada se recupera con un enlace al correo institucional. Lo que
+da de baja, reactiva y restablece (con un enlace al correo, o sin correo, con la contraseña por defecto y cambio
+obligatorio); la contraseña olvidada se recupera con un enlace al correo institucional. El usuario se guarda siempre en
+mayúsculas (AC-26). Lo que
 queda listo es una cuenta con acceso a la que [Personas, puestos y permisos](02-personas-puestos-y-permisos.md) le
 da sus puestos.
 
@@ -19,7 +21,7 @@ da sus puestos.
 
 | Actor | Permiso o puesto en el código | Qué hace aquí |
 |---|---|---|
-| Admin | puesto `admin`, con ese perfil activo; `core.user.create`, `core.user.update`, `core.user.invite`, `core.user.reset_password`, `core.user.deactivate`, `core.user.reactivate`, `core.access.manage` (candados de CF-03: ningún otro puesto los recibe) | Da de alta al personal, manda y reenvía invitaciones, restablece contraseñas, da de baja y reactiva cuentas, decide qué perfiles inician sesión |
+| Admin | puesto `admin`, con ese perfil activo; `core.user.create`, `core.user.update`, `core.user.invite`, `core.user.reset_password`, `core.user.deactivate`, `core.user.reactivate`, `core.access.manage` (candados de CF-03: ningún otro puesto los recibe) | Da de alta al personal, manda y reenvía invitaciones, restablece contraseñas (con correo o sin él), da de baja y reactiva cuentas, decide qué perfiles inician sesión |
 | Persona del personal (docentes incluidos) | cualquier puesto del personal, o ninguno | Activa su acceso con la invitación, entra, cambia su contraseña, acepta el aviso de privacidad, cambia de perfil y de periodo. Quien entra sin ningún puesto (lo permite «Personal sin puesto», encendido por omisión) no tiene perfil activo ni permisos: queda en Inicio (el mapa del campus) y el menú no le muestra «Resumen» |
 | Alumno | puesto `alumno` | Entra con su número de control y su NIP del SII, y tiene que cambiarlo por una contraseña propia |
 | Jefe de departamento | `faculty.teacher_user.invite` (por unidad) | Manda o reenvía la invitación a los docentes de su departamento sin otro puesto del personal, solo con el parámetro «Invitar a los docentes al validar su catálogo» encendido (por omisión, apagado). Con su perfil de jefe, «Docentes» no sale en su menú (MN-08; si además está enfocado en validar, MN-09, solo ve Mi espacio y lo que valida): llega a la ficha del docente por los enlaces de la revisión de docentes |
@@ -94,13 +96,14 @@ flowchart TB
 flowchart TB
     subgraph PER["Persona"]
         P1(["Abre la pantalla de acceso"])
-        P2["Escribe su usuario y su contraseña o NIP"]
+        P2["Escribe su usuario (en mayúsculas o minúsculas) y su contraseña o NIP"]
         P3["Cambia su contraseña y marca la casilla del aviso"]
         P4["Lee el aviso de privacidad y elige «Acepto»"]
         P5["Puede elegir otro perfil en «Actuando como»"]
         P6(["Trabaja con su perfil activo"])
     end
     subgraph SIS["Nexus (automático)"]
+        S0[["Pasa el usuario a mayúsculas"]]
         S1{"¿El usuario acumula fallos y debe esperar?"}
         S2(["Demasiados intentos, con los segundos que faltan"])
         S3{"¿Activo, con contraseña y la escribió bien?"}
@@ -113,7 +116,8 @@ flowchart TB
         S10{"¿Tiene más de un puesto?"}
     end
     P1 --> P2
-    P2 --> S1
+    P2 --> S0
+    S0 --> S1
     S1 -->|"sí"| S2
     S1 -->|"no"| S3
     S3 -->|"no"| S4
@@ -144,9 +148,12 @@ flowchart TB
         P5(["Este enlace ya no sirve"])
     end
     subgraph ADM["Admin"]
-        A1["«Restablecer contraseña» en la ficha"]
-        A2{"¿Activa, con contraseña y correo institucional?"}
+        A1["«Restablecer y enviar por correo» en la ficha"]
+        A2{"¿Activa, con contraseña, correo institucional y cuenta de envío conectada?"}
         A3(["Ve el motivo y no sale el enlace"])
+        A4["«Restablecer sin correo» en la ficha"]
+        A5{"¿Cuenta activa y no es la suya?"}
+        A6(["Ve el motivo y no cambia nada"])
     end
     subgraph SIS["Nexus (automático)"]
         S1[["Responde siempre lo mismo y encola el envío"]]
@@ -156,6 +163,7 @@ flowchart TB
         S5{"¿Es el último enlace y no ha vencido?"}
         S6{"¿La contraseña nueva cumple?"}
         S7[["Guarda la contraseña propia y cierra las demás sesiones"]]
+        S8[["Pone la contraseña por defecto con cambio obligatorio, sin correo, y cierra sus demás sesiones"]]
     end
     P1 --> P2
     P2 --> S1
@@ -165,6 +173,10 @@ flowchart TB
     A1 --> A2
     A2 -->|"no"| A3
     A2 -->|"sí"| S4
+    A4 --> A5
+    A5 -->|"no"| A6
+    A5 -->|"sí"| S8
+    S8 -.->|"entra con la por defecto y debe cambiarla"| P4
     S4 -.->|"avisa"| P3
     P3 --> S5
     S5 -->|"no"| P5
@@ -232,6 +244,8 @@ stateDiagram-v2
     sin_acceso --> debe_cambiar : El comando de aprovisionamiento pone la contraseña por defecto
     invitado --> debe_cambiar : El comando de aprovisionamiento pone la contraseña por defecto
     con_acceso --> debe_cambiar : Entra escribiendo la contraseña por defecto
+    sin_acceso --> debe_cambiar : El admin usa «Restablecer sin correo»
+    con_acceso --> debe_cambiar : El admin usa «Restablecer sin correo»
     debe_cambiar --> con_acceso : Cambia su contraseña o la restablece con el enlace
     con_acceso --> sin_acceso : Baja de la cuenta o acceso revocado
     debe_cambiar --> sin_acceso : Baja de la cuenta o acceso revocado
@@ -250,7 +264,7 @@ stateDiagram-v2
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
-| 1 | Admin | «Personas y puestos» › «Dar de alta» (`/people`, `core.people`) | `CreateStaffUser`, y después `InviteUser` | `core.user.create`. Usuario obligatorio (sin espacios en los extremos, único), nombre de hasta 160 caracteres, correo opcional del dominio institucional y que ningún otro usuario tenga (`UserAccountRules`) | Cuenta activa, sin contraseña y con `must_change_password`; bitácora «Dio de alta al usuario …, sin acceso». Lleva a su ficha para nombrarla | Con correo y `core.user.invite`, la invitación de la fila 5. Sin correo, el aviso dice que queda sin acceso hasta capturarlo; si la invitación falla, el alta queda y el aviso lo dice |
+| 1 | Admin | «Personas y puestos» › «Dar de alta» (`/people`, `core.people`) | `CreateStaffUser`, y después `InviteUser` | `core.user.create`. Usuario obligatorio (sin espacios en los extremos, único; se guarda en mayúsculas, AC-26), nombre de hasta 160 caracteres, correo opcional del dominio institucional y que ningún otro usuario tenga (`UserAccountRules`) | Cuenta activa, sin contraseña y con `must_change_password`; bitácora «Dio de alta al usuario …, sin acceso». Lleva a su ficha para nombrarla | Con correo y `core.user.invite`, la invitación de la fila 5. Sin correo, el aviso dice que queda sin acceso hasta capturarlo; si la invitación falla, el alta queda y el aviso lo dice |
 | 2 | Jefe o admin, en Docentes | Alta o reactivación de un docente, «Dar de alta usuarios» de la lista de Docentes, importación de docentes | `SyncTeacherAccess` (crea con `CreateStaffUser`); `ProvisionTeacherUsers` en la cola (`ProvisionTeacherUsersJob`) | Docente activo. Si ya hay un usuario con su RFC, se liga solo si está activo, no es de otro docente y no tiene más puesto que `docente`; si no, queda en conflicto. Una cuenta dada de baja por el panel no se reactiva | Cuenta sin acceso con el puesto `docente`. Si el docente tiene correo personal y ningún otro usuario lo usa, la cuenta nace con ese correo, sin confirmar; la invitación lo reemplaza. Detalle en [Captura docente](07-captura-docente.md) | — |
 | 3 | Nexus (migración del SII) | Paso `staff` de la migración | `SyncStaffMember` | Cada RFC de la plantilla del SII y cada docente activo | Si no existe, cuenta sin acceso ni puesto, con el correo del SII si nadie más lo tiene; pone el tipo de personal. Una cuenta existente conserva nombre, correo, acceso y puestos | — |
 | 4 | Nexus (migración del SII) | Paso de cuentas de alumnos, por bloques en la cola | `SyncStudentAccounts` (`SyncStudentAccountsJob`) | Alumno migrado. Activa solo si su estatus es activo o baja temporal y no está borrado; una cuenta con puesto del personal sigue activa; una dada de baja por el panel no se toca | Usuario = número de control, contraseña = su NIP con bcrypt (`password_origin = sii_nip`) mientras no tenga una propia, correo institucional calculado si está libre, puesto `alumno` | — |
@@ -299,7 +313,7 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
-| 13 | Persona | Pantalla de acceso (`/login`, de Fortify) | `FortifyServiceProvider::authenticate`; `RequirePasswordChange`, `UpgradePasswordHash`; al entrar, `RecordLogin` | Esperas crecientes por usuario desde el 5.º fallo, 5 intentos por minuto por usuario e IP, 60 por IP y 120 por red (AC-14). Cuenta activa, con contraseña y bien escrita (al alumno con NIP corto se le completa con ceros). Inexistente, inactiva o sin acceso: el mismo mensaje que una contraseña incorrecta. Si ninguno de sus perfiles está habilitado (AC-21): «Tu acceso a Nexus todavía no está habilitado.» | `last_login_at`. Si escribió la contraseña por defecto, `must_change_password` = verdadero. El hash del NIP se rehace con el costo normal. Perfil activo: el último que usó (`users.last_role`) si aún lo tiene; si no, el primero | — |
+| 13 | Persona | Pantalla de acceso (`/login`, de Fortify) | `FortifyServiceProvider::authenticate`; `RequirePasswordChange`, `UpgradePasswordHash`; al entrar, `RecordLogin` | El usuario escrito se pasa a mayúsculas antes de buscarlo y de contar los fallos (AC-26). Esperas crecientes por usuario desde el 5.º fallo, 5 intentos por minuto por usuario e IP, 60 por IP y 120 por red (AC-14). Cuenta activa, con contraseña y bien escrita (al alumno con NIP corto se le completa con ceros). Inexistente, inactiva o sin acceso: el mismo mensaje que una contraseña incorrecta. Si ninguno de sus perfiles está habilitado (AC-21): «Tu acceso a Nexus todavía no está habilitado.» | `last_login_at`. Si escribió la contraseña por defecto, `must_change_password` = verdadero. El hash del NIP se rehace con el costo normal. Perfil activo: el último que usó (`users.last_role`) si aún lo tiene; si no, el primero | — |
 | 14 | Persona con cambio pendiente | «Cambiar contraseña» (GET `/user/password`, `user-password.edit`; PUT `user-password.update`) | `UpdateUserPassword` (y `AcceptPrivacyNotice` en la misma transacción) | `EnsurePasswordIsChanged` la lleva ahí si tiene `must_change_password` o entra con el NIP del SII; mientras tanto solo ve esa pantalla, el aviso público, la recuperación y salir (JSON o Livewire: 403). Contraseña actual, nueva confirmada, distinta, conforme y no la por defecto; si no ha aceptado el aviso, la casilla «He leído el aviso de privacidad…» es obligatoria | Contraseña propia, sin cambio obligatorio, «Recordarme» anterior inválido; las demás sesiones se cierran en su siguiente petición. Acuse con folio de la bitácora y «Entrar a Nexus» hacia la página que había pedido. Bitácora `password-changed` (y `privacy-notice-accepted`) | — |
 | 15 | Persona sin el aviso vigente aceptado | «Aviso de privacidad» (GET y POST `/aviso-de-privacidad/aceptar`, `privacy-notice.accept` y `.store`) | `AcceptPrivacyNotice` | `EnsurePrivacyNoticeAccepted`: `privacy_notice_version` distinta de la vigente (`2026-03-03`). Mientras tanto solo ve esa pantalla, el aviso público, la de cambio de contraseña y salir (JSON o Livewire: 403). «Salir» cierra la sesión | `privacy_notice_accepted_at` y `privacy_notice_version`; bitácora `privacy-notice-accepted` con la versión. Sigue a la página que había pedido | — |
 | 16 | Cualquiera | Aviso de privacidad público (`/aviso-de-privacidad`, `privacy-notice`), 240 por minuto | — | Sin sesión; enlazado desde la pantalla de acceso y la de cambio de contraseña | — | — |
@@ -310,7 +324,8 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
 | 18 | Persona | «¿Olvidaste tu contraseña?» (GET `/forgot-password`, `password.request`; POST `password.email`) | `SendPasswordResetLinkJob` (3 intentos) → `SendPasswordResetLink` | Pide el usuario, nunca el correo, y responde siempre igual. Límites: 3 por usuario cada 15 minutos, 10 por minuto por IP, un enlace por usuario por minuto. Solo se manda si la cuenta está activa, tiene contraseña y correo institucional, y ese correo está confirmado; al alumno (sin puestos del personal) no se le pide confirmado | Token nuevo, que reemplaza al anterior; bitácora `password-reset-link-issued` con el correo, sin el token | La persona: correo con el enlace, que vale 60 minutos |
-| 19 | Admin | Ficha de la persona o del docente › «Restablecer contraseña» | `SendUserPasswordReset` | `core.user.reset_password`. Cuenta activa, con contraseña y correo institucional (no pide que esté confirmado); no otro enlace en el último minuto | Token marcado con el admin (`issued_by`); bitácora. Si el correo falla, borra el token y deja otra entrada | La persona: el correo sale en la misma petición, no en la cola |
+| 19 | Admin | Ficha de la persona o del docente › «Acciones» › «Restablecer y enviar por correo» | `SendUserPasswordReset` | `core.user.reset_password`. Cuenta activa, con contraseña y correo institucional (no pide que esté confirmado); no otro enlace en el último minuto. Sin cuenta de envío conectada la entrada sale deshabilitada con «No hay cuenta de envío conectada» (CF-08, CF-S9) | Token marcado con el admin (`issued_by`); bitácora. Si el correo falla, borra el token y deja otra entrada; si falla por falta de cuenta de envío, el aviso dice «Usa «Restablecer sin correo».» | La persona: el correo sale en la misma petición, no en la cola |
+| 19 bis | Admin | Ficha de la persona o del docente › «Acciones» › «Restablecer sin correo» (confirma con el diálogo de Nexus, `x-confirm`) | `ResetUserPasswordToDefault` | `core.user.reset_password`. Cualquier cuenta activa menos la propia, con o sin correo institucional y con o sin contraseña previa (a una que nunca la tuvo le da acceso con la por defecto, supuesto por confirmar); no depende de la cuenta de envío (CF-10) | Contraseña por defecto de la institución con `must_change_password` y `password_origin = default` (el admin no la ve); rota el `remember_token` (cierra sus demás sesiones) y borra los enlaces de restablecimiento pendientes. Bitácora `password-reset-to-default` con el admin como causante y `mail_sent = false`, nunca la contraseña. Al entrar, la persona cambia la contraseña (fila 14) | Nadie: no usa correo ni cola, y no hay aviso en la campana |
 | 20 | Persona | El enlace (GET `/reset-password`, `password.reset`; POST `password.update`) | `ResetForgottenPassword` | Token vigente, el último, de un usuario que sigue cumpliendo la fila 18 o 19; si no, «Este enlace ya no sirve» (403). Contraseña confirmada, conforme y no la por defecto | Contraseña propia, sin cambio obligatorio, correo confirmado, «Recordarme» inválido, token borrado; las demás sesiones se cierran. No inicia sesión: vuelve a la pantalla de acceso con un aviso. Bitácora `password-reset-with-link` | — |
 
 **Perfil activo y periodos**
@@ -341,17 +356,19 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 ## Reglas que aplican
 
 - `AC-01` — sin contraseña no hay acceso; el login responde igual a un usuario inexistente, inactivo o sin acceso, y `EnsureUserIsActive` cierra la sesión de quien se queda inactivo o sin contraseña.
-- `AC-03`, `AC-05`, `CF-07` — el personal entra por la invitación del admin; el panel nunca pone la contraseña por defecto.
+- `AC-03`, `AC-05`, `CF-07` — el personal entra por la invitación del admin; el panel solo pone la contraseña por defecto en «Restablecer sin correo» (CF-10).
 - `AC-07`, `AC-08` — invitación por enlace de 7 días; solo sirve el último; la automática no abre a quien tiene un puesto del personal, la del admin sí (`AccessInvitationLink::opens`).
 - `AC-09` — invitación automática al validar el catálogo de docentes, apagada por omisión con `catalog_validation.invite_on_validation`.
 - `AC-10`, `AC-11`, `AC-12`, `AC-14` — cuentas de alumno con NIP del SII, NIP corto completado con ceros, cambio obligatorio del NIP y frenos contra adivinar contraseñas.
 - `AC-16`, `AC-17`, `AC-18` — recuperación por enlace al correo institucional confirmado, 60 minutos, una vez, con límites por usuario y por IP.
 - `AC-21` — «Quién inicia sesión» por perfil; `EnsureAccessIsEnabled` saca a quien se queda sin ninguno.
-- `AC-22`, `AC-23` — todo usuario acepta el aviso de privacidad vigente antes de usar Nexus; la página pública siempre está enlazada.
+- `AC-22`, `AC-23` — todo usuario acepta el aviso de privacidad vigente antes de usar Nexus; la página pública siempre está enlazada y lleva, igual que la pantalla de aceptación, la línea de derechos «© 2026 Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo» (componente `core::copyright`, LG-03, tarea 1.110).
 - `AC-25` — la sesión se cierra tras el tiempo sin actividad configurado (15 minutos por omisión).
+- `CF-10` — «Restablecer sin correo»: contraseña por defecto con cambio obligatorio, sin correo ni campana, a cualquier cuenta activa menos la propia.
+- `AC-26` — el usuario se guarda siempre en mayúsculas (modelo, CHECK `users_username_uppercase` y migración que convierte los existentes) y quien lo escribe puede usar minúsculas: login, recuperación, enlace y comandos lo normalizan antes de buscar.
 - `CF-05`, `CF-06`, `CF-08`, `CF-09`, `CF-S3`, `CF-S4` — baja, reactivación y restablecimiento desde el panel; la baja del panel se respeta en Faculty y en la migración del SII; la cuenta de un alumno es de solo lectura.
 - `CF-S6`, `LG-01`, `LG-02`, `LG-03` — avisos y atajos de la pantalla de acceso, con su vigencia.
-- `CO-11` — `core:provision-staff` es la única vía que pone la contraseña por defecto.
+- `CO-11` — `core:provision-staff` pone la contraseña por defecto en lote; en el panel solo lo hace «Restablecer sin correo» (CF-10).
 - `AZ-S4`, `AZ-S5`, `AZ-S6` — perfil activo al entrar, pestañas con otro perfil y cambio de perfil.
 - `AZ-S12` — no se da de baja a quien dejaría algún día sin admin vigente.
 - `MN-08`, `MN-09` — con su perfil de jefe de departamento, «Docentes» no sale en el menú (y, enfocado en validar, solo ve Mi espacio y lo que valida); la ficha del docente, donde reenvía la invitación, se abre desde la revisión de docentes.
@@ -367,8 +384,8 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 
 ## Dónde está en el código
 
-- Actions: `app/Modules/Core/Actions/` — `CreateStaffUser`, `SyncStaffMember`, `InviteUser`, `SendAccessInvitation`, `CancelAccessInvitation`, `AcceptAccessInvitation`, `UpdateUserPassword`, `RequirePasswordChange`, `UpgradePasswordHash`, `RecordLogin`, `AcceptPrivacyNotice`, `SendPasswordResetLink`, `SendUserPasswordReset`, `ResetForgottenPassword`, `UpdateUserProfile`, `DeactivateUser`, `ReactivateUser`, `RevokeUserAccess`, `GrantDefaultAccess`, `SwitchRole`, `SetActiveContext`, y las de `LoginNotice` y `LoginShortcut`.
-- Reglas y apoyo: `app/Modules/Core/Rules/UserAccountRules.php`, `PasswordResetRules.php`, `AccessRequirements.php`; `app/Modules/Core/Support/AccessInvitationLink.php`, `PasswordResetTokens.php`, `PrivacyNotice.php`, `LoginThrottle.php`; `app/Modules/Core/Authorization/RoleAccess.php`, `SessionTimeout.php`.
+- Actions: `app/Modules/Core/Actions/` — `CreateStaffUser`, `SyncStaffMember`, `InviteUser`, `SendAccessInvitation`, `CancelAccessInvitation`, `AcceptAccessInvitation`, `UpdateUserPassword`, `RequirePasswordChange`, `UpgradePasswordHash`, `RecordLogin`, `AcceptPrivacyNotice`, `SendPasswordResetLink`, `SendUserPasswordReset`, `ResetUserPasswordToDefault`, `ResetForgottenPassword`, `UpdateUserProfile`, `DeactivateUser`, `ReactivateUser`, `RevokeUserAccess`, `GrantDefaultAccess`, `SwitchRole`, `SetActiveContext`, y las de `LoginNotice` y `LoginShortcut`.
+- Reglas y apoyo: `app/Modules/Core/Rules/UserAccountRules.php`, `PasswordResetRules.php`, `AccessRequirements.php`; `app/Modules/Core/Support/AccessInvitationLink.php`, `Username.php`, `PasswordResetTokens.php`, `PrivacyNotice.php`, `LoginThrottle.php`; `app/Modules/Core/Authorization/RoleAccess.php`, `SessionTimeout.php`.
 - Login y Fortify: `app/Modules/Core/Providers/FortifyServiceProvider.php`, `config/fortify.php`, `app/Modules/Core/Http/Responses/`.
 - Controladores y middleware: `app/Modules/Core/Http/Controllers/` (`AccessInvitationPage`, `ChangePasswordPage`, `AcceptPrivacyNoticePage`, `ForgotPasswordPage`, `ResetPasswordPage`); `app/Modules/Core/Http/Middleware/` (`EnsureUserIsActive`, `EnsureAccessIsEnabled`, `EnsurePasswordIsChanged`, `EnsurePrivacyNoticeAccepted`, `CloseIdleSession`); `bootstrap/app.php`.
 - Rutas: `app/Modules/Core/Routes/web.php`.
@@ -376,4 +393,4 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 - Enums: `app/Modules/Core/Enums/UserAccess.php`, `PasswordOrigin.php`, `DeactivationReason.php`.
 - Policies: `app/Modules/Core/Policies/UserPolicy.php`, `LoginNoticePolicy.php`, `LoginShortcutPolicy.php`, `MailLogPolicy.php` (`resendInvitation`).
 - Otros módulos: `app/Modules/Faculty/Actions/SyncTeacherAccess.php`, `InviteTeacherAccess.php`, `ProvisionTeacherUsers.php`, `UpdateTeacher.php`; `app/Modules/CatalogValidation/Actions/InviteReviewTeachers.php` y sus listeners; `app/Modules/Staffing/Actions/Selection/InviteSelectionTeachers.php` y el monitor `app/Modules/Staffing/Livewire/pages/selection-admin`; `app/Modules/Students/Actions/SyncStudentAccounts.php`; `app/Modules/Imports/Sii/Steps/StaffStep.php`; `app/Modules/Core/Console/ProvisionStaffCommand.php`.
-- Pruebas: `tests/Feature/Core/` — `AccessInvitationTest`, `InviteUserTest`, `LoginTest`, `SiiNipLoginTest`, `LoginThrottleTest`, `ChangePasswordTest`, `PrivacyNoticeAcceptanceTest`, `PasswordResetTest`, `SendUserPasswordResetTest`, `DeactivateUserTest`, `ReactivateUserTest`, `SwitchRoleTest`, `ContextSwitcherTest`, `RoleAccessTest`, `SessionTimeoutTest`, `LoginContentActionsTest`, `ProvisionStaffCommandTest`.
+- Pruebas: `tests/Feature/Core/` — `AccessInvitationTest`, `InviteUserTest`, `LoginTest`, `SiiNipLoginTest`, `LoginThrottleTest`, `ChangePasswordTest`, `PrivacyNoticeAcceptanceTest`, `PasswordResetTest`, `SendUserPasswordResetTest`, `ResetUserPasswordToDefaultTest`, `DeactivateUserTest`, `ReactivateUserTest`, `SwitchRoleTest`, `ContextSwitcherTest`, `RoleAccessTest`, `SessionTimeoutTest`, `LoginContentActionsTest`, `ProvisionStaffCommandTest`.

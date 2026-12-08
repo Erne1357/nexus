@@ -43,6 +43,13 @@ operaciones:
     periodo: "20271"
     grupo: {materia: XYZ-1003, codigo: F, campus: C1}
     salon: "101"
+  - tipo: staffing.selection_fixed_order                    # que la selección en borrador tenga el orden fijo del departamento
+    periodo: "20271"
+    modalidad: PRES
+    departamento: "990000"
+    minutos: "40"
+    dias:
+      - {fecha: "2030-01-09", inicio: "08:00", docentes: [XAXX010101000, XAXX010101001]}
   - tipo: staffing.recompute_term                           # al final: carga por docente, ranking y choques al día
     periodo: "20271"
 ```
@@ -59,6 +66,7 @@ La lista viva sale de `php artisan data:operations`. El juego inicial nació par
 | Tipo | Qué hace | Campos | Action |
 |---|---|---|---|
 | `staffing.selection_draft` | Regresa a borrador la orden de selección de un departamento: sin fechas, con la ventana por omisión; los renglones del CSV se quedan sin turno ni cierre y los agregados se borran (`vaciar_cola: true` borra todos, también si ya era un borrador). Quita las horas que la selección autorizó desde que se publicó, salvo a los docentes que también están en la cola de otra selección del periodo: esas se conservan y la línea las cuenta. Quita las campanas que mandó (las que llevan su id; las de antes del id, solo a quien no está en otra selección). No mueve cargas ni suelta grupos: la línea dice cuántos grupos siguen con el docente que los tomó en su turno | `periodo`, `modalidad`, `departamento`, `vaciar_cola` | `ResetSelectionToDraft` (con `RevokeHourAllowance` de Faculty) |
+| `staffing.selection_fixed_order` | Carga en la orden de selección **en borrador** el orden fijo que armó el departamento (SEL-22): por día, la fecha, la hora de inicio y los RFC en orden; cada uno tiene un turno de `minutos`, uno tras otro, sin huecos. Reemplaza la cola: solo eligen los que vienen; los del departamento con elección previa entran sin turno y quien la tiene no puede venir en el orden. `ventana` (`inicio`, `fin`) y `dias_semana` son los de la ronda extra; por omisión, del primer inicio al último fin del orden y de lunes a viernes. Dice «sin cambios» si ya tiene ese orden, ese turno y esa ventana. Para volver al orden por criterios: `staffing.selection_draft` con `vaciar_cola: true` | `periodo`, `modalidad`, `departamento`, `minutos`, `dias` (`fecha`, `inicio`, `docentes`), `ventana`, `dias_semana` | `SetFixedSelectionOrder` |
 | `staffing.prior_choice` | `presente` registra la elección previa (SEL-16) y le asigna sus `grupos`; `ausente` la quita sin soltar grupos. Exige las selecciones del periodo en borrador | `periodo`, `modalidad`, `docente`, `estado`, `grupos` | `RecordPriorChoice`, `RemovePriorChoice` |
 | `staffing.group_teacher` | Asigna el docente de un grupo por su RFC, o lo quita con `null`. Exige la carga en asignación, ajustes o re-análisis y pasa HC-01 y HC-09; el motivo queda en el historial | `periodo`, `grupo`, `docente`, `motivo` | `AssignTeacher`, `UnassignTeacher` |
 | `scheduling.group_room` | Pone un salón del campus del grupo a todas sus sesiones presenciales, o ninguno con `null`. Pasa HC-02 y las guardas de préstamos | `periodo`, `grupo`, `salon` | `AssignSessionRoom::handleMany` |

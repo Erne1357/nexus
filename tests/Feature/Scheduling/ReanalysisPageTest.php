@@ -247,7 +247,7 @@ describe('jefe del departamento', function () {
         $page->call('openChanges')
             ->assertSet('showChanges', true)
             ->assertSee('Lo que ya cambiaste')
-            ->assertSee('ACF-0902 · B')
+            ->assertSeeText('ACF-0902 · grupo B')
             ->assertSee('Cupo 30 → 35');
 
         $page->call('cancelReanalysis');
@@ -537,6 +537,7 @@ describe('consultas', function () {
         $rowsBefore = count(domOf(reanalysisPage($this->jefe))->querySelectorAll('[data-testid="reanalysis-block"]'));
         // Después de publicar: más renglones de demanda y grupos nuevos que aparecen también en «Lo que ya cambiaste».
         $this->world->addSubjects(6);
+        $queries(); // la primera vuelta con materias nuevas pregunta una vez por sus enlaces (LV-02); la memoria de la petición los guarda
         $many = $queries();
         $rowsAfter = count(domOf(reanalysisPage($this->jefe))->querySelectorAll('[data-testid="reanalysis-block"]'));
 

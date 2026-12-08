@@ -148,7 +148,7 @@ final class SchedulingDemoSeeder extends Seeder
         $this->cleanByCampus = [];
 
         $termModel = Term::query()->where('code', $term)->first() ?? throw new RuntimeException("El periodo {$term} no existe: corre antes DemoTermSeeder.");
-        $user = User::query()->where('username', 'admin')->first() ?? User::query()->first()
+        $user = User::query()->whereUsername('admin')->first() ?? User::query()->first()
             ?? throw new RuntimeException('Hace falta un usuario para la bitácora: corre antes AdminUserSeeder.');
 
         $found = Campus::query()->whereIn('code', $campuses)->orderBy('code')->get();

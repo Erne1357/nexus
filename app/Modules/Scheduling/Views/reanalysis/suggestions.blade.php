@@ -62,9 +62,10 @@
         <h3 id="suggestions-groups-title" class="text-base font-bold">Grupos de ahora <span class="font-mono font-normal text-neutral">{{ count($advice->groups) }}</span></h3>
         <ul class="grid rounded-box border border-base-300 bg-base-100">
             @foreach ($advice->groups as $group)
-                <li class="grid gap-1 border-t border-base-300 px-4 py-2.5 first:border-t-0" data-testid="suggestions-group" data-group="{{ $group->code }}">
+                {{-- LV-01: el grupo con docente va en la superficie «asignado». --}}
+                <li @class(['grid gap-1 border-t border-base-300 py-2.5 pe-4 first:border-t-0', 'ps-4' => $group->teacherName === null, 'ps-5 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $group->teacherName !== null]) data-testid="suggestions-group" data-group="{{ $group->code }}" @if ($group->teacherName !== null) data-assigned @endif>
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <span class="font-mono text-[15px] font-semibold">{{ $block->subjectCode }} · {{ $group->code }}</span>
+                        <x-core::group-ref :subject-code="$block->subjectCode" :group-code="$group->code" :assigned="$group->teacherName !== null" />
                         <span class="flex flex-wrap items-center gap-1.5">
                             @foreach ($group->quotas as $careerId => $seats)
                                 <span class="inline-flex items-center gap-1 rounded-[4px] border border-base-300 bg-base-200 px-1.5 py-0.5 text-[13px]"><span class="font-mono text-[12.5px] font-semibold">{{ $advice->careerCodes[$careerId] ?? '—' }}</span> <span class="font-mono tabular-nums">{{ $seats }}</span></span>
@@ -72,16 +73,13 @@
                         </span>
                         <span class="text-[12.5px] text-neutral"><span class="font-mono tabular-nums text-base-content">{{ $group->used() }}</span> de <span class="font-mono tabular-nums text-base-content">{{ $group->capacity }}</span> lugares{{ $group->held > 0 ? ' · '.$group->held.' apartados' : '' }}</span>
                     </div>
-                    <p class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] text-neutral">
-                        <x-icon name="o-user" class="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{{ $group->teacherName ?? 'Sin docente' }}</span>
+                    <p class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-neutral">
+                        <x-core::teacher-link :id="$group->teacherId" :name="$group->teacherName" />
                         @foreach ($group->sessions as $session)
-                            <span aria-hidden="true">·</span>
-                            <span class="inline-flex items-center gap-1"><span class="font-mono tabular-nums">{{ $session->label() }}</span>
+                            <span class="inline-flex items-center gap-1">
+                                <x-core::session-chip :label="$session->label()" :room-id="$session->room?->id" :room="$session->room?->code" />
                                 @if ($session->room)
-                                    <x-icon name="o-map-pin" class="h-3.5 w-3.5" aria-hidden="true" /><span class="font-mono">{{ $session->room->code }}</span><span class="font-mono tabular-nums">({{ $session->room->capacity }})</span>
-                                @else
-                                    <span>sin salón</span>
+                                    <span class="font-mono tabular-nums">({{ $session->room->capacity }})</span>
                                 @endif
                             </span>
                         @endforeach

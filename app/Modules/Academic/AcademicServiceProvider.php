@@ -7,6 +7,7 @@ use App\Modules\Academic\Console\ExcludeTeacherHoursCommand;
 use App\Modules\Academic\Console\MarkCurrentSpecialtiesCommand;
 use App\Modules\Academic\Console\PositionMailboxesFromDepartmentsCommand;
 use App\Modules\Academic\Console\PositionMailboxesFromOrgChartCommand;
+use App\Modules\Academic\Console\SubjectNameKeysCommand;
 use App\Modules\Academic\Contracts\ActiveStudyPlans;
 use App\Modules\Academic\Contracts\AllStudyPlansActive;
 use App\Modules\Academic\Database\Seeders\AcademicDemoSeeder;
@@ -14,13 +15,16 @@ use App\Modules\Academic\Database\Seeders\DemoStaffSeeder;
 use App\Modules\Academic\Enums\AcademicPermission;
 use App\Modules\Academic\Enums\PrerequisiteKind;
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Academic\Enums\SubjectEquivalenceKind;
 use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Academic\Models\SubjectPrerequisite;
+use App\Modules\Academic\Queries\SubjectLinksQuery;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -28,6 +32,9 @@ use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityType;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
 
@@ -53,8 +60,14 @@ final class AcademicServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         if ($this->app->runningInConsole()) {
-            $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class, PositionMailboxesFromOrgChartCommand::class]);
+            $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class, PositionMailboxesFromOrgChartCommand::class, SubjectNameKeysCommand::class]);
         }
+
+        // LV-02: el nombre de una materia en la carga enlaza al catálogo de Materias buscado por su clave, si quien mira la ve.
+        $this->app->make(EntityLinks::class)->register(
+            EntityType::Subject,
+            static fn (array $ids, User $user): array => app(SubjectLinksQuery::class)->urls($ids, $user),
+        );
     }
 
     public function permissions(): array
@@ -91,7 +104,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * Los catálogos van en Administración. «Materias por colocar» (tarea 1.21, supuesto por confirmar) es la única
+     * Los catálogos van en Administración. «Equivalencias de materias» (tarea 1.118, EXP-03) va en Académico, para quien
+     * las configura (de fábrica, solo el admin). «Materias por colocar» (tarea 1.21, supuesto por confirmar) es la única
      * tarea de Servicios Escolares en Academic, las materias por validar de la migración del SII (D19): va en su área,
      * solo para quien las coloca, después de Alumnos, y abre la lista de planes con el filtro «Por validar».
      */
@@ -106,6 +120,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
                 ability: 'viewAny', arguments: [Subject::class]),
             new NavigationItem('Planes de estudio', 'academic.plans', 'o-rectangle-group', NavigationArea::Administracion, group: NavigationGroup::Catalogos,
                 ability: 'viewAny', arguments: [StudyPlan::class], childRoutes: ['academic.plans.show']),
+            new NavigationItem('Equivalencias de materias', 'academic.subject-equivalences', 'o-arrows-right-left', NavigationArea::Academico, group: NavigationGroup::Experiencia,
+                ability: 'viewAny', arguments: [SubjectEquivalence::class]),
             new NavigationItem('Materias por colocar', 'academic.placements', 'o-queue-list', NavigationArea::ServiciosEscolares,
                 ability: 'validatePlacements', arguments: [StudyPlan::class], order: 10),
         ];
@@ -133,6 +149,7 @@ final class AcademicServiceProvider extends ModuleServiceProvider
             SubjectPrerequisite::class => ['kind' => ['Tipo de seriación', PrerequisiteKind::class]],
             StudyPlan::class => ['version' => 'Versión', 'semesters_count' => 'Semestres', 'total_credits' => 'Créditos totales', 'is_historical' => 'Histórico', 'valid_from' => 'Vigente desde'],
             StudyPlanSubject::class => ['is_required' => 'Obligatoria', 'position' => 'Posición'],
+            SubjectEquivalence::class => ['kind' => ['Equivalencia', SubjectEquivalenceKind::class], 'is_active' => 'Vigente', 'notes' => 'Nota'],
         ];
     }
 }

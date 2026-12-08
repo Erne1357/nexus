@@ -14,6 +14,7 @@ use App\Modules\Staffing\Rules\SelectionSlots;
 use App\Modules\Staffing\Rules\TeacherNameMatcher;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Recalcula `position` y `slot_index` de la cola de una selección (SEL-07, SEL-10; los docentes con puesto administrativo, primero) y, si ya tiene fecha de inicio, la
@@ -21,6 +22,11 @@ use Illuminate\Database\Eloquent\Builder;
  * modalidad de la selección queda `done` con `prior_choice_at`, sin lugar ni turno, y no entra al orden ni a los turnos
  * (conserva su renglón del CSV, con sus criterios, si lo trae). Lo llaman las Actions que cambian la cola o la ventana,
  * dentro de su transacción; no deja bitácora propia.
+ *
+ * SEL-22: con el orden fijo del departamento (`order_mode = fixed`) no se agrega a nadie a la fila ni se reordena: cada
+ * renglón conserva el lugar y el turno con que lo cargó SetFixedSelectionOrder. Solo entran, sin turno, los docentes del
+ * departamento con elección previa (SEL-16); en borrador, el que ya no la tiene se borra, porque no tiene turno en el orden.
+ * Un docente con turno en el orden fijo no recibe elección previa (se rechaza): primero se vuelve a cargar el orden sin él.
  */
 final class RecomputeSelectionOrder
 {
@@ -69,7 +75,7 @@ final class RecomputeSelectionOrder
      *
      * @return list<string>
      */
-    private function priorTeachers(Selection $selection): array
+    public function priorTeachers(Selection $selection): array
     {
         $departments = $selection->loads()->pluck('academic_loads.department_id')->all();
 
@@ -85,6 +91,12 @@ final class RecomputeSelectionOrder
 
     public function handle(Selection $selection): void
     {
+        if ($selection->hasFixedOrder()) {
+            $this->handleFixed($selection);
+
+            return;
+        }
+
         $this->appendMissing($selection);
 
         $prior = $this->priorTeachers($selection);
@@ -158,5 +170,46 @@ final class RecomputeSelectionOrder
         }
 
         $selection->update(['first_round_ends_at' => $slots === [] ? null : end($slots)['ends_at']]);
+    }
+
+    /**
+     * SEL-22: el orden fijo no se recalcula. Agrega sin turno a los docentes del departamento con elección previa que
+     * aplica (SEL-16), quita en borrador a los que ya no la tienen y deja el fin de la primera ronda en el último turno.
+     */
+    private function handleFixed(Selection $selection): void
+    {
+        $prior = $this->priorTeachers($selection);
+        $withTurn = $selection->entries()->with('teacher:id,name')->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->get();
+
+        if ($withTurn->isNotEmpty()) {
+            throw ValidationException::withMessages(['teacher' => $withTurn->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22): para darle elección previa, primero vuelve a cargar el orden sin él.")->all()]);
+        }
+        $present = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();
+
+        foreach (self::pool($selection)->whereKey($prior)->whereKeyNot($present)->get(['id', 'hired_on']) as $teacher) {
+            $selection->entries()->create([
+                'teacher_id' => $teacher->getKey(),
+                'source' => SelectionEntrySource::Appended,
+                'hired_on' => $teacher->hired_on,
+                'status' => SelectionEntryStatus::Waiting,
+            ]);
+        }
+
+        if ($selection->status === SelectionStatus::Draft) {
+            $selection->entries()->whereNotNull('prior_choice_at')->whereNotIn('teacher_id', $prior)->delete();
+        }
+
+        $selection->entries()->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->update(['prior_choice_at' => now()]);
+        $selection->entries()->whereIn('teacher_id', $prior)->update([
+            'status' => SelectionEntryStatus::Done,
+            'position' => 0,
+            'slot_index' => 0,
+            'slot_starts_at' => null,
+            'slot_ends_at' => null,
+        ]);
+
+        $last = $selection->entries()->whereNull('prior_choice_at')->whereNotNull('slot_ends_at')->orderByDesc('slot_ends_at')->first(['id', 'slot_ends_at']);
+
+        $selection->update(['first_round_ends_at' => $last?->slot_ends_at]);
     }
 }

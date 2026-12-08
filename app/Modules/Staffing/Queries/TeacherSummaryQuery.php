@@ -2,6 +2,8 @@
 
 namespace App\Modules\Staffing\Queries;
 
+use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\EquivalentSubjectsQuery;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Term;
@@ -24,7 +26,8 @@ use Carbon\CarbonImmutable;
  *
  * Supuestos por confirmar (IN-03): el orden de «Atención» (turno, horas sobre la banda sin resolver, solicitudes,
  * materias fuera de su experiencia; a lo más 5); una solicitud decidida se avisa 7 días desde `decided_at` o
- * `applied_at`; la experiencia se compara por clave de materia (la carga del SII no trae el id); la hora es la de
+ * `applied_at`; la experiencia se compara por materia, con sus equivalentes (EXP-02, EXP-03), y la materia de un grupo
+ * se busca por su clave (la carga del SII no trae el id); la hora es la de
  * `$now` (se calcula al cargar, no en vivo). Un número constante de consultas, sin importar cuántos grupos tenga.
  */
 final class TeacherSummaryQuery
@@ -51,6 +54,7 @@ final class TeacherSummaryQuery
         private readonly TeacherOwnSummaryQuery $own,
         private readonly TermQuery $termQuery,
         private readonly AcademicLoadVisibility $visibility,
+        private readonly EquivalentSubjectsQuery $equivalents,
     ) {}
 
     /**
@@ -308,8 +312,13 @@ final class TeacherSummaryQuery
         }
 
         $known = array_column($experience['subjects'], 'code');
+        $knownIds = array_flip(array_column($experience['subjects'], 'subject_id'));
+        $unknownCodes = array_values(array_diff(array_unique(array_column($planLoad['groups'], 'subject_code')), $known));
+        $idsByCode = $unknownCodes === [] ? [] : Subject::query()->withTrashed()->whereIn('code', $unknownCodes)->pluck('id', 'code')->all();
+        $equivalents = $this->equivalents->for(array_values($idsByCode));
         $outside = collect($planLoad['groups'])
-            ->reject(fn (array $group): bool => in_array($group['subject_code'], $known, true))
+            ->reject(fn (array $group): bool => in_array($group['subject_code'], $known, true)
+                || array_intersect_key($equivalents[$idsByCode[$group['subject_code']] ?? ''] ?? [], $knownIds) !== [])
             ->unique('subject_code')
             ->pluck('subject_name');
 

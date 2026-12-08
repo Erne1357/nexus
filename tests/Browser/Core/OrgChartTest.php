@@ -118,7 +118,7 @@ it('el admin nombra al jefe de un departamento desde el panel y lo termina', fun
         ->waitForText('Nombrar a alguien en Eléctrica y Electrónica')
         ->fill('findPerson', 'Rosa')
         ->waitForText('Rosa Medina Torres')
-        ->click('@appoint-pick-rosa')
+        ->click('@appoint-pick-ROSA')
         ->waitForText('Cambiar')
         ->screenshot(filename: 'org-chart-appoint-form-1440')
         ->click('@appoint-submit')
@@ -126,7 +126,7 @@ it('el admin nombra al jefe de un departamento desde el panel y lo termina', fun
         ->assertSeeIn('@unit-assignments', 'Rosa Medina Torres')
         ->assertNoJavaScriptErrors();
 
-    expect(User::where('username', 'rosa')->sole()->roleAssignments()->sole())
+    expect(User::whereUsername('rosa')->sole()->roleAssignments()->sole())
         ->role->toBe(Role::JefeDepartamento)
         ->org_unit_id->toBe(OrgUnit::where('code', 'EE')->value('id'));
 
@@ -149,7 +149,7 @@ it('el admin nombra al jefe de un departamento desde el panel y lo termina', fun
         ->screenshot(filename: 'org-chart-panel-390')
         ->assertNoJavaScriptErrors();
 
-    expect(User::where('username', 'rosa')->sole()->roleAssignments()->sole()->valid_to)->not->toBeNull();
+    expect(User::whereUsername('rosa')->sole()->roleAssignments()->sole()->valid_to)->not->toBeNull();
 });
 
 it('en celular el diagrama es una lista con rieles', function () {

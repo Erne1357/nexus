@@ -21,7 +21,7 @@ final readonly class LoadClosing
      * @param  list<string>  $inactiveTeachers  los docentes dados de baja que siguen en algún grupo, por nombre
      * @param  list<string>  $sharedWaitingOn  a quién esperan los grupos compartidos que propuso el departamento
      * @param  array{room_loan: int, shared_group: int}  $awaiting  los acuerdos que esperan la respuesta del departamento, por tipo
-     * @param  list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>  $items
+     * @param  list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, subject_id: string, career_name: string, teacher_id: ?string, teacher_name: ?string, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>  $items
      * @param  array<string, list<string>>  $inactiveTeachersByCampus  los de `$inactiveTeachers` por campus de sus grupos
      * @param  list<array{from: LoadStatus, to: LoadStatus, by: string, at: CarbonImmutable, comment: ?string}>  $history  del más reciente al más antiguo
      */

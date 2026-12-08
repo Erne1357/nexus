@@ -86,7 +86,7 @@ final readonly class DepartmentLoadReview
      * Una fila por grupo: los filtros rápidos, la carrera y la búsqueda de «Carga actual» (CurrentLoad::filtered) y
      * después el segmento. `checks` es lo que Nexus ya sabe del grupo; vacío significa «Todo en orden».
      *
-     * @return list<array{subject: CurrentLoadSubject, row: CurrentLoadGroup, mark: ?LoadGroupReview, observation: ?LoadObservation, checks: list<array{tone: 'warning'|'error', label: string}>}>
+     * @return list<array{subject: CurrentLoadSubject, row: CurrentLoadGroup, mark: ?LoadGroupReview, observation: ?LoadObservation, checks: list<array{tone: 'warning'|'error', label: string, rule?: string, message?: string}>}>
      */
     public function rows(string $segment, string $state, string $career, string $search): array
     {
@@ -134,7 +134,7 @@ final readonly class DepartmentLoadReview
     }
 
     /**
-     * @return list<array{tone: 'warning'|'error', label: string}>
+     * @return list<array{tone: 'warning'|'error', label: string, rule?: string, message?: string}>
      */
     private function checks(CurrentLoadSubject $subject, CurrentLoadGroup $row): array
     {
@@ -153,7 +153,7 @@ final readonly class DepartmentLoadReview
         }
 
         foreach ($row->conflicts as $conflict) {
-            $checks[] = ['tone' => 'error', 'label' => "{$conflict['rule']} · {$conflict['message']}"];
+            $checks[] = ['tone' => 'error', 'label' => "{$conflict['rule']} · {$conflict['message']}", 'rule' => $conflict['rule'], 'message' => $conflict['message']];
         }
 
         if ($subject->subject->required_space === null) {

@@ -49,8 +49,8 @@
         $busy = [];
         $listTitle = 'Sesiones de '.($detail['group']['label'] ?? 'el grupo');
         $list = array_map(fn (array $session): array => [
-            'hours' => $minutes::dayLabel($session['day'], short: true).' '.$session['hours'], 'icon' => $session['room'] === null ? 'o-exclamation-triangle' : 'o-map-pin',
-            'color' => $session['room'] === null ? 'text-warning' : 'text-neutral', 'text' => $session['room'] ?? 'Sin salón',
+            'hours' => $minutes::dayLabel($session['day'], short: true).' '.$session['hours'], 'icon' => 'o-map-pin',
+            'color' => 'text-neutral', 'text' => $session['room'] ?? 'Sin salón', 'room_id' => $session['room_id'] ?? null, 'room' => $session['room'], 'missing' => $session['room'] === null,
         ], $week['sessions']);
         $ariaLabel = 'Horario de '.($detail['group']['label'] ?? 'el grupo');
         $testid = 'group-week';
@@ -90,7 +90,7 @@
         <p class="text-sm font-bold">{{ $listTitle }}</p>
         <ul class="mt-1 divide-y divide-base-300 border-y border-base-300 text-sm">
             @foreach ($list as $item)
-                <li class="flex min-h-9 items-center gap-2.5 py-1.5"><x-icon :name="$item['icon']" @class(['h-4 w-4 shrink-0', $item['color']]) aria-hidden="true" /><span class="min-w-[7.5rem] shrink-0 whitespace-nowrap font-mono">{{ $item['hours'] }}</span><span class="min-w-0 break-words">{{ $item['text'] }}</span></li>
+                <li class="flex min-h-9 items-center gap-2.5 py-1.5"><x-icon :name="$item['icon']" @class(['h-4 w-4 shrink-0', $item['color']]) aria-hidden="true" /><span class="min-w-[7.5rem] shrink-0 whitespace-nowrap font-mono">{{ $item['hours'] }}</span><span class="min-w-0 break-words">@if ($item['missing'] ?? false)<x-core::missing-chip label="Sin salón" />@elseif (isset($item['room_id']))<x-core::room-link :id="$item['room_id']" :code="$item['room']" />@else{{ $item['text'] }}@endif</span></li>
             @endforeach
         </ul>
     </div>

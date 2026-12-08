@@ -119,7 +119,7 @@ it('la ficha se ve completa en escritorio y en celular, sin desbordar', function
 
     $page->resize(1440, 900)->assertSee('Nombramientos')->screenshot(filename: 'people-record-1440');
     $page->click('@appoint')->assertSee('Nombrar a Rosa Ruiz Almanza')->screenshot(filename: 'people-appoint-1440');
-    $page->press('Cancelar');
+    $page->click('[data-testid="appoint-drawer"] button:has-text("Cancelar")');
 
     $page->resize(390, 844)->assertSee('Nombramientos')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')

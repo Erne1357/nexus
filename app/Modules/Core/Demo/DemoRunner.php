@@ -7,6 +7,7 @@ use App\Modules\Core\Database\Seeders\Concerns\RefusesProduction;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\Stage;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\Username;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -127,11 +128,11 @@ final readonly class DemoRunner
 
     private function authenticateAdmin(): void
     {
-        if (Auth::user()?->username === 'admin') {
+        if (Auth::user()?->username === Username::normalize('admin')) {
             return;
         }
 
-        $admin = User::query()->where('username', 'admin')->first();
+        $admin = User::query()->whereUsername('admin')->first();
 
         if ($admin !== null) {
             Auth::setUser($admin);

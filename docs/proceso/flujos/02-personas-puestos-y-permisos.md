@@ -10,7 +10,7 @@ Lo que una persona puede hacer en Nexus sale de sus **nombramientos**: una perso
 Subdirección Académica, Directivo, Jefe de departamento, Jefe de proyecto docente, Coordinador de carrera, Personal de
 área, Docente, Alumno) con su alcance (unidad del organigrama, carrera, modalidad, campus) y sus fechas. El admin da
 de alta al personal y lo nombra o le termina el nombramiento en «Personas y puestos» o en el **Organigrama**, que
-también mantiene; la jefa de Comunicación y Difusión nombra a su personal de área; el puesto de docente lo da Faculty
+también mantiene; la jefa de Comunicación y Difusión nombra a su personal de área (solo a quien está adscrito a su unidad) y le da permisos por pestaña; el puesto de docente lo da Faculty
 y el de alumno la migración del SII. Qué permite cada puesto lo decide el admin en «Puestos y permisos» con **roles**
 (paquetes de permisos) y **permisos sueltos**, a partir de lo que el código concede de fábrica. Lo que queda listo es
 quién actúa con qué perfil y sobre qué alcance, que leen todos los demás procesos. Cómo entra la persona está en
@@ -22,7 +22,7 @@ quién actúa con qué perfil y sobre qué alcance, que leen todos los demás pr
 |---|---|---|
 | Admin | puesto `admin`, con ese perfil activo; `core.assignment.view`, `.appoint`, `.end`; `core.user.create`, `core.user.update`; `core.org_unit.view`, `.create`, `.update`, `.move`, `.deactivate`; `core.authz.view`, `.manage`; `core.staff_photo.manage` (todos candados de CF-03 salvo la foto) | Da de alta al personal, nombra y termina, mantiene el organigrama, arma roles y permisos por puesto, sube fotos |
 | Directivo | `core.assignment.view`, `core.org_unit.view` y `core.activity.view` (excepción de fábrica de CF-03) | Consulta «Personas y puestos», la ficha de cada persona y el Organigrama (en el menú, Administración › Institución), sin acciones; también la Bitácora |
-| Jefa de Comunicación y Difusión | `jefe_departamento` sobre la unidad `COMUNICACION`; `core.unit_staff.appoint` y `core.staff_photo.manage` | Nombra y termina al personal de área de su unidad; sube y quita fotos del personal. Lo ve en el área «Comunicación y Difusión» del menú («Personal», «Fotos del personal», «Avisos y atajos»): el enfoque del jefe en validar (MN-09) no le aplica porque su unidad no es un departamento académico; como todo jefe de departamento, no ve Recursos humanos ni Servicios escolares (MN-08) |
+| Jefa de Comunicación y Difusión | `jefe_departamento` sobre la unidad `COMUNICACION`; `core.unit_staff.appoint` y `core.staff_photo.manage` | Nombra y termina al personal de área de su unidad (solo el adscrito a ella, CO-13) y le da o quita permisos por pestaña (CO-14); sube y quita fotos del personal. Lo ve en el área «Comunicación y Difusión» del menú («Personal», «Fotos del personal», «Avisos y atajos»): el enfoque del jefe en validar (MN-09) no le aplica porque su unidad no es un departamento académico; como todo jefe de departamento, no ve Recursos humanos ni Servicios escolares (MN-08) |
 | Personal de área de Comunicación y Difusión | `personal` sobre `COMUNICACION`; `core.staff_photo.manage` | Sube y quita fotos del personal |
 | Faculty (jefes y admin en Docentes) | permisos `faculty.*`; las jefaturas en la ficha del docente piden `core.assignment.appoint` y `.end` | El puesto `docente` sigue al registro del docente; el admin nombra jefaturas desde la ficha del docente |
 | Operador del servidor | comando `core:provision-staff` | Corrige nombres y pone fotos desde un CSV |
@@ -41,9 +41,10 @@ flowchart TB
         A4["Elige «Terminar…» con el último día"]
         A5["Da roles y permisos sueltos a cada puesto"]
         A6["Mantiene las unidades del Organigrama"]
+        A7["Corrige la unidad de adscripción del personal"]
     end
     subgraph COM["Jefa de Comunicación y Difusión"]
-        C1["Nombra o termina al personal de área"]
+        C1["Nombra o termina al personal de área, o le cambia las pestañas"]
         C2["Sube o quita fotos del personal"]
     end
     subgraph SIS["Nexus (automático)"]
@@ -56,6 +57,9 @@ flowchart TB
         S7[["Termina o quita el nombramiento y deja bitácora"]]
         S8[["Calcula los permisos del perfil activo en cada petición"]]
         S9[["Normaliza la foto y la deja como vigente"]]
+        S10{"¿Está adscrita a la unidad y las pestañas las puede dar quien reparte?"}
+        S11[["Guarda la adscripción o el límite de pestañas y deja bitácora"]]
+        S12[["imports:fill-staff-units agrega adscripciones desde el SII"]]
     end
     subgraph PER["Persona nombrada"]
         P1(["Actúa con su puesto desde su siguiente petición"])
@@ -63,7 +67,11 @@ flowchart TB
     A1 --> A2
     A2 --> A3
     A3 --> S3
-    C1 --> S3
+    C1 --> S10
+    S10 -->|"no"| S4
+    S10 -->|"sí"| S3
+    A7 --> S11
+    S12 --> S11
     S1 --> S3
     S3 -->|"no"| S4
     S3 -->|"sí"| S5
@@ -74,6 +82,7 @@ flowchart TB
     S6 -->|"sí"| S7
     S5 --> S8
     S7 --> S8
+    S11 --> S8
     A5 --> S8
     A6 --> S8
     S8 --> P1
@@ -306,7 +315,9 @@ solo en la bitácora, con lo que tenía.
 | 6 | Admin | Ficha › «Nombrar» con «Coordinador de carrera» | `AppointCareerCoordinator` (un `AppointRole` por carrera) | Modalidad y al menos una carrera (casillas, «Todas las de la modalidad en el campus», «Todas las de la modalidad», por departamento); campus opcional. Con campus, cada carrera se ofrece en él; sin campus, en algún campus activo. Si una carrera no sirve, no se nombra ninguna | Un nombramiento por carrera, en una sola transacción; terminar uno no toca los otros | Nadie |
 | 7 | Admin | Organigrama › panel de la unidad › «Nombrar» (`/org-chart`, `core.org-chart`) | `AppointRole` | Las de la fila 5, con la unidad fija y la persona por buscar; solo los puestos que van sobre esa unidad | Igual que la fila 5 | Nadie |
 | 8 | Admin | Ficha del docente › «Nombrar jefatura» | `SyncTeacherAccess` (si no tiene usuario) y `AppointRole` | `core.assignment.appoint`; docente activo; jefe de departamento o jefe de proyecto docente. Ver [Captura docente](07-captura-docente.md) | Igual que la fila 5 | Nadie |
-| 9 | Jefa de Comunicación y Difusión | «Personal» (`/comunicacion/personal`, `communication.staff`) › «Nombrar» | `AppointRole` | `core.unit_staff.appoint` sobre su unidad. Siempre el puesto `personal` sobre `COMUNICACION`; la persona se busca entre el personal (sin alumnos) | Igual que la fila 5 | Nadie |
+| 9 | Jefa de Comunicación y Difusión | «Personal» (`/comunicacion/personal`, `communication.staff`) › «Nombrar» | `AppointRole` (con `permission_limit` = las pestañas elegidas) | `core.unit_staff.appoint` sobre su unidad. Siempre el puesto `personal` sobre `COMUNICACION`; la persona se busca entre el personal **adscrito a su unidad** o a una de sus oficinas, sin alumnos (CO-02, CO-13); el id de alguien no adscrito no existe (404). Pide al menos una pestaña, y solo las que el puesto «Personal de área» concede hoy y ella tiene sobre la unidad (CO-14, `UnitTabRules`) | Igual que la fila 5, con `role_assignments.permission_limit` = las claves de permiso de las pestañas | Nadie |
+| 9 bis | Jefa de Comunicación y Difusión; admin en la ficha de la persona | «Personal» › «Editar pestañas» (cajón con casillas); en la ficha, el nombramiento | `SetAssignmentPermissions` | `core.unit_staff.appoint` sobre la unidad (la jefa) o `core.assignment.appoint` (admin). Solo pestañas de `unitTabs()` que el puesto concede y quien reparte tiene; nunca «Personal» (`core.unit_staff.appoint`) ni un candado del admin (CF-03); si no puede, sale deshabilitado con su motivo y una petición armada a mano se rechaza (CO-14) | `permission_limit` del nombramiento; el permiso efectivo es lo que concede el puesto ∩ la unidad ∩ el límite, que solo resta (CO-15, supuesto por confirmar); `authz_version` sube y vale desde la siguiente petición; bitácora sobre la persona con las pestañas | Nadie |
+| 9 ter | Admin; Nexus (consola) | Ficha de la persona › «Unidad de adscripción» (agregar a una unidad activa, quitar); `php artisan imports:fill-staff-units [--dry-run]` | `AddStaffUnitMembership`, `RemoveStaffUnitMembership`; `FillStaffUnitMemberships` | `core.assignment.appoint` (el directivo la ve de solo lectura; la jefa no la cambia); un alumno no se adscribe. La consola lee `sii_archivo.docentes.clave_area` y el organigrama curado (`unidad_nexus`; las áreas 120300 a 120303 van a `COMUNICACION`) y solo agrega las que faltan, sin reactivar ni tocar las existentes (CO-13) | `staff_unit_memberships` (origen `sii` o `manual`); quitar la desactiva y no termina los nombramientos que ya tenga; bitácora sobre la persona | Nadie |
 | 10 | Nexus (migración del SII) | Paso `nombramientos`, archivo `titulares.csv` (`unidad`, `nombre`, `desde`) | `AppointRole` (y `SyncStaffMember`, `SyncTeacherAccess`) | El nombre debe dar exactamente una persona del personal del SII; unidad conocida y activa. Si el puesto ya lo ocupa otra persona, avisa y no nombra | Dirección y subdirecciones no académicas: `directivo`; `SUB-ACADEMICA`: `subdireccion`; cualquier otra unidad: `jefe_departamento` | — |
 | 11 | Nexus (Faculty) | Alta, reactivación o adscripción de un docente | `SyncTeacherAccess` | Docente activo | Nombramiento `docente` sin alcance. Ver [Captura docente](07-captura-docente.md) | — |
 | 12 | Nexus (migración del SII) | Cuentas de alumnos | `SyncStudentAccounts` | Alumno migrado | Nombramiento `alumno` sin alcance, si no lo tiene | — |
@@ -377,6 +388,7 @@ una pantalla que ya decidió que quien mira puede verla. La foto del alumno es d
 - `CF-01`, `CF-02`, `CF-03`, `CF-04`, `CF-S1`, `CF-S2` — roles y permisos sueltos por puesto, valores de fábrica y su restauración, candados, alcance y reglas del rol.
 - `CF-05`, `CF-S3`, `CF-S4` — alta y baja de cuentas del personal; la cuenta de un alumno es de solo lectura.
 - `CO-02`, `CO-03`, `CO-04`, `CO-S5` — personal de área de Comunicación y fotos del personal.
+- `CO-13`, `CO-14`, `CO-15` — adscripción del personal a unidades (`staff_unit_memberships`), pestañas por nombramiento (`role_assignments.permission_limit`) y cómo se aplican (el límite solo resta; supuesto por confirmar).
 - `MN-08`, `MN-09` — el menú del jefe de departamento: sin Recursos humanos ni Servicios escolares y, si es jefe de un departamento académico y está enfocado, solo Mi espacio y lo que valida; la jefa de Comunicación y Difusión conserva su área.
 
 ## Lo que hace solo el sistema
@@ -388,12 +400,12 @@ una pantalla que ya decidió que quien mira puede verla. La foto del alumno es d
 
 ## Dónde está en el código
 
-- Actions: `app/Modules/Core/Actions/` — `CreateStaffUser`, `SyncStaffMember`, `UpdateUserProfile`, `AppointRole`, `AppointCareerCoordinator`, `EndRoleAssignment`, `CreateOrgUnit`, `UpdateOrgUnit`, `MoveOrgUnit`, `SetOrgUnitActive`, `CreatePermissionSet`, `UpdatePermissionSet`, `DeletePermissionSet`, `SetPermissionSetActive`, `AssignPermissionSet`, `UnassignPermissionSet`, `GrantPositionPermission`, `GrantPositionPermissions`, `RevokePositionPermission`, `RestoreFactoryPosition`, `RestoreFactoryPermissionSet`, `ApplyFactoryUpdates`, `SetStaffPhoto`, `RemoveStaffPhoto`.
-- Reglas: `app/Modules/Core/Rules/RoleAssignmentRules.php`, `OrgUnitRules.php`, `PermissionSetRules.php`; `app/Modules/Core/Authorization/` (`Actor`, `GrantTable`, `PermissionGrantRules`, `OrgTree`).
+- Actions: `app/Modules/Core/Actions/` — `CreateStaffUser`, `SyncStaffMember`, `UpdateUserProfile`, `AppointRole`, `AppointCareerCoordinator`, `EndRoleAssignment`, `SetAssignmentPermissions`, `AddStaffUnitMembership`, `RemoveStaffUnitMembership`, `CreateOrgUnit`, `UpdateOrgUnit`, `MoveOrgUnit`, `SetOrgUnitActive`, `CreatePermissionSet`, `UpdatePermissionSet`, `DeletePermissionSet`, `SetPermissionSetActive`, `AssignPermissionSet`, `UnassignPermissionSet`, `GrantPositionPermission`, `GrantPositionPermissions`, `RevokePositionPermission`, `RestoreFactoryPosition`, `RestoreFactoryPermissionSet`, `ApplyFactoryUpdates`, `SetStaffPhoto`, `RemoveStaffPhoto`.
+- Reglas: `app/Modules/Core/Rules/RoleAssignmentRules.php`, `OrgUnitRules.php`, `PermissionSetRules.php`; `UnitTabRules.php`; `app/Modules/Core/Authorization/` (`Actor`, `GrantTable`, `PermissionGrantRules`, `OrgTree`, `UnitTab`, `UnitTabs`); `FillStaffUnitMemberships` en `app/Modules/Imports/Actions/` y su comando `imports:fill-staff-units`.
 - Enums: `app/Modules/Core/Enums/Role.php`, `AssignmentStatus.php`, `AssignmentEnding.php`, `OrgUnitKind.php`, `StaffType.php`, `CorePermission.php`.
 - Pantallas: `app/Modules/Core/Livewire/pages/people`, `person`, `org-chart`, `permissions`; `components/org-unit-panel`; `Livewire/Concerns/AppointsRoles.php`; `app/Modules/Communication/Livewire/pages/staff`, `staff-photos`; `app/Modules/Faculty/Livewire/pages/teacher` (jefaturas).
 - Policies: `app/Modules/Core/Policies/RoleAssignmentPolicy.php`, `OrgUnitPolicy.php`, `PermissionSetPolicy.php`, `UserPolicy.php` (`managePhotos`).
 - Concesiones de fábrica: `grants()`, `adminOnly()` y `factoryLockExceptions()` de cada `*ServiceProvider` (de Core: `app/Modules/Core/CoreServiceProvider.php`); roles de fábrica sembrados en `app/Modules/Core/Database/Migrations/2026_11_15_000102_seed_factory_permission_sets.php`.
 - Migración del SII: `app/Modules/Imports/Sii/Steps/StaffStep.php`, `AppointmentsStep.php`.
 - Fotos: `app/Modules/Core/Support/StaffPhotos.php`, `PhotoNormalizer.php`, `StaffPhotoUrl.php`; `app/Modules/Core/Http/Controllers/StaffPhoto.php`; `app/Modules/Communication/Jobs/ProcessPhotoBatch.php`.
-- Pruebas: `tests/Feature/Core/` — `AppointRoleTest`, `AppointCareerCoordinatorTest`, `EndRoleAssignmentTest`, `RoleAssignmentRulesTest`, `PersonPageTest`, `PeoplePageTest`, `CreateOrgUnitTest`, `UpdateOrgUnitTest`, `MoveOrgUnitTest`, `SetOrgUnitActiveTest`, `OrgChartPageTest`, `PermissionSetActionsTest`, `PositionPermissionActionsTest`, `GrantPositionPermissionsTest`, `PermissionsPageTest`, `PermissionGrantRulesTest`, `PersonalRoleTest`, `StaffPhotoTest`, `SyncStaffMemberTest`.
+- Pruebas: `tests/Feature/Core/` — `AppointRoleTest`, `AppointCareerCoordinatorTest`, `EndRoleAssignmentTest`, `RoleAssignmentRulesTest`, `PersonPageTest`, `PeoplePageTest`, `CreateOrgUnitTest`, `UpdateOrgUnitTest`, `MoveOrgUnitTest`, `SetOrgUnitActiveTest`, `OrgChartPageTest`, `PermissionSetActionsTest`, `PositionPermissionActionsTest`, `GrantPositionPermissionsTest`, `PermissionsPageTest`, `PermissionGrantRulesTest`, `PersonalRoleTest`, `AssignmentPermissionLimitTest`, `StaffPhotoTest`, `SyncStaffMemberTest`.

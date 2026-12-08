@@ -103,9 +103,10 @@ departamento). Se abren en cualquier estado de la carga y también con la carga 
 ```mermaid
 flowchart TB
     subgraph COORD["Coordinación de carrera"]
-        C1(["Abre «Validar la carga» de su carrera"])
+        C1(["Abre «Validar la carga» de su carrera (elige carrera si valida varias)"])
         C2{"¿Falta o sobra algo?"}
         C3["Levanta una observación en el cajón"]
+        C7["Pone qué departamento imparte un grupo"]
         C4["Edita o retira la observación pendiente"]
         C5["Pulsa «Validar la carga» y confirma"]
         C6(["Recibe «Atendieron tu observación»"])
@@ -114,6 +115,7 @@ flowchart TB
         S1[["Guarda la validación de la carrera con su foto"]]
         S3[["Deja el grupo marcado como revisado"]]
         S2[["Guarda la validación del departamento con su foto"]]
+        S4[["Pasa el grupo a la carga del departamento que lo imparte y avisa a sus jefes"]]
     end
     subgraph DEPTO["Jefe de departamento o JPD"]
         D1(["Abre «Validar la carga» del departamento"])
@@ -125,6 +127,9 @@ flowchart TB
         D6["Confirma validar con grupos sin revisar"]
     end
     C1 --> C2
+    C1 --> C7
+    C7 --> S4
+    S4 -.->|"avisa"| D1
     C2 -->|"sí"| C3
     C2 -->|"no"| C5
     C3 --> C4
@@ -294,7 +299,8 @@ porque el cierre no los cuenta.
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
-| 1 | Coordinador | «Validar la carga», `/validacion/carga/carrera` (`staffing.validation.career`) | Lee `CareerLoadQuery::board` | `staffing.load_validation.career` sobre la carrera (con los campus de su perfil). Cualquier estado de la carga. Ve las materias con grupos de su carrera (de todos los departamentos), con grupos, horario corto, lugares y espacio; filtros por semestre, «Todas / Con observación» y búsqueda. | — | — |
+| 1 | Coordinador | «Validar la carga», `/validacion/carga/carrera` (`staffing.validation.career`) | Lee `CareerLoadQuery::board` | `staffing.load_validation.career` sobre la carrera (con los campus de su perfil). Cualquier estado de la carga. Ve las materias con grupos de su carrera (de todos los departamentos), con grupos, horario corto, lugares y espacio; filtros por semestre, «Todas / Con observación» y búsqueda. Si valida más de una carrera en la modalidad, un selector «Carrera» (`?carrera=`) elige la que ve; con una sola no sale. Una materia que imparte otro departamento lleva «Imparte: <departamento>» (GD-01). | — | — |
+| 1 bis | Coordinador, o admin | «Imparte» en la fila de la materia → cajón con sus grupos | `SetGroupTeachingDepartment` | `GroupPolicy::setTeachingDepartment` (la coordinación de la carrera dueña del grupo, o el admin). Grupo sin cancelar y sin docente; carga editable; departamento nuevo con carga en el periodo y la modalidad; sin sesiones con salón ni acuerdo de grupo compartido vivo (detalle en [Horarios y motor](10-horarios-y-motor.md), paso 6 bis) | `groups.teaching_department_id`. El grupo pasa a la carga y a la validación del departamento nuevo; las observaciones pendientes sobre él pasan con él (`FollowGroupTeachingDepartment`) y se quita su marca de «revisado» (supuesto por confirmar). Las observaciones sin grupo van al departamento que imparte todos los grupos de la materia en la carga de la carrera; si no es uno solo, al de la materia. «Validar la carga» del departamento muestra cada materia una vez por departamento que la imparte | Jefes del departamento de la materia, del que lo impartía y del que lo imparte (campana; no a quien lo cambió) |
 | 2 | Coordinador | «Observar» en una materia o grupo, o «Falta una materia que no está en la carga»; cajón «Nueva observación» | `RecordLoadObservation` | Tipo: «Falta un grupo», «Sobra un grupo», «Cambiar lugares», «Falta la materia» u «Otra». Todos menos «Otra» piden una cantidad de 1 a `QuotaRules::MAX_SEATS`: en «Falta un grupo» y «Sobra un grupo», los grupos que propuso; en «Falta la materia», los grupos que pide; en «Cambiar lugares», los lugares por grupo. «Otra» no lleva cantidad y pide nota. Nota hasta 500 caracteres. «Falta la materia» solo para una materia de un plan activo de la carrera sin grupo, y sin grupo. La pantalla solo manda grupo en «Cambiar lugares» (uno, o todos los de la materia); el grupo tiene que ser de esa materia y carrera y no estar cancelado. | Crea `load_observations` dirigida al departamento de la materia. Bitácora. | Nadie: el departamento la ve en su pantalla. |
 | 3 | Coordinador | «Tus observaciones» › «Editar» o «Retirar» | `UpdateLoadObservation` o `WithdrawLoadObservation` | Observación pendiente. `LoadObservationPolicy::update`: el permiso de validar esa carrera. | Editar cambia tipo, cantidad y nota (el grupo se conserva solo en «Cambiar lugares»). Retirar llena `withdrawn_at` y `withdrawn_by`. Bitácora. | — |
 | 4 | Coordinador | «Validar la carga» y, en el modal, «Validar» | `ValidateCareerLoad` | El permiso de la carrera. No exige que no haya observaciones. | Renglón en `load_validations` (`scope = career`) con la foto: materias, grupos, lugares y observaciones pendientes. Bitácora. No cambia el estado de la carga. | Jefes y JPD de cada departamento con grupos u observaciones de la carrera (`CareerLoadValidated`: «La coordinación de … validó la carga», con sus observaciones pendientes; campana). |
@@ -349,6 +355,8 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
 - `VC-01` a `VC-05` — validación de la coordinación y del departamento, observaciones y correcciones del JPD; `VC-04`:
   ninguna validación es obligatoria ni detiene la selección, el cierre ni otra transición.
 - `VC-S3` — guardar en el cajón deja el grupo revisado.
+- `GD-01` — el departamento que imparte el grupo lo fija la coordinación en «Validar la carga»; el grupo entra a la carga, la validación, las observaciones y el cierre de ese departamento, y sus salones son los propios (HC-10).
+- `LV-01`, `LV-02`, `LV-03` — la validación y el cierre pintan «asignado» (lila), los enlaces a docente, salón y materia solo si quien mira puede abrirlos, y los faltantes («Sin docente», «Sin salón», «Sin horario») como la ficha punteada `warning`.
 
 ## Lo que hace solo el sistema
 
@@ -387,7 +395,7 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
   `LoadProgress.php`.
 - Validación: `app/Modules/Staffing/Actions/Validation/` (`MarkGroupsReviewed`, `UnmarkGroupReviewed`,
   `RecordLoadObservation`, `UpdateLoadObservation`, `ResolveLoadObservation`, `WithdrawLoadObservation`,
-  `ValidateCareerLoad`, `ValidateDepartmentLoad`, `ValidatesObservation`); pantallas
+  `ValidateCareerLoad`, `ValidateDepartmentLoad`, `ValidatesObservation`, `FollowGroupTeachingDepartment`); `app/Modules/Scheduling/Actions/TeachingDepartment/SetGroupTeachingDepartment.php`; pantallas
   `app/Modules/Staffing/Livewire/pages/validation-career/` y `validation-department/`; lecturas
   `app/Modules/Staffing/Queries/CareerLoadQuery.php` y `DepartmentLoadReviewQuery.php`; enums `LoadObservationKind.php`
   y `LoadValidationScope.php`; policy `app/Modules/Staffing/Policies/LoadObservationPolicy.php`.

@@ -24,7 +24,7 @@ final class MyChangeRequestsQuery
 {
     /**
      * @return array{
-     *     requests: list<array{id: string, group_id: string, group_code: string, subject_name: string, campus_code: string, kind: ChangeRequestKind, proposal: string, status: ChangeRequestStatus, comment: ?string, requested_at: CarbonImmutable, decided_at: ?CarbonImmutable, applied_at: ?CarbonImmutable}>,
+     *     requests: list<array{id: string, group_id: string, group_code: string, subject_id: string, subject_name: string, campus_code: string, kind: ChangeRequestKind, proposal: string, status: ChangeRequestStatus, comment: ?string, requested_at: CarbonImmutable, decided_at: ?CarbonImmutable, applied_at: ?CarbonImmutable}>,
      *     groups: array<string, array{open: ?ChangeRequestStatus, load: ?LoadStatus}>
      * }
      */
@@ -42,12 +42,12 @@ final class MyChangeRequestsQuery
             ->active()
             ->where('term_id', $term->id)
             ->where('teacher_id', $teacher->id)
-            ->get(['id', 'modality_id', 'department_id']);
+            ->get(['id', 'modality_id', 'department_id', 'teaching_department_id']);
 
         $loads = $groups->isEmpty() ? collect() : AcademicLoad::query()
             ->where('term_id', $term->id)
             ->whereIn('modality_id', $groups->pluck('modality_id')->unique()->values())
-            ->whereIn('department_id', $groups->pluck('department_id')->unique()->values())
+            ->whereIn('department_id', $groups->map(fn (Group $group): string => $group->teachingDepartmentId())->unique()->values())
             ->get(['modality_id', 'department_id', 'status'])
             ->keyBy(fn (AcademicLoad $load): string => $load->modality_id.'|'.$load->department_id);
 
@@ -60,6 +60,7 @@ final class MyChangeRequestsQuery
                 'id' => $request->id,
                 'group_id' => $request->group_id,
                 'group_code' => $request->group->code,
+                'subject_id' => $request->group->subject_id,
                 'subject_name' => $request->group->subject->name,
                 'campus_code' => $request->group->campus->code,
                 'kind' => $request->kind,
@@ -72,7 +73,7 @@ final class MyChangeRequestsQuery
             ])->values()->all(),
             'groups' => $groups->mapWithKeys(fn (Group $group): array => [$group->id => [
                 'open' => $open->get($group->id),
-                'load' => $loads->get($group->modality_id.'|'.$group->department_id)?->status,
+                'load' => $loads->get($group->modality_id.'|'.$group->teachingDepartmentId())?->status,
             ]])->all(),
         ];
     }

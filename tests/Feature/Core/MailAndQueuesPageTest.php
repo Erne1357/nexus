@@ -86,8 +86,8 @@ it('CF-07: «Reenviar» se confirma con el correo y, si tiene un puesto, avisa q
 
     $dom = domOf(Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')->call('showTab', 'invitations')->html());
 
-    expect($dom->querySelector('[data-testid="resend-jefa"]')->getAttribute('x-confirm'))->toBe('Le llegan a jefa@cdjuarez.tecnm.mx su usuario y un enlace nuevo para activar su acceso; el anterior deja de servir. Tiene un puesto: el enlace le dará acceso con él.')
-        ->and($dom->querySelector('[data-testid="resend-docente"]')->getAttribute('x-confirm'))->toBe('Le llegan a docente@cdjuarez.tecnm.mx su usuario y un enlace nuevo para activar su acceso; el anterior deja de servir.');
+    expect($dom->querySelector('[data-testid="resend-JEFA"]')->getAttribute('x-confirm'))->toBe('Le llegan a jefa@cdjuarez.tecnm.mx su usuario y un enlace nuevo para activar su acceso; el anterior deja de servir. Tiene un puesto: el enlace le dará acceso con él.')
+        ->and($dom->querySelector('[data-testid="resend-DOCENTE"]')->getAttribute('x-confirm'))->toBe('Le llegan a docente@cdjuarez.tecnm.mx su usuario y un enlace nuevo para activar su acceso; el anterior deja de servir.');
 });
 
 it('CF-07: «Reenviar» también va a quien tiene un puesto, y sin correo institucional dice el motivo y no manda nada', function () {

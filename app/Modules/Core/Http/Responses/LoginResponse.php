@@ -5,6 +5,7 @@ namespace App\Modules\Core\Http\Responses;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\CredentialQuery;
+use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\PageTrailQuery;
 use App\Modules\Core\Rules\AccessRequirements;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  * lugar en la banda de llegada para que la credencial caiga donde estará (#694). Sin banda: con cambio de contraseña
  * pendiente (también el del NIP del SII, AC-12) o con el aviso de privacidad por aceptar (AC-22), porque la siguiente
  * página es la de cambiarla o la del aviso, o si la página no la tiene (una descarga, una página pública, una de otro puesto). Sin JSON redirige como
- * siempre.
+ * siempre. Quien está en su orden de selección y entra al Inicio llega a la Oferta (SEL-23, HomeDestination).
  *
  * No guarda estado: el contexto se pide en cada respuesta (Octane).
  */
@@ -33,14 +34,22 @@ final class LoginResponse implements LoginResponseContract
     public function toResponse($request): Response
     {
         $target = redirect()->intended(Fortify::redirects('login'));
+        $user = $request->user();
+        $pending = $user instanceof User
+            && (AccessRequirements::mustChangePassword($user) || AccessRequirements::mustAcceptPrivacyNotice($user));
+
+        // SEL-23: llegar al Inicio de quien está en su orden de selección es llegar a la Oferta, para que la banda de
+        // llegada caiga en la página que de verdad se abre y no en el mapa del que lo sacaría el redirect. Con una página
+        // pedida, o con una pantalla pendiente (contraseña, aviso), no cambia nada.
+        if (! $pending && $target->getTargetUrl() === route('home')) {
+            $arrival = app(HomeDestination::class)->urlFor(app(Actor::class));
+            $target = $arrival === null ? $target : redirect($arrival);
+        }
 
         if (! $request->wantsJson()) {
             return $target;
         }
 
-        $user = $request->user();
-        $pending = $user instanceof User
-            && (AccessRequirements::mustChangePassword($user) || AccessRequirements::mustAcceptPrivacyNotice($user));
         $page = $pending ? null : app(PageTrailQuery::class)->forUrl($target->getTargetUrl(), app(Actor::class));
 
         return new JsonResponse([

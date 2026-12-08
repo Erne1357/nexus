@@ -255,3 +255,81 @@ it('P10: un docente dado de baja deja al grupo sin docente y el detalle lo marca
         ->and(collect($detail)->firstWhere('id', $unassigned->id)['inactive_teacher'])->toBeFalse()
         ->and(collect($detail)->where('inactive_teacher', true)->count())->toBe(2);
 });
+
+/** Un grupo con docente y una sesión por salón dado (un día cada una); null es una sesión sin salón. */
+function roomsGroup(array $rooms, array $attributes = []): Group
+{
+    $group = boardGroup(['teacher_id' => Teacher::factory()->create()->id, ...$attributes]);
+
+    $hour = 7 + Group::query()->count(); // cada grupo a su hora: la base no deja empalmar un salón
+
+    foreach (array_values($rooms) as $i => $room) {
+        $session = GroupSession::factory()->for($group)->on($i + 1, sprintf('%02d:00', $hour), sprintf('%02d:50', $hour));
+        ($room === null ? $session : $session->inRoom($room))->create();
+    }
+
+    return $group;
+}
+
+it('HC-23: un grupo con sesiones en más de un salón distinto sale en «Salones distintos» y uno con un solo salón no', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id, 'code' => '705']);
+    $this->room->update(['code' => '704']);
+    $same = roomsGroup([$this->room, $this->room], ['code' => 'A']);
+    $mixed = roomsGroup([$this->room, $other, $this->room], ['code' => 'B']);
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+    $detail = app(ConflictBoardQuery::class)->detail($statuses);
+
+    expect($statuses->firstWhere('id', $same->id)->mixedRooms)->toBeFalse()
+        ->and($statuses->firstWhere('id', $mixed->id)->mixedRooms)->toBeTrue()
+        ->and(app(ConflictBoardQuery::class)->summary($statuses)->mixedRooms)->toBe(1)
+        ->and($detail['mixedRooms'])->toHaveCount(1)
+        ->and($detail['mixedRooms'][0])->toMatchArray(['id' => $mixed->id, 'code' => 'B', 'rooms' => 'Lun 704 · Mar 705 · Mié 704']);
+});
+
+it('HC-23: es un aviso, no un pendiente: el grupo con salones distintos sigue listo para cerrar', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    roomsGroup([$this->room, $other]);
+
+    $summary = app(ConflictBoardQuery::class)->summary(boardStatuses(User::factory()->admin()->create()));
+
+    expect($summary)->mixedRooms->toBe(1)->missing->toBe(0)->withoutRoom->toBe(0);
+});
+
+it('HC-23: las sesiones sin salón, y las virtuales no cuentan como un salón distinto', function () {
+    $withNull = roomsGroup([$this->room, null]);
+    $virtual = boardGroup(['teacher_id' => Teacher::factory()->create()->id]);
+    GroupSession::factory()->for($virtual)->inRoom($this->room)->on(1, '20:00', '21:00')->create();
+    GroupSession::factory()->for($virtual)->virtual()->on(2, '20:00', '21:00')->create();
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+
+    expect($statuses->firstWhere('id', $withNull->id)->mixedRooms)->toBeFalse()
+        ->and($statuses->firstWhere('id', $virtual->id)->mixedRooms)->toBeFalse();
+});
+
+it('HC-23: una modalidad que no usa salones no avisa de salones distintos', function () {
+    $this->modality->update(['settings' => [...ModalityProfile::DEFAULTS, 'uses_rooms' => false]]);
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    roomsGroup([$this->room, $other]);
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+
+    expect(app(ConflictBoardQuery::class)->summary($statuses)->mixedRooms)->toBe(0)
+        ->and(app(ConflictBoardQuery::class)->detail($statuses)['mixedRooms'])->toBe([]);
+});
+
+it('HC-23: cada quien ve el aviso solo en su alcance (otro departamento u otra carrera no lo ve)', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    roomsGroup([$this->room, $other]);
+    $otherDepartment = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(11)])->create();
+    $owner = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+    $otherCampus = User::factory()->withRole(Role::Coordinador, ['campus_id' => Campus::factory()->create()->id, 'career_id' => Career::factory()->create()->id])->create();
+
+    $count = fn (User $user) => app(ConflictBoardQuery::class)->summary(boardStatuses($user))->mixedRooms;
+
+    expect($count($owner))->toBe(1)
+        ->and($count($otherDepartment))->toBe(0)
+        ->and($count($otherCampus))->toBe(0)
+        ->and($count(User::factory()->withRole(Role::Docente)->create()))->toBe(0);
+});

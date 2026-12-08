@@ -29,7 +29,7 @@ final class SendPasswordResetLink
     public function handle(string $username): bool
     {
         $issued = DB::transaction(function () use ($username): ?array {
-            $user = User::query()->where('username', $username)->lockForUpdate()->first();
+            $user = User::query()->whereUsername($username)->lockForUpdate()->first();
 
             if (! $user instanceof User || ! $this->rules->allows($user)) {
                 return null;

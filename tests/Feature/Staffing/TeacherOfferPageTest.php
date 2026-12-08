@@ -8,10 +8,12 @@ use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -97,6 +99,46 @@ it('HC-17: muestra todos los grupos del departamento en todos los campus con su 
         ->assertSee('C2');
 });
 
+describe('lenguaje de la carga (tarea 1.121)', function () {
+    it('LV-01: el grupo suyo va en lila con el riel y «Asignado a ti», el de otro en lila con «Asignado» sin nombre (SEL-05) y el libre con borde sólido y el faltante', function () {
+        $mine = offerGroup($this->sc, $this->c2, ['code' => 'MIO', 'teacher_id' => $this->me->id]);
+        $theirs = offerGroup($this->sc, $this->c2, ['code' => 'OTR', 'teacher_id' => $this->colleague->id]);
+        $free = offerGroup($this->sc, $this->c1, ['code' => 'LIB']);
+
+        $dom = domOf(Livewire::actingAs($this->user)->test('staffing::pages.offer')->html());
+        $mineCard = $dom->querySelector('[data-testid="offer-group-'.$mine->id.'"]');
+        $theirCard = $dom->querySelector('[data-testid="offer-group-'.$theirs->id.'"]');
+        $freeCard = $dom->querySelector('[data-testid="offer-group-'.$free->id.'"]');
+
+        expect($mineCard->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and(trim($mineCard->querySelector('[data-assigned-mark="mine"]')?->textContent ?? ''))->toBe('Asignado a ti')
+            ->and($theirCard->getAttribute('class'))->toContain('bg-assigned')->not->toContain(AssignedSurface::SURFACE)
+            ->and($theirCard->querySelector('[data-testid="offer-taken"]')?->getAttribute('data-assigned-mark'))->toBe('taken')
+            ->and($theirCard->textContent)->not->toContain('Óscar Nájera')
+            ->and($freeCard->getAttribute('class'))->not->toContain('bg-assigned')->not->toContain('border-dashed')
+            ->and(array_map(fn ($chip): string => trim($chip->textContent), iterator_to_array($freeCard->querySelectorAll('[data-missing]'))))->toBe(['Sin horario', 'Sin salón', 'Sin docente'])
+            ->and($freeCard->querySelector('[title="Campus I"]')?->textContent)->toContain('C1');
+    });
+
+    it('LV-02: la materia del renglón y, en el panel, el salón enlazan a donde quien mira puede ir, sin resolver nada uno por uno', function () {
+        $building = Building::factory()->create(['campus_id' => $this->c2->id, 'map_key' => 'edificio-lc']);
+        $room = Room::factory()->create(['building_id' => $building->id, 'code' => 'LC-1', 'map_key' => 'lc-1']);
+        $group = offerGroup($this->sc, $this->c2, ['code' => 'ENL']);
+        GroupSession::factory()->inRoom($room)->create(['group_id' => $group->id]);
+
+        $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $group->id);
+        $dom = domOf($page->html());
+        $card = $dom->querySelector('[data-testid="offer-group-'.$group->id.'"]');
+        $panelRoom = $dom->querySelector('[data-testid="offer-drawer"] a[data-entity="room"]');
+
+        expect($card->querySelector('a'))->toBeNull()
+            ->and($card->querySelector('[data-entity="room"]')?->textContent)->toContain('LC-1')
+            ->and($panelRoom?->getAttribute('href'))->toBe(route('home', ['lugar' => 's:lc-1']))
+            ->and($dom->querySelector('[data-testid="offer-drawer"] [data-entity="subject"]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+    });
+});
+
 it('HC-17: no muestra la oferta mientras la carga está en borrador o propuesta, y sí desde staffing en adelante', function () {
     offerGroup($this->sc, $this->c2, ['code' => 'DR-1'], LoadStatus::Draft);
     offerGroup($this->sc, $this->c1, ['code' => 'PR-1'], LoadStatus::Proposed);
@@ -133,6 +175,31 @@ it('con varios departamentos hay una pestaña por cada uno y ?depto= elige', fun
         ->assertSee('SCG-1')->assertDontSee('CBG-1');
 
     Livewire::actingAs($this->user)->withQueryParams(['depto' => 'SC'])->test('staffing::pages.offer')->assertSee('SCG-1')->assertDontSee('CBG-1');
+});
+
+it('LV-02: la carrera del grupo es x-core::career-tag con su nombre en la ficha y en el panel', function () {
+    $group = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
+    $card = domOf(Livewire::actingAs($this->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="offer-group-'.$group->id.'"]');
+    $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $group->id);
+    $drawerTags = domOf($page->html())->querySelectorAll('[data-testid="offer-drawer"] abbr');
+
+    expect($card->querySelector('abbr'))->not->toBeNull()
+        ->and($card->querySelector('abbr')->getAttribute('title'))->toBe($group->ownerCareer->name)
+        ->and(count($drawerTags))->toBeGreaterThanOrEqual(2);
+});
+
+it('LV-03: un grupo sin salón dice «Sin salón» en la ficha y en el panel, no una raya; si pasa de su carga dice cuántas horas de más', function () {
+    $group = offerGroup($this->sc, $this->c2, ['code' => '1-A']);
+    GroupSession::factory()->on(1, '07:00', '09:00')->create(['group_id' => $group->id, 'room_id' => null]);
+    offerRank($group, $this->me, 1, ['remaining_hours' => 0, 'remaining_after_hours' => -2]);
+
+    $page = Livewire::actingAs($this->user)->test('staffing::pages.offer');
+    expect(strip_tags($page->html()))->toContain('Sin salón');
+
+    $page->call('open', $group->id);
+
+    expect(offerText($page, '[data-testid="offer-drawer"]'))->toContain('Sin salón')->not->toContain('-2 h')
+        ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Te quedan 0 h y con este grupo tendrías 2 h de más.');
 });
 
 it('SEL-21: con el parámetro encendido muestra su propio lugar («3 de 18»), «tu mejor lugar» por materia y «Asignado a ti»', function () {

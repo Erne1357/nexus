@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
@@ -218,4 +219,25 @@ it('SEL-10: publicar recalcula la cola dentro del candado: un docente adscrito d
         ->and($entry->slot_starts_at)->not->toBeNull()
         ->and($entry->position)->toBeGreaterThan($s['entry']->fresh()->position);
     Notification::assertSentTo($late->user, SelectionTurnPublished::class);
+});
+
+it('GD-01: una materia sin revisar de un grupo que imparte el departamento impide publicar; la de un grupo que imparte otro, no', function () {
+    Notification::fake();
+    $s = pubScenario();
+    $otro = Department::factory()->create();
+    $ajena = Subject::factory()->create(['department_id' => $otro->id, 'required_space' => null]);
+    $taught = Group::factory()->create(['term_id' => $s['selection']->term_id, 'modality_id' => $s['selection']->modality_id, 'subject_id' => $ajena->id, 'teaching_department_id' => $s['selection']->department_id]);
+    $propia = Subject::factory()->create(['department_id' => $s['selection']->department_id, 'required_space' => null, 'code' => 'ZZZ-0001']);
+    Group::factory()->create(['term_id' => $s['selection']->term_id, 'modality_id' => $s['selection']->modality_id, 'subject_id' => $propia->id, 'teaching_department_id' => $otro->id]);
+
+    try {
+        app(PublishSelection::class)->handle($s['selection'], $this->actor);
+        $this->fail('debió rechazar');
+    } catch (ValidationException $e) {
+        expect(implode(' ', $e->errors()['status']))->toContain("Falta revisar el tipo de espacio de: {$ajena->code}.");
+    }
+
+    $ajena->update(['required_space' => 'aula']);
+    expect(app(PublishSelection::class)->handle($s['selection']->fresh(), $this->actor)->status)->toBe(SelectionStatus::Published)
+        ->and($taught->fresh()->teachingDepartmentId())->toBe($s['selection']->department_id);
 });

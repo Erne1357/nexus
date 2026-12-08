@@ -248,7 +248,7 @@ final class AgreementsInboxQuery
         ]);
         $groups = Group::query()
             ->whereIn('id', $agreements->pluck('group_id')->filter()->all())
-            ->with(['subject' => $trashed, 'campus' => $trashed])
+            ->with(['subject' => $trashed, 'campus' => $trashed, 'teacher' => $trashed])
             ->get()
             ->keyBy('id');
 
@@ -283,8 +283,11 @@ final class AgreementsInboxQuery
                 'group' => $group === null ? null : [
                     'id' => $group->getKey(),
                     'code' => $group->code,
+                    'subject_id' => $group->subject_id,
                     'subject_code' => $group->subject->code,
                     'subject_name' => $group->subject->name,
+                    'teacher_id' => $group->teacher_id,
+                    'teacher_name' => $group->teacher?->name,
                     'label' => "{$group->subject->code} {$group->code}",
                 ],
                 'from' => ['id' => $agreement->from_department_id, 'code' => $agreement->fromDepartment->code, 'name' => $agreement->fromDepartment->name],
@@ -364,6 +367,7 @@ final class AgreementsInboxQuery
                 'ends_at' => Minutes::clock($session->ends_at),
                 'hours' => Minutes::labelOf($session->starts_at).'–'.Minutes::labelOf($session->ends_at),
                 'room' => $session->room?->code,
+                'room_id' => $session->room_id,
             ])
             ->all();
 

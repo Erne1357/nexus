@@ -28,7 +28,7 @@ it('AC-22: el admin sembrado entra, cambia su contraseña inicial aceptando el a
         ->assertSee('Nexus')
         ->assertNoJavaScriptErrors();
 
-    expect(User::where('username', 'admin')->sole())
+    expect(User::whereUsername('admin')->sole())
         ->must_change_password->toBeFalse()
         ->privacy_notice_version->toBe(PrivacyNotice::VERSION);
 });

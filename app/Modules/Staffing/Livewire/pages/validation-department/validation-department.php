@@ -4,6 +4,8 @@ use App\Modules\Academic\Actions\SetSubjectRequiredSpace;
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Scheduling\Actions\SetGroupCapacity;
@@ -15,7 +17,9 @@ use App\Modules\Staffing\Actions\Validation\ValidateDepartmentLoad;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Queries\CurrentLoad;
+use App\Modules\Staffing\Queries\CurrentLoadGroup;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
+use App\Modules\Staffing\Queries\CurrentLoadSubject;
 use App\Modules\Staffing\Queries\DepartmentLoadReview;
 use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
 use Illuminate\Support\Facades\Auth;
@@ -302,7 +306,7 @@ new #[Title('Validar la carga')] class extends Component
         $this->success('Carga validada', 'Si después cambia, puedes volver a validar.');
     }
 
-    public function with(DepartmentLoadReviewQuery $query): array
+    public function with(DepartmentLoadReviewQuery $query, EntityLinkUrls $links): array
     {
         $scope = ['modalityOptions' => $this->modalityOptions(), 'shownModality' => $this->requiredModality()];
 
@@ -314,6 +318,7 @@ new #[Title('Validar la carga')] class extends Component
         $board = $this->board($query);
         $segment = $this->revision === '' ? 'todos' : $this->revision;
         $rows = $board->rows($segment, $this->estado, $this->carrera, $this->q);
+        $this->primeLinks($links, $rows);
         $gate = Gate::forUser(Auth::user());
         $spaceAllowed = [];
         $manageAllowed = [];
@@ -359,6 +364,18 @@ new #[Title('Validar la carga')] class extends Component
     }
 
     /**
+     * Prepara de una vez los enlaces de lo que se ve (LV-02): sin esto cada docente, salón y materia se resolvería solo.
+     *
+     * @param  list<array{subject: CurrentLoadSubject, row: CurrentLoadGroup}>  $rows
+     */
+    private function primeLinks(EntityLinkUrls $links, array $rows): void
+    {
+        $links->prime(EntityType::Subject, array_map(fn (array $line): string => $line['subject']->subject->getKey(), $rows));
+        $links->prime(EntityType::Teacher, array_map(fn (array $line): ?string => $line['row']->group->teacher_id, $rows));
+        $links->prime(EntityType::Room, array_merge(...array_map(fn (array $line): array => array_column($line['row']->chips, 'roomId'), $rows)));
+    }
+
+    /**
      * El alcance de la página, vuelto a revisar sin armar la carga: el departamento debe seguir entre los que el
      * usuario valida (DepartmentLoadReviewQuery::departmentsFor), o 403.
      */
@@ -384,7 +401,7 @@ new #[Title('Validar la carga')] class extends Component
             Group::query()->active()
                 ->where('groups.term_id', $this->termId)
                 ->where('groups.modality_id', $this->modalityId)
-                ->where('groups.department_id', $this->departmentId),
+                ->taughtBy($this->departmentId),
             $id,
         );
 

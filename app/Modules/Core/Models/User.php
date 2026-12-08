@@ -10,9 +10,13 @@ use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Notifications\PositionNotice;
 use App\Modules\Core\Notifications\RoutesMailAddress;
 use App\Modules\Core\Queries\PositionMailboxQuery;
+use App\Modules\Core\Support\Username;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -63,6 +67,27 @@ class User extends Authenticatable
             'staff_type' => StaffType::class,
             'authz_version' => 'integer',
         ];
+    }
+
+    /**
+     * El usuario siempre se guarda en mayúsculas y sin espacios en las puntas (AC-26).
+     *
+     * @return Attribute<string, string>
+     */
+    protected function username(): Attribute
+    {
+        return Attribute::make(set: fn (?string $value): string => Username::normalize($value));
+    }
+
+    /**
+     * Busca por usuario normalizando lo escrito (AC-26): el mutador no actúa en un `where`.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function whereUsername(Builder $query, ?string $username): void
+    {
+        $query->where('username', Username::normalize($username));
     }
 
     /**

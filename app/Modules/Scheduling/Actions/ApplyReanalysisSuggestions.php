@@ -117,7 +117,7 @@ final class ApplyReanalysisSuggestions
             ->active()
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->whereIn('id', array_values(array_unique(array_merge(...array_map(fn (ReanalysisSuggestion $suggestion): array => $suggestion->groupIds(), $suggestions)))))
             ->get()
             ->keyBy('id');

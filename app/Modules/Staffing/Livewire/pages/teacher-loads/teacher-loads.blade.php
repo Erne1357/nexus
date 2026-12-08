@@ -124,7 +124,8 @@
                             <button type="button" wire:click="open('{{ $row->teacherId }}')" wire:key="tile-{{ $row->teacherId }}" data-testid="tile" data-teacher="{{ $row->teacherId }}"
                                 @class(['flex min-h-11 min-w-0 flex-col gap-2.5 rounded-box border p-3.5 text-left transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', 'border-warning' => $status === 'over', 'border-base-300' => $status !== 'over', 'bg-secondary' => $teacherId === $row->teacherId, 'bg-base-100' => $teacherId !== $row->teacherId])>
                                 <span class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                                    <span class="min-w-0 flex-1 basis-40 break-words font-semibold">{{ $row->name }}</span>
+                                    {{-- LV-02: la tarjeta es un botón, así que el nombre es la ficha lila sin enlace; el cajón enlaza a la ficha del docente. --}}
+                                    <span class="min-w-0 max-w-full flex-[1_1_auto]"><x-core::teacher-link :id="$row->teacherId" :name="$row->name" :link="false" class="max-w-full" :title="$row->name" /></span>
                                     <span class="flex shrink-0 flex-wrap gap-1">
                                         @foreach ($row->positionLabels as $label)
                                             <span class="badge badge-sm badge-neutral badge-soft font-mono" @if ($loop->first) data-testid="tile-plaza" @endif>{{ $label }}</span>

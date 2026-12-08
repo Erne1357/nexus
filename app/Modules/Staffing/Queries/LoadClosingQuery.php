@@ -70,7 +70,7 @@ final class LoadClosingQuery
         ])
             ->groupBy('academic_loads.department_id')
             ->select('academic_loads.department_id')
-            ->selectRaw('bool_or(exists (select 1 from groups where groups.term_id = academic_loads.term_id and groups.modality_id = academic_loads.modality_id and groups.department_id = academic_loads.department_id and groups.status <> ?)) as has_groups', [GroupStatus::Cancelled->value])
+            ->selectRaw('bool_or(exists (select 1 from groups where groups.term_id = academic_loads.term_id and groups.modality_id = academic_loads.modality_id and '.Group::TEACHING_DEPARTMENT.' = academic_loads.department_id and groups.status <> ?)) as has_groups', [GroupStatus::Cancelled->value])
             ->toBase()->pluck('has_groups', 'department_id');
 
         return Department::query()->withTrashed()->whereIn('id', $withGroups->keys()->all())->orderBy('code')->get(['id', 'code', 'name'])
@@ -178,7 +178,7 @@ final class LoadClosingQuery
      * `$campusId`, solo los de ese campus (el filtro de la pantalla).
      *
      * @param  list<string>|null  $groupIds
-     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
+     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, subject_id: string, career_name: string, teacher_id: ?string, teacher_name: ?string, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
      */
     public function items(AcademicLoad $load, ?array $groupIds = null, ?string $campusId = null): array
     {
@@ -229,7 +229,7 @@ final class LoadClosingQuery
 
     /**
      * @param  SupportCollection<string, GroupClosingFlags>  $flags
-     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
+     * @return list<array{id: string, code: string, campus_id: ?string, campus_code: ?string, subject_code: string, subject_name: string, career_code: string, semester: int, schedule: string, lacks_teacher: bool, subject_id: string, career_name: string, teacher_id: ?string, teacher_name: ?string, roomless_sessions: int, justification: ?string, justified_by: ?string, justified_at: ?CarbonImmutable}>
      */
     private function itemsOf(AcademicLoad $load, SupportCollection $flags): array
     {
@@ -247,8 +247,9 @@ final class LoadClosingQuery
             ->join('careers', 'careers.id', '=', 'groups.owner_career_id')
             ->leftJoin('users as justifiers', 'justifiers.id', '=', 'groups.close_justified_by')
             ->leftJoin('campuses', 'campuses.id', '=', 'groups.campus_id')
-            ->select(['groups.id', 'groups.code', 'groups.campus_id', 'groups.semester', 'groups.close_justification', 'groups.close_justified_at'])
-            ->addSelect(['subjects.code as subject_code', 'subjects.name as subject_name', 'careers.code as career_code', 'justifiers.name as justified_by', 'campuses.code as campus_code'])
+            ->leftJoin('teachers', 'teachers.id', '=', 'groups.teacher_id')
+            ->select(['groups.id', 'groups.code', 'groups.campus_id', 'groups.semester', 'groups.subject_id', 'groups.teacher_id', 'groups.close_justification', 'groups.close_justified_at'])
+            ->addSelect(['subjects.code as subject_code', 'subjects.name as subject_name', 'careers.code as career_code', 'careers.name as career_name', 'justifiers.name as justified_by', 'campuses.code as campus_code', 'teachers.name as teacher_name'])
             ->orderBy('subjects.code')->orderBy('groups.code')
             ->toBase()->get();
 
@@ -273,6 +274,11 @@ final class LoadClosingQuery
                     'day' => $session->day, 'starts_at' => $session->starts_at, 'ends_at' => $session->ends_at,
                 ]))->label(),
                 'lacks_teacher' => $group->lacksTeacher(),
+                'subject_id' => $row->subject_id,
+                'career_name' => $row->career_name,
+                // LV-01: el docente solo cuenta si el grupo no «le falta» (uno dado de baja sigue faltando).
+                'teacher_id' => $group->lacksTeacher() ? null : $row->teacher_id,
+                'teacher_name' => $group->lacksTeacher() ? null : $row->teacher_name,
                 'roomless_sessions' => $profile->usesRooms ? $group->roomlessSessions : 0,
                 'justification' => $group->justified ? $row->close_justification : null,
                 'justified_by' => $row->justified_by,
@@ -310,7 +316,7 @@ final class LoadClosingQuery
         return Group::query()
             ->where('groups.term_id', $load->term_id)
             ->where('groups.modality_id', $load->modality_id)
-            ->where('groups.department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->where('groups.status', '<>', GroupStatus::Cancelled->value);
     }
 
@@ -319,7 +325,7 @@ final class LoadClosingQuery
         $groups->selectRaw('1')->from('groups')
             ->whereColumn('groups.term_id', 'academic_loads.term_id')
             ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-            ->whereColumn('groups.department_id', 'academic_loads.department_id')
+            ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
             ->where('groups.status', '<>', GroupStatus::Cancelled->value);
     }
 
@@ -328,7 +334,7 @@ final class LoadClosingQuery
         return Group::query()->toBase()->selectRaw('count(*)')
             ->whereColumn('groups.term_id', 'academic_loads.term_id')
             ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-            ->whereColumn('groups.department_id', 'academic_loads.department_id')
+            ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
             ->where('groups.status', '<>', GroupStatus::Cancelled->value);
     }
 }

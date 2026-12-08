@@ -12,6 +12,7 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectPrerequisite;
+use App\Modules\Academic\Rules\SubjectNameKey;
 use App\Modules\Core\Database\Seeders\Concerns\RefusesProduction;
 use App\Modules\Core\Models\Campus;
 use Carbon\CarbonImmutable;
@@ -285,6 +286,8 @@ class AcademicDemoSeeder extends Seeder
             $rows[] = [
                 'code' => $code,
                 'name' => $subject[0],
+                // El upsert no pasa por el modelo: la llave del nombre (EXP-02) va a mano.
+                'name_key' => SubjectNameKey::of($subject[0]),
                 'department_id' => $departmentIds[$subject[1]],
                 'theory_hours' => $theory,
                 'practice_hours' => $practice,
@@ -296,7 +299,7 @@ class AcademicDemoSeeder extends Seeder
             ];
         }
 
-        return $this->upsert(Subject::class, $rows, ['code'], ['name', 'department_id', 'theory_hours', 'practice_hours', 'credits', 'kind', 'needs_lab', 'is_active']);
+        return $this->upsert(Subject::class, $rows, ['code'], ['name', 'name_key', 'department_id', 'theory_hours', 'practice_hours', 'credits', 'kind', 'needs_lab', 'is_active']);
     }
 
     /**

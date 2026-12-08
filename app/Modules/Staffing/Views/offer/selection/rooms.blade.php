@@ -3,7 +3,10 @@
     pestañas Lista y Mapa. Lista: «Se pueden elegir» con radio, tipo, lugares, edificio y cuánto le sobra; «No se pueden
     elegir» en gris con su motivo (SEL-01 a SEL-04). Mapa: `scheduling::components.map-picker` en modo «elegir» si existe
     (se monta solo con esta pestaña y una vez por grupo: pesa) o un aviso neutro; debajo, los elegibles que no están en
-    el mapa y el salón elegido. Sin ningún elegible, el aviso de que se toma sin salón.
+    el mapa y el salón elegido. Sin ningún elegible, el aviso de que se toma sin salón. Lenguaje de la carga (LV-02): el
+    salón elegido y los que no se pueden elegir son `x-core::room-link` (al mapa, si quien mira puede); en «Se pueden
+    elegir» la clave va como texto, porque el renglón entero es la etiqueta del radio, y los de «Fuera del mapa» siguen
+    siendo botones. Cuánto le sobra va en `x-core::status-badge`.
     Espera $card, $options, $chosen, $mapPicker, $roomTab y $space.
 --}}
 @use('App\Modules\Facilities\Enums\RoomType')
@@ -87,9 +90,9 @@
                 @if ($chosen)
                     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="selection-room-chosen">
                         <x-icon name="o-map-pin" class="h-4 w-4 text-neutral" aria-hidden="true" />
-                        <b class="font-mono">{{ $chosen['code'] }}</b>
+                        <x-core::room-link :id="$chosen['id']" :code="$chosen['code']" />
                         <span>{{ $typeLabel($chosen['type']) }} · <span class="font-mono">{{ $chosen['capacity'] }}</span> lugares @if ($chosen['building']) · edificio {{ $chosen['building'] }}@endif</span>
-                        <span class="badge badge-success badge-soft badge-sm">{{ $fit($chosen) }}</span>
+                        <x-core::status-badge tone="success" :label="$fit($chosen)" class="badge-sm" />
                     </p>
                 @endif
             </div>
@@ -102,14 +105,14 @@
                             <li wire:key="room-{{ $room['id'] }}">
                                 <label @class(['flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-base-200', 'bg-secondary/60' => $chosen && $chosen['id'] === $room['id']])>
                                     <input type="radio" class="radio radio-sm" name="selection-room" value="{{ $room['id'] }}" wire:model.live="roomId" />
-                                    <b class="w-20 flex-none font-mono">{{ $room['code'] }}</b>
+                                    <span class="w-20 flex-none"><x-core::room-link :code="$room['code']" :link="false" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block">{{ $typeLabel($room['type']) }} · <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
                                         @if ($room['building'])
                                             <span class="block text-[12.5px] text-neutral">Edificio {{ $room['building'] }}</span>
                                         @endif
                                     </span>
-                                    <span class="badge badge-success badge-soft badge-sm whitespace-nowrap">{{ $fit($room) }}</span>
+                                    <x-core::status-badge tone="success" :label="$fit($room)" class="badge-sm" />
                                 </label>
                             </li>
                         @endforeach
@@ -122,7 +125,7 @@
                             @foreach ($options['rejected'] as $room)
                                 <li wire:key="rejected-{{ $room['id'] }}" class="flex items-center gap-3 px-3 py-2.5">
                                     <span class="h-4 w-4 flex-none" aria-hidden="true"></span>
-                                    <b class="w-20 flex-none font-mono">{{ $room['code'] }}</b>
+                                    <span class="w-20 flex-none"><x-core::room-link :id="$room['id']" :code="$room['code']" /></span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block">{{ $typeLabel($room['type']) }} · <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
                                         @if ($room['building'])

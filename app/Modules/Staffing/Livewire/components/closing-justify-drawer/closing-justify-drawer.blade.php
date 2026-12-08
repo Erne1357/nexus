@@ -15,7 +15,7 @@
                 <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
                     <div class="min-w-0 flex-1">
                         <h2 id="justify-title" class="text-xl font-bold leading-tight">{{ $justified ? 'Justificación de' : 'Justificar' }} <span class="font-mono">{{ $item['code'] }}</span></h2>
-                        <p class="mt-1 text-sm text-neutral">{{ $item['subject_name'] }} · {{ $item['campus_code'] ?? $load->modality->name }}</p>
+                        <p class="mt-1 text-sm text-neutral"><x-core::subject-link :id="$item['subject_id']" :name="$item['subject_name']" /> · {{ $item['campus_code'] ?? $load->modality->name }}</p>
                     </div>
                     <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
                 </header>
@@ -24,7 +24,7 @@
                     <dl class="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-x-4 gap-y-3">
                         <div>
                             <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Carrera · semestre</dt>
-                            <dd>{{ $item['career_code'] }} · Semestre {{ $item['semester'] }}</dd>
+                            <dd class="flex flex-wrap items-center gap-x-1.5 gap-y-1"><x-core::career-tag :code="$item['career_code']" :name="$item['career_name']" /> Semestre {{ $item['semester'] }}</dd>
                         </div>
                         <div>
                             <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Horario</dt>
@@ -37,12 +37,15 @@
                     </dl>
 
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        @if (! $item['lacks_teacher'])
+                            <x-core::teacher-link :id="$item['teacher_id']" :name="$item['teacher_name']" />
+                        @endif
                         @if ($item['lacks_teacher'])
-                            <x-core::status-badge :tone="$justified ? 'neutral' : 'warning'" icon="o-user" label="Sin docente" />
+                            <x-core::missing-chip label="Sin docente" />
                             <button type="button" wire:click="$parent.goTo('assign')" class="link inline-flex min-h-11 items-center gap-1 text-sm font-semibold no-underline hover:underline md:min-h-0"><x-icon name="o-user-plus" class="h-4 w-4" aria-hidden="true" />Asignar en Asignación docente</button>
                         @endif
                         @if ($item['roomless_sessions'] > 0)
-                            <x-core::status-badge :tone="$justified ? 'neutral' : 'warning'" icon="o-map-pin" :label="'Sin salón · '.$item['roomless_sessions'].' '.($item['roomless_sessions'] === 1 ? 'sesión' : 'sesiones')" />
+                            <x-core::missing-chip :label="'Sin salón · '.$item['roomless_sessions'].' '.($item['roomless_sessions'] === 1 ? 'sesión' : 'sesiones')" />
                             <button type="button" wire:click="$parent.goTo('editor')" class="link inline-flex min-h-11 items-center gap-1 text-sm font-semibold no-underline hover:underline md:min-h-0"><x-icon name="o-map-pin" class="h-4 w-4" aria-hidden="true" />Asignar salón en Horarios</button>
                         @endif
                     </div>

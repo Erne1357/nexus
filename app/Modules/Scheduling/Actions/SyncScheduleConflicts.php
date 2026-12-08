@@ -40,7 +40,7 @@ final class SyncScheduleConflicts
             $this->validator->forget();
             $violations = $this->validator->validateLoad($term, $modality)->violations();
             $groups = Group::query()->where('term_id', $term->id)->where('modality_id', $modality->id)
-                ->get(['id', 'campus_id', 'department_id', 'owner_career_id'])->keyBy('id');
+                ->get(['id', 'campus_id', 'department_id', 'teaching_department_id', 'owner_career_id'])->keyBy('id');
 
             $found = [];
 
@@ -84,7 +84,7 @@ final class SyncScheduleConflicts
                     'term_id' => $term->id,
                     'campus_id' => $group->campus_id,
                     'modality_id' => $modality->id,
-                    'department_id' => $group->department_id,
+                    'department_id' => $group->teachingDepartmentId(),
                     'career_id' => $group->owner_career_id,
                     'group_id' => $group->id,
                     'rule' => $violation->rule,

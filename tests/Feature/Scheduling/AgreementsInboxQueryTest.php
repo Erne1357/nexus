@@ -274,7 +274,8 @@ it('el detalle de un grupo compartido trae sus sesiones, su semestre y plan, y d
     $share = shareOf($this->ii, $this->sc);
     $group = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'semester' => 3, 'code' => 'H12']);
     $share->update(['group_id' => $group->id]);
-    GroupSession::factory()->for($group)->on(1, '07:00', '09:00')->inRoom(Room::factory()->create(['building_id' => $this->building->id, 'code' => 'NII1']))->create();
+    $room = Room::factory()->create(['building_id' => $this->building->id, 'code' => 'NII1']);
+    GroupSession::factory()->for($group)->on(1, '07:00', '09:00')->inRoom($room)->create();
     GroupSession::factory()->for($group)->on(3, '07:00', '08:00')->create();
     $plan = StudyPlan::factory()->create(['career_id' => $share->career_id, 'code' => 'ISC-2010-224']);
     StudyPlanSubject::factory()->create(['study_plan_id' => $plan->id, 'subject_id' => $group->subject_id, 'semester' => 4]);
@@ -285,8 +286,8 @@ it('el detalle de un grupo compartido trae sus sesiones, su semestre y plan, y d
 
     expect($detail['week'])->toBeNull()
         ->and($detail['schedule']['sessions'])->toBe([
-            ['day' => 1, 'starts_at' => '07:00', 'ends_at' => '09:00', 'hours' => '7:00–9:00', 'room' => 'NII1'],
-            ['day' => 3, 'starts_at' => '07:00', 'ends_at' => '08:00', 'hours' => '7:00–8:00', 'room' => null],
+            ['day' => 1, 'starts_at' => '07:00', 'ends_at' => '09:00', 'hours' => '7:00–9:00', 'room' => 'NII1', 'room_id' => $room->id],
+            ['day' => 3, 'starts_at' => '07:00', 'ends_at' => '08:00', 'hours' => '7:00–8:00', 'room' => null, 'room_id' => null],
         ])
         ->and($detail['schedule']['days'])->toContain(1, 3, 5)
         ->and($detail['schedule']['hours'])->toContain(7, 8)

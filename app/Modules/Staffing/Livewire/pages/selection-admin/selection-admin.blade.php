@@ -79,6 +79,11 @@
                 {{-- 2. CSV --}}
                 @if ($step === 2)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">2.</span> CSV</h2>
+                    @if ($selection->hasFixedOrder())
+                        <x-alert icon="o-lock-closed" class="alert-info" data-testid="fixed-order-csv">
+                            <span>El departamento armó este orden (SEL-22): {{ $entries->whereNull('prior_choice_at')->count() }} docentes, cada uno con su turno, cargados con un paquete de datos. El CSV de criterios no aplica.</span>
+                        </x-alert>
+                    @else
                     <p class="mb-4 text-sm text-neutral">Los criterios de cada docente. Cada fila se liga a un docente de Nexus por su nombre.</p>
                     <form wire:submit="importCsv" class="flex flex-wrap items-end gap-3">
                         <div class="grow md:max-w-md"><x-file label="Archivo" wire:model="csvFile" accept=".csv,.txt" hint="Punto y coma; la primera fila es el encabezado." /></div>
@@ -122,7 +127,7 @@
                                                     </div>
                                                 @else
                                                     <span class="text-xs font-semibold text-success">{{ ($confirmed[$row->id] ?? false) ? 'Confirmado' : 'Coincide' }}</span>
-                                                    <span class="ml-1">{{ $row->teacher->name }}</span>
+                                                    <span class="ml-1"><x-core::teacher-link :id="$row->teacher_id" :name="$row->teacher->name" /></span>
                                                 @endif
                                             </td>
                                             <td class="text-right font-mono">{{ $row->base_hours }} → {{ [0 => 'TC', 1 => '¾', 2 => '½'][$row->plaza_tier] ?? 'Asignatura' }}</td>
@@ -139,9 +144,10 @@
                             <div class="mt-4 rounded-box border border-dashed border-base-300 p-3">
                                 <p class="text-xs font-semibold uppercase text-neutral">De Sistemas y no vienen en el CSV · {{ $appended->count() }}</p>
                                 <p class="text-xs text-neutral">Van al final del orden, por su antigüedad en Nexus.</p>
-                                <p class="mt-1 flex flex-wrap gap-x-4 font-semibold">@foreach ($appended as $row)<span>{{ $row->teacher->name }}</span>@endforeach</p>
+                                <p class="mt-1 flex flex-wrap gap-x-4 font-semibold">@foreach ($appended as $row)<span><x-core::teacher-link :id="$row->teacher_id" :name="$row->teacher->name" /></span>@endforeach</p>
                             </div>
                         @endif
+                    @endif
                     @endif
                 @endif
 
@@ -218,6 +224,11 @@
                     <p class="mb-4 text-sm text-neutral">Cuándo elige cada quien. Los turnos duran {{ $selection->slot_minutes ?? 30 }} minutos y no se recorren si alguien termina antes.</p>
                     <div class="grid gap-6 lg:grid-cols-[minmax(0,22rem)_1fr]">
                         <div class="space-y-3">
+                            @if ($selection->hasFixedOrder())
+                            <x-alert icon="o-lock-closed" class="alert-info" data-testid="fixed-order-slots">
+                                <span>Cada turno ya trae su día y su hora del orden fijo del departamento (SEL-22). La ronda extra usa la ventana de {{ substr((string) $selection->window_starts, 0, 5) }} a {{ substr((string) $selection->window_ends, 0, 5) }}.</span>
+                            </x-alert>
+                            @else
                             <div class="grid grid-cols-2 gap-3">
                                 <x-input label="Empieza" type="date" wire:model.live.debounce.500ms="startsOn" />
                                 <x-input label="A las" type="time" wire:model.live.debounce.500ms="startsAt" />
@@ -234,6 +245,7 @@
                                     @endforeach
                                 </div>
                             </div>
+                            @endif
                             @if ($slotPreview)
                                 <x-alert icon="o-calendar-days" class="alert-info" data-testid="slot-summary">
                                     <span><b>{{ $slotPreview['turns'] }} turnos para {{ $slotPreview['people'] }} docentes</b> ({{ $slotPreview['ties'] }} {{ $slotPreview['ties'] === 1 ? 'empate' : 'empates' }}). El último es el {{ $slotPreview['last'] }}@if ($slotPreview['extra']); la ronda extra empieza el {{ $slotPreview['extra'] }}@endif.</span>
@@ -267,7 +279,7 @@
                 {{-- 6. Vista previa del orden --}}
                 @if ($step === 6)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">6.</span> Vista previa del orden</h2>
-                    <p class="mb-4 text-sm text-neutral">Así queda el orden con el CSV y la antigüedad. Revísalo antes de publicar.</p>
+                    <p class="mb-4 text-sm text-neutral">{{ $selection->hasFixedOrder() ? 'Así queda el orden fijo del departamento.' : 'Así queda el orden con el CSV y la antigüedad.' }} Revísalo antes de publicar.</p>
                     @php
                         $priorEntries = $entries->whereNotNull('prior_choice_at');
                     @endphp
@@ -279,7 +291,7 @@
                                     @foreach ($priorEntries as $entry)
                                         <tr wire:key="prior-{{ $entry->id }}">
                                             <td class="w-10 font-mono">—</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif</td>
                                             <td class="text-xs text-neutral">Ya trae sus grupos escritos en la relación de materias</td>
                                             <td class="text-right font-mono text-xs">{{ ($priorHours[$entry->teacher_id] ?? 0) }} h · sin turno</td>
                                         </tr>
@@ -288,6 +300,25 @@
                             </table>
                         </div>
                     @endif
+                    @if ($selection->hasFixedOrder())
+                        @php
+                            $fixedQueue = $entries->whereNull('prior_choice_at')->sortBy('position');
+                        @endphp
+                        <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Orden fijo del departamento · {{ $fixedQueue->count() }}</h3>
+                        <div class="mt-1 overflow-x-auto rounded-box border border-base-300" data-testid="preview-fixed">
+                            <table class="table table-sm">
+                                <tbody>
+                                    @foreach ($fixedQueue as $entry)
+                                        <tr wire:key="fixed-{{ $entry->id }}">
+                                            <td class="w-10 font-mono">{{ $entry->position }}</td>
+                                            <td class="font-semibold">{{ $entry->teacher?->name }}</td>
+                                            <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
                     @php
                         $queue = $entries->whereNull('prior_choice_at');
                         $last = $queue->filter(fn ($entry) => $entry->failsCriteria());
@@ -303,7 +334,7 @@
                                     @foreach ($withPost as $entry)
                                         <tr wire:key="admin-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }} <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" /></td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" /></td>
                                             <td class="text-xs text-neutral">{{ $entry->administrative_post }}@if ($entry->source === \App\Modules\Staffing\Enums\SelectionEntrySource::Csv) · {{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }}@if ($entry->failed_criteria > 0) · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}@endif @endif</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>
@@ -320,7 +351,7 @@
                                     @foreach ($group as $entry)
                                         <tr wire:key="order-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif</td>
                                             <td class="text-xs text-neutral">{{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }}@if ($entry->failed_criteria > 0) · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}@endif</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>
@@ -338,7 +369,7 @@
                                     @foreach ($last as $entry)
                                         <tr wire:key="last-{{ $entry->id }}">
                                             <td class="w-10 font-mono">{{ $entry->position }}</td>
-                                            <td class="font-semibold">{{ $entry->teacher?->name ?? $entry->csv_name }}@if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif @if ($entry->administrative_post !== null) <x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$entry->administrative_post" />@endif</td>
                                             <td class="text-xs text-neutral">{{ [0 => 'TC', 1 => '¾', 2 => '½'][$entry->plaza_tier] ?? 'Asignatura' }} · {{ $entry->failed_criteria }} {{ $entry->failed_criteria === 1 ? 'criterio fallido' : 'criterios fallidos' }}</td>
                                             <td class="text-right font-mono text-xs">{{ $entry->slot_starts_at?->locale('es')->isoFormat('ddd D, H:mm') ?? '—' }}</td>
                                         </tr>
@@ -346,6 +377,7 @@
                                 </tbody>
                             </table>
                         </div>
+                    @endif
                     @endif
                 @endif
 
@@ -356,7 +388,9 @@
                     @php
                         $checks = [
                             ['Alcance', $facts['groups'].' grupos, '.$facts['hours'].' h', $loads->isNotEmpty()],
-                            ['CSV', $csvRows->count().' filas'.($unresolved > 0 ? ", {$unresolved} sin docente" : ', todas ligadas a un docente').'; '.$appended->count().' al final', $csvRows->isNotEmpty() && $unresolved === 0],
+                            $selection->hasFixedOrder()
+                                ? ['Orden fijo', $entries->whereNull('prior_choice_at')->count().' docentes con turno del departamento (SEL-22); '.$entries->whereNotNull('prior_choice_at')->count().' con elección previa, sin turno', $entries->whereNull('prior_choice_at')->isNotEmpty()]
+                                : ['CSV', $csvRows->count().' filas'.($unresolved > 0 ? ", {$unresolved} sin docente" : ', todas ligadas a un docente').'; '.$appended->count().' al final', $csvRows->isNotEmpty() && $unresolved === 0],
                             ['Tipo de espacio', $subjects->count().' materias'.($subjects->whereNull('required_space')->count() > 0 ? ', '.$subjects->whereNull('required_space')->count().' sin revisar' : ''), $subjects->whereNull('required_space')->isEmpty()],
                             ['Salones', $roomsValidated ? $ownRooms->count().' confirmados del departamento' : 'el catálogo de salones del departamento aún no está validado: no se ofrece ninguno', $roomsValidated],
                             ['Horario de turnos', $selection->starts_at ? $selection->starts_at->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') : 'sin fecha de inicio', $selection->starts_at?->isFuture() ?? false],

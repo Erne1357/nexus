@@ -4,6 +4,8 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Actions\Transitions\StartStaffing;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
@@ -19,6 +21,7 @@ use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Queries\AssignmentBoard;
 use App\Modules\Staffing\Queries\AssignmentBoardQuery;
 use App\Modules\Staffing\Queries\BoardGroup;
+use App\Modules\Staffing\Queries\GroupRanking;
 use App\Modules\Staffing\Queries\GroupRankingQuery;
 use App\Modules\Staffing\Queries\StaffingBlockersQuery;
 use Illuminate\Support\Collection;
@@ -492,7 +495,7 @@ new #[Title('Asignación docente')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(AssignmentBoardQuery $query, GroupRankingQuery $rankings, CampusGroupCountsQuery $counts): array
+    public function with(AssignmentBoardQuery $query, GroupRankingQuery $rankings, CampusGroupCountsQuery $counts, EntityLinkUrls $links): array
     {
         $modality = $this->modalityId === null ? null : $this->modalityOptions()->first(fn (Modality $option): bool => $option->getKey() === $this->modalityId);
         $scope = [
@@ -520,6 +523,8 @@ new #[Title('Asignación docente')] class extends Component
         $canAssign = $writable !== [];
         $stateMessage = $this->stateMessage($board);
         $limitedTo = $canAssign ? $this->limitedTo($scope['campusOptions'], $writable, $campusCounts) : null;
+        $openRankings = $rankings->forGroups($board->term, $openIds);
+        $this->primeLinks($links, $visible, $openRankings);
 
         return [
             ...$scope,
@@ -532,7 +537,7 @@ new #[Title('Asignación docente')] class extends Component
             'visible' => $visible,
             'sections' => $this->view === 'materia' ? $this->sections($board, $visible) : [],
             'selected' => $selected,
-            'rankings' => $rankings->forGroups($board->term, $openIds),
+            'rankings' => $openRankings,
             'canAssign' => $canAssign,
             'canStart' => $load?->status === LoadStatus::Proposed && Gate::allows('startStaffing', $load),
             'stateMessage' => $stateMessage,
@@ -545,6 +550,40 @@ new #[Title('Asignación docente')] class extends Component
             'polling' => collect($visible)->contains(fn (BoardGroup $row): bool => $row->rankingState === RankingState::Pending),
             'nextWithoutTeacher' => self::nextWithoutTeacher($visible),
         ];
+    }
+
+    /**
+     * LV-02: resuelve de una vez a qué materias y docentes puede ir quien mira (los grupos a la vista, los candidatos de
+     * sus tres primeros lugares, los de los rankings abiertos y los de su historial), para que cada enlace no pregunte
+     * uno por uno.
+     *
+     * @param  list<BoardGroup>  $visible
+     * @param  array<string, GroupRanking>  $openRankings
+     */
+    private function primeLinks(EntityLinkUrls $links, array $visible, array $openRankings): void
+    {
+        $teachers = [];
+
+        foreach ($visible as $row) {
+            $teachers[] = $row->group->teacher_id;
+
+            foreach ($row->candidates as $candidate) {
+                $teachers[] = $candidate->teacherId;
+            }
+        }
+
+        foreach ($openRankings as $ranking) {
+            foreach ($ranking->rows as $candidate) {
+                $teachers[] = $candidate->teacherId;
+            }
+
+            foreach ($ranking->history as $entry) {
+                $teachers[] = $entry['assignment']->teacher_id;
+            }
+        }
+
+        $links->prime(EntityType::Subject, array_map(fn (BoardGroup $row): string => $row->group->subject_id, $visible));
+        $links->prime(EntityType::Teacher, $teachers);
     }
 
     /**

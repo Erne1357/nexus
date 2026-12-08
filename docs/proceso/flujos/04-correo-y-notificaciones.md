@@ -386,7 +386,8 @@ $notified += $this->notifyHolders->handle($heads, new ProposalSubmitted($proposa
 - Fuera de los avisos de los procesos, dos correos no se encolan como notificación: el correo de prueba sale en la
   misma petición, y el enlace para restablecer la contraseña (`PasswordResetLink`) no viaja en la cola porque lleva el
   token: desde «¿Olvidaste tu contraseña?» lo manda un trabajo propio de la cola (`SendPasswordResetLinkJob`) y desde el
-  panel del admin sale en la misma petición (`SendUserPasswordReset`). Uno que falla en la petición le muestra el error
+  panel del admin sale en la misma petición (`SendUserPasswordReset`); sin cuenta de envío conectada esa entrada sale
+  deshabilitada (CF-08), y «Restablecer sin correo» (`ResetUserPasswordToDefault`, CF-10) no usa Notification, Mail ni cola. Uno que falla en la petición le muestra el error
   a quien lo pidió y no se anota en el registro.
 - `MicrosoftGraphTransport` falla en el acto si la app de Azure está mal configurada, si no hay cuenta o si venció.
   Lleva su propio ritmo (5 correos cada 15 s, contado entre todos los trabajadores); dentro de la cola espera hasta 30

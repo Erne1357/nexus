@@ -13,7 +13,10 @@ use App\Modules\Core\Rules\UserAccountRules;
  */
 final class UserAccountQuery
 {
-    public function __construct(private readonly UserAccountRules $rules) {}
+    public function __construct(
+        private readonly UserAccountRules $rules,
+        private readonly MailConnectionQuery $mail,
+    ) {}
 
     public function for(User $person, User $viewer): UserAccount
     {
@@ -23,7 +26,8 @@ final class UserAccountQuery
             isStudent: $this->rules->isStudent($person),
             emailVerified: $person->email_verified_at !== null,
             updateBlocker: $this->rules->updateBlocker($person),
-            resetBlocker: $person->is_active ? $this->rules->resetBlocker($person) : null,
+            resetBlocker: $person->is_active ? $this->rules->resetBlocker($person) ?? $this->mail->sendingBlocker() : null,
+            resetDefaultBlocker: $person->is_active ? $this->rules->defaultResetBlocker($person, $viewer) : null,
             deactivateBlocker: $person->is_active ? $this->rules->deactivationBlocker($person, $viewer) : null,
             reactivateBlocker: $person->is_active ? null : $this->rules->reactivationBlocker($person),
             inviteBlocker: $person->is_active && $person->password === null ? $this->rules->invitationBlocker($person) : null,
