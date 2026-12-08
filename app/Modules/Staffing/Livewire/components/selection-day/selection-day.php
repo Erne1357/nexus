@@ -358,12 +358,12 @@ new class extends Component
     }
 
     /**
-     * Un docente de la pestaña: con renglón con turno en la selección que se maneja (el id viene del navegador). El de
-     * elección previa (SEL-16, sin turno) no sale en la pestaña y no se encuentra.
+     * Un docente de la pestaña: con renglón con turno en la selección que se maneja (el id viene del navegador). Quien no
+     * tiene turno (elección previa, SEL-16, o lo carga el jefe, SEL-27) no sale en la pestaña y no se encuentra.
      */
     private function queueTeacher(string $teacherId): Teacher
     {
-        $entries = $this->managed()->entries()->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->select('teacher_id');
+        $entries = $this->managed()->entries()->withTurn()->whereNotNull('slot_starts_at')->select('teacher_id');
 
         return KeyLookup::findOrFail(Teacher::query()->whereIn('id', $entries), $teacherId);
     }

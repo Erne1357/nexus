@@ -277,13 +277,14 @@ final class RecomputeSelectionOrder
     }
 
     /**
-     * El primer turno de la cola (el inicio más temprano de los renglones con turno), o null si nadie tiene turno: con él
+     * El primer turno de la cola (el inicio más temprano de los renglones con turno, SelectionEntry::hasTurn), o null si
+     * nadie tiene turno: con él
      * el reloj arranca una selección publicada (AdvanceSelections) y, mientras está publicada, es su inicio (`starts_at`,
      * MoveSelectionTurn).
      */
     public static function firstTurnStart(Selection $selection): ?CarbonImmutable
     {
-        $first = $selection->entries()->min('slot_starts_at');
+        $first = $selection->entries()->withTurn()->min('slot_starts_at');
 
         return $first === null ? null : CarbonImmutable::parse($first);
     }

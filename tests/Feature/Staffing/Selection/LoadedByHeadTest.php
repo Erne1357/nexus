@@ -11,11 +11,13 @@ use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
 use App\Modules\Staffing\Actions\Selection\CancelSelection;
+use App\Modules\Staffing\Actions\Selection\ExtendSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
 use App\Modules\Staffing\Actions\Selection\SetFixedSelectionOrder;
+use App\Modules\Staffing\Actions\Selection\SwapSelectionTurns;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Notifications\SelectionCancelled;
@@ -23,11 +25,14 @@ use App\Modules\Staffing\Notifications\SelectionExtraRoundScheduled;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Notifications\SelectionTurnStarting;
 use App\Modules\Staffing\Queries\MySelectionTurnQuery;
+use App\Modules\Staffing\Queries\SelectionDayQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
 use App\Modules\Staffing\Queries\SelectionOrderQuery;
+use App\Modules\Staffing\Queries\SelectionTurnQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Support\Staffing\SelectionWorld;
@@ -285,6 +290,57 @@ it('SEL-27: en su «Oferta Académica» quien carga el jefe ve un aviso en lugar
         ->assertSeeHtml('data-testid="selection-turn-bar"')
         ->assertSeeHtml('data-testid="selection-my-slot"')
         ->assertDontSeeHtml('data-testid="selection-head-loaded"');
+});
+
+describe('con los turnos que mueve el administrador (SEL-25, SEL-28 a SEL-30)', function () {
+    it('SEL-27: aunque su renglón trajera horas, no es el primer turno, no está en su turno, no vence y no recibe avisos', function () {
+        Notification::fake();
+        $world = SelectionWorld::create(SelectionStatus::Published);
+        $head = $world->teacher(name: 'Docente Del Jefe', slotStartsAt: CarbonImmutable::now()->subMinutes(5), entry: ['loaded_by_head' => true, 'position' => 0]);
+        $peer = $world->teacher(name: 'Docente Con Turno', slotStartsAt: CarbonImmutable::now()->addMinutes(5), position: 1);
+        $world->selection->update(['starts_at' => CarbonImmutable::now()->addMinutes(5), 'first_round_ends_at' => CarbonImmutable::now()->addMinutes(35)]);
+
+        expect(RecomputeSelectionOrder::firstTurnStart($world->selection)?->equalTo($world->entryOf($peer)->slot_starts_at))->toBeTrue()
+            ->and(app(SelectionTurnQuery::class)->entriesInTurn($world->selection, CarbonImmutable::now()))->toHaveCount(0);
+
+        app(AdvanceSelections::class)->handle(CarbonImmutable::now());
+
+        expect($world->selection->fresh()->status)->toBe(SelectionStatus::Published);
+        Notification::assertSentTo($peer->user, SelectionTurnStarting::class);
+        Notification::assertNotSentTo($head->user, SelectionTurnStarting::class);
+
+        $world->selection->update(['status' => SelectionStatus::Running]);
+        $world->entryOf($head)->update(['slot_starts_at' => CarbonImmutable::now()->subHour(), 'slot_ends_at' => CarbonImmutable::now()->subMinutes(30)]);
+        app(AdvanceSelections::class)->handle(CarbonImmutable::now());
+
+        expect($world->entryOf($head))->status->toBe(SelectionEntryStatus::Waiting)->notified_start_at->toBeNull();
+    });
+
+    it('SEL-27: «Turnos del día» no lo pone en ningún día, ni para intercambiar ni entre las credenciales, y no se le alarga ni intercambia el turno', function () {
+        $this->travelTo(CarbonImmutable::parse('2027-01-04 09:05', 'America/Ciudad_Juarez'));
+        $world = SelectionWorld::create(SelectionStatus::Running);
+        $head = $world->teacher(name: 'Docente Del Jefe', slotStartsAt: CarbonImmutable::now()->addMinutes(30), entry: ['loaded_by_head' => true, 'position' => 0]);
+        $peer = $world->teacher(name: 'Docente Con Turno', slotStartsAt: CarbonImmutable::now()->addHour(), position: 1);
+
+        foreach ([$head, $peer] as $teacher) {
+            $teacher->forceFill(['institutional_email' => Str::slug($teacher->name, '.').'@cdjuarez.tecnm.mx'])->save();
+            $teacher->user->forceFill(['password' => null, 'last_login_at' => null])->save();
+        }
+
+        $day = app(SelectionDayQuery::class)->for($world->selection, '', CarbonImmutable::now());
+        $names = fn (array $rows): array => array_column($rows, 'name');
+
+        expect($names($day['rows']))->toBe(['Docente Con Turno'])
+            ->and(collect($day['turns'])->flatMap(fn (array $turn): array => $names($turn['teachers']))->all())->toBe(['Docente Con Turno'])
+            ->and([...$names($day['credentials']['to_send']), ...$names($day['credentials']['already_sent']), ...$names($day['credentials']['blocked'])])->toBe(['Docente Con Turno'])
+            ->and(ExtendSelectionTurn::refusal($world->selection, $world->entryOf($head)))->toBe('Lo carga el jefe (SEL-27): no tiene turno.')
+            ->and(SwapSelectionTurns::refusal($world->selection, $world->entryOf($head)))->toBe('Lo carga el jefe (SEL-27): no tiene turno.')
+            ->and(fn () => app(SwapSelectionTurns::class)->handle($world->entryOf($peer), $world->entryOf($head), $world->admin))->toThrow(ValidationException::class, 'Lo carga el jefe (SEL-27): no tiene turno.');
+
+        Livewire::actingAs($world->admin)->test('staffing::components.selection-day', ['selectionId' => $world->selection->id])
+            ->call('askCredentials', $head->id)
+            ->assertNotFound();
+    });
 });
 
 describe('con el orden fijo del departamento (SEL-22)', function () {
