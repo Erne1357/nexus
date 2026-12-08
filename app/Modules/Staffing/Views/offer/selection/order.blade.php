@@ -43,14 +43,14 @@
             </header>
 
             <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
-                <p class="flex gap-2 text-sm text-neutral">
+                <p class="flex gap-2 text-sm text-neutral" data-testid="selection-order-rule">
                     <x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
                     <span>Los docentes con un puesto administrativo (jefatura, coordinación, subdirección, plaza de apoyo) eligen primero. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad; con todo igual se comparte el turno y el primero que elige se queda el grupo. Después va quien no viene en el CSV, por su antigüedad en Nexus. Quien no cumple uno o más criterios del CSV va al final de todo, aunque tenga puesto administrativo; ahí cada criterio que no cumple baja un escalón. Quien ya trae sus grupos escritos (elección previa) va arriba, sin turno. Los turnos no se recorren si alguien termina antes.</span>
                 </p>
 
                 <div class="space-y-4">
                     @foreach ($tiers as $key => $rows)
-                        <section wire:key="tier-{{ $key }}" aria-labelledby="tier-title-{{ $key }}" class="min-w-0">
+                        <section wire:key="tier-{{ $key }}" aria-labelledby="tier-title-{{ $key }}" class="min-w-0" data-testid="order-tier-{{ $key }}">
                             <h3 id="tier-title-{{ $key }}" class="mb-1.5 flex items-baseline gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">
                                 {{ match ($key) { 'prior' => 'Elección previa · ya traen sus grupos, sin turno', 'admin' => 'Puesto administrativo · eligen primero', 'nd' => 'Sin datos · por antigüedad en Nexus', 'last' => 'Al final · no cumplen todos los criterios', default => $rows->first()['tier_label'] } }}
                                 <span class="font-mono">{{ $rows->count() }}</span>

@@ -1,5 +1,8 @@
 <div>
-    <x-header :title="$panel !== null ? 'Resumen' : 'Hola, '.$name" :subtitle="($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.'" separator />
+    {{-- «¿Cómo funciona?» junto al título para quien tiene la presentación (TU-08): el título de x-header acepta un slot. --}}
+    <x-header :subtitle="($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.'" separator>
+        <x-slot:title>{{ $panel !== null ? 'Resumen' : 'Hola, '.$name }} @if ($tutorialChip)<x-core::tutorial-chip :href="$tutorialChip" class="ms-2 align-middle" />@endif</x-slot:title>
+    </x-header>
 
     @if ($panel !== null)
         {{-- AC-15 (1.67): el módulo dueño del puesto pone su panel (HomePanels); para el alumno, el tablero de Students. --}}

@@ -14,11 +14,13 @@ use App\Modules\Staffing\Queries\SelectionOrderQuery;
 use App\Modules\Staffing\Queries\SelectionRoomOptionsQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\SelectionTurnQuery;
+use App\Modules\Staffing\Tutorials\SelectionTutorial;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Reactive;
 use Livewire\Component;
 use Livewire\Livewire;
 use Mary\Traits\Toast;
@@ -46,6 +48,11 @@ use Mary\Traits\Toast;
  * AssignTeacher sigue sin pedir el motivo de HC-16; HC-08 es aviso desde la tarea 1.50).
  *
  * Al tomar, soltar, asignar o quitar avisa `selection-changed` para que la página se vuelva a pintar.
+ *
+ * **Modo tutorial** (TU-02): con `$tutorial` (el estado del ejemplo que le pasa la Oferta en modo tutorial) el grupo, sus
+ * salones y sus horas salen de SelectionTutorial, no de la base. Tomar y soltar se simulan con las mismas reglas y
+ * mensajes y avisan `tutorial-state` a la página con el estado nuevo; nunca llaman una Action. Nadie asigna. El
+ * recorrido lo abre o lo cierra con `tutorial-group`.
  */
 new class extends Component
 {
@@ -76,15 +83,45 @@ new class extends Component
     /** El motivo de «Quitar docente», obligatorio (UnassignTeacher). */
     public string $unassignReason = '';
 
-    public function mount(string $selectionId, SelectionTimetableQuery $timetable): void
+    /**
+     * El estado del ejemplo en modo tutorial (SelectionTutorial::state), de la página; vacío fuera del tutorial.
+     *
+     * @var array<string, mixed>
+     */
+    #[Reactive]
+    public array $tutorial = [];
+
+    /**
+     * Si el drawer es el del ejemplo: lo decide el montaje (la Oferta en modo tutorial le pasa `$tutorial`) y queda
+     * bloqueado. Un `tutorial` puesto desde el navegador no lo vuelve de ejemplo (Livewire no deja combinar #[Locked] con
+     * #[Reactive]: el padre no podría pasarle el estado nuevo).
+     */
+    #[Locked]
+    public bool $tutorialMode = false;
+
+    /**
+     * @param  array<string, mixed>  $tutorial
+     */
+    public function mount(string $selectionId, SelectionTimetableQuery $timetable, array $tutorial = []): void
     {
         $this->selectionId = $selectionId;
-        $this->selection($timetable);
+        $this->tutorial = $tutorial;
+        $this->tutorialMode = $tutorial !== [];
+
+        if (! $this->inTutorial()) {
+            $this->selection($timetable);
+        }
     }
 
     #[On('open-selection-group')]
     public function open(string $id, Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns, SelectionRoomOptionsQuery $rooms): void
     {
+        if ($this->inTutorial()) {
+            $this->openExample($id);
+
+            return;
+        }
+
         $selection = $this->selection($timetable);
         $group = $timetable->group($selection, $id) ?? abort(404);
 
@@ -104,6 +141,10 @@ new class extends Component
      */
     public function chooseRoomByMapKey(string $key, SelectionTimetableQuery $timetable, SelectionRoomOptionsQuery $rooms): void
     {
+        if ($this->inTutorial()) {
+            return;
+        }
+
         $group = $this->group($timetable);
         $room = collect($rooms->forGroup($this->selection($timetable), $group)['eligible'])->first(fn (array $option): bool => $option['map_key'] !== null && $option['map_key'] === $key);
 
@@ -114,6 +155,12 @@ new class extends Component
 
     public function take(Actor $context, SelectionTimetableQuery $timetable, PickSelectionGroup $action): void
     {
+        if ($this->inTutorial()) {
+            $this->simulate('take');
+
+            return;
+        }
+
         $user = $context->user() ?? abort(403);
         $selection = $this->selection($timetable);
         $group = $this->group($timetable);
@@ -137,6 +184,12 @@ new class extends Component
 
     public function release(Actor $context, SelectionTimetableQuery $timetable, ReleaseSelectionGroup $action): void
     {
+        if ($this->inTutorial()) {
+            $this->simulate('release');
+
+            return;
+        }
+
         $user = $context->user() ?? abort(403);
         $selection = $this->selection($timetable);
         $group = $this->group($timetable);
@@ -166,6 +219,8 @@ new class extends Component
      */
     public function assign(Actor $context, SelectionTimetableQuery $timetable, SelectionRoomOptionsQuery $rooms, AssignTeacher $assignTeacher, AssignSessionRoom $assignRoom): void
     {
+        abort_if($this->inTutorial(), 403);
+
         $user = $context->user() ?? abort(403);
         $selection = $this->selection($timetable);
         $group = $this->group($timetable);
@@ -239,6 +294,8 @@ new class extends Component
      */
     public function confirmUnassign(SelectionTimetableQuery $timetable): void
     {
+        abort_if($this->inTutorial(), 403);
+
         $group = $this->group($timetable);
         $this->authorize('create', [GroupTeacherAssignment::class, $group]);
         $this->resetValidation();
@@ -252,6 +309,8 @@ new class extends Component
      */
     public function unassign(Actor $context, SelectionTimetableQuery $timetable, UnassignTeacher $action): void
     {
+        abort_if($this->inTutorial(), 403);
+
         $user = $context->user() ?? abort(403);
         $group = $this->group($timetable);
         $this->authorize('create', [GroupTeacherAssignment::class, $group]);
@@ -283,6 +342,10 @@ new class extends Component
      */
     public function with(Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns, SelectionRoomOptionsQuery $rooms, SelectionOrderQuery $order): array
     {
+        if ($this->inTutorial()) {
+            return $this->exampleView();
+        }
+
         $selection = $this->selection($timetable);
         $group = $this->show && $this->groupId !== null ? $timetable->group($selection, $this->groupId) : null;
 
@@ -332,6 +395,119 @@ new class extends Component
             'chosenTeacher' => collect($candidates)->firstWhere('teacher_id', $this->teacherId),
             'mySlot' => $entry === null ? null : ($selection->status === SelectionStatus::ExtraRound ? $entry->extra_slot_starts_at : $entry->slot_starts_at)?->setTimezone(config('app.timezone')),
             'mapPicker' => $pickable && $this->roomTab === 'mapa' && Livewire::exists('scheduling::components.map-picker'),
+        ];
+    }
+
+    /**
+     * El recorrido abre el drawer de un grupo del ejemplo, o lo cierra con null (TU-04); si ya está abierto, no cambia.
+     */
+    #[On('tutorial-group')]
+    public function tutorialGroup(?string $id = null): void
+    {
+        if (! $this->inTutorial()) {
+            return;
+        }
+
+        if ($id === null) {
+            $this->show = false;
+        } elseif (! $this->show || $this->groupId !== $id) {
+            $this->openExample($id);
+        }
+    }
+
+    private function inTutorial(): bool
+    {
+        return $this->tutorialMode;
+    }
+
+    /**
+     * Abre un grupo del ejemplo: en su turno y libre, con el primer salón elegible ya marcado, como el de verdad.
+     */
+    private function openExample(string $id): void
+    {
+        $scenario = SelectionTutorial::of($this->tutorial);
+        $card = $scenario->card($id) ?? abort(404);
+
+        $this->resetValidation();
+        $this->reset('teacherId', 'teacherSearch', 'reason', 'unassignReason', 'roomTab', 'roomId');
+        $this->groupId = $id;
+        $this->mode = 'group';
+        $picking = $scenario->inTurn() && ! $card['taken'] && ! $card['clashes'];
+        $this->roomId = $picking ? ($scenario->rooms($id)['eligible'][0]['id'] ?? null) : null;
+        $this->show = true;
+    }
+
+    /**
+     * Tomar o soltar en el ejemplo (TU-02): las reglas y los mensajes de la selección, en memoria; la página recibe el
+     * estado nuevo. Nada se guarda.
+     */
+    private function simulate(string $what): void
+    {
+        $scenario = SelectionTutorial::of($this->tutorial);
+        $id = $this->groupId ?? abort(404);
+        $this->resetValidation();
+
+        try {
+            $next = $what === 'take' ? $scenario->pick($id, $this->roomId) : $scenario->release($id);
+        } catch (ValidationException $e) {
+            $this->fail($e, $what === 'take' ? 'No se tomó el grupo (ejemplo)' : 'No se soltó el grupo (ejemplo)');
+
+            return;
+        }
+
+        $this->show = false;
+        $room = $next->state()['mine'][$id] ?? null;
+        // Un aviso corto (2 s): en el tutorial no debe tapar el paso siguiente.
+        $what === 'take'
+            ? $this->success('Tomaste '.$scenario->label($id).' (ejemplo)', ($room === null ? 'Sin salón: lo asigna la jefatura.' : "En el {$room}.").' Es un tutorial: no se guardó nada.', timeout: 2000)
+            : $this->success('Soltaste '.$scenario->label($id).' (ejemplo)', 'Vuelve a quedar libre. Es un tutorial: no se guardó nada.', timeout: 2000);
+        $this->dispatch('tutorial-state', state: $next->state());
+    }
+
+    /**
+     * Lo que pinta el drawer con un grupo del ejemplo, con las mismas llaves que with().
+     *
+     * @return array<string, mixed>
+     */
+    private function exampleView(): array
+    {
+        $scenario = SelectionTutorial::of($this->tutorial);
+        $card = $this->show && $this->groupId !== null ? $scenario->card($this->groupId) : null;
+
+        if ($card === null) {
+            return ['card' => null, 'gone' => false];
+        }
+
+        $inTurn = $scenario->inTurn();
+        $pickable = $inTurn && ! $card['taken'] && ! $card['clashes'];
+        $options = $pickable ? $scenario->rooms($this->groupId) : ['eligible' => [], 'rejected' => []];
+        $selection = $scenario->selection();
+        $entry = $scenario->entry();
+
+        return [
+            'card' => $card,
+            'gone' => false,
+            'selection' => $selection,
+            'entry' => $entry,
+            'hours' => $scenario->hours(),
+            'inTurn' => $inTurn,
+            'pickable' => $pickable,
+            'releasable' => $inTurn && $card['mine'],
+            'canAssign' => false,
+            'assigning' => false,
+            'unassigning' => false,
+            'finished' => $selection->status === SelectionStatus::Finished,
+            'canAssignRoom' => false,
+            'options' => $options,
+            'managerRooms' => ['recommended' => [], 'others' => []],
+            'changesTeacher' => false,
+            'changesRoom' => false,
+            'chosen' => collect($options['eligible'])->firstWhere('id', $this->roomId),
+            'candidates' => [],
+            'chosenTeacher' => null,
+            'mySlot' => $entry->slot_starts_at?->setTimezone(config('app.timezone')),
+            'mapPicker' => false,
+            'tutorialMode' => true,
         ];
     }
 

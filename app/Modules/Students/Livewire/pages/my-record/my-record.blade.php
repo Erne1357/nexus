@@ -5,9 +5,14 @@
     «Retícula» y «Kárdex» (1.42): cada una en su pestaña (students::reticula y students::kardex, las mismas de la ficha
     del personal; la retícula es interactiva, con resaltado de cadenas, leyenda y barra de selección, 1.68), con las cifras arriba de ambas (S5). `?tab=perfil` (enlaces viejos) abre «Retícula».
     «Credencial»: su credencial de alumno con la plantilla del ITCJ, su foto y el QR verificable (AC-20, tarea 1.27).
+    En modo tutorial (TU-02, `?tutorial=credencial`) la credencial, la solicitud y el historial son los de Ana Ejemplo y la
+    raíz lleva `data-tutorial-page`; fuera de él, «¿Cómo funciona?» va junto al título en «Credencial» (TU-08).
 --}}
-<div class="space-y-5">
-    <x-header title="Mis datos" subtitle="Tus datos escolares, tu retícula, tu kárdex y tu credencial." separator />
+<div class="space-y-5" @if ($tutorialMode) data-tutorial-page="credencial" @endif>
+    {{-- «¿Cómo funciona?» junto al título en «Credencial» (TU-08): el título de x-header acepta un slot. --}}
+    <x-header subtitle="Tus datos escolares, tu retícula, tu kárdex y tu credencial." separator>
+        <x-slot:title>Mis datos @if ($tutorialChip)<x-core::tutorial-chip :href="$tutorialChip" class="ms-2 align-middle" />@endif</x-slot:title>
+    </x-header>
 
     <div role="tablist" class="tabs tabs-border">
         @foreach (['datos' => 'Mis datos', 'reticula' => 'Retícula', 'kardex' => 'Kárdex', 'credencial' => 'Credencial'] as $key => $label)
@@ -45,7 +50,8 @@
             <x-alert title="Todavía no encontramos tus datos escolares." description="Si eres alumno, acude a Servicios Escolares." icon="o-information-circle" class="alert-info" data-testid="my-record-empty" />
         @else
             {{-- La credencial con la plantilla del ITCJ: frente con foto y reverso con el QR que cambia cada 30 s (AC-20, tarea 1.27). --}}
-            <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]">
+            {{-- En modo tutorial la guía ocupa la derecha: las dos columnas solo con lugar de sobra. --}}
+            <div @class(['grid items-start gap-5', 'lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]' => ! $tutorialMode, 'min-[1680px]:grid-cols-[minmax(0,640px)_minmax(0,1fr)]' => $tutorialMode])>
                 <x-students::credential-card :credential="$credential" />
 
                 <section class="rounded-box border border-base-300 bg-base-100 p-5" data-testid="credential-request-panel">

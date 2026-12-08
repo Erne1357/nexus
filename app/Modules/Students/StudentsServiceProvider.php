@@ -22,6 +22,7 @@ use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\PhotoNormalizer;
+use App\Modules\Core\Tutorials\Tutorial;
 use App\Modules\Students\Console\SyncSiiSpecialtiesCommand;
 use App\Modules\Students\Database\Seeders\StudentsDemoSeeder;
 use App\Modules\Students\Enums\StudentsPermission;
@@ -38,6 +39,7 @@ use App\Modules\Students\Rules\CredentialRequestSettings;
 use App\Modules\Students\Rules\InstitutionalEmail;
 use App\Modules\Students\Support\StudentPhotos;
 use App\Modules\Students\Support\StudentPhotoUrl;
+use App\Modules\Students\Tutorials\CredentialTutorial;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -114,6 +116,28 @@ final class StudentsServiceProvider extends ModuleServiceProvider
             Limit::perMinute(30)->by('code|'.$request->ip().'|'.hash('sha256', (string) $request->route('token'))),
             Limit::perMinute(300)->by('ip|'.$request->ip()),
         ]);
+    }
+
+    /**
+     * «Tu credencial» (TU-10): el recorrido de «Mis datos › Credencial» con la credencial de Ana Ejemplo. Lo abre quien
+     * ve «Mis datos» (el alumno) y se le ofrece en el aviso del primer ingreso.
+     *
+     * @return list<Tutorial>
+     */
+    public function tutorials(): array
+    {
+        return [
+            new Tutorial(
+                key: CredentialTutorial::KEY,
+                title: 'Tu credencial',
+                summary: 'El QR que cambia, la reposición y tu cita.',
+                route: 'students.my-record',
+                permission: StudentsPermission::MyRecordView,
+                script: __DIR__.'/Tutorials/credencial.pasos.json',
+                profiles: ['alumno'],
+                icon: 'o-identification',
+            ),
+        ];
     }
 
     public function navigation(): array

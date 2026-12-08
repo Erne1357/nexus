@@ -1,0 +1,21 @@
+{
+    "student": {
+        "name": "Ana Ejemplo",
+        "control_number": "00000000",
+        "career": "Ing. Sistemas Computacionales",
+        "campus": "Campus de ejemplo",
+        "initials": "AE",
+        "status": "Estudiante"
+    },
+    "qr_text": "Credencial de ejemplo del tutorial de Nexus: no es una credencial real.",
+    "open_request": {
+        "reason": "lost_not_santander",
+        "requested_at": "2026-12-01T10:00:00-07:00",
+        "scheduled_at": "2026-12-10T11:30:00-07:00",
+        "place": "Comunicación y Difusión, edificio de ejemplo"
+    },
+    "history": [
+        { "status": "entregada", "reposition": false, "photo": true, "requested_at": "2025-08-20T09:00:00-06:00" },
+        { "status": "rechazada", "reposition": true, "photo": false, "reason": "first_time", "requested_at": "2025-02-11T12:00:00-07:00", "rejection_reason": "Ejemplo: tus datos no estaban validados en el SIISAE." }
+    ]
+}

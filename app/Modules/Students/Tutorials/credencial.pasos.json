@@ -1,0 +1,196 @@
+{
+    "title": "Tu credencial",
+    "who": "ves la credencial de Ana Ejemplo",
+    "steps": [
+        {
+            "id": "donde",
+            "chapter": "Tu credencial",
+            "title": "Dónde está tu credencial",
+            "body": "Entra a «Mis datos» y abre la pestaña «Credencial». Ahí están tu credencial digital, tu solicitud y tu historial. Aquí ves la de Ana Ejemplo: nada de lo que hagas se guarda.",
+            "target": "#tab-credencial",
+            "scene": {
+                "stage": "sin"
+            },
+            "rules": [
+                "AC-20",
+                "AC-15"
+            ]
+        },
+        {
+            "id": "frente",
+            "chapter": "Tu credencial",
+            "title": "El frente",
+            "body": "Es la plantilla del Tec con tu foto, tu nombre, tu número de control y tu carrera. Dice «Estudiante» o «Egresado», según tu situación. Si aún no tienes foto, ves tus iniciales.",
+            "target": "[data-testid=credential-front]",
+            "scene": {
+                "stage": "sin"
+            },
+            "rules": [
+                "AC-20"
+            ]
+        },
+        {
+            "id": "voltear",
+            "chapter": "Tu credencial",
+            "title": "Voltéala para ver el QR",
+            "body": "Toca «Ver reverso con el código QR» y la credencial gira. Para regresar, toca «Ver frente».",
+            "target": "[data-testid=credential-flip]",
+            "await": {
+                "selector": "[data-testid=credential-flip]",
+                "label": "Toca «Ver reverso con el código QR»",
+                "then": "[data-testid=credential-back]"
+            },
+            "scene": {
+                "stage": "sin"
+            },
+            "rules": [
+                "AC-20"
+            ]
+        },
+        {
+            "id": "qr",
+            "chapter": "Tu credencial",
+            "title": "El QR cambia cada 30 segundos",
+            "body": "El código se renueva solo cada 30 segundos. Por eso no sirve una captura ni reenviarlo: cuando alguien lo abra ya habrá vencido. Solo funciona desde tu cuenta, en vivo. Si tu credencial está vigente, el que ves aquí es el tuyo de verdad.",
+            "target": "[data-testid=credential-qr]",
+            "scene": {
+                "stage": "sin",
+                "back": true
+            },
+            "rules": [
+                "AC-20"
+            ]
+        },
+        {
+            "id": "escanea",
+            "chapter": "Tu credencial",
+            "title": "Qué ve quien lo escanea",
+            "body": "Quien escanea tu QR abre una página que dice «Credencial vigente», con tu foto, tu nombre, tu número de control, tu carrera y tu estatus. No necesita entrar a tu cuenta. Con un código vencido no ve ningún dato.",
+            "target": "[data-testid=credential-back]",
+            "scene": {
+                "stage": "sin",
+                "back": true
+            },
+            "rules": [
+                "AC-20"
+            ]
+        },
+        {
+            "id": "no-vigente",
+            "chapter": "Tu credencial",
+            "title": "Si tu credencial no está vigente",
+            "body": "Si estás de baja, tu credencial dice «Credencial no vigente» y no lleva QR. Acude a Servicios Escolares si crees que es un error. Para pedir una reposición necesitas credencial vigente.",
+            "target": "[data-testid=credential-not-current]",
+            "scene": {
+                "stage": "sin",
+                "back": true,
+                "current": false
+            },
+            "rules": [
+                "AC-20",
+                "CO-S4"
+            ]
+        },
+        {
+            "id": "solicitar",
+            "chapter": "Pide una reposición",
+            "title": "Pide la reposición o la foto",
+            "body": "En «Tu solicitud» toca «Solicitar». Puedes pedir la «Reposición de credencial física», «Tomarme o actualizar la foto» o las dos. La reposición no tiene costo.",
+            "target": "[data-testid=credential-request-open]",
+            "await": {
+                "selector": "[data-testid=credential-request-open]",
+                "label": "Toca «Solicitar»",
+                "then": "[data-testid=request-drawer]"
+            },
+            "scene": {
+                "stage": "sin"
+            },
+            "rules": [
+                "CO-07"
+            ]
+        },
+        {
+            "id": "motivo",
+            "chapter": "Pide una reposición",
+            "title": "Motivo y verificación en el SIISAE",
+            "body": "Para la reposición eliges un «Motivo» y revisas el SIISAE: ¿ves tu fotografía?, ¿tus datos son correctos? Si tus datos no son correctos, primero los validas allá. Si no ves tu foto, te citamos también para tomarla.",
+            "target": "[data-testid=reposition-questions]",
+            "scene": {
+                "stage": "sin",
+                "request": true,
+                "fill": true
+            },
+            "rules": [
+                "CO-12"
+            ]
+        },
+        {
+            "id": "cuando-no",
+            "chapter": "Pide una reposición",
+            "title": "Cuándo no puedes pedirla",
+            "body": "No puedes tener dos solicitudes abiertas del mismo tipo, y después de una entrega puede haber un plazo para pedir otra. Nexus te dice el motivo y desde qué fecha podrás hacerlo, como aquí: «Ya tienes una abierta.».",
+            "target": "[data-testid=reason-reposition]",
+            "scene": {
+                "stage": "solicitada",
+                "request": true
+            },
+            "rules": [
+                "CO-07"
+            ]
+        },
+        {
+            "id": "estados",
+            "chapter": "Tu solicitud",
+            "title": "Los estados de tu solicitud",
+            "body": "Tu solicitud pasa por «Solicitada», «Citada», «Lista para recoger» y «Entregada». También puede quedar «Rechazada», con su motivo. Siempre ves en cuál va.",
+            "target": "[data-testid=open-request]",
+            "scene": {
+                "stage": "citada"
+            },
+            "rules": [
+                "CO-08"
+            ]
+        },
+        {
+            "id": "cita",
+            "chapter": "Tu solicitud",
+            "title": "Tu cita",
+            "body": "Cuando Comunicación y Difusión te da cita, ves la fecha, la hora y el lugar en tu solicitud. Te avisamos por la campana y por tu correo institucional.",
+            "target": "[data-testid=request-appointment]",
+            "scene": {
+                "stage": "citada"
+            },
+            "rules": [
+                "CO-08",
+                "CO-09"
+            ]
+        },
+        {
+            "id": "cancelar",
+            "chapter": "Tu solicitud",
+            "title": "Cancelar",
+            "body": "Puedes «Cancelar solicitud» mientras siga «Solicitada». Después ya no.",
+            "target": "[data-testid=cancel-request]",
+            "scene": {
+                "stage": "solicitada"
+            },
+            "rules": [
+                "CO-S2",
+                "CO-08"
+            ]
+        },
+        {
+            "id": "historial",
+            "chapter": "Tu solicitud",
+            "title": "Tu historial",
+            "body": "En «Historial de solicitudes» ves todo lo que has pedido, con su estado, su fecha y, si la rechazaron, el motivo.",
+            "target": "[data-testid=credential-requests-history]",
+            "scene": {
+                "stage": "solicitada"
+            },
+            "rules": [
+                "CO-08"
+            ]
+        }
+    ]
+}

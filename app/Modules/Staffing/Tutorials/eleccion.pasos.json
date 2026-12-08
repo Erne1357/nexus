@@ -1,0 +1,599 @@
+{
+    "title": "Elección de materias",
+    "who": "ves la Oferta de la Mtra. Ejemplo",
+    "steps": [
+        {
+            "id": "bienvenida",
+            "chapter": "Antes de tu turno",
+            "title": "Elección de materias",
+            "body": "En este recorrido ves la Oferta como la verá la Mtra. Ejemplo durante la orden de selección: dónde está cada cosa, cuándo te toca y cómo tomas tus grupos. Todo es de ejemplo: nada de lo que hagas aquí se guarda ni le avisa a nadie.",
+            "scene": {
+                "stage": "publicada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "TU-02",
+                "SEL-20"
+            ]
+        },
+        {
+            "id": "donde",
+            "chapter": "Antes de tu turno",
+            "title": "Dónde se elige",
+            "body": "Entra a «Mi espacio» y abre «Oferta Académica». Ahí ves los grupos del periodo y, cuando hay orden de selección, el horario donde eliges. Antes de tu turno solo puedes mirar.",
+            "bodyPhone": "Toca la liebre para abrir el menú: en «Mi espacio» está «Oferta Académica». Ahí ves los grupos del periodo y, cuando hay orden de selección, el horario donde eliges. Antes de tu turno solo puedes mirar.",
+            "target": "a[data-menu-entry][data-label=\"Oferta Académica\"]",
+            "scene": {
+                "stage": "publicada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-20",
+                "MN-05"
+            ],
+            "shell": {
+                "menuAuto": true
+            }
+        },
+        {
+            "id": "que-es",
+            "chapter": "Antes de tu turno",
+            "title": "Qué es la orden de selección",
+            "body": "Los docentes eligen uno por turno, en un orden. Cada turno dura 30 minutos y van seguidos, dentro de un horario diario. Así nadie compite por el mismo grupo al mismo tiempo. La insignia dice en qué va: «Selección publicada», «Selección en curso», «Ronda extra» o «Selección terminada».",
+            "target": "[data-testid=selection-header]",
+            "scene": {
+                "stage": "publicada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-08"
+            ]
+        },
+        {
+            "id": "orden",
+            "chapter": "Antes de tu turno",
+            "title": "Cómo se arma el orden",
+            "body": "Primero eligen quienes tienen un puesto administrativo. Luego va la plaza (TC, ¾, ½, Asignatura) y, dentro de la plaza, la antigüedad. Después, quien no viene en la lista de criterios. Quien no cumple uno o más de los cuatro criterios elige hasta el final, aunque tenga puesto administrativo.",
+            "target": "[data-testid=selection-order-open]",
+            "await": {
+                "selector": "[data-testid=selection-order-open]",
+                "label": "Toca «Orden de selección»",
+                "then": "[data-testid=selection-order-rule]"
+            },
+            "scene": {
+                "stage": "publicada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-06",
+                "SEL-07",
+                "SEL-10"
+            ]
+        },
+        {
+            "id": "criterios",
+            "chapter": "Antes de tu turno",
+            "title": "Los criterios y el empate",
+            "body": "Al final van quienes no cumplen algún criterio. Cada renglón dice el escalón («TC → ¾» si bajó por criterios), los cuatro criterios con ✓ o ✗ (autoevaluación, cumplimiento de asignación previa, parcial 1 y parcial 2) y la antigüedad. «empate» marca a quienes tienen todo igual: comparten turno y se queda el grupo quien lo toma primero.",
+            "target": "[data-testid=order-tier-last]",
+            "scene": {
+                "stage": "publicada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "order": true
+            },
+            "rules": [
+                "SEL-06",
+                "SEL-07",
+                "SEL-10"
+            ]
+        },
+        {
+            "id": "tu-turno",
+            "chapter": "Antes de tu turno",
+            "title": "Tu turno y tus avisos",
+            "body": "Aquí ves tu día, tu hora y tu lugar en la fila: «martes 8 · 10:30–11:00 · lugar 3 de 18». Cuando se publica la orden te avisamos tu hora por la campana y por tu correo institucional. Los turnos no se recorren si alguien termina antes: llega a tu hora.",
+            "target": "[data-testid=selection-my-slot]",
+            "real": true,
+            "scene": {
+                "stage": "publicada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-07",
+                "SEL-08",
+                "SEL-09",
+                "SEL-15"
+            ]
+        },
+        {
+            "id": "fuera-de-turno",
+            "chapter": "Antes de tu turno",
+            "title": "Fuera de tu turno solo consultas",
+            "body": "Mientras otro docente elige, la barra dice quién está en turno y hasta qué hora. Puedes abrir los grupos y mirarlos, pero no tomarlos hasta que llegue el tuyo. La barra te sigue aunque bajes por el horario.",
+            "target": "[data-testid=selection-turn-bar]",
+            "scene": {
+                "stage": "otro",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-09"
+            ]
+        },
+        {
+            "id": "eleccion-previa",
+            "chapter": "Antes de tu turno",
+            "title": "Si ya traes grupos escritos",
+            "body": "Si tus grupos ya venían en la relación de materias, tienes «Elección previa»: no tienes turno ni eliges. Si esas horas pasan tu margen, te pedimos confirmarlas con la casilla, como en este aviso.",
+            "target": "[data-testid=prior-confirm]",
+            "scene": {
+                "stage": "previa",
+                "reset": true
+            },
+            "rules": [
+                "SEL-16"
+            ]
+        },
+        {
+            "id": "horario",
+            "chapter": "Conoce la oferta",
+            "title": "El horario por hora",
+            "body": "Cada renglón es una hora, de 7:00 a 21:00, con los grupos que empiezan a esa hora: cuántos hay y cuántos están libres. «Tu hora», en lila, marca donde ya tienes un grupo.",
+            "target": "[data-testid=selection-strip-10]",
+            "scene": {
+                "stage": "otro",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "ficha",
+            "chapter": "Conoce la oferta",
+            "title": "La ficha de un grupo",
+            "body": "Cada ficha dice la clave y el grupo, el espacio con su cupo («Aula para 30»), la materia y sus días (L M Mi J V). «Libre» se puede tomar; «Tú» es tuyo; «Asignado», en lila, lo tiene otro docente, sin decir quién.",
+            "target": "[data-testid=selection-strip-08]",
+            "scene": {
+                "stage": "otro",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-02"
+            ]
+        },
+        {
+            "id": "experiencia",
+            "chapter": "Conoce la oferta",
+            "title": "Fuera de tu experiencia académica",
+            "body": "Si la materia no está en tu experiencia académica ni en tu historial, la ficha lo dice al pie. Es un aviso: puedes tomarla y queda en tu historial.",
+            "target": "[data-testid=selection-card-g-0008-e3]",
+            "scene": {
+                "stage": "otro",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "filtros",
+            "chapter": "Conoce la oferta",
+            "title": "Busca y filtra",
+            "body": "Busca por «Materia o clave». Filtra con «Todos», «Libres» o «Míos»; cada uno dice cuántos hay. La leyenda te recuerda los tipos de espacio: Aula, Sala de cómputo y Laboratorio.",
+            "target": "[aria-label=\"Filtrar el horario\"]",
+            "await": {
+                "selector": "[data-testid=selection-picks-libres]",
+                "label": "Toca «Libres»"
+            },
+            "scene": {
+                "stage": "otro",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-02",
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "llego-tu-turno",
+            "chapter": "En tu turno",
+            "title": "Llegó tu turno",
+            "body": "La barra dice «Es tu turno · hasta las 11:00» y cuenta el tiempo que te queda. Tienes 30 minutos, o menos si entras tarde. «Terminar mi carga» aparece solo ahora.",
+            "target": "[data-testid=selection-turn-bar]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-08",
+                "SEL-09"
+            ]
+        },
+        {
+            "id": "tus-horas",
+            "chapter": "En tu turno",
+            "title": "Cuántas horas llevas",
+            "body": "El medidor compara lo que llevas con tus horas frente a grupo: la Mtra. Ejemplo lleva 18 h y las suyas son 22, así que su margen va de 20 a 24. Tu meta es quedar dentro de ese margen. Si tienes plaza administrativa no hay margen: tus clases más tus horas administrativas no pueden pasar de 42 h.",
+            "target": "[data-testid=selection-meter]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05",
+                "HC-08",
+                "HC-22",
+                "PL-03"
+            ]
+        },
+        {
+            "id": "abre-un-grupo",
+            "chapter": "En tu turno",
+            "title": "Abre un grupo",
+            "body": "Toca la ficha «ISC-0001 · E5». El drawer te muestra sus horas a la semana, sus lugares, el espacio que pide y sus días.",
+            "bodyPhone": "Toca la ficha «ISC-0001 · E5». Se abre con sus horas a la semana, sus lugares, el espacio que pide y sus días.",
+            "target": "[data-testid=selection-card-g-e5]",
+            "await": {
+                "selector": "[data-testid=selection-card-g-e5]",
+                "label": "Toca el grupo «ISC-0001 · E5»",
+                "then": "[data-testid=selection-group-panel] dl"
+            },
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "llevarias",
+            "chapter": "En tu turno",
+            "title": "Cómo quedarías",
+            "body": "Antes de tomarlo, el drawer te dice cómo quedarías: «Con este grupo llevarías 22 h», y si quedas dentro de tu margen o cuántas te faltan o te sobran.",
+            "target": "[data-testid=selection-after]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "group": "g-e5"
+            },
+            "rules": [
+                "SEL-05",
+                "HC-08"
+            ]
+        },
+        {
+            "id": "elige-el-salon",
+            "chapter": "En tu turno",
+            "title": "Elige el salón",
+            "body": "En «Salón» eliges en la «Lista»; en tu turno real también puedes elegir en el «Mapa». Un aula debe alcanzar al cupo del grupo. Una sala de cómputo o un laboratorio debe tener entre el cupo y 10 lugares más.",
+            "target": "[data-testid=selection-rooms]",
+            "await": {
+                "selector": "[data-testid=selection-rooms] input[type=radio]",
+                "label": "Toca un salón de la lista"
+            },
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "group": "g-e5"
+            },
+            "rules": [
+                "SEL-01",
+                "SEL-02",
+                "SEL-03"
+            ]
+        },
+        {
+            "id": "por-que-falta",
+            "chapter": "En tu turno",
+            "title": "Por qué falta un salón",
+            "body": "Solo ves los salones activos de tu departamento que ya están confirmados. Los que no le sirven al grupo salen en gris con su motivo: «Ocupado a esa hora», «Bloqueado», «No le cabe el grupo», «Le sobran más de 10 lugares», «Solo para materias de laboratorio» o «Apartada para materias de sala».",
+            "target": "[data-testid=selection-rooms-rejected]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "group": "g-e5"
+            },
+            "rules": [
+                "SEL-01",
+                "SEL-02",
+                "SEL-03",
+                "SEL-04"
+            ]
+        },
+        {
+            "id": "toma-el-grupo",
+            "chapter": "En tu turno",
+            "title": "Toma el grupo",
+            "body": "Toca «Tomar en 704». El grupo queda a tu nombre y tus horas suben. Si otro docente lo tomó un instante antes, dice «Este grupo ya fue asignado.». Si compartes turno con alguien, se queda el grupo quien lo toma primero.",
+            "target": "[data-testid=selection-take]",
+            "await": {
+                "selector": "[data-testid=selection-take]",
+                "label": "Toca «Tomar en 704»",
+                "then": "[data-testid=selection-card-g-e5]"
+            },
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "group": "g-e5"
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-07"
+            ]
+        },
+        {
+            "id": "sin-salon",
+            "chapter": "En tu turno",
+            "title": "Si no hay salón",
+            "body": "Si ningún salón se puede elegir, o el catálogo de salones de tu departamento aún no está validado, el botón dice «Tomar sin salón». Lo tomas igual y la jefatura le pone el salón después.",
+            "target": "[data-testid=selection-no-rooms]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "group": "g-0011-e4"
+            },
+            "rules": [
+                "SEL-01",
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "choque",
+            "chapter": "En tu turno",
+            "title": "Si choca contigo",
+            "body": "Si el grupo cae a la misma hora que uno tuyo, la ficha sale rayada con «Choca con tu …» y no se puede tomar. Si prefieres este, primero suelta el otro. Cuenta tu horario de cualquier campus.",
+            "target": "[data-testid=selection-card-g-0010-e1]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "HC-01",
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "soltar",
+            "chapter": "En tu turno",
+            "title": "Suelta un grupo",
+            "body": "¿Cambiaste de idea? Abre tu grupo y toca «Soltar grupo»: vuelve a quedar libre. En tu turno solo puedes soltar los grupos que tú tomaste; los que te asignó la jefatura los quita ella.",
+            "target": "[data-testid=selection-release]",
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4",
+                    "g-e5"
+                ],
+                "group": "g-e5"
+            },
+            "rules": [
+                "SEL-05"
+            ]
+        },
+        {
+            "id": "terminar",
+            "chapter": "Al terminar",
+            "title": "Terminar mi carga",
+            "body": "Cuando tengas tus grupos, toca «Terminar mi carga». Revisas tus grupos con su horario y su salón. Si estás dentro de tu margen dice «Estás dentro de tu margen». Al terminar, tus grupos quedan a tu nombre y ya no los cambias en la selección.",
+            "target": "[data-testid=selection-finish]",
+            "await": {
+                "selector": "[data-testid=selection-finish]",
+                "label": "Toca «Terminar mi carga»",
+                "then": "[data-testid=selection-finish-modal] .modal-box"
+            },
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4",
+                    "g-e5"
+                ]
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-12"
+            ]
+        },
+        {
+            "id": "fuera-del-margen",
+            "chapter": "Al terminar",
+            "title": "Si te sales de tu margen",
+            "body": "Con menos horas, el aviso dice cuántas te faltan y pasas a la ronda extra. Con más, dice cuántas son extra: quedan a consideración de tu jefe de departamento como honorarios. En los dos casos marcas la casilla de que es tu responsabilidad cubrir tus horas frente a grupo; sin ella no puedes terminar.",
+            "target": "label:has([data-testid=selection-acknowledge])",
+            "await": {
+                "selector": "[data-testid=selection-acknowledge]",
+                "label": "Marca la casilla «Entiendo que…»",
+                "then": "[data-testid=selection-finish-confirm]"
+            },
+            "scene": {
+                "stage": "turno",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ],
+                "finish": true
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-12",
+                "HC-08",
+                "PL-04"
+            ]
+        },
+        {
+            "id": "ronda-extra",
+            "chapter": "Si algo sale distinto",
+            "title": "Si se te acaba el tiempo",
+            "body": "Si tu turno termina sin que cierres, no pierdes lo que elegiste. Cuando acaba la primera ronda hay una «ronda extra», en el mismo orden, para quien no terminó o terminó con menos horas. Te avisamos tu nueva hora.",
+            "target": "[data-testid=selection-turn-bar]",
+            "scene": {
+                "stage": "extra",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-09"
+            ]
+        },
+        {
+            "id": "sin-resolver",
+            "chapter": "Si algo sale distinto",
+            "title": "Si quedas sin resolver",
+            "body": "Si en la ronda extra tampoco terminas, quedas «Sin resolver» y avisamos a tu jefe y al JPD. Aun así puedes «Confirmar mi carga» con lo que llevas, con la misma casilla si te sales del margen. Ya no tomas ni sueltas grupos.",
+            "target": "[data-testid=selection-turn-bar]",
+            "scene": {
+                "stage": "terminada",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4"
+                ]
+            },
+            "rules": [
+                "SEL-09",
+                "SEL-14"
+            ]
+        },
+        {
+            "id": "despues",
+            "chapter": "Si algo sale distinto",
+            "title": "Después: tu carga final",
+            "body": "Al terminar la selección, la jefatura asigna a mano lo que falte. Tus grupos finales los ves siempre en «Mi espacio › Mi carga». Ahí solo consultas; si necesitas un cambio, pídelo a tu jefe de departamento.",
+            "target": "a[data-menu-entry][data-label=\"Mi carga\"]",
+            "scene": {
+                "stage": "hecho",
+                "mine": [
+                    "g-0002-e3",
+                    "g-0003-e2",
+                    "g-0018-e7",
+                    "g-0017-e4",
+                    "g-e5"
+                ]
+            },
+            "rules": [
+                "SEL-05",
+                "SEL-14",
+                "MN-01"
+            ],
+            "shell": {
+                "menuAuto": true
+            }
+        }
+    ]
+}

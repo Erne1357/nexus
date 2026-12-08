@@ -9,6 +9,7 @@ use App\Modules\Core\Queries\TermCalendarQuery;
 use App\Modules\Core\Support\HomeCard;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\StageTimeline;
+use App\Modules\Core\Tutorials\TutorialRegistry;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -37,7 +38,7 @@ new #[Title('Resumen')] class extends Component
     /**
      * @return array{panel: ?string, panelSubtitle: ?string, name: string, blocks: list<array{title: string, description: string, account: array{username: string, email: ?string}|null, links: list<array{label: string, url: string, icon: string}>}>, cards: list<HomeCard>, calendar: array{timeline: StageTimeline, caption: string, termUrl: ?string}|null}
      */
-    public function with(Actor $context, TermCalendarQuery $calendar, RoleTitleQuery $titles, Navigation $navigation, HomePanels $panels): array
+    public function with(Actor $context, TermCalendarQuery $calendar, RoleTitleQuery $titles, Navigation $navigation, HomePanels $panels, TutorialRegistry $tutorials): array
     {
         $active = $context->activeRole();
         $roles = $active === null ? [] : [$active];
@@ -66,6 +67,8 @@ new #[Title('Resumen')] class extends Component
                 'links' => $this->links($role, $context, $navigation),
             ], $roles),
             'cards' => $cards,
+            // TU-08: «¿Cómo funciona?» abre la presentación.
+            'tutorialChip' => $tutorials->opens($context, 'presentacion', 'core.summary')?->url(),
         ];
     }
 

@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Tutorials\TutorialRegistry;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\Selection\ConfirmPriorChoiceHours;
@@ -20,6 +21,7 @@ use App\Modules\Staffing\Queries\TeacherOfferQuery;
 use App\Modules\Staffing\Rules\LoadBand;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Support\PublishedStamps;
+use App\Modules\Staffing\Tutorials\SelectionTutorial;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -66,6 +68,12 @@ use Mary\Traits\Toast;
  * drawer del grupo (`staffing::components.selection-group-drawer`), que toma, suelta o, para quien tiene
  * `staffing.teacher.assign` sobre el grupo, asigna a mano. El docente sale siempre del usuario de la sesión. Filtros:
  * materia en `?q=` y «Todos · Libres · Míos» en `?grupos=`. Con varias selecciones a la vista, `?depto=` elige.
+ *
+ * **Modo tutorial** (TU-02, TU-09; diseño de tutoriales del 7 de diciembre de 2026): con `?tutorial=eleccion` y el
+ * permiso de la Oferta (TutorialRegistry::opens), la pantalla es el horario de selección de la Mtra. Ejemplo, leído de
+ * SelectionTutorial y no de la base. Tomar, soltar, terminar y confirmar se simulan sobre `$tutorialSim`, en memoria:
+ * nunca llaman una Action ni escriben nada. El recorrido (core::components.tutorial-guide) cambia la escena de cada paso
+ * con tutorialScene(). Sin `?tutorial` la pantalla es la de siempre; junto al título va «¿Cómo funciona?» (TU-08).
  */
 new #[Title('Oferta Académica')] class extends Component
 {
@@ -73,6 +81,9 @@ new #[Title('Oferta Académica')] class extends Component
 
     /** Valores de `?estado=`; 'top' solo con el lugar en el ranking a la vista (SEL-21). */
     private const array STATES = ['todos', 'sin', 'top'];
+
+    /** Cuánto dura un aviso en el modo tutorial: corto, para que no tape el paso siguiente. */
+    private const int TUTORIAL_TOAST_MS = 2000;
 
     /** Valores de `?grupos=` en el horario de selección. */
     private const array PICK_FILTERS = ['todos', 'libres', 'mios'];
@@ -115,6 +126,19 @@ new #[Title('Oferta Académica')] class extends Component
     /** La casilla de «Confirmar» de la elección previa con horas de más (SEL-16 ampliada, 1.45). */
     public bool $priorAcknowledged = false;
 
+    /** `?tutorial=eleccion`: la pantalla en modo tutorial (TU-02); '' la de siempre. */
+    #[Url(as: 'tutorial', except: '')]
+    public string $tutorial = '';
+
+    /**
+     * El estado del ejemplo en modo tutorial (SelectionTutorial::state): la etapa, los grupos de la Mtra. Ejemplo y si
+     * confirmó su elección previa. Solo lo cambian los métodos de aquí; vacío fuera del modo tutorial.
+     *
+     * @var array<string, mixed>
+     */
+    #[Locked]
+    public array $tutorialSim = [];
+
     /** La selección de esta petición, para no buscarla dos veces (no viaja al navegador). */
     private ?Selection $selectionMemo = null;
 
@@ -131,6 +155,11 @@ new #[Title('Oferta Académica')] class extends Component
     public function mount(Actor $context): void
     {
         abort_unless($context->allowsAny(StaffingPermission::OfferView) || $context->allowsAny(StaffingPermission::SelectionView), 403);
+
+        // TU-03: el modo tutorial solo con el tutorial de esta pantalla y quien lo puede abrir; si no, la de siempre.
+        $opens = $this->tutorial === SelectionTutorial::KEY && app(TutorialRegistry::class)->opens($context, $this->tutorial, 'staffing.offer') !== null;
+        $this->tutorial = $opens ? $this->tutorial : '';
+        $this->tutorialSim = $opens ? SelectionTutorial::initialState() : [];
 
         $this->updatedState();
         $this->updatedPicks();
@@ -163,6 +192,12 @@ new #[Title('Oferta Académica')] class extends Component
      */
     public function finish(Actor $context, SelectionTimetableQuery $timetable, FinishMyLoad $action): void
     {
+        if ($this->inTutorial()) {
+            $this->simulateFinish();
+
+            return;
+        }
+
         $user = $context->user() ?? abort(403);
         $selection = $this->selection($context, $timetable) ?? abort(404);
         $this->authorize('pickOwn', $selection);
@@ -194,6 +229,12 @@ new #[Title('Oferta Académica')] class extends Component
      */
     public function confirm(Actor $context, SelectionTimetableQuery $timetable, FinishMyLoad $action): void
     {
+        if ($this->inTutorial()) {
+            $this->simulateFinish();
+
+            return;
+        }
+
         $context->user() ?? abort(403);
         $selection = $this->selection($context, $timetable) ?? abort(404);
         $this->authorize('pickOwn', $selection);
@@ -223,6 +264,12 @@ new #[Title('Oferta Académica')] class extends Component
      */
     public function confirmPrior(int $seenHours, Actor $context, SelectionTimetableQuery $timetable, ConfirmPriorChoiceHours $action): void
     {
+        if ($this->inTutorial()) {
+            $this->simulateConfirmPrior();
+
+            return;
+        }
+
         $user = $context->user() ?? abort(403);
         $selection = $this->selection($context, $timetable) ?? abort(403);
         $this->authorize('pickOwn', $selection);
@@ -257,12 +304,18 @@ new #[Title('Oferta Académica')] class extends Component
         $this->reset('search', 'semester', 'state');
     }
 
-    public function with(Actor $context, TeacherOfferQuery $query, SelectionTimetableQuery $timetable, SelectionOrderQuery $order, PriorChoiceHoursQuery $priorHours): array
+    public function with(Actor $context, TeacherOfferQuery $query, SelectionTimetableQuery $timetable, SelectionOrderQuery $order, PriorChoiceHoursQuery $priorHours, TutorialRegistry $tutorials): array
     {
+        if ($this->inTutorial()) {
+            return $this->tutorialView();
+        }
+
+        // TU-08: «¿Cómo funciona?» junto al título, para quien puede abrir el tutorial de la elección.
+        $chip = $tutorials->opens($context, SelectionTutorial::KEY, 'staffing.offer')?->url();
         $selection = $this->selection($context, $timetable);
 
         if ($selection !== null) {
-            return $this->selectionView($selection, $timetable, $order, $context, $priorHours);
+            return $this->selectionView($selection, $timetable, $order, $context, $priorHours) + ['tutorialMode' => false, 'tutorialChip' => $chip];
         }
 
         $user = $context->user();
@@ -272,7 +325,7 @@ new #[Title('Oferta Académica')] class extends Component
         $teacher = Teacher::query()->where('user_id', $user->getKey())->where('is_active', true)->first();
 
         if ($term === null || $teacher === null) {
-            return ['selection' => null, 'term' => $term, 'teacher' => $teacher, 'offer' => null, 'departments' => [], 'current' => null, 'groups' => [], 'visible' => [], 'semesters' => [], 'counts' => [], 'mine' => 0, 'published' => [], 'selected' => null, 'clashes' => [], 'showRanking' => false];
+            return ['selection' => null, 'term' => $term, 'teacher' => $teacher, 'offer' => null, 'departments' => [], 'current' => null, 'groups' => [], 'visible' => [], 'semesters' => [], 'counts' => [], 'mine' => 0, 'published' => [], 'selected' => null, 'clashes' => [], 'showRanking' => false, 'tutorialMode' => false, 'tutorialChip' => $chip];
         }
 
         $showRanking = $this->showsRanking();
@@ -308,6 +361,8 @@ new #[Title('Oferta Académica')] class extends Component
             'selected' => $selected,
             'clashes' => $selected !== null && in_array(RankingMark::Clash, $selected['marks'], true) ? $query->clashesWith($teacher, $term, $selected['id']) : [],
             'showRanking' => $showRanking,
+            'tutorialMode' => false,
+            'tutorialChip' => $chip,
         ];
     }
 
@@ -392,6 +447,24 @@ new #[Title('Oferta Académica')] class extends Component
         // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente ve «Asignado».
         $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->department_id));
 
+        return $this->timetableView($selection, $teacher, $data, $canAssign) + [
+            'bar' => $this->turnBar($selection, $entry !== null, $data['turn'], $data, $now),
+            'band' => $entry === null ? null : LoadBand::classify($data['my_hours'], $data['base_hours'], $data['administrative_hours'] !== null),
+            'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
+            'order' => $this->showOrder ? $order->forSelection($selection, $now) : [],
+        ];
+    }
+
+    /**
+     * Lo que pinta el horario de cualquier selección (la real o la del tutorial) a partir de su `$data`: los renglones
+     * por hora con el filtro y la búsqueda, y sus cifras.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  Closure(array<string, mixed>): bool  $canAssign
+     * @return array<string, mixed>
+     */
+    private function timetableView(Selection $selection, ?Teacher $teacher, array $data, Closure $canAssign): array
+    {
         $needle = self::fold($this->search);
         $matches = fn (array $card): bool => $needle === '' || str_contains(self::fold("{$card['subject_name']} {$card['subject_code']} {$card['group_code']}"), $needle);
         $filters = [
@@ -404,7 +477,6 @@ new #[Title('Oferta Académica')] class extends Component
         ], SelectionTimetableQuery::strips($data));
         $all = collect($strips)->flatMap(fn (array $strip): array => $strip['groups'])->filter($matches)->unique('group_id');
         $strips = array_map(fn (array $strip): array => ['visible' => array_map(fn (array $card): array => $card + ['can_assign' => $canAssign($card)], $strip['visible'])] + $strip, $strips);
-        $turn = $data['turn'];
 
         return [
             'selection' => $selection,
@@ -414,11 +486,117 @@ new #[Title('Oferta Académica')] class extends Component
             'pickCounts' => array_map(fn (Closure $filter): int => $all->filter($filter)->count(), $filters),
             'shown' => array_sum(array_map(fn (array $strip): int => count($strip['visible']), $strips)),
             'assigns' => collect($strips)->flatMap(fn (array $strip): array => $strip['visible'])->contains('can_assign', true),
-            'bar' => $this->turnBar($selection, $entry !== null, $turn, $data, $now),
-            'band' => $entry === null ? null : LoadBand::classify($data['my_hours'], $data['base_hours'], $data['administrative_hours'] !== null),
-            'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
-            'order' => $this->showOrder ? $order->forSelection($selection, $now) : [],
         ];
+    }
+
+    /**
+     * Lo que pinta la Oferta en modo tutorial (TU-02): el horario de selección de la Mtra. Ejemplo, todo de
+     * SelectionTutorial; nadie asigna y no hay consultas a la selección real.
+     *
+     * @return array<string, mixed>
+     */
+    private function tutorialView(): array
+    {
+        $scenario = SelectionTutorial::of($this->tutorialSim);
+        $data = $scenario->timetable();
+
+        return $this->timetableView($scenario->selection(), $scenario->teacher(), $data, fn (array $card): bool => false) + [
+            'bar' => $scenario->bar(CarbonImmutable::now()),
+            'band' => LoadBand::classify($data['my_hours'], $data['base_hours']),
+            'prior' => $scenario->prior(),
+            'order' => $this->showOrder ? $scenario->order() : [],
+            'tutorialMode' => true,
+            'tutorialChip' => null,
+        ];
+    }
+
+    /**
+     * La escena de un paso del tutorial (TU-04), que pide el recorrido: la etapa y los grupos del ejemplo
+     * (SelectionTutorial::withScene), el filtro, y qué está abierto: el orden (`order`), «Terminar mi carga» (`finish`)
+     * o el drawer de un grupo (`group`); lo que el paso no abre se cierra. Fuera del modo tutorial no hace nada.
+     *
+     * @param  array<string, mixed>  $scene
+     */
+    public function tutorialScene(array $scene): void
+    {
+        if (! $this->inTutorial()) {
+            return;
+        }
+
+        $this->tutorialSim = SelectionTutorial::of($this->tutorialSim)->withScene($scene)->state();
+        $this->picks = in_array($scene['filter'] ?? null, self::PICK_FILTERS, true) ? $scene['filter'] : 'todos';
+        $this->search = '';
+        $this->showOrder = ($scene['order'] ?? false) === true;
+        $this->showFinish = ($scene['finish'] ?? false) === true;
+        $this->acknowledged = false;
+        $this->priorAcknowledged = false;
+        $this->resetValidation();
+        $group = is_string($scene['group'] ?? null) ? $scene['group'] : null;
+        $this->dispatch('tutorial-group', id: $group)->to('staffing::components.selection-group-drawer');
+    }
+
+    /**
+     * El drawer del grupo tomó o soltó en el ejemplo: su nuevo estado (revisado por SelectionTutorial::of).
+     *
+     * @param  array<string, mixed>  $state
+     */
+    #[On('tutorial-state')]
+    public function tutorialState(array $state): void
+    {
+        if ($this->inTutorial()) {
+            $this->tutorialSim = SelectionTutorial::of($state)->state();
+        }
+    }
+
+    private function inTutorial(): bool
+    {
+        return $this->tutorial === SelectionTutorial::KEY && $this->tutorialSim !== [];
+    }
+
+    /**
+     * «Terminar mi carga» o «Confirmar mi carga» del ejemplo (SEL-05, SEL-12, SEL-14): las mismas reglas, en memoria.
+     */
+    private function simulateFinish(): void
+    {
+        $this->resetValidation();
+
+        try {
+            [$scenario, $outcome] = SelectionTutorial::of($this->tutorialSim)->finish($this->acknowledged);
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $key => $messages) {
+                $this->addError($key, $messages[0]);
+            }
+
+            $this->error('No se terminó tu carga (ejemplo)', e(collect($e->errors())->flatten()->first()), timeout: self::TUTORIAL_TOAST_MS);
+
+            return;
+        }
+
+        $this->tutorialSim = $scenario->state();
+        $this->showFinish = false;
+        $this->acknowledged = false;
+        $outcome === 'done'
+            ? $this->success('Terminaste tu carga (ejemplo)', 'Es un tutorial: no se guardó nada.', timeout: self::TUTORIAL_TOAST_MS)
+            : $this->warning('Cerraste con menos horas (ejemplo)', 'Volverías a elegir en la ronda extra. Es un tutorial: no se guardó nada.', timeout: self::TUTORIAL_TOAST_MS);
+    }
+
+    /**
+     * «Confirmar» de la elección previa del ejemplo (SEL-16 ampliada), en memoria.
+     */
+    private function simulateConfirmPrior(): void
+    {
+        $this->resetValidation();
+
+        try {
+            $this->tutorialSim = SelectionTutorial::of($this->tutorialSim)->confirmPrior($this->priorAcknowledged)->state();
+        } catch (ValidationException $e) {
+            $this->addError('acknowledged', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->priorAcknowledged = false;
+        $this->success('Confirmaste tus horas (ejemplo)', 'Es un tutorial: no se guardó nada.', timeout: self::TUTORIAL_TOAST_MS);
     }
 
     /**

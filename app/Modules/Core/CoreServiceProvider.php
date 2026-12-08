@@ -95,6 +95,8 @@ use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
+use App\Modules\Core\Tutorials\Tutorial;
+use App\Modules\Core\Tutorials\TutorialRegistry;
 use App\Modules\Core\View\Components\Drawer;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
@@ -188,6 +190,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: los tutoriales de todos los módulos (TU-01), sin nada del usuario.
+        $this->app->singleton(TutorialRegistry::class, fn (Application $app): TutorialRegistry => TutorialRegistry::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
@@ -302,6 +309,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(Navigation::class);
             $app->make(PermissionRegistry::class);
             $app->make(SettingRegistry::class);
+            $app->make(TutorialRegistry::class);
             $app->make(DataOperationRegistry::class);
         });
     }
@@ -356,6 +364,30 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function activityProtectedProperties(): array
     {
         return ['deactivated' => ['note' => CorePermission::UserDeactivate]];
+    }
+
+    /**
+     * «Presentación de Nexus» (TU-11): el recorrido del marco (la banda, el menú, la campana, la cuenta) y del Resumen,
+     * en una variante para docente y otra para alumno. Lo abre quien actúa como docente o alumno, sobre su Resumen, y es
+     * el que el aviso del primer ingreso propone primero.
+     *
+     * @return list<Tutorial>
+     */
+    public function tutorials(): array
+    {
+        return [
+            new Tutorial(
+                key: 'presentacion',
+                title: 'Presentación de Nexus',
+                summary: 'La banda, el menú, tu Resumen, los avisos y dónde está cada cosa.',
+                route: 'core.summary',
+                permission: null,
+                script: __DIR__.'/Tutorials/presentacion.pasos.json',
+                profiles: ['docente', 'alumno'],
+                icon: 'o-map',
+                primary: true,
+            ),
+        ];
     }
 
     /**

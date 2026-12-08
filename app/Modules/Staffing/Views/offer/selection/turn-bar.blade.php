@@ -11,13 +11,14 @@
     - manager: la jefatura, con quién está en turno, cuántos terminaron y «Asignas cualquier grupo, a cualquier hora.»;
     - finished: la selección terminó (decisión 8): el docente solo consulta, salvo quien quedó sin resolver, que confirma
       su carga (SEL-14); la jefatura ve quiénes quedaron sin resolver y asigna o quita a mano.
-    Espera $bar, $data, $selection y $assigns.
+    Espera $bar, $data, $selection y $assigns. `data-tour-sticky`: el recorrido de los tutoriales no deja un elemento
+    debajo de ella (TU-04).
 --}}
 @php
     $kind = $bar['kind'];
     $mineSlot = $bar['mine_day'] === null ? null : $bar['mine_day'].' · '.$bar['mine_time'];
 @endphp
-<div role="region" aria-label="Turno de la selección" data-testid="selection-turn-bar"
+<div role="region" aria-label="Turno de la selección" data-testid="selection-turn-bar" data-tour-sticky
     @class([
         'sticky top-[calc(var(--shell-top)+0.625rem)] z-10 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-box border px-4 py-2.5 shadow-sm max-md:top-[calc(var(--shell-top)+0.375rem)] max-md:gap-x-3 max-md:px-2.5 max-md:py-2',
         'border-info/40 bg-[color-mix(in_oklab,var(--color-info)_7%,var(--color-base-100))]' => $kind === 'mine',

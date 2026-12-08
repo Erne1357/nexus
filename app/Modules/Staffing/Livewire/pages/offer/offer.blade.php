@@ -9,17 +9,24 @@
     Su lugar en el ranking (SEL-21): solo con $showRanking, el lugar en cada ficha, «Tu mejor lugar» por materia, el
     segmento «Entre tus 3 primeros» y, en el panel, su lugar y su desglose. «Asignado a ti» y las marcas van siempre.
 
-    Con una orden de selección viva a la vista (tarea 1.33), la pantalla es su horario: offer/selection/page.
+    Con una orden de selección viva a la vista (tarea 1.33), la pantalla es su horario: offer/selection/page. En modo
+    tutorial (TU-02, `?tutorial=eleccion`) el horario es el del ejemplo y la raíz lleva `data-tutorial-page` para que el
+    recorrido encuentre la página. «¿Cómo funciona?» (TU-08) va junto al título.
 --}}
 @use('App\Modules\Core\Enums\StatusTone')
-<div class="relative space-y-4 overflow-x-clip" x-data="{ opener: null }"
+<div class="relative space-y-4 overflow-x-clip" x-data="{ opener: null }" @if ($tutorialMode) data-tutorial-page="eleccion" @endif
     x-init="$wire.$watch('showDrawer', (open) => { if (! open) { $nextTick(() => { if (opener?.isConnected) { opener.focus(); } }); } })"
     x-on:click.capture="opener = $event.target.closest('[data-opener]') ?? opener">
     @if ($selection !== null)
         @include('staffing::offer.selection.page')
     @else
     <div>
-        <h1 class="text-2xl font-bold leading-tight md:text-3xl">Oferta Académica</h1>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <h1 class="text-2xl font-bold leading-tight md:text-3xl">Oferta Académica</h1>
+            @if ($tutorialChip)
+                <x-core::tutorial-chip :href="$tutorialChip" />
+            @endif
+        </div>
         @if ($term)
             <p class="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-neutral" data-testid="offer-meta">
                 @if (count($departments) === 1)

@@ -1,0 +1,768 @@
+{
+    "teacher": {
+        "name": "Mtra. Ejemplo",
+        "base_hours": 22,
+        "position": 3,
+        "total": 18
+    },
+    "selection": {
+        "department": {
+            "code": "SC",
+            "name": "Sistemas y Computación (ejemplo)"
+        },
+        "modality": "Presencial",
+        "term": "Ene–Jun 2027",
+        "slot_minutes": 30,
+        "published_at": "2026-12-04T12:00:00-07:00",
+        "starts_at": "2026-12-08T09:30:00-07:00",
+        "extra_round_starts_at": "2026-12-09T10:00:00-07:00"
+    },
+    "turns": {
+        "mine": {
+            "starts": "2026-12-08T10:30:00-07:00",
+            "ends": "2026-12-08T11:00:00-07:00"
+        },
+        "extra": {
+            "starts": "2026-12-09T10:00:00-07:00",
+            "ends": "2026-12-09T10:30:00-07:00"
+        },
+        "other": {
+            "name": "Mtra. Ejemplo Dos",
+            "ends": "2026-12-08T10:30:00-07:00"
+        },
+        "left_seconds": 1122
+    },
+    "rooms": [
+        {
+            "code": "701",
+            "type": "aula",
+            "capacity": 30,
+            "busy": [
+                {
+                    "days": [
+                        1,
+                        3
+                    ],
+                    "start": "08:00",
+                    "end": "10:00"
+                }
+            ]
+        },
+        {
+            "code": "702",
+            "type": "aula",
+            "capacity": 35,
+            "blocked": true
+        },
+        {
+            "code": "703",
+            "type": "aula",
+            "capacity": 25
+        },
+        {
+            "code": "704",
+            "type": "aula",
+            "capacity": 30
+        },
+        {
+            "code": "705",
+            "type": "aula",
+            "capacity": 45
+        },
+        {
+            "code": "708",
+            "type": "sala_computo",
+            "capacity": 30
+        },
+        {
+            "code": "709",
+            "type": "sala_computo",
+            "capacity": 36
+        },
+        {
+            "code": "710",
+            "type": "sala_computo",
+            "capacity": 50,
+            "busy": [
+                {
+                    "days": [
+                        1,
+                        3
+                    ],
+                    "start": "12:00",
+                    "end": "14:00"
+                }
+            ]
+        },
+        {
+            "code": "LB1",
+            "type": "laboratorio",
+            "capacity": 20
+        },
+        {
+            "code": "LB2",
+            "type": "laboratorio",
+            "capacity": 24
+        }
+    ],
+    "sala_reserved": true,
+    "groups": [
+        {
+            "id": "g-0004-e1",
+            "code": "ISC-0004",
+            "group": "E1",
+            "name": "Fundamentos de programación de ejemplo",
+            "semester": 1,
+            "space": "sala_computo",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "07:00",
+                    "end": "08:00"
+                }
+            ],
+            "owner": "other",
+            "room": "708"
+        },
+        {
+            "id": "g-0006-e1",
+            "code": "ISC-0006",
+            "group": "E1",
+            "name": "Cálculo de ejemplo",
+            "semester": 1,
+            "space": "aula",
+            "capacity": 35,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "07:00",
+                    "end": "08:00"
+                }
+            ]
+        },
+        {
+            "id": "g-e5",
+            "code": "ISC-0001",
+            "group": "E5",
+            "name": "Programación de ejemplo",
+            "semester": 1,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        3
+                    ],
+                    "start": "08:00",
+                    "end": "10:00"
+                }
+            ],
+            "room": "704"
+        },
+        {
+            "id": "g-0007-e2",
+            "code": "ISC-0007",
+            "group": "E2",
+            "name": "Contabilidad de ejemplo",
+            "semester": 2,
+            "space": "aula",
+            "capacity": 35,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "08:00",
+                    "end": "09:00"
+                }
+            ],
+            "owner": "other",
+            "room": "702"
+        },
+        {
+            "id": "g-0008-e3",
+            "code": "ISC-0008",
+            "group": "E3",
+            "name": "Matemáticas discretas de ejemplo",
+            "semester": 3,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "09:00",
+                    "end": "10:00"
+                }
+            ],
+            "in_profile": false
+        },
+        {
+            "id": "g-0002-e3",
+            "code": "ISC-0002",
+            "group": "E3",
+            "name": "Bases de datos de ejemplo",
+            "semester": 3,
+            "space": "sala_computo",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        2,
+                        4
+                    ],
+                    "start": "10:00",
+                    "end": "12:00"
+                }
+            ],
+            "owner": "me",
+            "room": "708"
+        },
+        {
+            "id": "g-0010-e1",
+            "code": "ISC-0010",
+            "group": "E1",
+            "name": "Taller de investigación de ejemplo",
+            "semester": 6,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        2,
+                        4
+                    ],
+                    "start": "10:00",
+                    "end": "11:00"
+                }
+            ]
+        },
+        {
+            "id": "g-0009-e4",
+            "code": "ISC-0009",
+            "group": "E4",
+            "name": "Estructura de datos de ejemplo",
+            "semester": 3,
+            "space": "sala_computo",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        3,
+                        5
+                    ],
+                    "start": "10:00",
+                    "end": "11:00"
+                }
+            ],
+            "owner": "other",
+            "room": "709"
+        },
+        {
+            "id": "g-0012-e5",
+            "code": "ISC-0012",
+            "group": "E5",
+            "name": "Sistemas operativos de ejemplo",
+            "semester": 5,
+            "space": "sala_computo",
+            "capacity": 25,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        3,
+                        5
+                    ],
+                    "start": "11:00",
+                    "end": "12:00"
+                }
+            ]
+        },
+        {
+            "id": "g-0013-e6",
+            "code": "ISC-0013",
+            "group": "E6",
+            "name": "Ingeniería de software de ejemplo",
+            "semester": 6,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "11:00",
+                    "end": "12:00"
+                }
+            ],
+            "owner": "other"
+        },
+        {
+            "id": "g-0003-e2",
+            "code": "ISC-0003",
+            "group": "E2",
+            "name": "Redes de ejemplo",
+            "semester": 5,
+            "space": "laboratorio",
+            "capacity": 20,
+            "sessions": [
+                {
+                    "days": [
+                        2,
+                        4
+                    ],
+                    "start": "12:00",
+                    "end": "14:00"
+                }
+            ],
+            "owner": "me",
+            "room": "LB1"
+        },
+        {
+            "id": "g-0011-e4",
+            "code": "ISC-0011",
+            "group": "E4",
+            "name": "Graficación de ejemplo",
+            "semester": 6,
+            "space": "sala_computo",
+            "capacity": 40,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        3
+                    ],
+                    "start": "12:00",
+                    "end": "14:00"
+                }
+            ]
+        },
+        {
+            "id": "g-0014-e7",
+            "code": "ISC-0014",
+            "group": "E7",
+            "name": "Lenguajes y autómatas de ejemplo",
+            "semester": 7,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "13:00",
+                    "end": "14:00"
+                }
+            ],
+            "owner": "other",
+            "room": "705"
+        },
+        {
+            "id": "g-0018-e7",
+            "code": "ISC-0018",
+            "group": "E7",
+            "name": "Tópicos avanzados de ejemplo",
+            "semester": 7,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "14:00",
+                    "end": "15:00"
+                }
+            ],
+            "owner": "me",
+            "room": "704"
+        },
+        {
+            "id": "g-0017-e4",
+            "code": "ISC-0017",
+            "group": "E4",
+            "name": "Arquitectura de computadoras de ejemplo",
+            "semester": 4,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "15:00",
+                    "end": "16:00"
+                }
+            ],
+            "owner": "me",
+            "room": "704"
+        },
+        {
+            "id": "g-0005-e8",
+            "code": "ISC-0005",
+            "group": "E8",
+            "name": "Inteligencia artificial de ejemplo",
+            "semester": 8,
+            "space": "sala_computo",
+            "capacity": 25,
+            "sessions": [
+                {
+                    "days": [
+                        3,
+                        5
+                    ],
+                    "start": "16:00",
+                    "end": "18:00"
+                }
+            ]
+        },
+        {
+            "id": "g-0015-e8",
+            "code": "ISC-0015",
+            "group": "E8",
+            "name": "Programación web de ejemplo",
+            "semester": 8,
+            "space": "sala_computo",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        1,
+                        2,
+                        3,
+                        4,
+                        5
+                    ],
+                    "start": "17:00",
+                    "end": "18:00"
+                }
+            ],
+            "owner": "other",
+            "room": "710"
+        },
+        {
+            "id": "g-0016-e9",
+            "code": "ISC-0016",
+            "group": "E9",
+            "name": "Taller de ética de ejemplo",
+            "semester": 1,
+            "space": "aula",
+            "capacity": 30,
+            "sessions": [
+                {
+                    "days": [
+                        2,
+                        4
+                    ],
+                    "start": "18:00",
+                    "end": "20:00"
+                }
+            ]
+        }
+    ],
+    "prior": {
+        "mine": [
+            "g-0002-e3",
+            "g-0003-e2",
+            "g-0018-e7",
+            "g-0017-e4",
+            "g-e5",
+            "g-0005-e8"
+        ],
+        "hours": 26
+    },
+    "order": [
+        {
+            "name": "Mtro. Ejemplo Uno",
+            "admin_post": "Jefatura de proyecto (ejemplo)",
+            "plaza_tier": 0,
+            "tier": 0,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 21,
+            "base_hours": 22
+        },
+        {
+            "name": "Mtra. Ejemplo Dos",
+            "admin_post": "Coordinación de carrera (ejemplo)",
+            "plaza_tier": 0,
+            "tier": 0,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 17,
+            "base_hours": 22
+        },
+        {
+            "name": "Mtra. Ejemplo",
+            "me": true,
+            "plaza_tier": 0,
+            "tier": 0,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 14,
+            "base_hours": 22
+        },
+        {
+            "name": "Mtro. Ejemplo Cuatro",
+            "plaza_tier": 0,
+            "tier": 0,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 9,
+            "base_hours": 22
+        },
+        {
+            "name": "Mtro. Ejemplo Seis",
+            "plaza_tier": 1,
+            "tier": 1,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 12,
+            "base_hours": 16
+        },
+        {
+            "name": "Mtra. Ejemplo Siete",
+            "plaza_tier": 1,
+            "tier": 1,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 12,
+            "base_hours": 16,
+            "tie": true
+        },
+        {
+            "name": "Mtro. Ejemplo Ocho",
+            "plaza_tier": 1,
+            "tier": 1,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 12,
+            "base_hours": 16,
+            "tie": true
+        },
+        {
+            "name": "Mtro. Ejemplo Diez",
+            "plaza_tier": 2,
+            "tier": 2,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 8,
+            "base_hours": 12
+        },
+        {
+            "name": "Mtra. Ejemplo Once",
+            "plaza_tier": 2,
+            "tier": 2,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 5,
+            "base_hours": 12
+        },
+        {
+            "name": "Mtra. Ejemplo Trece",
+            "plaza_tier": 3,
+            "tier": 3,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 6,
+            "base_hours": 8
+        },
+        {
+            "name": "Mtro. Ejemplo Catorce",
+            "plaza_tier": 3,
+            "tier": 3,
+            "failed": 0,
+            "criteria": [
+                true,
+                true,
+                true,
+                true
+            ],
+            "seniority": 3,
+            "base_hours": 6
+        },
+        {
+            "name": "Mtra. Ejemplo Diecisiete",
+            "appended": true,
+            "hired_on": "2024-08-16",
+            "base_hours": 8
+        },
+        {
+            "name": "Mtro. Ejemplo Dieciocho",
+            "appended": true,
+            "hired_on": "2025-08-18",
+            "base_hours": 6
+        },
+        {
+            "name": "Mtra. Ejemplo Cinco",
+            "plaza_tier": 0,
+            "tier": 1,
+            "failed": 1,
+            "criteria": [
+                true,
+                true,
+                true,
+                false
+            ],
+            "seniority": 19,
+            "base_hours": 22,
+            "tie": false
+        },
+        {
+            "name": "Mtra. Ejemplo Nueve",
+            "plaza_tier": 1,
+            "tier": 2,
+            "failed": 1,
+            "criteria": [
+                false,
+                true,
+                true,
+                true
+            ],
+            "seniority": 15,
+            "base_hours": 16,
+            "tie": false
+        },
+        {
+            "name": "Mtro. Ejemplo Doce",
+            "plaza_tier": 2,
+            "tier": 3,
+            "failed": 1,
+            "criteria": [
+                true,
+                false,
+                true,
+                true
+            ],
+            "seniority": 11,
+            "base_hours": 12,
+            "tie": false
+        },
+        {
+            "name": "Mtro. Ejemplo Dieciséis",
+            "plaza_tier": 3,
+            "tier": 4,
+            "failed": 1,
+            "criteria": [
+                false,
+                true,
+                true,
+                true
+            ],
+            "seniority": 2,
+            "base_hours": 4,
+            "tie": false
+        },
+        {
+            "name": "Mtra. Ejemplo Quince",
+            "plaza_tier": 3,
+            "tier": 4,
+            "failed": 2,
+            "criteria": [
+                true,
+                true,
+                false,
+                false
+            ],
+            "seniority": 7,
+            "base_hours": 6,
+            "tie": false
+        }
+    ],
+    "prior_rows": [
+        {
+            "name": "Dra. Ejemplo Previa",
+            "hours": 22
+        }
+    ]
+}

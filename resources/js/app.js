@@ -1,3 +1,5 @@
+import './tutorial';
+
 /*
 | nexusShell: el estado y el movimiento del shell (DESIGN.md, "El menú que se transforma" y
 | "Movimiento"). Vive en <body> del layout de la aplicación y Alpine lo registra al arrancar (Alpine

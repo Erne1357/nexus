@@ -1,0 +1,216 @@
+{
+    "title": "Presentación de Nexus",
+    "who": "te mostramos dónde está cada cosa",
+    "example": false,
+    "steps": [
+        {
+            "id": "bienvenida",
+            "chapter": "Para moverte",
+            "title": "Bienvenida a Nexus",
+            "body": "Nexus es el sistema académico del Tec de Juárez. Aquí ves tu información escolar y haces tus trámites. En este recorrido te mostramos dónde está cada cosa; no se cambia nada de lo tuyo.",
+            "rules": [
+                "AC-15",
+                "IN-03"
+            ]
+        },
+        {
+            "id": "banda",
+            "chapter": "Para moverte",
+            "title": "La banda de arriba",
+            "body": "Esta banda va contigo en todas las pantallas. Dice dónde estás y quién eres. En ella están el menú, los avisos y tu cuenta.",
+            "target": "header:has([data-testid=hare])",
+            "rules": [
+                "MN-01"
+            ]
+        },
+        {
+            "id": "liebre",
+            "chapter": "Para moverte",
+            "title": "La liebre abre el menú",
+            "body": "Toca la liebre para abrir el menú completo. En el celular el menú está cerrado hasta que la tocas. También puedes buscar una pantalla con «Buscar».",
+            "target": "[data-testid=hare]",
+            "await": {
+                "selector": "[data-testid=hare]",
+                "label": "Toca la liebre"
+            },
+            "rules": [
+                "MN-01",
+                "MN-07"
+            ]
+        },
+        {
+            "id": "areas",
+            "chapter": "Para moverte",
+            "title": "El menú va por áreas",
+            "body": "Las pantallas se agrupan por áreas. Tú ves solo las que te tocan según tu puesto: si algo no aparece, es porque no es de tu perfil.",
+            "target": "[data-menu-flip=name] || [aria-label=\"Navegación principal\"]",
+            "shell": {
+                "menu": true
+            },
+            "rules": [
+                "MN-01"
+            ]
+        },
+        {
+            "id": "mi-espacio",
+            "chapter": "Para moverte",
+            "title": "Mi espacio es tu casa",
+            "body": "«Mi espacio» es el área que todos tienen. Ahí está tu «Resumen» y lo que es solo tuyo. Empieza siempre por aquí.",
+            "target": "a[data-menu-entry][data-label=\"Resumen\"] || [aria-label=\"Mi espacio\"]",
+            "shell": {
+                "menu": true
+            },
+            "rules": [
+                "MN-01"
+            ]
+        },
+        {
+            "id": "campana",
+            "chapter": "Para moverte",
+            "title": "La campana de avisos",
+            "body": "Cuando algo cambia, Nexus te avisa en la campana y, si tienes correo institucional, también por correo. Si no hay nada, dice «Sin notificaciones».",
+            "target": "[data-testid=bell]",
+            "await": {
+                "selector": "[data-testid=bell]",
+                "label": "Toca la campana",
+                "then": "#nexus-notifications"
+            },
+            "rules": [
+                "CE-01"
+            ]
+        },
+        {
+            "id": "cuenta",
+            "chapter": "Para moverte",
+            "title": "Tu cuenta, tu perfil y el tema",
+            "body": "En tu cuenta ves con qué perfil actúas y tu periodo; si tienes más de un puesto, ahí eliges con cuál. También eliges el tema, «Claro» u «Oscuro», el que te cueste menos a la vista.",
+            "target": "#nexus-credential",
+            "shell": {
+                "card": true
+            },
+            "rules": [
+                "AC-25",
+                "MN-01"
+            ]
+        },
+        {
+            "id": "sesion",
+            "chapter": "Para moverte",
+            "title": "Tu sesión se cierra sola",
+            "body": "Si pasas un rato sin actividad, Nexus cierra tu sesión para cuidar tu información. Lo que no guardaste se pierde: entra de nuevo y sigue. También puedes «Cerrar sesión» tú o «Cambiar contraseña».",
+            "target": "#nexus-credential form button[type=submit] || #nexus-credential",
+            "shell": {
+                "card": true
+            },
+            "rules": [
+                "AC-25"
+            ]
+        },
+        {
+            "id": "resumen-docente",
+            "chapter": "Tu Resumen",
+            "variant": "docente",
+            "title": "Tu Resumen de docente",
+            "body": "Aquí está todo en una vista: tu ficha, tus horas y lo que sigue. Solo lees; nada se cambia desde aquí. Cada caja aparece solo cuando te aplica.",
+            "target": "section:has([data-testid=tile-today]) || [data-testid=teacher-summary]",
+            "rules": [
+                "IN-03"
+            ]
+        },
+        {
+            "id": "hoy-docente",
+            "chapter": "Tu Resumen",
+            "variant": "docente",
+            "title": "Hoy, Atención y Tu semana",
+            "body": "«Hoy» muestra tus clases del día. «Atención» te avisa lo urgente: tu turno de selección, horas fuera de tu margen y solicitudes. «Tu semana» resume tus clases.",
+            "target": "[data-testid=summary-today] || [data-testid=teacher-summary]",
+            "rules": [
+                "IN-03"
+            ]
+        },
+        {
+            "id": "mi-carga-oferta",
+            "chapter": "Tu Resumen",
+            "variant": "docente",
+            "title": "Mi carga y Oferta Académica",
+            "body": "En «Mi carga» ves tus grupos y tus horas del periodo. En «Oferta Académica» eliges tus grupos cuando llega tu turno. Las dos están en «Mi espacio».",
+            "target": "a[data-menu-entry][data-label=\"Oferta Académica\"]",
+            "rules": [
+                "MN-01",
+                "SEL-20"
+            ],
+            "shell": {
+                "menuAuto": true
+            }
+        },
+        {
+            "id": "tutoriales-docente",
+            "chapter": "Tu Resumen",
+            "variant": "docente",
+            "title": "Aquí están los tutoriales",
+            "body": "En las pantallas importantes hay un botón «¿Cómo funciona?», como este. Úsalo para repasar. El de «Oferta Académica» te explica la elección de materias, paso a paso.",
+            "target": "[data-testid=tutorial-chip]",
+            "rules": [
+                "TU-08"
+            ]
+        },
+        {
+            "id": "resumen-alumno",
+            "chapter": "Tu Resumen",
+            "variant": "alumno",
+            "title": "Tu Resumen de alumno",
+            "body": "Es tu tablero: tus créditos aprobados, las materias acreditadas, las que cursas y tus promedios. Solo lees; los datos salen de tu historial escolar.",
+            "target": "section:has([data-testid=tile-credits]) || [data-testid=student-summary]",
+            "rules": [
+                "AC-15"
+            ]
+        },
+        {
+            "id": "avance-alumno",
+            "chapter": "Tu Resumen",
+            "variant": "alumno",
+            "title": "Avance y Atención",
+            "body": "«Avance por semestre» es tu retícula en pequeño. «Atención» te avisa de materias que piden tu cuidado, como las reprobadas o en curso especial, y te dice qué hacer.",
+            "target": "[data-testid=summary-strip] || [data-testid=student-summary]",
+            "rules": [
+                "AC-15"
+            ]
+        },
+        {
+            "id": "seleccionable-alumno",
+            "chapter": "Tu Resumen",
+            "variant": "alumno",
+            "title": "Puede seleccionarla",
+            "body": "«Puede seleccionarla» lista hasta 6 materias que ya podrías llevar; primero van las reprobadas con prioridad. Es una guía, no una inscripción.",
+            "target": "[data-testid=summary-selectable] || [data-testid=student-summary]",
+            "rules": [
+                "AC-15"
+            ]
+        },
+        {
+            "id": "mis-datos-alumno",
+            "chapter": "Tu Resumen",
+            "variant": "alumno",
+            "title": "Mis datos, Retícula y Kárdex",
+            "body": "En «Mis datos» tienes cuatro pestañas: «Mis datos», «Retícula», «Kárdex» y «Credencial». La retícula te deja resaltar cadenas de materias; el kárdex es tu historial.",
+            "target": "a[data-menu-entry][data-label=\"Mis datos\"]",
+            "rules": [
+                "AC-15"
+            ],
+            "shell": {
+                "menuAuto": true
+            }
+        },
+        {
+            "id": "tutoriales-alumno",
+            "chapter": "Tu Resumen",
+            "variant": "alumno",
+            "title": "Aquí están los tutoriales",
+            "body": "En las pantallas importantes hay un botón «¿Cómo funciona?», como este. En «Mis datos › Credencial» el tuyo te enseña tu credencial y cómo pedir una reposición.",
+            "target": "[data-testid=tutorial-chip]",
+            "rules": [
+                "TU-08"
+            ]
+        }
+    ]
+}

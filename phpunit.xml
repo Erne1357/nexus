@@ -61,5 +61,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- El aviso del primer ingreso de los tutoriales (TU-06) es un modal: apagado salvo en sus pruebas. -->
+        <env name="NEXUS_TUTORIAL_INVITATION" value="false"/>
     </php>
 </phpunit>
