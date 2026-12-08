@@ -12,10 +12,13 @@
 //                                en el piso del filtro (`floor`). Sin edificio, o en otra pestaña, el interior se cierra.
 //                                Con la pestaña `entrances` marca dónde está cada entrada (abajo, «entradas»).
 //   disableEdit()                lo apaga: un clic ya no avisa nada.
-//   preview({shape, points})     dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
-//                                y lleva la cámara a él; sin puntos, o con algo que no sea una lista de pares de números,
-//                                lo borra. Llega también por el evento de ventana `map-editor-preview`, que manda el
-//                                formulario con cada coordenada tecleada.
+//   preview({shape, points, stay})
+//                                dibuja encima, en el color de acento, el contorno que se edita (puntos en metros [x, z])
+//                                y lleva la cámara a él, salvo con `stay`; sin puntos, o con algo que no sea una lista de
+//                                pares de números, lo borra. Llega también por el evento de ventana `map-editor-preview`,
+//                                que manda el formulario al abrirse y con cada cambio, siempre con `stay`: lo tecleado no
+//                                mueve la cámara.
+//   drawState()                  la sonda del motor de dibujo (abajo, «dibujo»).
 // Con el modo encendido, un clic sin arrastre emite en window `map-point-picked` con {x, z} (el punto del suelo o, con un
 // edificio abierto por dentro, el del techo de los espacios del piso abierto; en metros con 2 decimales) y, si la pestaña
 // encendida elige ahí un elemento, `map-element-picked` con {id}: cuál, lo decide `elementAt` (abajo). Con la pestaña
@@ -24,7 +27,9 @@
 // visor abre en 2D, sin el globo de «Usted está aquí», y no abre fichas, rutas ni el horario, ni toca la dirección ni los
 // recientes (app.js). Después de un guardado (`map-editor-reload`, main.js) el visor nuevo arranca con la cámara donde la
 // dejó el anterior.
-export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
+// Lo que se dibuja (andador, fila de cajones, área verde, estacionamiento) lo lleva el motor de dibujo, draw.js: mientras está
+// encendido, los toques, el arrastre y Supr y Ctrl+Z son suyos, y el visor no avisa `map-point-picked`.
+export default function edit({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH}){
 S.edit=null;S.preview=null;pin.visible=false;
 
 // ---------- vista previa ----------
@@ -33,8 +38,9 @@ const accent=new THREE.Color('#c2201e');{const c=getComputedStyle(rootEl).getPro
 const over={depthTest:false,depthWrite:false,transparent:true};
 const lineM=new THREE.LineBasicMaterial({color:accent,...over}),fillM=new THREE.MeshBasicMaterial({color:accent,opacity:.3,side:THREE.DoubleSide,...over}),dotM=new THREE.MeshBasicMaterial({color:accent,...over});
 const dotG=new THREE.CircleGeometry(1,20);let pv=null;
-// `stay`: dibuja el contorno sin mover la cámara (lo que abrió un toque en el visor).
-function preview(o,stay){
+// `stay`: dibuja el contorno sin mover la cámara (lo que abrió un toque en el visor, y toda vista previa del formulario).
+const lift=()=>S.open?(S.floor-1)*FH+2.1:.6;
+function preview(o,stay=o?.stay){
   if(pv){scene.remove(pv);pv.traverse(x=>{if(x.geometry&&x.geometry!==dotG)x.geometry.dispose()});pv=null}
   // Solo se dibuja una lista de pares [x, z] de números finitos; cualquier otra cosa deja el visor sin vista previa.
   const pts=Array.isArray(o?.points)&&o.points.every(p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1]))?o.points.map(p=>[p[0],p[1]]):[];
@@ -47,7 +53,7 @@ function preview(o,stay){
   const r=Math.max(.6,Math.min(3,span*.02));pts.forEach(([x,z])=>{const d=new THREE.Mesh(dotG,dotM);d.rotation.x=-Math.PI/2;d.position.set(x,0,z);d.scale.setScalar(r);pv.add(d)});
   // Con un edificio abierto por dentro el contorno va a la altura del piso que se ve, justo sobre sus espacios (que miden 1.9 m
   // desde su losa): en el piso 2 queda 6 m arriba, donde están sus salones, y no en el suelo.
-  pv.name='vista_previa';pv.position.y=S.open?(S.floor-1)*FH+2.1:.6;pv.traverse(x=>{x.renderOrder=999});scene.add(pv);if(stay)return;
+  pv.name='vista_previa';pv.position.y=lift();pv.traverse(x=>{x.renderOrder=999});scene.add(pv);if(stay)return;
   // cámara: al centro del contorno, a la distancia que lo deja entero a la vista (en 2D, desde arriba)
   const t=new THREE.Vector3((x0+x1)/2,0,(z0+z1)/2),dir=S.view==='2d'?new THREE.Vector3(0,1,.0001):camera.position.clone().sub(controls.target).normalize();if(dir.y<.6){dir.y=.6;dir.normalize()}
   flyRaw(t.clone().add(dir.multiplyScalar(Math.min(1150,Math.max(70,span*1.6+40)))),t)}
@@ -77,8 +83,9 @@ function enable(o){const tab=o?.tab||null,id=o?.selected??null;S.edit={tab,floor
   // Antes de la vista previa: el contorno se dibuja a la altura del piso que queda abierto.
   const sp=tab==='spaces'?D.SPACES.find(s=>s.eid===id):null;
   inside(sp?sp.building:tab==='spaces'?D.BUILDINGS.find(b=>b.eid===o.building)?.id:null,sp?sp.floor:S.edit.floor);
-  if(id!==selected){selected=id;preview(OUT.get(id),id===tapped)}tapped=null}
-function disable(){S.edit=null;showDoors(false)}
+  // Sin formulario no hay qué dibujar. Abrir un elemento no apaga el motor: eso lo decide la vista previa de su formulario.
+  if(id!==selected){selected=id;if(id==null)drawOff();preview(OUT.get(id),id===tapped)}tapped=null}
+function disable(){S.edit=null;showDoors(false);drawOff()}
 
 // ---------- clic ----------
 // El plano que se lee es el que el admin ve: el suelo o, con un edificio abierto por dentro, el techo de los espacios del piso
@@ -117,6 +124,7 @@ function elementAt(p,tab,h={}){
 // Lo llama app.js con el clic sin arrastre. hit() deja el rayo del clic en `ray`: de ahí sale el punto, antes de que el clic
 // abra otro interior.
 function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=ray.ray.intersectPlane(seen,new THREE.Vector3());
+  if(DR?.tap(p,e))return;
   if(p)emit('map-point-picked',{x:r2(p.x),z:r2(p.z)});
   // Un edificio sin espacios no tiene interior que abrir: el que esté abierto se queda hasta que la página cambie su filtro.
   if(S.edit.tab==='spaces'&&selected==null&&h.bid&&floorIn(h.bid,S.edit.floor))inside(h.bid,S.edit.floor);
@@ -125,11 +133,29 @@ function tap(e){if(!S.edit)return;const h=hit(e);seen.constant=-seenY();const p=
 // Sonda para las pruebas de navegador: dónde cae en pantalla el punto [x, z] del plano que se lee (coordenadas de cliente).
 function screenOf(x,z){camera.updateMatrixWorld();const v=new THREE.Vector3(x,seenY(),z).project(camera),r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
 
+// ---------- dibujo ----------
+// El motor de dibujo (draw.js) llega en su propio trozo la primera vez que el formulario manda una vista previa con
+// `draw: true`, y esa vista previa lo enciende. Lo apagan una vista previa del formulario con `draw` en falso (que se dibuja
+// como siempre), cerrar el formulario, disableEdit() y soltar el visor. `want`: la vista previa que espera al trozo.
+// Mientras el trozo llega, y si no baja (el rechazo queda a la vista a propósito), lo tecleado se dibuja como siempre.
+let DR=null,asked=null,want=null;
+// Apunta el rayo al puntero y da el punto del plano que se lee.
+const under=e=>{setRay(e);seen.constant=-seenY();return ray.ray.intersectPlane(seen,new THREE.Vector3())};
+function drawOff(){want=null;DR?.reset()}
+function formPreview(d){const draws=!!d?.draw;if(draws&&DR){DR.preview(d);return}
+  if(!draws)drawOff();
+  preview(d);if(!draws)return;
+  want=d;asked??=import('./draw.js').then(m=>{DR=m.default({THREE,D,S,camera,controls,ray,setView,screenOf,rootEl,selected:()=>selected,stage,scene,preview,under,lift,accent});if(want&&!sig.signal.aborted)DR.preview(want);want=null})}
+
 // La cámara sobrevive a un guardado: al soltarse el visor queda anotada en el marco (el mismo elemento antes y después) y
 // el visor que sigue arranca ahí, con su vista 2D o 3D y sin vuelo. El primer visor de la página abre en 2D.
 const kept=rootEl.__cam;setView(kept?kept[2]:'2d');
 if(kept){camera.position.fromArray(kept[0]);controls.target.fromArray(kept[1]);flyRaw(camera.position.clone(),controls.target.clone(),1)}
-stage.addEventListener('ubicatec:stage-dispose',()=>{rootEl.__cam=[camera.position.toArray(),controls.target.toArray(),S.view]},{once:true});
-addEventListener('map-editor-preview',e=>preview(e.detail),sig);
-return{tap,api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt}};
+stage.addEventListener('ubicatec:stage-dispose',()=>{rootEl.__cam=[camera.position.toArray(),controls.target.toArray(),S.view];drawOff()},{once:true});
+addEventListener('map-editor-preview',e=>formPreview(e.detail),sig);
+addEventListener('map-draw-command',e=>DR?.command(e.detail?.name),sig);
+// Un arrastre que el navegador cancela termina como si se soltara: los controles de la cámara no se quedan apagados.
+stage.addEventListener('pointercancel',e=>DR?.pointerUp(e),sig);
+return{tap,down:e=>!!DR?.pointerDown(e),move:e=>!!DR?.pointerMove(e),up:e=>!!DR?.pointerUp(e),key:e=>!!DR?.key(e),
+  api:{enableEdit:enable,disableEdit:disable,preview,screenOf,elementAt,drawState:()=>DR?DR.state():{active:false,adding:false,points:0,handles:0,selected:null,view:S.view,seq:0}}};
 }

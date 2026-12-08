@@ -57,6 +57,62 @@ function mapEditorCameraStill(): string
 }
 
 /**
+ * Un script que contesta, en ese orden, los campos pedidos de la sonda del motor de dibujo del visor
+ * (`window.UbicaTec.drawState()`): `mapEditorDrawState('active', 'adding', 'points')` da, por ejemplo, [true, false, 4].
+ */
+function mapEditorDrawState(string ...$fields): string
+{
+    $list = implode(', ', $fields);
+
+    return "(({ {$list} }) => [{$list}])(window.UbicaTec.drawState())";
+}
+
+/**
+ * Lo común de los casos del motor de dibujo del visor (resources/js/ubicatec/draw.js), después del mundo del editor:
+ * `beforeEach(mapEditorWorld()); beforeEach(mapEditorDrawing());`. Deja:
+ *
+ * - `($this->startDrawing)($tab)`: abre el alta de la pestaña y espera a que el motor empiece a trazar;
+ * - `($this->openGreen)()`: guarda un área verde de [100, 100] a [120, 120] y la abre desde la lista de Áreas; la cámara
+ *   vuela a ella (a esa distancia un pixel son menos de 15 cm) y quedan sus ocho manijas, las cuatro esquinas y el centro de
+ *   cada lado;
+ * - `$this->rows`: el script que da el texto de cada renglón de coordenadas del formulario;
+ * - `($this->off)($index, $x, $z)`: el script que da a cuántos metros queda de [x, z] el punto `index` del motor, en el
+ *   eje en que más se aparta. Los puntos del motor se leen de `window.UbicaTec.state.preview.points`, lo que dibuja.
+ *
+ * Cada espera es por su condición: el formulario contesta cada cambio del dibujo desde el servidor.
+ */
+function mapEditorDrawing(): Closure
+{
+    return function () {
+        $this->startDrawing = function (string $tab) {
+            $page = ($this->editor)();
+            $page->script(mapEditorOnce($this->listen));
+            $page->script(mapEditorOnce('window.__click("[data-testid=tab-'.$tab.']")'));
+            $page->assertScript('window.UbicaTec.state.edit.tab', $tab);
+            $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
+            $page->assertScript(mapEditorDrawState('active', 'adding', 'points', 'view'), [true, true, 0, '2d']);
+
+            return $page;
+        };
+        $this->openGreen = function () {
+            MapElement::factory()->for($this->campus)->create(['points' => mapLatLng([[100, 100], [120, 100], [120, 120], [100, 120]])]);
+            $page = ($this->editor)();
+            $page->script(mapEditorOnce($this->listen));
+            $page->script(mapEditorOnce('window.__click("[data-testid=tab-areas]")'));
+            // El terreno va primero en la lista; el área verde, después.
+            $page->assertScript('window.UbicaTec.state.edit.tab', 'areas')->assertScript('document.querySelectorAll("[data-testid=map-element-row]").length', 2);
+            $page->script(mapEditorOnce('(() => { [...document.querySelectorAll("[data-testid=map-element-row] button")].at(-1).click(); return true; })()'));
+            $page->assertScript(mapEditorDrawState('active', 'adding', 'points', 'handles', 'selected'), [true, false, 4, 8, null])
+                ->assertScript(mapEditorCameraStill(), true);
+
+            return $page;
+        };
+        $this->rows = '[...document.querySelectorAll("[data-testid=map-form-point]")].map((field) => field.value)';
+        $this->off = fn (int $index, float $x, float $z): string => '(() => { const p = window.UbicaTec.state.preview.points['.$index.']; return Math.max(Math.abs(p[0] - '.$x.'), Math.abs(p[1] - '.$z.')); })()';
+    };
+}
+
+/**
  * El mundo de los casos del editor del mapa: se registra en cada archivo con `beforeEach(mapEditorWorld());`.
  */
 function mapEditorWorld(): Closure
@@ -71,7 +127,10 @@ function mapEditorWorld(): Closure
         $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
             ->assertPathIs('/')->navigate('/facilities/map')->wait(3);
         // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros),
-        // `window.__click(selector)`, `window.__type(selector, texto)` y `window.__select(selector, valor)`.
+        // `window.__click(selector)`, `window.__type(selector, texto)` y `window.__select(selector, valor)`. Para el motor
+        // de dibujo: `window.__drag(fromX, fromZ, toX, toZ, mid)` arrastra de un punto del suelo a otro (pointerdown, 5
+        // pointermove y pointerup; `mid`, si llega, corre antes de soltar) y `window.__key(key, ctrl)` oprime una tecla
+        // donde esté el foco.
         $this->listen = <<<'JS'
             (() => {
                 window.__picked = [];
@@ -84,6 +143,20 @@ function mapEditorWorld(): Closure
                     const o = { clientX: p.x, clientY: p.y, pointerType: 'mouse', bubbles: true };
                     stage.dispatchEvent(new PointerEvent('pointerdown', o));
                     stage.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: p.x + drag }));
+                    return true;
+                };
+                window.__drag = (fromX, fromZ, toX, toZ, mid) => {
+                    const a = window.UbicaTec.screenOf(fromX, fromZ), b = window.UbicaTec.screenOf(toX, toZ);
+                    const stage = document.querySelector('three-d-stage');
+                    const at = (t) => ({ clientX: a.x + (b.x - a.x) * t, clientY: a.y + (b.y - a.y) * t, pointerType: 'mouse', bubbles: true });
+                    stage.dispatchEvent(new PointerEvent('pointerdown', at(0)));
+                    for (let i = 1; i <= 5; i++) stage.dispatchEvent(new PointerEvent('pointermove', at(i / 5)));
+                    mid?.();
+                    stage.dispatchEvent(new PointerEvent('pointerup', at(1)));
+                    return true;
+                };
+                window.__key = (key, ctrl = false) => {
+                    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: ctrl, bubbles: true, cancelable: true }));
                     return true;
                 };
                 window.__click = (selector) => {

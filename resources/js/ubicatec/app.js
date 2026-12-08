@@ -339,14 +339,15 @@ rafId=requestAnimationFrame(loop);
 const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;const tip=$('#tip');const gplane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function setRay(e){const r=stage.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,camera)}
 function hit(e){setRay(e);const objs=S.open?[...INT[S.open].floors[S.floor].children.filter(c=>c.userData.sid),...pickB]:pickB;const hh=ray.intersectObjects(objs,false).find(x=>x.object.visible&&(x.object.userData.sid||x.object.parent.visible));if(!hh)return{};return hh.object.userData.sid?{sid:hh.object.userData.sid}:{bid:hh.object.userData.bid}}
-stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const {bid,sid}=hit(e);HL.hover=bid||null;HL.hoverRoom=sid||null;stage.style.cursor=bid||sid||S.picking?'pointer':'';
+stage.addEventListener('pointermove',e=>{if(ED?.move(e)||e.pointerType==='touch')return;const {bid,sid}=hit(e);HL.hover=bid||null;HL.hoverRoom=sid||null;stage.style.cursor=bid||sid||S.picking?'pointer':'';
   if(sid&&PK.on&&(PK.el.has(sid)||PK.rej.has(sid))){const s=SP[sid];tip.innerHTML=PK.el.has(sid)?`<b>${esc(s.name)}</b>Disponible · toca para elegirlo`:`<b>${esc(s.name)}</b>${esc(PK.rej.get(sid))}`}
   else if(sid){const s=SP[sid];const c=nowIn(sid);tip.innerHTML=`<b>${esc(s.name)}</b>${KINDS[s.kind]} · P${s.floor}${c?` · En clase: ${esc(sOf(c))}`:''}`}
   else if(bid){const b=B[bid];const rs=spacesOf(bid).filter(s=>s.sched);const live=rs.filter(r=>nowIn(r.id)).length;tip.innerHTML=`<b>${esc(b.code)} · ${esc(b.name)}</b>${esc(b.cat)} · ${b.floors} ${b.floors>1?'plantas':'planta'}${rs.length?(LIVE&&!MINE?` · ${live}/${rs.length} en clase`:` · ${rs.length} con horario`):''}`}
   tip.style.opacity=bid||sid?1:0;{const rr=rootEl.getBoundingClientRect();tip.style.left=e.clientX-rr.left+14+'px';tip.style.top=e.clientY-rr.top+14+'px'}});
 stage.addEventListener('pointerleave',()=>{HL.hover=HL.hoverRoom=null;tip.style.opacity=0});
-stage.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
-stage.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+// En el editor el puntero pasa primero por el modo de edición: lo que su motor de dibujo consume (una manija) no es un toque.
+stage.addEventListener('pointerdown',e=>down=ED?.down(e)?null:[e.clientX,e.clientY]);
+stage.addEventListener('pointerup',e=>{if(ED?.up(e)||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
   if(ED){ED.tap(e);return}
   if(S.picking){setRay(e);const p=new THREE.Vector3();if(ray.ray.intersectPlane(gplane,p)){const [i,j]=freeNear([p.x,p.z]);S.origin=[cx2(i),cz2(j)];placePin();toast('Punto de partida actualizado')}S.picking=false;rootEl.classList.remove('ut-picking');rerouteCurrent();return}
   if(PK.on){pickTap(hit(e));return}
@@ -379,7 +380,7 @@ $('#chips').onclick=e=>{const c=e.target.closest('.ut-chip');if(!c)return;const 
 qEl.oninput=()=>{S.q=qEl.value;$('#sbox').classList.toggle('ut-has',!!S.q);S.stack=[];S.expanded={};closeDrawer();syncHash();render()};
 qEl.onfocus=()=>snap('full');
 $('#clr').onclick=()=>{qEl.value='';qEl.oninput();qEl.focus()};
-addEventListener('keydown',e=>{if(!rootEl.isConnected)return;const ed=e.target?.closest?.('input,textarea,select,[contenteditable]');if(e.key==='/'&&!ed&&document.activeElement!==qEl){e.preventDefault();qEl.focus()}if(e.key==='Escape'&&(!ed||ed===qEl)){if($('#drawer').classList.contains('ut-open'))closeDrawer();else if(S.stack.length)back();else if(S.open)closeInterior();else if(S.q){qEl.value='';qEl.oninput()}}},sig);
+addEventListener('keydown',e=>{if(!rootEl.isConnected)return;const ed=e.target?.closest?.('input,textarea,select,[contenteditable]');if(!ed&&ED?.key(e))return;if(e.key==='/'&&!ed&&document.activeElement!==qEl){e.preventDefault();qEl.focus()}if(e.key==='Escape'&&(!ed||ed===qEl)){if($('#drawer').classList.contains('ut-open'))closeDrawer();else if(S.stack.length)back();else if(S.open)closeInterior();else if(S.q){qEl.value='';qEl.oninput()}}},sig);
 const itemHTML=(e,i,q,tag)=>`<div class="ut-it" role="button" tabindex="0" data-k="${esc(e.key)}" style="--c:${colorOf(e)};--on:${onC(colorOf(e))};animation-delay:${Math.min(i,12)*25}ms"><div class="ut-bd${e.type==='prof'||e.type==='group'?' ut-o':''}">${esc(e.badge)}</div><div class="ut-tx"><div class="ut-t">${hlText(e.title,q)}</div><div class="ut-s">${esc(e.sub)}</div></div>${tag||''}</div>`;
 const liveTag=e=>e.sid&&nowIn(e.sid)?'<span class="ut-tag ut-live">En clase</span>':'';
 
@@ -559,8 +560,8 @@ stage.addEventListener('ubicatec:stage-dispose',destroy);
 function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
 const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,destroy};
-// Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open) y los clics van a ED.tap.
-const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH});
+// Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open), los clics van a ED.tap y el puntero y el teclado pasan primero por ED (down, move, up, key).
+const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH});
 if(ED)Object.assign(api,ED.api);
 window.UbicaTec=api;
 addEventListener('ubicatec:focus',e=>{const k=e.detail?.key;if(k&&EK[k])open(k)},sig);

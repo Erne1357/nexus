@@ -3,8 +3,12 @@
     edificio» o «Nuevo espacio»); los campos de la pestaña (Views/map-editor/fields/<vista>), la foto, las coordenadas
     tecleadas y, al pie, Guardar y, en una edición, Ocultar del mapa o Mostrar en el mapa. Si la pestaña lo da
     (`$saveNote`), arriba de Guardar va una línea con lo que el guardado hará además de guardar.
+
+    Lo que el admin dibuja en el visor (resources/js/ubicatec/draw.js) llega como `map-points-drawn`, con la lista entera de
+    puntos en metros, y `drawn()` la vuelve los renglones de las coordenadas.
 --}}
-<form wire:submit="saveElement" class="space-y-4 rounded-box border border-base-300 bg-base-100 p-4" data-testid="map-element-form">
+<form wire:submit="saveElement" class="space-y-4 rounded-box border border-base-300 bg-base-100 p-4" data-testid="map-element-form"
+    x-on:map-points-drawn.window="$wire.drawn($event.detail.points, $event.detail.closed, $event.detail.seq)">
     <h2 class="text-lg font-semibold">{{ $heading }}</h2>
 
     @if ($spacesOf !== null)
