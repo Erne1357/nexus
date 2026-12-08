@@ -181,7 +181,7 @@ new #[Title('Ficha de la persona')] class extends Component
 
     /**
      * CO-14: el nombramiento de personal de área de esta persona, que no ha terminado, cuyas pestañas edita el admin
-     * (EditsAssignmentTabs); 404 si es de otro puesto o ya terminó.
+     * (EditsAssignmentTabs); 404 si es de otro puesto, ya terminó o su unidad no reparte pestañas.
      */
     protected function tabsAssignment(string $id): RoleAssignment
     {
@@ -190,12 +190,14 @@ new #[Title('Ficha de la persona')] class extends Component
         $assignment = app(PersonRecordQuery::class)->assignmentOf(app(PeopleQuery::class)->findOrFail($this->personId), $id);
 
         abort_unless($assignment->role === Role::Personal && ($assignment->valid_to === null || $assignment->valid_to->gte(today())), 404);
+        abort_if($assignment->orgUnit === null || app(UnitTabs::class)->forUnit($assignment->orgUnit->code) === [], 404);
 
         return $assignment;
     }
 
     /**
-     * Las pestañas que da cada nombramiento de personal de área (CO-14), por id; los demás puestos no salen.
+     * Las pestañas que da cada nombramiento de personal de área (CO-14), por id; los demás puestos y el personal de una
+     * unidad que no reparte pestañas no salen.
      *
      * @param  list<array{assignment: RoleAssignment}>  $rows
      * @return array<string, list<UnitTab>>
@@ -207,7 +209,7 @@ new #[Title('Ficha de la persona')] class extends Component
         foreach ($rows as $row) {
             $assignment = $row['assignment'];
 
-            if ($assignment->role === Role::Personal && $assignment->orgUnit !== null) {
+            if ($assignment->role === Role::Personal && $assignment->orgUnit !== null && $unitTabs->forUnit($assignment->orgUnit->code) !== []) {
                 $tabs[$assignment->id] = $unitTabs->given($assignment->orgUnit->code, $assignment->permission_limit);
             }
         }

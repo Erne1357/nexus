@@ -3,8 +3,10 @@
 namespace App\Modules\Core\Actions;
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Authorization\UnitTab;
 use App\Modules\Core\Authorization\UnitTabs;
+use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\RoleAssignment;
@@ -17,9 +19,11 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * CO-14: deja a un nombramiento de personal de área con las pestañas `$tabKeys` de su unidad. Lo llaman «Personal» (la
  * jefa) y la ficha de «Personas y puestos» (el admin); quién puede lo deciden antes RoleAssignmentPolicy
  * (appointUnitStaff o create). Dentro de una transacción relee el nombramiento con bloqueo: debe ser de `personal` y no
- * haber terminado. El límite nuevo lo calcula UnitTabRules::limitFor() con lo que `$actor` puede dar (las que no puede
- * dar ni quitar se quedan igual) y se guarda en `permission_limit`; con las mismas pestañas no escribe y devuelve
- * false. Cero pestañas es válido: la persona queda «Sin pestañas». Deja la bitácora sobre la persona, con las pestañas
+ * haber terminado, su unidad debe repartir pestañas y `$actor` debe nombrar al personal de esa unidad
+ * (`core.unit_staff.appoint` sobre ella, o `core.assignment.appoint`, el admin). El límite nuevo lo calcula
+ * UnitTabRules::limitFor() con lo que `$actor` puede dar (las que no puede dar ni quitar se quedan igual) y se guarda en
+ * `permission_limit`; con las mismas pestañas no escribe y devuelve false (así un límite nulo con todas marcadas sigue
+ * nulo: «todo lo del puesto», también lo que se agregue después). Cero pestañas es válido: la persona queda «Sin pestañas». Deja la bitácora sobre la persona, con las pestañas
  * de antes y de después por su nombre, y recarga Actor. El trigger de `role_assignments` sube su `authz_version`, así
  * que cuenta desde su siguiente petición (CO-15).
  */
@@ -45,11 +49,22 @@ final class SetAssignmentPermissions
             }
 
             $unit = OrgUnit::withTrashed()->findOrFail($locked->org_unit_id);
+
+            if ($this->tabs->forUnit($unit->code) === []) {
+                throw ValidationException::withMessages(['tabs' => 'El personal de esta unidad no lleva pestañas.']);
+            }
+
+            if (! $actor->allows(CorePermission::UnitStaffAppoint, Target::of(unit: $unit->getKey())) && ! $actor->allows(CorePermission::AssignmentAppoint)) {
+                throw ValidationException::withMessages(['tabs' => 'No repartes las pestañas del personal de esta unidad.']);
+            }
+
             $before = $this->tabs->given($unit->code, $locked->permission_limit);
             $limit = $this->rules->limitFor($actor, $unit, $locked->permission_limit, $tabKeys);
             $after = $this->tabs->given($unit->code, $limit);
 
-            if ($locked->permission_limit !== null && $this->labels($before) === $this->labels($after)) {
+            // Con las mismas pestañas no escribe; sin límite y con todas marcadas, tampoco: nulo sigue siendo «todo lo del
+            // puesto», también lo que se agregue después.
+            if ($this->labels($before) === $this->labels($after)) {
                 return false;
             }
 

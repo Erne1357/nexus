@@ -42,5 +42,7 @@ it('CO-14: una pestaña está dada si todas sus claves están en el límite; el 
         ->and($notices->isIn(['core.login_notice.view', 'core.login_notice.manage']))->toBeTrue()
         ->and($tabs->given('COMUNICACION', ['core.staff_photo.manage']))->toBe([$photos])
         ->and($tabs->forUnit('RECURSOS-HUMANOS'))->toBe([])
-        ->and(fn () => new UnitTabs([$photos, $photos]))->toThrow(LogicException::class);
+        ->and(fn () => new UnitTabs([$photos, $photos]))->toThrow(LogicException::class)
+        ->and(fn () => new UnitTabs([$photos, new UnitTab('more_photos', 'Más fotos', 'Sube fotos.', 'o-camera', [CorePermission::StaffPhotoManage], 'COMUNICACION')]))
+        ->toThrow(LogicException::class, 'comparten un permiso');
 });

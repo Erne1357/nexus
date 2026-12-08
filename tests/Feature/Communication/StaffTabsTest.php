@@ -210,4 +210,15 @@ it('CO-14: el admin ve y cambia las pestañas desde la ficha de «Personas y pue
         ->and(domOf($readOnly)->querySelector('[data-testid="edit-tabs-'.$sara->id.'"]'))->toBeNull();
 
     $readOnly->call('openTabs', $sara->id)->assertForbidden();
+
+    // El personal de área de una unidad que no reparte pestañas no las muestra ni se le editan: conserva todo su puesto.
+    $hr = OrgUnit::factory()->create(['code' => 'RECURSOS-HUMANOS', 'name' => 'Departamento de Recursos Humanos', 'kind' => OrgUnitKind::Departamento]);
+    $hrStaff = RoleAssignment::factory()->create(['user_id' => User::factory()->create()->id, 'role' => Role::Personal, 'org_unit_id' => $hr->id]);
+    $hrPage = Livewire::actingAs($admin)->test('core::pages.person', ['user' => $hrStaff->user_id]);
+
+    expect(domOf($hrPage)->querySelector('[data-testid="assignment-tabs"]'))->toBeNull();
+
+    $hrPage->call('openTabs', $hrStaff->id)->assertNotFound();
+
+    expect($hrStaff->fresh()->permission_limit)->toBeNull();
 });

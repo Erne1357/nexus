@@ -140,6 +140,25 @@ it('CO-14: cambiar las pestañas deja bitácora con antes y después; con las mi
     expect($assignment->fresh()->permission_limit)->toBe([]);
 });
 
+it('CO-14: sin límite y con todas las pestañas marcadas no escribe: sigue siendo todo lo del puesto', function () {
+    $sara = communicationStaffWithLimit(null);
+    $assignment = RoleAssignment::query()->where('user_id', $sara->id)->sole();
+    $all = ['student_photos', 'staff_photos', 'credential_requests', 'login_notices', 'login_shortcuts'];
+
+    expect(app(SetAssignmentPermissions::class)->handle($assignment, $all, limitedActorOf(communicationHead())))->toBeFalse()
+        ->and($assignment->fresh()->permission_limit)->toBeNull();
+});
+
+it('CO-14: quien no nombra al personal de la unidad no cambia sus pestañas, aunque la llamada llegue', function () {
+    $sara = communicationStaffWithLimit([]);
+    $assignment = RoleAssignment::query()->where('user_id', $sara->id)->sole();
+    $other = communicationStaffWithLimit(null);
+
+    expect(fn () => app(SetAssignmentPermissions::class)->handle($assignment, ['student_photos'], limitedActorOf($other)))
+        ->toThrow(ValidationException::class, 'No repartes las pestañas del personal de esta unidad.')
+        ->and($assignment->fresh()->permission_limit)->toBe([]);
+});
+
 it('CO-14: la jefa no da ni quita lo que ella no tiene en su unidad; lo que ya dio se queda', function () {
     $head = communicationHead();
     $sara = communicationStaffWithLimit([CorePermission::StaffPhotoManage->value]);
