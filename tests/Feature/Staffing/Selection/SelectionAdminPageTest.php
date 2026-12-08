@@ -535,3 +535,18 @@ it('el botón del paso 1 dice «Abrir selección» si ya hay una del periodo, mo
 
     expect(Selection::query()->count())->toBe(1);
 });
+
+it('el botón del paso 1 dice «Abrir selección» solo si quien entra maneja ese departamento: fuera de su alcance dice «Crear borrador» y da el 403 de siempre', function () {
+    $own = adminScope();
+    $other = Department::factory()->create();
+    openListSelection($own, SelectionStatus::Published, attributes: ['department_id' => $other->id]);
+
+    Livewire::actingAs(scopedSelectionManager($own))->test('staffing::pages.selection-admin')
+        ->set('termId', $own['term']->id)
+        ->set('modalityId', $own['modality']->id)
+        ->set('departmentId', $other->id)
+        ->assertSee('Crear borrador')
+        ->assertDontSee('Abrir selección')
+        ->call('start')
+        ->assertForbidden();
+});

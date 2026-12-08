@@ -292,7 +292,7 @@ new class extends Component
             'swapOptions' => $this->showSwap ? $rows->filter(fn (array $row): bool => $row['refusals']['swap'] === null && (string) $row['entry']->getKey() !== $this->entryId)->values()->all() : [],
             // La misma lectura que la línea de tiempo: se encima con quien todavía puede elegir. Se avisa, no se rechaza (SEL-25).
             // SEL-25: un turno movido antes del inicio de la selección la hace empezar a esa hora.
-            'moveBeforeStart' => $moveStart !== null && $selection->starts_at !== null && $moveStart->lessThan($selection->starts_at),
+            'moveBeforeStart' => MoveSelectionTurn::startsSelectionEarlier($selection, $moveStart),
             'moveOverlaps' => $moveStart === null ? [] : SelectionDayQuery::overlapsWith($data['rows'], $moveStart, $moveStart->addMinutes((int) $selection->slot_minutes), [$this->entryId]),
             'credentialsRow' => $rows->first(fn (array $row): bool => $row['entry']->teacher_id === $this->teacherId),
             'dayCredentials' => $data['credentials'],

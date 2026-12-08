@@ -9,6 +9,7 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -17,10 +18,13 @@ use Illuminate\Validation\ValidationException;
 /**
  * SEL-25. El administrador cambia el turno de un docente que todavía no elige, con la selección publicada o en curso y
  * antes de la ronda extra; en borrador el horario se cambia en el paso de horario (ScheduleSelection). El inicio nuevo es
- * futuro y puede ser antes del inicio de la selección: entonces la selección empieza a esa hora (`starts_at` pasa al
- * inicio nuevo; nunca se recorre a más tarde), porque cancelar se fía de `starts_at` como la primera hora y el reloj
- * arranca la selección con el primer turno. El turno dura lo que los demás (`slot_minutes`) y puede encimarse con el de
- * otro renglón, que se queda a su hora (decisión del usuario del 8 de diciembre de 2026). El docente conserva su lugar y su empate (`position`, `slot_index`). Igual con el orden fijo del
+ * desde el minuto en curso (startRefusal(): uno en ese minuto empieza de inmediato) y puede ser antes del inicio de la
+ * selección. Mientras la selección está publicada, su inicio (`starts_at`) es su primer turno: después del cambio pasa
+ * al primer inicio de la cola (RecomputeSelectionOrder::firstTurnStart, con el que el reloj la arranca), antes o
+ * después que el anterior, porque cancelar se fía de él como la primera hora; en curso o después no se toca. El turno
+ * dura lo que los demás (`slot_minutes`) y puede encimarse con el de otro renglón, que se queda a su hora (decisión del
+ * usuario del 8 de diciembre de 2026). A un turno que queda a menos de AdvanceSelections::SOON_MINUTES se le da por
+ * avisado el «en 10 minutos» (ya le llega el aviso del cambio con su hora). El docente conserva su lugar y su empate (`position`, `slot_index`). Igual con el orden fijo del
  * departamento (SEL-22).
  *
  * En una transacción escribe el turno, deja el renglón en `waiting` sin sus marcas de aviso (el reloj avisa el turno
@@ -68,6 +72,27 @@ final class MoveSelectionTurn
     }
 
     /**
+     * Por qué no sirve esa hora de inicio, o null si sirve: desde el minuto en curso. Dice la hora de Nexus, porque quien
+     * la escribe puede tener otro reloj o la hora en otra zona.
+     */
+    public static function startRefusal(CarbonInterface $startsAt): ?string
+    {
+        $now = CarbonImmutable::now()->setTimezone(config('app.timezone'));
+
+        return $startsAt->lessThan($now->startOfMinute()) ? 'Esa hora ya pasó: en Nexus son las '.$now->format('G:i').'.' : null;
+    }
+
+    /**
+     * Si mover un turno a esa hora haría empezar antes la selección: publicada, una hora que se acepta y antes de su
+     * inicio. Lo avisan los dos cajones «Cambiar turno» (monitor y «Turnos del día»).
+     */
+    public static function startsSelectionEarlier(Selection $selection, ?CarbonInterface $startsAt): bool
+    {
+        return $startsAt !== null && $selection->status === SelectionStatus::Published && self::startRefusal($startsAt) === null
+            && $selection->starts_at !== null && $startsAt->lessThan($selection->starts_at);
+    }
+
+    /**
      * @throws AuthorizationException si quien actúa no administra la selección
      * @throws ValidationException con la clave `starts_at`
      */
@@ -81,7 +106,7 @@ final class MoveSelectionTurn
             $selection = $this->lockSelectionTurns($entry->selection_id);
             $entry = SelectionEntry::query()->lockForUpdate()->findOrFail($entry->getKey())->load('teacher.user');
 
-            $refusal = self::refusal($selection, $entry) ?? (! $startsAt->isFuture() ? 'El inicio nuevo debe estar en el futuro.' : null);
+            $refusal = self::refusal($selection, $entry) ?? self::startRefusal($startsAt);
 
             if ($refusal !== null) {
                 throw ValidationException::withMessages(['starts_at' => $refusal]);
@@ -95,16 +120,22 @@ final class MoveSelectionTurn
                 'slot_starts_at' => $startsAt,
                 'slot_ends_at' => $endsAt,
                 'status' => SelectionEntryStatus::Waiting,
-                'notified_soon_at' => null,
+                // A menos de 10 minutos, «tu turno empieza en 10 minutos» mentiría: ya le llega el aviso del cambio con su hora.
+                'notified_soon_at' => $startsAt->lessThanOrEqualTo(now()->addMinutes(AdvanceSelections::SOON_MINUTES)) ? now() : null,
                 'notified_start_at' => null,
             ]);
 
             $properties = ['entry_id' => $entry->getKey(), 'teacher_id' => $entry->teacher_id, 'from' => $from, 'to' => ['starts_at' => $startsAt->toIso8601String(), 'ends_at' => $endsAt->toIso8601String()]];
+            $log = "Cambió el turno de {$entry->teacher?->name} del {$before} al ".self::turn($startsAt, $endsAt).' (SEL-25).';
 
-            // Antes del inicio de la selección: la selección empieza con este turno (cancelar se fía de `starts_at`).
-            if ($selection->starts_at !== null && $startsAt->lessThan($selection->starts_at)) {
-                $properties['selection_starts_at'] = ['from' => $selection->starts_at->toIso8601String(), 'to' => $startsAt->toIso8601String()];
-                $selection->update(['starts_at' => $startsAt]);
+            // Publicada, su inicio es su primer turno (el del reloj), antes o después: cancelar se fía de `starts_at`.
+            $first = $selection->status === SelectionStatus::Published ? RecomputeSelectionOrder::firstTurnStart($selection)?->setTimezone(config('app.timezone')) : null;
+
+            if ($first !== null && ($selection->starts_at === null || ! $first->equalTo($selection->starts_at))) {
+                $properties['selection_starts_at'] = ['from' => $selection->starts_at?->toIso8601String(), 'to' => $first->toIso8601String()];
+                $log .= ' La selección ahora empieza el '.$first->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm')
+                    .($selection->starts_at === null ? '' : ' (antes, el '.$selection->starts_at->setTimezone(config('app.timezone'))->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm').')').'.';
+                $selection->update(['starts_at' => $first]);
             }
 
             $this->recompute->refreshFirstRoundEnd($selection);
@@ -114,7 +145,7 @@ final class MoveSelectionTurn
                 ->causedBy($actor)
                 ->event('selection_turn_moved')
                 ->withProperties($properties)
-                ->log("Cambió el turno de {$entry->teacher?->name} del {$before} al ".self::turn($startsAt, $endsAt).' (SEL-25)');
+                ->log($log);
 
             return [$selection, $entry];
         });

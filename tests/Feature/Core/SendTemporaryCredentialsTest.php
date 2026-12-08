@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Actions\RevokeUserAccess;
 use App\Modules\Core\Actions\SendTemporaryCredentials;
 use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Enums\PasswordOrigin;
@@ -366,4 +367,12 @@ it('CF-11: a una cuenta que nunca se usó las manda al correo que se dio, aunque
     expect(sendCredentials($this->rosa->fresh(), email: 'rosa.ruiz@cdjuarez.tecnm.mx'))->toBe(['email' => 'rosa.ruiz@cdjuarez.tecnm.mx', 'replacedOwnPassword' => false]);
 
     Notification::assertSentOnDemand(TemporaryCredentials::class, fn (TemporaryCredentials $mail, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'rosa.ruiz@cdjuarez.tecnm.mx');
+});
+
+it('CF-11: quitar el acceso (RevokeUserAccess) también borra cuándo se le mandaron credenciales: ya no tiene ninguna', function () {
+    $this->rosa->forceFill(['password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true, 'credentials_sent_at' => now()->subHour()])->save();
+
+    app(RevokeUserAccess::class)->handle($this->rosa, $this->admin);
+
+    expect($this->rosa->fresh())->password->toBeNull()->credentials_sent_at->toBeNull();
 });

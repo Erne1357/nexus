@@ -186,10 +186,27 @@ it('SEL-25: si la hora elegida es antes del inicio de la selección, el cajón d
         ->set('moveOn', '2027-01-04')
         ->set('moveAt', '11:00')
         ->assertSee('Es antes del inicio de la selección: la selección empezará a esa hora.')
+        // Una hora que ya pasó no se acepta: el aviso no sale encima del rechazo.
+        ->set('moveAt', '09:00')
+        ->assertDontSee('la selección empezará a esa hora')
+        ->set('moveAt', '11:00')
         ->call('moveTurn')
         ->assertHasNoErrors();
 
     expect($this->world->selection->fresh()->starts_at->equalTo(dayTabClock('11:00')))->toBeTrue();
+});
+
+it('SEL-30: en un día que ya pasó el atajo dice «Lo antes posible» y pone el minuto siguiente', function () {
+    $falto = dayTabTeacher($this->world, dayTabClock('10:00', '2027-01-03'), 1, 'Docente Ayer Ficticio', ['status' => SelectionEntryStatus::PendingExtra]);
+
+    dayTab($this->world)
+        ->set('day', '2027-01-03')
+        ->call('openMove', $this->world->entryOf($falto)->id)
+        ->assertSee('Lo antes posible')
+        ->assertDontSee('Al final de este día')
+        ->call('endOfDay')
+        ->assertSet('moveOn', '2027-01-04')
+        ->assertSet('moveAt', '09:06');
 });
 
 it('SEL-25: si la hora elegida se encima con otro turno, el cajón lo avisa y deja guardar', function () {
@@ -580,8 +597,8 @@ it('CF-11: en borrador las credenciales sí se mandan, una por una y a los del d
         ->and($dos->user->fresh()->credentials_sent_at)->not->toBeNull();
 });
 
-it('SEL-30: una selección publicada sin ningún turno (todos traen elección previa) dice solo que no tiene turnos', function () {
-    $this->world->selection->update(['status' => SelectionStatus::Published, 'starts_at' => dayTabClock('10:00')]);
+it('SEL-30: una selección sin ningún turno (todos traen elección previa: al publicarse queda terminada) dice solo que no tiene turnos', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Finished, 'starts_at' => null]);
     $this->world->teacher(name: 'Docente Previa Ficticia', entry: ['prior_choice_at' => now(), 'status' => SelectionEntryStatus::Done, 'slot_starts_at' => null, 'slot_ends_at' => null]);
 
     dayTab($this->world)

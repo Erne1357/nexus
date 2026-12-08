@@ -1,8 +1,10 @@
 <?php
 
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
+use App\Modules\Staffing\Actions\Selection\CancelSelection;
 use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
@@ -104,12 +106,13 @@ it('SEL-25: no se mueve el turno de quien ya terminó, quedó sin resolver, trae
     'cerró con menos horas' => [['status' => SelectionEntryStatus::PendingExtra, 'closed_at' => now()], 'Ya cerró su carga en esta ronda'],
 ]);
 
-it('SEL-25: el inicio nuevo debe estar en el futuro', function () {
+it('SEL-25: una hora anterior al minuto en curso se rechaza diciendo qué hora es en Nexus', function () {
+    CarbonImmutable::setTestNow(moveTurnClock('10:15:30'));
     $world = SelectionWorld::create(SelectionStatus::Running);
-    $teacher = $world->teacher(slotStartsAt: moveTurnAt('10:00'));
+    $teacher = $world->teacher(slotStartsAt: moveTurnClock('12:00'));
 
-    expect(fn () => app(MoveSelectionTurn::class)->handle($world->entryOf($teacher), CarbonImmutable::now()->subMinute(), $world->admin))
-        ->toThrow(ValidationException::class, 'en el futuro');
+    expect(fn () => app(MoveSelectionTurn::class)->handle($world->entryOf($teacher), moveTurnClock('10:14'), $world->admin))
+        ->toThrow(ValidationException::class, 'Esa hora ya pasó: en Nexus son las 10:15.');
 });
 
 it('SEL-25: el turno nuevo puede empezar antes que la selección: la selección empieza a esa hora, lo dice la bitácora, el reloj la arranca y el docente elige', function () {
@@ -145,6 +148,113 @@ it('SEL-25: el turno nuevo puede empezar antes que la selección: la selección 
     app(PickSelectionGroup::class)->handle($world->selection->fresh(), $early, $group, $room, $early->user);
 
     expect($group->fresh()->teacher_id)->toBe($early->id);
+
+    // Cuando termina el turno adelantado, la primera ronda sigue abierta y nadie más se vence.
+    CarbonImmutable::setTestNow(moveTurnClock('11:00'));
+    app(AdvanceSelections::class)->handle(moveTurnClock('11:00'));
+
+    expect($world->selection->fresh()->status)->toBe(SelectionStatus::Running)
+        ->and($world->entryOf($later)->status)->toBe(SelectionEntryStatus::Waiting);
+});
+
+it('SEL-25: con la selección publicada, su inicio sigue al primer turno en los dos sentidos: adelantar uno y regresarlo lo deja como estaba, se puede cancelar y el docente lee el inicio correcto', function () {
+    Notification::fake();
+    CarbonImmutable::setTestNow(moveTurnClock('09:05'));
+    $tomorrow = CarbonImmutable::parse('2027-01-05 08:00', 'America/Ciudad_Juarez');
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $world->selection->update(['starts_at' => $tomorrow]);
+    $first = $world->teacher(slotStartsAt: $tomorrow, position: 1, name: 'Docente Primero Ficticio');
+    $second = $world->teacher(slotStartsAt: $tomorrow->addMinutes(30), position: 2, name: 'Docente Segundo Ficticio');
+    RoleAssignment::factory()->for($second->user)->create(['role' => Role::Docente]);
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($first), moveTurnClock('10:00'), $world->admin);
+    expect($world->selection->fresh()->starts_at->equalTo(moveTurnClock('10:00')))->toBeTrue();
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($first), $tomorrow, $world->admin);
+
+    $log = Activity::query()->where('event', 'selection_turn_moved')->latest('id')->first();
+    expect($world->selection->fresh()->starts_at->equalTo($tomorrow))->toBeTrue()
+        ->and($log->properties['selection_starts_at'])->toBe(['from' => moveTurnClock('10:00')->toIso8601String(), 'to' => $tomorrow->toIso8601String()])
+        ->and($log->description)->toContain('La selección ahora empieza el martes 5 de enero a las 8:00');
+
+    Livewire::actingAs($second->user)->test('staffing::pages.offer')
+        ->assertSee('La selección empieza el martes 5 de enero a las 8:00');
+
+    app(CancelSelection::class)->handle($world->selection->fresh(), $world->admin);
+
+    expect($world->selection->fresh()->status)->toBe(SelectionStatus::Cancelled);
+});
+
+it('SEL-25: mover el primer turno más tarde recorre el inicio de la selección publicada al siguiente turno', function () {
+    Notification::fake();
+    CarbonImmutable::setTestNow(moveTurnClock('09:05'));
+    $tomorrow = CarbonImmutable::parse('2027-01-05 08:00', 'America/Ciudad_Juarez');
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $world->selection->update(['starts_at' => $tomorrow]);
+    $first = $world->teacher(slotStartsAt: $tomorrow, position: 1, name: 'Docente Primero Ficticio');
+    $world->teacher(slotStartsAt: $tomorrow->addMinutes(30), position: 2, name: 'Docente Segundo Ficticio');
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($first), $tomorrow->addHours(3), $world->admin);
+
+    expect($world->selection->fresh()->starts_at->equalTo($tomorrow->addMinutes(30)))->toBeTrue()
+        ->and(Activity::query()->where('event', 'selection_turn_moved')->sole()->properties['selection_starts_at'])
+        ->toBe(['from' => $tomorrow->toIso8601String(), 'to' => $tomorrow->addMinutes(30)->toIso8601String()]);
+});
+
+it('SEL-25: con la selección en curso, mover un turno no toca su inicio', function () {
+    Notification::fake();
+    CarbonImmutable::setTestNow(moveTurnClock('09:05'));
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->selection->update(['starts_at' => moveTurnClock('09:00')]);
+    $world->teacher(slotStartsAt: moveTurnClock('09:00'), position: 1, name: 'Docente Primero Ficticio', entry: ['status' => SelectionEntryStatus::Done]);
+    $later = $world->teacher(slotStartsAt: moveTurnClock('11:00'), position: 2, name: 'Docente Después Ficticio');
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($later), moveTurnClock('09:30'), $world->admin);
+
+    expect($world->selection->fresh()->starts_at->equalTo(moveTurnClock('09:00')))->toBeTrue()
+        ->and(Activity::query()->where('event', 'selection_turn_moved')->sole()->properties->has('selection_starts_at'))->toBeFalse();
+});
+
+it('SEL-25: el turno puede empezar en el minuto en curso: empieza de inmediato, el docente elige ya y el reloj deja la selección en curso', function () {
+    Notification::fake();
+    CarbonImmutable::setTestNow(moveTurnClock('10:15:30'));
+    $tomorrow = CarbonImmutable::parse('2027-01-05 08:00', 'America/Ciudad_Juarez');
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $world->selection->update(['starts_at' => $tomorrow]);
+    $now = $world->teacher(base: 5, slotStartsAt: $tomorrow, position: 1, name: 'Docente Ahora Ficticio');
+    $group = $world->group('A');
+    $room = $world->room('A1');
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($now), moveTurnClock('10:15'), $world->admin);
+
+    CarbonImmutable::setTestNow(moveTurnClock('10:15:40'));
+    app(PickSelectionGroup::class)->handle($world->selection->fresh(), $now, $group, $room, $now->user);
+
+    CarbonImmutable::setTestNow(moveTurnClock('10:16'));
+    app(AdvanceSelections::class)->handle(moveTurnClock('10:16'));
+
+    expect($group->fresh()->teacher_id)->toBe($now->id)
+        ->and($world->selection->fresh()->status)->toBe(SelectionStatus::Running)
+        ->and($world->entryOf($now)->status)->toBe(SelectionEntryStatus::Waiting);
+});
+
+it('SEL-25: a un turno movido a menos de 10 minutos no le llega «empieza en 10 minutos»; al empezar, sí le llega que empezó', function () {
+    Notification::fake();
+    CarbonImmutable::setTestNow(moveTurnClock('10:15:30'));
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->selection->update(['starts_at' => moveTurnClock('09:00')]);
+    $soon = $world->teacher(slotStartsAt: moveTurnClock('12:00'), position: 1, name: 'Docente Pronto Ficticio');
+
+    app(MoveSelectionTurn::class)->handle($world->entryOf($soon), moveTurnClock('10:20'), $world->admin);
+
+    CarbonImmutable::setTestNow(moveTurnClock('10:16'));
+    app(AdvanceSelections::class)->handle(moveTurnClock('10:16'));
+    Notification::assertNotSentTo($soon->user, SelectionTurnStarting::class);
+
+    CarbonImmutable::setTestNow(moveTurnClock('10:20'));
+    app(AdvanceSelections::class)->handle(moveTurnClock('10:20'));
+    Notification::assertSentToTimes($soon->user, SelectionTurnStarting::class, 1);
+    Notification::assertSentTo($soon->user, SelectionTurnPublished::class);
 });
 
 it('SEL-25: el turno nuevo puede encimarse con el de otro docente, que se queda a su hora (decisión del usuario del 8 de diciembre de 2026)', function () {
@@ -204,9 +314,14 @@ it('SEL-25: el administrador cambia el turno desde el monitor con un drawer; el 
         ->set('moveOn', CarbonImmutable::now()->subDay()->format('Y-m-d'))
         ->call('moveTurn')
         ->assertHasErrors('moveOn')
-        ->assertSee('El inicio nuevo debe estar en el futuro.');
+        ->assertSee('Esa hora ya pasó: en Nexus son las');
 
     expect($entry->fresh()->slot_starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue();
+
+    // El mismo aviso que el cajón de «Turnos del día» cuando la hora es antes del inicio de la selección.
+    $page->set('moveOn', moveTurnAt('09:00')->format('Y-m-d'))
+        ->set('moveAt', '09:00')
+        ->assertSee('Es antes del inicio de la selección: la selección empezará a esa hora.');
 
     $page->set('moveOn', moveTurnAt('12:00')->format('Y-m-d'))
         ->set('moveAt', '12:00')

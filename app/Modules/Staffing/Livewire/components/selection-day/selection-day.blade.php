@@ -169,7 +169,7 @@
                         <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="day-move-on" />
                         <x-input label="A las" type="time" wire:model.live="moveAt" data-testid="day-move-at" />
                     </div>
-                    <x-button :label="$day === $today ? 'Al final de hoy' : 'Al final de este día'" icon="o-forward" class="btn-outline btn-sm max-sm:h-11" wire:click="endOfDay" spinner="endOfDay" data-testid="day-move-end-of-day" />
+                    <x-button :label="$day < $today ? 'Lo antes posible' : ($day === $today ? 'Al final de hoy' : 'Al final de este día')" icon="o-forward" class="btn-outline btn-sm max-sm:h-11" wire:click="endOfDay" spinner="endOfDay" data-testid="day-move-end-of-day" />
                     @if ($moveBeforeStart)
                         <p class="flex items-start gap-1 text-sm text-info" data-testid="day-move-before-start"><x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Es antes del inicio de la selección: la selección empezará a esa hora.</span></p>
                     @endif

@@ -631,9 +631,12 @@
                             <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
                             <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
                             <div class="grid grid-cols-2 gap-3">
-                                <x-input label="Empieza" type="date" wire:model="moveOn" data-testid="move-turn-on" />
-                                <x-input label="A las" type="time" wire:model="moveAt" data-testid="move-turn-at" />
+                                <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="move-turn-on" />
+                                <x-input label="A las" type="time" wire:model.live="moveAt" data-testid="move-turn-at" />
                             </div>
+                            @if ($moveStartsEarlier)
+                                <p class="flex items-start gap-1 text-sm text-info" data-testid="move-turn-before-start"><x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Es antes del inicio de la selección: la selección empezará a esa hora.</span></p>
+                            @endif
                         </div>
 
                         <footer class="flex flex-col-reverse gap-2 border-t border-base-300 px-5 py-3 sm:flex-row sm:justify-end">

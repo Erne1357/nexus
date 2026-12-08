@@ -432,7 +432,8 @@ new #[Title('Orden de selección')] class extends Component
             // SEL-30: a dónde volver, y si el paso 1 abre una que ya existe o crea el borrador (lo mismo que start()).
             return $data + ['blockers' => [], 'monitor' => null, 'draft' => false, 'cancellable' => false,
                 'openSelections' => app(OpenSelectionsQuery::class)->for(app(Actor::class)),
-                'opensExisting' => app(OpenSelectionsQuery::class)->existing($this->termId, $this->modalityId, $this->departmentId) !== null];
+                // Solo si quien entra la maneja: fuera de su alcance no se revela que existe (start() da el 403 de siempre).
+                'opensExisting' => ($existing = app(OpenSelectionsQuery::class)->existing($this->termId, $this->modalityId, $this->departmentId)) !== null && Gate::allows('manage', $existing)];
         }
 
         $selection->load('term:id,name', 'modality:id,name', 'department:id,code,name');
@@ -455,6 +456,8 @@ new #[Title('Orden de selección')] class extends Component
         $rows = collect($data['monitor']['rows'] ?? []);
         $data['movable'] = $rows->filter(fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null)->map(fn (array $row): string => (string) $row['entry']->getKey())->values()->all();
         $data['moving'] = $rows->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->moveEntryId);
+        // El mismo aviso que el cajón de «Turnos del día»: la hora elegida hace empezar antes la selección.
+        $data['moveStartsEarlier'] = $this->showMove && MoveSelectionTurn::startsSelectionEarlier($selection, rescue(fn () => CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->moveOn} {$this->moveAt}", config('app.timezone')) ?: null, null, false));
         // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.
         $data['mailAutomatic'] = SelectionMail::automatic();
 
