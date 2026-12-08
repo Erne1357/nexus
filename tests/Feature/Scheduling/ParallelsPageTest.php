@@ -210,6 +210,7 @@ it('LV-02: la materia de cada renglón enlaza al catálogo, el docente del grupo
     $this->world->withTeacher($first);
     $this->world->withTeacher($second);
 
+    $second->teacher->adscriptions()->create(['department_id' => $this->world->department->id, 'is_primary' => true]); // la ficha la abre quien cubre al docente
     placeInActivePlan($this->algebra); // el jefe solo ve en el catálogo las materias de retículas activas (SEL-19)
     $page = parallelsPageAs($this->jefe)->call('open', $this->algebra->id, $this->world->campus->id);
     $dom = domOf($page);
@@ -217,7 +218,7 @@ it('LV-02: la materia de cada renglón enlaza al catálogo, el docente del grupo
 
     expect($row->querySelector('a[data-entity="subject"]')?->getAttribute('href'))->toBe(route('academic.subjects', ['q' => 'ACF-0903']))
         ->and($dom->querySelector('[data-testid="parallels-stack"] a[data-entity="subject"]'))->toBeNull()
-        ->and($dom->querySelector('[data-testid="parallels-blocked"] [data-entity="teacher"]'))->not->toBeNull()
+        ->and($dom->querySelector('[data-testid="parallels-blocked"] a[data-entity="teacher"]')?->getAttribute('href'))->toBe(route('faculty.teachers.show', $second->fresh()->teacher_id))
         ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
 });
 

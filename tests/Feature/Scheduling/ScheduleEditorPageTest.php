@@ -8,6 +8,7 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
@@ -402,7 +403,8 @@ describe('coordinador de la carrera dueña', function () {
             ->and($save?->hasAttribute('disabled'))->toBeTrue()
             ->and($save?->hasAttribute('x-bind:disabled'))->toBeFalse()
             ->and($dom->querySelector('[data-testid=room-gate]'))->toBeNull()
-            ->and($dom->querySelector('[data-testid=session-room]'))->not->toBeNull();
+            ->and($dom->querySelector('[data-testid=session-room]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
     it('cambiar el tipo en el cajón no vuelve a validar el grupo: valida al abrir y al guardar', function () {

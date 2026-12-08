@@ -159,12 +159,12 @@
                                     <span class="flex flex-wrap gap-1.5 sm:pt-2">@foreach ($row['loads'] as $progress)@include('staffing::closing.campus-badge', ['progress' => $progress, 'selected' => false, 'testid' => 'card-badge'])@endforeach</span>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1.5">
-                                    <span class="badge badge-neutral badge-soft h-6.5"><span class="font-mono">{{ $row['groups'] }}</span> {{ $row['groups'] === 1 ? 'grupo' : 'grupos' }}</span>
+                                    <x-core::status-badge tone="neutral" icon="" :label="$row['groups'].($row['groups'] === 1 ? ' grupo' : ' grupos')" />
                                     @foreach (['hard' => $row['hard'], 'unscheduled' => $row['unscheduled'], 'teacher' => $row['withoutTeacher'], 'room' => $row['withoutRoom'], 'others' => $row['others']] as $kind => $n)
                                         @if ($n > 0)@include('staffing::closing.count', ['kind' => $kind, 'n' => $n, 'labelled' => true])@endif
                                     @endforeach
                                     @if ($row['justified'] > 0)
-                                        <span class="badge badge-neutral badge-soft h-6.5"><span class="font-mono">{{ $row['justified'] }}</span> {{ $row['justified'] === 1 ? 'justificado' : 'justificados' }}</span>
+                                        <x-core::status-badge tone="neutral" icon="" :label="$row['justified'].($row['justified'] === 1 ? ' justificado' : ' justificados')" />
                                     @endif
                                 </div>
                                 @include('staffing::closing.over-band', ['n' => $row['overBand'], 'code' => $department->code])

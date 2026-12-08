@@ -279,8 +279,10 @@ describe('decidir uno tras otro', function () {
 
         $dom = domOf(agreementsAs($this->jefeSc)->call('pick', $this->share->id));
         $facts = $dom->querySelector('[data-testid="agreement-facts"]');
+        $keyClass = '.'.str_replace(' ', '.', AssignedSurface::KEY);
 
         expect(textOf($facts->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
+            ->and($dom->querySelector('[data-agreement="'.$this->share->id.'"] '.$keyClass))->not->toBeNull()
             ->and($facts->querySelector('dd .'.str_replace(' ', '.', AssignedSurface::KEY)))->not->toBeNull()
             ->and($facts->querySelector('[data-entity="subject"]'))->not->toBeNull()
             ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);

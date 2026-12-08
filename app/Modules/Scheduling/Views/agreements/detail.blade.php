@@ -111,7 +111,7 @@
                     <div class="max-md:col-span-2"><dt class="{{ $label }}">Materia</dt><dd class="font-medium">@if ($detail['group'] !== null)<x-core::subject-link :id="$detail['group']['subject_id']" :name="$detail['group']['subject_name']" />@else—@endif</dd></div>
                     <div><dt class="{{ $label }}">Grupo</dt>
                         {{-- LV-01: con docente, la clave del grupo va en el lila de «asignado» y su ficha acompaña. --}}
-                        <dd class="grid justify-items-start gap-1 font-mono font-medium"><span @class([\App\Modules\Core\Support\AssignedSurface::KEY => ($detail['group']['teacher_id'] ?? null) !== null])>{{ $group }}</span>@if ($detail['group'] !== null)<x-core::teacher-link :id="$detail['group']['teacher_id']" :name="$detail['group']['teacher_name']" />@endif</dd>
+                        <dd class="grid justify-items-start gap-1 font-medium"><span @class(['font-mono', \App\Modules\Core\Support\AssignedSurface::KEY => ($detail['group']['teacher_id'] ?? null) !== null])>{{ $group }}</span>@if ($detail['group'] !== null)<x-core::teacher-link :id="$detail['group']['teacher_id']" :name="$detail['group']['teacher_name']" />@endif</dd>
                         @if ($placement !== null)<dd class="text-sm text-neutral">Semestre {{ $placement['semester'] }} de {{ $placement['owner'] }} · <span class="whitespace-nowrap font-mono">{{ $placement['plan'] }}</span></dd>@endif
                     </div>
                     <div><dt class="{{ $label }}">Lugares</dt><dd class="font-mono font-medium">{{ $detail['seats'] }}</dd><dd class="text-sm text-neutral">para <span class="font-mono">{{ $detail['career']['code'] }}</span></dd></div>

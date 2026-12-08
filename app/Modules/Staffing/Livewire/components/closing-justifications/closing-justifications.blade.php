@@ -46,7 +46,7 @@
                     @foreach (['pending' => 'Por justificar', 'done' => 'Justificados', 'all' => 'Todos'] as $value => $label)
                         <button type="button" role="tab" aria-selected="{{ $activeTab === $value ? 'true' : 'false' }}" wire:click="$set('tab', '{{ $value }}')"
                             @class(['tab flex-nowrap gap-2 whitespace-nowrap max-md:h-11 max-sm:px-2.5', 'tab-active font-semibold' => $activeTab === $value]) data-testid="{{ $prefix }}-tab-{{ $value }}">
-                            {{ $label }} <span @class(['badge badge-sm badge-soft font-mono tabular-nums', 'badge-warning' => $value === 'pending' && $counts['pending'] > 0, 'badge-neutral' => ! ($value === 'pending' && $counts['pending'] > 0)])>{{ $counts[$value] }}</span>
+                            {{ $label }} <x-core::status-badge :tone="$value === 'pending' && $counts['pending'] > 0 ? 'warning' : 'neutral'" icon="" :label="$counts[$value]" class="font-mono tabular-nums" />
                         </button>
                     @endforeach
                 </div>
