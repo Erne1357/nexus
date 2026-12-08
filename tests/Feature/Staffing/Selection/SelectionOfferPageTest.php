@@ -7,6 +7,7 @@ use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
@@ -22,7 +23,10 @@ use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
+use App\Modules\Staffing\Enums\SelectionOrderMode;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Queries\SelectionOrderQuery;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -256,7 +260,8 @@ it('con más de una hora de turno, la cuenta regresiva lleva las horas', functio
     expect(trim($countdown->textContent))->toBe('19:50:00');
 });
 
-it('todos ven el desglose de criterios del orden', function () {
+it('SEL-26: con el parámetro encendido todos ven el desglose de criterios del orden', function () {
+    selectionOrderShowsPeers(true);
     $this->world->entryOf($this->uno)->update(['auto_eval' => false, 'failed_criteria' => 1, 'tier' => 1]);
 
     $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')
@@ -271,7 +276,86 @@ it('todos ven el desglose de criterios del orden', function () {
         ->toContain('TC → ¾');
 });
 
+function selectionOrderShowsPeers(bool $on): void
+{
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(SelectionOrderPeersVisibility::SETTING), $on);
+}
+
+/**
+ * El orden como lo recibe quien mira, por el mismo Actor que usan las pantallas.
+ *
+ * @return list<array<string, mixed>>
+ */
+function orderSeenBy(User $user): array
+{
+    return app(SelectionOrderQuery::class)->forSelection(test()->world->selection, null, app(Actor::class)->forUser($user));
+}
+
+it('SEL-26: con el parámetro apagado el docente no recibe los campos de otro y sí los suyos', function () {
+    $this->world->entryOf($this->uno)->update(['auto_eval' => false, 'failed_criteria' => 1, 'tier' => 1, 'seniority_years' => 12]);
+    $rows = orderSeenBy($this->dos->user);
+    $other = collect($rows)->firstWhere('teacher_id', $this->uno->id);
+    $mine = collect($rows)->firstWhere('teacher_id', $this->dos->id);
+
+    expect($other)->toMatchArray(['name' => 'Docente Uno', 'position' => 1, 'criteria' => null, 'seniority' => null, 'tier_label' => null, 'plaza_tier_label' => null, 'hours' => null, 'confirmation' => null, 'detail' => false])
+        ->and($other['slot'])->not->toBeNull()
+        ->and($mine['criteria'])->toBeArray()
+        ->and($mine['detail'])->toBeTrue();
+});
+
+it('SEL-26: con el parámetro apagado el docente no ve las horas ni la confirmación de otro con elección previa', function () {
+    $prior = selectionOfferTeacher($this->world->teacher(base: 5, name: 'Docente Previo', entry: ['status' => SelectionEntryStatus::Done, 'prior_choice_at' => now(), 'position' => 0, 'slot_starts_at' => null, 'slot_ends_at' => null]));
+    $this->world->entryOf($prior)->update(['out_of_band_acknowledged_at' => now()]);
+
+    $other = collect(orderSeenBy($this->dos->user))->firstWhere('teacher_id', $prior->id);
+
+    expect($other['prior'])->toBeTrue()
+        ->and($other['hours'])->toBeNull()
+        ->and($other['confirmation'])->toBeNull();
+});
+
+it('SEL-26: la jefatura ve todo del orden aunque el parámetro esté apagado', function () {
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+    $row = collect(orderSeenBy($jefe))->firstWhere('teacher_id', $this->uno->id);
+
+    expect($row['criteria'])->toBeArray()->and($row['detail'])->toBeTrue();
+});
+
+it('SEL-26: con el parámetro encendido el docente recibe el detalle de los demás', function () {
+    selectionOrderShowsPeers(true);
+    $row = collect(orderSeenBy($this->dos->user))->firstWhere('teacher_id', $this->uno->id);
+
+    expect($row['criteria'])->toBeArray()->and($row['detail'])->toBeTrue();
+});
+
+it('SEL-26: la pantalla del orden no pinta criterios ni escalones de los compañeros y no deja etiquetas vacías', function () {
+    $this->world->entryOf($this->uno)->update(['auto_eval' => false, 'failed_criteria' => 1, 'tier' => 1]);
+
+    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')
+        ->set('showOrder', true)
+        ->assertSee('Docente Uno')
+        ->assertDontSee('Al final · no cumplen todos los criterios');
+    $dom = domOf($page->html());
+    $other = preg_replace('/\s+/u', ' ', $dom->querySelector('[data-testid="order-row-1"]')->textContent);
+    $mine = preg_replace('/\s+/u', ' ', $dom->querySelector('[data-testid="order-row-2"]')->textContent);
+
+    expect($other)->toContain('Docente Uno')->not->toContain('Autoevaluación')->not->toContain('TC')->not->toContain(' años')
+        ->and($mine)->toContain('Autoevaluación');
+});
+
+it('SEL-26: con el orden fijo el docente tampoco recibe el detalle de los demás', function () {
+    $this->world->selection->update(['order_mode' => SelectionOrderMode::Fixed]);
+    $prior = selectionOfferTeacher($this->world->teacher(base: 5, name: 'Docente Previo', entry: ['status' => SelectionEntryStatus::Done, 'prior_choice_at' => now(), 'position' => 0, 'slot_starts_at' => null, 'slot_ends_at' => null]));
+
+    $rows = orderSeenBy($this->dos->user);
+    $other = collect($rows)->firstWhere('teacher_id', $prior->id);
+
+    expect($other['hours'])->toBeNull()->and($other['detail'])->toBeFalse()
+        ->and(collect($rows)->firstWhere('teacher_id', $this->uno->id)['seniority'])->toBeNull();
+});
+
 it('SEL-07: el drawer del orden agrupa y marca a quien tiene puesto administrativo', function () {
+    selectionOrderShowsPeers(true);
     $this->world->entryOf($this->dos)->update(['administrative_post' => 'Jefe de departamento académico', 'position' => 1]);
     $this->world->entryOf($this->uno)->update(['position' => 2]);
 
@@ -285,6 +369,7 @@ it('SEL-07: el drawer del orden agrupa y marca a quien tiene puesto administrati
 });
 
 it('SEL-06: el drawer del orden pone aparte, al final, a quien falla un criterio', function () {
+    selectionOrderShowsPeers(true);
     $this->world->entryOf($this->dos)->update(['position' => 1]);
     $this->world->entryOf($this->uno)->update(['auto_eval' => false, 'failed_criteria' => 1, 'tier' => 1, 'position' => 2, 'administrative_post' => 'Jefe de departamento académico']);
 

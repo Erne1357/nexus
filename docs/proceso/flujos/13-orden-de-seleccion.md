@@ -40,7 +40,9 @@ a mano, con la modalidad, el campus y el departamento del grupo (`GroupTeacherAs
 - **Admin:** «Administración › Orden de selección» (`/staffing/orden-de-seleccion`), con `staffing.selection.manage`.
   No depende de la etapa de la carga ni del interruptor de la carga académica.
 - **Docente de la cola:** «Mi espacio › Oferta Académica» (`/mi-espacio/oferta`), que se ve siempre (MN-05); todos los
-  avisos de turno llevan ahí.
+  avisos de turno llevan ahí. Su orden de selección muestra de los compañeros solo nombre, lugar, turno y estado (SEL-26);
+  el detalle completo, con el parámetro `staffing.selection_order_shows_peers` encendido o para quien tiene
+  `staffing.selection.view`.
 - **Jefe, JPD, Subdirección y directivos:** «Mi espacio › Orden de selección», que lleva a la misma ruta. Sale a quien
   tiene `staffing.selection.view` sin `staffing.offer.view` ni `staffing.selection.manage`, y solo mientras hay una
   selección suya a la vista (viva, o la última terminada de su periodo de carga); si no, no sale en el menú (MN-02).
@@ -508,6 +510,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 - `SEL-22` — orden fijo del departamento: lo carga un paquete, con un turno por docente; no se recalcula (SEL-06, SEL-07 y SEL-10 no aplican), no se agrega a los que no vienen y regresar a borrador lo conserva (vaciar la cola lo regresa a criterios).
 - `SEL-24` — «Correos automáticos del orden de selección» (`staffing.selection_mail_automatic`, encendido por omisión): apagado, al publicar no sale la invitación y ningún aviso de la selección va por correo, solo a la campana; el admin invita desde el monitor.
 - `SEL-25` — con la selección publicada o en curso y antes de la ronda extra, el admin cambia el turno de quien todavía no elige: inicio futuro y no antes que la selección, misma duración, sin encimarse; conserva su lugar y su empate; vuelve a esperar, se le avisa y se recalcula el fin de la primera ronda.
+- `SEL-26` — el docente ve de sus compañeros solo nombre, lugar, turno y estado; horas de la elección previa, confirmación, criterios y antigüedad solo la jefatura, el JPD y el admin, salvo con `staffing.selection_order_shows_peers` encendido (apagado por omisión). De sí mismo ve todo. Vale con el orden fijo.
 - `HC-01`, `HC-09`, `HC-22` — duros al tomar un grupo y al asignar a mano; `HC-08` solo avisa.
 - `HC-16` — con la selección viva o terminada sobre la carga, asignar a mano no exige motivo.
 - `CE-02` — el aviso de pendientes al jefe y al JPD va al buzón de su puesto.
@@ -591,7 +594,7 @@ elección previa y acceso a Nexus de cada docente.
   `Concerns/LocksDraftSelections`); `app/Modules/Staffing/Actions/RecordPriorChoice.php`, `RemovePriorChoice.php`,
   `ImportPriorChoices.php`; `app/Modules/AcademicLoad/Actions/Transitions/OpenLoadForSelection.php`.
 - Reglas: `app/Modules/Staffing/Rules/SelectionCsv.php`, `TeacherNameMatcher.php`, `SelectionTier.php`,
-  `SelectionOrder.php`, `SelectionSlots.php`, `LoadBand.php`, `RoomEligibility.php`, `SelectionMail.php` (SEL-24), `SelectionSlotMinutes.php` (SEL-08).
+  `SelectionOrder.php`, `SelectionSlots.php`, `LoadBand.php`, `RoomEligibility.php`, `SelectionMail.php` (SEL-24), `SelectionSlotMinutes.php` (SEL-08), `SelectionOrderPeersVisibility.php` (SEL-26).
 - Consultas: `app/Modules/Staffing/Queries/SelectionTurnQuery.php`, `SelectionGroupsQuery.php`,
   `SelectionRoomOptionsQuery.php`, `HomeDestinationQuery.php`, `MySelectionTurnQuery.php`, `SelectionTimetableQuery.php`, `SelectionMonitorQuery.php`,
   `SelectionOrderQuery.php`, `LoadsOfDepartmentQuery.php`, `TeachingTargetQuery.php`, `PriorChoiceHoursQuery.php`.

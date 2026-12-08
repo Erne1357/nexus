@@ -427,7 +427,7 @@ new #[Title('Oferta Académica')] class extends Component
             'bar' => $this->turnBar($selection, $entry !== null, $turn, $data, $now),
             'band' => $entry === null ? null : LoadBand::classify($data['my_hours'], $data['base_hours'], $data['administrative_hours'] !== null),
             'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
-            'order' => $this->showOrder ? $order->forSelection($selection, $now) : [],
+            'order' => $this->showOrder ? $order->forSelection($selection, $now, $context) : [],
         ];
     }
 

@@ -103,6 +103,7 @@ use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
 use App\Modules\Staffing\Rules\SelectionMail;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -324,6 +325,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 type: SettingType::Integer, default: CampusTravel::DEFAULT_MINUTES, rules: ['min:0', 'max:240'], unit: 'minutos'),
             OfferRankingVisibility::definition(),
             SelectionMail::definition(),
+            SelectionOrderPeersVisibility::definition(),
             SelectionSlotMinutes::definition(),
         ];
     }

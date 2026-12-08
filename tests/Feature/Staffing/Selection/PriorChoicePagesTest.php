@@ -1,11 +1,14 @@
 <?php
 
+use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Staffing\Actions\RecordPriorChoice;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 use Tests\Support\Staffing\SelectionWorld;
@@ -30,6 +33,8 @@ beforeEach(function () {
 });
 
 it('SEL-16: el drawer de la orden los muestra aparte, arriba, con sus horas y sin turno', function () {
+    // SEL-26: las horas de otro docente solo las ve un compañero con el parámetro encendido.
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(SelectionOrderPeersVisibility::SETTING), true);
     $page = Livewire::actingAs($this->espera->user)->test('staffing::pages.offer')->set('showOrder', true);
 
     $html = preg_replace('/\s+/u', ' ', strip_tags($page->html()));
