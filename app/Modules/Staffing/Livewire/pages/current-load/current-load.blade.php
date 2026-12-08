@@ -114,6 +114,9 @@
                                     @if ($row->unscheduled)
                                         <span class="rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin horario</span>
                                     @endif
+                                    @if ($row->mixedRooms)
+                                        <span class="rounded border border-dashed border-info px-1.5 py-0.5 text-xs" title="Sus sesiones usan más de un salón (aviso, no impide cerrar)" data-testid="mixed-rooms">Salones distintos</span>
+                                    @endif
                                     @foreach ($row->conflicts as $conflict)
                                         <span class="rounded border border-error bg-error/10 px-1.5 py-0.5 text-xs text-error" title="{{ $conflict['message'] }}">Choque · {{ $conflict['rule'] }}</span>
                                     @endforeach

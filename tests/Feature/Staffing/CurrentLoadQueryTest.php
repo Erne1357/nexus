@@ -1,7 +1,11 @@
 <?php
 
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Enums\GroupStatus;
+use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use App\Modules\Staffing\Queries\TeacherSearchQuery;
@@ -15,7 +19,7 @@ use Tests\Support\Staffing\AssignmentWorld;
 
 beforeEach(function () {
     $this->world = AssignmentWorld::create();
-    $isc = $this->world->career('ISC');
+    $isc = $this->isc = $this->world->career('ISC');
     $icbs = $this->world->career('ICBS');
     $this->poo = $this->world->subject('SCC-1013', 'Programación Orientada a Objetos');
     $this->redes = $this->world->subject('SCD-1021', 'Redes de Computadoras');
@@ -92,4 +96,38 @@ it('SEL-18: el cajón lee por la Query: la sesión es del grupo (404 si no), la 
 
 it('HC-21: la búsqueda de docente resuelve el grupo por la Query', function () {
     expect(app(TeacherSearchQuery::class)->groupOrFail($this->g1->id)->is($this->g1))->toBeTrue();
+});
+
+it('HC-23: marca «Salones distintos» al grupo con más de un salón entre sus sesiones y no cuenta sin salón ni virtuales', function () {
+    $building = Building::factory()->create(['campus_id' => $this->world->campus->id]);
+    [$a, $b] = [Room::factory()->for($building)->create(['code' => '704']), Room::factory()->for($building)->create(['code' => '705'])];
+    $one = $this->world->group($this->redes, $this->isc, 'U', 3, []);
+    $two = $this->world->group($this->redes, $this->isc, 'W', 3, []);
+    $partial = $this->world->group($this->redes, $this->isc, 'X', 3, []);
+    foreach ([[$one, [$a, $a]], [$two, [$a, $b]], [$partial, [$a, null]]] as $i => [$group, $rooms]) {
+        foreach ($rooms as $day => $room) {
+            $session = GroupSession::factory()->for($group)->on($day + 1, sprintf('%02d:00', 8 + $i), sprintf('%02d:50', 8 + $i));
+            ($room === null ? $session : $session->inRoom($room))->create();
+        }
+    }
+    GroupSession::factory()->for($partial)->virtual()->on(5, '08:00', '09:00')->create();
+
+    $rows = collect(($this->board)()->subjects)->flatMap(fn ($subject) => $subject->groups)->keyBy(fn ($row) => $row->group->code);
+
+    expect($rows['U']->mixedRooms)->toBeFalse()
+        ->and($rows['W']->mixedRooms)->toBeTrue()
+        ->and($rows['X']->mixedRooms)->toBeFalse()
+        ->and($rows['D']->mixedRooms)->toBeFalse();
+});
+
+it('HC-23: una modalidad que no usa salones no avisa de salones distintos', function () {
+    $building = Building::factory()->create(['campus_id' => $this->world->campus->id]);
+    $group = $this->world->group($this->redes, $this->isc, 'W', 3, []);
+    GroupSession::factory()->for($group)->inRoom(Room::factory()->for($building)->create())->on(1, '08:00', '09:00')->create();
+    GroupSession::factory()->for($group)->inRoom(Room::factory()->for($building)->create())->on(2, '08:00', '09:00')->create();
+    modalityOf('PRES')->update(['settings' => [...ModalityProfile::DEFAULTS, 'uses_rooms' => false]]);
+
+    $rows = collect(($this->board)()->subjects)->flatMap(fn ($subject) => $subject->groups)->keyBy(fn ($row) => $row->group->code);
+
+    expect($rows['W']->mixedRooms)->toBeFalse();
 });
