@@ -44,7 +44,7 @@ a quien la puede cerrar le dice «Faltan N grupos y N trámites para cerrar» o 
 «Cierre de la carga». Lleva a «Cierre de la carga» (`academic_load.load.close`), a «Carga por docente»
 (`staffing.teacher_load.view`), a «Orden de selección» (con la condición de esa entrada del menú: una selección a la
 vista de su departamento) y, con la carga publicada o en re-análisis, a «Re-análisis de la carga». Con la carga publicada
-dice las dos salidas: Subdirección la reabre o el jefe inicia un re-análisis. Cada enlace sale solo con el permiso de su
+dice las dos salidas: que Subdirección la reabra o iniciar un re-análisis. Cada enlace sale solo con el permiso de su
 pantalla. Con el parámetro apagado, el jefe ve «Cierre de la carga» en el menú según su etapa.
 
 ## Diagrama

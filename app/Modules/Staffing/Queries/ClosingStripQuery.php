@@ -6,7 +6,6 @@ use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
-use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use Illuminate\Support\Facades\Gate;
 
@@ -17,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
  * validador, así que la franja la pide en diferido y no la repite en cada petición de la página.
  *
  * Cada enlace sale solo con el permiso que pide su pantalla; «Orden de selección», además, solo con la condición con
- * la que el menú la ofrece (la entrada de Staffing, sin el enfoque del jefe: la franja existe para él).
+ * la que el menú la ofrece (SelectionTimetableQuery, la misma función; sin el enfoque del jefe: la franja existe para él).
  */
 final class ClosingStripQuery
 {
@@ -26,7 +25,7 @@ final class ClosingStripQuery
 
     public function __construct(
         private readonly LoadClosingQuery $closing,
-        private readonly Navigation $navigation,
+        private readonly SelectionTimetableQuery $selection,
     ) {}
 
     /**
@@ -48,7 +47,7 @@ final class ClosingStripQuery
             $links[] = ['label' => 'Carga por docente', 'route' => 'staffing.teacher-loads', 'icon' => 'o-user-group'];
         }
 
-        if ($this->selectionOnScreen($actor)) {
+        if ($this->selection->isLinkFor($actor) && $this->selection->hasOneInViewFor($actor)) {
             $links[] = ['label' => 'Orden de selección', 'route' => 'staffing.offer', 'icon' => 'o-queue-list'];
         }
 
@@ -61,7 +60,7 @@ final class ClosingStripQuery
 
         return [
             'summary' => $published ? null : $this->summary($load),
-            'note' => $published && $actor->allowsAny(AcademicLoadPermission::LoadClose) ? 'La carga está publicada. Para cambiarla, Subdirección la reabre o usted inicia un re-análisis.' : null,
+            'note' => $published && $actor->allowsAny(AcademicLoadPermission::LoadClose) ? 'La carga está publicada. Para cambiarla hay dos salidas: que Subdirección la reabra o iniciar un re-análisis.' : null,
             'links' => $links,
         ];
     }
@@ -82,19 +81,5 @@ final class ClosingStripQuery
         return $closing->isReady()
             ? ['text' => 'Lista para cerrar', 'ready' => true]
             : ['text' => $closing->missingLabel().' para cerrar', 'ready' => false];
-    }
-
-    /**
-     * Con la condición del menú para «Orden de selección» (navigation() de Staffing), sin el filtro del enfoque del jefe.
-     */
-    private function selectionOnScreen(Actor $actor): bool
-    {
-        foreach ($this->navigation->items() as $item) {
-            if ($item->label === 'Orden de selección' && $item->route === 'staffing.offer') {
-                return ($item->visible === null || ($item->visible)($actor)) && ($item->whyUnavailable === null || ($item->whyUnavailable)($actor) === null);
-            }
-        }
-
-        return false;
     }
 }

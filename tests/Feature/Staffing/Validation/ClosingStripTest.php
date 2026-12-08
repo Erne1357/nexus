@@ -63,7 +63,7 @@ it('con la carga publicada lleva al re-análisis y dice las dos salidas', functi
     closingStrip($this->jefe)
         ->assertSee('Re-análisis de la carga')
         ->assertSee(route('scheduling.reanalysis'), false)
-        ->assertSee('Para cambiarla, Subdirección la reabre o usted inicia un re-análisis.')
+        ->assertSee('Para cambiarla hay dos salidas: que Subdirección la reabra o iniciar un re-análisis.')
         ->assertDontSee('para cerrar');
 });
 
