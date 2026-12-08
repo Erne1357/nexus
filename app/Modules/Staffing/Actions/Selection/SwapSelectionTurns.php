@@ -8,6 +8,7 @@ use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,16 @@ final class SwapSelectionTurns
     use ReschedulesSelectionTurns;
 
     public function __construct(private readonly RecomputeSelectionOrder $recompute) {}
+
+    /**
+     * Por qué ese renglón no entra a un intercambio, o null si entra: las condiciones de SEL-25 (MoveSelectionTurn::refusal)
+     * y que su turno no haya empezado. «Turnos del día» lo usa para ofrecer «Intercambiar con…» y su lista, y decir por
+     * qué no.
+     */
+    public static function refusal(Selection $selection, SelectionEntry $entry, ?CarbonInterface $now = null): ?string
+    {
+        return MoveSelectionTurn::refusal($selection, $entry) ?? ($entry->slot_starts_at?->greaterThan($now ?? CarbonImmutable::now()) ? null : 'Su turno ya empezó: ya no se intercambia.');
+    }
 
     /**
      * @throws AuthorizationException si quien actúa no administra la selección
@@ -93,7 +104,7 @@ final class SwapSelectionTurns
      */
     private static function refusalOf(Selection $selection, SelectionEntry $entry): ?string
     {
-        $refusal = MoveSelectionTurn::refusal($selection, $entry) ?? ($entry->slot_starts_at?->isFuture() ? null : 'Su turno ya empezó: ya no se intercambia.');
+        $refusal = self::refusal($selection, $entry);
 
         return $refusal === null ? null : ($entry->teacher?->name ?? $entry->csv_name).'. '.$refusal;
     }

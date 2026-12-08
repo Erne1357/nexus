@@ -1,10 +1,13 @@
 <?php
 
 use App\Modules\Core\Actions\SendTemporaryCredentials;
+use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\TemporaryCredentials;
+use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
@@ -319,13 +322,15 @@ it('CF-11: si el correo se quedaría en claro (transporte `log` o `array`), los 
     Notification::assertNothingSent();
 });
 
-it('CF-11: «Enviar credenciales a los de este día» se las manda a los del día que nunca han entrado y dice cuántas y cuáles no, con su motivo', function () {
+it('CF-11: «Enviar credenciales a los de este día» se las manda a los del día que nunca han entrado ni las recibieron, deja aparte a quien ya las recibió y dice cuántas y cuáles no, con su motivo', function () {
     $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
     $sinCorreo = dayTabTeacher($this->world, dayTabClock('09:30'), 2, 'Docente Sin Correo Ficticio');
     $sinCorreo->forceFill(['institutional_email' => null])->save();
     $entro = dayTabTeacher($this->world, dayTabClock('10:00'), 3, 'Docente Entró Ficticio');
     $entro->user->forceFill(['password' => 'propia-ficticia', 'last_login_at' => dayTabClock('12:00', '2027-01-02')])->save();
     $manana = dayTabTeacher($this->world, dayTabClock('09:00', '2027-01-05'), 4, 'Docente Mañana Ficticio');
+    $yaRecibio = dayTabTeacher($this->world, dayTabClock('10:30'), 5, 'Docente Ya Recibió Ficticio');
+    $yaRecibio->user->forceFill(['password' => 'temporal-ficticia', 'password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true, 'credentials_sent_at' => dayTabClock('18:00', '2027-01-03')])->save();
 
     $tab = dayTab($this->world)
         ->call('askDayCredentials')
@@ -333,7 +338,11 @@ it('CF-11: «Enviar credenciales a los de este día» se las manda a los del dí
         ->assertSee('2 docentes')
         ->assertSee('docente.uno.ficticio@cdjuarez.tecnm.mx')
         ->assertDontSee('docente.entro.ficticio@cdjuarez.tecnm.mx')
-        ->call('sendDayCredentials')
+        ->assertSee('No se les vuelven a enviar');
+
+    expect($tab->html())->toMatch('/No se les vuelven a enviar.*Docente Ya Recibió Ficticio.*el 3 de enero a las 18:00/s');
+
+    $tab->call('sendDayCredentials')
         ->assertSee('Se mandaron a la cola 1 de 2.')
         ->assertSee('Docente Sin Correo Ficticio')
         ->assertSee('Falta su correo institucional.');
@@ -341,7 +350,215 @@ it('CF-11: «Enviar credenciales a los de este día» se las manda a los del dí
     expect($uno->user->fresh()->credentials_sent_at)->not->toBeNull()
         ->and($sinCorreo->user->fresh()->credentials_sent_at)->toBeNull()
         ->and($entro->user->fresh()->credentials_sent_at)->toBeNull()
-        ->and($manana->user->fresh()->credentials_sent_at)->toBeNull();
+        ->and($manana->user->fresh()->credentials_sent_at)->toBeNull()
+        ->and($yaRecibio->user->fresh()->credentials_sent_at->equalTo(dayTabClock('18:00', '2027-01-03')))->toBeTrue();
+});
+
+it('CF-11: si ya se le mandaron credenciales, el modal dice cuándo y que la contraseña de ese correo deja de servir', function () {
+    $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
+    $uno->user->forceFill(['password' => 'temporal-ficticia', 'password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true, 'credentials_sent_at' => dayTabClock('18:00', '2027-01-03')])->save();
+
+    dayTab($this->world)
+        ->call('askCredentials', $uno->id)
+        ->assertSee('Ya se le mandaron credenciales el 3 de enero a las 18:00')
+        ->assertSee('la contraseña de ese correo deja de servir')
+        ->assertDontSee('ya eligió su contraseña');
+});
+
+it('CF-11: si el último correo de credenciales no salió, la línea de acceso lo dice, el modal también y las del día lo vuelven a incluir', function () {
+    $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
+    $uno->user->forceFill(['password' => 'temporal-ficticia', 'password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true, 'credentials_sent_at' => dayTabClock('08:00')])->save();
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'docente.uno.ficticio@cdjuarez.tecnm.mx', 'user_id' => $uno->user_id, 'status' => MailStatus::Failed, 'error' => 'Unsupported mail transport []', 'sent_at' => dayTabClock('08:03')]);
+
+    $tab = dayTab($this->world)
+        ->assertSee('El correo de credenciales no salió: vuelve a enviarlas')
+        ->assertDontSee('Credenciales enviadas el')
+        ->assertDontSee('Unsupported mail transport')
+        ->assertSeeHtml('data-testid="day-credentials-'.$uno->id.'"')
+        ->call('askCredentials', $uno->id)
+        ->assertSee('El correo anterior de credenciales no salió')
+        ->assertDontSee('Ya se le mandaron credenciales el')
+        ->call('askDayCredentials')
+        ->assertSee('1 docente');
+
+    expect($tab->html())->not->toContain('No se les vuelven a enviar');
+});
+
+it('CF-11: si ya usa su cuenta con otro correo, el modal dice el motivo de Core y que no cambió nada', function () {
+    $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
+    $uno->user->forceFill(['email' => 'otro.correo@cdjuarez.tecnm.mx', 'email_verified_at' => now()])->save();
+
+    dayTab($this->world)
+        ->call('askCredentials', $uno->id)
+        ->call('sendCredentials')
+        ->assertHasErrors('credentials')
+        ->assertSee(UserAccountRules::CREDENTIALS_OTHER_EMAIL)
+        ->assertSee('No cambió nada.');
+
+    expect($uno->user->fresh())->password->toBeNull()->credentials_sent_at->toBeNull();
+    Notification::assertNothingSent();
+});
+
+it('CF-11: el modal de credenciales solo confirma para un docente de la pestaña: uno de elección previa (sin turno) no se encuentra', function () {
+    $previa = $this->world->teacher(name: 'Docente Previa Ficticia', entry: ['prior_choice_at' => now(), 'status' => SelectionEntryStatus::Done, 'slot_starts_at' => null, 'slot_ends_at' => null, 'position' => 9]);
+
+    dayTab($this->world)->call('askCredentials', $previa->id)->assertNotFound();
+
+    expect($previa->user->fresh()->credentials_sent_at)->toBeNull();
+});
+
+it('SEL-30: dice por qué no aplica una acción de turno: a quien está en su turno, y a quien ya se le acabó el turno sin que corra el reloj', function () {
+    CarbonImmutable::setTestNow(dayTabClock('09:40'));
+    $ahora = dayTabTeacher($this->world, dayTabClock('09:30'), 1, 'Docente Ahora Ficticio');
+    $vencido = dayTabTeacher($this->world, dayTabClock('09:00'), 2, 'Docente Vencido Ficticio');
+    [$ahoraEntry, $vencidoEntry] = [$this->world->entryOf($ahora), $this->world->entryOf($vencido)];
+
+    dayTab($this->world)
+        ->assertSeeInOrder(['Docente Vencido Ficticio', 'Se acabó su turno', 'Su turno ya terminó: para darle otro, usa «Cambiar turno».'])
+        ->assertSeeHtml('data-testid="day-move-'.$vencidoEntry->id.'"')
+        ->assertDontSeeHtml('data-testid="day-extend-'.$vencidoEntry->id.'"')
+        ->assertSeeInOrder(['Docente Ahora Ficticio', 'En su turno', 'Su turno ya empezó: ya no se intercambia.'])
+        ->assertSeeHtml('data-testid="day-reasons-'.$ahoraEntry->id.'"')
+        ->assertSeeHtml('data-testid="day-reasons-'.$vencidoEntry->id.'"');
+});
+
+it('SEL-29: un intercambio con quien ya se le pasó el turno, llamado directo, sale como error y no cambia nada', function () {
+    $dos = dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Dos Ficticio');
+    $falto = dayTabTeacher($this->world, dayTabClock('08:00'), 2, 'Docente Faltó Ficticio', ['status' => SelectionEntryStatus::PendingExtra]);
+
+    dayTab($this->world)
+        ->call('openSwap', $this->world->entryOf($dos)->id)
+        ->set('swapWith', $this->world->entryOf($falto)->id)
+        ->call('swap')
+        ->assertHasErrors('swapWith')
+        ->assertSee('Su turno ya empezó: ya no se intercambia.');
+
+    expect($this->world->entryOf($dos)->slot_starts_at->equalTo(dayTabClock('10:00')))->toBeTrue()
+        ->and($this->world->entryOf($falto)->slot_starts_at->equalTo(dayTabClock('08:00')))->toBeTrue();
+});
+
+it('SEL-25: «Al final de hoy» no propone una hora que ya pasó: si el último turno del día ya terminó, propone el minuto siguiente', function () {
+    CarbonImmutable::setTestNow(dayTabClock('10:40:30'));
+    $falto = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Faltó Ficticio', ['status' => SelectionEntryStatus::PendingExtra]);
+    dayTabTeacher($this->world, dayTabClock('10:00'), 2, 'Docente Dos Ficticio', ['status' => SelectionEntryStatus::Done]);
+
+    dayTab($this->world)
+        ->call('openMove', $this->world->entryOf($falto)->id)
+        ->call('endOfDay')
+        ->assertSet('moveOn', '2027-01-04')
+        ->assertSet('moveAt', '10:41');
+});
+
+it('SEL-30: el día elegido se queda aunque se mueva su último turno: dice que no tiene turnos', function () {
+    $manana = dayTabTeacher($this->world, dayTabClock('09:00', '2027-01-05'), 1, 'Docente Mañana Ficticio');
+    dayTabTeacher($this->world, dayTabClock('09:00'), 2, 'Docente Hoy Ficticio');
+
+    dayTab($this->world)
+        ->set('day', '2027-01-05')
+        ->call('openMove', $this->world->entryOf($manana)->id)
+        ->set('moveOn', '2027-01-04')
+        ->set('moveAt', '12:00')
+        ->call('moveTurn')
+        ->assertHasNoErrors()
+        ->call('$refresh')
+        ->assertSet('day', '2027-01-05')
+        ->assertSee('Sin turnos este día.')
+        ->assertDontSee('Docente Hoy Ficticio');
+});
+
+it('SEL-30: cada botón de la fila lleva en su nombre accesible al docente, y el motivo de uno deshabilitado está ligado a él', function () {
+    $uno = dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Uno Ficticio');
+    $sinCorreo = dayTabTeacher($this->world, dayTabClock('10:30'), 2, 'Docente Sin Correo Ficticio');
+    $sinCorreo->forceFill(['institutional_email' => null])->save();
+
+    $html = dayTab($this->world)
+        ->assertSeeHtml('aria-label="Dar más tiempo a Docente Uno Ficticio"')
+        ->assertSeeHtml('aria-label="Cambiar turno de Docente Uno Ficticio"')
+        ->assertSeeHtml('aria-label="Intercambiar el turno de Docente Uno Ficticio"')
+        ->assertSeeHtml('aria-label="Enviar credenciales a Docente Uno Ficticio"')
+        ->html();
+
+    expect($html)->toMatch('/<button(?=[^>]*aria-describedby="credentials-reason-'.$sinCorreo->id.'")[^>]*data-testid="day-credentials-'.$sinCorreo->id.'"/')
+        ->toContain('id="credentials-reason-'.$sinCorreo->id.'"');
+});
+
+it('SEL-30: en borrador la pestaña muestra los turnos propuestos de solo lectura: sin acciones de turno, sin «Ahora» ni «En su turno», con credenciales', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Draft]);
+    $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
+    dayTabTeacher($this->world, dayTabClock('09:30'), 2, 'Docente Dos Ficticio');
+    $entry = $this->world->entryOf($uno);
+
+    Livewire::actingAs($this->world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $this->world->selection->id])
+        ->assertSeeHtml('data-testid="tab-day"')
+        ->call('setTab', 'dia')
+        ->assertSeeLivewire('staffing::components.selection-day');
+
+    dayTab($this->world)
+        ->assertSee('Es un borrador: estos son los turnos que propone.')
+        ->assertSeeInOrder(['09:00', '09:30', 'Docente Uno Ficticio', 'Turno propuesto', '09:30', '10:00', 'Docente Dos Ficticio', 'Turno propuesto'])
+        ->assertDontSee('Ahora')
+        ->assertDontSee('En su turno')
+        ->assertDontSeeHtml('data-testid="day-extend-'.$entry->id.'"')
+        ->assertDontSeeHtml('data-testid="day-move-'.$entry->id.'"')
+        ->assertDontSeeHtml('data-testid="day-swap-'.$entry->id.'"')
+        ->assertDontSeeHtml('data-testid="day-reasons-'.$entry->id.'"')
+        ->assertSeeHtml('data-testid="day-credentials-'.$uno->id.'"')
+        ->assertSeeHtml('data-testid="day-credentials-all"');
+});
+
+it('SEL-30: en borrador, «Dar más tiempo», «Cambiar turno» e «Intercambiar con…» llamados directo se niegan con su motivo y no cambian nada', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Draft]);
+    $uno = dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Uno Ficticio');
+    $dos = dayTabTeacher($this->world, dayTabClock('10:30'), 2, 'Docente Dos Ficticio');
+    [$unoEntry, $dosEntry] = [$this->world->entryOf($uno), $this->world->entryOf($dos)];
+
+    dayTab($this->world)
+        ->call('openExtend', $unoEntry->id)
+        ->call('extend', 10)
+        ->assertHasErrors('minutes')
+        ->assertSee('La selección está en borrador')
+        ->call('openMove', $unoEntry->id)
+        ->set('moveAt', '12:00')
+        ->call('moveTurn')
+        ->assertHasErrors('moveOn')
+        ->call('openSwap', $unoEntry->id)
+        ->set('swapWith', $dosEntry->id)
+        ->call('swap')
+        ->assertHasErrors('swapWith');
+
+    expect($this->world->entryOf($uno))
+        ->slot_starts_at->equalTo(dayTabClock('10:00'))->toBeTrue()
+        ->slot_ends_at->equalTo(dayTabClock('10:30'))->toBeTrue()
+        ->and($this->world->entryOf($dos)->slot_starts_at->equalTo(dayTabClock('10:30')))->toBeTrue();
+    Notification::assertNothingSent();
+});
+
+it('CF-11: en borrador las credenciales sí se mandan, una por una y a los del día', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Draft]);
+    $uno = dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Uno Ficticio');
+    $dos = dayTabTeacher($this->world, dayTabClock('10:30'), 2, 'Docente Dos Ficticio');
+
+    dayTab($this->world)
+        ->call('askCredentials', $uno->id)
+        ->call('sendCredentials')
+        ->assertHasNoErrors()
+        ->call('askDayCredentials')
+        ->assertSee('1 docente')
+        ->call('sendDayCredentials')
+        ->assertSee('Se mandaron a la cola 1 de 1.');
+
+    expect($uno->user->fresh()->credentials_sent_at)->not->toBeNull()
+        ->and($dos->user->fresh()->credentials_sent_at)->not->toBeNull();
+});
+
+it('SEL-30: un borrador sin horario de turnos lo dice en lugar de una línea de tiempo vacía', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Draft, 'starts_at' => null]);
+    $this->world->teacher(name: 'Docente Sin Turno Ficticio', entry: ['slot_starts_at' => null, 'slot_ends_at' => null]);
+
+    dayTab($this->world)
+        ->assertSee('Todavía no hay horario de turnos')
+        ->assertDontSee('Docente Sin Turno Ficticio')
+        ->assertDontSee('Sin turnos este día.');
 });
 
 it('SEL-30: el refresco de cada 10 s no cierra un cajón abierto ni pierde lo escrito', function () {
@@ -424,7 +641,7 @@ it('SEL-30: un renglón o un docente de otra selección no se encuentra', functi
     dayTab($this->world)->call($method, $id)->assertNotFound();
 })->with(['openExtend', 'openMove', 'openSwap', 'askCredentials']);
 
-it('SEL-30: el admin ve la pestaña «Turnos del día» con la selección publicada, no en borrador', function () {
+it('SEL-30: el admin ve la pestaña «Turnos del día» con la selección publicada, no con una cancelada', function () {
     $this->world->selection->update(['status' => SelectionStatus::Published, 'starts_at' => dayTabClock('10:00')]);
     dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Uno Ficticio');
 
@@ -434,7 +651,7 @@ it('SEL-30: el admin ve la pestaña «Turnos del día» con la selección public
         ->assertSet('tab', 'dia')
         ->assertSeeLivewire('staffing::components.selection-day');
 
-    $this->world->selection->update(['status' => SelectionStatus::Draft]);
+    $this->world->selection->update(['status' => SelectionStatus::Cancelled]);
 
     Livewire::actingAs($this->world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $this->world->selection->id])
         ->assertDontSee('Turnos del día')

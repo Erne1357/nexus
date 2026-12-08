@@ -10,6 +10,7 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Notifications\SelectionTurnStarting;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -204,6 +205,20 @@ it('SEL-25: un jefe de departamento no ve «Cambiar turno» ni puede cambiar un 
 
     expect($jefe->can('manage', $world->selection))->toBeFalse()
         ->and($world->entryOf($teacher)->slot_starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue();
+});
+
+it('SEL-25: la Action se autoriza sola: un jefe de departamento que la llama recibe AuthorizationException y nada cambia', function () {
+    Notification::fake();
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $teacher = $world->teacher(slotStartsAt: moveTurnAt('10:00'));
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $world->department->id])->create();
+
+    expect(fn () => app(MoveSelectionTurn::class)->handle($world->entryOf($teacher), moveTurnAt('12:00'), $jefe))
+        ->toThrow(AuthorizationException::class);
+
+    expect($world->entryOf($teacher)->slot_starts_at->equalTo(moveTurnAt('10:00')))->toBeTrue()
+        ->and(Activity::query()->where('event', 'selection_turn_moved')->exists())->toBeFalse();
+    Notification::assertNothingSent();
 });
 
 it('SEL-25: si el aviso al docente falla, el turno queda movido y no se lanza la excepción', function () {

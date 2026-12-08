@@ -9,7 +9,9 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -35,15 +37,26 @@ final class MoveSelectionTurn
     public function __construct(private readonly RecomputeSelectionOrder $recompute) {}
 
     /**
-     * Por qué no se puede cambiar el turno de ese renglón, o null si se puede (sin mirar la hora nueva). El monitor lo usa
-     * para ofrecer «Cambiar turno» solo donde cabe.
+     * Por qué los turnos de esa selección ya no se cambian (SEL-25, SEL-28, SEL-29), o null si se pueden: publicada o en
+     * curso, antes de la ronda extra.
      */
-    public static function refusal(Selection $selection, SelectionEntry $entry): ?string
+    public static function selectionRefusal(Selection $selection): ?string
     {
         return match (true) {
             $selection->status === SelectionStatus::Draft => 'La selección está en borrador: el horario se cambia en el paso «Horario de turnos».',
             $selection->status === SelectionStatus::ExtraRound => 'Ya empezó la ronda extra: los turnos ya no se mueven.',
             $selection->status !== SelectionStatus::Published && $selection->status !== SelectionStatus::Running => 'La selección está '.mb_strtolower($selection->status->label()).': los turnos ya no se mueven.',
+            default => null,
+        };
+    }
+
+    /**
+     * Por qué no se puede cambiar el turno de ese renglón, o null si se puede (sin mirar la hora nueva). El monitor y
+     * «Turnos del día» lo usan para ofrecer «Cambiar turno» solo donde cabe.
+     */
+    public static function refusal(Selection $selection, SelectionEntry $entry): ?string
+    {
+        return self::selectionRefusal($selection) ?? match (true) {
             $entry->isPriorChoice() => 'Trae elección previa (SEL-16): no tiene turno.',
             $entry->status === SelectionEntryStatus::Done => 'Ya terminó su carga: su turno ya no se mueve.',
             $entry->status === SelectionEntryStatus::Unresolved => 'Quedó sin resolver: su turno ya no se mueve.',
@@ -53,10 +66,13 @@ final class MoveSelectionTurn
     }
 
     /**
+     * @throws AuthorizationException si quien actúa no administra la selección
      * @throws ValidationException con la clave `starts_at`
      */
     public function handle(SelectionEntry $entry, CarbonImmutable $startsAt, User $actor): SelectionEntry
     {
+        Gate::forUser($actor)->authorize('manage', $entry->selection);
+
         $startsAt = $startsAt->setTimezone(config('app.timezone'));
 
         [$selection, $entry] = DB::transaction(function () use ($entry, $startsAt, $actor): array {

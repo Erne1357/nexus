@@ -5,7 +5,10 @@ namespace App\Modules\Staffing\Actions\Selection;
 use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Actions\Selection\Concerns\ReschedulesSelectionTurns;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
+use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +36,20 @@ final class ExtendSelectionTurn
     public function __construct(private readonly RecomputeSelectionOrder $recompute) {}
 
     /**
+     * Por qué no se le puede dar más tiempo a ese renglón, o null si se puede (sin mirar los minutos): las condiciones de
+     * SEL-25 (MoveSelectionTurn::refusal) y que espere con su turno sin terminar. «Turnos del día» lo usa para ofrecer
+     * «Dar más tiempo» solo donde cabe y decir por qué no.
+     */
+    public static function refusal(Selection $selection, SelectionEntry $entry, ?CarbonInterface $now = null): ?string
+    {
+        return MoveSelectionTurn::refusal($selection, $entry) ?? match (true) {
+            $entry->slot_ends_at === null => 'No tiene turno.',
+            $entry->status !== SelectionEntryStatus::Waiting || $entry->slot_ends_at->lessThanOrEqualTo($now ?? CarbonImmutable::now()) => 'Su turno ya terminó: para darle otro, usa «Cambiar turno».',
+            default => null,
+        };
+    }
+
+    /**
      * @return SelectionEntry el renglón con su fin nuevo (`slot_ends_at`)
      *
      * @throws AuthorizationException si quien actúa no administra la selección
@@ -50,11 +67,7 @@ final class ExtendSelectionTurn
             $selection = $this->lockSelectionTurns($entry->selection_id);
             $entry = SelectionEntry::query()->lockForUpdate()->findOrFail($entry->getKey())->load('teacher.user');
 
-            $refusal = MoveSelectionTurn::refusal($selection, $entry) ?? match (true) {
-                $entry->slot_ends_at === null => 'No tiene turno.',
-                $entry->status !== SelectionEntryStatus::Waiting || ! $entry->slot_ends_at->isFuture() => 'Su turno ya terminó: para darle otro, usa «Cambiar turno».',
-                default => null,
-            };
+            $refusal = self::refusal($selection, $entry);
 
             if ($refusal !== null) {
                 throw ValidationException::withMessages(['minutes' => $refusal]);

@@ -53,12 +53,16 @@ final class SelectionMonitorQuery
     ) {}
 
     /**
-     * @return array{current: ?SelectionEntry, current_name: ?string, rows: list<Row>, prior: list<Row>, done: int, total: int, groups_taken: int, groups_total: int, hours_taken: int, hours_total: int, waiting: int, extra: list<Row>, unresolved: list<Row>, access: Access}
+     * `current` es el primero en turno por lugar; `in_turn`, todos los que están en su turno ahora: con turnos encimados
+     * (SEL-25, SEL-28) pueden ser varios, y cada fila lo dice en `current`.
+     *
+     * @return array{current: ?SelectionEntry, in_turn: list<Row>, rows: list<Row>, prior: list<Row>, done: int, total: int, groups_taken: int, groups_total: int, hours_taken: int, hours_total: int, waiting: int, extra: list<Row>, unresolved: list<Row>, access: Access}
      */
     public function for(Selection $selection, CarbonImmutable $now): array
     {
         $entries = $selection->entries()->with('teacher:id,name')->orderBy('position')->orderBy('id')->get();
-        $current = $this->turns->currentEntry($selection, $now);
+        $inTurn = $this->turns->entriesInTurn($selection, $now);
+        $inTurnIds = $inTurn->modelKeys();
 
         $groups = $this->groups->of($selection)
             ->join('subjects', 'subjects.id', '=', 'groups.subject_id')
@@ -71,7 +75,7 @@ final class SelectionMonitorQuery
 
         // PL-03: con plaza administrativa no hay banda; la fila lleva sus horas administrativas en lugar del objetivo.
         $administrative = $this->targets->administrativeForTerm(Term::query()->whereKey($selection->term_id)->firstOrFail(), $entries->whereNotNull('teacher_id')->pluck('teacher_id')->all());
-        $rows = $entries->map(function (SelectionEntry $entry) use ($byTeacher, $current, $access, $measured, $targets, $administrative): array {
+        $rows = $entries->map(function (SelectionEntry $entry) use ($byTeacher, $inTurnIds, $access, $measured, $targets, $administrative): array {
             $taken = $byTeacher->get($entry->teacher_id, collect());
 
             return [
@@ -83,7 +87,7 @@ final class SelectionMonitorQuery
                 'administrative' => $administrative[$entry->teacher_id] ?? null,
                 'target' => $targets[$entry->teacher_id] ?? TeachingHours::fromCsvHours((int) $entry->base_hours),
                 'groups' => $taken->pluck('code')->sort()->values()->all(),
-                'current' => $current?->getKey() === $entry->getKey(),
+                'current' => in_array($entry->getKey(), $inTurnIds, true),
                 'access' => $access[$entry->teacher_id]['state'] ?? 'pending',
                 // SEL-16 ampliada: «pending» (falta confirmar sus horas de más), «confirmed» o nulo.
                 'confirmation' => match (true) {
@@ -107,8 +111,8 @@ final class SelectionMonitorQuery
         $taken = $groups->whereNotNull('teacher_id');
 
         return [
-            'current' => $current,
-            'current_name' => $rows->firstWhere('current', true)['name'] ?? null,
+            'current' => $inTurn->first(),
+            'in_turn' => $rows->where('current', true)->values()->all(),
             'rows' => $rows->reject(fn (array $row): bool => $row['entry']->isPriorChoice())->values()->all(),
             // SEL-16: quien ya trae sus grupos no tiene turno; sale aparte y no cuenta en el avance de los turnos.
             'prior' => $rows->filter(fn (array $row): bool => $row['entry']->isPriorChoice())->values()->all(),

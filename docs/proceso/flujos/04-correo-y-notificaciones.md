@@ -400,7 +400,9 @@ $notified += $this->notifyHolders->handle($heads, new ProposalSubmitted($proposa
   `failed_jobs`). A diferencia de los demás avisos, se encola antes del commit de quien lo manda: si no se puede encolar,
   la contraseña no cambia. Si se encola y el servicio de correo no lo entrega (la cola agota sus intentos), la contraseña
   nueva ya quedó: el correo queda «Fallido» y el admin lo reintenta en «Correos y colas», donde llega la misma
-  contraseña, o vuelve a mandar las credenciales, que llegan con otra. Si la cola está detenida, el correo queda
+  contraseña, o vuelve a mandar las credenciales, que llegan con otra. En «Turnos del día» del orden de selección la
+  línea de acceso del docente lo dice («El correo de credenciales no salió: vuelve a enviarlas», sin el error), leído del
+  registro de correos: el último de tipo `TemporaryCredentials` de su usuario o de su correo institucional. Si la cola está detenida, el correo queda
   pendiente, no fallido, y sale cuando la cola vuelve a correr. Antes de cambiar nada, `SendTemporaryCredentials` revisa
   que el correo salga de verdad: con el transporte `log` o `array` no lo manda, porque la contraseña quedaría escrita en
   el registro (ADR-0024, la misma comprobación `MailConnectionQuery::keepsMailInClear()` con la que el enlace de

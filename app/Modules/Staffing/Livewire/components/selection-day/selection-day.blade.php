@@ -1,7 +1,9 @@
 @php
     $states = [
+        'proposed' => ['Turno propuesto', 'neutral', 'o-calendar'],
         'in_turn' => ['En su turno', 'info', 'o-clock'],
         'waiting' => ['Espera su turno', 'neutral', 'o-calendar'],
+        'expired' => ['Se acabó su turno (pasa a la ronda extra)', 'warning', 'o-clock'],
         'done' => ['Terminó', 'success', 'o-check-circle'],
         'missed' => ['Se le pasó el turno (ronda extra)', 'warning', 'o-exclamation-triangle'],
         'closed_short' => ['Cerró con menos horas (ronda extra)', 'warning', 'o-clock'],
@@ -19,12 +21,16 @@
             <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" wire:click="askDayCredentials" spinner="askDayCredentials" data-testid="day-credentials-all" />
         </div>
 
-        @if ($readOnly)
+        @if ($draft)
+            <x-alert title="Es un borrador: estos son los turnos que propone." description="Los turnos se cambian después de publicarla: al publicar se recalcula el orden. Las credenciales sí se pueden enviar desde ahora." icon="o-pencil" class="alert-info mt-4" data-testid="day-draft" />
+        @elseif ($readOnly)
             <x-alert :title="$readOnly" description="Las credenciales se siguen pudiendo enviar." icon="o-lock-closed" class="alert-info mt-4" data-testid="day-read-only" />
         @endif
 
-        @if ($turns === [])
-            <p class="mt-4 text-sm text-neutral">Este día no tiene turnos.</p>
+        @if (! $scheduled)
+            <p class="mt-4 text-sm text-neutral" data-testid="day-no-schedule">Todavía no hay horario de turnos: sale cuando se pone el horario del borrador.</p>
+        @elseif ($turns === [])
+            <p class="mt-4 text-sm text-neutral" data-testid="day-empty">Sin turnos este día.</p>
         @endif
 
         <ol class="mt-4 space-y-3" aria-label="Turnos del día">
@@ -51,6 +57,7 @@
                                 $teacherId = (string) $row['entry']->teacher_id;
                                 $entryId = (string) $row['entry']->id;
                                 $blocker = $access['blocker'] ?? $mailBlocker;
+                                $name = $row['name'];
                             @endphp
                             <li class="space-y-1 py-2" wire:key="day-row-{{ $entryId }}" data-testid="day-row-{{ $entryId }}">
                                 <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -63,7 +70,10 @@
                                     @if (! $access['has_user'])
                                         <span>Sin acceso: no tiene usuario</span>
                                     @else
-                                        @if ($access['credentials_at'])
+                                        @if ($access['credentials_failed'])
+                                            {{-- El detalle del error está en «Correos y colas». --}}
+                                            <span class="inline-flex items-center gap-1 font-semibold text-warning" data-testid="day-credentials-failed-{{ $teacherId }}"><x-icon name="o-exclamation-triangle" class="h-4 w-4" aria-hidden="true" />El correo de credenciales no salió: vuelve a enviarlas</span>
+                                        @elseif ($access['credentials_at'])
                                             <span>Credenciales enviadas el {{ $access['credentials_at']->locale('es')->isoFormat($when) }}</span>
                                         @elseif ($access['invited_at'])
                                             <span>Invitación enviada el {{ $access['invited_at']->locale('es')->isoFormat($when) }}</span>
@@ -79,22 +89,26 @@
                                     @endif
                                 </p>
                                 <div class="flex flex-wrap items-center gap-x-1 gap-y-1">
-                                    @if ($extendable($row))
-                                        <x-button label="Dar más tiempo" icon="o-plus-circle" class="btn-ghost btn-sm" wire:click="openExtend('{{ $entryId }}')" spinner="openExtend('{{ $entryId }}')" data-testid="day-extend-{{ $entryId }}" />
+                                    @if ($row['refusals']['extend'] === null)
+                                        <x-button label="Dar más tiempo" icon="o-plus-circle" class="btn-ghost btn-sm" wire:click="openExtend('{{ $entryId }}')" spinner="openExtend('{{ $entryId }}')" aria-label="Dar más tiempo a {{ $name }}" data-testid="day-extend-{{ $entryId }}" />
                                     @endif
-                                    @if ($movable($row))
-                                        <x-button label="Cambiar turno" icon="o-clock" class="btn-ghost btn-sm" wire:click="openMove('{{ $entryId }}')" spinner="openMove('{{ $entryId }}')" data-testid="day-move-{{ $entryId }}" />
+                                    @if ($row['refusals']['move'] === null)
+                                        <x-button label="Cambiar turno" icon="o-clock" class="btn-ghost btn-sm" wire:click="openMove('{{ $entryId }}')" spinner="openMove('{{ $entryId }}')" aria-label="Cambiar turno de {{ $name }}" data-testid="day-move-{{ $entryId }}" />
                                     @endif
-                                    @if ($swappable($row))
-                                        <x-button label="Intercambiar con…" icon="o-arrows-right-left" class="btn-ghost btn-sm" wire:click="openSwap('{{ $entryId }}')" spinner="openSwap('{{ $entryId }}')" data-testid="day-swap-{{ $entryId }}" />
+                                    @if ($row['refusals']['swap'] === null)
+                                        <x-button label="Intercambiar con…" icon="o-arrows-right-left" class="btn-ghost btn-sm" wire:click="openSwap('{{ $entryId }}')" spinner="openSwap('{{ $entryId }}')" aria-label="Intercambiar el turno de {{ $name }}" data-testid="day-swap-{{ $entryId }}" />
                                     @endif
                                     @if ($blocker === null)
-                                        <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" wire:click="askCredentials('{{ $teacherId }}')" spinner="askCredentials('{{ $teacherId }}')" data-testid="day-credentials-{{ $teacherId }}" />
+                                        <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" wire:click="askCredentials('{{ $teacherId }}')" spinner="askCredentials('{{ $teacherId }}')" aria-label="Enviar credenciales a {{ $name }}" data-testid="day-credentials-{{ $teacherId }}" />
                                     @else
-                                        <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" disabled data-testid="day-credentials-{{ $teacherId }}" />
-                                        <span class="text-xs text-neutral">{{ $blocker }}</span>
+                                        <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" disabled aria-label="Enviar credenciales a {{ $name }}" aria-describedby="credentials-reason-{{ $teacherId }}" data-testid="day-credentials-{{ $teacherId }}" />
+                                        <span id="credentials-reason-{{ $teacherId }}" class="text-xs text-neutral">{{ $blocker }}</span>
                                     @endif
                                 </div>
+                                {{-- Por qué no aplica una acción de turno (de las Actions); con la selección entera de solo lectura lo dice el aviso de arriba --}}
+                                @if (! $readOnly && $row['reasons'] !== [])
+                                    <p class="text-xs text-neutral" data-testid="day-reasons-{{ $entryId }}">{{ implode(' ', $row['reasons']) }}</p>
+                                @endif
                             </li>
                         @endforeach
                     </ul>
@@ -210,6 +224,11 @@
             @if ($credentialsRow['access']['email'])
                 <p class="mt-2 break-all">Se enviará a {{ $credentialsRow['access']['email'] }}</p>
             @endif
+            @if ($credentialsRow['access']['credentials_failed'])
+                <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" title="El correo anterior de credenciales no salió." description="Nadie tiene esa contraseña: estas credenciales la reemplazan. El detalle del error está en «Correos y colas»." data-testid="credentials-previous-failed" />
+            @elseif ($credentialsRow['access']['credentials_at'])
+                <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" :title="'Ya se le mandaron credenciales el '.$credentialsRow['access']['credentials_at']->locale('es')->isoFormat($when).'.'" description="Si se las vuelves a enviar, la contraseña de ese correo deja de servir: solo sirve la del correo nuevo." data-testid="credentials-already-sent" />
+            @endif
             @if ($credentialsRow['access']['own_password'])
                 <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" title="El docente ya eligió su contraseña" description="Se reemplaza por la temporal: la suya deja de servir y se cierran sus sesiones abiertas." />
             @endif
@@ -220,25 +239,38 @@
         @enderror
         <x-slot:actions>
             <x-button label="Volver" wire:click="$set('showCredentials', false)" />
-            <x-button label="Enviar credenciales" icon="o-paper-airplane" class="btn-primary" wire:click="sendCredentials" spinner="sendCredentials" data-testid="credentials-confirm" />
+            @if ($credentialsRow)
+                <x-button label="Enviar credenciales" icon="o-paper-airplane" class="btn-primary" wire:click="sendCredentials" spinner="sendCredentials" data-testid="credentials-confirm" />
+            @endif
         </x-slot:actions>
     </x-modal>
 
-    {{-- CF-11: credenciales a los del día que nunca han entrado --}}
+    {{-- CF-11: credenciales a los del día que nunca han entrado ni las recibieron --}}
+    @php
+        $toSend = $dayCredentials['to_send'];
+        $alreadySent = $dayCredentials['already_sent'];
+    @endphp
     <x-modal wire:model="showDayCredentials" title="Enviar credenciales a los de este día" box-class="max-w-lg" data-testid="day-credentials-modal">
         @if ($dayResult === null)
             @if ($mailBlocker !== null)
                 <x-alert :title="$mailBlocker" icon="o-exclamation-triangle" class="alert-warning" />
-            @elseif ($neverEntered === [])
-                <p>Todos los docentes de este día ya entraron a Nexus alguna vez o no tienen usuario.</p>
+            @elseif ($toSend === [])
+                <p>No hay a quién enviárselas: los docentes de este día ya entraron a Nexus, ya las recibieron o no tienen usuario.</p>
             @else
-                <p>Se les enviarían a {{ count($neverEntered) }} {{ count($neverEntered) === 1 ? 'docente' : 'docentes' }} de este día que tienen usuario y nunca han entrado: a cada uno, una contraseña temporal propia a su correo institucional.</p>
+                <p>Se les enviarían a {{ count($toSend) }} {{ count($toSend) === 1 ? 'docente' : 'docentes' }} de este día que tienen usuario, nunca han entrado y nunca las recibieron: a cada uno, una contraseña temporal propia a su correo institucional.</p>
                 <ul class="mt-2 space-y-1 text-sm">
-                    @foreach ($neverEntered as $row)
-                        <li wire:key="never-{{ $row['entry']->id }}"><b>{{ $row['name'] }}</b> · <span class="font-mono break-all text-neutral">{{ $row['access']['email'] ?? 'sin correo institucional' }}</span></li>
+                    @foreach ($toSend as $row)
+                        <li wire:key="to-send-{{ $row['entry']->id }}"><b>{{ $row['name'] }}</b> · <span class="font-mono break-all text-neutral">{{ $row['access']['email'] ?? 'sin correo institucional' }}</span></li>
                     @endforeach
                 </ul>
-                <p class="mt-2 text-sm text-neutral">A quien ya se le enviaron antes se le cambia otra vez la contraseña y la anterior deja de servir.</p>
+            @endif
+            @if ($alreadySent !== [])
+                <p class="mt-3 text-sm">No se les vuelven a enviar, porque ya las recibieron (la contraseña de ese correo dejaría de servir):</p>
+                <ul class="mt-1 space-y-1 text-sm" data-testid="day-credentials-already-sent">
+                    @foreach ($alreadySent as $row)
+                        <li wire:key="already-sent-{{ $row['entry']->id }}"><b>{{ $row['name'] }}</b> · <span class="text-neutral">el {{ $row['access']['credentials_at']->locale('es')->isoFormat($when) }}</span></li>
+                    @endforeach
+                </ul>
             @endif
         @else
             <p class="font-semibold" data-testid="day-credentials-result">Se mandaron a la cola {{ $dayResult['sent'] }} de {{ $dayResult['total'] }}.</p>
@@ -253,8 +285,8 @@
         @endif
         <x-slot:actions>
             <x-button :label="$dayResult === null ? 'Volver' : 'Cerrar'" wire:click="$set('showDayCredentials', false)" />
-            @if ($dayResult === null && $neverEntered !== [] && $mailBlocker === null)
-                <x-button label="Enviar a {{ count($neverEntered) }}" icon="o-paper-airplane" class="btn-primary" wire:click="sendDayCredentials" spinner="sendDayCredentials" data-testid="day-credentials-all-confirm" />
+            @if ($dayResult === null && $toSend !== [] && $mailBlocker === null)
+                <x-button label="Enviar a {{ count($toSend) }}" icon="o-paper-airplane" class="btn-primary" wire:click="sendDayCredentials" spinner="sendDayCredentials" data-testid="day-credentials-all-confirm" />
             @endif
         </x-slot:actions>
     </x-modal>

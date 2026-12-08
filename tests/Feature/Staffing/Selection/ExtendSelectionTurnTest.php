@@ -170,6 +170,22 @@ it('SEL-28: con el reloj, el alargado no vence a su hora anterior y el siguiente
         ->and($world->selection->fresh()->status)->toBe(SelectionStatus::Running);
 });
 
+it('SEL-28: alargar el último turno: el reloj a la hora anterior no cierra la primera ronda', function () {
+    Notification::fake();
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->selection->update(['first_round_ends_at' => extendTurnClock('09:30')]);
+    $last = $world->teacher(slotStartsAt: extendTurnClock('09:00'), name: 'Docente Último Ficticio');
+
+    app(ExtendSelectionTurn::class)->handle($world->entryOf($last), 20, $world->admin);
+
+    CarbonImmutable::setTestNow(extendTurnClock('09:30'));
+    app(AdvanceSelections::class)->handle(extendTurnClock('09:30'));
+
+    expect($world->selection->fresh()->status)->toBe(SelectionStatus::Running)
+        ->and($world->selection->fresh()->first_round_ends_at->equalTo(extendTurnClock('09:50')))->toBeTrue()
+        ->and($world->entryOf($last)->status)->toBe(SelectionEntryStatus::Waiting);
+});
+
 it('SEL-28: con el turno alargado encimado al siguiente, los dos docentes toman grupos a la vez', function () {
     Notification::fake();
     $world = SelectionWorld::create(SelectionStatus::Running);

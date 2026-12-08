@@ -17,6 +17,8 @@ use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\SelectionCancelled;
+use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -136,6 +138,31 @@ it('el monitor muestra el turno y el avance de una selección publicada', functi
         ->assertSee('Rosa Medina Soto')
         ->assertSee('Ahora')
         ->assertSeeHtml('wire:poll.10s');
+});
+
+it('SEL-28: con dos turnos encimados, el monitor marca a los dos docentes en turno y los nombra a los dos', function () {
+    $selection = Selection::factory()->create(['status' => SelectionStatus::Running, 'starts_at' => now()->subHour()]);
+    $first = Teacher::factory()->create(['name' => 'Rosa Medina Soto']);
+    $second = Teacher::factory()->create(['name' => 'Luis Gómez Ruiz']);
+    SelectionEntry::factory()->for($selection)->create([
+        'teacher_id' => $first->id, 'position' => 1, 'slot_index' => 0,
+        'slot_starts_at' => now()->subMinutes(35), 'slot_ends_at' => now()->addMinutes(10),
+    ]);
+    SelectionEntry::factory()->for($selection)->create([
+        'teacher_id' => $second->id, 'position' => 2, 'slot_index' => 1,
+        'slot_starts_at' => now()->subMinutes(5), 'slot_ends_at' => now()->addMinutes(25),
+    ]);
+
+    $monitor = app(SelectionMonitorQuery::class)->for($selection, CarbonImmutable::now());
+
+    expect(collect($monitor['rows'])->where('current', true)->pluck('name')->all())->toBe(['Rosa Medina Soto', 'Luis Gómez Ruiz'])
+        ->and(collect($monitor['in_turn'])->pluck('name')->all())->toBe(['Rosa Medina Soto', 'Luis Gómez Ruiz']);
+
+    $html = Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin', ['seleccion' => $selection->id])
+        ->assertSeeInOrder(['En turno', '1 y 2', 'Ahora', 'Rosa Medina Soto', 'Luis Gómez Ruiz'])
+        ->html();
+
+    expect(substr_count($html, '<td>En turno</td>'))->toBe(2);
 });
 
 it('PL-01: el monitor muestra las horas frente a grupo, igual que el docente, y no las 40 h del CSV', function () {

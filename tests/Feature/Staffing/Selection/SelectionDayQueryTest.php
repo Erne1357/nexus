@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Enums\PasswordOrigin;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Queries\SelectionDayQuery;
@@ -77,6 +79,8 @@ it('SEL-30: marca «En su turno» a cada docente dentro de su propio turno aunqu
     $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 08:00'), position: 4, name: 'Docente Faltó Ficticio', entry: ['status' => SelectionEntryStatus::PendingExtra]);
     $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 08:00'), position: 5, name: 'Docente Corto Ficticio', entry: ['slot_index' => 3, 'status' => SelectionEntryStatus::PendingExtra, 'closed_at' => selectionDayClock('2027-01-04 08:20')]);
     $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 08:30'), position: 6, name: 'Docente Terminó Ficticio', entry: ['status' => SelectionEntryStatus::Done]);
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00'), position: 7, name: 'Docente Vencido Ficticio', entry: ['slot_index' => 6]);
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:20'), position: 8, name: 'Docente Listo Ficticio', entry: ['slot_index' => 7, 'status' => SelectionEntryStatus::Done]);
 
     $rows = collect(selectionDayOf($world)['rows'])->keyBy('name');
 
@@ -85,14 +89,24 @@ it('SEL-30: marca «En su turno» a cada docente dentro de su propio turno aunqu
         ->and($rows['Docente Después Ficticio'])->in_turn->toBeFalse()->passed->toBeFalse()->state->toBe('waiting')
         ->and($rows['Docente Faltó Ficticio'])->in_turn->toBeFalse()->passed->toBeTrue()->state->toBe('missed')
         ->and($rows['Docente Corto Ficticio'])->state->toBe('closed_short')
-        ->and($rows['Docente Terminó Ficticio'])->state->toBe('done');
+        ->and($rows['Docente Terminó Ficticio'])->state->toBe('done')
+        ->and($rows['Docente Vencido Ficticio'])->state->toBe('expired')->passed->toBeTrue()->in_turn->toBeFalse();
 
-    $turns = collect(selectionDayOf($world)['turns'])->keyBy(fn (array $turn): string => $turn['starts_at']->format('H:i'));
+    // SEL-30: el motivo de cada acción de turno que no aplica (null si aplica), de las Actions mismas.
+    expect($rows['Docente Alargado Ficticio']['refusals'])->toBe(['move' => null, 'extend' => null, 'swap' => 'Su turno ya empezó: ya no se intercambia.'])
+        ->and($rows['Docente Después Ficticio']['refusals'])->toBe(['move' => null, 'extend' => null, 'swap' => null])
+        ->and($rows['Docente Vencido Ficticio']['refusals'])->toBe(['move' => null, 'extend' => 'Su turno ya terminó: para darle otro, usa «Cambiar turno».', 'swap' => 'Su turno ya empezó: ya no se intercambia.'])
+        ->and($rows['Docente Terminó Ficticio']['refusals']['move'])->toBe('Ya terminó su carga: su turno ya no se mueve.');
 
-    expect($turns['09:00'])->now->toBeTrue()->past->toBeFalse()->minutes->toBe(50)->overlaps->toBe(['Docente Siguiente Ficticio'])
-        ->and($turns['09:30'])->now->toBeTrue()->overlaps->toBe(['Docente Alargado Ficticio'])
-        ->and($turns['10:00'])->now->toBeFalse()->past->toBeFalse()->overlaps->toBe([])
-        ->and($turns['08:00'])->now->toBeFalse()->past->toBeTrue();
+    $turns = collect(selectionDayOf($world)['turns'])->keyBy(fn (array $turn): string => $turn['starts_at']->format('H:i').'-'.$turn['ends_at']->format('H:i'));
+
+    // «Ahora» solo si alguien del turno está en su turno; se encima solo con quien todavía puede elegir.
+    expect($turns['09:00-09:50'])->now->toBeTrue()->past->toBeFalse()->minutes->toBe(50)->overlaps->toBe(['Docente Siguiente Ficticio'])
+        ->and($turns['09:30-10:00'])->now->toBeTrue()->overlaps->toBe(['Docente Alargado Ficticio'])
+        ->and($turns['09:20-09:50'])->now->toBeFalse()->overlaps->toBe([])
+        ->and($turns['09:00-09:30'])->now->toBeFalse()->past->toBeTrue()->overlaps->toBe([])
+        ->and($turns['10:00-10:30'])->now->toBeFalse()->past->toBeFalse()->overlaps->toBe([])
+        ->and($turns['08:00-08:30'])->now->toBeFalse()->past->toBeTrue();
 });
 
 it('SEL-30: con la ronda extra, la selección terminada o sin resolver, nadie está «En su turno» de la primera ronda', function () {
@@ -147,6 +161,12 @@ it('SEL-30: la primera hora libre del día es el fin del último turno, aunque s
 
     expect(selectionDayOf($world, '2027-01-04')['free_at']->equalTo(selectionDayClock('2027-01-04 10:20')))->toBeTrue()
         ->and(selectionDayOf($world, '2027-01-05')['free_at']->equalTo(selectionDayClock('2027-01-05 13:30')))->toBeTrue();
+
+    // Hoy, si el último turno ya terminó, la primera hora libre es ahora, redondeada al minuto siguiente.
+    CarbonImmutable::setTestNow(selectionDayClock('2027-01-04 10:40:30'));
+
+    expect(selectionDayOf($world, '2027-01-04')['free_at']->equalTo(selectionDayClock('2027-01-04 10:41')))->toBeTrue()
+        ->and(selectionDayOf($world, '2027-01-05')['free_at']->equalTo(selectionDayClock('2027-01-05 13:30')))->toBeTrue();
 });
 
 it('SEL-30: el día por omisión es hoy si hoy tiene turnos, si no el siguiente con turnos, y si ya pasaron todos el último; el día es el de la zona de la selección', function () {
@@ -156,13 +176,63 @@ it('SEL-30: el día por omisión es hoy si hoy tiene turnos, si no el siguiente 
     $world->teacher(slotStartsAt: selectionDayClock('2027-01-07 09:00'), position: 2, name: 'Docente Jueves Ficticio');
 
     expect(selectionDayOf($world))->day->toBe('2027-01-05')->days->toBe(['2027-01-05', '2027-01-07'])
-        ->and(selectionDayOf($world, '2027-02-01')['day'])->toBe('2027-01-05');
+        ->and(selectionDayOf($world, 'mañana')['day'])->toBe('2027-01-05')
+        ->and(selectionDayOf($world, '2027-02-31')['day'])->toBe('2027-01-05');
+
+    // Un día elegido sin turnos se queda (por ejemplo, después de mover su último turno): sin turnos.
+    expect(selectionDayOf($world, '2027-01-06'))->day->toBe('2027-01-06')->turns->toBe([]);
 
     CarbonImmutable::setTestNow(selectionDayClock('2027-01-07 08:00'));
     expect(selectionDayOf($world)['day'])->toBe('2027-01-07');
 
     CarbonImmutable::setTestNow(selectionDayClock('2027-01-09 08:00'));
     expect(selectionDayOf($world)['day'])->toBe('2027-01-07');
+});
+
+it('CF-11: a quién le llegarían las credenciales del día: a los de ese día con usuario que nunca han entrado ni recibido credenciales; los que ya las recibieron quedan aparte', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00'), position: 1, name: 'Docente Nuevo Ficticio')->user->forceFill(['password' => null])->save();
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:30'), position: 2, name: 'Docente Ya Recibió Ficticio')->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-03 18:00'), 'password_origin' => PasswordOrigin::Temporary])->save();
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 10:00'), position: 3, name: 'Docente Entró Ficticio')->user->forceFill(['last_login_at' => selectionDayClock('2027-01-02 12:00')])->save();
+    $sinUsuario = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 10:30'), position: 4, name: 'Docente Sin Usuario Ficticio');
+    $sinUsuario->forceFill(['user_id' => null])->save();
+    $world->teacher(slotStartsAt: selectionDayClock('2027-01-05 09:00'), position: 5, name: 'Docente Mañana Ficticio');
+
+    $credentials = selectionDayOf($world, '2027-01-04')['credentials'];
+
+    expect(array_column($credentials['to_send'], 'name'))->toBe(['Docente Nuevo Ficticio'])
+        ->and(array_column($credentials['already_sent'], 'name'))->toBe(['Docente Ya Recibió Ficticio'])
+        ->and($credentials['already_sent'][0]['access']['credentials_at']->equalTo(selectionDayClock('2027-01-03 18:00')))->toBeTrue();
+});
+
+it('CF-11: sabe si el último correo de credenciales no salió, y a ese docente las del día lo vuelven a incluir', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $failed = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00'), position: 1, name: 'Docente Falló Ficticio');
+    $failed->forceFill(['institutional_email' => 'fallo@cdjuarez.tecnm.mx'])->save();
+    $failed->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:00')])->save();
+    $pending = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:30'), position: 2, name: 'Docente Reenviado Ficticio');
+    $pending->forceFill(['institutional_email' => 'reenviado@cdjuarez.tecnm.mx'])->save();
+    $pending->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 09:00')])->save();
+    $sent = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 10:00'), position: 3, name: 'Docente Salió Ficticio');
+    $sent->forceFill(['institutional_email' => 'salio@cdjuarez.tecnm.mx'])->save();
+    $sent->user->forceFill(['credentials_sent_at' => selectionDayClock('2027-01-04 08:00')])->save();
+    // El registro liga el correo por su destino: aquí el usuario tiene otro correo, así que va sin `user_id`.
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'fallo@cdjuarez.tecnm.mx', 'user_id' => null, 'status' => MailStatus::Failed, 'error' => 'Unsupported mail transport []', 'sent_at' => selectionDayClock('2027-01-04 08:03')]);
+    // Falló uno anterior; el que se mandó después todavía no sale: no es un fallo del último envío.
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'reenviado@cdjuarez.tecnm.mx', 'user_id' => $pending->user_id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-04 08:03')]);
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'salio@cdjuarez.tecnm.mx', 'user_id' => $sent->user_id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-03 08:00')]);
+    MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'salio@cdjuarez.tecnm.mx', 'user_id' => $sent->user_id, 'status' => MailStatus::Sent, 'sent_at' => selectionDayClock('2027-01-04 08:01')]);
+    // Otro tipo de correo fallido no cuenta.
+    MailLog::factory()->create(['kind' => 'AccessInvitation', 'to' => 'salio@cdjuarez.tecnm.mx', 'user_id' => $sent->user_id, 'status' => MailStatus::Failed, 'sent_at' => selectionDayClock('2027-01-04 08:30')]);
+
+    $day = selectionDayOf($world, '2027-01-04');
+    $rows = collect($day['rows'])->keyBy('name');
+
+    expect($rows['Docente Falló Ficticio']['access']['credentials_failed'])->toBeTrue()
+        ->and($rows['Docente Reenviado Ficticio']['access']['credentials_failed'])->toBeFalse()
+        ->and($rows['Docente Salió Ficticio']['access']['credentials_failed'])->toBeFalse()
+        ->and(array_column($day['credentials']['to_send'], 'name'))->toBe(['Docente Falló Ficticio'])
+        ->and(array_column($day['credentials']['already_sent'], 'name'))->toBe(['Docente Reenviado Ficticio', 'Docente Salió Ficticio']);
 });
 
 it('SEL-30: lleva los grupos y las horas que lleva cada docente, como el monitor', function () {
@@ -184,6 +254,7 @@ it('SEL-30: arma el día con las mismas consultas sin importar cuántos docentes
             $teacher = $world->teacher(slotStartsAt: selectionDayClock('2027-01-04 09:00')->addMinutes(30 * $n), position: $n, name: "Docente {$n} Ficticio");
             $teacher->forceFill(['institutional_email' => "docente{$teachers}.{$n}@cdjuarez.tecnm.mx"])->save();
             $world->group("G{$n}")->update(['teacher_id' => $teacher->id]);
+            MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => "docente{$teachers}.{$n}@cdjuarez.tecnm.mx", 'status' => MailStatus::Failed]);
         }
 
         $selection = $world->selection->fresh();

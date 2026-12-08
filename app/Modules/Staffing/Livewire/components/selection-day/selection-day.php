@@ -9,7 +9,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\ExtendSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\SwapSelectionTurns;
-use App\Modules\Staffing\Enums\SelectionEntryStatus;
+use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionDayQuery;
@@ -17,7 +17,6 @@ use App\Modules\Staffing\Rules\SelectionMail;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -32,8 +31,10 @@ use Mary\Traits\Toast;
  * y por docente: «Dar más tiempo» (ExtendSelectionTurn, SEL-28), «Cambiar turno» con el atajo «Al final de hoy»
  * (MoveSelectionTurn, SEL-25), «Intercambiar con…» (SwapSelectionTurns, SEL-29) y «Enviar credenciales»
  * (SendTeacherCredentials, CF-11), que siempre pide confirmar con el correo de destino a la vista; y para todo el día,
- * «Enviar credenciales a los de este día» (los que tienen usuario y nunca han entrado). Terminada o en ronda extra, solo
- * se mandan credenciales.
+ * «Enviar credenciales a los de este día» (los que tienen usuario, nunca han entrado y nunca las recibieron;
+ * SelectionDayQuery decide quiénes). Lo que no aplica dice por qué, con el motivo de las Actions. Terminada o en ronda
+ * extra, solo se mandan credenciales; en borrador es la vista previa de los turnos propuestos, también solo con
+ * credenciales (las Actions de turno rechazan un borrador).
  *
  * Es su propio punto de entrada: cada acción y cada render pregunta a SelectionPolicy (`manage`) por la selección de
  * `selectionId` (bloqueado), y todo id que llega del navegador (renglón o docente) se busca dentro de esa selección. La
@@ -213,6 +214,10 @@ new class extends Component
         $this->showCredentials = true;
     }
 
+    /**
+     * Manda las credenciales del docente del modal. Solo a uno de la pestaña (un renglón con turno): queueTeacher no
+     * encuentra a otro.
+     */
     public function sendCredentials(): void
     {
         $teacher = $this->queueTeacher($this->teacherId);
@@ -238,13 +243,14 @@ new class extends Component
     }
 
     /**
-     * Las credenciales a cada docente del día con usuario que nunca ha entrado, una por una: lo que una no pudo no
-     * detiene a las demás, y cada una queda o no queda entera (CF-11).
+     * Las credenciales a cada docente del día que SelectionDayQuery dice (`credentials.to_send`: con usuario, nunca ha
+     * entrado y nunca se le mandaron), una por una: lo que una no pudo no detiene a las demás, y cada una queda o no
+     * queda entera (CF-11).
      */
     public function sendDayCredentials(): void
     {
         $selection = $this->managed();
-        $pending = $this->neverEntered(app(SelectionDayQuery::class)->for($selection, $this->day, CarbonImmutable::now())['turns']);
+        $pending = app(SelectionDayQuery::class)->for($selection, $this->day, CarbonImmutable::now())['credentials']['to_send'];
         $teachers = Teacher::query()->whereIn('id', $selection->entries()->select('teacher_id'))->whereIn('id', array_column(array_column($pending, 'entry'), 'teacher_id'))->get()->keyBy('id');
         $failed = [];
 
@@ -266,65 +272,32 @@ new class extends Component
         $this->day = $data['day'];
         $rows = collect($data['rows']);
         $current = $rows->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->entryId);
-        $swappable = fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null
-            && $row['entry']->status === SelectionEntryStatus::Waiting && $row['entry']->slot_starts_at->isFuture();
         $today = CarbonImmutable::now()->setTimezone(config('app.timezone'))->format('Y-m-d');
+        $moveStart = $this->showMove && $current !== null ? $this->moveStart() : null;
 
         return [
             'selection' => $selection,
+            'draft' => $selection->status === SelectionStatus::Draft,
+            'scheduled' => $data['days'] !== [],
             'turns' => $data['turns'],
             'today' => $today,
-            'dayOptions' => array_map(fn (string $day): array => ['id' => $day, 'name' => ucfirst(CarbonImmutable::parse($day)->locale('es')->isoFormat('dddd D [de] MMMM')).($day === $today ? ' (hoy)' : '')], $data['days']),
-            // Lo que MoveSelectionTurn dice de la selección sola (sin renglón): terminada o en ronda extra, de solo lectura.
-            'readOnly' => MoveSelectionTurn::refusal($selection, new SelectionEntry),
-            'movable' => fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null,
-            'extendable' => fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null
-                && $row['entry']->status === SelectionEntryStatus::Waiting && $row['entry']->slot_ends_at->isFuture(),
-            'swappable' => $swappable,
+            // El día elegido sale aunque ya no tenga turnos (se movió su último turno).
+            'dayOptions' => collect([...$data['days'], $data['day']])->unique()->sort()->map(fn (string $day): array => [
+                'id' => $day,
+                'name' => ucfirst(CarbonImmutable::parse($day)->locale('es')->isoFormat('dddd D [de] MMMM')).($day === $today ? ' (hoy)' : ''),
+            ])->values()->all(),
+            // Terminada o en ronda extra (o en borrador): de solo lectura, salvo las credenciales.
+            'readOnly' => MoveSelectionTurn::selectionRefusal($selection),
             'current' => $current,
-            'swapOptions' => $this->showSwap ? $rows->filter($swappable)->reject(fn (array $row): bool => (string) $row['entry']->getKey() === $this->entryId)->values()->all() : [],
-            'moveOverlaps' => $this->showMove && $current !== null ? $this->overlaps($rows, (int) $selection->slot_minutes) : [],
+            'swapOptions' => $this->showSwap ? $rows->filter(fn (array $row): bool => $row['refusals']['swap'] === null && (string) $row['entry']->getKey() !== $this->entryId)->values()->all() : [],
+            // La misma lectura que la línea de tiempo: se encima con quien todavía puede elegir. Se avisa, no se rechaza (SEL-25).
+            'moveOverlaps' => $moveStart === null ? [] : SelectionDayQuery::overlapsWith($data['rows'], $moveStart, $moveStart->addMinutes((int) $selection->slot_minutes), [$this->entryId]),
             'credentialsRow' => $rows->first(fn (array $row): bool => $row['entry']->teacher_id === $this->teacherId),
-            'neverEntered' => $this->neverEntered($data['turns']),
+            'dayCredentials' => $data['credentials'],
             'mailAutomatic' => SelectionMail::automatic(),
             // CF-11: lo que impide hoy mandar credenciales a cualquiera, en el orden de SendTemporaryCredentials.
             'mailBlocker' => MailConnectionQuery::keepsMailInClear() ? SendTemporaryCredentials::MAIL_NOT_REAL : app(MailConnectionQuery::class)->sendingBlocker(),
         ];
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $turns
-     * @return list<array<string, mixed>>
-     */
-    private function neverEntered(array $turns): array
-    {
-        return collect($turns)->flatMap(fn (array $turn): array => $turn['teachers'])
-            ->filter(fn (array $row): bool => $row['access']['has_user'] && $row['access']['login_at'] === null)
-            ->unique(fn (array $row): string => (string) $row['entry']->teacher_id)
-            ->values()->all();
-    }
-
-    /**
-     * Con quién se encimaría el turno nuevo del cajón «Cambiar turno»: los que todavía esperan su turno. Se avisa, no se
-     * rechaza (SEL-25).
-     *
-     * @param  Collection<int, array<string, mixed>>  $rows
-     * @return list<string>
-     */
-    private function overlaps(Collection $rows, int $slotMinutes): array
-    {
-        $startsAt = $this->moveStart();
-
-        if ($startsAt === null) {
-            return [];
-        }
-
-        $endsAt = $startsAt->addMinutes($slotMinutes);
-
-        return $rows->filter(fn (array $row): bool => (string) $row['entry']->getKey() !== $this->entryId
-            && $row['entry']->status === SelectionEntryStatus::Waiting
-            && $row['entry']->slot_starts_at->lessThan($endsAt) && $row['entry']->slot_ends_at->greaterThan($startsAt))
-            ->pluck('name')->values()->all();
     }
 
     private function moveStart(): ?CarbonImmutable
@@ -383,11 +356,14 @@ new class extends Component
     }
 
     /**
-     * Un docente con renglón en la selección que se maneja (el id viene del navegador).
+     * Un docente de la pestaña: con renglón con turno en la selección que se maneja (el id viene del navegador). El de
+     * elección previa (SEL-16, sin turno) no sale en la pestaña y no se encuentra.
      */
     private function queueTeacher(string $teacherId): Teacher
     {
-        return KeyLookup::findOrFail(Teacher::query()->whereIn('id', $this->managed()->entries()->select('teacher_id')), $teacherId);
+        $entries = $this->managed()->entries()->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->select('teacher_id');
+
+        return KeyLookup::findOrFail(Teacher::query()->whereIn('id', $entries), $teacherId);
     }
 
     private function actor(): User
