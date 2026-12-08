@@ -149,6 +149,15 @@ it('con elementos en un campus y edificios con map_key en otro, el campus del ma
     expect(app(MapElementQuery::class)->mapCampusId())->toBe($this->campus->id);
 });
 
+it('con elementos en dos campus, el campus del mapa es el del elemento más antiguo, en el orden en que la base los guarde', function () {
+    MapElement::factory()->for(Campus::factory()->create(['code' => 'C2']))->parking()->create();
+    // PostgreSQL escribe la versión nueva de un renglón cambiado después de las otras: sin orden, la primera fila ya es la de C2.
+    MapElement::query()->where('campus_id', $this->campus->id)->update(['position' => 1]);
+
+    $query = app(MapElementQuery::class);
+    expect($query->mapCampus()?->id)->toBe($this->campus->id)->and($query->mapCampusId())->toBe($this->campus->id);
+});
+
 it('abrir un edificio o un alta pone el formulario en la columna izquierda, y guardar lo cierra', function () {
     Livewire::actingAs($this->admin)->test('facilities::pages.map-editor')
         ->call('edit', $this->building->id)->assertSeeLivewire('facilities::components.map-element-form')
