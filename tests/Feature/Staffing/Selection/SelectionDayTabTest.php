@@ -174,6 +174,23 @@ it('SEL-25: «Cambiar turno» a quien se le pasó el turno, con «Al final de ho
         ->and($this->world->entryOf($missed)->slot_starts_at->equalTo(dayTabClock('10:30')))->toBeTrue();
 });
 
+it('SEL-25: si la hora elegida es antes del inicio de la selección, el cajón dice que la selección empezará a esa hora y deja guardar', function () {
+    $this->world->selection->update(['status' => SelectionStatus::Published, 'starts_at' => dayTabClock('08:00', '2027-01-05')]);
+    $uno = dayTabTeacher($this->world, dayTabClock('08:00', '2027-01-05'), 1, 'Docente Uno Ficticio');
+
+    dayTab($this->world)
+        ->set('day', '2027-01-05')
+        ->call('openMove', $this->world->entryOf($uno)->id)
+        ->assertDontSee('la selección empezará a esa hora')
+        ->set('moveOn', '2027-01-04')
+        ->set('moveAt', '11:00')
+        ->assertSee('Es antes del inicio de la selección: la selección empezará a esa hora.')
+        ->call('moveTurn')
+        ->assertHasNoErrors();
+
+    expect($this->world->selection->fresh()->starts_at->equalTo(dayTabClock('11:00')))->toBeTrue();
+});
+
 it('SEL-25: si la hora elegida se encima con otro turno, el cajón lo avisa y deja guardar', function () {
     $uno = dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Uno Ficticio');
     dayTabTeacher($this->world, dayTabClock('11:00'), 2, 'Docente Dos Ficticio');

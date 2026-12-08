@@ -17,14 +17,16 @@ use Illuminate\Validation\ValidationException;
 /**
  * SEL-25. El administrador cambia el turno de un docente que todavía no elige, con la selección publicada o en curso y
  * antes de la ronda extra; en borrador el horario se cambia en el paso de horario (ScheduleSelection). El inicio nuevo es
- * futuro y no antes del inicio de la selección (`starts_at`, que no cambia), el turno dura lo que los demás
- * (`slot_minutes`) y puede encimarse con el de otro renglón, que se queda a su hora (decisión del usuario del 8 de
- * diciembre de 2026). El docente conserva su lugar y su empate (`position`, `slot_index`). Igual con el orden fijo del
+ * futuro y puede ser antes del inicio de la selección: entonces la selección empieza a esa hora (`starts_at` pasa al
+ * inicio nuevo; nunca se recorre a más tarde), porque cancelar se fía de `starts_at` como la primera hora y el reloj
+ * arranca la selección con el primer turno. El turno dura lo que los demás (`slot_minutes`) y puede encimarse con el de
+ * otro renglón, que se queda a su hora (decisión del usuario del 8 de diciembre de 2026). El docente conserva su lugar y su empate (`position`, `slot_index`). Igual con el orden fijo del
  * departamento (SEL-22).
  *
  * En una transacción escribe el turno, deja el renglón en `waiting` sin sus marcas de aviso (el reloj avisa el turno
  * nuevo a su hora), recalcula el fin de la primera ronda como al publicar (RecomputeSelectionOrder::refreshFirstRoundEnd)
- * y deja la bitácora `selection_turn_moved` con el turno anterior y el nuevo. Ya confirmada, avisa al docente con el
+ * y deja la bitácora `selection_turn_moved` con el turno anterior y el nuevo (y el inicio anterior y el nuevo de la
+ * selección, si cambió). Ya confirmada, avisa al docente con el
  * aviso de la publicación (SelectionTurnPublished), por los canales que decide SEL-24.
  *
  * Toma primero el candado de la selección (pg_advisory_xact_lock sobre `staffing_selection:{id}`), el mismo que usan
@@ -79,12 +81,7 @@ final class MoveSelectionTurn
             $selection = $this->lockSelectionTurns($entry->selection_id);
             $entry = SelectionEntry::query()->lockForUpdate()->findOrFail($entry->getKey())->load('teacher.user');
 
-            $refusal = self::refusal($selection, $entry) ?? match (true) {
-                ! $startsAt->isFuture() => 'El inicio nuevo debe estar en el futuro.',
-                // Cancelar se fía de `starts_at` como la primera hora: ningún turno empieza antes.
-                $selection->starts_at !== null && $startsAt->lessThan($selection->starts_at) => 'El turno no puede empezar antes que la selección, el '.$selection->starts_at->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm').': para empezar antes, la selección se reprograma desde el borrador.',
-                default => null,
-            };
+            $refusal = self::refusal($selection, $entry) ?? (! $startsAt->isFuture() ? 'El inicio nuevo debe estar en el futuro.' : null);
 
             if ($refusal !== null) {
                 throw ValidationException::withMessages(['starts_at' => $refusal]);
@@ -102,13 +99,21 @@ final class MoveSelectionTurn
                 'notified_start_at' => null,
             ]);
 
+            $properties = ['entry_id' => $entry->getKey(), 'teacher_id' => $entry->teacher_id, 'from' => $from, 'to' => ['starts_at' => $startsAt->toIso8601String(), 'ends_at' => $endsAt->toIso8601String()]];
+
+            // Antes del inicio de la selección: la selección empieza con este turno (cancelar se fía de `starts_at`).
+            if ($selection->starts_at !== null && $startsAt->lessThan($selection->starts_at)) {
+                $properties['selection_starts_at'] = ['from' => $selection->starts_at->toIso8601String(), 'to' => $startsAt->toIso8601String()];
+                $selection->update(['starts_at' => $startsAt]);
+            }
+
             $this->recompute->refreshFirstRoundEnd($selection);
 
             activity()
                 ->performedOn($selection)
                 ->causedBy($actor)
                 ->event('selection_turn_moved')
-                ->withProperties(['entry_id' => $entry->getKey(), 'teacher_id' => $entry->teacher_id, 'from' => $from, 'to' => ['starts_at' => $startsAt->toIso8601String(), 'ends_at' => $endsAt->toIso8601String()]])
+                ->withProperties($properties)
                 ->log("Cambió el turno de {$entry->teacher?->name} del {$before} al ".self::turn($startsAt, $endsAt).' (SEL-25)');
 
             return [$selection, $entry];
