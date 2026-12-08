@@ -43,10 +43,13 @@ le abren por enlace o por la campana, con su permiso y su etapa. Para llegar a �
 a quien la puede cerrar le dice «Faltan N grupos y N trámites para cerrar» o «Lista para cerrar», con la misma cuenta de
 «Cierre de la carga». Lleva a «Cierre de la carga» (`academic_load.load.close`), a «Carga por docente»
 (`staffing.teacher_load.view`), a «Revisar por docente» («Carga por docente» filtrada «Por revisar», solo a quien puede
-marcar la revisión de los docentes del departamento de la carga: `LoadTeacherReviewPolicy::review`, VC-07), a «Orden de selección» (con la condición de esa entrada del menú: una selección a la
+marcar la revisión de los docentes del departamento de la carga: `LoadTeacherReviewPolicy::review`, VC-07; las dos abren
+el departamento y la modalidad de la carga), a «Orden de selección» (con la condición de esa entrada del menú: una selección a la
 vista de su departamento) y, con la carga publicada o en re-análisis, a «Re-análisis de la carga». Con la carga publicada
 dice las dos salidas: que Subdirección la reabra o iniciar un re-análisis. Cada enlace sale solo con el permiso de su
-pantalla. Con el parámetro apagado, el jefe ve «Cierre de la carga» en el menú según su etapa.
+pantalla, y uno a una pantalla de la carga que el menú le cierra (su etapa, MN-06, o la carga oculta, MN-05) no sale:
+con la carga cerrada, aprobada o publicada, el jefe y el JPD no ven «Carga por docente» ni «Revisar por docente», que
+les abren en la etapa de asignación (Asignación, Ajustes o Re-análisis). Con el parámetro apagado, el jefe ve «Cierre de la carga» en el menú según su etapa.
 
 ## Diagrama
 
@@ -320,7 +323,7 @@ Esos choques no vetan el regreso a Asignación mientras `scheduling.closing_waiv
 | 7 | Jefe o JPD | «Editar» abre el cajón de «Carga actual» (sesiones, salones, docente); cupo y tipo de espacio en la fila | Las Actions de siempre (por ejemplo `SetGroupCapacity`, `SetSubjectRequiredSpace`) con sus policies | Las de cada Action (por ejemplo, la carga editable para el horario). | Lo corregido; guardar en el cajón deja el grupo revisado (VC-S3). | — |
 | 8 | Jefe o JPD | «Marcar atendida» en una observación pendiente; modal con nota opcional | `ResolveLoadObservation` | Observación pendiente de su departamento. `LoadObservationPolicy::resolve`. Nota hasta 500 caracteres. | `resolved_at`, `resolved_by`, `resolution_note`. Bitácora. | Al autor, si todavía coordina esa carrera (`LoadObservationResolved`: «Atendieron tu observación»; campana). |
 | 9 | Jefe o JPD | «Validar la carga» | `ValidateDepartmentLoad` | El permiso del departamento. Con grupos sin revisar, un modal pide confirmar. | Renglón en `load_validations` (`scope = department`) con grupos, revisados y observaciones pendientes. Bitácora. | Nadie. |
-| 9 bis | Jefe o JPD | «Revisar por docente» en la franja, que abre «Carga por docente» en «Por revisar» (`/carga-por-docente?estado=por-revisar`); en el cajón del docente, «Marcar revisada» o «Quitar revisión» | `MarkTeacherLoadReviewed` o `UnmarkTeacherLoadReviewed` | `LoadTeacherReviewPolicy::review`: el permiso del departamento sobre el de la pantalla, en su modalidad (VC-07). Cualquier estado de la carga en que se abra la pantalla. | Crea, renueva o borra el renglón de `load_teacher_reviews` (quién, cuándo, grupos). Bitácora. No cambia la carga ni detiene el cierre. | Nadie. |
+| 9 bis | Jefe o JPD | «Revisar por docente» en la franja, que abre «Carga por docente» en «Por revisar» con el departamento y la modalidad de la carga (`/carga-por-docente?depto=…&modalidad=…&estado=por-revisar`); en el cajón del docente, «Marcar revisada» o «Quitar revisión» | `MarkTeacherLoadReviewed` o `UnmarkTeacherLoadReviewed` | `LoadTeacherReviewPolicy::review`: el permiso del departamento sobre el de la pantalla, en su modalidad (VC-07). Al jefe y al JPD, «Carga por docente» solo les abre en la etapa de asignación de su carga (MN-06: Borrador, Propuesta, Asignación, Ajustes o Re-análisis); con la carga cerrada, aprobada o publicada la franja no lleva ahí. | Crea, renueva o borra el renglón de `load_teacher_reviews` (quién, cuándo, grupos). Bitácora. No cambia la carga ni detiene el cierre. | Nadie. |
 
 ### Cierre, visto bueno y reapertura
 

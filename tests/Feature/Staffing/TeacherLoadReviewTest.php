@@ -114,14 +114,19 @@ describe('Actions', function () {
             ->and(Activity::query()->where('event', 'teacher_load_reviewed')->count())->toBe(1);
     });
 
-    it('VC-07: quitar la revisión borra la marca y va a la bitácora; sin marca no hace nada', function () {
-        markLoadReviewed();
+    it('VC-07: quitar la revisión borra la marca y deja en la bitácora sus grupos, quién y cuándo; sin marca no hace nada', function () {
+        $review = markLoadReviewed();
 
         app(UnmarkTeacherLoadReviewed::class)->handle($this->jefe, $this->term, $this->sc, $this->teacher);
         app(UnmarkTeacherLoadReviewed::class)->handle($this->jefe, $this->term, $this->sc, $this->teacher);
+
+        $log = Activity::query()->where('event', 'teacher_load_unreviewed')->sole();
 
         expect(LoadTeacherReview::query()->count())->toBe(0)
-            ->and(Activity::query()->where('event', 'teacher_load_unreviewed')->sole()->subject_id)->toBe($this->teacher->id)
+            ->and($log->subject_id)->toBe($this->teacher->id)
+            ->and($log->properties['group_ids'])->toBe([$this->first->id])
+            ->and($log->properties['reviewed_by'])->toBe($this->jefe->id)
+            ->and($log->properties['reviewed_at'])->toBe($review->reviewed_at->toIso8601String())
             ->and(loadReviewState())->toBe(TeacherLoadReviewState::Pending);
     });
 });
@@ -202,6 +207,7 @@ describe('pantalla', function () {
         $state = fn (Teacher $teacher): string => textOf($dom->querySelector("[data-teacher=\"{$teacher->id}\"] [data-testid=tile-review]"));
 
         expect($state($this->teacher))->toBe('Por revisar')
+            ->and($dom->querySelector("[data-teacher=\"{$this->teacher->id}\"]")->querySelector('div'))->toBeNull()
             ->and($state($reviewed))->toBe('Revisada')
             ->and($state($changed))->toBe('Cambió desde la revisión')
             ->and(textOf($dom->querySelector('[data-testid=kpi-por-revisar]')))->toBe('2')

@@ -5,11 +5,11 @@
     mosaicos por sección. Tocar un mosaico abre el drawer del docente (hoja completa en celular). Lo que se pinta viene
     de TeacherLoadsBoardQuery. HC-08 (tarea 1.50) se mide contra las horas frente a grupo: cada mosaico dice su banda
     («frente a grupo 22 h (20 a 24)») y la marca de la barra es esa cifra; quien la pasa lleva el aviso del oficio
-    (pendiente) o de la casilla (aceptado por el docente). VC-07: cada mosaico cierra con la insignia de su revisión, y
+    (pendiente) o de la casilla (aceptado por el docente). VC-07: cada mosaico cierra con el estado de su revisión, y
     «Por revisar» es una cifra más de la franja y la última opción del filtro de estado.
 --}}
 @php
-    $toneText = ['error' => 'text-error', 'warning' => 'text-warning', 'info' => 'text-info', 'success' => 'text-success', 'draft' => 'text-neutral'];
+    $toneText = ['error' => 'text-error', 'warning' => 'text-warning', 'info' => 'text-info', 'success' => 'text-success', 'draft' => 'text-neutral', 'neutral' => 'text-neutral'];
     $campusBar = ['bg-info/40', 'bg-primary', 'bg-neutral', 'bg-warning'];
 @endphp
 <div class="space-y-5">
@@ -181,8 +181,12 @@
                                         {{ $status === 'over' ? ($row->extraLabel() ?? 'Honorarios por autorizar (jefe de depto)') : 'Aceptado por el docente (casilla)' }}
                                     </span>
                                 @endif
+                                {{-- VC-07: dentro del botón solo cabe texto, así que el estado va como el aviso y no como insignia (div). --}}
                                 @php($reviewState = $board->reviewOf($row))
-                                <x-core::status-badge :tone="$reviewState->tone()" :label="$reviewState->label()" class="self-start" data-testid="tile-review" />
+                                <span class="flex items-start gap-1 text-xs {{ $toneText[$reviewState->tone()->value] }}" data-testid="tile-review">
+                                    <x-icon :name="$reviewState->tone()->icon()" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{{ $reviewState->label() }}</span>
+                                </span>
                             </button>
                         @endforeach
                     </div>

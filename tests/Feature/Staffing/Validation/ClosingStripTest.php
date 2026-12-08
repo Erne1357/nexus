@@ -79,15 +79,28 @@ it('con una selección a la vista del departamento ofrece «Orden de selección�
     closingStrip($this->jefe)->assertSee('Orden de selección')->assertSee(route('staffing.offer'), false);
 });
 
-it('VC-07: lleva a quien marca revisiones a «Carga por docente» filtrada «Por revisar»', function () {
+it('VC-07: lleva a quien marca revisiones a «Carga por docente» filtrada «Por revisar», en el departamento y la modalidad de la carga', function () {
     $this->world->group();
     $otherHead = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create()->id])->create();
+    $scope = ['depto' => $this->world->department->code, 'modalidad' => $this->world->load->modality->code];
 
+    // MaryUI pinta el href del botón sin escapar (`{!! $link !!}`).
     closingStrip($this->jefe)
+        ->assertSee('href="'.route('staffing.teacher-loads', $scope).'"', false)
         ->assertSee('Revisar por docente')
-        ->assertSee(e(route('staffing.teacher-loads', ['estado' => 'por-revisar'])), false);
+        ->assertSee('href="'.route('staffing.teacher-loads', [...$scope, 'estado' => 'por-revisar']).'"', false);
     closingStrip(User::factory()->withRole(Role::Subdireccion)->create())->assertDontSee('Revisar por docente');
     closingStrip($otherHead)->assertDontSee('Revisar por docente');
+});
+
+it('MN-06: con la carga publicada no lleva a «Carga por docente» ni a «Revisar por docente», que ya no abren en esa etapa', function () {
+    $this->world->group();
+    $this->world->load->forceFill(['status' => LoadStatus::Published])->save();
+
+    closingStrip($this->jefe)
+        ->assertSee('Re-análisis de la carga')
+        ->assertDontSee('Carga por docente')
+        ->assertDontSee('Revisar por docente');
 });
 
 it('quien no tiene el permiso de una pantalla no ve su enlace ni la cuenta del cierre', function () {
