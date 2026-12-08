@@ -130,6 +130,7 @@ Detalle: [CONTRIBUTING.md](CONTRIBUTING.md).
 | Qué | Dónde |
 |---|---|
 | Módulos | `app/Modules/<Modulo>/` |
+| Flujos de proceso como están en el código (diagramas) | `docs/proceso/flujos/`, con su índice en `README.md`; quien cambia un proceso actualiza su archivo en el mismo PR |
 | Layout y navegación | `resources/views/layouts/app.blade.php`, `app/Modules/Core/Livewire/components`, `app/Modules/Core/Navigation` (entradas por módulo en `navigation()` de su provider) |
 | Pruebas | `tests/Unit/<Modulo>`, `tests/Feature/<Modulo>`, `tests/Browser/<Modulo>`, `tests/Arch` |
 | Fixtures de importación | `tests/Fixtures/imports/` (anonimizados) |
