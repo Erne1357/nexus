@@ -78,7 +78,7 @@ final class OpenLoadWithoutSelection extends Command
         $opened = 0;
 
         foreach ($loads as $load) {
-            $groups = Group::query()->active()->where('term_id', $term->id)->where('modality_id', $modality->id)->where('department_id', $load->department_id)->count();
+            $groups = Group::query()->active()->where('term_id', $term->id)->where('modality_id', $modality->id)->taughtBy($load->department_id)->count();
             $this->line("  {$load->department->code} {$load->department->name}: {$load->status->label()} -> Asignación, {$groups} grupos no cancelados".($load->status === LoadStatus::Staffing ? ' (ya estaba, no cambia)' : ''));
             $opened += $load->status === LoadStatus::Staffing ? 0 : 1;
         }

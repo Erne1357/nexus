@@ -184,6 +184,22 @@ it('EXP-05: el preferente de otro departamento en una materia equivalente entra 
         ->and($inputs[$other->id]->qualification)->toBe(QualificationLevel::Preferente);
 });
 
+it('GD-01: los candidatos propios son los adscritos al departamento que imparte el grupo, aunque no tenga grupos de sus materias', function () {
+    $teaching = Department::factory()->create();
+    $lent = Group::factory()->create([
+        'term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $this->subject->id,
+        'department_id' => $this->department->id, 'teaching_department_id' => $teaching->id,
+    ]);
+    $ownOfTeaching = Teacher::factory()->create();
+    TeacherDepartment::factory()->create(['teacher_id' => $ownOfTeaching->id, 'department_id' => $teaching->id]);
+    ($this->adscribed)();
+
+    $inputs = collect(($this->query)($lent)[$lent->id])->keyBy('teacherId')->all();
+
+    expect($inputs)->toHaveCount(1)
+        ->and($inputs[$ownOfTeaching->id]->fromOtherDepartment)->toBeFalse();
+});
+
 it('Ranking docente: omite los grupos cancelados', function () {
     ($this->adscribed)();
     $cancelled = Group::factory()->cancelled()->create([

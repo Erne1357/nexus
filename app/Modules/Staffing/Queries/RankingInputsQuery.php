@@ -56,7 +56,7 @@ final class RankingInputsQuery
             return [];
         }
 
-        $departmentIds = $groups->pluck('department_id')->unique()->values()->all();
+        $departmentIds = $groups->map(fn (Group $group): string => $group->teachingDepartmentId())->unique()->values()->all();
         $subjectIds = $groups->pluck('subject_id')->unique()->values()->all();
         /** @var array<string, list<string>> $countsFor materia de la experiencia => materias de los grupos donde cuenta */
         $countsFor = [];

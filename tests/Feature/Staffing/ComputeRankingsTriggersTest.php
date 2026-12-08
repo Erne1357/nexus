@@ -128,6 +128,17 @@ it('EXP-03: cambiar una equivalencia encola los alcances de los grupos de las do
     ]));
 });
 
+it('EXP-03 y GD-01: cambiar una equivalencia encola el alcance del departamento que imparte el grupo, no el de la materia', function () {
+    $owner = Department::factory()->create();
+    $teaching = Department::factory()->create();
+    $lent = Subject::factory()->create(['department_id' => $owner->id]);
+    ($this->group)($this->term, $this->campus, $lent, ['department_id' => $owner->id, 'teaching_department_id' => $teaching->id]);
+
+    SubjectEquivalenceChanged::dispatch([$lent->id]);
+
+    expect(queuedRankingScopes())->toBe([[$this->term->id, $this->modalityId, $teaching->id]]);
+});
+
 it('EXP-05: el preferente en una materia equivalente se recalcula también donde se ofrece la equivalente', function () {
     $third = Department::factory()->create();
     $equivalent = Subject::factory()->create(['department_id' => $third->id]);
@@ -149,6 +160,15 @@ it('M1: al nacer grupos encola uno por cada departamento de esos grupos en su mo
         [$this->term->id, $this->modalityId, $this->department->id],
         [$this->term->id, $this->modalityId, $this->otherDepartment->id],
     ]));
+});
+
+it('M1 y GD-01: un grupo que nace impartido por otro departamento encola el alcance de ese departamento', function () {
+    $teaching = Department::factory()->create();
+    $lent = ($this->group)($this->term, $this->campus, $this->subject, ['teaching_department_id' => $teaching->id]);
+
+    GroupsCreated::dispatch($this->term->id, $this->modalityId, [$lent->id]);
+
+    expect(queuedRankingScopes())->toBe([[$this->term->id, $this->modalityId, $teaching->id]]);
 });
 
 it('Ranking docente: un horario cambiado o un grupo cancelado encola su alcance y los de su docente', function (string $event) {
