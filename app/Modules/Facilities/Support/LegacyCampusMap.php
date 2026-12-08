@@ -182,11 +182,12 @@ final class LegacyCampusMap
             attributes: ['estimated' => ! $door['declared']],
         ), $access['doors'], array_keys($access['doors']));
 
+        $treeFile = $this->read('arboles.json')['trees'];
         $trees = array_map(fn (array $tree, int $i): MapElementData => new MapElementData(
             kind: MapElementKind::Tree,
             key: 'tree-'.($i + 1),
             points: $this->toLatLng([$tree]),
-        ), $treeFile = $this->read('arboles.json')['trees'], array_keys($treeFile));
+        ), $treeFile, array_keys($treeFile));
 
         return [$terrain, ...$buildings, ...$areas, ...$spaces, ...$greens, ...$walks, ...$doors, ...$trees];
     }

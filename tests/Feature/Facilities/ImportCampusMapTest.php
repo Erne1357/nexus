@@ -169,8 +169,29 @@ it('la carga no recrea árboles si el campus ya tuvo, aunque estén eliminados',
     $report = ($this->import)();
 
     expect($report['created'])->not->toHaveKey('tree')
+        ->and($report['trees_kept'])->toBe($this->trees)->and($report['trees_refused'])->toBe(0)
         ->and(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe(0)
         ->and(MapElement::withTrashed()->where('kind', MapElementKind::Tree)->count())->toBe(1);
+});
+
+it('MP-15: un árbol del archivo que hoy cae dentro de un edificio no se carga; la carga sigue y dice cuántos', function () {
+    ($this->import)();
+    // El primer árbol del archivo: el que le sigue está a 60 m.
+    [$x, $z] = (new MapProjection)->toMeters(...MapElement::query()->where('kind', MapElementKind::Tree)->where('key', 'tree-1')->sole()->points[0]);
+    MapElement::withTrashed()->where('kind', MapElementKind::Tree)->forceDelete();
+    // Desde la primera carga alguien puso un edificio encima de ese árbol.
+    MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Building, 'key' => 'Caseta nueva',
+        'points' => mapLatLng([[$x - 3, $z - 3], [$x + 3, $z - 3], [$x + 3, $z + 3], [$x - 3, $z + 3]])]);
+
+    expect(($this->import)(true))->toMatchArray(['created' => ['tree' => $this->trees - 1], 'trees_refused' => 1, 'trees_kept' => 0]);
+
+    $this->artisan('facilities:import-campus-map')
+        ->expectsOutputToContain('Árboles sin cargar: dentro de un edificio o fuera del terreno (MP-15)')
+        ->expectsOutputToContain('Árboles sin cargar: el campus ya tuvo árboles (MP-15)')
+        ->assertSuccessful();
+
+    expect(MapElement::query()->where('kind', MapElementKind::Tree)->count())->toBe($this->trees - 1)
+        ->and(MapElement::query()->where('kind', MapElementKind::Tree)->where('key', 'tree-1')->exists())->toBeFalse();
 });
 
 it('si la carga solo crea árboles y hay publicación viva, no publica', function () {
