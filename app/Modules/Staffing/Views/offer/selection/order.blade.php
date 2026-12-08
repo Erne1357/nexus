@@ -100,7 +100,7 @@
                                                     @endif
                                                 @endif
                                             </p>
-                                            @unless ($row['fixed'])
+                                            @unless ($fixed)
                                             <p class="flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
                                                 @foreach ($criteria as $field => [$short, $long])
                                                     <span class="inline-flex items-center gap-1">@include('staffing::offer.selection.criterion', ['value' => $row['criteria'][$field] ?? null, 'label' => $long, 'noData' => $row['criteria'] === null]){{ $short }}</span>

@@ -388,7 +388,9 @@
                     @php
                         $checks = [
                             ['Alcance', $facts['groups'].' grupos, '.$facts['hours'].' h', $loads->isNotEmpty()],
-                            ['CSV', $csvRows->count().' filas'.($unresolved > 0 ? ", {$unresolved} sin docente" : ', todas ligadas a un docente').'; '.$appended->count().' al final', $csvRows->isNotEmpty() && $unresolved === 0],
+                            $selection->hasFixedOrder()
+                                ? ['Orden fijo', $entries->whereNull('prior_choice_at')->count().' docentes con turno del departamento (SEL-22); '.$entries->whereNotNull('prior_choice_at')->count().' con elección previa, sin turno', $entries->whereNull('prior_choice_at')->isNotEmpty()]
+                                : ['CSV', $csvRows->count().' filas'.($unresolved > 0 ? ", {$unresolved} sin docente" : ', todas ligadas a un docente').'; '.$appended->count().' al final', $csvRows->isNotEmpty() && $unresolved === 0],
                             ['Tipo de espacio', $subjects->count().' materias'.($subjects->whereNull('required_space')->count() > 0 ? ', '.$subjects->whereNull('required_space')->count().' sin revisar' : ''), $subjects->whereNull('required_space')->isEmpty()],
                             ['Salones', $roomsValidated ? $ownRooms->count().' confirmados del departamento' : 'el catálogo de salones del departamento aún no está validado: no se ofrece ninguno', $roomsValidated],
                             ['Horario de turnos', $selection->starts_at ? $selection->starts_at->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') : 'sin fecha de inicio', $selection->starts_at?->isFuture() ?? false],

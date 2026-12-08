@@ -31,6 +31,7 @@ use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -586,7 +587,14 @@ new #[Title('Orden de selección')] class extends Component
         ksort($times);
 
         $last = $timed->sortByDesc('slot_starts_at')->first();
-        $extra = $selection->extra_round_starts_at ?? $selection->first_round_ends_at;
+        // Antes de cerrar la primera ronda, la ronda extra cae donde la pondrá el reloj (SEL-08, SelectionSlots), no al terminar el último turno.
+        $extra = $selection->extra_round_starts_at ?? ($selection->first_round_ends_at === null ? null : SelectionSlots::extraRoundStart(
+            CarbonImmutable::instance($selection->first_round_ends_at),
+            substr((string) $selection->window_starts, 0, 5),
+            substr((string) $selection->window_ends, 0, 5),
+            array_map('intval', $selection->weekdays ?? []),
+            (int) $selection->slot_minutes,
+        ));
 
         return [
             'days' => array_map(fn (string $key, string $label): array => ['key' => $key, 'label' => $label], array_keys($days), $days),
