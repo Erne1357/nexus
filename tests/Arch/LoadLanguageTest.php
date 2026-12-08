@@ -20,8 +20,6 @@ const LOAD_LANGUAGE_MODULES = ['AcademicLoad', 'Scheduling', 'Staffing'];
 const LOAD_LANGUAGE_HANDMADE_MISSING = [
     'app/Modules/Scheduling/Livewire/components/group-quotas/group-quotas.blade.php',
     'app/Modules/Staffing/Livewire/components/current-load-drawer/current-load-drawer.blade.php',
-    'app/Modules/Staffing/Livewire/pages/validation-career/validation-career.blade.php',
-    'app/Modules/Staffing/Livewire/pages/validation-department/validation-department.blade.php',
 ];
 
 /** Vistas que aún pintan insignias con `badge badge-<tono>` crudo. */
@@ -29,7 +27,6 @@ const LOAD_LANGUAGE_RAW_BADGES = [
     'app/Modules/AcademicLoad/Livewire/pages/proposal/proposal.blade.php',
     'app/Modules/Scheduling/Views/conflicts/detail.blade.php',
     'app/Modules/Scheduling/Views/editor/controls.blade.php',
-    'app/Modules/Staffing/Views/change-requests/alternative-panel.blade.php',
 ];
 
 /**

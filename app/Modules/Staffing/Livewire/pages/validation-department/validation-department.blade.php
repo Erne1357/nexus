@@ -7,7 +7,9 @@
     La selección y el teclado (J, K, Espacio, R y Enter) son del Alpine `catalogReviewList` (resources/js/app.js), el
     mismo de la revisión de catálogos: filas `tr[data-row]` con `data-pending` si falta revisarlas. Debajo de 1024 px,
     cada grupo es una tarjeta apilada con su casilla a la izquierda. Corregir un grupo en su cajón lo deja revisado
-    (VC-S3). Todo sale de DepartmentLoadReviewQuery.
+    (VC-S3). Todo sale de DepartmentLoadReviewQuery. La fila y la tarjeta son `staffing::validation.department.row-desktop` y
+    `row-card` y comparten las piezas del lenguaje de la carga (1.121, LV-01 a LV-03): superficie «asignado» si el grupo tiene
+    docente, docente, salón y materia enlazados si se puede abrir su destino, y el faltante y el choque únicos.
 --}}
 <div class="space-y-5" data-testid="validation-department-page">
     @if ($board === null)
@@ -168,103 +170,13 @@
                                     <th>Horario · salón</th>
                                     <th class="text-end">Cupo</th>
                                     <th>Docente</th>
-                                    <th class="max-xl:hidden">Para revisar</th>
+                                    <th class="max-[1500px]:hidden">Para revisar</th>
                                     <th>Revisión</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($rows as $line)
-                                    @php($group = $line['row']->group)
-                                    @php($subject = $line['subject']->subject)
-                                    @php($mark = $line['mark'])
-                                    @php($pending = $mark === null)
-                                    <tr wire:key="row-{{ $group->id }}" data-row="{{ $group->id }}" @if ($pending) data-pending @endif tabindex="-1" aria-label="{{ $subject->code }} · {{ $group->code }}"
-                                        x-bind:class="isSelected('{{ $group->id }}') && 'bg-primary/5'"
-                                        @class(['border-base-300 outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2', 'shadow-[inset_3px_0_0_var(--color-error)]' => $line['row']->conflicts !== []])>
-                                        <td class="w-1">
-                                            @if ($pending)
-                                                <input type="checkbox" class="checkbox checkbox-sm" aria-label="Elegir el grupo {{ $group->code }} de {{ $subject->code }}" data-testid="select-{{ $group->code }}" x-bind:checked="isSelected('{{ $group->id }}')" x-on:change="toggle('{{ $group->id }}')">
-                                            @endif
-                                        </td>
-                                        <td>
-                                            <button type="button" class="link font-mono text-[15px] font-semibold no-underline" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}' })" data-row-enter aria-label="Editar el grupo {{ $group->code }} de {{ $subject->code }}" data-testid="open-group">{{ $group->code }}</button>
-                                            <div class="whitespace-nowrap font-mono text-xs text-neutral">{{ $group->ownerCareer?->code }} · Sem. {{ $group->semester }}@if ($group->campus) · {{ $group->campus->code }}@endif</div>
-                                        </td>
-                                        <td class="max-w-56 xl:max-w-64">
-                                            <div class="font-semibold">{{ $subject->name }}</div>
-                                            <div class="flex flex-wrap items-center gap-x-1 font-mono text-xs text-neutral">
-                                                <span>{{ $subject->code }} · {{ $subject->required_space?->label() ?? 'Espacio sin marcar' }}</span>
-                                                @if ($spaceAllowed[$subject->id] ?? false)
-                                                    <x-core::row-menu icon="o-pencil-square" label="Cambiar espacio de {{ $subject->code }}" class="[&>button]:btn-xs">
-                                                        @foreach (\App\Modules\Academic\Enums\RequiredSpace::cases() as $space)
-                                                            <x-core::row-menu-item :label="$space->label()" wire:click="setSpace('{{ $subject->id }}', '{{ $space->value }}')" />
-                                                        @endforeach
-                                                    </x-core::row-menu>
-                                                @endif
-                                            </div>
-                                            @if ($line['observation'])
-                                                <x-core::status-badge tone="warning" icon="o-flag" :label="$line['observation']->career?->code.': '.$line['observation']->kind->label()" class="mt-1" data-testid="observation-badge" />
-                                            @endif
-                                            {{-- Debajo de xl la columna «Para revisar» se va bajo la materia para que «Revisión» quede a la vista. --}}
-                                            <div class="mt-1.5 flex flex-wrap gap-1.5 xl:hidden">
-                                                @forelse ($line['checks'] as $check)
-                                                    <span @class(['whitespace-nowrap rounded border px-1.5 py-0.5 text-xs', 'border-error bg-error/10 text-error' => $check['tone'] === 'error', 'border-dashed border-warning' => $check['tone'] === 'warning'])>{{ $check['tone'] === 'error' ? '✕' : '⚠' }} {{ $check['label'] }}</span>
-                                                @empty
-                                                    <span class="whitespace-nowrap text-xs text-success">✓ Todo en orden</span>
-                                                @endforelse
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <div class="flex flex-wrap gap-1.5">
-                                                @foreach ($line['row']->chips as $chip)
-                                                    <span class="whitespace-nowrap rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium">{{ $chip['label'] }}@if ($chip['virtual']) · Virtual @elseif ($chip['room']) · {{ $chip['room'] }}@endif</span>
-                                                    @if ($chip['room'] === null && ! $chip['virtual'])
-                                                        <span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin salón</span>
-                                                    @endif
-                                                @endforeach
-                                                @if ($line['row']->unscheduled)
-                                                    <span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin horario</span>
-                                                @endif
-                                            </div>
-                                        </td>
-                                        <td class="text-end">
-                                            <input type="number" min="1" inputmode="numeric" wire:model="capacities.{{ $group->id }}" wire:change="saveCapacity('{{ $group->id }}')" @disabled(! ($manageAllowed[$group->id] ?? false)) aria-label="Cupo del grupo {{ $group->code }} de {{ $subject->code }}"
-                                                class="input input-sm w-14 px-2 text-end font-mono @error('capacities.'.$group->id) input-error @enderror" data-testid="capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" @enderror>
-                                            @error('capacities.'.$group->id)
-                                                <p class="mt-1 text-xs text-error" role="alert">{{ $message }}</p>
-                                            @enderror
-                                        </td>
-                                        <td class="max-w-32 text-sm xl:max-w-40">
-                                            @if ($line['row']->hasTeacher())
-                                                <span class="font-medium">{{ $group->teacher?->name }}</span>
-                                            @else
-                                                <span class="text-neutral" data-testid="no-teacher">Sin docente</span>
-                                                <button type="button" class="btn btn-ghost btn-xs" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}', tab: 'docente' })" aria-label="Asignar docente al grupo {{ $group->code }} de {{ $subject->code }}">Asignar</button>
-                                            @endif
-                                        </td>
-                                        <td class="max-w-48 max-xl:hidden">
-                                            <div class="flex flex-wrap gap-1.5">
-                                                @forelse ($line['checks'] as $check)
-                                                    <span @class(['whitespace-nowrap rounded border px-1.5 py-0.5 text-xs', 'border-error bg-error/10 text-error' => $check['tone'] === 'error', 'border-dashed border-warning' => $check['tone'] === 'warning'])>{{ $check['tone'] === 'error' ? '✕' : '⚠' }} {{ $check['label'] }}</span>
-                                                @empty
-                                                    <span class="whitespace-nowrap text-xs text-success">✓ Todo en orden</span>
-                                                @endforelse
-                                            </div>
-                                        </td>
-                                        <td class="whitespace-nowrap">
-                                            @if ($pending)
-                                                <button type="button" class="btn btn-outline btn-sm" wire:click="setReviewed('{{ $group->id }}', true)" x-on:click="forget('{{ $group->id }}')" wire:loading.attr="disabled" wire:target="setReviewed('{{ $group->id }}', true)" aria-label="Marcar el grupo {{ $group->code }} de {{ $subject->code }} como revisado" data-testid="mark-{{ $group->code }}">
-                                                    <x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Marcar revisado
-                                                </button>
-                                            @else
-                                                <span class="inline-flex flex-col items-start gap-0.5">
-                                                    <x-core::status-badge tone="success" label="Revisado" />
-                                                    <span class="text-[12.5px] text-neutral tabular-nums" title="{{ $mark->reviewer?->name }}">{{ \Illuminate\Support\Str::before((string) $mark->reviewer?->name, ' ') }} · {{ $stamp($mark->reviewed_at) }}</span>
-                                                    <button type="button" class="link text-xs" wire:click="setReviewed('{{ $group->id }}', false)" aria-label="Quitar la marca del grupo {{ $group->code }} de {{ $subject->code }}">Quitar la marca</button>
-                                                </span>
-                                            @endif
-                                        </td>
-                                    </tr>
+                                    @include('staffing::validation.department.row-desktop')
                                 @endforeach
                             </tbody>
                         </table>
@@ -272,85 +184,7 @@
 
                     <ul class="divide-y divide-base-300 lg:hidden" data-testid="validation-cards">
                         @foreach ($rows as $line)
-                            @php($group = $line['row']->group)
-                            @php($subject = $line['subject']->subject)
-                            @php($mark = $line['mark'])
-                            @php($pending = $mark === null)
-                            <li wire:key="card-{{ $group->id }}" x-bind:class="isSelected('{{ $group->id }}') && 'bg-primary/5'" class="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1 px-3 py-3">
-                                <div class="pt-0.5">
-                                    @if ($pending)
-                                        <label class="-m-2 flex h-11 w-11 cursor-pointer items-start justify-center pt-2">
-                                            <input type="checkbox" class="checkbox checkbox-sm" aria-label="Elegir el grupo {{ $group->code }} de {{ $subject->code }}" x-bind:checked="isSelected('{{ $group->id }}')" x-on:change="toggle('{{ $group->id }}')">
-                                        </label>
-                                    @endif
-                                </div>
-                                <div class="min-w-0 space-y-1.5">
-                                    <div class="flex items-start justify-between gap-2.5">
-                                        <div>
-                                            <span class="font-mono text-[15px] font-semibold">{{ $group->code }}</span>
-                                            <span class="font-mono text-xs text-neutral">{{ $group->ownerCareer?->code }} · Sem. {{ $group->semester }}</span>
-                                        </div>
-                                        @if ($pending)
-                                            <x-core::status-badge tone="draft" icon="o-clock" label="Por revisar" />
-                                        @else
-                                            <x-core::status-badge tone="success" label="Revisado" />
-                                        @endif
-                                    </div>
-                                    <div class="font-semibold leading-snug">{{ $subject->name }}</div>
-                                    <div class="flex flex-wrap items-center gap-x-1 font-mono text-xs text-neutral">
-                                        <span>{{ $subject->code }} · {{ $subject->required_space?->label() ?? 'Espacio sin marcar' }}</span>
-                                        @if ($spaceAllowed[$subject->id] ?? false)
-                                            <x-core::row-menu icon="o-pencil-square" label="Cambiar espacio de {{ $subject->code }}" class="[&>button]:btn-xs">
-                                                @foreach (\App\Modules\Academic\Enums\RequiredSpace::cases() as $space)
-                                                    <x-core::row-menu-item :label="$space->label()" wire:click="setSpace('{{ $subject->id }}', '{{ $space->value }}')" />
-                                                @endforeach
-                                            </x-core::row-menu>
-                                        @endif
-                                    </div>
-                                    @if ($line['observation'])
-                                        <x-core::status-badge tone="warning" icon="o-flag" :label="$line['observation']->career?->code.': '.$line['observation']->kind->label()" />
-                                    @endif
-                                    <div class="flex flex-wrap gap-1.5">
-                                        @foreach ($line['row']->chips as $chip)
-                                            <span class="whitespace-nowrap rounded bg-base-200 px-1.5 py-0.5 font-mono text-xs font-medium">{{ $chip['label'] }}@if ($chip['virtual']) · Virtual @elseif ($chip['room']) · {{ $chip['room'] }}@endif</span>
-                                            @if ($chip['room'] === null && ! $chip['virtual'])
-                                                <span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin salón</span>
-                                            @endif
-                                        @endforeach
-                                        @if ($line['row']->unscheduled)
-                                            <span class="whitespace-nowrap rounded border border-dashed border-warning px-1.5 py-0.5 text-xs">Sin horario</span>
-                                        @endif
-                                    </div>
-                                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral">
-                                        <input type="number" min="1" inputmode="numeric" wire:model="capacities.{{ $group->id }}" wire:change="saveCapacity('{{ $group->id }}')" @disabled(! ($manageAllowed[$group->id] ?? false)) aria-label="Cupo del grupo {{ $group->code }} de {{ $subject->code }}"
-                                            class="input input-sm w-16 px-2 text-end font-mono max-md:h-11 @error('capacities.'.$group->id) input-error @enderror" data-testid="card-capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" @enderror>
-                                        <span>lugares · {{ $line['row']->hasTeacher() ? $group->teacher?->name : 'Sin docente' }}</span>
-                                    </div>
-                                    @error('capacities.'.$group->id)
-                                        <p class="text-xs text-error" role="alert">{{ $message }}</p>
-                                    @enderror
-                                    <div class="flex flex-wrap gap-1.5">
-                                        @forelse ($line['checks'] as $check)
-                                            <span @class(['whitespace-nowrap rounded border px-1.5 py-0.5 text-xs', 'border-error bg-error/10 text-error' => $check['tone'] === 'error', 'border-dashed border-warning' => $check['tone'] === 'warning'])>{{ $check['tone'] === 'error' ? '✕' : '⚠' }} {{ $check['label'] }}</span>
-                                        @empty
-                                            <span class="whitespace-nowrap text-xs text-success">✓ Todo en orden</span>
-                                        @endforelse
-                                    </div>
-                                    @unless ($pending)
-                                        <p class="text-[12.5px] text-neutral">Revisado por {{ \Illuminate\Support\Str::before((string) $mark->reviewer?->name, ' ') }} · {{ $stamp($mark->reviewed_at) }}</p>
-                                    @endunless
-                                    <div class="-ms-1 flex flex-wrap items-center gap-1 pt-1">
-                                        @if ($pending)
-                                            <button type="button" class="btn btn-outline btn-sm max-md:h-11" wire:click="setReviewed('{{ $group->id }}', true)" x-on:click="forget('{{ $group->id }}')" aria-label="Marcar el grupo {{ $group->code }} de {{ $subject->code }} como revisado">
-                                                <x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Marcar revisado
-                                            </button>
-                                        @else
-                                            <button type="button" class="btn btn-ghost btn-sm max-md:h-11" wire:click="setReviewed('{{ $group->id }}', false)" aria-label="Quitar la marca del grupo {{ $group->code }} de {{ $subject->code }}">Quitar la marca</button>
-                                        @endif
-                                        <button type="button" class="btn btn-ghost btn-sm max-md:h-11" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}' })" aria-label="Editar el grupo {{ $group->code }} de {{ $subject->code }}">Editar</button>
-                                    </div>
-                                </div>
-                            </li>
+                            @include('staffing::validation.department.row-card')
                         @endforeach
                     </ul>
                 @endif

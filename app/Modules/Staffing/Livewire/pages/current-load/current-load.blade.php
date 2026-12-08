@@ -111,7 +111,7 @@
                                         <x-core::missing-chip label="Sin horario" />
                                     @endif
                                     @if ($row->mixedRooms)
-                                        <span class="rounded border border-dashed border-info px-1.5 py-0.5 text-xs" title="Sus sesiones usan más de un salón (aviso, no impide cerrar)" data-testid="mixed-rooms">Salones distintos</span>
+                                        <x-core::notice-chip label="Salones distintos" message="Sus sesiones usan más de un salón (aviso, no impide cerrar)" data-testid="mixed-rooms" />
                                     @endif
                                     @foreach ($row->conflicts as $conflict)
                                         <x-core::conflict-chip :label="'Choque · '.$conflict['rule']" :message="$conflict['message']" />

@@ -3,6 +3,8 @@
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Scheduling\Actions\TeachingDepartment\SetGroupTeachingDepartment;
@@ -297,7 +299,7 @@ new #[Title('Validar la carga')] class extends Component
         $this->success('Carga validada', 'Si después cambia, puedes volver a validar.');
     }
 
-    public function with(CareerLoadQuery $query): array
+    public function with(CareerLoadQuery $query, EntityLinkUrls $links): array
     {
         $scope = ['modalityOptions' => $this->modalityOptions(), 'shownModality' => $this->requiredModality(), 'careerOptions' => $this->careerOptions];
 
@@ -308,6 +310,8 @@ new #[Title('Validar la carga')] class extends Component
         // Una petición puede llegar de una página que ya perdió el alcance: se vuelve a autorizar.
         $board = $this->board($query);
         $visible = $board->filtered($this->semestre, $this->segmento, $this->q);
+        // LV-02: los enlaces de las materias a la vista se resuelven de una vez.
+        $links->prime(EntityType::Subject, array_map(fn ($row): string => $row->subject->getKey(), $visible));
         $board->validation?->loadMissing('validator');
 
         $departments = collect($board->subjects)->countBy(fn ($row): string => (string) $row->department->getKey());

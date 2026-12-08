@@ -1,12 +1,12 @@
 {{--
     Un docente del ranking completo (staffing::assign.ranking): lugar, nombre con su plaza, «otro depto.», «sin
     evaluación», sus avisos y sus marcas; sus cifras (en la tabla, una columna cada una; en caja angosta, con su
-    etiqueta en una franja) y «Asignar» o «Asignado». El primero que puede tomarlo lleva el botón en primary; un
+    etiqueta en una franja) y «Asignar» o «Asignado». El docente vigente va en la superficie «asignado» (LV-01) y todo nombre enlaza a su ficha si quien mira puede abrirla (LV-02). El primero que puede tomarlo lleva el botón en primary; un
     marcado nunca. El motivo y los rechazos van bajo el renglón.
 --}}
 @php($current = $candidate->teacherId === $currentTeacherId)
 @php($recommended = $candidate->teacherId === $recommendedId)
-<div wire:key="rank-{{ $group->id }}-{{ $candidate->teacherId }}" data-teacher="{{ $candidate->teacherId }}" @class(['bg-info/10' => $current])>
+<div wire:key="rank-{{ $group->id }}-{{ $candidate->teacherId }}" data-teacher="{{ $candidate->teacherId }}" @class([\App\Modules\Core\Support\AssignedSurface::SURFACE => $current]) @if ($current) data-assigned @endif>
     <div role="row" @class([
         'grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-4 py-2.5',
         $grid,
@@ -14,7 +14,7 @@
     ])>
         <span role="cell" class="col-start-1 row-start-1 self-start font-mono text-[15px] font-semibold tabular-nums @[46rem]:self-center" title="Lugar {{ $candidate->rank }} de {{ $size }}">{{ $candidate->rank }}</span>
         <div role="cell" class="col-start-2 row-start-1 grid min-w-0 gap-1">
-            <span class="line-clamp-2 font-semibold leading-tight" title="{{ $candidate->teacherName }}">{{ $candidate->teacherName }}</span>
+            <span class="line-clamp-2 font-semibold leading-tight" title="{{ $candidate->teacherName }}"><x-core::entity-link type="teacher" :id="$candidate->teacherId" :label="$candidate->teacherName" /></span>
             <span class="flex flex-wrap items-center gap-1.5 text-[12.5px]">
                 @include('staffing::assign.teacher-tags', ['positions' => $candidate->positions, 'fromOther' => $candidate->fromOtherDepartment])
                 @if ($candidate->lacksEvaluation())
@@ -45,7 +45,7 @@
         </div>
         <span role="cell" class="col-start-3 row-start-1 self-start justify-self-end @[46rem]:col-start-9 @[46rem]:self-center">
             @if ($current)
-                <x-core::status-badge tone="info" label="Asignado" icon="o-check" data-testid="current-teacher" />
+                @include('staffing::assign.assigned-label', ['label' => 'Asignado', 'testid' => 'current-teacher'])
             @elseif ($canAssign)
                 <button type="button" wire:click="assign('{{ $group->id }}', '{{ $candidate->teacherId }}', 'ranking')" wire:loading.attr="disabled" wire:target="assign"
                     aria-label="Asignar a {{ $candidate->teacherName }}, lugar {{ $candidate->rank }}" data-testid="assign-button" data-rank="{{ $candidate->rank }}"
