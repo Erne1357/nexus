@@ -7,6 +7,7 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Staffing\Enums\StaffingPermission;
+use App\Modules\Staffing\Models\LoadTeacherReview;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Gate;
  *
  * Cada enlace sale solo con el permiso que pide su pantalla; «Orden de selección», además, solo con la condición con
  * la que el menú la ofrece (SelectionTimetableQuery, la misma función; sin el enfoque del jefe: la franja existe para él).
+ * «Revisar por docente» (VC-07, tarea 1.131) abre «Carga por docente» en «Por revisar» y sale solo a quien puede marcar
+ * la revisión de los docentes del departamento de la carga (LoadTeacherReviewPolicy::review).
  */
 final class ClosingStripQuery
 {
@@ -29,7 +32,7 @@ final class ClosingStripQuery
     ) {}
 
     /**
-     * @return array{summary: ?array{text: string, ready: bool}, note: ?string, links: list<array{label: string, route: string, icon: string}>}|null null si la carga aún no tiene grupos
+     * @return array{summary: ?array{text: string, ready: bool}, note: ?string, links: list<array{label: string, route: string, icon: string, query?: array<string, string>}>}|null null si la carga aún no tiene grupos
      */
     public function of(Actor $actor, AcademicLoad $load): ?array
     {
@@ -45,6 +48,11 @@ final class ClosingStripQuery
 
         if ($actor->allowsAny(StaffingPermission::TeacherLoadView)) {
             $links[] = ['label' => 'Carga por docente', 'route' => 'staffing.teacher-loads', 'icon' => 'o-user-group'];
+
+            // VC-07: a quien marca la revisión de los docentes de este departamento, la misma pantalla en «Por revisar».
+            if ($load->department !== null && Gate::allows('review', [LoadTeacherReview::class, $load->department, $load->modality])) {
+                $links[] = ['label' => 'Revisar por docente', 'route' => 'staffing.teacher-loads', 'icon' => 'o-clipboard-document-check', 'query' => ['estado' => 'por-revisar']];
+            }
         }
 
         if ($this->selection->isLinkFor($actor) && $this->selection->hasOneInViewFor($actor)) {

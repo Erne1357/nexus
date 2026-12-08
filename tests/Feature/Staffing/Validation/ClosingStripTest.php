@@ -79,6 +79,17 @@ it('con una selección a la vista del departamento ofrece «Orden de selección�
     closingStrip($this->jefe)->assertSee('Orden de selección')->assertSee(route('staffing.offer'), false);
 });
 
+it('VC-07: lleva a quien marca revisiones a «Carga por docente» filtrada «Por revisar»', function () {
+    $this->world->group();
+    $otherHead = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create()->id])->create();
+
+    closingStrip($this->jefe)
+        ->assertSee('Revisar por docente')
+        ->assertSee(e(route('staffing.teacher-loads', ['estado' => 'por-revisar'])), false);
+    closingStrip(User::factory()->withRole(Role::Subdireccion)->create())->assertDontSee('Revisar por docente');
+    closingStrip($otherHead)->assertDontSee('Revisar por docente');
+});
+
 it('quien no tiene el permiso de una pantalla no ve su enlace ni la cuenta del cierre', function () {
     $this->world->group(teacher: false);
     $coordinator = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => Career::factory()->create()->id])->create();

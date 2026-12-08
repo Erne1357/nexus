@@ -9,7 +9,7 @@
             @endif
             <nav class="flex flex-wrap items-center gap-2 md:ms-auto" aria-label="Pantallas de la carga">
                 @foreach ($strip['links'] as $link)
-                    <x-button :label="$link['label']" :icon="$link['icon']" :link="route($link['route'])" class="btn-outline btn-sm max-md:h-11" data-testid="closing-strip-link" />
+                    <x-button :label="$link['label']" :icon="$link['icon']" :link="route($link['route'], $link['query'] ?? [])" class="btn-outline btn-sm max-md:h-11" data-testid="closing-strip-link" />
                 @endforeach
             </nav>
         </div>

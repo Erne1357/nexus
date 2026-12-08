@@ -1,7 +1,8 @@
 {{--
     El drawer de un docente (staffing::pages.teacher-loads): su nombre (enlace a su ficha, LV-02), sus cifras (frente a grupo con su banda, otra modalidad,
     asignadas y restantes), el aviso de HC-08 si pasa su banda (tarea 1.50: oficio de conformidad pendiente, o aceptado
-    por el docente con la casilla), sus grupos por campus (cada uno en la superficie «asignado», LV-01, con su materia enlazada al catálogo) y su semana de lunes a viernes de 7 a 21 h, con el campus por
+    por el docente con la casilla), la revisión de la jefatura (VC-07: estado, quién y cuándo, su estado en la selección
+    viva y «Marcar revisada» / «Quitar revisión» para quien puede), sus grupos por campus (cada uno en la superficie «asignado», LV-01, con su materia enlazada al catálogo) y su semana de lunes a viernes de 7 a 21 h, con el campus por
     color. `close()` es del x-drawer.
 --}}
 @php
@@ -80,6 +81,32 @@
                 @endif
             </section>
         @endif
+
+        {{-- VC-07: la revisión de su carga para este departamento; marcarla no detiene el cierre ni avisa a nadie. --}}
+        <section class="space-y-3 rounded-box border border-base-300 p-4" aria-labelledby="review-title" data-testid="drawer-review">
+            <div class="flex flex-wrap items-center gap-2">
+                <h3 id="review-title" class="font-semibold">Revisión de la jefatura</h3>
+                <x-core::status-badge :tone="$reviewState->tone()" :label="$reviewState->label()" />
+            </div>
+            @if ($review !== null)
+                <p class="text-sm text-neutral">Revisada por {{ $review->reviewer?->name ?? 'Sin nombre' }} · {{ $review->reviewed_at->timezone(config('app.timezone'))->locale('es')->isoFormat('D MMM, HH:mm') }}</p>
+            @endif
+            @if ($selectionStatus !== null)
+                <p class="text-sm text-neutral" data-testid="review-selection">En la orden de selección: <span class="text-base-content">{{ $selectionStatus->label() }}</span></p>
+            @endif
+            @if ($canReview)
+                <div class="flex flex-wrap gap-2">
+                    @if ($reviewState->needsReview())
+                        <x-button label="Marcar revisada" icon="o-check" class="btn-primary btn-sm max-md:min-h-11" wire:click="markReviewed" spinner="markReviewed" data-testid="review-mark" />
+                    @endif
+                    @if ($review !== null)
+                        <x-button label="Quitar revisión" class="btn-outline btn-sm max-md:min-h-11" wire:click="unmarkReviewed" spinner="unmarkReviewed" data-testid="review-unmark" />
+                    @endif
+                </div>
+            @else
+                <p class="text-xs text-neutral">La marcan el jefe del departamento o el jefe de proyecto docente.</p>
+            @endif
+        </section>
 
         @forelse ($byCampus as $code => $groups)
             <section aria-labelledby="campus-{{ $code }}" data-testid="drawer-campus-{{ $code }}">

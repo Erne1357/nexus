@@ -8,7 +8,8 @@ use Livewire\Component;
 
 /**
  * La franja de «Validar la carga» del departamento (tarea 1.130): cómo va el cierre y los enlaces a «Cierre de la carga»,
- * «Carga por docente», «Orden de selección» y «Re-análisis de la carga», que el menú enfocado del jefe (MN-09) no trae.
+ * «Carga por docente», «Revisar por docente» (VC-07), «Orden de selección» y «Re-análisis de la carga», que el menú
+ * enfocado del jefe (MN-09) no trae.
  * Todo sale de ClosingStripQuery. Se carga en diferido porque la cuenta del cierre corre el validador; la carga la elige
  * la página y el navegador no la cambia.
  */
