@@ -986,6 +986,7 @@ Tarea 1.121 (#1054): el mismo grupo se ve igual en toda pantalla de la carga (Ac
 | Sin enlace (sin permiso o sin destino) | La misma pieza como `<span>`: mismo tamaño, color y ficha, **sin** subrayado ni cambio al pasar el cursor. Nunca un enlace que acaba en 403 | `x-core::entity-link` sin `href` |
 | Lo que falta («Sin docente», «Sin salón», «Sin horario», «Sin marcar»; LV-03) | Una sola ficha: borde punteado `warning`, fondo `warning/10`, texto `warning` en negritas de 12.5 px y `o-exclamation-triangle` de 14 px | `x-core::missing-chip` |
 | Choque | Ficha con filete `error`, fondo `error/10`, `o-x-circle` y el texto corto; el mensaje en `title` | `x-core::conflict-chip` |
+| Aviso que no impide cerrar («Salones distintos», HC-23) | La misma ficha que el faltante pero con borde punteado `info`, fondo `info/10`, `o-information-circle` y el mensaje en `title` | `x-core::notice-chip` |
 | Carrera | Su clave en Mono 600 de 11.5 px en una caja de 20 px con fondo `neutral/15`; el nombre en `title` y para lectores de pantalla. En Paralelos lleva su estado (`accepted`) | `x-core::career-tag` |
 | Campus | Sin cambios: «Alcance de la carga» | `x-core::campus-tag` |
 | Referencia al grupo | La materia arriba (si un encabezado no la dice ya), «CLAVE · letra» en Mono 700 de 15 px (20 px con `size="lg"`) que abre el grupo, la carrera, «Sem. N» en 12.5 px `neutral` y el campus | `x-core::group-ref` |

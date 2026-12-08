@@ -145,6 +145,18 @@ describe('faltante, choque y carrera', function () {
             ->and($chip->querySelector('svg'))->not->toBeNull();
     });
 
+    it('el aviso (Salones distintos) es la ficha punteada info del tamaño del faltante, con su icono y el mensaje en title', function () {
+        $chip = loadLanguageDom('<x-core::notice-chip label="Salones distintos" message="Usan más de un salón." data-testid="aviso" />')->querySelector('[data-notice]');
+        $missing = loadLanguageDom('<x-core::missing-chip label="Sin salón" />')->querySelector('[data-missing]');
+
+        expect(textOf($chip))->toBe('Salones distintos')
+            ->and($chip->getAttribute('title'))->toBe('Usan más de un salón.')
+            ->and($chip->getAttribute('data-testid'))->toBe('aviso')
+            ->and(loadLanguageClasses($chip))->toContain('border-dashed', 'border-info', 'bg-info/10', 'text-info', 'min-h-6', 'text-[12.5px]')
+            ->and(loadLanguageClasses($missing))->toContain('min-h-6', 'text-[12.5px]')
+            ->and($chip->querySelector('svg')?->getAttribute('aria-hidden'))->toBe('true');
+    });
+
     it('la carrera es su clave en Mono con el nombre para lectores de pantalla; la de Paralelos conserva su estado', function () {
         $tag = loadLanguageDom('<x-core::career-tag code="ISIC" name="Ingeniería en Sistemas Computacionales" />')->querySelector('abbr');
         $accepted = loadLanguageDom('<x-core::career-tag code="ISIC" name="Sistemas" :accepted="true" />')->querySelector('abbr');
