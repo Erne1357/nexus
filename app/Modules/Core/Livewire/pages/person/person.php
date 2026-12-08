@@ -44,7 +44,7 @@ use Mary\Traits\Toast;
  *
  * El encabezado muestra el estado del acceso de la persona (AC-04). El bloque «Cuenta» (UserAccountQuery) muestra
  * usuario, correo, estado, acceso y último acceso, y el menú «Acciones» del encabezado lleva Editar datos, Enviar o
- * Reenviar invitación (CF-07, a quien no tiene contraseña, tenga o no un puesto), Restablecer contraseña, Dar de baja y
+ * Reenviar invitación (CF-07, a quien no tiene contraseña, tenga o no un puesto), Restablecer y enviar por correo, Restablecer sin correo (CF-10), Dar de baja y
  * Reactivar según el estado (ManagesAccount, 1.22-C1 y C2); lo que no se puede queda deshabilitado con su motivo. El
  * panel no usa la contraseña por defecto. La cuenta de un alumno se ve de solo lectura, salvo
  * Restablecer (CF-S4). El cajón «Dar de baja» muestra DeactivationPreviewQuery.
