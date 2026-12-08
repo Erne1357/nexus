@@ -95,7 +95,7 @@ it('un doble toque termina un andador', function () {
     $page->script(mapEditorOnce('window.__click("[data-testid=tab-walkways]")'));
     $page->assertScript('window.UbicaTec.state.edit.tab', 'walkways');
     $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
-    $page->assertScript(mapEditorDrawState('active', 'adding', 'points'), [true, true, 0]);
+    $page->assertScript(mapEditorFormOpen(), true)->assertScript(mapEditorDrawState('active', 'adding', 'points'), [true, true, 0]);
 
     $page->script(mapEditorOnce('window.__tap(100, 100)'));
     $page->script(mapEditorOnce('window.__tap(130, 100)'));

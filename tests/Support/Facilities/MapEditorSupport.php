@@ -70,6 +70,16 @@ function mapEditorDrawState(string ...$fields): string
 }
 
 /**
+ * Un script que contesta true cuando el formulario del editor ya está abierto. Después de «Nuevo» se espera en dos pasos,
+ * primero esto y luego el motor de dibujo: la vuelta al servidor y la primera carga del trozo de draw.js juntas pasan a
+ * veces, en el CI sin GPU, de los 5 s de una sola espera.
+ */
+function mapEditorFormOpen(): string
+{
+    return 'document.querySelector("[data-testid=map-editor-form-slot]") !== null';
+}
+
+/**
  * Lo común de los casos del motor de dibujo del visor (resources/js/ubicatec/draw.js), después del mundo del editor:
  * `beforeEach(mapEditorWorld()); beforeEach(mapEditorDrawing());`. Deja:
  *
@@ -81,7 +91,8 @@ function mapEditorDrawState(string ...$fields): string
  * - `($this->off)($index, $x, $z)`: el script que da a cuántos metros queda de [x, z] el punto `index` del motor, en el
  *   eje en que más se aparta. Los puntos del motor se leen de `window.UbicaTec.state.preview.points`, lo que dibuja.
  *
- * Cada espera es por su condición: el formulario contesta cada cambio del dibujo desde el servidor.
+ * Cada espera es por su condición: el formulario contesta cada cambio del dibujo desde el servidor. Después de «Nuevo» se
+ * espera en dos pasos (`mapEditorFormOpen()`, abajo).
  */
 function mapEditorDrawing(): Closure
 {
@@ -92,7 +103,7 @@ function mapEditorDrawing(): Closure
             $page->script(mapEditorOnce('window.__click("[data-testid=tab-'.$tab.']")'));
             $page->assertScript('window.UbicaTec.state.edit.tab', $tab);
             $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
-            $page->assertScript(mapEditorDrawState('active', 'adding', 'points', 'view'), [true, true, 0, '2d']);
+            $page->assertScript(mapEditorFormOpen(), true)->assertScript(mapEditorDrawState('active', 'adding', 'points', 'view'), [true, true, 0, '2d']);
 
             return $page;
         };
@@ -146,7 +157,7 @@ function mapEditorSnapping(): Closure
         $this->startNear = function () {
             $page = ($this->near)();
             $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
-            $page->assertScript(mapEditorDrawState('active', 'adding', 'points'), [true, true, 0]);
+            $page->assertScript(mapEditorFormOpen(), true)->assertScript(mapEditorDrawState('active', 'adding', 'points'), [true, true, 0]);
 
             return $page;
         };

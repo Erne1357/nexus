@@ -21,7 +21,7 @@ it('al dibujar una fila se ven sus cajones al instante', function () {
     $page->script(mapEditorOnce('window.__click("[data-testid=tab-parkings]")'));
     $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-parking]", "'.$parking->id.'")'));
     $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
-    $page->assertScript(mapEditorDrawState('active', 'adding', 'points', 'rowStalls'), [true, true, 0, 0]);
+    $page->assertScript(mapEditorFormOpen(), true)->assertScript(mapEditorDrawState('active', 'adding', 'points', 'rowStalls'), [true, true, 0, 0]);
 
     // Con un punto no hay fila; con dos, a 26 m, caben 10 cajones de 2.5 m y el formulario propone ese número.
     $page->script(mapEditorOnce('window.__tap(110, 15)'));
@@ -45,7 +45,7 @@ it('cambiar el lado redibuja los cajones del otro lado', function () {
     $page->script(mapEditorOnce('window.__click("[data-testid=tab-parkings]")'));
     $page->script(mapEditorOnce('window.__select("[data-testid=map-filter-parking]", "'.$parking->id.'")'));
     $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-new]")'));
-    $page->assertScript(mapEditorDrawState('active', 'adding'), [true, true]);
+    $page->assertScript(mapEditorFormOpen(), true)->assertScript(mapEditorDrawState('active', 'adding'), [true, true]);
     $page->script(mapEditorOnce('window.__tap(110, 15)'));
     $page->assertScript(mapEditorDrawState('points'), [1]);
     $page->script(mapEditorOnce('window.__tap(136, 15)'));
