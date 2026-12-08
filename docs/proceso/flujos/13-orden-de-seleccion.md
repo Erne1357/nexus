@@ -1,7 +1,7 @@
 # Orden de selección: los docentes eligen su carga por turnos
 
 > **Qué es este archivo.** Cómo funciona hoy este proceso en Nexus, reconstruido del código de `develop`
-> (commit `c69e88a5`, 7 de diciembre de 2026). Describe lo que el sistema hace, no lo que debería hacer. Quien cambie
+> (commit `c69e88a5`, 7 de diciembre de 2026; orden fijo del departamento, SEL-22, el 8 de diciembre de 2026). Describe lo que el sistema hace, no lo que debería hacer. Quien cambie
 > el proceso actualiza este archivo en el mismo PR. Índice y simbología: [README.md](README.md).
 
 ## Resumen
@@ -14,6 +14,10 @@ Académica» y termina su carga; la jefatura puede asignar a mano en cualquier m
 `finished`: lo que quedó sin resolver lo asignan a mano el jefe o el JPD, y la carga sigue su camino hacia el cierre
 ([Validación, cierre y aprobación](15-validacion-cierre-y-aprobacion.md)).
 
+Si el departamento ya armó su orden (SEL-22, tarea 1.122), el operador lo carga con un paquete de datos
+(`staffing.selection_fixed_order`): cada docente de la lista con su turno, sin CSV ni ventana. Solo eligen los que vienen
+en la lista; los de elección previa siguen sin turno. Lo demás (publicar, reloj, ronda extra) es igual.
+
 La asignación por ranking del jefe está en [Asignación docente](12-asignacion-docente.md); las dos conviven sobre la
 misma carga.
 
@@ -25,7 +29,7 @@ misma carga.
 | Docente de la cola | `staffing.selection.pick_own` (puesto `docente`, permiso personal) y un renglón en la cola de una selección ya publicada, siendo docente activo adscrito al departamento | Toma y suelta grupos en su turno, elige salón, termina o confirma su carga, confirma horas de su elección previa |
 | Jefe de departamento y JPD | `staffing.selection.view` y `staffing.teacher.assign` (puestos `jefe_departamento`, `jefe_proyecto_docente`) | Ven el horario de la selección, asignan o quitan docentes a mano a cualquier hora; reciben la lista de pendientes al terminar |
 | Subdirección y directivos | `staffing.selection.view` | Ven el horario de la selección, de solo lectura |
-| Operador del servidor | Paquetes de datos (`nexus datos aplicar`) y comando `staffing:import-prior-choices` | Carga las elecciones previas y corrige: regresa una selección a borrador, pone o quita una elección previa |
+| Operador del servidor | Paquetes de datos (`nexus datos aplicar`) y comando `staffing:import-prior-choices` | Carga las elecciones previas y el orden fijo del departamento (SEL-22) y corrige: regresa una selección a borrador, pone o quita una elección previa |
 | Nexus (automático) | Comando `staffing:advance-selections` cada minuto; job `InviteSelectionTeachersJob` | Avanza turnos y rondas, manda los avisos, invita a quien no tiene acceso |
 
 Los permisos de gestión se preguntan con la modalidad y el departamento de la selección (`SelectionPolicy`); asignar
@@ -132,6 +136,11 @@ flowchart TB
         D2["Reciben la invitación de acceso<br/>si no lo tienen"]
         D3["Con elección previa arriba de su banda:<br/>aviso para confirmar sus horas"]
     end
+    subgraph OPE["Operador del servidor"]
+        O1["Paquete: orden fijo del<br/>departamento (SEL-22)"]
+    end
+    O1 --> N11[["Reemplaza la cola: cada docente<br/>con su turno, sin CSV ni ventana"]]
+    N11 --> P5
 
     P1 --> N1
     N1 -->|"sí"| P2
@@ -453,6 +462,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 |---|---|---|---|---|---|---|
 | 22 | Operador | `staffing:import-prior-choices <archivo>` (`--term`, `--campus`, `--modality`, `--user`, `--dry-run`) o paquete `staffing.prior_choice` con `estado: presente` | `ImportPriorChoices` → `RecordPriorChoice` | Las selecciones no canceladas del periodo y la modalidad que incluyen esos departamentos, en borrador; cada grupo del periodo y la modalidad, no cancelado, libre o ya suyo; su carga de Borrador a Re-análisis; sin HC-01. Todo o nada por docente | Asigna sus grupos con el motivo «Elección previa a la orden de selección», crea o amplía la marca con sus departamentos y recalcula esas colas: su renglón queda `done` sin lugar ni turno; cada grupo deja su bitácora `teacher_assigned` y la marca, `prior_choice_recorded` solo al crearla (ampliarla no la deja). La importación también llena el tipo de espacio vacío de las materias | Nadie |
 | 23 | Operador | Paquete `staffing.prior_choice` con `estado: ausente` | `RemovePriorChoice` | Todas las selecciones no canceladas del periodo y la modalidad en borrador | Borra la marca; al recalcular, el docente vuelve a la fila (`waiting`); sus grupos se quedan; bitácora `prior_choice_removed` | Nadie |
+| 24 bis | Operador | Paquete `staffing.selection_fixed_order` (`minutos`, `dias` con `fecha`, `inicio` y RFC en orden; `ventana` y `dias_semana` de la ronda extra) | `SetFixedSelectionOrder` → `RecomputeSelectionOrder` | Selección en borrador; docentes activos, sin repetir, sin elección previa que aplique; turnos sin encimarse | `order_mode = fixed`; borra la cola y crea un renglón `appended` por docente con su lugar y turno; inicio en el primer turno; agrega sin turno a los del departamento con elección previa; con eso, importar el CSV y programar la ventana se rechazan, publicar no pide CSV y el docente listado entra por su renglón aunque esté adscrito a otro departamento; bitácora `selection_fixed_order_set`. Repetirlo con el mismo orden: «sin cambios» | Nadie |
 | 24 | Operador | Paquete `staffing.selection_draft` (`vaciar_cola` opcional) | `ResetSelectionToDraft` | La selección no está cancelada | Vuelve a `draft` sin fechas y con la ventana por omisión; los renglones del CSV quedan `waiting` sin turno, cierre, elección previa ni marcas de aviso; los agregados se borran (con `vaciar_cola`, todos); quita las horas autorizadas desde la publicación, salvo a quien está en otra selección del periodo; borra las campanas de la selección. No mueve las cargas ni suelta grupos; bitácora `selection_reset_to_draft` | Nadie |
 
 ## Reglas que aplican
@@ -484,6 +494,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 - `SEL-16` — elección previa: sin lugar ni turno, cerrada al publicar, «Confirma tus horas de la elección previa» si
   queda arriba de su banda.
 - `SEL-20` — `academic-load:open-without-selection` abre las mismas cargas a Asignación sin publicar selección.
+- `SEL-22` — orden fijo del departamento: lo carga un paquete, con un turno por docente; no se recalcula (SEL-06, SEL-07 y SEL-10 no aplican), no se agrega a los que no vienen y regresar a borrador lo conserva (vaciar la cola lo regresa a criterios).
 - `HC-01`, `HC-09`, `HC-22` — duros al tomar un grupo y al asignar a mano; `HC-08` solo avisa.
 - `HC-16` — con la selección viva o terminada sobre la carga, asignar a mano no exige motivo.
 - `CE-02` — el aviso de pendientes al jefe y al JPD va al buzón de su puesto.

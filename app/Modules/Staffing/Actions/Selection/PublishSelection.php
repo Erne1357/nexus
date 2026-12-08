@@ -27,7 +27,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * SEL-11. Publica la selección: exige borrador, un docente en cada renglón, hora de inicio futura y que cada materia de
+ * SEL-11. Publica la selección: exige borrador, renglones del CSV (salvo con el orden fijo del departamento, SEL-22), un
+ * docente en cada renglón, hora de inicio futura y que cada materia de
  * los grupos de las cargas incluidas tenga revisado su tipo de espacio (`subjects.required_space` no nulo; confirmar un
  * aula guarda `aula`). En una transacción abre cada carga incluida a la asignación sin HC-14
  * (OpenLoadForSelection), deja la selección publicada y, ya confirmada, avisa a cada docente con cuenta su hora.
@@ -201,10 +202,13 @@ final class PublishSelection
         $reasons = [];
 
         if ($requireStart && ($selection->starts_at === null || ! $selection->starts_at->isFuture())) {
-            $reasons[] = 'La fecha de inicio debe estar en el futuro.';
+            $reasons[] = $selection->hasFixedOrder()
+                ? 'El primer turno del orden fijo ya pasó: vuelve a cargar el orden del departamento con fechas nuevas (SEL-22).'
+                : 'La fecha de inicio debe estar en el futuro.';
         }
 
-        if (! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
+        // SEL-22: con el orden fijo del departamento la cola no sale del CSV.
+        if (! $selection->hasFixedOrder() && ! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
             $reasons[] = 'La cola no tiene renglones del CSV: importa el CSV de criterios.';
         }
 

@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Database\Factories\SelectionFactory;
+use App\Modules\Staffing\Enums\SelectionOrderMode;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Selección de carga por turnos de un departamento en un periodo, y modalidad (tarea 1.33).
  */
-#[Fillable(['term_id', 'modality_id', 'department_id', 'status', 'starts_at', 'window_starts', 'window_ends', 'weekdays', 'slot_minutes', 'published_at', 'first_round_ends_at', 'extra_round_starts_at', 'extra_round_ends_at', 'finished_at', 'cancelled_at', 'created_by'])]
+#[Fillable(['term_id', 'modality_id', 'department_id', 'status', 'starts_at', 'window_starts', 'window_ends', 'weekdays', 'slot_minutes', 'published_at', 'first_round_ends_at', 'extra_round_starts_at', 'extra_round_ends_at', 'finished_at', 'cancelled_at', 'created_by', 'order_mode'])]
 #[UseFactory(SelectionFactory::class)]
 class Selection extends Model
 {
@@ -37,6 +38,7 @@ class Selection extends Model
     {
         return [
             'status' => SelectionStatus::class,
+            'order_mode' => SelectionOrderMode::class,
             'weekdays' => 'array',
             'slot_minutes' => 'integer',
             'starts_at' => 'immutable_datetime',
@@ -49,6 +51,14 @@ class Selection extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * SEL-22: el orden lo armó el departamento (paquete de datos): cada renglón trae su turno y no se recalcula.
+     */
+    public function hasFixedOrder(): bool
+    {
+        return $this->order_mode === SelectionOrderMode::Fixed;
     }
 
     /**
