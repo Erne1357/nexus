@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Models\CareerCampus;
+use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
@@ -31,7 +32,7 @@ beforeEach(function () {
 function loadGroup(array $attributes = []): Group
 {
     $group = Group::factory()->create(['term_id' => test()->load->term_id, 'campus_id' => loadCampus()->id, 'subject_id' => test()->subject->id, 'capacity' => 30, ...$attributes]);
-    CareerCampus::factory()->create(['career_id' => $group->owner_career_id, 'campus_id' => $group->campus_id]);
+    CareerCampus::query()->where(['career_id' => $group->owner_career_id, 'campus_id' => $group->campus_id])->existsOr(fn () => CareerCampus::factory()->create(['career_id' => $group->owner_career_id, 'campus_id' => $group->campus_id]));
 
     return $group;
 }
@@ -82,17 +83,27 @@ function hc12Group(): Group
     return $group;
 }
 
-it('HC-15 (8 de diciembre de 2026): HC-12 no veta pasar ni volver a asignación con el parámetro encendido; apagado, sí', function (LoadStatus $from) {
-    hc12Group();
+/** Dos grupos del mismo plan y semestre que se empalman: solo choca HC-03 (alumno tipo). */
+function hc03Groups(): void
+{
+    $plan = StudyPlan::factory()->create();
+    $shared = ['owner_career_id' => $plan->career_id, 'study_plan_id' => $plan->id, 'semester' => 1];
+    $other = Subject::factory()->create(['department_id' => departmentKey(10), 'theory_hours' => 2, 'practice_hours' => 0]);
+    GroupSession::factory()->for(loadGroup($shared))->on(1, '07:00', '09:00')->create();
+    GroupSession::factory()->for(loadGroup([...$shared, 'subject_id' => $other->id]))->on(1, '08:00', '10:00')->create();
+}
+
+it('HC-15 (8 de diciembre de 2026): HC-03 y HC-12 no vetan pasar ni volver a asignación con el parámetro encendido; apagado, sí', function (string $rule, LoadStatus $from) {
+    $rule === 'HC-03' ? hc03Groups() : hc12Group();
 
     expect(staffingVeto($from)->blocked())->toBeFalse()
         ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBe(0);
 
     Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
 
-    expect(staffingVeto($from)->reasons()[0])->toContain('1 grupo tiene choques duros')
-        ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBe(1);
-})->with([LoadStatus::Proposed, LoadStatus::Adjusting]);
+    expect(staffingVeto($from)->reasons()[0])->toContain('choques duros')
+        ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBeGreaterThan(0);
+})->with(['HC-03', 'HC-12'])->with([LoadStatus::Proposed, LoadStatus::Adjusting]);
 
 it('HC-15: veta aunque HC-12 esté tolerado si el grupo tiene además otro choque duro', function (LoadStatus $from) {
     $room = Room::factory()->capacity(20)->create(['building_id' => Building::factory()->create(['campus_id' => loadCampus()->id])->id]);

@@ -1,7 +1,10 @@
 <?php
 
 use App\Modules\Academic\Models\CareerCampus;
+use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\AcademicLoad\Actions\Transitions\CloseLoad;
+use App\Modules\AcademicLoad\Actions\Transitions\ReturnToStaffing;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
@@ -9,6 +12,7 @@ use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -63,7 +67,7 @@ function closingGroup(array $attributes = [], bool $scheduled = true, ?Room $roo
         'teacher_id' => $teacherId,
         ...$attributes,
     ]);
-    CareerCampus::factory()->create(['career_id' => $group->owner_career_id, 'campus_id' => $group->campus_id]);
+    CareerCampus::query()->where(['career_id' => $group->owner_career_id, 'campus_id' => $group->campus_id])->existsOr(fn () => CareerCampus::factory()->create(['career_id' => $group->owner_career_id, 'campus_id' => $group->campus_id]));
 
     if ($scheduled) {
         $session = GroupSession::factory()->for($group)->on(1, '07:00', '09:00');
@@ -197,4 +201,22 @@ it('ClosingBlockersQuery cuenta lo mismo que el veto y los grupos justificados',
         ->and($blockers->justified)->toBe(1)
         ->and($blockers->isClear())->toBeFalse()
         ->and($blockers->reasons())->toBe(closingVeto()->reasons());
+});
+
+it('HC-15 (8 de diciembre de 2026): una carga reabierta con un choque HC-03 vuelve a asignación y se cierra de corrido', function () {
+    $plan = StudyPlan::factory()->create();
+    $shared = ['owner_career_id' => $plan->career_id, 'study_plan_id' => $plan->id, 'semester' => 1];
+    $other = Subject::factory()->create(['department_id' => departmentKey(10), 'theory_hours' => 2, 'practice_hours' => 0]);
+    closingGroup($shared);
+    closingGroup([...$shared, 'subject_id' => $other->id]);
+    $this->load->update(['status' => LoadStatus::Adjusting]);
+    $admin = User::factory()->admin()->create();
+
+    app(ReturnToStaffing::class)->handle($this->load->fresh(), $admin);
+
+    expect($this->load->fresh()->status)->toBe(LoadStatus::Staffing);
+
+    app(CloseLoad::class)->handle($this->load->fresh(), $admin);
+
+    expect($this->load->fresh()->status)->toBe(LoadStatus::Closed);
 });
