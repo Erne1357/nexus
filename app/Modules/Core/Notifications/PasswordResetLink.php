@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Notifications;
 
+use App\Modules\Core\Queries\MailConnectionQuery;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use SensitiveParameter;
@@ -38,7 +39,7 @@ final class PasswordResetLink extends Notification
             ->greeting("Hola, {$this->name}")
             ->line("Se pidió restablecer la contraseña de tu usuario {$this->username} en Nexus, el sistema académico del ITCJ.");
 
-        if (in_array(config('mail.mailers.'.config('mail.default').'.transport'), ['log', 'array'], true)) {
+        if (MailConnectionQuery::keepsMailInClear()) {
             return $message
                 ->line('Este servidor todavía no manda correos, así que este no lleva el enlace. Pide el enlace otra vez cuando el correo esté configurado, o pídele al administrador del sistema que restablezca tu contraseña.')
                 ->line('Si no lo pediste, ignora este correo: tu contraseña no cambia.');

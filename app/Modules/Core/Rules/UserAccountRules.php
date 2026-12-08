@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Rules;
 
+use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\EmailAddress;
 use Illuminate\Validation\ValidationException;
@@ -24,8 +25,8 @@ use Illuminate\Validation\ValidationException;
  *   pide; `defaultResetBlocker()` dice por qué no.
  * - CF-07: el admin invita a una cuenta activa, sin contraseña y con correo institucional, tenga o no un puesto;
  *   `invitationBlocker()` dice por qué no.
- * - CF-11: el admin manda credenciales temporales con las condiciones de la invitación, con o sin contraseña, y no a
- *   su propia cuenta; `credentialsBlocker()` dice por qué no.
+ * - CF-11: el admin manda credenciales temporales con las condiciones de la invitación, con o sin contraseña, no a
+ *   su propia cuenta y, a una cuenta que ya se usa, solo al correo de esa cuenta; `credentialsBlocker()` dice por qué no.
  */
 final class UserAccountRules
 {
@@ -58,6 +59,8 @@ final class UserAccountRules
     public const string INVITE_HAS_ACCESS = 'Ya tiene acceso.';
 
     public const string INVITE_NO_EMAIL = 'Captura su correo institucional.';
+
+    public const string CREDENTIALS_OTHER_EMAIL = 'Ya usa su cuenta, que tiene otro correo: corrige el correo o usa «Restablecer y enviar por correo».';
 
     /**
      * Lo que ya respondió isStudent() para cada usuario: la ficha pregunta varias veces por el mismo en un render. Vive
@@ -253,11 +256,21 @@ final class UserAccountRules
     /**
      * CF-11: por qué `$actor` no le manda a `$user` su usuario y una contraseña temporal (SendTemporaryCredentials); nulo
      * si sí. Lo mismo que la invitación del admin (invitationBlocker()), salvo que tener contraseña no lo impide (se
-     * reemplaza), y nunca a la propia cuenta, como CF-10.
+     * reemplaza), y nunca a la propia cuenta, como CF-10. A una cuenta que ya se usa (con una contraseña que eligió o con
+     * su correo confirmado), solo al correo de esa cuenta, sin importar mayúsculas: un correo de la ficha del docente que
+     * alguien cambió o capturó mal no se lleva una cuenta viva (decisión del 8 de diciembre de 2026). A una que nunca se
+     * usó, al correo que se da, como la invitación.
      */
     public function credentialsBlocker(User $user, User $actor, ?string $email = null): ?string
     {
-        return $user->is($actor) ? self::DEFAULT_RESET_SELF : $this->mailAccessBlocker($user, $email);
+        if ($user->is($actor)) {
+            return self::DEFAULT_RESET_SELF;
+        }
+
+        $inUse = ($user->password !== null && $user->password_origin === PasswordOrigin::User) || $user->email_verified_at !== null;
+        $otherEmail = $email !== null && mb_strtolower(trim($email)) !== mb_strtolower(trim((string) $user->email));
+
+        return $this->mailAccessBlocker($user, $email) ?? ($inUse && $otherEmail ? self::CREDENTIALS_OTHER_EMAIL : null);
     }
 
     /**

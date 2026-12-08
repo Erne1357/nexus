@@ -13,9 +13,11 @@ use App\Modules\Core\Support\PasswordResetTokens;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Validator;
@@ -36,6 +38,8 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 beforeEach(function () {
     $this->travelTo('2026-12-08 10:00:00');
+    // Un transporte que manda de verdad: con `log` o `array` las credenciales no salen (ADR-0024).
+    config(['mail.default' => 'smtp']);
 
     $this->admin = User::factory()->admin()->create(['name' => 'Ada Admin']);
     $this->rosa = User::factory()->create([
@@ -54,9 +58,9 @@ beforeEach(function () {
 /**
  * @return array{email: string, replacedOwnPassword: bool}
  */
-function sendCredentials(User $user, ?User $actor = null): array
+function sendCredentials(User $user, ?User $actor = null, ?string $email = null): array
 {
-    return app(SendTemporaryCredentials::class)->handle($user, $actor ?? test()->admin);
+    return app(SendTemporaryCredentials::class)->handle($user, $actor ?? test()->admin, $email);
 }
 
 /**
@@ -81,6 +85,19 @@ function temporaryPasswordIn(TemporaryCredentials $mail): string
 function sentCredentials(): array
 {
     return Notification::sent(new AnonymousNotifiable, TemporaryCredentials::class)->all();
+}
+
+/**
+ * Un transporte propio que guarda en memoria lo que manda, para leer el correo de verdad sin que su nombre sea `array`
+ * (con `array` o `log` las credenciales no salen, ADR-0024). Devuelve el texto del correo que salió.
+ */
+function capturedCredentialsMail(): Closure
+{
+    Mail::extend('credentials-capture', fn () => new ArrayTransport);
+    config(['mail.mailers.credentials-capture' => ['transport' => 'credentials-capture'], 'mail.default' => 'credentials-capture']);
+    Mail::purge();
+
+    return fn (): string => (string) Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getTextBody();
 }
 
 /**
@@ -142,10 +159,11 @@ it('CF-11: en la cola la contraseña va cifrada, y la del correo es la que qued�
 
 it('CF-11: con la contraseña del correo entra por la pantalla de acceso y debe cambiarla; la anterior deja de servir y sus demás sesiones se cierran', function () {
     app(PasswordResetTokens::class)->create($this->rosa, issuedBy: $this->admin);
+    $mailText = capturedCredentialsMail();
 
     sendCredentials($this->rosa);
 
-    $text = (string) Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getTextBody();
+    $text = $mailText();
     preg_match('/Tu contraseña temporal es: (\S+)/u', $text, $match);
     $rosa = $this->rosa->fresh();
 
@@ -210,9 +228,11 @@ it('CF-11: la bitácora lleva al admin, al usuario y el correo de destino, nunca
 });
 
 it('CF-11: el registro de correos anota el envío con su tipo y destino, sin la contraseña', function () {
+    $mailText = capturedCredentialsMail();
+
     sendCredentials($this->rosa);
 
-    $text = (string) Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getTextBody();
+    $text = $mailText();
     preg_match('/Tu contraseña temporal es: (\S+)/u', $text, $match);
     $log = MailLog::query()->sole();
 
@@ -298,3 +318,52 @@ it('CF-11: quien no puede invitar no manda credenciales', function (Closure $who
     'subdirección' => [fn () => User::factory()->withRole(Role::Subdireccion)->create()],
     'directivo' => [fn () => User::factory()->withRole(Role::Directivo)->create()],
 ]);
+
+it('CF-11 y ADR-0024: con un transporte que no manda de verdad (log o array) no cambia nada, no escribe la contraseña en ningún lado y lo dice', function (string $mailer) {
+    config(['mail.default' => $mailer]);
+    Log::spy();
+
+    expect(fn () => sendCredentials($this->rosa))->toThrow(ValidationException::class, SendTemporaryCredentials::MAIL_NOT_REAL);
+
+    $rosa = $this->rosa->fresh();
+
+    expect(Hash::check('Clave-propia-2026', $rosa->password))->toBeTrue()
+        ->and($rosa->credentials_sent_at)->toBeNull()
+        ->and(MailLog::query()->count())->toBe(0)
+        ->and(activitySince()->count())->toBe(0);
+    Log::shouldNotHaveReceived('channel');
+    Log::shouldNotHaveReceived('debug');
+})->with(['log', 'array']);
+
+it('CF-11: a una cuenta que ya se usa no las manda a un correo distinto del de su cuenta, y dice qué hacer', function (array $state) {
+    Notification::fake();
+    $this->rosa->forceFill($state)->save();
+    $before = $this->rosa->fresh()->password;
+
+    expect(fn () => sendCredentials($this->rosa->fresh(), email: 'otra.persona@cdjuarez.tecnm.mx'))
+        ->toThrow(ValidationException::class, UserAccountRules::CREDENTIALS_OTHER_EMAIL);
+
+    expect($this->rosa->fresh()->password)->toBe($before)
+        ->and(activitySince()->count())->toBe(0);
+    Notification::assertNothingSent();
+})->with([
+    'con su contraseña propia' => [['password_origin' => PasswordOrigin::User, 'email_verified_at' => null]],
+    'con su correo confirmado' => [['password_origin' => PasswordOrigin::Default, 'must_change_password' => true, 'email_verified_at' => '2026-12-01 09:00:00']],
+]);
+
+it('CF-11: a una cuenta que ya se usa sí las manda si el correo es el de su cuenta, sin importar mayúsculas', function () {
+    Notification::fake();
+
+    expect(sendCredentials($this->rosa, email: 'Rosa.Ruiz@CDJuarez.tecnm.mx'))->toBe(['email' => 'rosa.ruiz@cdjuarez.tecnm.mx', 'replacedOwnPassword' => true]);
+
+    Notification::assertSentOnDemandTimes(TemporaryCredentials::class, 1);
+});
+
+it('CF-11: a una cuenta que nunca se usó las manda al correo que se dio, aunque el de su cuenta sea otro', function () {
+    Notification::fake();
+    $this->rosa->forceFill(['password' => null, 'password_origin' => null, 'must_change_password' => true, 'email' => 'rosa.personal@cdjuarez.tecnm.mx', 'email_verified_at' => null])->save();
+
+    expect(sendCredentials($this->rosa->fresh(), email: 'rosa.ruiz@cdjuarez.tecnm.mx'))->toBe(['email' => 'rosa.ruiz@cdjuarez.tecnm.mx', 'replacedOwnPassword' => false]);
+
+    Notification::assertSentOnDemand(TemporaryCredentials::class, fn (TemporaryCredentials $mail, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'rosa.ruiz@cdjuarez.tecnm.mx');
+});

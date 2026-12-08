@@ -10,6 +10,7 @@ use App\Modules\Faculty\Actions\SendTeacherCredentials;
 use App\Modules\Faculty\Models\Teacher;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
@@ -21,8 +22,9 @@ use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     Notification::fake();
+    config(['mail.default' => 'smtp']);
     $this->sc = Department::factory()->create(['code' => 'SC']);
-    $this->user = User::factory()->withRole(Role::Docente)->create(['username' => 'PEAA800101XX1', 'email' => null, 'password' => null, 'must_change_password' => true]);
+    $this->user = User::factory()->withRole(Role::Docente)->create(['username' => 'PEAA800101XX1', 'email' => null, 'email_verified_at' => null, 'password' => null, 'must_change_password' => true]);
     $this->teacher = Teacher::factory()->adscribedTo($this->sc)->create(['rfc' => 'PEAA800101XX1', 'name' => 'Ana Pérez', 'user_id' => $this->user->id, 'institutional_email' => 'ana.perez@cdjuarez.tecnm.mx']);
     $this->admin = User::factory()->admin()->create();
     $this->jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
@@ -74,5 +76,14 @@ it('CF-11: el jefe de su departamento, que reenvía su invitación, no le manda 
     expect(fn () => sendTeacherCredentials($this->teacher, $this->jefe))->toThrow(AuthorizationException::class);
 
     expect($this->user->fresh()->password)->toBeNull();
+    Notification::assertNothingSent();
+});
+
+it('CF-11: si el docente ya usa su cuenta con otro correo, no se las manda al institucional de su ficha', function () {
+    $this->user->forceFill(['email' => 'ana.p@cdjuarez.tecnm.mx', 'email_verified_at' => now(), 'password' => Hash::make('Propia-clave-2027'), 'password_origin' => PasswordOrigin::User, 'must_change_password' => false])->save();
+
+    expect(fn () => sendTeacherCredentials($this->teacher, $this->admin))->toThrow(ValidationException::class, UserAccountRules::CREDENTIALS_OTHER_EMAIL);
+
+    expect(Hash::check('Propia-clave-2027', $this->user->fresh()->password))->toBeTrue();
     Notification::assertNothingSent();
 });

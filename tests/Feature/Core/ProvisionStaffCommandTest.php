@@ -82,6 +82,19 @@ it('CO-11: no toca a quien ya eligió la suya (password_origin user)', function 
         ->and($user->must_change_password)->toBeFalse();
 });
 
+it('CO-11 y CF-11: no pone la por defecto sobre una contraseña temporal que se mandó por correo, ni la cuenta en el simulacro', function () {
+    $user = pendingStaff(['username' => 'U9', 'password' => Hash::make('Temporal7Kq9'), 'password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true]);
+    $before = $user->fresh()->password;
+    $csv = provisionCsv($this->dir, ['U9,,']);
+
+    $this->artisan('core:provision-staff', ['file' => $csv, '--dry-run' => true])->assertSuccessful()->expectsOutputToContain('0 cuentas activadas');
+    $this->artisan('core:provision-staff', ['file' => $csv])->assertSuccessful();
+
+    $user->refresh();
+    expect($user->password)->toBe($before)
+        ->and($user->password_origin)->toBe(PasswordOrigin::Temporary);
+});
+
 it('CO-11: corrige el nombre', function () {
     $user = pendingStaff(['username' => 'U3', 'name' => 'Nombre Viejo']);
 
