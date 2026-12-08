@@ -17,6 +17,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * llama dentro de la transacción de AssignSessionRoom, UpdateGroupSession o RemoveGroupSession, con el grupo ya
  * bloqueado; los préstamos vivos se releen con bloqueo. La cobertura es la de RoomLoansQuery::uncovered().
  *
- * Si el salón es de otro departamento que el del grupo:
+ * Si el salón es de otro departamento que el que imparte el grupo (GD-01, RoomOwnership):
  * - Un préstamo aceptado se conserva mientras alguna sesión del grupo en ese salón y día siga dentro de sus horas:
  *   acortar o mover la sesión dentro de él no lo cancela ni lo vuelve a pedir. Se cancela solo cuando ya no lo toca
  *   ninguna sesión.
@@ -66,7 +67,7 @@ final class SyncSessionLoans
         return DB::transaction(function () use ($group, $room, $day, $actor, $strictFor): LoanSyncResult {
             $loans = $this->liveLoans($group, $room, $day);
 
-            if ($room->department_id === null || $room->department_id === $group->department_id) {
+            if (! RoomOwnership::needsLoan($room->department_id, $group)) {
                 $this->cancelAll($loans, $actor);
 
                 return new LoanSyncResult;
@@ -116,7 +117,7 @@ final class SyncSessionLoans
         DB::transaction(function () use ($group, $room, $day, $actor): void {
             $loans = $this->liveLoans($group, $room, $day);
 
-            if ($room->department_id === null || $room->department_id === $group->department_id) {
+            if (! RoomOwnership::needsLoan($room->department_id, $group)) {
                 $this->cancelAll($loans, $actor);
 
                 return;
@@ -251,7 +252,7 @@ final class SyncSessionLoans
         $term = Term::query()->findOrFail($group->term_id);
         $modality = Modality::withTrashed()->findOrFail($group->modality_id);
         $campus = Campus::query()->findOrFail($group->campus_id);
-        $from = Department::withTrashed()->findOrFail($group->department_id);
+        $from = Department::withTrashed()->findOrFail($group->teachingDepartmentId());
         $requested = false;
         $blocked = false;
 

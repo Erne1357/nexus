@@ -125,7 +125,7 @@ new class extends Component
         try {
             $action->handle($selection, $teacher, $group, $room, $user);
         } catch (ValidationException $e) {
-            $this->fail($e, 'No se tomó el grupo');
+            $this->fail($e, 'No se tomó el grupo', aliases: ['room_id' => 'room', 'session' => 'room']);
 
             return;
         }
@@ -336,12 +336,15 @@ new class extends Component
     }
 
     /**
-     * Lo que rechazó la Action, en su campo y en un aviso.
+     * Lo que rechazó la Action, en su campo y en un aviso. `$aliases` lleva una llave de la Action al campo que la pinta
+     * (al tomar, los errores del salón y de la sesión van bajo «Salón»).
+     *
+     * @param  array<string, string>  $aliases
      */
-    private function fail(ValidationException $e, string $title, ?string $field = null): void
+    private function fail(ValidationException $e, string $title, ?string $field = null, array $aliases = []): void
     {
         foreach ($e->errors() as $key => $messages) {
-            $this->addError($field ?? $key, $messages[0]);
+            $this->addError($field ?? $aliases[$key] ?? $key, $messages[0]);
         }
 
         $this->error($title, e(collect($e->errors())->flatten()->first()));
