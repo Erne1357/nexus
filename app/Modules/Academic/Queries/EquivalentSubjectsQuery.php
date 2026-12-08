@@ -14,8 +14,9 @@ use App\Modules\Academic\Models\SubjectEquivalence;
  * (EXP-04), y las declaradas equivalentes por el admin (EXP-03). No es transitiva: la equivalente de una equivalente
  * no cuenta. Cuentan igual que la misma materia (EXP-05); el origen dice por qué.
  *
- * Es la única puerta a `subject_equivalences` para los demás módulos (Faculty, Staffing). Tres lecturas, sin importar
- * cuántas materias.
+ * Es la única puerta a `subject_equivalences` para los demás módulos (Faculty, Staffing). Una sola lectura (las del
+ * mismo nombre unidas a las declaradas), sin importar cuántas materias: corre en cada recálculo del ranking, también al
+ * colocar una sesión en el editor de horarios.
  */
 final class EquivalentSubjectsQuery
 {
@@ -31,27 +32,34 @@ final class EquivalentSubjectsQuery
             return [];
         }
 
-        $keys = Subject::query()->withTrashed()->whereIn('id', $subjectIds)->whereNotNull('name_key')->where('name_key', '<>', '')->pluck('name_key', 'id');
-        $byKey = $keys->isEmpty() ? collect() : Subject::query()->withTrashed()
-            ->whereIn('name_key', $keys->unique()->values()->all())
+        $declaredPairs = SubjectEquivalence::query()->live()->toBase()
+            ->where(fn ($query) => $query->whereIn('subject_id', $subjectIds)->orWhereIn('equivalent_subject_id', $subjectIds))
+            ->select(['subject_id', 'equivalent_subject_id', 'kind'])
+            ->selectRaw('null as code');
+        $rows = Subject::query()->withTrashed()->toBase()
+            ->join('subjects as same_name', 'same_name.name_key', '=', 'subjects.name_key')
+            ->whereIn('subjects.id', $subjectIds)
+            ->where('subjects.name_key', '<>', '')
+            ->select(['subjects.id as subject_id', 'same_name.id as equivalent_subject_id'])
+            ->selectRaw("'name' as kind, same_name.code as code")
+            ->unionAll($declaredPairs)
             ->orderBy('code')
-            ->get(['id', 'name_key'])
-            ->groupBy('name_key')
-            ->map(fn ($subjects): array => $subjects->pluck('id')->all());
+            ->get();
 
+        /** @var array<string, list<string>> $byName */
+        $byName = [];
         /** @var array<string, array<string, true>> $declared */
         $declared = [];
         /** @var array<string, array<string, true>> $vetoed */
         $vetoed = [];
-        $pairs = SubjectEquivalence::query()->live()
-            ->where(fn ($query) => $query->whereIn('subject_id', $subjectIds)->orWhereIn('equivalent_subject_id', $subjectIds))
-            ->get(['subject_id', 'equivalent_subject_id', 'kind']);
 
-        foreach ($pairs as $pair) {
-            if ($pair->kind === SubjectEquivalenceKind::Equivalent) {
-                $declared[$pair->subject_id][$pair->equivalent_subject_id] = $declared[$pair->equivalent_subject_id][$pair->subject_id] = true;
+        foreach ($rows as $row) {
+            if ($row->kind === 'name') {
+                $byName[$row->subject_id][] = $row->equivalent_subject_id;
+            } elseif ($row->kind === SubjectEquivalenceKind::Equivalent->value) {
+                $declared[$row->subject_id][$row->equivalent_subject_id] = $declared[$row->equivalent_subject_id][$row->subject_id] = true;
             } else {
-                $vetoed[$pair->subject_id][$pair->equivalent_subject_id] = $vetoed[$pair->equivalent_subject_id][$pair->subject_id] = true;
+                $vetoed[$row->subject_id][$row->equivalent_subject_id] = $vetoed[$row->equivalent_subject_id][$row->subject_id] = true;
             }
         }
 
@@ -60,7 +68,7 @@ final class EquivalentSubjectsQuery
         foreach ($subjectIds as $id) {
             $map[$id] = [$id => EquivalenceOrigin::Same];
 
-            foreach ($byKey[$keys[$id] ?? ''] ?? [] as $other) {
+            foreach ($byName[$id] ?? [] as $other) {
                 if (! isset($map[$id][$other]) && ! isset($vetoed[$id][$other])) {
                     $map[$id][$other] = EquivalenceOrigin::Name;
                 }
