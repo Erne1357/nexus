@@ -86,6 +86,7 @@ final class CurrentLoadQuery
                     'starts_at' => $session->starts_at,
                     'ends_at' => $session->ends_at,
                     'room' => $session->room?->code,
+                    'room_id' => $session->room_id,
                     'virtual' => $session->kind === SessionKind::Virtual,
                 ])),
                 unscheduled: $profile->usesTimeBlocks && $sessions->isEmpty(),

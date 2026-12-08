@@ -21,6 +21,7 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectPrerequisite;
+use App\Modules\Academic\Queries\SubjectLinksQuery;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -28,6 +29,9 @@ use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityType;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
 
@@ -55,6 +59,12 @@ final class AcademicServiceProvider extends ModuleServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([ExcludeTeacherHoursCommand::class, MarkCurrentSpecialtiesCommand::class, PositionMailboxesFromDepartmentsCommand::class, PositionMailboxesFromOrgChartCommand::class]);
         }
+
+        // LV-02: el nombre de una materia en la carga enlaza al catálogo de Materias buscado por su clave, si quien mira la ve.
+        $this->app->make(EntityLinks::class)->register(
+            EntityType::Subject,
+            static fn (array $ids, User $user): array => app(SubjectLinksQuery::class)->urls($ids, $user),
+        );
     }
 
     public function permissions(): array

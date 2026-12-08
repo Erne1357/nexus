@@ -10,8 +10,10 @@ use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use Illuminate\Support\Facades\DB;
@@ -258,5 +260,58 @@ describe('revisión del riel', function () {
         app(Actor::class)->refresh();
 
         $page->call('refreshed')->assertForbidden();
+    });
+});
+
+describe('lenguaje de la carga (tarea 1.121)', function () {
+    it('LV-01: el grupo con docente va en la superficie «asignado» y su clave en lila; el que no tiene, no', function () {
+        $dom = domOf(currentLoadPage($this->jefe));
+        $assigned = $dom->querySelector('[data-group="'.$this->g->id.'"]');
+        $free = $dom->querySelector('[data-group="'.$this->d->id.'"]');
+
+        expect($assigned->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and($assigned->hasAttribute('data-assigned'))->toBeTrue()
+            ->and($assigned->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and(textOf($assigned->querySelector('[data-group-key]')))->toBe('SCC-1013 · grupo G')
+            ->and($free->getAttribute('class'))->not->toContain('bg-assigned')
+            ->and($free->hasAttribute('data-assigned'))->toBeFalse();
+    });
+
+    it('LV-02 y LV-03: el docente es la ficha enlazada a su ficha, la materia enlaza al catálogo y lo que falta va en el faltante único', function () {
+        $dom = domOf(currentLoadPage($this->jefe));
+        $teacher = $dom->querySelector('[data-group="'.$this->g->id.'"] a[data-entity="teacher"]');
+
+        expect($teacher->getAttribute('href'))->toBe(route('faculty.teachers.show', $this->teacher->id))
+            ->and(textOf($teacher))->toBe('Ana Ruiz')
+            ->and(textOf($dom->querySelector('[data-group="'.$this->d->id.'"] [data-testid="no-teacher"]')))->toBe('Sin docente')
+            ->and($dom->querySelector('[data-group="'.$this->d->id.'"] [data-testid="no-teacher"]')->hasAttribute('data-missing'))->toBeTrue()
+            ->and(textOf($dom->querySelector('[data-group="'.$this->g->id.'"] [data-missing]')))->toBe('Sin salón')
+            ->and($dom->querySelector('[data-subject="SCC-1013"] a[data-entity="subject"]')?->getAttribute('href'))->toBe(route('academic.subjects', ['q' => 'SCC-1013']))
+            ->and($dom->querySelector('[data-testid="space-SCC-1013"] ~ [data-testid="space-unmarked"]')?->hasAttribute('data-missing'))->toBeTrue();
+    });
+
+    it('LV-02: el salón que está en el mapa enlaza a Inicio con el salón abierto', function () {
+        $this->room->building->update(['map_key' => 'edificio-7']);
+        $this->room->update(['map_key' => 'aula-703']);
+
+        $room = domOf(currentLoadPage($this->jefe))->querySelector('[data-group="'.$this->d->id.'"] a[data-entity="room"]');
+
+        expect($room->getAttribute('href'))->toBe(route('home', ['lugar' => 's:aula-703']))
+            ->and(textOf($room))->toBe('703');
+    });
+
+    it('LV-02, alcance: el jefe ve como texto al docente de otro departamento (no puede abrir su ficha); el de otro departamento no ve la carga', function () {
+        $outsider = Teacher::factory()->adscribedTo(Department::factory()->create(['code' => 'CB2']))->create(['name' => 'Luis Paz']);
+        $this->d->update(['teacher_id' => $outsider->id]);
+
+        $dom = domOf(currentLoadPage($this->jefe));
+        $chip = $dom->querySelector('[data-group="'.$this->d->id.'"] [data-entity="teacher"]');
+
+        expect($chip->tagName)->toBe('SPAN')
+            ->and(textOf($chip))->toBe('Luis Paz')
+            ->and($dom->querySelector('[data-group="'.$this->d->id.'"] a[data-entity="teacher"]'))->toBeNull();
+
+        $jefeOtro = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create(['code' => 'OT'])->id])->create();
+        currentLoadPage($jefeOtro, ['depto' => 'SC'])->assertForbidden();
     });
 });

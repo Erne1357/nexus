@@ -10,6 +10,8 @@ use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
@@ -35,6 +37,7 @@ use App\Modules\Faculty\Queries\NoSelectionQueueMembership;
 use App\Modules\Faculty\Queries\NoTeacherWeeklyLoad;
 use App\Modules\Faculty\Queries\SelectionCsvHours;
 use App\Modules\Faculty\Queries\SelectionQueueMembership;
+use App\Modules\Faculty\Queries\TeacherLinksQuery;
 use App\Modules\Faculty\Queries\TeacherUnitAdscriptions;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
 use Illuminate\Support\Facades\Event;
@@ -79,6 +82,12 @@ final class FacultyServiceProvider extends ModuleServiceProvider
         // una ficha borrada no cuenta, como en CV11). Core no conoce a Faculty.
         $this->app->make(PersonMailAddresses::class)->extend(
             static fn (User $user): ?string => Teacher::query()->where('user_id', $user->getKey())->value('institutional_email'),
+        );
+
+        // LV-02: el nombre de un docente en la carga enlaza a su ficha si quien mira la puede abrir. Core no conoce a Faculty.
+        $this->app->make(EntityLinks::class)->register(
+            EntityType::Teacher,
+            static fn (array $ids, User $user): array => app(TeacherLinksQuery::class)->urls($ids, $user),
         );
     }
 

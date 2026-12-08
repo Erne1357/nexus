@@ -54,6 +54,8 @@ use App\Modules\Core\Http\Controllers\HealthEndpoint;
 use App\Modules\Core\Http\Middleware\EnsureAcademicLoadIsVisible;
 use App\Modules\Core\Jobs\RecordQueueHeartbeat;
 use App\Modules\Core\Jobs\ReleaseHeldPositionMailsJob;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Listeners\ForgetAcademicLoadVisibility;
 use App\Modules\Core\Listeners\ForgetActiveRole;
 use App\Modules\Core\Listeners\ForgetDepartmentHeadFocus;
@@ -96,6 +98,7 @@ use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
 use App\Modules\Core\View\Components\Drawer;
+use App\Modules\Core\View\Components\EntityLink;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
 use Illuminate\Auth\Events\Login;
@@ -155,6 +158,13 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // `scoped` por lo mismo: guarda en la instancia la huella y el mapa de la petición en curso.
         $this->app->scoped(OrgTree::class, fn (Application $app): OrgTree => new OrgTree($app['cache.store']));
         $this->app->scoped(DrawerIds::class);
+
+        // `scoped` por lo mismo: recuerda qué enlaces de entidad puede abrir quien mira en la petición en curso (LV-02).
+        $this->app->scoped(EntityLinkUrls::class);
+
+        // Singleton a propósito: las funciones de los enlaces de entidad (LV-02) las registran los módulos en boot() y son
+        // closures sin estado; lo de cada petición vive en EntityLinkUrls.
+        $this->app->singleton(EntityLinks::class);
 
         // Singleton a propósito: las fuentes de fotos se registran una vez al arrancar (boot) y son closures sin estado;
         // nada de lo que guarda cambia por petición, así que es seguro con Octane.
@@ -243,6 +253,9 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Blade::component(config('mary.prefix').'drawer', Drawer::class);
         // AC-25: el límite de inactividad de la sesión para el navegador, en el <head> del layout.
         Blade::component('session-timeout', SessionTimeoutMeta::class);
+        // LV-02: la base de los enlaces de la carga es una clase (resuelve el destino con EntityLinkUrls, sin consultas en
+        // Blade); los demás `x-core::*-link` son anónimos y la usan.
+        Blade::component('core::entity-link', EntityLink::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([SeedDemo::class, SyncTermsFromData::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);

@@ -45,8 +45,9 @@
 | Colores propios de Nexus que no son de daisyUI (banda, texto sobre la banda, texto secundario sobre
 | gris polvo y las cadenas de seriación de la retícula del alumno). Cada tema los define abajo; aquí se
 | exponen como utilidades: bg-band, text-band-content, text-band-muted, text-secondary-muted y chain-1 a
-| chain-12 (border-chain-N, var(--color-chain-N)), y los estados de esa retícula (bg-standing-<caso>,
-| border-standing-<caso>-border, text-standing-<caso>-content).
+| chain-12 (border-chain-N, var(--color-chain-N)), los estados de esa retícula (bg-standing-<caso>,
+| border-standing-<caso>-border, text-standing-<caso>-content) y el lila «asignado» de la carga (bg-assigned,
+| border-assigned-border, text-assigned-content; DESIGN.md, «Lenguaje de la carga», LV-01).
 */
 @theme inline {
     --color-band: var(--nexus-band);
@@ -96,6 +97,11 @@
     --color-standing-seleccionada: var(--nexus-standing-seleccionada);
     --color-standing-seleccionada-border: var(--nexus-standing-seleccionada-border);
     --color-standing-seleccionada-content: var(--nexus-standing-seleccionada-content);
+
+    /* «Asignado» en toda la carga (LV-01): relleno, riel y filete, y texto de la clave sobre el relleno. */
+    --color-assigned: var(--nexus-assigned);
+    --color-assigned-border: var(--nexus-assigned-border);
+    --color-assigned-content: var(--nexus-assigned-content);
 }
 
 /*
@@ -146,7 +152,8 @@
     --nexus-band-muted: #b4c3d1;
     --nexus-secondary-muted: #59585a;
 
-    --nexus-chain-1: #6d4fc2;
+    /* Vino (tarea 1.121): el lila es «asignado» (LV-01), así que ninguna cadena usa ese tono. */
+    --nexus-chain-1: #853050;
     --nexus-chain-2: #0f7c8c;
     --nexus-chain-3: #b0457f;
     --nexus-chain-4: #c2661a;
@@ -184,10 +191,14 @@
     --nexus-standing-no-permitida: #f3f4f7;
     --nexus-standing-no-permitida-border: #8a888b;
     --nexus-standing-no-permitida-content: #59585a;
-    /* «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3); hoy lo usan los grupos que el docente ya tomó en la orden de selección. */
-    --nexus-standing-seleccionada: #f0eafb;
-    --nexus-standing-seleccionada-border: #7c5cc4;
-    --nexus-standing-seleccionada-content: #4f3590;
+    /* «Asignado» de la carga (LV-01; DESIGN.md, «Lenguaje de la carga»): todo grupo con docente, en toda pantalla de la carga. */
+    --nexus-assigned: #f0eafb;
+    --nexus-assigned-border: #7c5cc4;
+    --nexus-assigned-content: #4f3590;
+    /* «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3); es el mismo lila de «asignado». */
+    --nexus-standing-seleccionada: var(--nexus-assigned);
+    --nexus-standing-seleccionada-border: var(--nexus-assigned-border);
+    --nexus-standing-seleccionada-content: var(--nexus-assigned-content);
 }
 
 @plugin 'daisyui/theme' {
@@ -231,7 +242,7 @@
     --nexus-band-muted: #9fb2c4;
     --nexus-secondary-muted: #9aa6b2;
 
-    --nexus-chain-1: #b19cf0;
+    --nexus-chain-1: #efbbbd;
     --nexus-chain-2: #5cc8d6;
     --nexus-chain-3: #e88cc0;
     --nexus-chain-4: #f0a565;
@@ -269,10 +280,14 @@
     --nexus-standing-no-permitida: #0a1826;
     --nexus-standing-no-permitida-border: #6a7a8a;
     --nexus-standing-no-permitida-content: #9aa6b2;
-    /* «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3); hoy lo usan los grupos que el docente ya tomó en la orden de selección. */
-    --nexus-standing-seleccionada: #26204a;
-    --nexus-standing-seleccionada-border: #a893ee;
-    --nexus-standing-seleccionada-content: #cfc1f8;
+    /* «Asignado» de la carga (LV-01; DESIGN.md, «Lenguaje de la carga»): todo grupo con docente, en toda pantalla de la carga. */
+    --nexus-assigned: #26204a;
+    --nexus-assigned-border: #a893ee;
+    --nexus-assigned-content: #cfc1f8;
+    /* «Seleccionada solamente» del SII no tiene estado en Nexus hasta la inscripción (R3, S3); es el mismo lila de «asignado». */
+    --nexus-standing-seleccionada: var(--nexus-assigned);
+    --nexus-standing-seleccionada-border: var(--nexus-assigned-border);
+    --nexus-standing-seleccionada-content: var(--nexus-assigned-content);
 }
 
 /*
