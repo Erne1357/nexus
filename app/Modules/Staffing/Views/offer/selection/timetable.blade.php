@@ -15,8 +15,8 @@
         {{-- Abierta en celular, sigue abierta tras el refresco de 5 s: el morph de Livewire conserva el estado de Alpine (lo prueba SelectionFlowTest). --}}
         <div x-data="{ open: false }" class="flex flex-wrap items-center justify-between gap-x-7 gap-y-2.5 border-b border-base-300 bg-base-200/60 px-4 py-3.5 max-md:px-2 max-md:py-0" data-testid="selection-legend">
             <p id="selection-legend-title" class="text-[13px] font-medium uppercase tracking-[0.09em] text-neutral max-md:hidden">Significado de los colores</p>
-            {{-- Se ve de 24 px y se toca en 44: su ::after sigue 20 px hacia abajo, sobre la hora del primer renglón, que no se toca. --}}
-            <button type="button" class="btn btn-ghost btn-xs relative w-full justify-between text-[13px] font-medium uppercase tracking-[0.09em] text-neutral after:absolute after:inset-x-0 after:top-0 after:-bottom-5 md:hidden" aria-controls="selection-legend-list" x-bind:aria-expanded="open.toString()" aria-expanded="false" x-on:click="open = ! open" data-testid="selection-legend-toggle">
+            {{-- Se ve de 24 px y se toca en 44: plegado, su ::after sigue 20 px hacia abajo, sobre la hora del primer renglón, que no se toca; abierto, el ::after se queda en el botón y no cubre la lista. --}}
+            <button type="button" class="btn btn-ghost btn-xs relative w-full justify-between text-[13px] font-medium uppercase tracking-[0.09em] text-neutral after:absolute after:inset-x-0 after:top-0 after:-bottom-5 md:hidden" x-bind:class="{ 'after:-bottom-5': ! open, 'after:bottom-0': open }" aria-controls="selection-legend-list" x-bind:aria-expanded="open.toString()" aria-expanded="false" x-on:click="open = ! open" data-testid="selection-legend-toggle">
                 Significado de los colores<x-icon name="o-chevron-down" class="h-4 w-4" aria-hidden="true" />
             </button>
             <div id="selection-legend-list" class="max-md:hidden max-md:w-full max-md:px-2 max-md:pb-3" x-bind:class="{ 'max-md:hidden': ! open }">

@@ -41,7 +41,7 @@
                         </span>
                         <span class="text-sm font-normal text-neutral">{{ $plural(count($section->groups), 'grupo', 'grupos') }}</span>
                         <span class="whitespace-nowrap rounded border border-base-content/25 bg-base-100 px-[7px] py-px font-mono text-xs font-medium">{{ $plural($section->credits, 'crédito', 'créditos') }}</span>
-                        <span class="whitespace-nowrap text-end text-xs font-medium" title="Horas frente a grupo a la semana, en esta carga y con los filtros puestos" aria-label="Horas frente a grupo a la semana, en esta carga y con los filtros puestos"><span class="font-mono tabular-nums">{{ $section->hours }}</span> {{ $section->hours === 1 ? 'hora' : 'horas' }} a la semana</span>
+                        <span class="whitespace-nowrap text-end text-xs font-medium" title="Horas frente a grupo a la semana, en esta carga y con los filtros puestos"><span class="font-mono tabular-nums">{{ $section->hours }}</span> {{ $section->hours === 1 ? 'hora' : 'horas' }} a la semana</span>
                     </button>
                 </h2>
                 <ul class="divide-y divide-base-300 border-t border-base-300" x-show="open" x-cloak>
