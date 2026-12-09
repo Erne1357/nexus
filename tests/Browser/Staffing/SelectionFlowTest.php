@@ -117,6 +117,48 @@ it('a 390 px, con más horas que su margen, la franja de su turno sigue en 180 p
         ->assertNoJavaScriptErrors();
 });
 
+it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la señalética y distingue su grupo, el de otro docente, el que se empalma y el libre', function () {
+    $world = SelectionWorld::create();
+    $uno = $world->teacher(base: 5, name: 'Docente Uno');
+    $dos = $world->teacher(base: 5, slotStartsAt: CarbonImmutable::now()->addMinutes(25), position: 2, name: 'Docente Dos');
+    selectionFlowTeacher($uno, 'docente.uno');
+    $world->group('A', [[1, '09:00', '10:00'], [3, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
+    $world->group('B', [[2, '09:00', '10:00']], attributes: ['teacher_id' => $dos->id]);
+    $world->group('C', [[1, '09:00', '10:00']]);
+    $world->group('D', [[4, '09:00', '10:00']]);
+    $states = "[...document.querySelectorAll('[data-testid=\"selection-timetable\"] [data-state]')].map((card) => card.dataset.state).sort().join()";
+    $noOverflow = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth';
+
+    $page = visit('/login')
+        ->resize(1280, 900)
+        ->fill('username', 'docente.uno')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/mi-espacio/oferta?grupos=todos')
+        ->assertSee('Es tu turno')
+        ->assertVisible('[data-testid="selection-legend"]')
+        ->assertSee('Significado de los colores')
+        ->assertScript($states, 'clash,free,mine,taken')
+        ->assertScript($noOverflow)
+        ->screenshot(filename: 'task-3-estados-1280')
+        ->resize(390, 844)
+        // En celular la señalética va plegada tras su botón y se abre con él.
+        ->assertVisible('[data-testid="selection-legend-toggle"]')
+        ->assertMissing('#selection-legend-list')
+        ->click('[data-testid="selection-legend-toggle"]')
+        ->assertVisible('#selection-legend-list')
+        ->assertScript($states, 'clash,free,mine,taken')
+        ->assertScript($noOverflow)
+        ->screenshot(filename: 'task-3-estados-390')
+        ->resize(1280, 900);
+
+    $page->script("document.documentElement.dataset.theme = 'nexus-dark'");
+    $page->assertScript($noOverflow)
+        ->screenshot(filename: 'task-3-estados-oscuro-1280')
+        ->assertNoJavaScriptErrors();
+});
+
 it('SEL-30: el administrador abre «Turnos del día» y da más tiempo a un turno; ve su fin nuevo, el siguiente no se mueve, el cajón sobrevive al refresco y no hay desborde a 390 px', function () {
     $world = SelectionWorld::create();
     $world->selection->update(['starts_at' => CarbonImmutable::now()->subHour()]);

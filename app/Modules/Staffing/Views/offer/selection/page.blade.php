@@ -66,7 +66,7 @@
 
     <div class="sr-only" role="status">{{ $shown }} {{ $shown === 1 ? 'grupo' : 'grupos' }}</div>
 
-    @include('staffing::offer.selection.timetable', ['strips' => $strips, 'data' => $data, 'inQueue' => $inQueue, 'picks' => $picks])
+    @include('staffing::offer.selection.timetable', ['strips' => $strips, 'data' => $data, 'inQueue' => $inQueue, 'picks' => $picks, 'search' => $search])
 
     @include('staffing::offer.selection.order')
 
