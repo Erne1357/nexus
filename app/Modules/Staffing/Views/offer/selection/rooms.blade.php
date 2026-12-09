@@ -16,19 +16,19 @@
 @use('Illuminate\Support\Str')
 @php
     $limited = $card['required_space'] !== 'aula';
-    // [tono, texto] de cuánto le sobra al salón; en ámbar si SEL-03 lo da por sobrado.
+    // [tono, texto, icono] de cuánto le sobra al salón; en ámbar y con el triángulo si SEL-03 lo da por sobrado.
     $fit = function (array $room) use ($card): array {
         $slack = $room['capacity'] - $card['capacity'];
         $type = RoomType::tryFrom($room['type']);
 
         return match (true) {
-            $slack === 0 => ['success', 'Le queda justo'],
-            $type !== null && RoomEligibility::isOversized($type, $room['capacity'], $card['capacity']) => ['warning', "Le sobran {$slack} lugares"],
-            default => ['success', "Sobran {$slack}"],
+            $slack === 0 => ['success', 'Le queda justo', null],
+            $type !== null && RoomEligibility::isOversized($type, $room['capacity'], $card['capacity']) => ['warning', "Le sobran {$slack} lugares", 'o-exclamation-triangle'],
+            default => ['success', "Sobran {$slack}", null],
         };
     };
     $typeLabel = fn (string $type): string => RoomType::tryFrom($type)?->label() ?? $type;
-    $search = fn (array $room): string => Str::lower(Str::ascii("{$room['code']} edificio {$room['building']} {$typeLabel($room['type'])}"));
+    $search = fn (array $room): string => Str::lower(Str::ascii($room['code'].($room['building'] ? " edificio {$room['building']} " : ' ').$typeLabel($room['type'])));
 @endphp
 <section class="space-y-3" aria-labelledby="selection-room-title" data-testid="selection-rooms">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -99,7 +99,7 @@
                         <x-icon name="o-map-pin" class="h-4 w-4 text-neutral" aria-hidden="true" />
                         <x-core::room-link :id="$chosen['id']" :code="$chosen['code']" />
                         <span>{{ $typeLabel($chosen['type']) }}, <span class="font-mono">{{ $chosen['capacity'] }}</span> lugares{{ $chosen['building'] ? ', edificio '.$chosen['building'] : '' }}</span>
-                        <x-core::status-badge :tone="$fit($chosen)[0]" :label="$fit($chosen)[1]" class="badge-sm" />
+                        <x-core::status-badge :tone="$fit($chosen)[0]" :label="$fit($chosen)[1]" :icon="$fit($chosen)[2]" class="badge-sm" />
                     </p>
                 @endif
             </div>
@@ -109,14 +109,14 @@
                     q: '',
                     fold(text) { return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim() },
                     shows(item) { return item.dataset.search.includes(this.fold(this.q)) },
-                    get empty() { return ! [...this.$root.querySelectorAll('li[data-search]')].some((item) => this.shows(item)) },
+                    any(block) { return [...block.querySelectorAll('li[data-search]')].some((item) => this.shows(item)) },
                 }">
                 <label class="input w-full max-md:h-11">
                     <x-icon name="o-magnifying-glass" class="h-4 w-4 text-neutral" aria-hidden="true" />
                     <input type="search" x-model="q" placeholder="Clave, edificio o tipo" aria-label="Buscar salón" autocomplete="off" data-testid="selection-room-search" />
                 </label>
-                <p x-show="empty" style="display: none" class="text-sm text-neutral" data-testid="selection-room-search-empty">Ningún salón coincide con la búsqueda.</p>
-                <fieldset>
+                <p x-show="! any($root)" style="display: none" role="status" class="text-sm text-neutral" data-testid="selection-room-search-empty">Ningún salón coincide con la búsqueda.</p>
+                <fieldset x-show="any($el)">
                     <legend class="mb-1.5 flex w-full items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Se pueden elegir <span class="font-mono">{{ count($options['eligible']) }}</span></legend>
                     <ul class="divide-y divide-base-300 overflow-hidden rounded-field border border-base-300">
                         @foreach ($options['eligible'] as $room)
@@ -130,14 +130,14 @@
                                             <span class="block text-[12.5px] text-neutral">Edificio {{ $room['building'] }}</span>
                                         @endif
                                     </span>
-                                    <x-core::status-badge :tone="$fit($room)[0]" :label="$fit($room)[1]" class="badge-sm" />
+                                    <x-core::status-badge :tone="$fit($room)[0]" :label="$fit($room)[1]" :icon="$fit($room)[2]" class="badge-sm" />
                                 </label>
                             </li>
                         @endforeach
                     </ul>
                 </fieldset>
                 @if ($options['rejected'] !== [])
-                    <div>
+                    <div x-show="any($el)">
                         <p class="mb-1.5 flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">No se pueden elegir <span class="font-mono">{{ count($options['rejected']) }}</span></p>
                         <ul class="divide-y divide-base-300 overflow-hidden rounded-field border border-base-300 text-neutral">
                             @foreach ($options['rejected'] as $room)
