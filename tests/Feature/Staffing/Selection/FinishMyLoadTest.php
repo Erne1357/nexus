@@ -100,6 +100,22 @@ it('SEL-12 y HC-08: sin plazas en Nexus, HC-08 mide con las horas del CSV como l
     expect(finishLoadHoursViolations($world, $teacher))->toBe([]);
 });
 
+it('SEL-31: sus horas en otro departamento se restan de lo que elige: con 12 h frente a grupo y 7 de Ciencias Básicas, 5 h termina sin la casilla', function () {
+    [$world, $teacher] = finishLoadWorld(base: 12);
+    TeacherExternalLoad::factory()->for($teacher)->create(['term_id' => $world->term->id, 'source' => 'Ciencias Básicas', 'hours' => 7]);
+
+    $entry = finishLoadFor($world, $teacher, false);
+
+    expect($entry->fresh()->status)->toBe(SelectionEntryStatus::Done)
+        ->and($entry->fresh()->closed_hours)->toBe(5);
+});
+
+it('SEL-31: sin esas horas, con 12 h frente a grupo y 5 elegidas le falta y pide la casilla', function () {
+    [$world, $teacher] = finishLoadWorld(base: 12);
+
+    expect(finishLoadErrors(fn () => finishLoadFor($world, $teacher, false)))->toBe(['acknowledged' => [FINISH_OUT_OF_BAND]]);
+});
+
 it('SEL-12: las horas autorizadas son todo lo que HC-08 le cuenta al cerrar: otras modalidades y horas externas', function () {
     [$world, $teacher] = finishLoadWorld(base: 2, entry: ['base_hours' => 5]);
     TeacherPosition::query()->where('teacher_id', $teacher->id)->delete(); // sin plazas en Nexus la banda sale del CSV (PL-01)

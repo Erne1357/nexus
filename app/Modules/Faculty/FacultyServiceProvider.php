@@ -3,6 +3,7 @@
 namespace App\Modules\Faculty;
 
 use App\Modules\Academic\Events\DepartmentDeleting;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -20,6 +21,7 @@ use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Faculty\Console\DeriveQualificationsCommand;
 use App\Modules\Faculty\Database\Seeders\FacultyDemoSeeder;
 use App\Modules\Faculty\Database\Seeders\TeacherCaptureDemoSeeder;
+use App\Modules\Faculty\DataOperations\ExternalLoad;
 use App\Modules\Faculty\Enums\AvailabilityKind;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Enums\PositionKind;
@@ -206,5 +208,15 @@ final class FacultyServiceProvider extends ModuleServiceProvider
             TeacherPosition::class => ['kind' => ['Tipo de plaza', PositionKind::class], 'base_hours' => 'Horas base'],
             TeacherSubjectQualification::class => ['level' => ['Nivel', QualificationLevel::class]],
         ];
+    }
+
+    /**
+     * Los tipos de operación de paquetes de datos de Faculty (ADR-0042).
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [ExternalLoad::class];
     }
 }

@@ -540,6 +540,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 - `SEL-28` — antes de la ronda extra, el admin da de 1 a 120 minutos más al turno de quien está esperando o eligiendo; solo se recorre su fin, los demás turnos no se mueven y pueden encimarse; se le avisa.
 - `SEL-29` — antes de la ronda extra, el admin intercambia los turnos de dos docentes que todavía no empiezan; conservan su lugar y su empate; se les avisa.
 - `SEL-30` — «Turnos del día»: la línea de tiempo de un día con quién está en su turno (cada uno por el suyo), su avance, su acceso y las acciones de SEL-25, SEL-28, SEL-29 y CF-11, y por qué no aplica la que falta; de solo lectura con la selección terminada o en ronda extra, salvo las credenciales; en borrador, la vista previa de los turnos propuestos, también solo con credenciales; solo el admin.
+- `SEL-31` — las horas del docente en otra modalidad u otro departamento del periodo (`teacher_external_loads`) se restan de lo que le pide la banda de SEL-05 (nunca abajo de 0); se cargan con el paquete `faculty.external_load` o en su ficha.
 - `CF-11` — credenciales temporales por correo: una contraseña temporal propia de cada docente, nunca la por defecto; siempre con el correo de destino a la vista antes de mandarlas (ver [Acceso y cuenta](01-acceso-y-cuenta.md)).
 - `HC-01`, `HC-09`, `HC-22` — duros al tomar un grupo y al asignar a mano; `HC-08` solo avisa.
 - `HC-16` — con la selección viva o terminada sobre la carga, asignar a mano no exige motivo.
