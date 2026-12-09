@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Campus;
 use App\Modules\Facilities\Enums\MapEditorTab;
 use App\Modules\Facilities\Enums\MapElementKind;
+use App\Modules\Facilities\Livewire\Concerns\PlacesMapTrees;
 use App\Modules\Facilities\Livewire\Concerns\PublishesMap;
 use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Queries\MapElementQuery;
@@ -24,8 +25,9 @@ use Mary\Traits\Toast;
  * componente map-element-form) escribe el elemento; publicar el borrador y volver a una versión anterior están en el
  * trait PublishesMap. Lee con MapElementQuery.
  *
- * La pestaña Espacios acota su lista por edificio y piso (`buildingFilter`, `floorFilter`, en la dirección): el alta de
- * un espacio pide primero el edificio, y el visor abre por dentro el edificio del filtro (`interiorId`). La pestaña
+ * La pestaña Espacios ya no sale en la barra: se entra por el botón «Espacios» del formulario de un edificio
+ * (`openBuildingSpaces`), que deja el edificio y el piso en `buildingFilter` y `floorFilter` (en la dirección), y sin un
+ * edificio válido abre Edificios. El visor abre por dentro el edificio del filtro (`interiorId`). La pestaña
  * Estacionamientos acota la suya por estacionamiento de afuera (`parkingFilter`) y su alta pide primero el estacionamiento.
  * Los dos filtros guardan ids distintos (el edificio del catálogo; el elemento del estacionamiento) y son de su pestaña:
  * al cambiar a otra se quitan.
@@ -36,9 +38,9 @@ use Mary\Traits\Toast;
  */
 new #[Title('Editor del mapa')] class extends Component
 {
-    use PublishesMap, Toast, WithPagination;
+    use PlacesMapTrees, PublishesMap, Toast, WithPagination;
 
-    /** Uno de buildings, spaces, entrances, walkways, areas o parkings. */
+    /** Uno de buildings, spaces, entrances, walkways, areas, parkings o trees. */
     #[Url]
     public string $tab = 'buildings';
 
@@ -48,11 +50,11 @@ new #[Title('Editor del mapa')] class extends Component
     #[Session]
     public bool $withHidden = true;
 
-    /** Espacios: el edificio del catálogo (`building_id`) cuyos espacios se listan y en el que se da de alta; null, todos. */
+    /** Espacios: el edificio del catálogo (`building_id`) cuyos espacios se listan y en el que se da de alta; null fuera de esa pestaña (sin un edificio válido, Espacios abre Edificios). */
     #[Url]
     public ?string $buildingFilter = null;
 
-    /** Espacios: el piso que se lista y que el visor abre, 1 o 2; null, los dos. */
+    /** Espacios: el piso que se lista y que el visor abre, 1 o 2 (el 1 si el edificio no tiene el que llega); null fuera de esa pestaña. */
     #[Url]
     public ?int $floorFilter = null;
 
@@ -92,6 +94,7 @@ new #[Title('Editor del mapa')] class extends Component
         $this->checkDraft($elements);
         $this->normalizeTab();
         $this->normalizeFilters($elements);
+        $this->requireBuildingForSpaces();
     }
 
     /**
@@ -101,13 +104,15 @@ new #[Title('Editor del mapa')] class extends Component
     {
         $campus = $elements->mapCampus();
         $tab = $this->editorTab();
-        $new = $tab->newLabel();
         $container = $tab->container();
 
         return $this->publishingData($campus, $elements) + [
             'campus' => $campus,
-            'tabs' => array_combine(array_column(MapEditorTab::cases(), 'value'), array_map(fn (MapEditorTab $tab): string => $tab->label(), MapEditorTab::cases())),
-            'rows' => $campus === null ? null : $elements->forList(
+            'tabs' => collect(MapEditorTab::cases())->filter(fn (MapEditorTab $tab): bool => $tab->inTabBar())->mapWithKeys(fn (MapEditorTab $tab): array => [$tab->value => $tab->label()])->all(),
+            // Espacios se entra por su edificio: en la barra queda marcada Edificios.
+            'activeTab' => $tab === MapEditorTab::Spaces ? MapEditorTab::Buildings->value : $tab->value,
+            'buildingElement' => $container === MapElementKind::Building && $campus !== null && $this->interiorId !== null ? $elements->find($campus->id, $this->interiorId) : null,
+            'rows' => $campus === null || $tab === MapEditorTab::Trees ? null : $elements->forList(
                 $campus->id,
                 $tab->kinds(),
                 $this->search,
@@ -118,10 +123,11 @@ new #[Title('Editor del mapa')] class extends Component
                 inBuilding: $tab->inBuilding(),
             ),
             // Donde el alta cuelga de un contenedor, pide primero el del filtro.
-            'newLabel' => $container !== null && $this->containerId() === null ? null : $new,
+            'newLabel' => $container !== null && $this->containerId() === null ? null : $tab->newLabel(),
+            // Árboles no lleva lista ni formulario: solo la cuenta.
+            'treeCount' => $tab === MapEditorTab::Trees && $campus !== null ? $elements->treeCount($campus->id) : null,
             'containerId' => $this->containerId(),
-            // null fuera de Espacios y de Estacionamientos.
-            'buildingOptions' => $container === MapElementKind::Building && $campus !== null ? $elements->buildingOptions($campus->id) : null,
+            // null fuera de Estacionamientos.
             'parkingOptions' => $container === MapElementKind::Parking && $campus !== null ? $elements->parkingOptions($campus->id) : null,
             'formKey' => implode('-', array_filter(['form', $this->tab, $this->editingId ?? 'new', $this->buildingFilter, $this->floorFilter, $this->parkingFilter])),
         ];
@@ -136,17 +142,63 @@ new #[Title('Editor del mapa')] class extends Component
         if ($property === 'tab') {
             $this->normalizeTab();
             $this->closeForm();
-            $this->reset('buildingFilter', 'floorFilter', 'parkingFilter');
+            $this->reset('buildingFilter', 'floorFilter', 'parkingFilter', 'selectedTreeId');
+            $this->refreshMarkedTrees(app(MapElementQuery::class));
         }
 
         if (in_array($property, ['tab', 'buildingFilter', 'floorFilter', 'parkingFilter'], true)) {
             $this->normalizeFilters(app(MapElementQuery::class));
+            $this->requireBuildingForSpaces();
+        }
+    }
+
+    /**
+     * Abre los espacios de un edificio, en su piso 1; lo manda el formulario del edificio. Recibe el id del elemento
+     * del edificio, que no es el del catálogo (`building_id`) que queda en el filtro.
+     */
+    #[On('open-building-spaces')]
+    public function openBuildingSpaces(string $elementId, MapElementQuery $elements): void
+    {
+        $element = $this->editable($elementId, $elements);
+
+        if ($element === null || $element->kind !== MapElementKind::Building || $element->building_id === null) {
+            return;
+        }
+
+        $this->closeForm();
+        // La búsqueda de Edificios no vale para sus espacios (el nombre del edificio no los lista).
+        $this->search = '';
+        $this->tab = MapEditorTab::Spaces->value;
+        $this->buildingFilter = $element->building_id;
+        $this->floorFilter = 1;
+        $this->normalizeFilters($elements);
+        $this->resetPage();
+    }
+
+    /**
+     * De los espacios al formulario de su edificio.
+     */
+    public function backToBuilding(MapElementQuery $elements): void
+    {
+        $id = $this->interiorId;
+        $this->closeForm();
+        $this->tab = MapEditorTab::Buildings->value;
+        $this->reset('buildingFilter', 'floorFilter', 'parkingFilter');
+        $this->normalizeFilters($elements);
+        $this->resetPage();
+
+        if ($id !== null) {
+            $this->edit($id, $elements);
         }
     }
 
     public function startCreating(MapElementQuery $elements): void
     {
         $this->authorizeEditing($elements->mapCampus());
+
+        if ($this->editorTab()->newLabel() === null) {
+            return;
+        }
 
         $this->editingId = null;
         $this->creating = true;
@@ -183,6 +235,7 @@ new #[Title('Editor del mapa')] class extends Component
         $violations = $campus === null || $this->missingTerrain ? [] : $elements->violations($campus->id);
         $this->violationIds = array_values(array_unique(array_map(fn (array $violation): string => $violation['element']->id, $violations)));
         $this->violationCount = count($this->violationIds);
+        $this->refreshMarkedTrees($elements);
     }
 
     public function closeForm(): void
@@ -238,6 +291,13 @@ new #[Title('Editor del mapa')] class extends Component
      */
     private function openIfHeld(?MapElement $element): void
     {
+        // Un árbol no tiene formulario: tocarlo lo elige.
+        if ($this->editorTab() === MapEditorTab::Trees) {
+            $this->selectedTreeId = $element?->kind === MapElementKind::Tree ? $element->id : $this->selectedTreeId;
+
+            return;
+        }
+
         if ($element !== null && $this->editorTab()->holds($element->kind, $element->building_id !== null)) {
             $this->open($element);
         }
@@ -303,9 +363,10 @@ new #[Title('Editor del mapa')] class extends Component
     }
 
     /**
-     * Los filtros de Espacios llegan en la dirección o del navegador: un edificio que no está en el mapa de este campus
-     * y un piso que no es 1 o 2 se ignoran, y fuera de esa pestaña no hay filtros. Deja también el elemento de ese
-     * edificio, que es el que el visor abre por dentro.
+     * Los filtros llegan en la dirección o del navegador, y cada uno es de su pestaña: fuera de ella queda en null. En
+     * Espacios, un edificio que no está en el mapa de este campus se quita, y el piso que ese edificio no tiene pasa a
+     * ser el 1; deja también el elemento de ese edificio, que es el que el visor abre por dentro. En Estacionamientos, un
+     * estacionamiento que no es uno de afuera de este campus se quita.
      */
     private function normalizeFilters(MapElementQuery $elements): void
     {
@@ -321,7 +382,18 @@ new #[Title('Editor del mapa')] class extends Component
         $this->parkingFilter = $this->editorTab()->container() === MapElementKind::Parking && $this->parkingFilter !== null && $elements->mapCampusId() !== null
             ? $elements->exteriorParking($elements->mapCampusId(), $this->parkingFilter)?->id
             : null;
-        $this->floorFilter = $filtered && in_array($this->floorFilter, [1, 2], true) ? $this->floorFilter : null;
+        $floors = min(2, max(1, (int) ($building?->attributes['floors'] ?? 1)));
+        $this->floorFilter = $building === null ? null : (in_array($this->floorFilter, range(1, $floors), true) ? $this->floorFilter : 1);
+    }
+
+    /**
+     * Espacios solo se ve dentro de un edificio del mapa: sin uno válido en el filtro abre Edificios.
+     */
+    private function requireBuildingForSpaces(): void
+    {
+        if ($this->editorTab() === MapEditorTab::Spaces && $this->buildingFilter === null) {
+            $this->tab = MapEditorTab::Buildings->value;
+        }
     }
 
     private function authorizeEditing(?Campus $campus): void

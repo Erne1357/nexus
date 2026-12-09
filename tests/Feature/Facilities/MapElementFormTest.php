@@ -671,7 +671,7 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
             ->set('form.kind', 'green')->set('form.sport', 'basketball')->call('saveElement')->assertHasNoErrors();
         expect($court->fresh())->kind->toBe(MapElementKind::Court)->and($court->fresh()->attributes['sport'])->toBe('basketball');
 
-        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green'])
+        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green', 'planter'])
             ->set('form.kind', 'terrain')->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasErrors('form.kind');
     });
 
@@ -860,19 +860,27 @@ describe('pestaña Estacionamientos', function () {
         $at = $this->at;
         $form = fn (): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'parkings', 'elementId' => null, 'parentId' => $parking->id]);
 
-        $form()->assertSet('form.depth', 5)->assertSet('form.side', 'left')
-            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 2.2)
-            ->set('form.stall', 'accessible')->assertSet('form.depth', 5)
+        $form()->assertSet('form.depth', 6)->assertSet('form.side', 'left')
+            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 4)
+            ->set('form.stall', 'accessible')->assertSet('form.depth', 6)
             ->set('form.points', [$at([105, 5]), $at([130, 5])])->set('form.count', 10)->assertSee('Cada cajón: 2.5 m')
             ->call('saveElement')->assertHasNoErrors();
         $form()->set('form.points', [$at([95, 5]), $at([130, 5])])->set('form.count', 10)->call('saveElement')->assertHasErrors('form.points');
         $form()->set('form.points', [$at([105, 5]), $at([130, 5])])->set('form.count', 50)->call('saveElement')->assertHasErrors('form.count');
 
         expect(MapElement::query()->where('kind', MapElementKind::StallRow)->sole())->parent_id->toBe($parking->id)
-            ->and(MapElement::query()->where('kind', MapElementKind::StallRow)->sole()->attributes)->toMatchArray(['count' => 10, 'stall' => 'accessible', 'side' => 'left', 'depth' => 5]);
+            ->and(MapElement::query()->where('kind', MapElementKind::StallRow)->sole()->attributes)->toMatchArray(['count' => 10, 'stall' => 'accessible', 'side' => 'left', 'depth' => 6]);
     });
 
-    it('MP-10: un fondo fuera de 1 a 15 m no se guarda', function () {
+    it('MP-10: elegir el tipo propone su fondo: 6 m autos y discapacitados, 4 m motos', function () {
+        $form = fn (): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'parkings', 'elementId' => null, 'parentId' => $this->parking->id]);
+
+        $form()->assertSet('form.depth', 6)
+            ->set('form.stall', 'motorcycle')->assertSet('form.depth', 4)
+            ->set('form.stall', 'accessible')->assertSet('form.depth', 6);
+    });
+
+    it('MP-10: un fondo fuera de 1 a 6 m no se guarda', function () {
         ($this->row)()->set('form.points', ($this->points)())->set('form.count', 10)->set('form.depth', 0)->call('saveElement')->assertHasErrors('form.depth');
 
         expect(MapElement::query()->where('kind', MapElementKind::StallRow)->count())->toBe(0);
@@ -880,7 +888,7 @@ describe('pestaña Estacionamientos', function () {
 
     it('cambiar el tipo no pisa el fondo que el admin tecleó para el mismo tipo', function () {
         ($this->row)()->set('form.stall', 'motorcycle')->set('form.depth', 2)->set('form.stall', 'motorcycle')->assertSet('form.depth', 2)
-            ->set('form.stall', 'normal')->assertSet('form.depth', 5)->set('form.depth', 4)
+            ->set('form.stall', 'normal')->assertSet('form.depth', 6)->set('form.depth', 4)
             ->set('form.stall', 'accessible')->assertSet('form.depth', 4);
     });
 
@@ -949,5 +957,140 @@ describe('pestaña Estacionamientos', function () {
         $this->actingAs($user);
         $form->set('form.count', 5)->call('saveElement')->assertForbidden();
         expect($row->fresh()->attributes['count'])->toBe(10);
+    });
+});
+
+it('MP-07: el formulario de un andador ofrece Eliminar; el de un edificio, no', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+    $building = MapElement::factory()->for($this->campus)->building()->create();
+    $open = fn (string $tab, MapElement $element): Testable => Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => $tab, 'elementId' => $element->id]);
+
+    $open('walkways', $walkway)->assertSeeHtml('data-testid="map-element-delete"');
+    $open('buildings', $building)->assertDontSeeHtml('data-testid="map-element-delete"')->call('deleteElement')->assertForbidden();
+});
+
+it('MP-07: Eliminar un andador desde el formulario lo elimina y cierra el formulario', function () {
+    $walkway = MapElement::factory()->for($this->campus)->walkway()->create();
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'walkways', 'elementId' => $walkway->id])
+        ->call('deleteElement')->assertDispatched('map-element-saved')->assertDispatched('map-editor-reload');
+
+    expect($walkway->fresh()->trashed())->toBeTrue();
+});
+
+it('MP-07: Eliminar un estacionamiento avisa cuántas filas se van con él', function () {
+    $parking = MapElement::factory()->for($this->campus)->parking()->create();
+    MapElement::factory()->count(2)->stallRow($parking)->create();
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $parking->id])
+        ->assertSee('Se eliminan también sus 2 filas de cajones.');
+
+    $single = MapElement::factory()->for($this->campus)->parking()->create();
+    MapElement::factory()->stallRow($single)->create();
+
+    Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => $single->id])
+        ->assertSee('Se elimina también 1 fila de cajones.')->assertDontSee('filas de cajones');
+});
+
+/*
+| El dibujo (stage 2): el visor devuelve metros con `drawn()` y el formulario los vuelve renglones, con la vista previa
+| completa y las medidas.
+*/
+
+describe('dibujo en el formulario', function () {
+    beforeEach(function () {
+        $this->parking = MapElement::factory()->for($this->campus)->parking()->create();
+        $this->open = fn (string $tab, ?string $id = null, ?string $parent = null): Testable => Livewire::actingAs($this->admin)
+            ->test('facilities::components.map-element-form', ['tab' => $tab, 'elementId' => $id, 'parentId' => $parent]);
+        $this->back = fn (string $text): array => app(MapProjection::class)->toMeters(...MapCoordinate::parse($text));
+        $this->row = fn (): Testable => ($this->open)('parkings', null, $this->parking->id);
+    });
+
+    it('drawn() convierte los metros dibujados en las coordenadas del formulario', function () {
+        $form = ($this->open)('walkways')->call('drawn', [[10, 20], [30, 20]], false, 7)->assertCount('form.points', 2)
+            ->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['echo'] === 7 && $p['draw'] === true && $p['snap'] === true && count($p['points']) === 2);
+
+        foreach ([[10, 20], [30, 20]] as $i => $meters) {
+            $got = ($this->back)($form->get("form.points.{$i}"));
+            expect(abs($got[0] - $meters[0]))->toBeLessThan(0.06)->and(abs($got[1] - $meters[1]))->toBeLessThan(0.06);
+        }
+    });
+
+    it('drawn() conserva el texto de un renglón que no se movió', function () {
+        $text = MapCoordinate::format(...app(MapProjection::class)->toLatLng(10, 20)).'0';
+        $meters = ($this->back)($text);
+
+        ($this->open)('walkways')->set('form.points.0', '31.72069412345678, -106.42346112345678')->call('drawn', [[...app(MapProjection::class)->toMeters(31.72069412345678, -106.42346112345678)], [30, 20]])
+            ->assertSet('form.points.0', '31.72069412345678, -106.42346112345678');
+        expect($meters)->toBeArray();
+    });
+
+    it('drawn() rechaza lo que no son pares de números y más de 60 puntos', function () {
+        ($this->open)('walkways')->call('drawn', [[1, 'x'], [2, 3]])->assertHasErrors('form.points');
+        ($this->open)('walkways')->call('drawn', array_fill(0, 61, [1, 1]))->assertHasErrors('form.points');
+        ($this->open)('walkways')->call('drawn', [[1, 'x'], [2, 3]])->assertHasErrors('form.points')
+            ->call('drawn', [[10, 20], [30, 20]])->assertHasNoErrors('form.points');
+    });
+
+    it('al abrir un área verde el formulario manda su vista previa con draw y adding falso', function () {
+        $green = MapElement::factory()->for($this->campus)->create(['kind' => MapElementKind::Green]);
+
+        ($this->open)('areas', $green->id)->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === true && $p['adding'] === false && $p['stay'] === true);
+    });
+
+    it('un edificio y un estacionamiento interior no se dibujan: draw falso', function () {
+        $building = MapElement::factory()->for($this->campus)->building()->create();
+
+        ($this->open)('buildings')->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === false);
+        ($this->open)('spaces', null, $building->building_id)->set('form.kind', 'parking')->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === false);
+    });
+
+    it('Áreas da de alta una jardinera sin nombre y su vista previa trae draw', function () {
+        ($this->open)('areas')->set('form.kind', 'planter')->assertViewHas('withName', false)
+            ->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === true)
+            ->call('drawn', [[200, 100], [230, 100], [230, 115], [200, 115]])->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::Planter)->sole()->name)->toBeNull();
+    });
+
+    it('con draw, la vista previa trae un solo punto aunque falten para la forma', function () {
+        ($this->open)('areas')->set('form.kind', 'green')->call('drawn', [[10, 20]])
+            ->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['draw'] === true && count($p['points']) === 1);
+    });
+
+    it('las medidas: largo de un andador, área de un polígono y ancho de cajón con advertencia', function () {
+        ($this->open)('walkways')->call('drawn', [[0, 0], [30, 0]])->assertViewHas('measures', fn (array $m): bool => abs($m['length'] - 30) <= 0.1);
+        ($this->open)('areas')->set('form.kind', 'green')->call('drawn', [[0, 0], [10, 0], [10, 10], [0, 10]])->assertViewHas('measures', fn (array $m): bool => abs($m['area'] - 100) <= 1);
+        ($this->row)()->call('drawn', [[100, 5], [125, 5]])->set('form.count', 10)
+            ->assertViewHas('measures', fn (array $m): bool => abs($m['cellWidth'] - 2.5) <= 0.1 && $m['cellWarning'] === false)
+            ->set('form.count', 40)->assertViewHas('measures', fn (array $m): bool => $m['cellWarning'] === true);
+    });
+
+    it('al dibujar una fila de cajones se propone cuántos caben con el ancho usual', function () {
+        ($this->row)()->call('drawn', [[100, 5], [125, 5]])->assertSet('form.count', 10)
+            ->set('form.stall', 'accessible')->call('drawn', [[100, 5], [119, 5]])->assertSet('form.count', 5);
+        ($this->row)()->set('form.stall', 'motorcycle')->call('drawn', [[100, 5], [112, 5]])->assertSet('form.count', 10);
+        ($this->row)()->set('form.stall', 'accessible')->call('drawn', [[100, 5], [115, 5]])->assertSet('form.count', 4);
+        ($this->row)()->call('drawn', [[100, 5], [104.5, 5]])->assertSet('form.count', 2);
+        ($this->row)()->set('form.count', 3)->call('drawn', [[100, 5], [125, 5]])->assertSet('form.count', 3);
+    });
+
+    it('un tipo de fila vacío o que no es un texto (un navegador manipulado) no rompe drawn() ni propone cajones', function (mixed $stall) {
+        ($this->row)()->set('form.stall', $stall)->call('drawn', [[100, 5], [125, 5]])->assertOk()->assertSet('form.count', null)
+            ->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['row']['t'] === '' && count($p['points']) === 2);
+    })->with(['vacío' => [null], 'una lista' => [['normal']]]);
+
+    it('MP-10: la vista previa de una fila no lleva más de 200 cajones, por más que se tecleen', function () {
+        ($this->row)()->set('form.count', 200000)->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['row']['n'] === 200);
+    });
+
+    it('cambiar el lado o el tipo de una fila manda la vista previa con row', function () {
+        ($this->row)()->set('form.side', 'right')->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['row']['side'] === 'right')
+            ->set('form.stall', 'motorcycle')->assertDispatched('map-editor-preview', fn (string $name, array $p): bool => $p['row']['t'] === 'motorcycle');
+    });
+
+    it('los botones de dibujo solo se ven cuando el elemento se dibuja', function () {
+        ($this->open)('walkways')->assertSeeHtml('data-testid="map-draw-finish"')->assertSeeHtml('data-testid="map-draw-undo"')->assertSeeHtml('data-testid="map-draw-restart"');
+        ($this->open)('buildings')->assertDontSeeHtml('data-testid="map-draw-finish"');
     });
 });

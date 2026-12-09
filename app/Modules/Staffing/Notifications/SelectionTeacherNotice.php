@@ -4,6 +4,7 @@ namespace App\Modules\Staffing\Notifications;
 
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AllowsPersonalMail;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 
 /**
@@ -39,6 +40,6 @@ abstract class SelectionTeacherNotice extends SelectionNotice implements AllowsP
 
         $personal = trim((string) Teacher::query()->where('user_id', $user->getKey())->value('email'));
 
-        return $personal !== '' && filter_var($personal, FILTER_VALIDATE_EMAIL) !== false ? mb_strtolower($personal) : null;
+        return $personal !== '' && EmailAddress::isValid($personal) ? mb_strtolower($personal) : null;
     }
 }

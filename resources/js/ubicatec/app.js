@@ -71,6 +71,12 @@ const hullOut=D.TERRAIN,Hc=D.CENTER;
 extrude(hullOut,1,MT.base,-1,'terreno');extrude(offsetPoly(hullOut,-3),.98,MT.borde,-1.0,'acera');
 MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');
 D.GREENS.forEach((p,i)=>extrude(p,.02,MT.pasto,0,'area_verde_'+i));
+// Jardineras (MP-14): un prisma de 0.4 m por cada una, todas en dos mallas, `jardineras` (la tapa, de pasto) y `jardineras_borde` (el borde, de guarnición). Son dos porque mergeGeoms no conserva los grupos de material de la extrusión (0, las tapas; 1, los lados); sin jardineras no se crea ninguna. PL es lo que contesta la sonda window.UbicaTec.planters(): cuántas se dibujaron y cuántas celdas bloquean en la cuadrícula de navegación (abajo).
+const PL={count:0,blockedCells:0};
+if(D.PLANTERS.length){const parts=[[],[]];
+  D.PLANTERS.forEach(l=>{const g=new THREE.ExtrudeGeometry(shapeOf(l.poly),{depth:.4,bevelEnabled:false}).rotateX(-Math.PI/2);PL.count++;
+    g.groups.forEach(({start:s,count:n,materialIndex:m})=>{const q=new THREE.BufferGeometry();for(const a of['position','normal'])q.setAttribute(a,new THREE.BufferAttribute(g.attributes[a].array.subarray(s*3,(s+n)*3),3));parts[m].push(q)})});
+  [[MT.pasto,'jardineras'],[MT.guarnicion,'jardineras_borde']].forEach(([m,name],i)=>{const me=new THREE.Mesh(mergeGeoms(parts[i]),m);me.name=name;root.add(me)})}
 // andadores: trazados del plano impreso, vectorizados a coordenadas reales
 function mergeGeoms(list){let n=0;const g2=list.map(g=>{const q=g.index?g.toNonIndexed():g;n+=q.attributes.position.count;return q});const pos=new Float32Array(n*3),nor=new Float32Array(n*3);let o=0;g2.forEach(q=>{pos.set(q.attributes.position.array,o*3);nor.set(q.attributes.normal.array,o*3);o+=q.attributes.position.count});const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(pos,3));G.setAttribute('normal',new THREE.BufferAttribute(nor,3));return G}
 {const parts=[],edge=[];const seg=(p1,p2,w,y,arr)=>{const dx=p2[0]-p1[0],dz=p2[1]-p1[1],L=Math.hypot(dx,dz);if(L<.05)return;const g=new THREE.BoxGeometry(L,.06,w);g.rotateY(-Math.atan2(dz,dx));g.translate((p1[0]+p2[0])/2,y,(p1[1]+p2[1])/2);arr.push(g)};
@@ -136,6 +142,8 @@ D.GREENS.forEach(p=>eachCell(p,0,(k,i,j)=>{if(inPoly(p,cx2(i),cz2(j)))cost[k]=30
   D.WALKS.forEach(e=>{for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const s=Math.max(1,Math.ceil(L/1));for(let t=0;t<=s;t++)mark([a[0]+(b[0]-a[0])*t/s,a[1]+(b[1]-a[1])*t/s],e.w/2)}})}
 D.GROUNDS.forEach(g=>eachCell(g.poly,0,(k,i,j)=>{if(inPoly(g.poly,cx2(i),cz2(j)))cost[k]=g.kind===15?70:11}));
 D.BUILDINGS.forEach((b,bi)=>eachCell(b.poly,1,(k,i,j)=>{if(inPoly(b.poly,cx2(i),cz2(j)))grid[k]=bi+1}));
+// Una jardinera no se camina: sus celdas llevan -2, sin pisar las de un edificio. Como en los edificios, cuenta la celda cuyo centro cae dentro: una jardinera más angosta que una celda (1.5 m) puede no bloquear ninguna.
+D.PLANTERS.forEach(l=>eachCell(l.poly,0,(k,i,j)=>{if(!grid[k]&&inPoly(l.poly,cx2(i),cz2(j))){grid[k]=-2;PL.blockedCells++}}));
 for(let j=0;j<GH;j++)for(let i=0;i<GW;i++)if(!grid[j*GW+i]&&!inPoly(hullOut,cx2(i),cz2(j)))grid[j*GW+i]=-1;
 const BI=Object.fromEntries(D.BUILDINGS.map((b,i)=>[b.id,i+1]));
 function freeNear([x,z]){let [i,j]=cellOf([x,z]);if(!grid[j*GW+i])return[i,j];for(let r=1;r<40;r++)for(let dj=-r;dj<=r;dj++)for(let di=-r;di<=r;di++){const ni=i+di,nj=j+dj;if(ni>=0&&nj>=0&&ni<GW&&nj<GH&&!grid[nj*GW+ni])return[ni,nj]}return[i,j]}
@@ -153,18 +161,26 @@ function gsearch(start,isGoal){const g=new Float32Array(NN).fill(Infinity),prev=
   while(H.h.length){const [,k]=H.pop();if(cl[k])continue;cl[k]=1;if(isGoal&&isGoal(k)){const p=[];let c=k;while(c>=0){p.push(c);c=prev[c]}return{path:p.reverse(),g,prev}}
     const i=k%GW,j=(k/GW)|0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ni=i+di,nj=j+dj;if(ni<0||nj<0||ni>=GW||nj>=GH)continue;const nk=nj*GW+ni;if(grid[nk]!==0)continue;if(di&&dj&&(grid[j*GW+ni]||grid[nj*GW+i]))continue;
       const ng=g[k]+stepCost(nk)*(di&&dj?1.4142:1);if(ng<g[nk]){g[nk]=ng;prev[nk]=k;H.push(nk,ng)}}}return{path:null,g,prev}}
-const los=(a,b)=>{let x0=a%GW,y0=(a/GW)|0;const x1=b%GW,y1=(b/GW)|0;const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx-dy;const c0=cost[a];for(;;){const k=y0*GW+x0;if(grid[k]>0||(Math.abs(cost[k]-c0)>12&&!walk[k]))return false;if(x0===x1&&y0===y1)return true;const e2=2*e;if(e2>-dy){e-=dy;x0+=sx}if(e2<dx){e+=dx;y0+=sy}}};
+const los=(a,b)=>{let x0=a%GW,y0=(a/GW)|0;const x1=b%GW,y1=(b/GW)|0;const dx=Math.abs(x1-x0),dy=Math.abs(y1-y0),sx=x0<x1?1:-1,sy=y0<y1?1:-1;let e=dx-dy;const c0=cost[a];for(;;){const k=y0*GW+x0;if(grid[k]>0||grid[k]===-2||(Math.abs(cost[k]-c0)>12&&!walk[k]))return false;if(x0===x1&&y0===y1)return true;const e2=2*e;if(e2>-dy){e-=dy;x0+=sx}if(e2<dx){e+=dx;y0+=sy}}};
 const simplify=path=>{if(path.length<3)return path.slice();const s=[path[0]];let a=0;for(let k=2;k<path.length;k++)if(!los(path[a],path[k])){s.push(path[k-1]);a=k-1}s.push(path[path.length-1]);return s};
 // conectores de acceso al pavimento
 {NET_DONE=true;}
 // árboles en áreas verdes
-{let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const tg=new THREE.CylinderGeometry(.35,.5,3,6),cg=new THREE.IcosahedronGeometry(2.8,1);let n=0;const trunks=[],crowns=[];
+// El sorteo de hoy (semilla 11), sin dibujar: [x, z, escala] por árbol. La escala se sortea entre un árbol y el siguiente: sacarla de aquí movería todos los que siguen, y arboles.json guarda estas posiciones.
+function seededTrees(){let s=11;const rr=()=>(s=(s*16807)%2147483647)/2147483647;const trees=[];
   const blocked=(x,z,d)=>{const [ci,cj]=cellOf([x,z]);for(let dj=-d;dj<=d;dj++)for(let di=-d;di<=d;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=GW||j>=GH)return true;const k=j*GW+i;if(grid[k]||cost[k]!==30)return true}return false};
-  for(let k=0;k<14000&&n<380;k++){const x=minX+rr()*(maxX-minX),z=minZ+rr()*(maxZ-minZ);const [ci,cj]=cellOf([x,z]);const green=cost[cj*GW+ci]===30;if(!green)continue;if(blocked(x,z,2))continue;
-    if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;const sc=.7+rr()*.7;
-    trunks.push(new THREE.Matrix4().makeTranslation(x,1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,3+2.4*sc,z));n++}
-  // Una malla instanciada por parte del árbol: 2 draw calls en lugar de dos por árbol (hasta 760), que pesaban en celulares.
-  for(const [geo,mat,ms,name] of [[tg,MT.tronco,trunks,'arboles_troncos'],[cg,MT.copa,crowns,'arboles_copas']]){const im=new THREE.InstancedMesh(geo,mat,ms.length);ms.forEach((m,i)=>im.setMatrixAt(i,m));im.name=name;root.add(im)}}
+  for(let k=0;k<14000&&trees.length<380;k++){const x=minX+rr()*(maxX-minX),z=minZ+rr()*(maxZ-minZ);const [ci,cj]=cellOf([x,z]);const green=cost[cj*GW+ci]===30;if(!green)continue;if(blocked(x,z,2))continue;
+    if(green&&Math.sin(x*.05)+Math.cos(z*.045)+Math.sin((x-z)*.03)<-.4)continue;trees.push([x,z,.7+rr()*.7])}
+  return trees}
+// Árboles (MP-15): los de la publicación, cada uno en su punto y con la escala que sale de su posición (de .7 a 1.4, como la del sorteo), para que un árbol no cambie de tamaño entre una carga y otra. Una publicación de la versión 1 no los trae (D.TREES es null) y se siembran como antes. El que cae en una jardinera va sobre ella, .4 m arriba. TR es lo que contesta la sonda window.UbicaTec.trees(): cuántos se dibujaron, cuántos sobre una jardinera y de dónde salieron.
+// drawTrees() los dibuja y deja en cada árbol de D.TREES su escala (`sc`): el editor del mapa la vuelve a llamar cada vez que cambia D.TREES (edit.js), y entonces se rehacen solo estas dos mallas; con `sc` mide la copa de cada uno.
+const TR={count:0,onPlanters:0,source:D.TREES?'data':'seeded'};let TM=[];
+function drawTrees(){const trunks=[],crowns=[],fract=v=>v-Math.floor(v);TM.forEach(m=>{root.remove(m);m.geometry.dispose();m.dispose()});TM=[];TR.count=TR.onPlanters=0;
+  for(const [x,z,sc] of D.TREES?D.TREES.map(t=>{const [x,z]=t.p;return[x,z,t.sc=.7+.7*fract(Math.sin(x*12.9898+z*78.233)*43758.5453)]}):seededTrees()){const y=D.PLANTERS.some(l=>inPoly(l.poly,x,z))?.4:0;TR.count++;if(y)TR.onPlanters++;
+    trunks.push(new THREE.Matrix4().makeTranslation(x,y+1.5,z));crowns.push(new THREE.Matrix4().makeScale(sc,sc,sc).setPosition(x,y+3+2.4*sc,z))}
+  // Una malla instanciada por parte del árbol: 2 draw calls en lugar de dos por árbol (hasta 3,000), que pesaban en celulares. Sin árboles no se crea ninguna.
+  if(TR.count)for(const [geo,mat,ms,name] of [[new THREE.CylinderGeometry(.35,.5,3,6),MT.tronco,trunks,'arboles_troncos'],[new THREE.IcosahedronGeometry(2.8,1),MT.copa,crowns,'arboles_copas']]){const im=new THREE.InstancedMesh(geo,mat,ms.length);ms.forEach((m,i)=>im.setMatrixAt(i,m));im.name=name;root.add(im);TM.push(im)}}
+drawTrees();
 
 stage.setObject(root);
 camera.near=1;camera.far=5000;camera.updateProjectionMatrix();
@@ -194,7 +210,8 @@ const INT={};
 function interior(bid){if(INT[bid])return INT[bid];const st=BLD[bid];const out={floors:{},rooms:[]};
   const ghost=new THREE.Mesh(st.shell.geometry,new THREE.MeshBasicMaterial({color:'#092d48',transparent:true,opacity:.07,depthWrite:false}));ghost.rotation.x=-Math.PI/2;ghost.visible=false;fx.add(ghost);out.ghost=ghost;
   const edges=new THREE.LineSegments(new THREE.EdgesGeometry(st.shell.geometry,30),new THREE.LineBasicMaterial({color:'#092d48',transparent:true,opacity:.35}));edges.rotation.x=-Math.PI/2;edges.visible=false;fx.add(edges);out.edges=edges;
-  for(const fl of [1,2]){const sp=spacesOf(bid,fl);if(!sp.length)continue;const g=new THREE.Group();g.visible=false;fx.add(g);const y=(fl-1)*FH;
+  for(const fl of [1,2]){const sp=spacesOf(bid,fl);if(!sp.length&&!(S.edit&&fl<=(st.b.floors||1)))continue; // el editor muestra el piso elegido aunque no tenga espacios
+   const g=new THREE.Group();g.visible=false;fx.add(g);const y=(fl-1)*FH;
     const slab=new THREE.Mesh(new THREE.ExtrudeGeometry(shapeOf(st.b.poly),{depth:.5,bevelEnabled:false}),new THREE.MeshStandardMaterial({color:'#F3EEE7',roughness:.95}));slab.rotation.x=-Math.PI/2;slab.position.y=y;slab.receiveShadow=true;g.add(slab);
     const wallM=new THREE.MeshStandardMaterial({color:'#FFFFFF',roughness:.9});
     for(const s of sp){const top=new THREE.MeshStandardMaterial({color:KIND_COLORS[s.kind]||'#E5DED3',roughness:.85});const hh=s.kind===4?.12:s.kind===15?.2:1.4;
@@ -338,14 +355,15 @@ rafId=requestAnimationFrame(loop);
 const ray=new THREE.Raycaster(),mp=new THREE.Vector2();let down=null;const tip=$('#tip');const gplane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 function setRay(e){const r=stage.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,camera)}
 function hit(e){setRay(e);const objs=S.open?[...INT[S.open].floors[S.floor].children.filter(c=>c.userData.sid),...pickB]:pickB;const hh=ray.intersectObjects(objs,false).find(x=>x.object.visible&&(x.object.userData.sid||x.object.parent.visible));if(!hh)return{};return hh.object.userData.sid?{sid:hh.object.userData.sid}:{bid:hh.object.userData.bid}}
-stage.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const {bid,sid}=hit(e);HL.hover=bid||null;HL.hoverRoom=sid||null;stage.style.cursor=bid||sid||S.picking?'pointer':'';
+stage.addEventListener('pointermove',e=>{if(ED?.move(e)||e.pointerType==='touch')return;const {bid,sid}=hit(e);HL.hover=bid||null;HL.hoverRoom=sid||null;stage.style.cursor=bid||sid||S.picking?'pointer':'';
   if(sid&&PK.on&&(PK.el.has(sid)||PK.rej.has(sid))){const s=SP[sid];tip.innerHTML=PK.el.has(sid)?`<b>${esc(s.name)}</b>Disponible · toca para elegirlo`:`<b>${esc(s.name)}</b>${esc(PK.rej.get(sid))}`}
   else if(sid){const s=SP[sid];const c=nowIn(sid);tip.innerHTML=`<b>${esc(s.name)}</b>${KINDS[s.kind]} · P${s.floor}${c?` · En clase: ${esc(sOf(c))}`:''}`}
   else if(bid){const b=B[bid];const rs=spacesOf(bid).filter(s=>s.sched);const live=rs.filter(r=>nowIn(r.id)).length;tip.innerHTML=`<b>${esc(b.code)} · ${esc(b.name)}</b>${esc(b.cat)} · ${b.floors} ${b.floors>1?'plantas':'planta'}${rs.length?(LIVE&&!MINE?` · ${live}/${rs.length} en clase`:` · ${rs.length} con horario`):''}`}
   tip.style.opacity=bid||sid?1:0;{const rr=rootEl.getBoundingClientRect();tip.style.left=e.clientX-rr.left+14+'px';tip.style.top=e.clientY-rr.top+14+'px'}});
 stage.addEventListener('pointerleave',()=>{HL.hover=HL.hoverRoom=null;tip.style.opacity=0});
-stage.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
-stage.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+// En el editor el puntero pasa primero por el modo de edición: lo que su motor de dibujo consume (una manija) no es un toque.
+stage.addEventListener('pointerdown',e=>down=ED?.down(e)?null:[e.clientX,e.clientY]);
+stage.addEventListener('pointerup',e=>{if(ED?.up(e)||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
   if(ED){ED.tap(e);return}
   if(S.picking){setRay(e);const p=new THREE.Vector3();if(ray.ray.intersectPlane(gplane,p)){const [i,j]=freeNear([p.x,p.z]);S.origin=[cx2(i),cz2(j)];placePin();toast('Punto de partida actualizado')}S.picking=false;rootEl.classList.remove('ut-picking');rerouteCurrent();return}
   if(PK.on){pickTap(hit(e));return}
@@ -378,7 +396,7 @@ $('#chips').onclick=e=>{const c=e.target.closest('.ut-chip');if(!c)return;const 
 qEl.oninput=()=>{S.q=qEl.value;$('#sbox').classList.toggle('ut-has',!!S.q);S.stack=[];S.expanded={};closeDrawer();syncHash();render()};
 qEl.onfocus=()=>snap('full');
 $('#clr').onclick=()=>{qEl.value='';qEl.oninput();qEl.focus()};
-addEventListener('keydown',e=>{if(!rootEl.isConnected)return;const ed=e.target?.closest?.('input,textarea,select,[contenteditable]');if(e.key==='/'&&!ed&&document.activeElement!==qEl){e.preventDefault();qEl.focus()}if(e.key==='Escape'&&(!ed||ed===qEl)){if($('#drawer').classList.contains('ut-open'))closeDrawer();else if(S.stack.length)back();else if(S.open)closeInterior();else if(S.q){qEl.value='';qEl.oninput()}}},sig);
+addEventListener('keydown',e=>{if(!rootEl.isConnected)return;const ed=e.target?.closest?.('input,textarea,select,[contenteditable]');if(!ed&&ED?.key(e))return;if(e.key==='/'&&!ed&&document.activeElement!==qEl){e.preventDefault();qEl.focus()}if(e.key==='Escape'&&(!ed||ed===qEl)){if($('#drawer').classList.contains('ut-open'))closeDrawer();else if(S.stack.length)back();else if(S.open)closeInterior();else if(S.q){qEl.value='';qEl.oninput()}}},sig);
 const itemHTML=(e,i,q,tag)=>`<div class="ut-it" role="button" tabindex="0" data-k="${esc(e.key)}" style="--c:${colorOf(e)};--on:${onC(colorOf(e))};animation-delay:${Math.min(i,12)*25}ms"><div class="ut-bd${e.type==='prof'||e.type==='group'?' ut-o':''}">${esc(e.badge)}</div><div class="ut-tx"><div class="ut-t">${hlText(e.title,q)}</div><div class="ut-s">${esc(e.sub)}</div></div>${tag||''}</div>`;
 const liveTag=e=>e.sid&&nowIn(e.sid)?'<span class="ut-tag ut-live">En clase</span>':'';
 
@@ -562,9 +580,9 @@ stage.addEventListener('ubicatec:stage-dispose',destroy);
 // Sonda para las pruebas de navegador: abre el edificio del salón y da dónde está en pantalla (coordenadas de cliente).
 function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
-const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,destroy};
-// Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open) y los clics van a ED.tap.
-const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,flyRaw,setView,sig,pin,openInterior,closeInterior,FH});
+const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,planters:()=>PL,trees:()=>TR,seededTrees:()=>seededTrees().map(([x,z])=>[+x.toFixed(2),+z.toFixed(2)]),destroy};
+// Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open), los clics van a ED.tap y el puntero y el teclado pasan primero por ED (down, move, up, key).
+const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line:MT.linea,TR,drawTrees,toast});
 if(ED)Object.assign(api,ED.api);
 window.UbicaTec=api;
 addEventListener('ubicatec:focus',e=>{const k=e.detail?.key;if(k&&EK[k])open(k)},sig);

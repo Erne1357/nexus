@@ -5,6 +5,7 @@ namespace App\Modules\Faculty\Actions;
 use App\Modules\Core\Actions\InviteUser;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\InvitationRelease;
 use App\Modules\Faculty\Queries\SelectionQueueMembership;
@@ -84,19 +85,27 @@ final class InviteTeacherAccess
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
 
-            $reason = match (true) {
-                ! $locked->is_active || $locked->trashed() => 'El docente está inactivo.',
-                $user === null => 'El docente no tiene usuario.',
-                $locked->institutional_email === null => 'Falta su correo institucional.',
-                default => null,
-            };
-
-            if ($reason !== null) {
+            if (($reason = self::adminBlocker($locked, $user)) !== null) {
                 throw ValidationException::withMessages(['access' => $reason]);
             }
 
             return $this->inviteUser->handle($user, $actor, $locked->institutional_email);
         });
+    }
+
+    /**
+     * Lo que revisa del docente lo que el admin le manda desde Faculty: su invitación (byAdmin(), CF-07) y sus credenciales
+     * temporales (SendTeacherCredentials, CF-11): activo y sin borrar, con usuario y con correo institucional; null si sí.
+     * Lo de su usuario lo revisa Core.
+     */
+    public static function adminBlocker(Teacher $teacher, ?User $user): ?string
+    {
+        return match (true) {
+            ! $teacher->is_active || $teacher->trashed() => 'El docente está inactivo.',
+            $user === null => 'El docente no tiene usuario.',
+            $teacher->institutional_email === null => 'Falta su correo institucional.',
+            default => null,
+        };
     }
 
     /**
@@ -173,7 +182,7 @@ final class InviteTeacherAccess
     {
         $email = trim((string) $email);
 
-        return $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null;
+        return $email !== '' && EmailAddress::isValid($email) ? $email : null;
     }
 
     /**

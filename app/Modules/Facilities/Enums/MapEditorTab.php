@@ -16,6 +16,7 @@ enum MapEditorTab: string
     case Walkways = 'walkways';
     case Areas = 'areas';
     case Parkings = 'parkings';
+    case Trees = 'trees';
 
     public function label(): string
     {
@@ -26,6 +27,7 @@ enum MapEditorTab: string
             self::Walkways => 'Andadores',
             self::Areas => 'Áreas',
             self::Parkings => 'Estacionamientos',
+            self::Trees => 'Árboles',
         };
     }
 
@@ -41,9 +43,18 @@ enum MapEditorTab: string
             self::Spaces => MapElementKind::insideBuilding(),
             self::Entrances => [MapElementKind::Entrance],
             self::Walkways => [MapElementKind::Walkway],
-            self::Areas => [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green],
+            self::Areas => [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green, MapElementKind::Planter],
             self::Parkings => [MapElementKind::StallRow],
+            self::Trees => [MapElementKind::Tree],
         };
+    }
+
+    /**
+     * Si la pestaña sale en la barra: Espacios no, se entra por el formulario de su edificio.
+     */
+    public function inTabBar(): bool
+    {
+        return $this !== self::Spaces;
     }
 
     /**
@@ -81,9 +92,9 @@ enum MapEditorTab: string
     }
 
     /**
-     * El botón y el encabezado de un alta.
+     * El botón y el encabezado de un alta; null en Árboles, que se dan de alta tocando el mapa.
      */
-    public function newLabel(): string
+    public function newLabel(): ?string
     {
         return match ($this) {
             self::Buildings => 'Nuevo edificio',
@@ -92,6 +103,7 @@ enum MapEditorTab: string
             self::Walkways => 'Nuevo andador',
             self::Areas => 'Nueva área',
             self::Parkings => 'Nueva fila',
+            self::Trees => null,
         };
     }
 }

@@ -28,16 +28,19 @@ use Throwable;
  *    importa sin liga y su `map_key` va a `unlinked`. Un edificio sin registro en el catálogo no se puede importar: su
  *    llave va a `missing_buildings` y lo que tiene dentro cuenta en `omitted`. Con alguno, la corrida real no importa
  *    nada (el mapa saldría con un hueco); la simulación sigue y los lista.
- * 3. Publica con PublishCampusMap, solo si esta corrida dio de alta algún elemento o el campus aún no tiene publicación
+ * 3. Publica con PublishCampusMap, solo si esta corrida dio de alta algún elemento que no sea un árbol (MP-15: los árboles
+ *    se cargan una sola vez por campus y solos no publican) o el campus aún no tiene publicación
  *    viva. Si no, la viva se queda como está y `published` es su hash: una corrida posterior no publica el borrador que
  *    el admin no ha publicado (MP-05).
  *
  * Es idempotente: un elemento que ya existe (campus, tipo, edificio del catálogo y llave; el terreno, campus y tipo) no
  * se toca y cuenta en `skipped`. Todo va en una transacción que con `$dryRun` se revierte; entonces `published` trae el
  * hash que se publicaría. Una falta de las reglas de captura, o cualquier otro fallo, en un elemento aborta todo y dice
- * cuál; igual un borrador que no se puede publicar (MP-12).
+ * cuál; igual un borrador que no se puede publicar (MP-12). La excepción son los árboles (MP-15): el que las reglas ya no
+ * dejan poner (desde la primera carga un edificio quedó encima o el terreno cambió) no se carga y cuenta en
+ * `trees_refused`, y los que no se cargan porque el campus ya tuvo árboles cuentan en `trees_kept`.
  *
- * @phpstan-type Report array{created: array<string, int>, skipped: int, unlinked: list<string>, missing_buildings: list<string>, omitted: int, published: ?string, sync: array<string, mixed>}
+ * @phpstan-type Report array{created: array<string, int>, skipped: int, trees_refused: int, trees_kept: int, unlinked: list<string>, missing_buildings: list<string>, omitted: int, published: ?string, sync: array<string, mixed>}
  */
 final class ImportCampusMap
 {
@@ -49,7 +52,9 @@ final class ImportCampusMap
     ) {}
 
     /**
-     * @return Report `created` por valor de tipo; `skipped`, los que ya existían; `unlinked`, los `map_key` de salones y
+     * @return Report `created` por valor de tipo; `skipped`, los que ya existían; `trees_refused`, los árboles del archivo
+     *                que MP-15 no deja poner; `trees_kept`, los que no se cargaron porque el campus ya tuvo árboles;
+     *                `unlinked`, los `map_key` de salones y
      *                laboratorios sin registro en el catálogo; `missing_buildings`, las llaves de los edificios del mapa sin
      *                registro; `omitted`, los elementos que no se importaron por estar en uno de ellos; `published`, el hash
      *                de la publicación viva al terminar; `sync`, el reporte de SyncCampusMap
@@ -66,7 +71,7 @@ final class ImportCampusMap
         $campus = Campus::query()->where('code', $campusCode)->first()
             ?? throw new RuntimeException("No existe el campus {$campusCode}.");
 
-        $report = ['created' => [], 'skipped' => 0, 'unlinked' => [], 'missing_buildings' => [], 'omitted' => 0, 'published' => null, 'sync' => []];
+        $report = ['created' => [], 'skipped' => 0, 'trees_refused' => 0, 'trees_kept' => 0, 'unlinked' => [], 'missing_buildings' => [], 'omitted' => 0, 'published' => null, 'sync' => []];
 
         DB::beginTransaction();
 
@@ -78,7 +83,7 @@ final class ImportCampusMap
                 throw new RuntimeException('Faltan en el catálogo los edificios: '.implode(', ', $report['missing_buildings']).'. No se importó nada.');
             }
 
-            $report['published'] = $this->publishOrKeep($campus, $report['created'] !== []);
+            $report['published'] = $this->publishOrKeep($campus, array_diff_key($report['created'], [MapElementKind::Tree->value => 0]) !== []);
         } catch (Throwable $exception) {
             DB::rollBack();
 
@@ -100,6 +105,9 @@ final class ImportCampusMap
         $existing = MapElement::withTrashed()->where('campus_id', $campus->getKey())->get()
             ->mapWithKeys(fn (MapElement $element): array => [$this->identity($element->kind, $element->building_id, $element->key) => true])->all();
 
+        // MP-15: los árboles se cargan una sola vez por campus; si ya tuvo (aunque eliminados), son del editor.
+        $hadTrees = MapElement::withTrashed()->where('campus_id', $campus->getKey())->where('kind', MapElementKind::Tree)->exists();
+
         foreach ($this->legacy->elements() as $item) {
             $isBuilding = $item->kind === MapElementKind::Building;
             $buildingId = $buildings[$isBuilding ? $item->key : $item->buildingKey] ?? null;
@@ -118,6 +126,12 @@ final class ImportCampusMap
                 continue;
             }
 
+            if ($item->kind === MapElementKind::Tree && $hadTrees) {
+                $report['trees_kept']++;
+
+                continue;
+            }
+
             $roomId = null;
 
             if (in_array($item->kind, [MapElementKind::Classroom, MapElementKind::Laboratory], true)) {
@@ -129,13 +143,23 @@ final class ImportCampusMap
                 }
             }
 
-            $this->createElement($campus, $item, $buildingId, $roomId);
+            if (! $this->createElement($campus, $item, $buildingId, $roomId)) {
+                $report['trees_refused']++;
+
+                continue;
+            }
+
             $existing[$identity] = true;
             $report['created'][$item->kind->value] = ($report['created'][$item->kind->value] ?? 0) + 1;
         }
     }
 
-    private function createElement(Campus $campus, MapElementData $item, ?string $buildingId, ?string $roomId): void
+    /**
+     * @return bool false si es un árbol que las reglas rechazan: ese no se carga y la corrida sigue
+     *
+     * @throws RuntimeException con cualquier otro fallo, que aborta la corrida
+     */
+    private function createElement(Campus $campus, MapElementData $item, ?string $buildingId, ?string $roomId): bool
     {
         try {
             $this->create->handle($campus, $item->kind, [
@@ -148,15 +172,26 @@ final class ImportCampusMap
                 'attributes' => array_filter($item->attributes, fn (mixed $value): bool => $value !== null && $value !== []),
             ]);
         } catch (Throwable $exception) {
-            $reason = $exception instanceof ValidationException ? $this->messages($exception) : $exception->getMessage();
+            $refused = $exception instanceof ValidationException;
+
+            // Un árbol del archivo es un punto y el terreno ya está: lo único que las reglas le niegan es MP-15 (hoy cae
+            // dentro de un edificio activo o fuera del terreno, o el campus llegó a su tope).
+            if ($refused && $item->kind === MapElementKind::Tree) {
+                return false;
+            }
+
+            $reason = $refused ? $this->messages($exception) : $exception->getMessage();
 
             throw new RuntimeException("{$item->kind->label()} «{$item->key}»: {$reason}", 0, $exception);
         }
+
+        return true;
     }
 
     /**
-     * El hash de la publicación viva al terminar. Publica solo si esta corrida dio de alta algo o el campus no tiene
-     * publicación viva; si no, deja la viva como está, con lo que el admin lleve sin publicar (MP-05).
+     * El hash de la publicación viva al terminar. Publica solo si esta corrida dio de alta algo que no sea un árbol
+     * (`$created`; los árboles solos no publican, MP-15) o el campus no tiene publicación viva; si no, deja la viva como
+     * está, con lo que el admin lleve sin publicar (MP-05).
      *
      * @throws RuntimeException si el borrador rompe una regla (MP-12), con sus faltas
      */

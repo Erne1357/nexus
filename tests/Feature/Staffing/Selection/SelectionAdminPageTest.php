@@ -17,6 +17,8 @@ use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\SelectionCancelled;
+use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -136,6 +138,31 @@ it('el monitor muestra el turno y el avance de una selección publicada', functi
         ->assertSee('Rosa Medina Soto')
         ->assertSee('Ahora')
         ->assertSeeHtml('wire:poll.10s');
+});
+
+it('SEL-28: con dos turnos encimados, el monitor marca a los dos docentes en turno y los nombra a los dos', function () {
+    $selection = Selection::factory()->create(['status' => SelectionStatus::Running, 'starts_at' => now()->subHour()]);
+    $first = Teacher::factory()->create(['name' => 'Rosa Medina Soto']);
+    $second = Teacher::factory()->create(['name' => 'Luis Gómez Ruiz']);
+    SelectionEntry::factory()->for($selection)->create([
+        'teacher_id' => $first->id, 'position' => 1, 'slot_index' => 0,
+        'slot_starts_at' => now()->subMinutes(35), 'slot_ends_at' => now()->addMinutes(10),
+    ]);
+    SelectionEntry::factory()->for($selection)->create([
+        'teacher_id' => $second->id, 'position' => 2, 'slot_index' => 1,
+        'slot_starts_at' => now()->subMinutes(5), 'slot_ends_at' => now()->addMinutes(25),
+    ]);
+
+    $monitor = app(SelectionMonitorQuery::class)->for($selection, CarbonImmutable::now());
+
+    expect(collect($monitor['rows'])->where('current', true)->pluck('name')->all())->toBe(['Rosa Medina Soto', 'Luis Gómez Ruiz'])
+        ->and(collect($monitor['in_turn'])->pluck('name')->all())->toBe(['Rosa Medina Soto', 'Luis Gómez Ruiz']);
+
+    $html = Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin', ['seleccion' => $selection->id])
+        ->assertSeeInOrder(['En turno', '1 y 2', 'Ahora', 'Rosa Medina Soto', 'Luis Gómez Ruiz'])
+        ->html();
+
+    expect(substr_count($html, '<td>En turno</td>'))->toBe(2);
 });
 
 it('PL-01: el monitor muestra las horas frente a grupo, igual que el docente, y no las 40 h del CSV', function () {
@@ -308,7 +335,7 @@ it('SEL-08: en la página, una ventana más corta que un turno se dice en el cam
         ->set('startsOn', now()->addDays(3)->format('Y-m-d'))
         ->set('windowStarts', '09:00')
         ->set('windowEnds', '09:15')
-        ->assertHasErrors(['window_starts' => 'La ventana diaria debe durar al menos 30 minutos, lo que dura un turno.']);
+        ->assertHasErrors(['window_starts' => 'La ventana diaria debe durar al menos 40 minutos, lo que dura un turno.']);
 });
 
 describe('el CSV temporal (lleva datos personales) se borra siempre', function () {
@@ -420,4 +447,106 @@ it('SEL-06: la vista previa del paso 6 pone al final de todo a quien falla un cr
         ->assertDontSeeHtml('data-testid="preview-admin"')
         ->assertSee('Al final · no cumplen todos los criterios')
         ->assertSeeInOrder(['Ana Perez Lara', 'Beto Nuevo Gil', 'no cumplen todos los criterios', 'Rosa Jefa Soto', '1 criterio fallido']);
+});
+
+/**
+ * Una selección de `$scope` (su periodo y modalidad) en `$status`, de su departamento o de otro nuevo.
+ *
+ * @param  array<string, mixed>  $scope
+ * @param  array<string, mixed>  $attributes
+ */
+function openListSelection(array $scope, SelectionStatus $status, bool $ownDepartment = false, array $attributes = []): Selection
+{
+    return Selection::factory()->create([
+        'term_id' => $scope['term']->id,
+        'modality_id' => $scope['modality']->id,
+        'department_id' => $ownDepartment ? $scope['department']->id : Department::factory()->create()->id,
+        'status' => $status,
+        // Una publicada siempre tiene su primera hora (el monitor la muestra).
+        'starts_at' => $status === SelectionStatus::Draft ? null : now()->addDay(),
+        ...$attributes,
+    ]);
+}
+
+it('SEL-30: al entrar sin selección, «Selecciones abiertas» lista las que puede manejar (borrador, publicada, en curso, ronda extra y terminadas del periodo actual o de uno futuro) con un enlace que la abre', function () {
+    $s = adminScope();
+    $published = openListSelection($s, SelectionStatus::Published, ownDepartment: true);
+    $draft = openListSelection($s, SelectionStatus::Draft);
+    $running = openListSelection($s, SelectionStatus::Running);
+    $finished = openListSelection($s, SelectionStatus::Finished);
+    $future = Term::factory()->create(['is_current' => false, 'starts_on' => now()->addYear(), 'ends_on' => now()->addYear()->addMonths(5)]);
+    $finishedFuture = openListSelection($s, SelectionStatus::Finished, attributes: ['term_id' => $future->id]);
+    $cancelled = openListSelection($s, SelectionStatus::Cancelled);
+    $old = Term::factory()->create(['is_current' => false, 'starts_on' => now()->subYears(2), 'ends_on' => now()->subYears(2)->addMonths(5)]);
+    $finishedOld = openListSelection($s, SelectionStatus::Finished, attributes: ['term_id' => $old->id]);
+
+    $page = Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->assertSee('Selecciones abiertas')
+        ->assertSee($published->status->label());
+
+    foreach ([$published, $draft, $running, $finished, $finishedFuture] as $open) {
+        $page->assertSeeHtml('data-testid="open-selection-'.$open->id.'"')
+            ->assertSeeHtml('href="'.route('staffing.selection.admin', ['seleccion' => $open->id]).'"');
+    }
+
+    $page->assertDontSeeHtml('data-testid="open-selection-'.$cancelled->id.'"')
+        ->assertDontSeeHtml('data-testid="open-selection-'.$finishedOld->id.'"');
+
+    $this->actingAs($this->admin)->get(route('staffing.selection.admin', ['seleccion' => $published->id]))
+        ->assertOk()
+        ->assertSee($s['department']->name)
+        ->assertDontSee('Selecciones abiertas');
+});
+
+it('SEL-30: «Selecciones abiertas» respeta el alcance del permiso: quien lo tiene para su departamento solo ve las de su departamento', function () {
+    $own = adminScope();
+    $mine = openListSelection($own, SelectionStatus::Published, ownDepartment: true);
+    $other = openListSelection($own, SelectionStatus::Published);
+
+    Livewire::actingAs(scopedSelectionManager($own))->test('staffing::pages.selection-admin')
+        ->assertSeeHtml('data-testid="open-selection-'.$mine->id.'"')
+        ->assertDontSeeHtml('data-testid="open-selection-'.$other->id.'"');
+});
+
+it('SEL-30: sin selecciones abiertas no sale la lista', function () {
+    adminScope();
+
+    Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->assertDontSee('Selecciones abiertas');
+});
+
+it('el botón del paso 1 dice «Abrir selección» si ya hay una del periodo, modalidad y departamento elegidos, y la abre sin crear otra; si no, «Crear borrador»', function () {
+    $s = adminScope();
+    $published = openListSelection($s, SelectionStatus::Published, ownDepartment: true);
+    $other = Department::factory()->create();
+
+    Livewire::actingAs($this->admin)->test('staffing::pages.selection-admin')
+        ->set('termId', $s['term']->id)
+        ->set('modalityId', $s['modality']->id)
+        ->set('departmentId', $other->id)
+        ->assertSeeHtml('data-testid="start-selection"')
+        ->assertSee('Crear borrador')
+        ->assertDontSee('Abrir selección')
+        ->set('departmentId', $s['department']->id)
+        ->assertSee('Abrir selección')
+        ->assertDontSee('Crear borrador')
+        ->call('start')
+        ->assertSet('selectionId', $published->id);
+
+    expect(Selection::query()->count())->toBe(1);
+});
+
+it('el botón del paso 1 dice «Abrir selección» solo si quien entra maneja ese departamento: fuera de su alcance dice «Crear borrador» y da el 403 de siempre', function () {
+    $own = adminScope();
+    $other = Department::factory()->create();
+    openListSelection($own, SelectionStatus::Published, attributes: ['department_id' => $other->id]);
+
+    Livewire::actingAs(scopedSelectionManager($own))->test('staffing::pages.selection-admin')
+        ->set('termId', $own['term']->id)
+        ->set('modalityId', $own['modality']->id)
+        ->set('departmentId', $other->id)
+        ->assertSee('Crear borrador')
+        ->assertDontSee('Abrir selección')
+        ->call('start')
+        ->assertForbidden();
 });

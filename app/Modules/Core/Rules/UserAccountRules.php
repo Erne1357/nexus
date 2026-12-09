@@ -2,7 +2,9 @@
 
 namespace App\Modules\Core\Rules;
 
+use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\EmailAddress;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,6 +25,8 @@ use Illuminate\Validation\ValidationException;
  *   pide; `defaultResetBlocker()` dice por qué no.
  * - CF-07: el admin invita a una cuenta activa, sin contraseña y con correo institucional, tenga o no un puesto;
  *   `invitationBlocker()` dice por qué no.
+ * - CF-11: el admin manda credenciales temporales con las condiciones de la invitación, con o sin contraseña, no a
+ *   su propia cuenta y, a una cuenta que ya se usa, solo al correo de esa cuenta; `credentialsBlocker()` dice por qué no.
  */
 final class UserAccountRules
 {
@@ -56,6 +60,8 @@ final class UserAccountRules
 
     public const string INVITE_NO_EMAIL = 'Captura su correo institucional.';
 
+    public const string CREDENTIALS_OTHER_EMAIL = 'Ya usa su cuenta, que tiene otro correo: corrige el correo o usa «Restablecer y enviar por correo».';
+
     /**
      * Lo que ya respondió isStudent() para cada usuario: la ficha pregunta varias veces por el mismo en un render. Vive
      * lo que vive esta instancia, que el contenedor crea en cada resolución (no es singleton).
@@ -70,22 +76,24 @@ final class UserAccountRules
     ) {}
 
     /**
-     * El correo institucional normalizado: sin espacios y en minúsculas; vacío es ninguno.
+     * El correo institucional normalizado: sin espacios y en minúsculas, con el dominio institucional si solo trae la parte
+     * antes de la arroba, y con letras con acento y «ñ» permitidas; vacío es ninguno.
      *
      * @throws ValidationException sobre `email` si no es un correo del dominio institucional
      */
     public function institutionalEmail(?string $email): ?string
     {
-        $email = mb_strtolower(trim((string) $email));
+        $domain = mb_strtolower((string) config('nexus.institutional_email_domain'));
+        $email = EmailAddress::complete($email, $domain);
 
         if ($email === '') {
             return null;
         }
 
-        $domain = mb_strtolower((string) config('nexus.institutional_email_domain'));
+        $problem = EmailAddress::institutionalProblem($email, $domain);
 
-        if ($domain === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || ! str_ends_with($email, "@{$domain}")) {
-            throw ValidationException::withMessages(['email' => "El correo institucional debe terminar en @{$domain}."]);
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['email' => $problem]);
         }
 
         return $email;
@@ -240,10 +248,40 @@ final class UserAccountRules
      */
     public function invitationBlocker(User $user, ?string $email = null): ?string
     {
+        return $user->is_active && $user->password !== null && ! $this->isStudent($user)
+            ? self::INVITE_HAS_ACCESS
+            : $this->mailAccessBlocker($user, $email);
+    }
+
+    /**
+     * CF-11: por qué `$actor` no le manda a `$user` su usuario y una contraseña temporal (SendTemporaryCredentials); nulo
+     * si sí. Lo mismo que la invitación del admin (invitationBlocker()), salvo que tener contraseña no lo impide (se
+     * reemplaza), y nunca a la propia cuenta, como CF-10. A una cuenta que ya se usa (con una contraseña que eligió o con
+     * su correo confirmado), solo al correo de esa cuenta, sin importar mayúsculas: un correo de la ficha del docente que
+     * alguien cambió o capturó mal no se lleva una cuenta viva (decisión del 8 de diciembre de 2026). A una que nunca se
+     * usó, al correo que se da, como la invitación.
+     */
+    public function credentialsBlocker(User $user, User $actor, ?string $email = null): ?string
+    {
+        if ($user->is($actor)) {
+            return self::DEFAULT_RESET_SELF;
+        }
+
+        $inUse = ($user->password !== null && $user->password_origin === PasswordOrigin::User) || $user->email_verified_at !== null;
+        $otherEmail = $email !== null && mb_strtolower(trim($email)) !== mb_strtolower(trim((string) $user->email));
+
+        return $this->mailAccessBlocker($user, $email) ?? ($inUse && $otherEmail ? self::CREDENTIALS_OTHER_EMAIL : null);
+    }
+
+    /**
+     * Lo que piden la invitación del admin (CF-07) y las credenciales temporales (CF-11): cuenta activa, que no sea de un
+     * alumno (CF-S4) y un correo del dominio institucional a dónde mandarlo (`$email`, o el suyo; CE-01).
+     */
+    private function mailAccessBlocker(User $user, ?string $email): ?string
+    {
         return match (true) {
             ! $user->is_active => self::INVITE_INACTIVE,
             $this->isStudent($user) => self::STUDENT,
-            $user->password !== null => self::INVITE_HAS_ACCESS,
             ! $this->passwordReset->isInstitutionalEmail($email ?? $user->email) => self::INVITE_NO_EMAIL,
             default => null,
         };

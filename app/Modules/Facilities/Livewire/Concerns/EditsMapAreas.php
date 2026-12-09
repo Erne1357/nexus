@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
 trait EditsMapAreas
 {
     /** Los tipos que un alta ofrece: el terreno nunca. */
-    private const array NEW_AREA_KINDS = [MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green];
+    private const array NEW_AREA_KINDS = [MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green, MapElementKind::Planter];
 
     /**
      * @return array<string, mixed> lo que describe `tab()` en el componente
@@ -57,7 +57,7 @@ trait EditsMapAreas
 
     private function areaHasName(): bool
     {
-        return ! in_array($this->areaKind(), [MapElementKind::Green, MapElementKind::Terrain], true);
+        return ! in_array($this->areaKind(), [MapElementKind::Green, MapElementKind::Planter, MapElementKind::Terrain], true);
     }
 
     /**

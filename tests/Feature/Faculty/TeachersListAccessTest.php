@@ -156,7 +156,7 @@ describe('«Editar docente» con el correo institucional (AC-06)', function () {
             ->call('edit', $this->sinAcceso->id)
             ->assertSet('institutional_email', '')
             ->assertSee('Correo institucional')
-            ->assertSee('@cdjuarez.tecnm.mx. A él va su invitación de acceso.')
+            ->assertSeeHtml('@cdjuarez.tecnm.mx')->assertSee('A él va su invitación de acceso.')
             ->set('institutional_email', '  Beto.Ruiz@CDJuarez.TecNM.mx ')
             ->call('save')
             ->assertHasNoErrors();

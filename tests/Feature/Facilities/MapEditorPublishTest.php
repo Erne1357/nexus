@@ -44,7 +44,7 @@ it('MP-12: si el borrador rompe una regla no publica, lista las faltas y marca e
     ($this->page)()->call('publishMap')->assertSet('showPublish', true)
         ->assertSee('Fuera de regla: 1')
         ->assertSee('Oficina Cubículo 9: La esquina 1 queda fuera del contorno del edificio.')
-        ->set('tab', 'spaces')->assertSee('Fuera de regla');
+        ->call('openBuildingSpaces', $this->building->id)->assertSee('Fuera de regla');
     expect(MapPublication::count())->toBe(0);
 });
 

@@ -30,7 +30,7 @@ const PREP_HEADER = "Nombre completo;horas;auto ev;cumpl asig;C1;C2;antiguedad\n
 function prepSelection(): Selection
 {
     $department = Department::factory()->create();
-    $selection = Selection::factory()->create(['department_id' => $department->id]);
+    $selection = Selection::factory()->create(['department_id' => $department->id, 'slot_minutes' => 30]);
 
     return $selection;
 }

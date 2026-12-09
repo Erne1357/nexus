@@ -20,6 +20,7 @@ use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\PriorChoiceHoursPending;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\PriorChoiceHoursQuery;
+use App\Modules\Staffing\Rules\SelectionMail;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,8 @@ use Throwable;
  * Toma primero el candado de la selección (pg_advisory_xact_lock sobre `staffing_selection:{id}`), el mismo que usan
  * los turnos de los docentes y el reloj, antes de cualquier bloqueo de fila. Ya con el candado recalcula la cola
  * (RecomputeSelectionOrder): así entra al final quien se adscribió al departamento después del último CSV (SEL-10).
- * Ya confirmada, encola las invitaciones de acceso de la cola (InviteSelectionTeachersJob, SEL-13).
+ * Ya confirmada, encola las invitaciones de acceso de la cola (InviteSelectionTeachersJob, SEL-13), salvo con
+ * «Correos automáticos del orden de selección» apagado (SEL-24).
  *
  * SEL-16: los renglones de elección previa (`prior_choice_at`, ya `done`) quedan cerrados al publicar, con `closed_at` y las horas de
  * sus grupos en las cargas incluidas (`closed_hours`); se autoriza el total de HC-08 en el periodo con la
@@ -111,7 +113,10 @@ final class PublishSelection
         });
 
         // SEL-13: los docentes de la cola sin acceso reciben su invitación, en la cola y ya confirmada la publicación.
-        InviteSelectionTeachersJob::dispatch((string) $published->getKey(), (string) $actor->getKey());
+        // SEL-24: con el correo automático apagado no sale; el admin invita a cada uno desde el monitor.
+        if (SelectionMail::automatic()) {
+            InviteSelectionTeachersJob::dispatch((string) $published->getKey(), (string) $actor->getKey());
+        }
 
         $department = (string) $published->department()->value('name');
 

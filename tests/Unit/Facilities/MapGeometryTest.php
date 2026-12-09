@@ -30,3 +30,14 @@ it('desplaza un contorno hacia afuera con distancia negativa y hacia adentro con
 it('gira un punto alrededor de un centro', function () {
     expect($this->geometry->rotate([10, 0], [0, 0], 180))->toEqualWithDelta([-10.0, 0.0], 0.0001);
 });
+
+it('polygonsOverlap: separados no, una esquina adentro sí, en cruz sí, uno dentro del otro sí', function () {
+    $overlap = fn (array $p, array $q): bool => $this->geometry->polygonsOverlap($p, $q);
+
+    expect($overlap($this->square, [[20, 0], [30, 0], [30, 10], [20, 10]]))->toBeFalse()
+        ->and($overlap($this->square, [[5, 5], [15, 5], [15, 15], [5, 15]]))->toBeTrue()
+        ->and($overlap([[0, 4], [10, 4], [10, 6], [0, 6]], [[4, 0], [6, 0], [6, 10], [4, 10]]))->toBeTrue()
+        ->and($overlap($this->square, [[2, 2], [4, 2], [4, 4], [2, 4]]))->toBeTrue()
+        ->and($this->geometry->segmentsCross([0, 0], [10, 10], [0, 10], [10, 0]))->toBeTrue()
+        ->and($this->geometry->segmentsCross([0, 0], [1, 1], [5, 0], [6, 1]))->toBeFalse();
+});

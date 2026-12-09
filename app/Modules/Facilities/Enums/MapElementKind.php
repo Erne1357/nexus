@@ -30,6 +30,8 @@ enum MapElementKind: string
     case Entrance = 'entrance';
     case Walkway = 'walkway';
     case StallRow = 'stall_row';
+    case Planter = 'planter';
+    case Tree = 'tree';
 
     public function label(): string
     {
@@ -54,6 +56,8 @@ enum MapElementKind: string
             self::Entrance => 'Entrada',
             self::Walkway => 'Andador',
             self::StallRow => 'Fila de cajones',
+            self::Planter => 'Jardinera',
+            self::Tree => 'Árbol',
         };
     }
 
@@ -78,7 +82,7 @@ enum MapElementKind: string
             self::Lounge => 13,
             self::Storage => 14,
             self::Court => 15,
-            self::Terrain, self::Green, self::Entrance, self::Walkway, self::StallRow => null,
+            self::Terrain, self::Green, self::Entrance, self::Walkway, self::StallRow, self::Planter, self::Tree => null,
         };
     }
 
@@ -101,7 +105,7 @@ enum MapElementKind: string
     public function shape(): MapShape
     {
         return match ($this) {
-            self::Entrance => MapShape::Point,
+            self::Entrance, self::Tree => MapShape::Point,
             self::Walkway => MapShape::Line,
             self::StallRow => MapShape::Segment,
             default => MapShape::Polygon,
@@ -139,6 +143,30 @@ enum MapElementKind: string
     {
         return match ($this) {
             self::Classroom, self::Laboratory => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Si el editor puede eliminarlo (MP-07): no el terreno ni el edificio; la entrada sí; lo demás, solo si no es de un
+     * edificio (un espacio se liga a los catálogos, MP-09).
+     */
+    public function deletable(?string $buildingId): bool
+    {
+        return match ($this) {
+            self::Terrain, self::Building => false,
+            self::Entrance => true,
+            default => $buildingId === null,
+        };
+    }
+
+    /**
+     * Si el admin lo traza en el visor, punto por punto, en vez de solo teclear sus coordenadas.
+     */
+    public function isDrawn(): bool
+    {
+        return match ($this) {
+            self::Walkway, self::StallRow, self::Green, self::Parking, self::Planter => true,
             default => false,
         };
     }

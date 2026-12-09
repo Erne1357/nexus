@@ -4,7 +4,7 @@
     con la dirección del borrador). Sin la bandera `nexus.campus_map_3d` queda un aviso en lugar del visor. Sin mapa en la
     base, el aviso del comando que lo carga.
 
-    Cada pestaña lleva su botón de alta (`$newLabel`) y su formulario. La de Espacios lleva además sus filtros de edificio y piso (`$buildingOptions`), y su alta pide primero el edificio;
+    Cada pestaña lleva su botón de alta (`$newLabel`) y su formulario. La de Espacios (dentro de un edificio, sin pestaña en la barra) lleva la cabecera «← edificio» y los botones de piso;
     la de Estacionamientos, su filtro de estacionamiento (`$parkingOptions`), y su alta pide primero el estacionamiento.
 
     Alpine conecta la página con el modo de edición del visor (resources/js/ubicatec/edit.js): `sync()` le dice la pestaña,
@@ -33,7 +33,9 @@
                 selected: this.$wire.editingId ?? (this.$wire.creating ? 'new' : null),
                 building: this.$wire.interiorId,
                 floor: this.$wire.floorFilter,
+                marked: this.$wire.markedTreeIds,
             };
+            if (mode.tab === 'trees') mode.selected = this.$wire.selectedTreeId;
             window.UbicaTec?.enableEdit?.(mode);
         },
         pick(id) {
@@ -43,6 +45,9 @@
     x-effect="sync()"
     x-on:ubicatec:ready.window="sync()"
     x-on:map-element-picked.window="pick($event.detail.id)"
+    x-on:map-tree-placed.window="$wire.addTree($event.detail.x, $event.detail.z)"
+    x-on:map-tree-moved.window="$wire.moveTree($event.detail.id, $event.detail.x, $event.detail.z)"
+    x-on:map-tree-removed.window="$wire.removeTree($event.detail.id)"
     x-on:map-point-picked.window="copyLabel = 'Copiar'; $wire.readPoint($event.detail.x, $event.detail.z)"
 >
     <x-header title="Editor del mapa" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
@@ -72,8 +77,8 @@
     @else
         <div role="tablist" aria-label="Grupos de elementos del mapa" class="tabs tabs-border mb-4 flex-nowrap overflow-x-auto" data-testid="map-editor-tabs">
             @foreach ($tabs as $key => $label)
-                <button type="button" role="tab" aria-selected="{{ $tab === $key ? 'true' : 'false' }}" data-testid="tab-{{ $key }}"
-                    wire:click="$set('tab', '{{ $key }}')" @class(['tab shrink-0', 'tab-active font-bold' => $tab === $key])>
+                <button type="button" role="tab" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}" data-testid="tab-{{ $key }}"
+                    wire:click="$set('tab', '{{ $key }}')" @class(['tab shrink-0', 'tab-active font-bold' => $activeTab === $key])>
                     {{ $label }}
                 </button>
             @endforeach
@@ -81,9 +86,23 @@
 
         <div class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
             <div data-testid="map-editor-left">
-                @if ($editingId !== null || $creating)
+                {{-- Árboles va primero: no tiene formulario, y `creating` es del navegador. --}}
+                @if ($treeCount !== null)
+                    <div class="space-y-3" data-testid="map-editor-trees">
+                        <p class="text-lg font-bold tabular-nums" data-testid="map-trees-count">{{ number_format($treeCount) }} {{ $treeCount === 1 ? 'árbol' : 'árboles' }}</p>
+                        <p class="text-sm text-neutral">Toca el suelo para agregar un árbol, arrástralo para moverlo y, con uno elegido, oprime Supr (o Retroceso) para quitarlo.</p>
+                        @if (count($markedTreeIds) > 0)
+                            <x-alert icon="o-exclamation-triangle" class="alert-warning" data-testid="map-trees-marked">
+                                {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol' : 'árboles' }} en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévelo o quítalo.
+                            </x-alert>
+                        @endif
+                        @if ($selectedTreeId !== null)
+                            <x-button label="Quitar árbol" icon="o-trash" class="btn-ghost btn-sm text-error" wire:click="removeTree('{{ $selectedTreeId }}')" spinner="removeTree" data-testid="map-tree-remove" />
+                        @endif
+                    </div>
+                @elseif ($editingId !== null || $creating)
                     <div data-testid="map-editor-form-slot">
-                        <x-button label="Volver a la lista" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
+                        <x-button :label="$tab === 'spaces' && $buildingElement !== null ? 'Volver a '.$buildingElement->listLabel : 'Volver a la lista'" icon="o-arrow-left" class="btn-ghost btn-sm mb-3" wire:click="closeForm" />
                         <livewire:facilities::components.map-element-form :tab="$tab" :element-id="$editingId" :parent-id="$containerId" :floor="$floorFilter" :key="$formKey" />
                     </div>
                 @else
@@ -95,14 +114,18 @@
                         @endif
                     </div>
 
-                    @if ($buildingOptions !== null)
-                        <div class="mb-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem]" data-testid="map-editor-filters">
-                            <x-select wire:model.live="buildingFilter" :options="$buildingOptions" placeholder="Todos los edificios" placeholder-value="" aria-label="Edificio" data-testid="map-filter-building" />
-                            <x-select wire:model.live="floorFilter" :options="[['id' => 1, 'name' => 'Piso 1'], ['id' => 2, 'name' => 'Piso 2']]" placeholder="Todos los pisos" placeholder-value="" aria-label="Piso" data-testid="map-filter-floor" />
+                    @if ($buildingElement !== null)
+                        <div class="mb-3 flex flex-wrap items-center gap-3" data-testid="map-editor-filters">
+                            <x-button :label="'← '.$buildingElement->listLabel" class="btn-ghost btn-sm" wire:click="backToBuilding" data-testid="map-building-back" />
+                            @if (($buildingElement->attributes['floors'] ?? 1) > 1)
+                                <div class="join" role="group" aria-label="Piso">
+                                    @foreach ([1, 2] as $floor)
+                                        <button type="button" wire:click="$set('floorFilter', {{ $floor }})" data-testid="map-floor-{{ $floor }}" aria-pressed="{{ $floorFilter === $floor ? 'true' : 'false' }}"
+                                            @class(['btn btn-sm join-item', 'btn-primary' => $floorFilter === $floor])>Piso {{ $floor }}</button>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
-                        @if ($newLabel === null)
-                            <p class="mb-3 text-sm text-neutral">Elige un edificio para dar de alta un espacio.</p>
-                        @endif
                     @endif
 
                     @if ($parkingOptions !== null)

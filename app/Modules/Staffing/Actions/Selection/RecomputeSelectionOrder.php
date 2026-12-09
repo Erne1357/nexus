@@ -208,6 +208,27 @@ final class RecomputeSelectionOrder
             'slot_ends_at' => null,
         ]);
 
+        $this->refreshFirstRoundEnd($selection);
+    }
+
+    /**
+     * El primer turno de la cola (el inicio más temprano de los renglones con turno), o null si nadie tiene turno: con él
+     * el reloj arranca una selección publicada (AdvanceSelections) y, mientras está publicada, es su inicio (`starts_at`,
+     * MoveSelectionTurn).
+     */
+    public static function firstTurnStart(Selection $selection): ?CarbonImmutable
+    {
+        $first = $selection->entries()->min('slot_starts_at');
+
+        return $first === null ? null : CarbonImmutable::parse($first);
+    }
+
+    /**
+     * El fin de la primera ronda: el del último turno de la cola (quien no tiene turno, SEL-16, no cuenta). Lo usan el
+     * orden fijo (SEL-22) y el cambio de un turno ya publicado (SEL-25, MoveSelectionTurn).
+     */
+    public function refreshFirstRoundEnd(Selection $selection): void
+    {
         $last = $selection->entries()->whereNull('prior_choice_at')->whereNotNull('slot_ends_at')->orderByDesc('slot_ends_at')->first(['id', 'slot_ends_at']);
 
         $selection->update(['first_round_ends_at' => $last?->slot_ends_at]);
