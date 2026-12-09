@@ -18,6 +18,7 @@ use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
+use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Scheduling\Models\GroupSession;
@@ -494,6 +495,14 @@ it('el medidor dice las horas frente a grupo con su margen', function () {
     expect(textOf($meter))->toBe('Tus horas frente a grupo Llevas 0 h de 5 h, con margen de 3 a 7 Te faltan de 3 a 7 h')
         ->and($meter->querySelector('p')->getAttribute('class'))->toContain('max-md:hidden')
         ->and(textOf($meter->querySelector('.md\\:hidden')))->toBe('Llevas');
+});
+
+it('SEL-31: el medidor pide sus horas frente a grupo sin las de otra modalidad u otro departamento, sin desglose', function () {
+    TeacherExternalLoad::factory()->for($this->uno)->create(['term_id' => $this->world->term->id, 'source' => 'Ciencias Básicas', 'hours' => 2]);
+
+    $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
+
+    expect(textOf($meter))->toBe('Tus horas frente a grupo Llevas 0 h de 3 h, con margen de 1 a 5 Te faltan de 1 a 5 h');
 });
 
 it('PL-03: con plaza administrativa el medidor sigue diciendo sus horas contra el tope de 42 h, sin banda', function () {
