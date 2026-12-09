@@ -22,6 +22,7 @@ use App\Modules\Faculty\Console\DeriveQualificationsCommand;
 use App\Modules\Faculty\Database\Seeders\FacultyDemoSeeder;
 use App\Modules\Faculty\Database\Seeders\TeacherCaptureDemoSeeder;
 use App\Modules\Faculty\DataOperations\ExternalLoad;
+use App\Modules\Faculty\DataOperations\TeacherRecord;
 use App\Modules\Faculty\Enums\AvailabilityKind;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Enums\PositionKind;
@@ -217,6 +218,6 @@ final class FacultyServiceProvider extends ModuleServiceProvider
      */
     public function dataOperations(): array
     {
-        return [ExternalLoad::class];
+        return [ExternalLoad::class, TeacherRecord::class];
     }
 }

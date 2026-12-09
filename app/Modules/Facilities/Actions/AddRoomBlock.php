@@ -2,6 +2,7 @@
 
 namespace App\Modules\Facilities\Actions;
 
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\ModalityQuery;
 use App\Modules\Core\Support\WeekTime;
 use App\Modules\Facilities\Events\RoomBlockAdded;
@@ -30,14 +31,14 @@ final class AddRoomBlock
      *
      * @throws ValidationException
      */
-    public function handle(Room $room, array $data): RoomBlock
+    public function handle(Room $room, array $data, ?User $actor = null): RoomBlock
     {
         $startsAt = $this->rules->normalizeTime($data['starts_at'], 'starts_at', 'inicio');
         $endsAt = $this->rules->normalizeTime($data['ends_at'], 'ends_at', 'fin');
         $reason = $this->rules->normalizeReason($data['reason']);
         $termId = ($data['term_id'] ?? '') === '' ? null : $data['term_id'];
 
-        return DB::transaction(function () use ($room, $data, $startsAt, $endsAt, $reason, $termId): RoomBlock {
+        return DB::transaction(function () use ($room, $data, $startsAt, $endsAt, $reason, $termId, $actor): RoomBlock {
             $room = Room::query()->lockForUpdate()->findOrFail($room->getKey());
             $this->rules->ensureBlockFitsWindow($this->modalities->roomsWindow(), $data['day'], $startsAt, $endsAt);
             $this->rules->ensureTermExists($termId);
@@ -53,6 +54,7 @@ final class AddRoomBlock
 
             activity()
                 ->performedOn($block)
+                ->causedBy($actor)
                 ->event(ActivityEvent::Created)
                 ->withChanges(['attributes' => $block->only(['room_id', 'term_id', 'day', 'starts_at', 'ends_at', 'reason'])])
                 ->log("Bloqueó el salón {$room->code} el ".RoomRules::DAYS[$block->day].' de '.WeekTime::clock($startsAt).' a '.WeekTime::clock($endsAt));

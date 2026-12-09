@@ -3,6 +3,7 @@
 namespace App\Modules\Facilities;
 
 use App\Modules\Academic\Events\DepartmentDeleting;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -18,6 +19,7 @@ use App\Modules\Facilities\Console\ImportCampusMapCommand;
 use App\Modules\Facilities\Console\SetRoomTypesCommand;
 use App\Modules\Facilities\Console\SyncCampusMapCommand;
 use App\Modules\Facilities\Database\Seeders\FacilitiesDemoSeeder;
+use App\Modules\Facilities\DataOperations\RoomBlockSlot;
 use App\Modules\Facilities\Enums\FacilitiesPermission;
 use App\Modules\Facilities\Enums\MapElementKind;
 use App\Modules\Facilities\Enums\RoomType;
@@ -132,5 +134,15 @@ final class FacilitiesServiceProvider extends ModuleServiceProvider
             RoomBlock::class => ['reason' => 'Motivo del bloqueo'],
             MapElement::class => ['name' => 'Nombre', 'kind' => ['Tipo', MapElementKind::class]],
         ];
+    }
+
+    /**
+     * Los tipos de operación de paquetes de datos de Facilities (ADR-0042).
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [RoomBlockSlot::class];
     }
 }

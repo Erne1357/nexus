@@ -121,6 +121,7 @@ final class ActivityEvents
         'hour_allowance_revoked' => 'Horas autorizadas quitadas',
         'selection_reset_to_draft' => 'Selección regresada a borrador',
         'selection_fixed_order_set' => 'Orden fijo del departamento cargado',
+        'selection_access_held' => 'Acceso retenido hasta su turno',
         'selection_turn_moved' => 'Turno de selección cambiado',
         'selection_turn_extended' => 'Turno de selección alargado',
         'selection_turns_swapped' => 'Turnos de selección intercambiados',
