@@ -3,6 +3,7 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\RecordPriorChoice;
@@ -123,7 +124,7 @@ it('SEL-16: con la selección en borrador recalcula la cola y la vista previa ya
     expect($this->world->entryOf($this->teacher))->status->toBe(SelectionEntryStatus::Done)->prior_choice_at->not->toBeNull()
         ->and($this->world->entryOf($otro))->prior_choice_at->toBeNull();
 
-    $rows = collect(app(SelectionOrderQuery::class)->forSelection($this->world->selection))->keyBy('name');
+    $rows = collect(app(SelectionOrderQuery::class)->forSelection($this->world->selection, app(Actor::class)->forUser($this->world->admin)))->keyBy('name');
 
     expect($rows['Docente Previo'])->prior->toBeTrue()->status->toBe('prior_choice');
 });

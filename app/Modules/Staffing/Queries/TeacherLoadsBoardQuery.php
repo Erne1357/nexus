@@ -4,24 +4,28 @@ namespace App\Modules\Staffing\Queries;
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Rules\SubjectTeacherHours;
+use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherPosition;
-use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Validation\Minutes;
+use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Models\LoadTeacherReview;
+use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Models\TeacherTermLoad;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Lee el tablero de carga por docente (tarea 3.12) de un departamento y un periodo, en cinco consultas sin importar
- * cuántos docentes haya: los docentes activos con adscripción al departamento (en cualquier campus, porque no son de
- * un campus), sus filas de `teacher_term_loads`, sus plazas vigentes al inicio del periodo, sus grupos activos con
- * materia y campus, y las sesiones de esos grupos. Un docente sin fila todavía no se calculó: no entra a los
- * mosaicos y solo se cuenta en `pending`.
+ * Lee el tablero de carga por docente (tarea 3.12) de un departamento y un periodo, en un número fijo de consultas sin
+ * importar cuántos docentes haya: los docentes activos con adscripción al departamento (en cualquier campus, porque no
+ * son de un campus), sus filas de `teacher_term_loads`, sus plazas vigentes al inicio del periodo, sus grupos activos
+ * con materia y campus, las sesiones de esos grupos, sus horas extra y la marca de revisión de este departamento
+ * (VC-07). Un docente sin fila todavía no se calculó: no entra a los mosaicos y solo se cuenta en `pending`.
  */
 final class TeacherLoadsBoardQuery
 {
@@ -43,12 +47,9 @@ final class TeacherLoadsBoardQuery
             ->orderBy('kind')->orderBy('id')
             ->get(['teacher_id', 'kind', 'base_hours'])->groupBy('teacher_id');
 
-        $groups = Group::query()
+        $groups = $this->groupsOf($term, $ids)
             ->join('subjects', 'subjects.id', '=', 'groups.subject_id')
             ->join('campuses', 'campuses.id', '=', 'groups.campus_id')
-            ->where('groups.term_id', $term->getKey())
-            ->whereIn('groups.teacher_id', $ids)
-            ->where('groups.status', '<>', GroupStatus::Cancelled->value)
             ->orderBy('campuses.code')->orderBy('groups.code')
             ->toBase()
             ->get(['groups.id', 'groups.teacher_id', 'groups.subject_id', 'groups.code', 'campuses.code as campus', 'subjects.code as subject_code', 'subjects.name as subject', DB::raw(SubjectTeacherHours::SQL.' as hours'), 'subjects.counts_teacher_hours']);
@@ -58,6 +59,8 @@ final class TeacherLoadsBoardQuery
             ->get(['group_id', 'day', 'starts_at', 'ends_at'])->groupBy('group_id');
 
         $extra = $this->extraHours->forTerm($term, $ids, $loads->map->extra_hours->all(), $teachers->pluck('user_id', 'id')->all());
+        $reviews = LoadTeacherReview::query()->where('term_id', $term->getKey())->where('department_id', $department->getKey())->whereIn('teacher_id', $ids)
+            ->with('reviewer:id,name')->get()->keyBy('teacher_id')->all();
         $rows = [];
 
         foreach ($teachers as $teacher) {
@@ -109,7 +112,51 @@ final class TeacherLoadsBoardQuery
             );
         }
 
-        return new TeacherLoadsBoard($rows, $teachers->count() - count($rows));
+        return new TeacherLoadsBoard($rows, $teachers->count() - count($rows), $reviews);
+    }
+
+    /**
+     * VC-07: los ids de los grupos que el tablero le cuenta al docente (los mismos de su cajón), los que guarda la marca.
+     *
+     * @return list<string>
+     */
+    public function groupIdsOf(Term $term, Teacher $teacher): array
+    {
+        return $this->groupsOf($term, [$teacher->getKey()])->orderBy('groups.id')->pluck('groups.id')->all();
+    }
+
+    /**
+     * El estado del docente en la selección viva (publicada, en curso o en ronda extra) del departamento en el periodo y
+     * la modalidad, como lo dice el cajón, o null si no hay o no está en ella: «Elección previa» si ya trae sus grupos
+     * (SEL-16, como el orden y el monitor), «Lo carga el jefe» si su carga la captura la jefatura (SEL-27); si no, el de
+     * su renglón. Una consulta, solo para el cajón.
+     */
+    public function liveSelectionStatusOf(Term $term, Department $department, Modality $modality, Teacher $teacher): ?string
+    {
+        $entry = SelectionEntry::query()
+            ->where('teacher_id', $teacher->getKey())
+            ->whereHas('selection', fn (Builder $selection) => $selection->where('term_id', $term->getKey())->where('department_id', $department->getKey())
+                ->where('modality_id', $modality->getKey())->whereIn('status', array_map(fn (SelectionStatus $status): string => $status->value, SelectionStatus::live())))
+            ->first(['status', 'prior_choice_at', 'loaded_by_head']);
+
+        return match (true) {
+            $entry === null => null,
+            $entry->isPriorChoice() => 'Elección previa',
+            $entry->isLoadedByHead() => 'Lo carga el jefe',
+            default => $entry->status->label(),
+        };
+    }
+
+    /**
+     * Los grupos de los docentes en el periodo, de todos los campus, modalidades y departamentos que los imparten,
+     * menos los cancelados: lo que el tablero muestra y lo que la marca de revisión compara (VC-07).
+     *
+     * @param  list<string>  $teacherIds
+     * @return Builder<Group>
+     */
+    private function groupsOf(Term $term, array $teacherIds): Builder
+    {
+        return Group::query()->active()->where('groups.term_id', $term->getKey())->whereIn('groups.teacher_id', $teacherIds);
     }
 
     /**

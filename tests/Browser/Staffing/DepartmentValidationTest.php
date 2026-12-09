@@ -33,3 +33,21 @@ it('VC-03: el JPD marca con J y R la primera fila y el contador sube', function 
 
     expect(LoadGroupReview::query()->count())->toBe(1);
 });
+
+it('el jefe enfocado llega de «Validar la carga» a «Cierre de la carga» por la franja', function () {
+    $this->world->head(['username' => '19110060']);
+
+    visit('/login')
+        ->resize(390, 800)
+        ->fill('username', '19110060')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/validacion/carga/departamento')
+        ->waitForText('Lista para cerrar')
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->click('Cierre de la carga')
+        ->assertPathIs('/staffing/closing')
+        ->assertSee('Cierre de la carga')
+        ->assertNoJavaScriptErrors();
+});

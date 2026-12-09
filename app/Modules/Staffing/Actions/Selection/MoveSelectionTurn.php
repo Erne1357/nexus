@@ -64,7 +64,7 @@ final class MoveSelectionTurn
     public static function refusal(Selection $selection, SelectionEntry $entry): ?string
     {
         return self::selectionRefusal($selection) ?? match (true) {
-            $entry->isPriorChoice() => 'Trae elección previa (SEL-16): no tiene turno.',
+            ! $entry->hasTurn() => $entry->isPriorChoice() ? 'Trae elección previa (SEL-16): no tiene turno.' : 'Lo carga el jefe (SEL-27): no tiene turno.',
             $entry->status === SelectionEntryStatus::Done => 'Ya terminó su carga: su turno ya no se mueve.',
             $entry->status === SelectionEntryStatus::Unresolved => 'Quedó sin resolver: su turno ya no se mueve.',
             $entry->status === SelectionEntryStatus::PendingExtra && $entry->closed_at !== null => 'Ya cerró su carga en esta ronda: vuelve a elegir en la ronda extra.',

@@ -531,6 +531,9 @@
                 <div class="md:col-span-3">
                     <x-input label="Fecha de ingreso" name="hired_on" wire:model="hired_on" type="date" />
                 </div>
+                <div class="md:col-span-3">
+                    <x-select label="Orden de selección" name="loaded_by_head" wire:model="loaded_by_head" :options="$loadedByHeadOptions" :disabled="! $canSetLoadedByHead" :hint="match (true) { ! $canSetLoadedByHead => 'Solo quien administra sus plazas lo cambia.', $headLoadsByPosition => '«Según su plaza»: lo carga el jefe si todas sus plazas vigentes son de honorarios.', default => '«Según su plaza»: hoy elige en su turno, porque «Los de honorarios los carga el jefe» está apagado en Parámetros.' }" data-testid="teacher-loaded-by-head" />
+                </div>
             </div>
 
             <x-slot:actions>

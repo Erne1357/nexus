@@ -1,10 +1,13 @@
 <?php
 
+use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Staffing\Enums\SelectionEntrySource;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use Carbon\CarbonImmutable;
 use Tests\Support\Staffing\SelectionWorld;
 
@@ -17,6 +20,8 @@ use Tests\Support\Staffing\SelectionWorld;
 it('cada renglón del drawer del orden cabe sin scroll ni recorte en 390 y 1280 px', function (int $width, int $height) {
     $this->freezeTime();
     $world = SelectionWorld::create(SelectionStatus::ExtraRound);
+    // SEL-26: los renglones más anchos son los de los compañeros; el parámetro encendido es el caso que se mide.
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(SelectionOrderPeersVisibility::SETTING), true);
     $now = CarbonImmutable::now();
     $uno = $world->teacher(base: 5, name: 'Docente Uno con un nombre bastante largo para probar el ajuste de renglón', entry: ['tier' => 5, 'plaza_tier' => 0, 'failed_criteria' => 2, 'auto_eval' => false, 'status' => SelectionEntryStatus::PendingExtra, 'extra_slot_starts_at' => $now->addDay(), 'extra_slot_ends_at' => $now->addDay()->addMinutes(30)]);
     RoleAssignment::factory()->for($uno->user)->create(['role' => Role::Docente]);

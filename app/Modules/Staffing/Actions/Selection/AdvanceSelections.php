@@ -90,6 +90,7 @@ final class AdvanceSelections
 
         if ($selection->status === SelectionStatus::Running) {
             $result['advanced'] += $selection->entries()
+                ->withTurn()
                 ->where('status', SelectionEntryStatus::Waiting)
                 ->where('slot_ends_at', '<=', $now)
                 ->update(['status' => SelectionEntryStatus::PendingExtra]);
@@ -98,7 +99,7 @@ final class AdvanceSelections
         $result['notices'] += $this->noticesFor($selection, $now);
 
         if ($selection->status === SelectionStatus::Running) {
-            $end = $selection->first_round_ends_at ?? ($selection->entries()->max('slot_ends_at') === null ? null : CarbonImmutable::parse($selection->entries()->max('slot_ends_at')));
+            $end = $selection->first_round_ends_at ?? (($last = $selection->entries()->withTurn()->max('slot_ends_at')) === null ? null : CarbonImmutable::parse($last));
 
             if ($end !== null && $end <= $now) {
                 $result = $this->add($result, ...$this->closeFirstRound($selection, $end, $now));
@@ -125,6 +126,7 @@ final class AdvanceSelections
         $status = $extra ? SelectionEntryStatus::PendingExtra : SelectionEntryStatus::Waiting;
 
         $entries = $selection->entries()
+            ->withTurn()
             ->with('teacher.user')
             ->where('status', $status)
             ->where($endColumn, '>', $now)

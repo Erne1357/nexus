@@ -65,6 +65,7 @@ final class SelectionTurnQuery
 
         return SelectionEntry::query()
             ->where('selection_id', $selection->getKey())
+            ->withTurn()
             ->where('status', $status->value)
             ->where($starts, '<=', $at)
             ->where($ends, '>', $at);

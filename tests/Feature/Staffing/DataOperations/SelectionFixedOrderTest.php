@@ -59,6 +59,17 @@ it('carga el orden fijo por día y dice qué quedó', function () {
         ->and(Activity::query()->where('event', 'selection_fixed_order_set')->sole()->causer_id)->toBe($this->world->admin->id);
 });
 
+it('SEL-27: con un docente del departamento que carga el jefe, sin turno, repetirla no cambia nada', function () {
+    $head = Teacher::factory()->create(['rfc' => 'XAXX010101003', 'loaded_by_head' => true, 'user_id' => User::factory()->create()->id]);
+    TeacherDepartment::factory()->create(['teacher_id' => $head->id, 'department_id' => $this->world->department->id]);
+    fixedOrderApply();
+
+    $outcome = fixedOrderApply();
+
+    expect(SelectionEntry::query()->where('teacher_id', $head->id)->sole())->loaded_by_head->toBeTrue()->slot_starts_at->toBeNull()
+        ->and($outcome->changed)->toBeFalse();
+});
+
 it('usa la ventana y los días de la ronda extra que se den', function () {
     fixedOrderApply(['ventana' => ['inicio' => '08:00', 'fin' => '15:00'], 'dias_semana' => ['5', '1']]);
 

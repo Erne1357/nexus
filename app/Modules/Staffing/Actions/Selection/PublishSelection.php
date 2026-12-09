@@ -22,6 +22,7 @@ use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\PriorChoiceHoursQuery;
 use App\Modules\Staffing\Rules\SelectionMail;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -43,8 +44,9 @@ use Throwable;
  * SEL-16: los renglones de elección previa (`prior_choice_at`, ya `done`) quedan cerrados al publicar, con `closed_at` y las horas de
  * sus grupos en las cargas incluidas (`closed_hours`); se autoriza el total de HC-08 en el periodo con la
  * justificación «Elección previa», igual que SEL-12 al terminar la carga. No reciben aviso de
- * turno (no tienen) pero sí la invitación de acceso. Si todos los de la cola son elección previa, la selección no
- * tiene turnos: se publica ya terminada (`finished_at`), sin pedir hora de inicio.
+ * turno (no tienen) pero sí la invitación de acceso. SEL-27: quien carga el jefe tampoco tiene turno ni aviso, y no
+ * recibe la invitación (InviteSelectionTeachers). Si nadie de la cola tiene turno (SelectionEntry::hasTurn), la
+ * selección se publica ya terminada (`finished_at`), sin pedir hora de inicio.
  */
 final class PublishSelection
 {
@@ -82,9 +84,9 @@ final class PublishSelection
             // última programación entra al final. Si algo de abajo rechaza publicar, la transacción lo deshace.
             $this->recompute->handle($selection);
 
-            // SEL-16: si todos los de la cola son elección previa no hay turnos que correr: no se pide hora de inicio y la
+            // SEL-16 y SEL-27: si nadie de la cola tiene turno no hay turnos que correr: no se pide hora de inicio y la
             // selección termina de una vez, con sus renglones cerrados.
-            $withoutTurns = ! $selection->entries()->whereNull('prior_choice_at')->exists();
+            $withoutTurns = ! $selection->entries()->withTurn()->exists();
 
             $this->guard($selection, requireStart: ! $withoutTurns);
 
@@ -133,7 +135,7 @@ final class PublishSelection
             }
         }
 
-        foreach ($published->entries()->with('teacher.user')->get() as $entry) {
+        foreach ($published->entries()->withTurn()->with('teacher.user')->get() as $entry) {
             if ($entry->slot_starts_at === null || $entry->slot_ends_at === null || $entry->teacher?->user === null) {
                 continue;
             }
@@ -218,6 +220,16 @@ final class PublishSelection
         }
 
         $unresolved = $selection->entries()->whereNull('teacher_id')->count();
+
+        // SEL-27 con el orden fijo (SEL-22): quien tiene turno en el orden no puede tener en su ficha «Lo carga el jefe».
+        if ($selection->hasFixedOrder()) {
+            $listed = $selection->entries()->with('teacher:id,name')->withTurn()->whereNotNull('slot_starts_at')
+                ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('loaded_by_head', true))->orderBy('position')->get();
+
+            foreach ($listed as $entry) {
+                $reasons[] = "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».";
+            }
+        }
 
         if ($unresolved > 0) {
             $reasons[] = "Hay {$unresolved} nombres sin empatar con un docente: resuélvelos o descártalos.";

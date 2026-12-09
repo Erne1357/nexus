@@ -53,6 +53,10 @@
             </div>
         </div>
 
+        @if ($board->load->load !== null)
+            <livewire:staffing::components.closing-strip lazy :load-id="$board->load->load->getKey()" wire:key="closing-strip-{{ $board->load->load->getKey() }}" />
+        @endif
+
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-testid="review-progress">
             <span><b class="font-mono tabular-nums">{{ $reviewed }} de {{ $total }}</b> revisados</span>
             <progress class="progress progress-success h-2 w-full max-w-60" value="{{ $reviewed }}" max="{{ max($total, 1) }}" aria-label="Grupos revisados: {{ $reviewed }} de {{ $total }}"></progress>

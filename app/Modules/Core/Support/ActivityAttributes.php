@@ -10,8 +10,9 @@ use Throwable;
 /**
  * Cómo se muestra, en el detalle de la bitácora (CF-S5), el nombre de una columna y su valor: «Correo» y no `email`,
  * `dd/mm/aaaa hh:mm` en la zona de Nexus y no el ISO 8601, «Sí» o «No» y no `true`, «—» si no hay nada y, si se sabe
- * de qué enum es, su `label()`. Cada módulo declara las suyas en `activityAttributes()` de su provider: un mapa
- * `modelo => [columna => etiqueta | [etiqueta, enum]]`, donde `'*'` vale para cualquier tipo y la llave de un modelo
+ * de qué enum es, su `label()` o, si declara un mapa de valores, su texto. Cada módulo declara las suyas en
+ * `activityAttributes()` de su provider: un mapa `modelo => [columna => etiqueta | [etiqueta, enum] | [etiqueta,
+ * [valor en JSON => texto]]]`, donde `'*'` vale para cualquier tipo y la llave de un modelo
  * (por su nombre corto, como ActivityRecordTypes) gana cuando el nombre cambia de sentido (`status`, `kind`, `note`).
  * Lo que nadie declara sale con la columna y los guiones bajos como espacios. Inmutable: se comparte entre peticiones.
  */
@@ -20,7 +21,7 @@ final readonly class ActivityAttributes
     private const string DATETIME = '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/';
 
     /**
-     * @param  array<string, array<string, string|array{0: string, 1: class-string<BackedEnum>}>>  $declared  por nombre corto del modelo, o `*`
+     * @param  array<string, array<string, string|array{0: string, 1: class-string<BackedEnum>|array<string, string>}>>  $declared  por nombre corto del modelo, o `*`
      */
     public function __construct(private array $declared) {}
 
@@ -62,6 +63,13 @@ final readonly class ActivityAttributes
      */
     public function format(?string $subjectType, string $field, mixed $value): string
     {
+        $entry = $this->entry($subjectType, $field);
+
+        // Un mapa de valores (`true`, `false`, `null` o el valor en JSON) gana también a «—», «Sí» y «No».
+        if (is_array($entry) && is_array($entry[1]) && isset($entry[1][json_encode($value)])) {
+            return $entry[1][json_encode($value)];
+        }
+
         if ($value === null || $value === '' || $value === []) {
             return '—';
         }
@@ -71,9 +79,7 @@ final readonly class ActivityAttributes
         }
 
         if (is_string($value) || is_int($value)) {
-            $entry = $this->entry($subjectType, $field);
-
-            if (is_array($entry) && is_subclass_of($entry[1], BackedEnum::class)) {
+            if (is_array($entry) && is_string($entry[1]) && is_subclass_of($entry[1], BackedEnum::class)) {
                 $case = $entry[1]::tryFrom($value);
 
                 return $case === null ? (string) $value : (method_exists($case, 'label') ? (string) $case->label() : (string) $case->value);
@@ -92,7 +98,7 @@ final readonly class ActivityAttributes
     }
 
     /**
-     * @return string|array{0: string, 1: class-string<BackedEnum>}|null
+     * @return string|array{0: string, 1: class-string<BackedEnum>|array<string, string>}|null
      */
     private function entry(?string $subjectType, string $field): string|array|null
     {

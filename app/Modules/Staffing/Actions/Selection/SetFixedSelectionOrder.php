@@ -19,10 +19,11 @@ use Illuminate\Validation\ValidationException;
  * `staffing.selection_fixed_order`): reemplaza la cola por los docentes dados, en ese orden, cada uno con su turno, y deja
  * la selección con `order_mode = fixed`, su inicio en el primer turno y la ventana diaria y los días que usará la ronda
  * extra (SEL-09). Los renglones van sin criterios (`appended`): el orden no sale del CSV. Después RecomputeSelectionOrder
- * agrega sin turno a los del departamento con elección previa (SEL-16).
+ * agrega sin turno a los del departamento con elección previa (SEL-16) o que carga el jefe (SEL-27).
  *
- * Rechaza un docente dado de baja o inactivo, uno repetido, turnos encimados o desordenados y a quien tiene elección previa
- * que aplica a la selección: ese ya trae sus grupos y no lleva turno.
+ * Rechaza un docente dado de baja o inactivo, uno repetido, turnos encimados o desordenados, a quien tiene elección previa
+ * que aplica a la selección (ese ya trae sus grupos y no lleva turno) y a quien su ficha dice «Lo carga el jefe» (SEL-27:
+ * no lleva turno). «Según su plaza» no choca: el orden del departamento manda sobre lo que dicen sus plazas.
  *
  * Toma primero el candado de la selección (`staffing_selection:{id}`), como las demás Actions que cambian la cola.
  */
@@ -63,6 +64,14 @@ final class SetFixedSelectionOrder
 
             if ($withPrior !== []) {
                 throw ValidationException::withMessages(['turns' => array_map(fn (array $turn): string => "{$turn['teacher']->name} tiene elección previa (SEL-16): ya trae sus grupos y no lleva turno; quítalo del orden.", $withPrior)]);
+            }
+
+            // SEL-27: el orden del departamento manda sobre «Según su plaza»; solo choca la ficha que dice «Lo carga el jefe».
+            $heads = Teacher::query()->whereKey($ids)->where('loaded_by_head', true)->pluck('id')->all();
+            $withHead = array_values(array_filter($turns, fn (array $turn): bool => in_array($turn['teacher']->getKey(), $heads, true)));
+
+            if ($withHead !== []) {
+                throw ValidationException::withMessages(['turns' => array_map(fn (array $turn): string => "{$turn['teacher']->name} lo carga el jefe (SEL-27): no lleva turno; quítalo del orden o cambia su ficha a «Elige en su turno» o «Según su plaza».", $withHead)]);
             }
 
             $before = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();

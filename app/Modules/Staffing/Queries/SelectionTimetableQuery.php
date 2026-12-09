@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Queries;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Queries\EquivalentSubjectsQuery;
 use App\Modules\Academic\Rules\SubjectTeacherHours;
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
@@ -21,6 +22,7 @@ use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\Violation;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Rules\AdministrativeCap;
@@ -32,6 +34,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * El horario de la orden de selección (tarea 1.33, diseño 6.4 y maqueta A «Franjas por hora»): los grupos de las
@@ -90,6 +93,29 @@ final class SelectionTimetableQuery
             ->reject(fn (Selection $selection): bool => in_array($scope($selection), $liveScopes, true));
 
         return new Collection([...$live->values()->all(), ...$finished->values()->all()]);
+    }
+
+    /**
+     * Si el «Orden de selección» de «Mi espacio» es una entrada para quien está en el contexto: ve las selecciones de sus
+     * departamentos y no es docente con oferta ni quien las maneja (ellos llegan por «Oferta» y por «Administración»).
+     * Lo usan el menú y la franja de «Validar la carga».
+     */
+    public function isLinkFor(Actor $context): bool
+    {
+        return $context->allowsAny(StaffingPermission::SelectionView)
+            && ! $context->allowsAny(StaffingPermission::OfferView)
+            && ! $context->allowsAny(StaffingPermission::SelectionManage);
+    }
+
+    /**
+     * Si hay una selección a la vista que el usuario del contexto puede ver (onScreen del periodo de su carga). Lo usan
+     * el menú (la entrada sale marcada si no) y la franja de «Validar la carga».
+     */
+    public function hasOneInViewFor(Actor $context): bool
+    {
+        $gate = Gate::forUser($context->user());
+
+        return $this->onScreen($context->loadTerm())->contains(fn (Selection $selection): bool => $gate->allows('view', $selection));
     }
 
     /**
@@ -551,7 +577,7 @@ final class SelectionTimetableQuery
         $current = $inTurn->first();
         $isMine = $entry !== null && $inTurn->contains('id', $entry->getKey());
         $counts = SelectionEntry::query()->where('selection_id', $selection->getKey())
-            ->selectRaw('count(*) filter (where prior_choice_at is null) as total, count(*) filter (where status = ? and prior_choice_at is null) as done, count(*) filter (where status = ?) as unresolved', [SelectionEntryStatus::Done->value, SelectionEntryStatus::Unresolved->value])
+            ->selectRaw('count(*) filter (where '.SelectionEntry::WITH_TURN.') as total, count(*) filter (where status = ? and '.SelectionEntry::WITH_TURN.') as done, count(*) filter (where status = ?) as unresolved', [SelectionEntryStatus::Done->value, SelectionEntryStatus::Unresolved->value])
             ->toBase()->first();
         $unresolved = $selection->status !== SelectionStatus::Finished || (int) ($counts->unresolved ?? 0) === 0 ? [] : SelectionEntry::query()
             ->where('selection_id', $selection->getKey())
@@ -563,6 +589,7 @@ final class SelectionTimetableQuery
             ->all();
         $next = $current !== null ? null : SelectionEntry::query()
             ->where('selection_id', $selection->getKey())
+            ->withTurn()
             ->where('status', ($extra ? SelectionEntryStatus::PendingExtra : SelectionEntryStatus::Waiting)->value)
             ->where($startColumn, '>', $now->setTimezone(config('app.timezone')))
             ->orderBy($startColumn)->orderBy('position')

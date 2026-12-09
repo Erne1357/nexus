@@ -28,6 +28,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Notifications\ChangeAlternativeMovesCareerGroup;
 use App\Modules\Staffing\Notifications\ChangeRequestMovedTeacherGroups;
 use App\Modules\Staffing\Notifications\SelectionNotice;
+use App\Modules\Staffing\Notifications\TeacherAssignmentChanged;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -568,9 +569,9 @@ describe('MN-05: la campana', function () {
             foreach (glob(app_path("Modules/{$module}/Notifications/*.php")) as $file) {
                 $class = "App\\Modules\\{$module}\\Notifications\\".basename($file, '.php');
 
-                // El aviso al docente lleva a «Mi carga», que siempre se ve: no es de la carga que se oculta. Los de la orden de
+                // Los avisos al docente (cambio de horario y VC-06) llevan a «Mi carga» u «Oferta», que siempre se ven: no son de la carga que se oculta. Los de la orden de
                 // selección (SelectionNotice) llevan a «Oferta», que tampoco se oculta (SelectionNoticesTest lo revisa).
-                if (method_exists($class, 'toMail') && ! is_subclass_of($class, AcademicLoadNotice::class) && $class !== ChangeRequestMovedTeacherGroups::class && ! is_subclass_of($class, SelectionNotice::class)) {
+                if (method_exists($class, 'toMail') && ! is_subclass_of($class, AcademicLoadNotice::class) && $class !== ChangeRequestMovedTeacherGroups::class && $class !== TeacherAssignmentChanged::class && ! is_subclass_of($class, SelectionNotice::class)) {
                     $unmarked[] = $class;
                 }
             }

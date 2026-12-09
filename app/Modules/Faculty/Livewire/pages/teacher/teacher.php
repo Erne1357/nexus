@@ -49,6 +49,7 @@ use App\Modules\Faculty\Queries\TeacherQuery;
 use App\Modules\Faculty\Queries\TeacherRecord;
 use App\Modules\Faculty\Queries\TeacherRecordQuery;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use App\Modules\Faculty\Rules\PositionCategories;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
@@ -87,6 +88,13 @@ new #[Title('Ficha del docente')] class extends Component
     /** Las pestañas de la ficha, en su orden. */
     private const array TABS = ['datos', 'plazas', 'carga', 'disponibilidad', 'perfil', 'historial'];
 
+    /** SEL-27: las tres lecturas de `teachers.loaded_by_head`, con su valor y su etiqueta. */
+    private const array LOADED_BY_HEAD = [
+        'position' => [null, 'Según su plaza'],
+        'head' => [true, 'Lo carga el jefe'],
+        'turn' => [false, 'Elige en su turno'],
+    ];
+
     /** El docente de la ficha. El navegador no lo puede cambiar. */
     #[Locked]
     public string $teacherId;
@@ -106,6 +114,9 @@ new #[Title('Ficha del docente')] class extends Component
 
     /** `Y-m-d`; '' es sin fecha. */
     public string $hired_on = '';
+
+    /** SEL-27, una llave de LOADED_BY_HEAD: quién lo carga en el orden de selección. */
+    public string $loaded_by_head = 'position';
 
     public bool $showRemoveAdscriptionModal = false;
 
@@ -310,6 +321,9 @@ new #[Title('Ficha del docente')] class extends Component
             'institutionalDomain' => config('nexus.institutional_email_domain'),
             'institutionalEmailReason' => $this->showDataModal ? $this->institutionalEmailReason($teacher) : null,
             'positionMailboxes' => $this->showDataModal && $teacher->user !== null ? $mailboxes->forUser($teacher->user) : [],
+            'loadedByHeadOptions' => array_map(fn (string $id, array $reading): array => ['id' => $id, 'name' => $reading[1]], array_keys(self::LOADED_BY_HEAD), self::LOADED_BY_HEAD),
+            'canSetLoadedByHead' => $this->showDataModal && Gate::allows('managePositions', $teacher),
+            'headLoadsByPosition' => $this->showDataModal && HeadLoadsByPosition::enabled(),
             'departures' => $this->tab === 'datos' && $context->allows(FacultyPermission::TeacherDeactivate) ? $records->departures($teacher) : collect(),
             'canDeactivate' => Gate::allows('deactivate', $teacher),
             'deactivateReason' => $context->allows(FacultyPermission::TeacherDeactivate)
@@ -343,6 +357,7 @@ new #[Title('Ficha del docente')] class extends Component
         $this->fillInstitutionalEmail($teacher);
         $this->degree = $teacher->degree?->value ?? '';
         $this->hired_on = $teacher->hired_on?->toDateString() ?? '';
+        $this->loaded_by_head = (string) array_search($teacher->loaded_by_head, array_map(fn (array $reading): ?bool => $reading[0], self::LOADED_BY_HEAD), true);
         $this->showDataModal = true;
     }
 
@@ -357,6 +372,7 @@ new #[Title('Ficha del docente')] class extends Component
             'institutional_email' => ['nullable', 'string', 'max:255'],
             'degree' => ['nullable', Rule::enum(TeacherDegree::class)],
             'hired_on' => ['nullable', 'date_format:Y-m-d'],
+            'loaded_by_head' => ['required', Rule::in(array_keys(self::LOADED_BY_HEAD))],
         ]);
         $institutionalEmail = $this->institutionalEmailChange($teacher);
 
@@ -370,6 +386,8 @@ new #[Title('Ficha del docente')] class extends Component
             'degree' => (string) $data['degree'],
             'hired_on' => (string) $data['hired_on'],
             ...$institutionalEmail,
+            // SEL-27: lo cambia quien administra sus plazas.
+            ...(Gate::allows('managePositions', $teacher) ? ['loaded_by_head' => self::LOADED_BY_HEAD[$data['loaded_by_head']][0]] : []),
         ]);
 
         $this->success('Datos actualizados', e("{$teacher->rfc} · {$teacher->name}"));
@@ -940,6 +958,7 @@ new #[Title('Ficha del docente')] class extends Component
             'institutional_email' => 'correo institucional',
             'degree' => 'grado',
             'hired_on' => 'fecha de ingreso',
+            'loaded_by_head' => 'orden de selección',
             'kind' => 'tipo de plaza',
             'base_hours' => 'horas base',
             'valid_from' => 'inicio de la vigencia',

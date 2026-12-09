@@ -71,12 +71,12 @@ final class GroupTeacher implements DataOperation
 
                 if ($this->teacher === null) {
                     $previous = Teacher::withTrashed()->whereKey($current)->first();
-                    $this->unassign->handle($this->group, $actor, $this->reason);
+                    $this->unassign->handle($this->group, $actor, $this->reason, notify: false);
 
                     return OperationOutcome::changed("Quita a {$previous?->name} ({$previous?->rfc}) del grupo {$this->label}");
                 }
 
-                $this->assign->handle($this->group, $this->teacher, $actor, $this->reason);
+                $this->assign->handle($this->group, $this->teacher, $actor, $this->reason, notify: false);
 
                 return OperationOutcome::changed("Asigna a {$this->teacher->name} ({$this->teacher->rfc}) al grupo {$this->label}");
             }

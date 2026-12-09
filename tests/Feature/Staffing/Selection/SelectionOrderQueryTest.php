@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Enums\SelectionEntrySource;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
@@ -38,7 +40,7 @@ it('da el orden con escalones, criterios, antigüedad, turno y estado', function
     orderEntry(['position' => 1, 'slot_index' => 0, 'base_hours' => 40, 'plaza_tier' => 0, 'tier' => 0, 'seniority_years' => 28.5, 'status' => SelectionEntryStatus::Done], 'Docente Uno');
     orderEntry(['position' => 3, 'slot_index' => 2, 'base_hours' => 12, 'plaza_tier' => 3, 'failed_criteria' => 2, 'tier' => 5, 'auto_eval' => false, 'prior_compliance' => false, 'seniority_years' => 3], 'Docente Tres');
 
-    $rows = app(SelectionOrderQuery::class)->forSelection($this->selection);
+    $rows = app(SelectionOrderQuery::class)->forSelection($this->selection, app(Actor::class)->forUser(User::factory()->admin()->create()));
 
     expect(array_column($rows, 'name'))->toBe(['Docente Uno', 'Docente Dos', 'Docente Tres'])
         ->and($rows[0])->toMatchArray([
@@ -57,7 +59,7 @@ it('SEL-07: marca el turno compartido y quién está en turno ahora', function (
     orderEntry(['position' => 2, 'slot_index' => 0], 'Docente Par');
     orderEntry(['position' => 3, 'slot_index' => 1], 'Docente Tres');
 
-    $rows = app(SelectionOrderQuery::class)->forSelection($this->selection);
+    $rows = app(SelectionOrderQuery::class)->forSelection($this->selection, app(Actor::class)->forUser(User::factory()->admin()->create()));
 
     expect(array_column($rows, 'tie'))->toBe([true, true, false])
         ->and(array_column($rows, 'in_turn'))->toBe([true, true, false]);
@@ -66,7 +68,7 @@ it('SEL-07: marca el turno compartido y quién está en turno ahora', function (
 it('SEL-10: quien no viene en el CSV va sin criterios ni escalón, con su fecha de ingreso', function () {
     orderEntry(['position' => 1, 'slot_index' => 0, 'source' => SelectionEntrySource::Appended, 'seniority_years' => null, 'hired_on' => '2019-08-01', 'auto_eval' => null, 'prior_compliance' => null, 'partials_1' => null, 'partials_2' => null], 'Docente Nuevo');
 
-    $row = app(SelectionOrderQuery::class)->forSelection($this->selection)[0];
+    $row = app(SelectionOrderQuery::class)->forSelection($this->selection, app(Actor::class)->forUser(User::factory()->admin()->create()))[0];
 
     expect($row)->toMatchArray(['source' => 'appended', 'criteria' => null, 'plaza_tier_label' => null, 'tier_label' => null, 'seniority' => null, 'hired_on' => '2019-08-01']);
 });

@@ -42,6 +42,7 @@ use App\Modules\Faculty\Queries\SelectionQueueMembership;
 use App\Modules\Faculty\Queries\TeacherLinksQuery;
 use App\Modules\Faculty\Queries\TeacherUnitAdscriptions;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -104,6 +105,11 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     public function permissions(): array
     {
         return [FacultyPermission::class];
+    }
+
+    public function settings(): array
+    {
+        return [HeadLoadsByPosition::definition()];
     }
 
     /**
@@ -195,7 +201,9 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     public function activityAttributes(): array
     {
         return [
-            Teacher::class => ['rfc' => 'RFC', 'degree' => ['Grado', TeacherDegree::class], 'hired_on' => 'Fecha de contratación'],
+            Teacher::class => ['rfc' => 'RFC', 'degree' => ['Grado', TeacherDegree::class], 'hired_on' => 'Fecha de contratación',
+                // SEL-27: las tres lecturas de la ficha, también la nula.
+                'loaded_by_head' => ['Orden de selección', ['null' => 'Según su plaza', 'true' => 'Lo carga el jefe', 'false' => 'Elige en su turno']]],
             TeacherAvailability::class => ['kind' => ['Tipo de disponibilidad', AvailabilityKind::class]],
             TeacherPosition::class => ['kind' => ['Tipo de plaza', PositionKind::class], 'base_hours' => 'Horas base'],
             TeacherSubjectQualification::class => ['level' => ['Nivel', QualificationLevel::class]],
