@@ -3,6 +3,7 @@
 namespace App\Modules\Faculty\Actions;
 
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Events\ExternalLoadChanged;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
@@ -24,14 +25,15 @@ final class AddExternalLoad
 
     /**
      * @param  array{source?: string, hours?: int|string|null, notes?: ?string}  $data
+     * @param  User|null  $actor  quien la agrega si no es el usuario de la sesión (un paquete de datos, ADR-0042)
      *
      * @throws ValidationException
      */
-    public function handle(Teacher $teacher, Term $term, array $data): TeacherExternalLoad
+    public function handle(Teacher $teacher, Term $term, array $data, ?User $actor = null): TeacherExternalLoad
     {
         $data = $this->rules->normalize($data);
 
-        return DB::transaction(function () use ($teacher, $term, $data): TeacherExternalLoad {
+        return DB::transaction(function () use ($teacher, $term, $data, $actor): TeacherExternalLoad {
             $locked = Teacher::query()->lockForUpdate()->findOrFail($teacher->getKey());
 
             $existing = TeacherExternalLoad::withTrashed()
@@ -55,12 +57,13 @@ final class AddExternalLoad
 
             activity()
                 ->performedOn($load)
+                ->causedBy($actor)
                 ->event(ActivityEvent::Created)
                 ->withChanges(['attributes' => $this->rules->logged($load)])
                 ->withProperties(['teacher_id' => $locked->getKey(), 'term_id' => $term->getKey()])
                 ->log("Agregó {$data['hours']} h de carga académica en otra modalidad ({$data['source']}) al docente {$locked->rfc}");
 
-            ExternalLoadChanged::dispatch($load, auth()->user());
+            ExternalLoadChanged::dispatch($load, $actor ?? auth()->user());
 
             return $load;
         });

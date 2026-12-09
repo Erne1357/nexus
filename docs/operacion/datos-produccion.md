@@ -50,6 +50,11 @@ operaciones:
     minutos: "40"
     dias:
       - {fecha: "2030-01-09", inicio: "08:00", docentes: [XAXX010101000, XAXX010101001]}
+  - tipo: faculty.external_load                             # que el docente tenga 10 h de otro departamento en el periodo
+    docente: XAXX010101000
+    periodo: "20271"
+    origen: Ciencias Básicas
+    horas: "10"
   - tipo: staffing.recompute_term                           # al final: carga por docente, ranking y choques al día
     periodo: "20271"
 ```
@@ -71,6 +76,7 @@ La lista viva sale de `php artisan data:operations`. El juego inicial nació par
 | `staffing.group_teacher` | Asigna el docente de un grupo por su RFC, o lo quita con `null`. Exige la carga en asignación, ajustes o re-análisis y pasa HC-01 y HC-09; el motivo queda en el historial | `periodo`, `grupo`, `docente`, `motivo` | `AssignTeacher`, `UnassignTeacher` |
 | `scheduling.group_room` | Pone un salón del campus del grupo a todas sus sesiones presenciales, o ninguno con `null`. Pasa HC-02 y las guardas de préstamos | `periodo`, `grupo`, `salon` | `AssignSessionRoom::handleMany` |
 | `staffing.recompute_term` | Recalcula en el momento la carga por docente, el ranking docente y los choques del periodo, como `staffing:teacher-loads`, `staffing:rank` y `scheduling:recompute-conflicts`. Va al final. Dice «sin cambios» si ya estaba al día | `periodo` | `RefreshTeacherTermLoads`, `RankTermGroups`, `SyncScheduleConflicts` |
+| `faculty.external_load` | Pone las horas de un docente en otra modalidad u otro departamento en un periodo, con su origen (S16; desde SEL-31 se restan de lo que le pide la orden de selección). Si el origen ya tiene esas horas no cambia nada; con otras, las cambia; un origen quitado lo restaura. El origen se compara sin distinguir mayúsculas. Quitar horas sigue en la ficha del docente | `docente` (RFC), `periodo`, `origen`, `horas` (`"1"` a `"40"`), `notas` (opcional) | `AddExternalLoad`, `UpdateExternalLoad` |
 
 Con `vaciar_cola: true`, una operación `staffing.prior_choice` posterior recalcula la cola de la selección en borrador y la vuelve a llenar con agregados. Si se repite el paquete, `staffing.selection_draft` los vuelve a borrar y dice «cambia»: es lo esperado con esa combinación.
 
