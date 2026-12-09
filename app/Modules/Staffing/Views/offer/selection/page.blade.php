@@ -1,7 +1,7 @@
 {{--
     «Oferta» durante la orden de selección (tarea 1.33; maqueta A con el orden en un drawer, como la B): el encabezado
     con la insignia de la selección y, en casillas con su rótulo, «Departamento», «Modalidad» y «Periodo»; la
-    barra del turno pegada arriba; la barra de filtros («Materia o clave» y «Mis grupos de {periodo}» (no para la jefatura), «Grupos libres», «Todos los grupos») con la leyenda de
+    barra del turno pegada arriba (a quien carga el jefe, SEL-27, un aviso en su lugar, con «Orden de selección»); la barra de filtros («Materia o clave» y «Mis grupos de {periodo}» (no para la jefatura), «Grupos libres», «Todos los grupos») con la leyenda de
     los tipos de espacio; el horario por hora; el drawer del orden, el modal «Terminar mi carga» y el drawer del grupo.
     Se refresca cada 5 s mientras la selección está viva; ya terminada (decisión 8) no se refresca. Para la jefatura sin
     renglón en la cola el título es «Orden de selección», como su entrada del menú.
@@ -38,7 +38,19 @@
         </dl>
     </div>
 
-    @include('staffing::offer.selection.turn-bar')
+    @if ($headLoaded)
+        {{-- SEL-27: quien carga el jefe no tiene turno: en lugar de la barra del turno, un aviso. --}}
+        <div role="note" class="alert alert-info alert-soft items-start text-sm" data-testid="selection-head-loaded">
+            <x-icon name="o-information-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
+            <div class="min-w-0 flex-1">
+                <p class="font-semibold">Tu carga la captura la jefatura de tu departamento</p>
+                <p>No eliges en esta selección: tu jefe de departamento o el JPD te asignan tus grupos.</p>
+            </div>
+            <x-button label="Orden de selección" icon="o-queue-list" class="btn-ghost btn-sm whitespace-nowrap max-md:h-11" wire:click="$set('showOrder', true)" data-testid="selection-order-open" />
+        </div>
+    @else
+        @include('staffing::offer.selection.turn-bar')
+    @endif
 
     @include('staffing::offer.selection.prior-confirm')
 

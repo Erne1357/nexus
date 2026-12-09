@@ -290,7 +290,7 @@ final class LoadClosingDemoSeeder extends Seeder
 
             foreach ($unassigned as $group) {
                 $this->orFail(function () use ($group, $head): void {
-                    app(UnassignTeacher::class)->handle($group, $head, $this->next(self::UNASSIGN_REASONS));
+                    app(UnassignTeacher::class)->handle($group, $head, $this->next(self::UNASSIGN_REASONS), notify: false);
                     app(JustifyGroup::class)->handle($group->refresh(), $this->next(self::TEACHER_JUSTIFICATIONS), $head);
                 }, "No se pudo quitar el docente del grupo {$group->code} de {$load->department->code} en {$campus->code}");
                 $touched[$group->id] = true;
@@ -510,7 +510,7 @@ final class LoadClosingDemoSeeder extends Seeder
             }
 
             foreach ($byTeacher as $group) {
-                app(UnassignTeacher::class)->handle($group, $head, self::OVER_LIMIT_REASON);
+                app(UnassignTeacher::class)->handle($group, $head, self::OVER_LIMIT_REASON, notify: false);
             }
         }
 

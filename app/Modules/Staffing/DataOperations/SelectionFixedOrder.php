@@ -146,7 +146,7 @@ final class SelectionFixedOrder implements DataOperation
                     return false;
                 }
 
-                $current = $selection->entries()->whereNull('prior_choice_at')->orderBy('position')->get(['teacher_id', 'slot_starts_at', 'slot_ends_at']);
+                $current = $selection->entries()->withTurn()->orderBy('position')->get(['teacher_id', 'slot_starts_at', 'slot_ends_at']);
 
                 if ($current->count() !== count($this->turns)) {
                     return false;

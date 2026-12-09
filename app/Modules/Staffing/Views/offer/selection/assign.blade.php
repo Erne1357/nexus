@@ -25,7 +25,7 @@
                     'bg-secondary/60' => $row['teacher_id'] === $teacherId,
                 ])>
                     <input type="radio" class="radio radio-sm mt-0.5" name="assign-teacher" value="{{ $row['teacher_id'] }}" wire:model.live="teacherId" @disabled($row['clash_with'] !== null) />
-                    <span class="w-6 flex-none text-end font-mono text-neutral">{{ $row['position'] }}</span>
+                    <span class="w-6 flex-none text-end font-mono text-neutral">{{ $row['position'] ?: '—' }}</span>
                     <span class="min-w-0 flex-1">
                         <b class="block">{{ $row['name'] }}</b>
                         <span class="block text-[12.5px] text-neutral">{{ $row['tier_label'] ?? 'Sin datos' }} · lleva <span class="font-mono">{{ $row['hours'] }}</span>@if ($row['administrative_hours'] !== null) h · plaza administrativa: <span class="font-mono">{{ $row['administrative_hours'] }}</span> h @else de <span class="font-mono">{{ $row['base_hours'] }}</span> h frente a grupo @endif</span>

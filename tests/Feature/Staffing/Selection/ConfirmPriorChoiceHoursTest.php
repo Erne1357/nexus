@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
@@ -63,7 +64,7 @@ it('SEL-16: al publicar, el previo arriba de su banda queda cerrado pero sin HC-
         ->and(TeacherHourAllowance::query()->where('teacher_id', $arriba->id)->exists())->toBeFalse()
         ->and(TeacherHourAllowance::query()->where('teacher_id', $dentro->id)->sole()->hours)->toBe(5);
 
-    $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh()))->keyBy('teacher_id');
+    $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh(), app(Actor::class)->forUser($world->admin)))->keyBy('teacher_id');
     expect($order[$arriba->id]['confirmation'])->toBe('pending')
         ->and($order[$dentro->id]['confirmation'])->toBeNull();
 });
@@ -180,7 +181,7 @@ it('SEL-16: el monitor del admin y la lista de la orden marcan «falta confirmar
         ->assertSeeHtml('data-testid="monitor-prior-confirmed"')
         ->assertDontSeeHtml('data-testid="monitor-prior-pending"');
 
-    $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh()))->keyBy('teacher_id');
+    $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh(), app(Actor::class)->forUser($world->admin)))->keyBy('teacher_id');
     expect($order[$arriba->id]['confirmation'])->toBe('confirmed');
 });
 
@@ -217,7 +218,7 @@ it('SEL-16: quien quedó dentro de la banda al publicar no confirma aunque el je
     expect($world->entryOf($dentro)->prior_choice_confirm_required_at)->toBeNull()
         ->and(fn () => app(ConfirmPriorChoiceHours::class)->handle($world->selection->fresh(), $dentro, true, $dentro->user))
         ->toThrow(ValidationException::class, 'quedaron dentro de tu banda');
-    $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh()))->keyBy('teacher_id');
+    $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh(), app(Actor::class)->forUser($world->admin)))->keyBy('teacher_id');
     expect($order[$dentro->id]['confirmation'])->toBeNull()
         ->and(TeacherHourAllowance::query()->where('teacher_id', $dentro->id)->count())->toBe(1);
 });

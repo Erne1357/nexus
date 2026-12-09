@@ -19,8 +19,8 @@ cerrada, aprobada o publicada. Lo que sigue es la [publicación](16-publicacion-
 | Actor | Permiso o puesto en el código | Qué hace aquí |
 |---|---|---|
 | Coordinador de carrera | `staffing.load_validation.career` (modalidad, carrera; los campus de su perfil) | En «Validar la carga» de su carrera: observa, edita o retira observaciones pendientes y valida. |
-| Jefe de departamento | `staffing.load_validation.department`, `academic_load.load.close`, `academic_load.load.start_staffing` | Valida su departamento (marca revisados, corrige, atiende observaciones); en «Cierre de la carga» justifica, cierra y vuelve a asignación. |
-| Jefe de proyecto docente (JPD) | `staffing.load_validation.department` | Lo mismo que el jefe en la validación del departamento. No entra a «Cierre de la carga» ni cierra. |
+| Jefe de departamento | `staffing.load_validation.department`, `academic_load.load.close`, `academic_load.load.start_staffing` | Valida su departamento (marca revisados, corrige, atiende observaciones) y marca revisada la carga de cada docente en «Carga por docente» (VC-07); en «Cierre de la carga» justifica, cierra y vuelve a asignación. |
+| Jefe de proyecto docente (JPD) | `staffing.load_validation.department` | Lo mismo que el jefe en la validación del departamento y en la revisión por docente. No entra a «Cierre de la carga» ni cierra. |
 | Subdirección | `academic_load.load.close`, `academic_load.load.reopen`, `academic_load.load.approve` | Cierra y justifica cualquier carga; ve «Avance del cierre»; da el visto bueno o regresa con comentarios; reabre. No vuelve a asignación. |
 | Admin | Todos los permisos (concesión implícita) | Puede hacer todo lo anterior. |
 | Nexus (automático) | — | Revisa lo que falta con el validador, veta el cierre, confirma los grupos y manda los avisos. |
@@ -31,16 +31,25 @@ cerrada, aprobada o publicada. Lo que sigue es la [publicación](16-publicacion-
 |---|---|---|
 | «Validar la carga» de la carrera (`/validacion/carga/carrera`) | Académico › Validación, para quien tiene `staffing.load_validation.career` y no el del departamento. No depende de la carga oculta (MN-05) ni de la etapa (MN-06). | El aviso «Atendieron tu observación». |
 | «Validar la carga» del departamento (`/validacion/carga/departamento`) | Académico › Validación, para el jefe y el JPD. El jefe enfocado (MN-09) la conserva en su menú. No depende de la carga oculta ni de la etapa. | El aviso «La coordinación de … validó la carga». |
-| «Cierre de la carga» (`/staffing/closing`) | Carga académica › Cierre y publicación, para quien tiene `academic_load.load.close`, mientras el periodo tenga una carga en curso (MN-04). Al jefe, solo en las etapas de cierre y publicación de su carga (MN-06): carga en Asignación, Ajustes, Cerrada, Aprobada, Publicada o Re-análisis. Al jefe enfocado (MN-09), nunca. Subdirección, mientras la carga académica esté visible (MN-05). | Los avisos de la campana «Subdirección reabrió la carga de …», «Subdirección dio el visto bueno a la carga de …» y, a Subdirección, «La carga de … espera tu visto bueno»; «Cerrar re-análisis» en la pantalla de re-análisis ([flujo 17](17-reanalisis.md)); «Abrir en Cierre de la carga» en el cajón de «Avance del cierre»; la dirección. |
+| «Cierre de la carga» (`/staffing/closing`) | Carga académica › Cierre y publicación, para quien tiene `academic_load.load.close`, mientras el periodo tenga una carga en curso (MN-04). Al jefe, solo en las etapas de cierre y publicación de su carga (MN-06): carga en Asignación, Ajustes, Cerrada, Aprobada, Publicada o Re-análisis. Al jefe enfocado (MN-09), nunca. Subdirección, mientras la carga académica esté visible (MN-05). | Los avisos de la campana «Subdirección reabrió la carga de …», «Subdirección dio el visto bueno a la carga de …» y, a Subdirección, «La carga de … espera tu visto bueno»; «Cerrar re-análisis» en la pantalla de re-análisis ([flujo 17](17-reanalisis.md)); «Abrir en Cierre de la carga» en el cajón de «Avance del cierre»; la franja de «Validar la carga» del departamento; la dirección. |
 | «Avance del cierre» (`/staffing/closing-board`) | Carga académica › Cierre y publicación, para quien tiene `academic_load.load.reopen` (Subdirección y el admin), mientras haya carga en curso y la carga académica esté visible. | — |
 
 El jefe enfocado (MN-09) es el jefe de un departamento académico con el parámetro «Jefes de departamento enfocados en
 validar» (`core.department_heads_focused`) encendido, que es lo de fábrica: su menú, el buscador, la banda y los atajos
 de Inicio solo traen Inicio, Mi espacio, «Validar catálogos» y «Validar la carga» del departamento. Las demás pantallas
-le abren por enlace o por la campana, con su permiso y su etapa. Para cerrar la carga por primera vez desde Asignación no
-le llega un aviso del cierre ni hay un enlace a «Cierre de la carga» desde las pantallas de su menú: llega por la
-dirección. Con el
-parámetro apagado, la ve en el menú según su etapa.
+le abren por enlace o por la campana, con su permiso y su etapa. Para llegar a «Cierre de la carga» y a
+«Carga por docente» sin el menú, «Validar la carga» del departamento trae una franja (`staffing::components.closing-strip`,
+`ClosingStripQuery`; carga en diferido porque su cuenta corre el validador). Con la carga en Asignación o en Re-análisis,
+a quien la puede cerrar le dice «Faltan N grupos y N trámites para cerrar» o «Lista para cerrar», con la misma cuenta de
+«Cierre de la carga». Lleva a «Cierre de la carga» (`academic_load.load.close`), a «Carga por docente»
+(`staffing.teacher_load.view`), a «Revisar por docente» («Carga por docente» filtrada «Por revisar», solo a quien puede
+marcar la revisión de los docentes del departamento de la carga: `LoadTeacherReviewPolicy::review`, VC-07; las dos abren
+el departamento y la modalidad de la carga), a «Orden de selección» (con la condición de esa entrada del menú: una selección a la
+vista de su departamento) y, con la carga publicada o en re-análisis, a «Re-análisis de la carga». Con la carga publicada
+dice las dos salidas: que Subdirección la reabra o iniciar un re-análisis. Cada enlace sale solo con el permiso de su
+pantalla, y uno a una pantalla de la carga que el menú le cierra (su etapa, MN-06, o la carga oculta, MN-05) no sale:
+con la carga cerrada, aprobada o publicada, el jefe y el JPD no ven «Carga por docente» ni «Revisar por docente», que
+les abren en la etapa de asignación (Asignación, Ajustes o Re-análisis). Con el parámetro apagado, el jefe ve «Cierre de la carga» en el menú según su etapa.
 
 ## Diagrama
 
@@ -116,6 +125,7 @@ flowchart TB
         S3[["Deja el grupo marcado como revisado"]]
         S2[["Guarda la validación del departamento con su foto"]]
         S4[["Pasa el grupo a la carga del departamento que lo imparte y avisa a sus jefes"]]
+        S5[["Guarda la marca del docente con sus grupos"]]
     end
     subgraph DEPTO["Jefe de departamento o JPD"]
         D1(["Abre «Validar la carga» del departamento"])
@@ -125,6 +135,7 @@ flowchart TB
         D7["Pulsa «Validar la carga»"]
         D5{"¿Quedan grupos sin revisar?"}
         D6["Confirma validar con grupos sin revisar"]
+        D8["«Revisar por docente»: marca revisada<br/>la carga de cada docente"]
     end
     C1 --> C2
     C1 --> C7
@@ -147,6 +158,8 @@ flowchart TB
     D5 -->|"sí"| D6
     D6 --> S2
     D5 -->|"no"| S2
+    D1 --> D8
+    D8 --> S5
 ```
 
 ### Etapa: cierre
@@ -291,6 +304,7 @@ Esos choques no vetan el regreso a Asignación mientras `scheduling.closing_waiv
 | Observación atendida (`resolved_at`, `resolved_by`, `resolution_note`) | «Atendida por … · fecha · nota» | El departamento la dio por atendida. Final. |
 | Observación retirada (`withdrawn_at`, `withdrawn_by`) | Deja de verse para todos | La coordinación la retiró. Final. El renglón queda. |
 | Grupo revisado (renglón en `load_group_reviews`) | «Revisado» o «Por revisar»; «N de M revisados» con barra | Quitar la marca borra el renglón. |
+| Carga de un docente revisada (renglón en `load_teacher_reviews`; estado calculado `TeacherLoadReviewState`, VC-07) | En «Carga por docente»: «Por revisar», «Revisada» o «Cambió desde la revisión»; cifra y filtro «Por revisar» | Revisada mientras sus grupos de hoy sean los guardados en la marca. Quitar la marca borra el renglón. Estados en [Asignación docente](12-asignacion-docente.md). |
 | Validación (último renglón de `load_validations` por periodo, modalidad y carrera o departamento) | «Validada · nombre · fecha» o «Sin validar»; botón «Validar de nuevo» | Cada validación deja otro renglón con su foto; la vigente es la última. |
 
 ## Paso a paso
@@ -309,6 +323,7 @@ Esos choques no vetan el regreso a Asignación mientras `scheduling.closing_waiv
 | 7 | Jefe o JPD | «Editar» abre el cajón de «Carga actual» (sesiones, salones, docente); cupo y tipo de espacio en la fila | Las Actions de siempre (por ejemplo `SetGroupCapacity`, `SetSubjectRequiredSpace`) con sus policies | Las de cada Action (por ejemplo, la carga editable para el horario). | Lo corregido; guardar en el cajón deja el grupo revisado (VC-S3). | — |
 | 8 | Jefe o JPD | «Marcar atendida» en una observación pendiente; modal con nota opcional | `ResolveLoadObservation` | Observación pendiente de su departamento. `LoadObservationPolicy::resolve`. Nota hasta 500 caracteres. | `resolved_at`, `resolved_by`, `resolution_note`. Bitácora. | Al autor, si todavía coordina esa carrera (`LoadObservationResolved`: «Atendieron tu observación»; campana). |
 | 9 | Jefe o JPD | «Validar la carga» | `ValidateDepartmentLoad` | El permiso del departamento. Con grupos sin revisar, un modal pide confirmar. | Renglón en `load_validations` (`scope = department`) con grupos, revisados y observaciones pendientes. Bitácora. | Nadie. |
+| 9 bis | Jefe o JPD | «Revisar por docente» en la franja, que abre «Carga por docente» en «Por revisar» con el departamento y la modalidad de la carga (`/carga-por-docente?depto=…&modalidad=…&estado=por-revisar`); en el cajón del docente, «Marcar revisada» o «Quitar revisión» | `MarkTeacherLoadReviewed` o `UnmarkTeacherLoadReviewed` | `LoadTeacherReviewPolicy::review`: el permiso del departamento sobre el de la pantalla, en su modalidad (VC-07). Al jefe y al JPD, «Carga por docente» solo les abre en la etapa de asignación de su carga (MN-06: Borrador, Propuesta, Asignación, Ajustes o Re-análisis); con la carga cerrada, aprobada o publicada la franja no lleva ahí. | Crea, renueva o borra el renglón de `load_teacher_reviews` (quién, cuándo, grupos). Bitácora. No cambia la carga ni detiene el cierre. | Nadie. |
 
 ### Cierre, visto bueno y reapertura
 
@@ -354,6 +369,8 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
 - `VC-01` a `VC-05` — validación de la coordinación y del departamento, observaciones y correcciones del JPD; `VC-04`:
   ninguna validación es obligatoria ni detiene la selección, el cierre ni otra transición.
 - `VC-S3` — guardar en el cajón deja el grupo revisado.
+- `VC-07` — la revisión por docente: el jefe o el JPD marcan revisada la carga del periodo de un docente de su
+  departamento; sigue revisada mientras sus grupos no cambien. No detiene el cierre ni avisa.
 - `GD-01` — el departamento que imparte el grupo lo fija la coordinación en «Validar la carga»; el grupo entra a la carga, la validación, las observaciones y el cierre de ese departamento, y sus salones son los propios (HC-10).
 - `LV-01`, `LV-02`, `LV-03` — la validación y el cierre pintan «asignado» (lila), los enlaces a docente, salón y materia solo si quien mira puede abrirlos, y los faltantes («Sin docente», «Sin salón», «Sin horario») como la ficha punteada `warning`.
 
@@ -370,8 +387,8 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
   modalidad con visto bueno, a Subdirección; a aprobada, al jefe. Van a la campana y llevan a «Cierre de la carga» del
   departamento en la modalidad de la carga. Ninguna otra transición avisa.
 - **Avisos de la validación**: `CareerLoadValidated` al validar una carrera y `LoadObservationResolved` al atender una
-  observación, solo a la campana. Registrar, editar o retirar una observación, marcar revisados y validar el
-  departamento no avisan.
+  observación, solo a la campana. Registrar, editar o retirar una observación, marcar revisados, marcar revisada la
+  carga de un docente y validar el departamento no avisan.
 - **Lo que falta, calculado**: «Cierre de la carga» corre el validador al elegir la carga, después de cada acción y con
   «Revisar de nuevo»; «Avance del cierre» usa los choques guardados y dice cuándo se recalcularon.
 
@@ -393,16 +410,19 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
 - Lecturas del cierre: `app/Modules/Staffing/Queries/LoadClosingQuery.php`, `LoadClosing.php`, `ClosingBoardQuery.php`,
   `LoadProgress.php`.
 - Validación: `app/Modules/Staffing/Actions/Validation/` (`MarkGroupsReviewed`, `UnmarkGroupReviewed`,
+  `MarkTeacherLoadReviewed`, `UnmarkTeacherLoadReviewed`,
   `RecordLoadObservation`, `UpdateLoadObservation`, `ResolveLoadObservation`, `WithdrawLoadObservation`,
   `ValidateCareerLoad`, `ValidateDepartmentLoad`, `ValidatesObservation`, `FollowGroupTeachingDepartment`); `app/Modules/Scheduling/Actions/TeachingDepartment/SetGroupTeachingDepartment.php`; pantallas
   `app/Modules/Staffing/Livewire/pages/validation-career/` y `validation-department/`; lecturas
   `app/Modules/Staffing/Queries/CareerLoadQuery.php` y `DepartmentLoadReviewQuery.php`; enums `LoadObservationKind.php`
-  y `LoadValidationScope.php`; policy `app/Modules/Staffing/Policies/LoadObservationPolicy.php`.
+  y `LoadValidationScope.php`; policy `app/Modules/Staffing/Policies/LoadObservationPolicy.php`. Revisión por docente
+  (VC-07): `TeacherLoadsBoardQuery`, `Enums/TeacherLoadReviewState.php`, `Policies/LoadTeacherReviewPolicy.php` y la
+  pantalla `app/Modules/Staffing/Livewire/pages/teacher-loads/`.
 - Permisos y menú: `app/Modules/AcademicLoad/Policies/AcademicLoadPolicy.php` y `AcademicLoadServiceProvider.php`;
   `app/Modules/Staffing/StaffingServiceProvider.php`; `app/Modules/Core/Authorization/AcademicLoadVisibility.php` (MN-05,
   MN-06) y `DepartmentHeadFocus.php` (MN-09).
 - Avisos: `app/Modules/AcademicLoad/Notifications/LoadAwaitingApproval.php`, `LoadApproved.php`, `LoadReopened.php`;
   `app/Modules/Staffing/Notifications/CareerLoadValidated.php`, `LoadObservationResolved.php`.
 - Pruebas: `tests/Feature/Staffing/ClosingPageTest.php`, `ClosingBoardPageTest.php`, `ClosingJustificationsTest.php`,
-  `ClosingScopeTest.php`, `LoadClosingQueryTest.php`, `ClosingBoardQueryTest.php`, `tests/Feature/Staffing/Validation/`,
+  `ClosingScopeTest.php`, `LoadClosingQueryTest.php`, `ClosingBoardQueryTest.php`, `TeacherLoadReviewTest.php`, `tests/Feature/Staffing/Validation/`,
   `tests/Feature/Staffing/ChangeRequests/BlockClosingWithPendingChangeRequestsTest.php`.

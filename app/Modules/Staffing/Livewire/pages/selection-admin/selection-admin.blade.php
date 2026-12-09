@@ -110,7 +110,7 @@
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">2.</span> CSV</h2>
                     @if ($selection->hasFixedOrder())
                         <x-alert icon="o-lock-closed" class="alert-info" data-testid="fixed-order-csv">
-                            <span>El departamento armó este orden (SEL-22): {{ $entries->whereNull('prior_choice_at')->count() }} docentes, cada uno con su turno, cargados con un paquete de datos. El CSV de criterios no aplica.</span>
+                            <span>El departamento armó este orden (SEL-22): {{ $entries->filter->hasTurn()->count() }} docentes, cada uno con su turno, cargados con un paquete de datos. El CSV de criterios no aplica.</span>
                         </x-alert>
                     @else
                     <p class="mb-4 text-sm text-neutral">Los criterios de cada docente. Cada fila se liga a un docente de Nexus por su nombre.</p>
@@ -313,6 +313,7 @@
                     <p class="mb-4 text-sm text-neutral">{{ $selection->hasFixedOrder() ? 'Así queda el orden fijo del departamento.' : 'Así queda el orden con el CSV y la antigüedad.' }} Revísalo antes de publicar.</p>
                     @php
                         $priorEntries = $entries->whereNotNull('prior_choice_at');
+                        $headEntries = $entries->filter->isLoadedByHead();
                     @endphp
                     @if ($priorEntries->isNotEmpty())
                         <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Elección previa · {{ $priorEntries->count() }}</h3>
@@ -331,9 +332,26 @@
                             </table>
                         </div>
                     @endif
+                    @if ($headEntries->isNotEmpty())
+                        <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Lo carga el jefe · {{ $headEntries->count() }}</h3>
+                        <div class="mt-1 overflow-x-auto rounded-box border border-base-300" data-testid="preview-head">
+                            <table class="table table-sm">
+                                <tbody>
+                                    @foreach ($headEntries as $entry)
+                                        <tr wire:key="head-{{ $entry->id }}">
+                                            <td class="w-10 font-mono">—</td>
+                                            <td class="font-semibold">@if ($entry->teacher)<x-core::teacher-link :id="$entry->teacher_id" :name="$entry->teacher->name" />@else{{ $entry->csv_name }}@endif</td>
+                                            <td class="text-xs text-neutral">Su carga la captura el jefe (SEL-27): no elige ni recibe avisos</td>
+                                            <td class="text-right font-mono text-xs">sin turno</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                     @if ($selection->hasFixedOrder())
                         @php
-                            $fixedQueue = $entries->whereNull('prior_choice_at')->sortBy('position');
+                            $fixedQueue = $entries->filter->hasTurn()->sortBy('position');
                         @endphp
                         <h3 class="mt-4 text-xs font-semibold uppercase text-neutral">Orden fijo del departamento · {{ $fixedQueue->count() }}</h3>
                         <div class="mt-1 overflow-x-auto rounded-box border border-base-300" data-testid="preview-fixed">
@@ -351,7 +369,7 @@
                         </div>
                     @else
                     @php
-                        $queue = $entries->whereNull('prior_choice_at');
+                        $queue = $entries->filter->hasTurn();
                         $last = $queue->filter(fn ($entry) => $entry->failsCriteria());
                         $queue = $queue->reject(fn ($entry) => $entry->failsCriteria());
                         $withPost = $queue->filter(fn ($entry) => $entry->administrative_post !== null);
@@ -420,7 +438,7 @@
                         $checks = [
                             ['Alcance', $facts['groups'].' grupos, '.$facts['hours'].' h', $loads->isNotEmpty()],
                             $selection->hasFixedOrder()
-                                ? ['Orden fijo', $entries->whereNull('prior_choice_at')->count().' docentes con turno del departamento (SEL-22); '.$entries->whereNotNull('prior_choice_at')->count().' con elección previa, sin turno', $entries->whereNull('prior_choice_at')->isNotEmpty()]
+                                ? ['Orden fijo', $entries->filter->hasTurn()->count().' docentes con turno del departamento (SEL-22); '.$entries->whereNotNull('prior_choice_at')->count().' con elección previa, sin turno', $entries->filter->hasTurn()->isNotEmpty()]
                                 : ['CSV', $csvRows->count().' filas'.($unresolved > 0 ? ", {$unresolved} sin docente" : ', todas ligadas a un docente').'; '.$appended->count().' al final', $csvRows->isNotEmpty() && $unresolved === 0],
                             ['Tipo de espacio', $subjects->count().' materias'.($subjects->whereNull('required_space')->count() > 0 ? ', '.$subjects->whereNull('required_space')->count().' sin revisar' : ''), $subjects->whereNull('required_space')->isEmpty()],
                             ['Salones', $roomsValidated ? $ownRooms->count().' confirmados del departamento' : 'el catálogo de salones del departamento aún no está validado: no se ofrece ninguno', $roomsValidated],
@@ -551,6 +569,20 @@
                         </ul>
                     @endif
                 </x-card>
+
+                @if ($monitor['head'] !== [])
+                    <x-card title="Lo carga el jefe" shadow class="mt-4" data-testid="monitor-head">
+                        <p class="text-sm text-neutral">Su carga la captura el jefe (SEL-27), por su ficha o, con «Los de honorarios los carga el jefe» encendido, porque todas sus plazas son de honorarios. No tienen turno ni reciben avisos ni la invitación automática. Sus grupos los asignan el jefe o el JPD con «Asignar a…».</p>
+                        <ul class="mt-3 divide-y divide-base-300 rounded-box border border-base-300">
+                            @foreach ($monitor['head'] as $row)
+                                <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="head-{{ $row['entry']->id }}">
+                                    <b>{{ $row['name'] }}</b>
+                                    <span class="text-sm text-neutral"><span class="font-mono">{{ $row['hours'] }}</span> h · <span class="font-mono text-xs">{{ $row['groups'] === [] ? '—' : implode(', ', $row['groups']) }}</span></span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </x-card>
+                @endif
 
                 @if ($monitor['prior'] !== [])
                     <x-card title="Elección previa" shadow class="mt-4" data-testid="monitor-prior">
