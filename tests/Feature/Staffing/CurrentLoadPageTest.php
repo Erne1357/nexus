@@ -373,6 +373,16 @@ describe('créditos y vista «Por profesor»', function () {
             ->and($dom->querySelector('[data-testid="view-subject"]')->getAttribute('aria-pressed'))->toBe('true');
     });
 
+    it('cambiar de vista conserva el filtro rápido y la búsqueda, y un valor desconocido cae en «Por materia»', function () {
+        $page = currentLoadPage($this->jefe)
+            ->set('state', 'sin_docente')->set('search', 'programacion')
+            ->set('view', 'profesor')
+            ->assertSet('view', 'profesor')->assertSet('state', 'sin_docente')->assertSet('search', 'programacion')
+            ->assertSeeHtml('data-teacher-section');
+
+        $page->set('view', 'otra')->assertSet('view', 'materia')->assertSet('state', 'sin_docente')->assertDontSeeHtml('data-teacher-section');
+    });
+
     it('«Por profesor» respeta los filtros y la búsqueda, y las cuentas de los filtros no cambian', function () {
         $chips = fn (Testable $page) => textOf(domOf($page)->querySelector('[data-testid="current-load-chips"]'));
         $bySubject = currentLoadPage($this->jefe, ['estado' => 'sin_docente', 'q' => 'programacion']);
@@ -415,7 +425,7 @@ describe('créditos y vista «Por profesor»', function () {
             return count(DB::getQueryLog());
         };
 
-        $small = $count(['vista' => 'profesor']);
+        $count(['vista' => 'profesor']); // calienta lo que se guarda entre cargas
 
         foreach (range(1, 40) as $n) {
             $subject = $this->world->subject("VOL-{$n}", "Materia {$n}");

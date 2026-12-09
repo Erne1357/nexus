@@ -15,12 +15,12 @@ beforeEach(function () {
     $world = AssignmentWorld::create();
     $isc = $world->career('ISC');
     $poo = $world->subject('SCC-1013', 'Programación Orientada a Objetos');
-    $redes = $world->subject('SCD-1021', 'Redes de Computadoras');
+    $redes = $world->subject('SCD-1021', 'Redes de Computadoras Avanzadas para Sistemas Distribuidos y Móviles');
     $ana = $world->teacher('Ana Ruiz');
-    $bea = $world->teacher('Beatriz Ávila');
+    $bea = $world->teacher('María Guadalupe Hernández Valenzuela de la Cruz');
     $this->first = $world->group($poo, $isc, 'D', 2, [[1, '10:00', '11:00']], ['teacher_id' => $ana->id]);
     $this->second = $world->group($redes, $isc, 'H', 5, [[5, '16:00', '18:00']], ['teacher_id' => $bea->id]);
-    $world->group($poo, $isc, 'G', 2, [[2, '13:00', '15:00']]);
+    $this->third = $world->group($poo, $isc, 'G', 2, [[2, '13:00', '15:00']]);
     User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $world->department->id])->create(['username' => '19110070']);
 });
 
@@ -37,6 +37,17 @@ it('«Por profesor»: el jefe pliega y despliega secciones, abre «Editar grupo�
         ->waitForText('2 docentes con carga')
         ->assertVisible('[data-group="'.$this->first->id.'"]')
         ->assertMissing('[data-group="'.$this->second->id.'"]')
+        // Con una búsqueda activa todas las secciones se abren, aunque ya estuvieran en la página y la primera se haya plegado.
+        ->click('[data-teacher-section="'.$this->first->teacher_id.'"] h2 button')
+        ->assertMissing('[data-group="'.$this->first->id.'"]')
+        ->type('[data-testid="current-load-search"]', 'scc-1013')
+        ->wait(1)
+        ->assertVisible('[data-group="'.$this->first->id.'"]')
+        ->assertVisible('[data-group="'.$this->third->id.'"]')
+        ->type('[data-testid="current-load-search"]', '')
+        ->wait(1)
+        ->assertVisible('[data-group="'.$this->first->id.'"]')
+        ->assertMissing('[data-group="'.$this->third->id.'"]')
         ->click('[data-teacher-section="'.$this->first->teacher_id.'"] h2 button')
         ->assertMissing('[data-group="'.$this->first->id.'"]')
         ->click('Expandir todos')
@@ -47,6 +58,7 @@ it('«Por profesor»: el jefe pliega y despliega secciones, abre «Editar grupo�
         ->waitForText('Sesiones y salones')
         ->assertNoJavaScriptErrors()
         ->navigate('/staffing/carga-actual?vista=profesor')
+        ->click('Expandir todos')
         ->resize(390, 844)
         ->screenshot(filename: 'current-load-by-teacher-390')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')

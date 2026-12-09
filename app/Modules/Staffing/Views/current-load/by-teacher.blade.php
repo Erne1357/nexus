@@ -26,7 +26,7 @@
 
         @foreach ($sections as $section)
             @php($sectionKey = $section->teacher?->id ?? 'sin-docente')
-            <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" data-teacher-section="{{ $sectionKey }}" wire:key="teacher-{{ $sectionKey }}"
+            <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" data-teacher-section="{{ $sectionKey }}" wire:key="teacher-{{ $sectionKey }}-{{ $searching ? 's' : 'n' }}"
                 x-data="{ open: @js($searching || $loop->first) }" x-on:load-teachers.window="open = $event.detail">
                 <h2>
                     <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()" aria-expanded="{{ $searching || $loop->first ? 'true' : 'false' }}"
@@ -41,10 +41,10 @@
                         </span>
                         <span class="text-sm font-normal text-neutral">{{ $plural(count($section->groups), 'grupo', 'grupos') }}</span>
                         <span class="whitespace-nowrap rounded border border-base-content/25 bg-base-100 px-[7px] py-px font-mono text-xs font-medium">{{ $plural($section->credits, 'crédito', 'créditos') }}</span>
-                        <span class="whitespace-nowrap text-end font-mono text-xs font-medium tabular-nums" title="Horas frente a grupo a la semana, en esta carga y con los filtros puestos" aria-label="Horas frente a grupo a la semana, en esta carga y con los filtros puestos">{{ $section->hours === 1 ? '1 hora a la semana' : "{$section->hours} horas a la semana" }}</span>
+                        <span class="whitespace-nowrap text-end text-xs font-medium" title="Horas frente a grupo a la semana, en esta carga y con los filtros puestos" aria-label="Horas frente a grupo a la semana, en esta carga y con los filtros puestos"><span class="font-mono tabular-nums">{{ $section->hours }}</span> {{ $section->hours === 1 ? 'hora' : 'horas' }} a la semana</span>
                     </button>
                 </h2>
-                <ul class="divide-y divide-base-300 border-t border-base-300" x-show="open">
+                <ul class="divide-y divide-base-300 border-t border-base-300" x-show="open" x-cloak>
                     @foreach ($section->groups as $row)
                         @php($group = $row->group)
                         {{-- LV-01: el grupo con docente va en la superficie «asignado». --}}
