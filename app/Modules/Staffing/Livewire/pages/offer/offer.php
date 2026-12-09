@@ -67,7 +67,8 @@ use Mary\Traits\Toast;
  * usa el mismo modal como «Confirmar mi carga» (SEL-14, FinishMyLoad::confirm). Se refresca cada 5 s. Al tocar una ficha se abre el
  * drawer del grupo (`staffing::components.selection-group-drawer`), que toma, suelta o, para quien tiene
  * `staffing.teacher.assign` sobre el grupo, asigna a mano. El docente sale siempre del usuario de la sesión. Filtros:
- * materia en `?q=` y «Todos · Libres · Míos» en `?grupos=`. Con varias selecciones a la vista, `?depto=` elige.
+ * materia en `?q=` y «Mis grupos de {periodo}», «Grupos libres» y «Todos los grupos» en `?grupos=` (sin elegir: el
+ * docente con algún grupo en el horario, los suyos; los demás, todos). Con varias selecciones a la vista, `?depto=` elige.
  */
 new #[Title('Oferta Académica')] class extends Component
 {
@@ -97,9 +98,12 @@ new #[Title('Oferta Académica')] class extends Component
     #[Url(as: 'estado')]
     public string $state = 'todos';
 
-    /** En el horario de selección: 'todos', 'libres' o 'mios'. */
-    #[Url(as: 'grupos')]
-    public string $picks = 'todos';
+    /**
+     * En el horario de selección: 'mios', 'libres' o 'todos'; '' sin elegir, y se resuelve una sola vez al pintar el
+     * horario por primera vez (selectionView), igual que un «mios» que al abrir saldría vacío.
+     */
+    #[Url(as: 'grupos', except: '')]
+    public string $picks = '';
 
     #[Locked]
     public ?string $groupId = null;
@@ -130,12 +134,16 @@ new #[Title('Oferta Académica')] class extends Component
     /** Si ve su lugar en el ranking (SEL-21), una vez por petición. */
     private ?bool $rankingMemo = null;
 
+    /** Si esta petición abre la página (mount): solo entonces se revisa el «mios» que trae la URL. */
+    private bool $opening = false;
+
     public function mount(Actor $context): void
     {
         abort_unless($context->allowsAny(StaffingPermission::OfferView) || $context->allowsAny(StaffingPermission::SelectionView), 403);
 
         $this->updatedState();
         $this->updatedPicks();
+        $this->opening = true;
     }
 
     public function updatedState(): void
@@ -145,7 +153,7 @@ new #[Title('Oferta Académica')] class extends Component
 
     public function updatedPicks(): void
     {
-        $this->picks = in_array($this->picks, self::PICK_FILTERS, true) ? $this->picks : 'todos';
+        $this->picks = in_array($this->picks, self::PICK_FILTERS, true) ? $this->picks : '';
     }
 
     public function updatedShowFinish(): void
@@ -409,9 +417,18 @@ new #[Title('Oferta Académica')] class extends Component
             'libres' => fn (array $card): bool => ! $card['taken'],
             'mios' => fn (array $card): bool => $card['mine'],
         ];
+        $strips = SelectionTimetableQuery::strips($data);
+        $own = in_array(true, array_column($strips, 'mine'), true);
+        // Una sola vez (ni el refresco ni tomar o soltar un grupo lo mueven): sin elegir, o al abrir con un «mios» que hoy
+        // saldría vacío (una pestaña de ayer), quien tiene grupos en el horario ve los suyos y los demás, la jefatura
+        // incluida, todos: el horario nunca abre vacío y el grupo que toma se queda a la vista. Quien deja de verla como
+        // docente (la selección terminó y es jefatura, decisión 8) ya no tiene «Mis grupos de …»: pasa a todos.
+        if ($this->picks === '' || ($this->opening && $this->picks === 'mios' && ! $own) || ($teacher === null && $this->picks === 'mios')) {
+            $this->picks = $own ? 'mios' : 'todos';
+        }
         $strips = array_map(fn (array $strip): array => $strip + [
             'visible' => array_values(array_filter($strip['groups'], fn (array $card): bool => $matches($card) && $filters[$this->picks]($card))),
-        ], SelectionTimetableQuery::strips($data));
+        ], $strips);
         $all = collect($strips)->flatMap(fn (array $strip): array => $strip['groups'])->filter($matches)->unique('group_id');
         $strips = array_map(fn (array $strip): array => ['visible' => array_map(fn (array $card): array => $card + ['can_assign' => $canAssign($card)], $strip['visible'])] + $strip, $strips);
         $turn = $data['turn'];
@@ -421,6 +438,8 @@ new #[Title('Oferta Académica')] class extends Component
             'teacher' => $teacher,
             'data' => $data,
             'strips' => $strips,
+            // El valor recién resuelto: las propiedades públicas llegan a la vista antes de with().
+            'picks' => $this->picks,
             'pickCounts' => array_map(fn (Closure $filter): int => $all->filter($filter)->count(), $filters),
             'shown' => array_sum(array_map(fn (array $strip): int => count($strip['visible']), $strips)),
             'assigns' => collect($strips)->flatMap(fn (array $strip): array => $strip['visible'])->contains('can_assign', true),

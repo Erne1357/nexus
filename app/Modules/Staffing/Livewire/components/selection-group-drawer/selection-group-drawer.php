@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\Sessions\AssignSessionRoom;
@@ -10,6 +11,7 @@ use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Actions\Selection\ReleaseSelectionGroup;
 use App\Modules\Staffing\Actions\UnassignTeacher;
 use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Queries\SelectionOrderQuery;
@@ -296,7 +298,10 @@ new class extends Component
         $teacher = $timetable->activeTeacherOf($user);
         $entry = $teacher === null ? null : $timetable->entryOf($selection, $teacher);
         $canAssign = Gate::allows('create', [GroupTeacherAssignment::class, $group]);
-        // SEL-05: solo quien asigna ve el nombre de quien lo tiene; el docente ve «Asignado».
+        // Como la página (decisión 8): ya terminada, quien la ve como jefatura la ve con el lila de la jefatura (LV-01).
+        $managing = $selection->status === SelectionStatus::Finished
+            && $context->allows(StaffingPermission::SelectionView, Target::of(modality: $selection->modality_id, unit: $selection->department_id));
+        // SEL-05: solo quien asigna ve el nombre de quien lo tiene; el docente de la cola ve «De otro docente».
         $card = $timetable->card($selection, $group, $entry === null ? null : $teacher, $canAssign);
         $inTurn = $entry !== null && $turns->isTurnOf($selection, $teacher, CarbonImmutable::now()) && Gate::allows('pickOwn', $selection);
         $pickable = $inTurn && ! $card['taken'] && ! $card['clashes'];
@@ -317,6 +322,7 @@ new class extends Component
             'gone' => false,
             'selection' => $selection,
             'entry' => $entry,
+            'inQueue' => $entry !== null && ! $managing,
             'hours' => $entry === null ? null : $timetable->hoursOf($selection, $entry),
             'inTurn' => $inTurn,
             'pickable' => $pickable,

@@ -132,7 +132,7 @@
                                         </span>
                                         <span class="text-sm">
                                             @forelse ($group['schedule'] as $line)
-                                                <span class="whitespace-nowrap">{{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span></span>@if (! $loop->last) · @endif
+                                                <span class="whitespace-nowrap">{{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span></span>@if (! $loop->last), @endif
                                             @empty
                                                 <x-core::missing-chip label="Sin horario" />
                                             @endforelse
@@ -176,7 +176,7 @@
                 @if (count($groups) === 0)
                     Todavía no hay grupos que ver: la oferta aparece cuando la carga de tu departamento entra a asignación de docentes.
                 @elseif ($showRanking && $state === 'top')
-                    No estás entre los 3 primeros de ningún grupo que coincida, sin una marca que te baje (pasa tu banda, choque o no disponible).
+                    No estás entre los 3 primeros de ningún grupo que coincida, sin una marca que te baje (pasa tu banda, empalme o no disponible).
                 @else
                     Ningún grupo coincide con los filtros.
                 @endif

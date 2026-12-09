@@ -6,8 +6,10 @@
     su turno, «Soltar grupo». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
     Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
-    para quien asigna, quien lo tiene es `x-core::teacher-link`; el docente ve solo «Asignado» o «Elección previa», sin
-    nombre (SEL-05). Lo suyo va en lila con el riel y «Tú» (LV-01). Los ids los prepara la clase (prime).
+    para quien asigna, quien lo tiene es `x-core::teacher-link`. Para el docente de la cola ($inQueue) el cajón dice lo
+    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «De otro docente» o «Elección
+    previa», sin nombre (SEL-05), y el suyo en lila fuerte con «Tu grupo». La jefatura sigue con LV-01: «Asignado» o
+    quien lo tiene, en lila con el riel. Los ids los prepara la clase (prime).
 --}}
 @use('App\Modules\Core\Support\AssignedSurface')
 @use('App\Modules\Scheduling\Validation\Minutes')
@@ -42,7 +44,8 @@
                             <span class="block text-lg font-bold"><x-core::subject-link :id="$card['subject_id']" :name="$card['subject_name']" /></span>
                         </h2>
                         <p class="mt-1 text-sm text-neutral">
-                            {{ $card['schedule'] }}@if ($card['semester']) · semestre {{ $card['semester'] }}@endif @if ($card['department']) · materia de {{ $card['department'] }}@endif
+                            <span class="block">{{ $card['schedule'] }}</span>
+                            {{ ucfirst(implode(', ', array_filter([$card['semester'] ? 'semestre '.$card['semester'] : null, $card['department'] ? 'materia de '.$card['department'] : null]))) }}
                         </p>
                     </div>
                     <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
@@ -81,16 +84,16 @@
                     </dl>
 
                     @if ($card['taken'] && ! $card['mine'])
-                        <div class="{{ AssignedSurface::SURFACE }} flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field border {{ AssignedSurface::BORDER }} py-2.5 ps-5 pe-3 text-sm" data-testid="selection-owner">
+                        <div class="{{ $inQueue ? 'bg-info/45' : AssignedSurface::SURFACE }} flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field border {{ $inQueue ? 'border-info text-base-content' : AssignedSurface::BORDER }} py-2.5 {{ $inQueue ? 'ps-3' : 'ps-5' }} pe-3 text-sm" data-testid="selection-owner">
                             @if ($card['teacher'] !== null)
                                 <span>{{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }}</span>
                                 <x-core::teacher-link :id="$card['teacher_id']" :name="$card['teacher']" />
                             @else
-                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'])
+                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'De otro docente'] : []))
                                 <span>{{ ($card['prior'] ?? false) ? 'Su docente lo trae por elección previa' : 'Este grupo ya fue asignado' }}</span>
                             @endif
                             @foreach ($card['room_refs'] ?? [] as $room)
-                                <span class="inline-flex items-center gap-1"><span class="text-neutral">{{ $loop->first ? 'salón' : '·' }}</span><x-core::room-link :id="$room['id']" :code="$room['code']" /></span>
+                                <span class="inline-flex items-center gap-1">@if ($loop->first)<span class="{{ $inQueue ? 'text-base-content' : 'text-neutral' }}">salón</span>@endif<span><x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last),@endif</span></span>
                             @endforeach
                             @if ($assigning)
                                 <span class="basis-full">Si lo asignas a otro, se le quita.</span>
@@ -112,10 +115,10 @@
                         @enderror
                     @elseif (! $assigning)
                         @if ($card['mine'])
-                            <div role="note" class="{{ AssignedSurface::SURFACE }} flex items-start gap-2.5 rounded-field border {{ AssignedSurface::BORDER }} py-2.5 ps-5 pe-3 text-sm" data-testid="selection-mine">
-                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'])
+                            <div role="note" class="{{ $inQueue ? 'border-2 border-s-8 border-assigned-border bg-assigned-border/30 ps-3 text-assigned-content' : AssignedSurface::SURFACE.' border '.AssignedSurface::BORDER.' ps-5' }} flex items-start gap-2.5 rounded-field py-2.5 pe-3 text-sm" data-testid="selection-mine">
+                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'] + ($inQueue ? ['markLabel' => 'Tu grupo'] : []))
                                 <div>
-                                    <p class="font-semibold">Es tuyo{{ ($card['prior'] ?? false) ? ' · elección previa' : '' }}</p>
+                                    <p class="font-semibold">Es tuyo{{ ($card['prior'] ?? false) ? ' por elección previa' : '' }}</p>
                                     <p>
                                         @if (($card['room_refs'] ?? []) === [])
                                             Salón: <b>sin salón</b>; lo asigna la jefatura.
@@ -147,7 +150,7 @@
                             <div role="note" class="alert alert-error alert-soft items-start text-sm" data-testid="selection-clash">
                                 <x-icon name="o-x-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
-                                    <p class="font-semibold">Choca con tu {{ $card['clash_with'] }}</p>
+                                    <p class="font-semibold">Se empalma con tu {{ $card['clash_with'] }}</p>
                                     <p>Suéltalo para tomar este.</p>
                                 </div>
                             </div>
@@ -180,12 +183,12 @@
                             @if ($hours['administrative'] !== null)
                                 <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                     <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h · plaza administrativa: <b class="font-mono">{{ $hours['administrative'] }}</b> h (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()) · <b class="text-error">pasas el tope: no puedes tomarlo</b>@endif</span>
+                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, y <b class="font-mono">{{ $hours['administrative'] }}</b> h de plaza administrativa (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()). <b class="text-error">Pasas el tope: no puedes tomarlo</b>@endif</span>
                                 </p>
                             @else
                             <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                 <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h · frente a grupo: <b class="font-mono">{{ $hours['base'] }}</b> h ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
+                                <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, de <b class="font-mono">{{ $hours['base'] }}</b> h frente a grupo ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
                                     <b @class(['text-success' => $band === 'within', 'text-warning' => $band !== 'within'])>{{ match ($band) {
                                         'under' => 'te faltan de '.($hours['base'] - 2 - $after).' a '.($hours['base'] + 2 - $after).' h',
                                         'over' => 'pasas tu margen por '.($after - $hours['base'] - 2).' h',
