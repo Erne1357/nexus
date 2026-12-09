@@ -1,7 +1,7 @@
 {{--
     «Oferta» durante la orden de selección (tarea 1.33; maqueta A con el orden en un drawer, como la B): el encabezado
-    con la insignia de la selección y «SC Sistemas y Computación · Presencial · Ene-Jun 2027 · 50 grupos, 21 libres»; la
-    barra del turno pegada arriba; la barra de filtros («Materia o clave» y «Todos · Libres · Míos») con la leyenda de
+    con la insignia de la selección y, en casillas con su rótulo, «Departamento», «Modalidad» y «Periodo»; la
+    barra del turno pegada arriba; la barra de filtros («Materia o clave» y «Mis grupos de {periodo}» (no para la jefatura), «Grupos libres», «Todos los grupos») con la leyenda de
     los tipos de espacio; el horario por hora; el drawer del orden, el modal «Terminar mi carga» y el drawer del grupo.
     Se refresca cada 5 s mientras la selección está viva; ya terminada (decisión 8) no se refresca. Para la jefatura sin
     renglón en la cola el título es «Orden de selección», como su entrada del menú.
@@ -14,23 +14,28 @@
         default => ['info', 'o-clock', 'Selección en curso'],
     };
     $inQueue = $teacher !== null;
-    $pickOptions = $inQueue ? ['todos' => 'Todos', 'libres' => 'Libres', 'mios' => 'Míos'] : ['todos' => 'Todos', 'libres' => 'Libres'];
+    $pickOptions = ($inQueue ? ['mios' => 'Mis grupos de '.$selection->term?->name] : []) + ['libres' => 'Grupos libres', 'todos' => 'Todos los grupos'];
 @endphp
 <div class="space-y-4" @if ($selection->status->isLive()) wire:poll.5s @endif data-testid="selection-offer">
-    <div>
+    <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $inQueue ? 'Oferta Académica' : 'Orden de selección' }}</h1>
             <x-core::status-badge :tone="$tone" :icon="$icon" :label="$label" />
         </div>
-        <p class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-neutral" data-testid="selection-meta">
-            <span><b class="font-mono text-base-content">{{ $selection->department?->code }}</b> {{ $selection->department?->name }}</span>
-            <span aria-hidden="true">·</span>
-            <span>{{ $selection->modality?->name }}</span>
-            <span aria-hidden="true">·</span>
-            <span>{{ $selection->term?->name }}</span>
-            <span aria-hidden="true">·</span>
-            <span><span class="font-mono text-base-content">{{ $data['groups'] }}</span> {{ $data['groups'] === 1 ? 'grupo' : 'grupos' }}, <span class="font-mono text-base-content">{{ $data['free'] }}</span> {{ $data['free'] === 1 ? 'libre' : 'libres' }}</span>
-        </p>
+        <dl class="mb-1 flex flex-wrap gap-x-7 gap-y-1.5 text-sm leading-snug" data-testid="selection-meta">
+            <div>
+                <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Departamento</dt>
+                <dd class="text-secondary-muted"><b class="font-mono text-base-content">{{ $selection->department?->code }}</b> {{ $selection->department?->name }}</dd>
+            </div>
+            <div>
+                <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Modalidad</dt>
+                <dd class="text-secondary-muted">{{ $selection->modality?->name }}</dd>
+            </div>
+            <div>
+                <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Periodo</dt>
+                <dd class="text-secondary-muted">{{ $selection->term?->name }}</dd>
+            </div>
+        </dl>
     </div>
 
     @include('staffing::offer.selection.turn-bar')
@@ -49,6 +54,7 @@
                 'current' => $picks,
                 'counts' => $pickCounts,
                 'testid' => 'selection-picks',
+                'stack' => true,
             ])
         </div>
         <p class="flex flex-wrap gap-x-3.5 gap-y-1 text-[12.5px] text-neutral md:ms-auto" aria-label="Tipos de espacio">
@@ -60,7 +66,7 @@
 
     <div class="sr-only" role="status">{{ $shown }} {{ $shown === 1 ? 'grupo' : 'grupos' }}</div>
 
-    @include('staffing::offer.selection.timetable', ['strips' => $strips, 'data' => $data, 'inQueue' => $inQueue])
+    @include('staffing::offer.selection.timetable', ['strips' => $strips, 'data' => $data, 'inQueue' => $inQueue, 'picks' => $picks, 'search' => $search])
 
     @include('staffing::offer.selection.order')
 

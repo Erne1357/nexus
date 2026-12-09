@@ -55,6 +55,10 @@ new #[Title('Carga actual')] class extends Component
     #[Url(as: 'carrera')]
     public string $careerFilter = '';
 
+    /** 'materia' (por omisión) o 'profesor': la misma lista agrupada por docente. */
+    #[Url(as: 'vista')]
+    public string $view = 'materia';
+
     /**
      * El cupo escrito en cada grupo (id → texto), para los campos de la lista.
      *
@@ -88,6 +92,7 @@ new #[Title('Carga actual')] class extends Component
         abort_unless($context->allowsAny(AcademicLoadPermission::LoadView), 403);
 
         $this->updatedState();
+        $this->updatedView();
         $this->resolve($context, app(CurrentLoadQuery::class));
     }
 
@@ -121,6 +126,11 @@ new #[Title('Carga actual')] class extends Component
     public function updatedState(): void
     {
         $this->state = in_array($this->state, CurrentLoad::STATES, true) ? $this->state : 'todos';
+    }
+
+    public function updatedView(): void
+    {
+        $this->view = $this->view === 'profesor' ? 'profesor' : 'materia';
     }
 
     /**
@@ -213,6 +223,7 @@ new #[Title('Carga actual')] class extends Component
             ...$scope,
             'board' => $board,
             'visible' => $visible,
+            'teacherSections' => $this->view === 'profesor' ? CurrentLoad::byTeacher($visible) : [],
             'visibleCount' => array_sum(array_map(fn ($subject): int => count($subject->groups), $visible)),
             'spaceAllowed' => $spaceAllowed,
             'manageAllowed' => $manageAllowed,

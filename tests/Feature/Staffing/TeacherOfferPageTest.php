@@ -248,7 +248,7 @@ it('SEL-21: con el parámetro encendido el panel de un docente sin evaluación d
     offerRank($ranked, $this->me, 1, ['evaluation' => null, 'flags' => ['sin_evaluacion', 'choque']]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.offer')
-        ->call('open', $ranked->id)->assertSee('sin evaluación')->assertSee('Choca con tu horario')
+        ->call('open', $ranked->id)->assertSee('sin evaluación')->assertSee('Se empalma con tu horario')
         ->call('open', $unranked->id)->assertSee('No estás en el ranking de este grupo.');
 });
 
@@ -265,7 +265,7 @@ it('HC-01: el panel dice con cuál de SUS grupos choca el grupo y a qué hora', 
 
     $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $offered->id);
 
-    expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Choca con tu horario A4 · Ingeniería Económica · C1 Lu 8:00–10:00')
+    expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Se empalma con tu horario A4 Ingeniería Económica, C1 Lu 8:00–10:00')
         ->and(offerText($page, '[data-testid="offer-group-'.$offered->id.'"] [data-testid="offer-marks"]'))->toBe('Choque');
 });
 
@@ -425,7 +425,7 @@ describe('SEL-21: sin su lugar en el ranking', function () {
         offerRank($offered, $this->colleague, 1);
 
         $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $offered->id)
-            ->assertSee('Choca con tu horario')
+            ->assertSee('Se empalma con tu horario')
             ->assertSee('No disponible')
             ->assertDontSee('Tu lugar')
             ->assertDontSee('Tu desglose')
@@ -434,7 +434,7 @@ describe('SEL-21: sin su lugar en el ranking', function () {
             ->assertDontSeeHtml('data-testid="offer-place"')
             ->assertDontSeeHtml('data-testid="offer-breakdown"');
 
-        expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Choca con tu horario A4 · Ingeniería Económica · C1 Lu 8:00–10:00')
+        expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Se empalma con tu horario A4 Ingeniería Económica, C1 Lu 8:00–10:00')
             ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Te quedan 8 h y con este grupo te quedarían 4 h.')
             ->and(offerText($page, '[data-testid="offer-drawer"]'))->not->toContain('2 de 2');
     });

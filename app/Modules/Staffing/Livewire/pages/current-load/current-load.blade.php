@@ -50,6 +50,16 @@
             </div>
         </div>
 
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <span id="agrupar-por" class="text-xs font-semibold">Agrupar</span>
+            <div role="group" aria-labelledby="agrupar-por" class="join max-md:w-full">
+                @foreach (['materia' => ['view-subject', 'Por materia'], 'profesor' => ['view-teacher', 'Por profesor']] as $key => [$testid, $label])
+                    <button type="button" wire:click="$set('view', '{{ $key }}')" aria-pressed="{{ $view === $key ? 'true' : 'false' }}" data-testid="{{ $testid }}"
+                        @class(['btn join-item max-md:h-11 max-md:flex-1', 'btn-primary' => $view === $key])>{{ $label }}</button>
+                @endforeach
+            </div>
+        </div>
+
         <div class="flex flex-wrap items-center gap-3">
             <div class="w-full md:w-80">
                 <x-input wire:model.live.debounce.300ms="search" placeholder="Grupo, materia o docente" aria-label="Buscar grupo, materia o docente" icon="o-magnifying-glass" :clearable="$search !== ''" data-testid="current-load-search" />
@@ -76,13 +86,16 @@
             </div>
         @endif
 
+        @if ($view === 'profesor')
+            @include('staffing::current-load.by-teacher', ['sections' => $teacherSections, 'searching' => trim($search) !== ''])
+        @else
         <div class="space-y-4" data-testid="current-load-list">
             @foreach ($visible as $subject)
                 @php($canSpace = $spaceAllowed[$subject->subject->id] ?? false)
                 @php($current = $subject->subject->required_space)
                 <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" data-subject="{{ $subject->subject->code }}" wire:key="subject-{{ $subject->subject->id }}">
                     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-base-300 bg-base-200 px-4 py-2.5">
-                        <h2 class="min-w-0 font-semibold"><x-core::subject-link :id="$subject->subject->id" :name="$subject->subject->name" /> <span class="font-mono text-sm font-normal text-neutral">{{ $subject->subject->code }}</span></h2>
+                        <h2 class="min-w-0 font-semibold"><x-core::subject-link :id="$subject->subject->id" :name="$subject->subject->name" /> <span class="font-mono text-sm font-normal text-neutral">{{ $subject->subject->code }}</span> <span class="ms-1 inline-block whitespace-nowrap rounded border border-base-content/25 bg-base-100 px-[7px] py-px align-[2px] font-mono text-xs font-medium">{{ $subject->subject->credits }} {{ (int) $subject->subject->credits === 1 ? 'crédito' : 'créditos' }}</span></h2>
                         <div class="flex flex-wrap items-center gap-2 text-sm text-neutral">
                             <span>Espacio de la materia ({{ count($subject->groups) }} {{ count($subject->groups) === 1 ? 'grupo' : 'grupos' }}):</span>
                             <div role="group" aria-label="Espacio de {{ $subject->subject->code }}" class="join" data-testid="space-{{ $subject->subject->code }}">
@@ -140,6 +153,7 @@
                 </section>
             @endforeach
         </div>
+        @endif
 
         <livewire:staffing::components.current-load-drawer :term-id="$termId" :modality-id="$modalityId" :department-id="$departmentId" wire:key="drawer-{{ $termId }}-{{ $modalityId }}-{{ $departmentId }}" />
     @endif
