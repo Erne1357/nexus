@@ -13,6 +13,7 @@ use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
@@ -267,6 +268,33 @@ it('decisión 8: un JPD que también está en la cola ve la selección terminada
     Livewire::actingAs($this->uno->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $this->world->selection->id])
         ->call('open', $this->group->id)
         ->assertSet('mode', 'assign');
+});
+
+it('decisión 8: el JPD de la cola que estaba en «Mis grupos de …» cuando la selección termina pasa a «Todos los grupos», sin quedar en un horario vacío', function () {
+    RoleAssignment::factory()->for($this->uno->user)->create(['role' => Role::JefeProyectoDocente, 'org_unit_id' => $this->world->department->id, 'modality_id' => $this->world->selection->modality_id]);
+    $this->uno->user->forceFill(['last_role' => Role::JefeProyectoDocente->value])->save();
+    $this->world->group('M', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->uno->id]);
+    $this->world->selection->update(['status' => SelectionStatus::Running, 'finished_at' => null]);
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'mios');
+
+    $this->world->selection->update(['status' => SelectionStatus::Finished, 'finished_at' => now()->subMinute()]);
+    $page->call('$refresh')->assertSet('picks', 'todos');
+    $chips = iterator_to_array(domOf($page->html())->querySelectorAll('[data-testid="selection-picks"] button'));
+
+    expect(array_map(fn ($chip) => $chip->getAttribute('data-testid'), $chips))->toBe(['selection-picks-libres', 'selection-picks-todos'])
+        ->and(array_values(array_map(textOf(...), array_filter($chips, fn ($chip) => $chip->getAttribute('aria-pressed') === 'true'))))->toBe(['Todos los grupos 2']);
+});
+
+it('decisión 8 y LV-01: el JPD que también está en la cola ve en el cajón de la selección terminada el lila de la jefatura, como en su horario', function () {
+    RoleAssignment::factory()->for($this->uno->user)->create(['role' => Role::JefeProyectoDocente, 'org_unit_id' => $this->world->department->id, 'modality_id' => $this->world->selection->modality_id]);
+    $this->uno->user->forceFill(['last_role' => Role::JefeProyectoDocente->value])->save();
+    $taken = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->dos->id]);
+
+    $card = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer'))->querySelector('[data-testid="selection-card-'.$taken->id.'"]');
+    $owner = domOf(Livewire::actingAs($this->uno->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $this->world->selection->id])->call('open', $taken->id))->querySelector('[data-testid="selection-owner"]');
+
+    expect($card->getAttribute('class'))->toContain('bg-assigned')->not->toContain('bg-info')
+        ->and($owner->getAttribute('class'))->toContain(AssignedSurface::SURFACE)->not->toContain('bg-info');
 });
 
 it('un jefe de otro departamento que pasa `?seleccion=<id>` no ve nada de esa selección', function () {

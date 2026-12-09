@@ -84,6 +84,44 @@ final readonly class CurrentLoad
     }
 
     /**
+     * Lo que deja a la vista `filtered()` reacomodado por docente (sin consultas): secciones por nombre sin acentos y luego
+     * id, «Sin docente» al final; dentro, los grupos por materia y luego por clave de grupo.
+     *
+     * @param  list<CurrentLoadSubject>  $visible
+     * @return list<CurrentLoadTeacher>
+     */
+    public static function byTeacher(array $visible): array
+    {
+        $buckets = [];
+
+        foreach ($visible as $subject) {
+            foreach ($subject->groups as $row) {
+                $buckets[$row->group->teacher_id ?? ''][] = $row;
+            }
+        }
+
+        $sections = [];
+
+        foreach ($buckets as $teacherId => $rows) {
+            usort($rows, fn (CurrentLoadGroup $a, CurrentLoadGroup $b): int => [self::fold($a->group->subject->name), $a->group->code] <=> [self::fold($b->group->subject->name), $b->group->code]);
+            $sections[] = new CurrentLoadTeacher(
+                $rows[0]->group->teacher,
+                $rows,
+                array_sum(array_map(fn (CurrentLoadGroup $row): int => (int) $row->group->subject->credits, $rows)),
+                array_sum(array_map(fn (CurrentLoadGroup $row): int => $row->group->subject->teacher_hours, $rows)),
+            );
+        }
+
+        usort($sections, fn (CurrentLoadTeacher $a, CurrentLoadTeacher $b): int => match (true) {
+            $a->teacher === null => 1,
+            $b->teacher === null => -1,
+            default => [self::fold($a->teacher->name), $a->teacher->id] <=> [self::fold($b->teacher->name), $b->teacher->id],
+        });
+
+        return $sections;
+    }
+
+    /**
      * @return array<string, string> clave de carrera → nombre, de los grupos de la carga
      */
     public function careers(): array

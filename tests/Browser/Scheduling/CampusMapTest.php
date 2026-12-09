@@ -11,6 +11,12 @@ use App\Modules\Facilities\Models\Room;
 | panel, busca y no hay errores de JavaScript.
 */
 
+// En CI el primer render del Inicio con el mapa (arranque en frío) puede pasar de los 5 s que el plugin reintenta una
+// aserción: este archivo espera hasta 20 s y lo devuelve al valor por defecto al terminar, como PlanGridTest.
+beforeEach(fn () => pest()->browser()->timeout(20_000));
+
+afterEach(fn () => pest()->browser()->timeout(5_000));
+
 it('el docente ve el mapa del campus y no hay errores de JavaScript', function () {
     config(['nexus.campus_map_3d' => true]);
     $campus = Campus::factory()->create(['code' => 'C2']);

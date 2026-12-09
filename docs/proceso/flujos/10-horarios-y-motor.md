@@ -347,7 +347,9 @@ en [Estados de la carga](09-estados-de-la-carga.md).
 Además, «Carga actual» (`/staffing/carga-actual`) pone, mueve y quita sesiones con las mismas Actions de los pasos 10 a
 12. Esa pantalla la abre quien ve la carga del departamento (`academic_load.load.view`: jefe, jefe de proyecto docente,
 Subdirección y directivo) y edita quien además tiene `scheduling.session.edit`; el coordinador acomoda sesiones solo desde
-«Horarios». El editor muestra arriba la franja «Por colocar» con `?solicitud=`, que es de las
+«Horarios». «Agrupar: Por materia / Por profesor» (`?vista=materia|profesor`) reacomoda la misma lista por docente, de
+solo lectura (el cupo es texto y el tipo de espacio no se cambia ahí; «Editar grupo» abre el mismo cajón), una sección
+plegable por docente y «Sin docente» al final. El editor muestra arriba la franja «Por colocar» con `?solicitud=`, que es de las
 [solicitudes de cambio](14-solicitudes-de-cambio.md). El salón de cada sesión, los cupos por carrera, los grupos
 compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-cupos-acuerdos-y-salones.md).
 

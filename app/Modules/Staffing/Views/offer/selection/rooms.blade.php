@@ -1,5 +1,5 @@
 {{--
-    «Salón» del drawer del grupo en su turno (maqueta B, «b-drawer» y «b-mapa»): la regla de capacidad en una línea y las
+    «Elige el salón» del drawer del grupo en su turno (maqueta B, «b-drawer» y «b-mapa»): la regla de capacidad en una línea y las
     pestañas Lista y Mapa. Lista: «Se pueden elegir» con radio, tipo, lugares, edificio y cuánto le sobra; «No se pueden
     elegir» en gris con su motivo (SEL-01 a SEL-04). Mapa: `scheduling::components.map-picker` en modo «elegir» si existe
     (se monta solo con esta pestaña y una vez por grupo: pesa) o un aviso neutro; debajo, los elegibles que no están en
@@ -25,7 +25,7 @@
 @endphp
 <section class="space-y-3" aria-labelledby="selection-room-title" data-testid="selection-rooms">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 id="selection-room-title" class="text-base font-bold">Salón</h3>
+        <h3 id="selection-room-title" class="text-base font-bold">Elige el salón</h3>
         <p class="text-[12.5px] text-neutral">
             {{ $space['label'] }} para <span class="font-mono">{{ $card['capacity'] }}</span>:
             @if ($limited)
@@ -91,7 +91,7 @@
                     <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="selection-room-chosen">
                         <x-icon name="o-map-pin" class="h-4 w-4 text-neutral" aria-hidden="true" />
                         <x-core::room-link :id="$chosen['id']" :code="$chosen['code']" />
-                        <span>{{ $typeLabel($chosen['type']) }} · <span class="font-mono">{{ $chosen['capacity'] }}</span> lugares @if ($chosen['building']) · edificio {{ $chosen['building'] }}@endif</span>
+                        <span>{{ $typeLabel($chosen['type']) }}, <span class="font-mono">{{ $chosen['capacity'] }}</span> lugares{{ $chosen['building'] ? ', edificio '.$chosen['building'] : '' }}</span>
                         <x-core::status-badge tone="success" :label="$fit($chosen)" class="badge-sm" />
                     </p>
                 @endif
@@ -107,7 +107,7 @@
                                     <input type="radio" class="radio radio-sm" name="selection-room" value="{{ $room['id'] }}" wire:model.live="roomId" />
                                     <span class="w-20 flex-none"><x-core::room-link :code="$room['code']" :link="false" /></span>
                                     <span class="min-w-0 flex-1">
-                                        <span class="block">{{ $typeLabel($room['type']) }} · <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
+                                        <span class="block">{{ $typeLabel($room['type']) }}, <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
                                         @if ($room['building'])
                                             <span class="block text-[12.5px] text-neutral">Edificio {{ $room['building'] }}</span>
                                         @endif
@@ -127,7 +127,7 @@
                                     <span class="h-4 w-4 flex-none" aria-hidden="true"></span>
                                     <span class="w-20 flex-none"><x-core::room-link :id="$room['id']" :code="$room['code']" /></span>
                                     <span class="min-w-0 flex-1">
-                                        <span class="block">{{ $typeLabel($room['type']) }} · <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
+                                        <span class="block">{{ $typeLabel($room['type']) }}, <span class="font-mono">{{ $room['capacity'] }}</span> lugares</span>
                                         @if ($room['building'])
                                             <span class="block text-[12.5px]">Edificio {{ $room['building'] }}</span>
                                         @endif

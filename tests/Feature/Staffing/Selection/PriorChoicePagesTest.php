@@ -56,7 +56,7 @@ it('SEL-16: el monitor del admin los lista aparte y no los cuenta como turnos', 
 
     $html = preg_replace('/\s+/u', ' ', strip_tags(Livewire::actingAs($this->espera->user)->test('staffing::pages.offer')->set('showOrder', true)->html()));
 
-    expect($html)->toContain('lugar 1 de 1')->not->toContain('de 2');
+    expect($html)->toContain('lugar 1 de 1')->not->toMatch('/\bde 2\b/u');
 });
 
 it('SEL-16: la vista previa del paso 6 los muestra bajo «Elección previa»', function () {
