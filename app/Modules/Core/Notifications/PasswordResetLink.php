@@ -15,7 +15,7 @@ use SensitiveParameter;
  * memoria (transporte `log` o `array`), no lleva el enlace, que serviría a quien lea el log: dice que lo pida otra vez
  * cuando el correo esté configurado (ADR-0024).
  */
-final class PasswordResetLink extends Notification
+final class PasswordResetLink extends Notification implements SentByHand
 {
     public function __construct(
         public readonly string $username,
@@ -23,6 +23,14 @@ final class PasswordResetLink extends Notification
         #[SensitiveParameter] public readonly string $url,
         public readonly int $minutes,
     ) {}
+
+    /**
+     * CE-03: siempre a propósito: la persona la pide en «¿Olvidaste tu contraseña?».
+     */
+    public function sentByHand(): bool
+    {
+        return true;
+    }
 
     /**
      * @return list<string>

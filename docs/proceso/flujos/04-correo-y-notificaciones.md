@@ -9,8 +9,8 @@
 Cuando un proceso tiene algo que avisar, su módulo busca a quien ocupa el puesto que lo atiende (por permiso y
 alcance) y le manda una copia del aviso a cada persona. Los avisos de los procesos siempre quedan en la campana; si la
 clase del aviso lo pide, también sale un correo por la cola. La invitación de acceso, las credenciales temporales, el
-aviso de cambio de correo y el enlace para restablecer la contraseña van solo por correo, sin campana. Todo correo de un aviso pasa por tres guardias
-(carga oculta, buzón del puesto, correo solo institucional) y sale por Microsoft Graph con la cuenta de envío que conectó el admin. Lo que compete al puesto va al
+aviso de cambio de correo y el enlace para restablecer la contraseña van solo por correo, sin campana. Todo correo de un aviso pasa por cuatro guardias
+(correos automáticos apagados, CE-03; carga oculta; buzón del puesto; correo solo institucional) y sale por Microsoft Graph con la cuenta de envío que conectó el admin. Lo que compete al puesto va al
 buzón del puesto y, si el puesto aún no tiene buzón, espera hasta que el admin lo capture. El admin atiende todo desde
 «Correos y colas» y «Buzones de puesto»; la persona abre sus avisos desde la campana.
 
@@ -335,6 +335,9 @@ stateDiagram-v2
   `ChangeAlternativeMovesCareerGroup` y `SelectionFinishedWithPending`) va al buzón del puesto; el puesto es el
   nombramiento por el que la persona cubre lo avisado. Gana el buzón activo más específico (columnas vacías son
   comodín; a la par, el más viejo). Sin buzón, el correo espera.
+- `CE-03` — «Correos automáticos» (`core.mail_automatic`): apagado, solo sale por correo lo que alguien manda a propósito
+  (`SentByHand`: credenciales temporales, invitación o reenvío desde un botón, correo de prueba y «¿Olvidaste tu contraseña?»);
+  todo lo demás queda solo en la campana. Lo decide `SkipAutomaticMail`, el primer listener de `NotificationSending`.
 - `SEL-24` — con `staffing.selection_mail_automatic` apagado, `SelectionNotice` y sus hijas (los avisos de la orden de
   selección, también el de pendientes al buzón del puesto) no llevan el canal `mail`: no pasan por las guardias ni
   quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual, y también las credenciales temporales que manda el admin (CF-11). La decisión se toma al crear cada aviso (`SelectionNotice::via()`): un correo que ya estaba en cola al apagar el parámetro sí sale, y uno fallido que se reintenta a mano desde «Correos y colas» también. Un correo retenido para el buzón de un puesto antes de apagarlo se entrega cuando ese buzón exista (`DeliverHeldPositionMail` lo manda por `mail` sin consultar `via()`), y el administrador puede descartarlo en «Buzones de puesto».
