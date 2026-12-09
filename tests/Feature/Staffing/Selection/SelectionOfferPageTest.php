@@ -15,6 +15,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherPosition;
@@ -194,7 +195,7 @@ it('LV-01: toda ficha de un grupo con docente va en lila (assigned): la del doce
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
     $mine = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
-    $page = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->html());
+    $page = domOf(Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->set('picks', 'todos')->html());
     $theirs = $page->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
     $freeCard = $page->querySelector('[data-testid="selection-card-'.$free->id.'"]');
 
@@ -211,7 +212,7 @@ it('LV-01 y SEL-16: el grupo de quien trae elección previa dice «Elección pre
     $previo = $this->world->teacher(name: 'Docente Previo', entry: ['status' => SelectionEntryStatus::Done, 'prior_choice_at' => now(), 'position' => 0, 'slot_starts_at' => null, 'slot_ends_at' => null]);
     $prior = $this->world->group('P', [[4, '12:00', '13:00']], attributes: ['teacher_id' => $previo->id]);
 
-    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer');
+    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->set('picks', 'todos');
     $card = domOf($page->html())->querySelector('[data-testid="selection-card-'.$prior->id.'"]');
 
     expect($card->getAttribute('class'))->toContain('bg-assigned')
@@ -221,6 +222,118 @@ it('LV-01 y SEL-16: el grupo de quien trae elección previa dice «Elección pre
     selectionDrawer($this->dos->user)->call('open', $prior->id)
         ->assertSee('Su docente lo trae por elección previa')
         ->assertDontSee('Docente Previo');
+});
+
+/**
+ * El chip elegido del filtro «Grupos» (`aria-pressed`) y los que hay, en orden.
+ *
+ * @return array{pressed: list<string>, chips: list<string>}
+ */
+function selectionPicks(Testable $page): array
+{
+    $chips = iterator_to_array(domOf($page->html())->querySelectorAll('[data-testid="selection-picks"] button'));
+
+    return [
+        'pressed' => array_values(array_map(textOf(...), array_filter($chips, fn ($chip) => $chip->getAttribute('aria-pressed') === 'true'))),
+        'chips' => array_map(fn ($chip) => $chip->getAttribute('data-testid'), $chips),
+    ];
+}
+
+it('sin grupos todavía, el docente abre en «Grupos libres»', function () {
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'libres');
+
+    expect(selectionPicks($page))->toBe([
+        'pressed' => ['Grupos libres 1'],
+        'chips' => ['selection-picks-mios', 'selection-picks-libres', 'selection-picks-todos'],
+    ])->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull();
+});
+
+it('con al menos un grupo, el docente abre en «Mis grupos de …» y solo ve los suyos', function () {
+    $theirs = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->dos->id]);
+    $free = $this->world->group('X', [[4, '12:00', '13:00']]);
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'mios');
+    $dom = domOf($page->html());
+
+    expect(selectionPicks($page)['pressed'])->toBe(['Mis grupos de '.$this->world->term->name.' 1'])
+        ->and($dom->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull()
+        ->and($dom->querySelector('[data-testid="selection-card-'.$theirs->id.'"]'))->toBeNull()
+        ->and($dom->querySelector('[data-testid="selection-card-'.$free->id.'"]'))->toBeNull();
+});
+
+it('la jefatura abre en «Todos los grupos» y no tiene «Mis grupos de …»', function () {
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    $page = Livewire::actingAs($jefe)->test('staffing::pages.offer')->assertSet('picks', 'todos')->assertDontSee('Mis grupos de');
+
+    expect(selectionPicks($page))->toBe([
+        'pressed' => ['Todos los grupos 1'],
+        'chips' => ['selection-picks-libres', 'selection-picks-todos'],
+    ])->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull();
+});
+
+it('?grupos=todos gana sobre el filtro por omisión', function () {
+    $theirs = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->uno->id]);
+
+    $page = Livewire::withQueryParams(['grupos' => 'todos'])->actingAs($this->dos->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
+
+    expect(selectionPicks($page)['pressed'])->toBe(['Todos los grupos 2'])
+        ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$theirs->id.'"]'))->not->toBeNull();
+});
+
+it('tomar el primer grupo no cambia el filtro', function () {
+    $other = $this->world->group('X', [[2, '11:00', '12:00']]);
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'libres');
+
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+
+    $page->dispatch('selection-changed')->assertSet('picks', 'libres');
+    $page->call('$refresh')->assertSet('picks', 'libres');
+
+    expect($this->group->fresh()->teacher_id)->toBe($this->uno->id)
+        ->and(selectionPicks($page)['pressed'])->toBe(['Grupos libres 1'])
+        ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$other->id.'"]'))->not->toBeNull();
+});
+
+it('el encabezado dice departamento, modalidad y periodo con su rótulo', function () {
+    $meta = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meta"]');
+    $department = $this->world->department;
+
+    expect($meta->tagName)->toBe('DL')
+        ->and(array_map(textOf(...), iterator_to_array($meta->querySelectorAll('dt'))))->toBe(['Departamento', 'Modalidad', 'Periodo'])
+        ->and(array_map(textOf(...), iterator_to_array($meta->querySelectorAll('dd'))))->toBe([
+            $department->code.' '.$department->name,
+            $this->world->selection->modality->name,
+            $this->world->term->name,
+        ])
+        ->and(textOf($meta))->not->toContain('·')->not->toContain('grupos')->not->toContain('libre');
+});
+
+it('en su turno, «Terminar mi carga» es el único botón sólido de la franja', function () {
+    $until = $this->world->entryOf($this->uno)->slot_ends_at->setTimezone(config('app.timezone'))->format('G:i');
+    $bar = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-turn-bar"]');
+    $solid = array_filter(iterator_to_array($bar->querySelectorAll('.btn')), fn ($button) => preg_match('/\bbtn-(ghost|outline|link)\b/', $button->getAttribute('class')) === 0);
+
+    expect(array_values(array_map(fn ($button) => $button->getAttribute('data-testid'), $solid)))->toBe(['selection-finish'])
+        ->and($bar->querySelector('[data-testid="selection-order-open"]'))->not->toBeNull()
+        ->and(textOf($bar))->toContain('Es tu turno')->toContain('Tu turno termina a las '.$until)->not->toContain('·');
+});
+
+it('el medidor dice las horas frente a grupo con su margen', function () {
+    $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
+
+    expect(textOf($meter))->toBe('Tus horas frente a grupo 0 h de 5 h, con margen de 3 a 7 Te faltan de 3 a 7 h');
+});
+
+it('PL-03: con plaza administrativa el medidor sigue diciendo sus horas contra el tope de 42 h, sin banda', function () {
+    TeacherPosition::query()->where('teacher_id', $this->uno->id)->delete();
+    TeacherPosition::factory()->for($this->uno)->create(['kind' => PositionKind::Apoyo, 'base_hours' => 36, 'category' => 'IA08']);
+
+    $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
+
+    expect(textOf($meter))->toBe('Llevas 0 h, plaza administrativa: 36 h 36 de 42 h')
+        ->and(textOf($meter->querySelector('[data-testid="selection-meter-administrative"]')))->toBe('36 de 42 h');
 });
 
 it('LV-02: en el drawer el salón enlaza al mapa, el jefe ve al docente como ficha y nada se resuelve uno por uno', function () {
@@ -478,10 +591,10 @@ it('dice «mañana» para un turno del día siguiente y «en N días» para uno 
     $entry = $this->world->entryOf($this->dos);
 
     $entry->update(['slot_starts_at' => now()->addHours(25), 'slot_ends_at' => now()->addHours(25)->addMinutes(30)]);
-    Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->assertSee('mañana · lugar 2 de 2')->assertDontSee('días');
+    Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->assertSee('mañana, lugar 2 de 2')->assertDontSee('días');
 
     $entry->update(['slot_starts_at' => now()->addDays(3), 'slot_ends_at' => now()->addDays(3)->addMinutes(30)]);
-    Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->assertSee('en 3 días · lugar 2 de 2');
+    Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->assertSee('en 3 días, lugar 2 de 2');
 });
 
 it('cada refresco busca una sola vez la ficha del docente y su renglón en la cola', function () {
@@ -501,7 +614,7 @@ it('cada refresco busca una sola vez la ficha del docente y su renglón en la co
 it('SEL-05: el docente ve «Asignado» y no el nombre de quien lo tiene, ni en la ficha ni en el estado de Livewire', function () {
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
-    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->assertSeeHtml('data-testid="selection-taken"');
+    $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->set('picks', 'todos')->assertSeeHtml('data-testid="selection-taken"');
     preg_match('/data-testid="selection-card-'.$this->group->id.'".*?<\/button>/s', $page->html(), $card);
     expect($card[0])->toContain('Asignado')->not->toContain('Docente Uno')
         ->and(json_encode($page->snapshot))->not->toContain($this->uno->id);

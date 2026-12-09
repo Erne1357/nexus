@@ -16,7 +16,7 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <h2 id="offer-drawer-title" class="text-lg font-bold leading-snug"><x-core::subject-link :id="$group['subject_id'] ?? null" :name="$group['subject_name']" /></h2>
-            <p class="mt-1 text-sm text-neutral"><span class="font-mono">{{ $group['subject_code'] }}</span> · Grupo <span class="font-mono">{{ $group['code'] }}</span> · <x-core::career-tag :code="$group['career']" :name="$group['career_name'] ?? null" /></p>
+            <p class="mt-1 text-sm text-neutral"><span class="font-mono">{{ $group['subject_code'] }}</span>, grupo <span class="font-mono">{{ $group['code'] }}</span> <x-core::career-tag :code="$group['career']" :name="$group['career_name'] ?? null" /></p>
         </div>
         <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
     </header>
@@ -43,7 +43,7 @@
                 @else
                     @if ($showRanking)
                         <p class="flex items-baseline gap-2"><b class="font-mono text-4xl leading-none">{{ $group['rank'] }}</b>
-                            <span class="text-sm text-neutral">de <span class="font-mono">{{ $group['total'] }}</span> docentes{{ $group['is_mine'] ? ' · asignado a ti' : '' }}</span></p>
+                            <span class="text-sm text-neutral">de <span class="font-mono">{{ $group['total'] }}</span> docentes{{ $group['is_mine'] ? ', asignado a ti' : '' }}</span></p>
                     @endif
                     @php($others = array_values(array_filter($group['marks'], fn ($mark) => $mark !== RankingMark::Clash)))
                     @if ($group['marks'] !== [])
@@ -58,13 +58,13 @@
                             @if (in_array(RankingMark::Clash, $group['marks'], true))
                                 <div class="rounded-field border border-error/30 bg-error/10 px-3 py-2.5" data-testid="offer-clashes">
                                     <p class="flex items-center gap-1.5 text-sm font-semibold text-error">
-                                        <x-icon :name="RankingMark::Clash->icon()" class="h-4 w-4 shrink-0" aria-hidden="true" />Choca con tu horario
+                                        <x-icon :name="RankingMark::Clash->icon()" class="h-4 w-4 shrink-0" aria-hidden="true" />Se empalma con tu horario
                                     </p>
                                     @if ($clashes !== [])
                                         <ul class="mt-1.5 space-y-1 text-sm">
                                             @foreach ($clashes as $clash)
-                                                <li><span class="font-mono font-semibold">{{ $clash['code'] }}</span> · {{ $clash['subject_name'] }} · <span class="font-mono">{{ $clash['campus_code'] }}</span>
-                                                    <span class="text-neutral">@foreach ($clash['schedule'] as $line){{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span>@if (! $loop->last) · @endif @endforeach</span></li>
+                                                <li><span class="font-mono font-semibold">{{ $clash['code'] }}</span> {{ $clash['subject_name'] }}, <span class="font-mono">{{ $clash['campus_code'] }}</span>
+                                                    <span class="text-neutral">@foreach ($clash['schedule'] as $line){{ $line['days'] }} <span class="font-mono">{{ $line['time'] }}</span>@if (! $loop->last), @endif @endforeach</span></li>
                                             @endforeach
                                         </ul>
                                     @endif

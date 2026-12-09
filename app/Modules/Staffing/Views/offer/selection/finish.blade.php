@@ -22,9 +22,9 @@
 <x-modal wire:model="showFinish" :title="$confirming ? '¿Confirmar tu carga?' : '¿Terminar tu carga?'" box-class="max-w-xl" data-testid="selection-finish-modal">
     <div class="space-y-3">
         @if ($administrative !== null)
-            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }} · plaza administrativa: <b class="font-mono">{{ $administrative }}</b> h ({{ $hours + $administrative }} de {{ $cap }} h).</p>
+            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }}, y <b class="font-mono">{{ $administrative }}</b> h de plaza administrativa ({{ $hours + $administrative }} de {{ $cap }} h).</p>
         @else
-            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }} · frente a grupo: <b class="font-mono">{{ $base }}</b> h ({{ $low }} a {{ $high }}).</p>
+            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }}, de <b class="font-mono">{{ $base }}</b> h frente a grupo ({{ $low }} a {{ $high }}).</p>
         @endif
 
         @if ($groups !== [])
