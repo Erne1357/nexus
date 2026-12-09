@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
@@ -42,7 +43,7 @@ function criteriaOrder(): array
 
     return array_map(
         fn (array $row): array => ['name' => $row['name'], 'last' => $row['last']],
-        app(SelectionOrderQuery::class)->forSelection(test()->world->selection->fresh()),
+        app(SelectionOrderQuery::class)->forSelection(test()->world->selection->fresh(), app(Actor::class)->forUser(test()->world->admin)),
     );
 }
 

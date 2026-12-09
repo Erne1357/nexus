@@ -7,6 +7,7 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\DataOperations\GroupTeacher;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Support\Staffing\SelectionWorld;
@@ -88,4 +89,13 @@ it('HC-01: no asigna a un docente que se empalma consigo mismo', function () {
     expect(fn () => groupTeacherApply($this->group, 'XAXX010101000'))->toThrow(ValidationException::class, 'Docente Ficticio ya da');
 
     expect($this->group->fresh()->teacher_id)->toBeNull();
+});
+
+it('asigna y quita sin avisar al docente (los paquetes no mandan avisos uno por uno)', function () {
+    Notification::fake();
+
+    groupTeacherApply($this->group, $this->teacher->rfc);
+    groupTeacherApply($this->group, null);
+
+    Notification::assertNothingSent();
 });

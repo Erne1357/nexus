@@ -7,12 +7,14 @@ use App\Modules\CatalogValidation\Jobs\InviteReviewTeachersJob;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
 use App\Modules\Core\Actions\SendAccessInvitation;
+use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Faculty\Actions\AddAdscription;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Faculty\Actions\SetTeacherActive;
@@ -20,7 +22,10 @@ use App\Modules\Faculty\Actions\SyncTeacherAccess;
 use App\Modules\Faculty\Actions\UpdateTeacher;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Faculty\Queries\InvitationRelease;
+use App\Modules\Faculty\Queries\TeacherAccessQuery;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -99,6 +104,32 @@ it('AC-09: validar la revisión de docentes invita a los activos del departament
         ->and($log->properties['invited'])->toBe(2)
         ->and($log->properties['failed'])->toBe([])
         ->and($log->description)->toBe("Invitó a 2 docentes a activar su acceso al validar «{$this->review->title}»");
+});
+
+it('AC-09 y SEL-27: validar no invita al docente que carga el jefe; desde su ficha se le puede invitar a mano', function () {
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), true);
+    teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
+    $marked = teacherWithoutAccess($this->sc, 'BBBB800101BB1', 'beto@cdjuarez.tecnm.mx');
+    $marked->update(['loaded_by_head' => true]);
+    $byPosition = teacherWithoutAccess($this->sc, 'CCCC800101CC1', 'cora@cdjuarez.tecnm.mx');
+    TeacherPosition::factory()->for($byPosition)->honorarios()->create();
+
+    validateAllReviewed($this->review, $this->jefe);
+
+    expect(invitedEmails())->toBe(['ana@cdjuarez.tecnm.mx'])
+        ->and(app(TeacherAccessQuery::class)->invitationBlocker($marked->fresh()))->toBeNull()
+        ->and(app(TeacherAccessQuery::class)->invitationBlocker($byPosition->fresh()))->toBeNull();
+});
+
+it('AC-09 y SEL-27: con «Los de honorarios los carga el jefe» apagado, al de honorarios con «Según su plaza» se le invita como a cualquiera', function () {
+    $byPosition = teacherWithoutAccess($this->sc, 'CCCC800101CC1', 'cora@cdjuarez.tecnm.mx');
+    TeacherPosition::factory()->for($byPosition)->honorarios()->create();
+
+    validateAllReviewed($this->review, $this->jefe);
+
+    expect(HeadLoadsByPosition::enabled())->toBeFalse()
+        ->and($byPosition->fresh()->loaded_by_head)->toBeNull()
+        ->and(invitedEmails())->toBe(['cora@cdjuarez.tecnm.mx']);
 });
 
 it('AC-09: validar otro catálogo no invita a nadie', function () {

@@ -48,8 +48,10 @@ trait GuardsSelectionTurn
     {
         $entry = $this->ownEntry($selection, $teacher, $actor);
 
-        if ($entry->isPriorChoice()) {
-            throw ValidationException::withMessages(['group' => 'Tus grupos ya vienen de la elección previa: no tienes turno. Solo tu jefe de departamento o el JPD cambian tu carga (SEL-16).']);
+        if (! $entry->hasTurn()) {
+            throw ValidationException::withMessages(['group' => $entry->isPriorChoice()
+                ? 'Tus grupos ya vienen de la elección previa: no tienes turno. Solo tu jefe de departamento o el JPD cambian tu carga (SEL-16).'
+                : 'Tu carga la captura tu jefe de departamento o el JPD: no tienes turno (SEL-27).']);
         }
 
         if ($entry->status === SelectionEntryStatus::Done) {

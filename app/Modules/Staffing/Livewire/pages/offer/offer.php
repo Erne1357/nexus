@@ -446,7 +446,9 @@ new #[Title('Oferta Académica')] class extends Component
             'bar' => $this->turnBar($selection, $entry !== null, $turn, $data, $now),
             'band' => $entry === null ? null : LoadBand::classify($data['my_hours'], $data['base_hours'], $data['administrative_hours'] !== null),
             'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
-            'order' => $this->showOrder ? $order->forSelection($selection, $now) : [],
+            // SEL-27: lo carga el jefe (si además trae elección previa, gana la elección previa).
+            'headLoaded' => $entry?->isLoadedByHead() ?? false,
+            'order' => $this->showOrder ? $order->forSelection($selection, $context, $now) : [],
         ];
     }
 

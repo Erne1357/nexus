@@ -103,11 +103,12 @@ use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
 use App\Modules\Staffing\Rules\SelectionMail;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use App\Modules\Staffing\Rules\SelectionSlotMinutes;
+use App\Modules\Staffing\Rules\TeacherAssignmentMail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Módulo Staffing: ranking docente y asignación de docentes a los grupos (docs/dominio/modelo-de-datos.md,
@@ -208,13 +209,9 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         // MN-02: la misma closure en todos los módulos que la usan, así el menú consulta una vez.
         $loadInProgress = LoadProgressQuery::menuCondition();
-        $selectionOnScreen = static function (Actor $context): ?string {
-            $gate = Gate::forUser($context->user());
-
-            return app(SelectionTimetableQuery::class)->onScreen($context->loadTerm())->contains(fn (Selection $selection): bool => $gate->allows('view', $selection))
-                ? null
-                : 'No hay una orden de selección de tu departamento';
-        };
+        $selectionOnScreen = static fn (Actor $context): ?string => app(SelectionTimetableQuery::class)->hasOneInViewFor($context)
+            ? null
+            : 'No hay una orden de selección de tu departamento';
 
         return [
             new NavigationItem('Carga actual', 'staffing.current-load', 'o-table-cells', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, order: -1, whyUnavailable: $loadInProgress,
@@ -235,9 +232,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Oferta Académica', 'staffing.offer', 'o-squares-2x2', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::OfferView)),
             new NavigationItem('Orden de selección', 'staffing.offer', 'o-queue-list', NavigationArea::MiEspacio, whyUnavailable: $selectionOnScreen,
-                visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::SelectionView)
-                    && ! $context->allowsAny(StaffingPermission::OfferView)
-                    && ! $context->allowsAny(StaffingPermission::SelectionManage)),
+                visible: static fn (Actor $context): bool => app(SelectionTimetableQuery::class)->isLinkFor($context)),
             new NavigationItem('Solicitudes de cambio', 'staffing.change-requests', 'o-arrow-path-rounded-square', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::ChangeRequestView)
                     || $context->allowsAny(StaffingPermission::ChangeRequestDecide)
@@ -324,7 +319,9 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 type: SettingType::Integer, default: CampusTravel::DEFAULT_MINUTES, rules: ['min:0', 'max:240'], unit: 'minutos'),
             OfferRankingVisibility::definition(),
             SelectionMail::definition(),
+            SelectionOrderPeersVisibility::definition(),
             SelectionSlotMinutes::definition(),
+            TeacherAssignmentMail::definition(),
         ];
     }
 

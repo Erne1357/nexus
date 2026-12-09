@@ -13,9 +13,13 @@ use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\DecideExtraHours;
+use App\Modules\Staffing\Actions\Validation\MarkTeacherLoadReviewed;
+use App\Modules\Staffing\Actions\Validation\UnmarkTeacherLoadReviewed;
 use App\Modules\Staffing\Enums\ExtraHoursDecision;
 use App\Modules\Staffing\Enums\StaffingPermission;
+use App\Modules\Staffing\Enums\TeacherLoadReviewState;
 use App\Modules\Staffing\Jobs\RefreshTeacherLoads;
+use App\Modules\Staffing\Models\LoadTeacherReview;
 use App\Modules\Staffing\Models\TeacherExtraHoursDecision;
 use App\Modules\Staffing\Models\TeacherTermLoad;
 use App\Modules\Staffing\Queries\TeacherLoadRow;
@@ -43,6 +47,10 @@ use Mary\Traits\Toast;
  * departamentos ve el usuario (el permiso es de la modalidad, AZ-S17) y qué carga del departamento se muestra. El
  * departamento es el del jefe; con varios, o para Subdirección y admin, `?depto=<código>` lo elige. Entran quienes
  * ven la carga por docente (TeacherTermLoadPolicy::viewAny) y la policy se vuelve a preguntar en cada acción.
+ *
+ * VC-07 (tarea 1.131): cada docente dice si su carga está «Por revisar», «Revisada» o «Cambió desde la revisión» para
+ * este departamento; el mosaico y el filtro «Por revisar» (`?estado=por-revisar`) cuentan los dos que no están
+ * revisados, y el jefe o el JPD marcan o quitan la revisión en el drawer (LoadTeacherReviewPolicy::review).
  */
 new #[Title('Carga por docente')] class extends Component
 {
@@ -58,6 +66,9 @@ new #[Title('Carga por docente')] class extends Component
         TeacherLoadRow::FULL => ['Carga completa', 'success', 'o-check-circle'],
         TeacherLoadRow::HONORARIOS => ['Honorarios', 'draft', 'o-pencil-square'],
     ];
+
+    /** VC-07: el filtro «Por revisar» (`?estado=por-revisar`): los docentes sin marca o que cambiaron desde la revisión. */
+    private const string TO_REVIEW = 'por-revisar';
 
     /** Código del departamento; '' es el primero que puede ver. */
     #[Url(as: 'depto')]
@@ -130,7 +141,7 @@ new #[Title('Carga por docente')] class extends Component
 
     public function updatedState(): void
     {
-        $this->state = $this->state === 'todos' || array_key_exists($this->state, self::SECTIONS) ? $this->state : 'todos';
+        $this->state = in_array($this->state, ['todos', self::TO_REVIEW], true) || array_key_exists($this->state, self::SECTIONS) ? $this->state : 'todos';
     }
 
     public function updatedPlaza(): void
@@ -197,6 +208,29 @@ new #[Title('Carga por docente')] class extends Component
     }
 
     /**
+     * VC-07: marca revisada la carga del docente del drawer para el departamento de la página, con los grupos que hoy le
+     * cuenta el tablero.
+     */
+    public function markReviewed(TeacherLoadsBoardQuery $query, MarkTeacherLoadReviewed $action): void
+    {
+        [$term, $department, $teacher] = $this->authorizeReview($query);
+
+        $action->handle(Auth::user(), $term, $department, $teacher);
+        $this->success('Carga revisada', e("La carga de {$teacher->name} queda revisada mientras sus grupos no cambien."));
+    }
+
+    /**
+     * VC-07: le quita la marca; vuelve a «Por revisar».
+     */
+    public function unmarkReviewed(TeacherLoadsBoardQuery $query, UnmarkTeacherLoadReviewed $action): void
+    {
+        [$term, $department, $teacher] = $this->authorizeReview($query);
+
+        $action->handle(Auth::user(), $term, $department, $teacher);
+        $this->success('Revisión quitada', e("La carga de {$teacher->name} queda por revisar."));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function with(TeacherLoadsBoardQuery $query, EntityLinkUrls $links): array
@@ -213,19 +247,22 @@ new #[Title('Carga por docente')] class extends Component
         $visible = array_values(array_filter($board->rows, fn (TeacherLoadRow $row): bool => ($this->plaza === '' || in_array($this->plaza, $row->positionKinds, true))
             && ($needle === '' || str_contains(Str::of($row->name.' '.$row->rfc)->ascii()->lower()->toString(), $needle))));
 
-        $stateOptions = ['todos' => 'Todos', TeacherLoadRow::OVER => 'Exceden', TeacherLoadRow::NONE => 'Sin carga', TeacherLoadRow::PART => 'Libres', TeacherLoadRow::FULL => 'Completa', TeacherLoadRow::HONORARIOS => 'Honorarios'];
-        $stateCounts = array_map(fn (string $option): int => $option === 'todos'
-            ? count($visible)
-            : count(array_filter($visible, fn (TeacherLoadRow $row): bool => $row->status() === $option)), array_combine(array_keys($stateOptions), array_keys($stateOptions)));
+        $stateOptions = ['todos' => 'Todos', TeacherLoadRow::OVER => 'Exceden', TeacherLoadRow::NONE => 'Sin carga', TeacherLoadRow::PART => 'Libres', TeacherLoadRow::FULL => 'Completa', TeacherLoadRow::HONORARIOS => 'Honorarios', self::TO_REVIEW => 'Por revisar'];
+        $toReview = fn (TeacherLoadRow $row): bool => $board->reviewOf($row)->needsReview();
+        $stateCounts = array_map(fn (string $option): int => match ($option) {
+            'todos' => count($visible),
+            self::TO_REVIEW => count(array_filter($visible, $toReview)),
+            default => count(array_filter($visible, fn (TeacherLoadRow $row): bool => $row->status() === $option)),
+        }, array_combine(array_keys($stateOptions), array_keys($stateOptions)));
 
         $sections = [];
 
         foreach (self::SECTIONS as $status => [$title, $tone, $icon]) {
-            if ($this->state !== 'todos' && $this->state !== $status) {
+            if (! in_array($this->state, ['todos', self::TO_REVIEW, $status], true)) {
                 continue;
             }
 
-            $rows = array_values(array_filter($visible, fn (TeacherLoadRow $row): bool => $row->status() === $status));
+            $rows = array_values(array_filter($visible, fn (TeacherLoadRow $row): bool => $row->status() === $status && ($this->state !== self::TO_REVIEW || $toReview($row))));
 
             if ($rows !== []) {
                 $sections[$status] = ['title' => $title, 'tone' => $tone, 'icon' => $icon, 'rows' => $rows, 'totals' => $board->totals($rows)];
@@ -242,12 +279,17 @@ new #[Title('Carga por docente')] class extends Component
         }
         // La carga del departamento en la modalidad de la página (M1: una por departamento y modalidad).
         $loads = AcademicLoad::query()->where('term_id', $this->termId)->where('department_id', $this->departmentId)->where('modality_id', $this->modalityId)->get(['status']);
+        $states = array_map(fn (TeacherLoadRow $row): TeacherLoadReviewState => $board->reviewOf($row), $board->rows);
+        $department = KeyLookup::findOrFail(Department::query()->withTrashed(), $this->departmentId);
+        $term = KeyLookup::findOrFail(Term::query(), $this->termId);
+        $selectedTeacher = $selected === null ? null : KeyLookup::findOrFail(Teacher::query(), $selected->teacherId);
+        $drawerOpen = $selectedTeacher !== null && $this->showDrawer;
 
         return [
             ...$scope,
             'board' => $board,
-            'department' => KeyLookup::find(Department::query()->withTrashed(), $this->departmentId),
-            'term' => KeyLookup::find(Term::query(), $this->termId),
+            'department' => $department,
+            'term' => $term,
             'loads' => $loads,
             'totals' => $totals,
             'sections' => $sections,
@@ -257,7 +299,15 @@ new #[Title('Carga por docente')] class extends Component
             'campusTones' => array_flip(array_keys($totals['byCampus'])),
             'plazaOptions' => array_map(fn (PositionKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], PositionKind::cases()),
             'selected' => $selected,
-            'canDecide' => $selected !== null && $this->mayDecide(KeyLookup::findOrFail(Teacher::query(), $selected->teacherId)),
+            'canDecide' => $selectedTeacher !== null && $this->mayDecide($selectedTeacher),
+            // VC-07: cuántos faltan por revisar (sin marca o con cambios) y cuántos de ellos cambiaron desde la revisión.
+            'reviewCounts' => [
+                'toReview' => count(array_filter($states, fn (TeacherLoadReviewState $state): bool => $state->needsReview())),
+                'changed' => count(array_filter($states, fn (TeacherLoadReviewState $state): bool => $state === TeacherLoadReviewState::Changed)),
+            ],
+            'review' => $selected === null ? null : ($board->reviews[$selected->teacherId] ?? null),
+            'canReview' => $drawerOpen && $this->mayReview($department),
+            'selectionStatus' => $drawerOpen ? $query->liveSelectionStatusOf($term, $department, $this->modality(), $selectedTeacher) : null,
         ];
     }
 
@@ -346,5 +396,36 @@ new #[Title('Carga por docente')] class extends Component
     private function authorizeDecide(Teacher $teacher): void
     {
         abort_unless($this->mayDecide($teacher), 403);
+    }
+
+    /**
+     * VC-07: si el usuario marca la revisión de los docentes del departamento en la modalidad de la página
+     * (LoadTeacherReviewPolicy::review): para mostrar o no el botón.
+     */
+    private function mayReview(Department $department): bool
+    {
+        return Gate::allows('review', [LoadTeacherReview::class, $department, $this->modality()]);
+    }
+
+    /**
+     * VC-07: el periodo, el departamento y el docente del drawer, con la policy de marcar (403) y el docente todavía en
+     * el tablero del departamento (404).
+     *
+     * @return array{0: Term, 1: Department, 2: Teacher}
+     */
+    private function authorizeReview(TeacherLoadsBoardQuery $query): array
+    {
+        abort_if($this->teacherId === null, 403);
+
+        [$term, $department] = $this->authorizeView();
+        abort_unless($this->mayReview($department), 403);
+        abort_unless(array_any($this->board($query)->rows, fn (TeacherLoadRow $row): bool => $row->teacherId === $this->teacherId), 404);
+
+        return [$term, $department, KeyLookup::findOrFail(Teacher::query(), $this->teacherId)];
+    }
+
+    private function modality(): Modality
+    {
+        return KeyLookup::findOrFail(Modality::query()->withTrashed(), (string) $this->modalityId);
     }
 };

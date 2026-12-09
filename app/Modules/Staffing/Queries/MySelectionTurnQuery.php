@@ -16,15 +16,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * entrada por selección viva (publicada, en curso o en ronda extra, como 1.33) donde tiene renglón, con su lugar entre
  * todos los renglones con turno de la orden, su horario y si le toca ahora (la regla de SelectionTurnQuery::isTurnOf, calculada aquí
  * con los renglones ya cargados para no hacer una consulta por selección). Solo lee el renglón del docente que se pasa: el del Resumen es el ligado al usuario, nunca un id del
- * navegador. Un renglón de elección previa (SEL-16, sin turno) o que ya cerró (`done`, `unresolved`) no da entrada: no
- * le queda nada que tomar. En la ronda extra el horario es el de su hora extra. Dos consultas, sin importar cuántas
+ * navegador. Un renglón sin turno (elección previa, SEL-16, o lo carga el jefe, SEL-27) o que ya cerró (`done`,
+ * `unresolved`) no da entrada: no le queda nada que tomar. En la ronda extra el horario es el de su hora extra. Dos consultas, sin importar cuántas
  * selecciones sean.
  */
 final class MySelectionTurnQuery
 {
     /**
      * Ordenadas por inicio de su turno; `position` es el lugar guardado en la orden y `total` los renglones con turno
-     * de esa selección (sin los de elección previa).
+     * de esa selección (sin los que no tienen turno).
      *
      * @return list<array{selection_id: string, department: string, position: int, total: int, starts_at: ?CarbonImmutable, ends_at: ?CarbonImmutable, in_turn: bool}>
      */
@@ -40,7 +40,7 @@ final class MySelectionTurnQuery
 
         $totals = SelectionEntry::query()
             ->whereIn('selection_id', $entries->pluck('selection_id')->all())
-            ->whereNull('prior_choice_at')
+            ->withTurn()
             ->selectRaw('selection_id, count(*) as total')
             ->groupBy('selection_id')
             ->pluck('total', 'selection_id');
@@ -81,7 +81,7 @@ final class MySelectionTurnQuery
     }
 
     /**
-     * La regla de «le queda algo por tomar», en SQL: renglón con turno (sin elección previa, SEL-16) en una selección viva
+     * La regla de «le queda algo por tomar», en SQL: renglón con turno (SelectionEntry::hasTurn) en una selección viva
      * del periodo, esperando en la primera ronda o pendiente en la ronda extra; uno cerrado (`done`, `unresolved`) no.
      *
      * @param  Builder<SelectionEntry>  $entries
@@ -93,7 +93,7 @@ final class MySelectionTurnQuery
         $firstRound = array_values(array_diff($live, [SelectionStatus::ExtraRound->value]));
 
         return $entries
-            ->whereNull('prior_choice_at')
+            ->withTurn()
             ->where(fn (Builder $either) => $either
                 ->where(fn (Builder $first) => $first
                     ->where('status', SelectionEntryStatus::Waiting->value)
