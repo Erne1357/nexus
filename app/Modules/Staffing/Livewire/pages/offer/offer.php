@@ -407,7 +407,7 @@ new #[Title('Oferta Académica')] class extends Component
             return $assignable[$key] ??= Gate::allows('create', [GroupTeacherAssignment::class, new Group(['modality_id' => $modality, 'campus_id' => $campus, 'department_id' => $department])]);
         };
         $canAssign = fn (array $card): bool => $canAssignIn($card['modality_id'], $card['campus_id'], $card['department_id']);
-        // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente ve «Asignado».
+        // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente en la cola ve «De otro docente» (o «Elección previa»).
         $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->teachingDepartmentId()));
 
         $needle = self::fold($this->search);
