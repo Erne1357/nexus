@@ -78,10 +78,10 @@ it('a 390 px, el docente sin grupos abre su turno en «Todos los grupos» con lo
         ->assertScript("document.querySelector('[data-testid^=\"selection-strip-\"]').getBoundingClientRect().bottom <= window.innerHeight")
         ->assertScript("{$card}.top >= {$bar}.bottom && {$subject}.bottom <= window.innerHeight")
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->screenshot(filename: 'task-2b-turno-390')
+        ->screenshot(filename: 'oferta-seleccion-turno-390')
         ->resize(1280, 900)
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->screenshot(filename: 'task-2b-turno-1280')
+        ->screenshot(filename: 'oferta-seleccion-turno-1280')
         ->resize(390, 844)
         ->click('[data-testid="selection-card-'.$group->id.'"]')
         ->assertVisible('[data-testid="selection-rooms"]')
@@ -113,7 +113,7 @@ it('a 390 px, con más horas que su margen, la franja de su turno sigue en 180 p
         ->assertSee('Pasas tu margen por 3 h: honorarios por autorizar')
         ->assertScript("document.querySelector('[data-testid=\"selection-turn-bar\"]').getBoundingClientRect().height <= 180")
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->screenshot(filename: 'task-2b-margen-390')
+        ->screenshot(filename: 'oferta-seleccion-margen-390')
         ->assertNoJavaScriptErrors();
 });
 
@@ -143,41 +143,49 @@ it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la se
         ->assertSee('Significado de los colores')
         ->assertScript($states, 'clash,free,mine,taken')
         ->assertScript($noOverflow)
-        ->screenshot(filename: 'task-3-estados-1280')
+        ->screenshot(filename: 'oferta-seleccion-estados-1280')
         // El cajón dice lo mismo que la ficha: el grupo de otro docente en azul, el suyo con «Tu grupo».
         ->click('[data-testid="selection-card-'.$theirs->id.'"]')
         ->assertVisible('[data-testid="selection-owner"]')
         ->assertSeeIn('[data-testid="selection-owner"]', 'De otro docente')
         ->assertAttributeContains('[data-testid="selection-owner"]', 'class', 'bg-info/45')
-        ->screenshot(filename: 'task-3-cajon-otro-1280')
+        ->screenshot(filename: 'oferta-seleccion-cajon-otro-1280')
         ->click('[data-testid="selection-group-panel"] [aria-label="Cerrar el panel"]')
         ->click('[data-testid="selection-card-'.$own->id.'"]')
         ->assertVisible('[data-testid="selection-mine"]')
         ->assertSeeIn('[data-testid="selection-mine"]', 'Tu grupo')
-        ->screenshot(filename: 'task-3-cajon-tuyo-1280')
+        ->screenshot(filename: 'oferta-seleccion-cajon-propio-1280')
         ->click('[data-testid="selection-group-panel"] [aria-label="Cerrar el panel"]')
         ->resize(390, 844)
         // En celular la señalética va plegada tras su botón de 24 px, que se toca en 44 px (sigue 20 px hacia abajo), y se
         // abre con él; el refresco de cada 5 s no la vuelve a plegar.
         ->assertVisible('[data-testid="selection-legend-toggle"]')
         ->assertMissing('#selection-legend-list')
-        ->screenshot(filename: 'task-3-plegada-390')
+        ->screenshot(filename: 'oferta-seleccion-plegada-390')
         ->assertScript("(() => { const r = document.querySelector('[data-testid=\"selection-legend-toggle\"]').getBoundingClientRect(); return r.height + 20 >= 44 && document.elementFromPoint(r.left + r.width / 2, r.bottom + 18)?.closest('[data-testid=\"selection-legend-toggle\"]') !== null })()")
         ->click('[data-testid="selection-legend-toggle"]')
-        ->assertVisible('#selection-legend-list');
-
-    $page->script("window.selectionUpdates = {$updates}");
-    $page->wait(6)
-        ->assertScript("{$updates} > window.selectionUpdates")
         ->assertVisible('#selection-legend-list')
+        // Abierta, el botón ya no se extiende sobre el primer renglón: lo que hay 18 px debajo no es el botón.
+        ->assertScript("(() => { const r = document.querySelector('[data-testid=\"selection-legend-toggle\"]').getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.bottom + 18)?.closest('[data-testid=\"selection-legend-toggle\"]') === null })()");
+
+    // Se espera a que el refresco de cada 5 s haya salido de verdad (hasta unos 15 s), no un tiempo fijo.
+    $before = $page->script($updates);
+
+    for ($waited = 0; $waited < 15 && $page->script($updates) <= $before; $waited++) {
+        $page->wait(1);
+    }
+
+    $page->assertScript("{$updates} > {$before}")
+        ->assertVisible('#selection-legend-list')
+        ->assertAttribute('[data-testid="selection-legend-toggle"]', 'aria-expanded', 'true')
         ->assertScript($states, 'clash,free,mine,taken')
         ->assertScript($noOverflow)
-        ->screenshot(filename: 'task-3-estados-390')
+        ->screenshot(filename: 'oferta-seleccion-estados-390')
         ->resize(1280, 900);
 
     $page->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->assertScript($noOverflow)
-        ->screenshot(filename: 'task-3-estados-oscuro-1280')
+        ->screenshot(filename: 'oferta-seleccion-estados-oscuro-1280')
         ->assertNoJavaScriptErrors();
 });
 

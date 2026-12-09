@@ -819,7 +819,10 @@ it('SEL-05: el docente ve «De otro docente» y no el nombre de quien lo tiene, 
 it('SEL-05: a quien lo tomó el grupo le dice «Tu grupo»', function () {
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
-    Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSee('Tu grupo')->assertDontSeeHtml('data-testid="selection-taken"');
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertDontSeeHtml('data-testid="selection-taken"');
+    $mark = domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"] [data-assigned-mark="mine"]');
+
+    expect($mark)->not->toBeNull()->and(trim($mark->textContent))->toContain('Tu grupo');
 });
 
 it('SEL-05: el jefe sí ve el nombre de quien tiene el grupo', function () {
