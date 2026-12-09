@@ -31,6 +31,8 @@ use App\Modules\Core\Database\Seeders\DemoTermSeeder;
 use App\Modules\Core\Database\Seeders\OrgChartSeeder;
 use App\Modules\Core\Database\Seeders\TermHistorySeeder;
 use App\Modules\Core\Database\Seeders\TermOpeningDemoSeeder;
+use App\Modules\Core\DataOperations\AccessInvitationState;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\DataPackages\DataOperationRegistry;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -594,5 +596,15 @@ final class CoreServiceProvider extends ModuleServiceProvider
     private function demoModalityCodes(DemoContext $demo): array
     {
         return Modality::query()->whereIn('code', $demo->volume->modalities())->orderBy('code')->pluck('code')->all();
+    }
+
+    /**
+     * Los tipos de operación de paquetes de datos de Core (ADR-0042).
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [AccessInvitationState::class];
     }
 }

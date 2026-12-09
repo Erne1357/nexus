@@ -6,6 +6,7 @@ use App\Modules\CatalogValidation\Queries\HeadMailAddressQuery;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\RoutesMailAddress;
+use App\Modules\Core\Notifications\SentByHand;
 use App\Modules\Staffing\Rules\SelectionMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
@@ -24,7 +25,8 @@ use Illuminate\Notifications\AnonymousNotifiable;
  * «Oferta», que siempre se ve, así que el correo sale aunque el admin tenga oculta la carga académica.
  *
  * SEL-24: el correo de todos ellos sale solo con «Correos automáticos del orden de selección» encendido (SelectionMail);
- * se decide en via(), al mandar el aviso, así que lo que se mandó apagado no se reenvía al encenderlo.
+ * se decide en via(), al mandar el aviso, así que lo que se mandó apagado no se reenvía al encenderlo. Un aviso que alguien
+ * manda a propósito (SentByHand, CE-03; la corrección de acceso de SEL-32) no es automático y sí lleva correo.
  */
 abstract class SelectionNotice extends NexusNotification implements RoutesMailAddress, ShouldQueueAfterCommit
 {
@@ -66,7 +68,10 @@ abstract class SelectionNotice extends NexusNotification implements RoutesMailAd
             default => ['database'],
         };
 
-        return SelectionMail::automatic() ? $channels : array_values(array_diff($channels, ['mail']));
+        // SEL-24 apaga el correo automático; uno que alguien manda a propósito (SentByHand, CE-03) sale igual.
+        $byHand = $this instanceof SentByHand && $this->sentByHand();
+
+        return SelectionMail::automatic() || $byHand ? $channels : array_values(array_diff($channels, ['mail']));
     }
 
     public function mailAddressFor(User $user): ?string

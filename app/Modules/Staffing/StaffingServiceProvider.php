@@ -67,6 +67,7 @@ use App\Modules\Staffing\Database\Seeders\StaffingSupplyDemoSeeder;
 use App\Modules\Staffing\DataOperations\GroupTeacher;
 use App\Modules\Staffing\DataOperations\PriorChoiceState;
 use App\Modules\Staffing\DataOperations\RecomputeTerm;
+use App\Modules\Staffing\DataOperations\SelectionAccessHold;
 use App\Modules\Staffing\DataOperations\SelectionDraft;
 use App\Modules\Staffing\DataOperations\SelectionFixedOrder;
 use App\Modules\Staffing\Enums\ChangeRequestKind;
@@ -269,7 +270,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
      */
     public function dataOperations(): array
     {
-        return [SelectionDraft::class, SelectionFixedOrder::class, PriorChoiceState::class, GroupTeacher::class, RecomputeTerm::class];
+        return [SelectionDraft::class, SelectionFixedOrder::class, SelectionAccessHold::class, PriorChoiceState::class, GroupTeacher::class, RecomputeTerm::class];
     }
 
     /**

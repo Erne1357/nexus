@@ -62,6 +62,6 @@ it('el catálogo de todos los módulos se arma sin tipos repetidos', function ()
     $providers = array_map(fn (string $directory): ModuleServiceProvider => new ('App\\Modules\\'.basename($directory).'\\'.basename($directory).'ServiceProvider')(new Container), glob("{$root}/app/Modules/*", GLOB_ONLYDIR));
 
     expect(DataOperationRegistry::fromModules($providers)->all())->toHaveKeys([
-        'faculty.external_load', 'scheduling.group_room', 'staffing.selection_draft', 'staffing.prior_choice', 'staffing.group_teacher', 'staffing.recompute_term',
+        'core.access_invitation', 'facilities.room_block', 'faculty.external_load', 'faculty.teacher', 'scheduling.group_room', 'staffing.selection_access_hold', 'staffing.selection_draft', 'staffing.prior_choice', 'staffing.group_teacher', 'staffing.recompute_term',
     ]);
 });
