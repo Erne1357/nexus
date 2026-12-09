@@ -203,7 +203,8 @@ function selectionIconPath(string $name): string
 }
 
 it('LV-01: en su horario de selección el docente distingue su grupo, el de otro docente, el libre y el que se empalma', function () {
-    $theirs = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->dos->id]);
+    // El de otro docente también se empalma con el suyo y dura más de su hora: sigue siendo «de otro docente» y pinta su hora.
+    $theirs = $this->world->group('T', [[1, '09:00', '10:30']], attributes: ['teacher_id' => $this->dos->id]);
     $clash = $this->world->group('C', [[1, '09:00', '10:00']]);
     $free = $this->world->group('X', [[4, '12:00', '13:00']]);
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
@@ -223,6 +224,7 @@ it('LV-01: en su horario de selección el docente distingue su grupo, el de otro
         ->and($card($clash)->getAttribute('class'))->toContain('border-dashed')->toContain('repeating-linear-gradient')
         ->and($card($free)->getAttribute('class'))->toContain('bg-base-200')->not->toContain('assigned')->not->toContain('bg-info')->not->toContain('border-dashed')
         // Sobre el azul la hora y el «para» no van en `neutral` (2.8:1).
+        ->and(textOf($card($theirs)))->toContain('10:30')
         ->and($card($theirs)->querySelector('.text-neutral'))->toBeNull()
         ->and(implode(' ', array_map(fn ($group) => textOf($card($group)), [$this->group, $theirs, $clash, $free])))->not->toContain('Choca')->not->toContain('Tú');
 });
@@ -307,6 +309,36 @@ it('LV-01 y SEL-16: el grupo de quien trae elección previa dice «Elección pre
     selectionDrawer($this->dos->user)->call('open', $prior->id)
         ->assertSee('Su docente lo trae por elección previa')
         ->assertDontSee('Docente Previo');
+});
+
+it('LV-01: en el cajón, el docente de la cola ve el grupo de otro docente como en su ficha, en azul y sin el nombre, y el suyo con «Tu grupo»', function () {
+    $theirs = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->dos->id]);
+    GroupSession::query()->where('group_id', $theirs->id)->update(['room_id' => $this->room->id]);
+    $previo = $this->world->teacher(name: 'Docente Previo', entry: ['status' => SelectionEntryStatus::Done, 'prior_choice_at' => now(), 'position' => 0, 'slot_starts_at' => null, 'slot_ends_at' => null]);
+    $prior = $this->world->group('P', [[4, '12:00', '13:00']], attributes: ['teacher_id' => $previo->id]);
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+
+    $panel = fn ($group, string $box) => domOf(selectionDrawer($this->uno->user)->call('open', $group->id)->html())->querySelector('[data-testid="'.$box.'"]');
+
+    expect($panel($theirs, 'selection-owner')->getAttribute('class'))->toContain('bg-info/45')->not->toContain('bg-assigned')
+        ->and(textOf($panel($theirs, 'selection-owner')))->toStartWith('De otro docente Este grupo ya fue asignado')->toContain('A1')->not->toContain('Docente Dos')
+        // Sobre el azul, «salón» no va en `neutral` (2.8:1).
+        ->and($panel($theirs, 'selection-owner')->querySelector('.text-neutral'))->toBeNull()
+        ->and($panel($theirs, 'selection-owner')->querySelector('[data-testid="selection-taken"]')->getAttribute('class'))->toContain('text-info')
+        ->and(textOf($panel($prior, 'selection-owner')))->toBe('Elección previa Su docente lo trae por elección previa')
+        ->and($panel($this->group, 'selection-mine')->getAttribute('class'))->toContain('bg-assigned-border/30')->toContain('border-s-8')
+        ->and(textOf($panel($this->group, 'selection-mine')->querySelector('[data-assigned-mark="mine"]')))->toBe('Tu grupo');
+});
+
+it('LV-01: la jefatura ve en el cajón el grupo tomado en lila y quién lo tiene, como siempre', function () {
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    $owner = domOf(selectionDrawer($jefe)->call('open', $this->group->id)->html())->querySelector('[data-testid="selection-owner"]');
+
+    expect($owner->getAttribute('class'))->toContain(AssignedSurface::SURFACE)->toContain(AssignedSurface::BORDER)->not->toContain('bg-info')
+        ->and(textOf($owner->querySelector('[data-entity="teacher"]')))->toBe('Docente Uno')
+        ->and(textOf($owner->querySelector('.text-neutral')))->toBe('salón');
 });
 
 /**
@@ -458,7 +490,10 @@ it('en su turno, «Terminar mi carga» es el único botón sólido de la franja'
 it('el medidor dice las horas frente a grupo con su margen', function () {
     $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
 
-    expect(textOf($meter))->toBe('Tus horas frente a grupo 0 h de 5 h, con margen de 3 a 7 Te faltan de 3 a 7 h');
+    // En celular el rótulo no se pinta y la cifra lleva delante «Llevas»: «Llevas 0 h de 5 h, con margen de 3 a 7».
+    expect(textOf($meter))->toBe('Tus horas frente a grupo Llevas 0 h de 5 h, con margen de 3 a 7 Te faltan de 3 a 7 h')
+        ->and($meter->querySelector('p')->getAttribute('class'))->toContain('max-md:hidden')
+        ->and(textOf($meter->querySelector('.md\\:hidden')))->toBe('Llevas');
 });
 
 it('PL-03: con plaza administrativa el medidor sigue diciendo sus horas contra el tope de 42 h, sin banda', function () {

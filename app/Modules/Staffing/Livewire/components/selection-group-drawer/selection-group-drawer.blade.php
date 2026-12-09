@@ -6,8 +6,10 @@
     su turno, «Soltar grupo». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
     Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
-    para quien asigna, quien lo tiene es `x-core::teacher-link`; el docente ve solo «Asignado» o «Elección previa», sin
-    nombre (SEL-05). Lo suyo va en lila con el riel y «Tú» (LV-01). Los ids los prepara la clase (prime).
+    para quien asigna, quien lo tiene es `x-core::teacher-link`. Para el docente de la cola ($inQueue) el cajón dice lo
+    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «De otro docente» o «Elección
+    previa», sin nombre (SEL-05), y el suyo en lila fuerte con «Tu grupo». La jefatura sigue con LV-01: «Asignado» o
+    quien lo tiene, en lila con el riel. Los ids los prepara la clase (prime).
 --}}
 @use('App\Modules\Core\Support\AssignedSurface')
 @use('App\Modules\Scheduling\Validation\Minutes')
@@ -82,16 +84,16 @@
                     </dl>
 
                     @if ($card['taken'] && ! $card['mine'])
-                        <div class="{{ AssignedSurface::SURFACE }} flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field border {{ AssignedSurface::BORDER }} py-2.5 ps-5 pe-3 text-sm" data-testid="selection-owner">
+                        <div class="{{ $inQueue ? 'bg-info/45' : AssignedSurface::SURFACE }} flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field border {{ $inQueue ? 'border-info text-base-content' : AssignedSurface::BORDER }} py-2.5 {{ $inQueue ? 'ps-3' : 'ps-5' }} pe-3 text-sm" data-testid="selection-owner">
                             @if ($card['teacher'] !== null)
                                 <span>{{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }}</span>
                                 <x-core::teacher-link :id="$card['teacher_id']" :name="$card['teacher']" />
                             @else
-                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'])
+                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'De otro docente'] : []))
                                 <span>{{ ($card['prior'] ?? false) ? 'Su docente lo trae por elección previa' : 'Este grupo ya fue asignado' }}</span>
                             @endif
                             @foreach ($card['room_refs'] ?? [] as $room)
-                                <span class="inline-flex items-center gap-1">@if ($loop->first)<span class="text-neutral">salón</span>@endif<span><x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last),@endif</span></span>
+                                <span class="inline-flex items-center gap-1">@if ($loop->first)<span class="{{ $inQueue ? 'text-base-content' : 'text-neutral' }}">salón</span>@endif<span><x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last),@endif</span></span>
                             @endforeach
                             @if ($assigning)
                                 <span class="basis-full">Si lo asignas a otro, se le quita.</span>
@@ -113,8 +115,8 @@
                         @enderror
                     @elseif (! $assigning)
                         @if ($card['mine'])
-                            <div role="note" class="{{ AssignedSurface::SURFACE }} flex items-start gap-2.5 rounded-field border {{ AssignedSurface::BORDER }} py-2.5 ps-5 pe-3 text-sm" data-testid="selection-mine">
-                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'])
+                            <div role="note" class="{{ $inQueue ? 'border-2 border-s-8 border-assigned-border bg-assigned-border/30 ps-3 text-assigned-content' : AssignedSurface::SURFACE.' border '.AssignedSurface::BORDER.' ps-5' }} flex items-start gap-2.5 rounded-field py-2.5 pe-3 text-sm" data-testid="selection-mine">
+                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'] + ($inQueue ? ['markLabel' => 'Tu grupo'] : []))
                                 <div>
                                     <p class="font-semibold">Es tuyo{{ ($card['prior'] ?? false) ? ' por elección previa' : '' }}</p>
                                     <p>

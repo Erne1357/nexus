@@ -4,7 +4,7 @@
     y los días como marcas en cada una. Una hora sin grupos, o sin ninguno con el filtro, es un renglón bajo («No tienes
     grupo a esta hora» bajo «Mis grupos de …» sin búsqueda). Para el docente de la cola, el encabezado de la caja es
     «Significado de los colores» con los cuatro estados de sus fichas (excepción de LV-01; no se pega arriba: la franja
-    del turno ya ocupa ese lugar). En celular va plegada tras un botón de 24 px, como la leyenda de cadenas de la
+    del turno ya ocupa ese lugar). En celular va plegada tras un botón de 24 px (se toca en 44), como la leyenda de cadenas de la
     retícula: abierta mide unos 180 px y la primera ficha libre ya no se vería al abrir el turno. En celular la hora va arriba de sus fichas,
     en una columna. Espera $strips, $data, $inQueue, $picks y $search.
 --}}
@@ -12,10 +12,11 @@
 @use('App\Modules\Scheduling\Validation\Minutes')
 <section aria-label="Grupos por hora" data-testid="selection-timetable" class="overflow-hidden rounded-box border border-base-300 bg-base-100">
     @if ($inQueue)
-        {{-- wire:ignore: es fija, y así el refresco de 5 s no la vuelve a plegar en celular. --}}
-        <div x-data="{ open: false }" wire:ignore class="flex flex-wrap items-center justify-between gap-x-7 gap-y-2.5 border-b border-base-300 bg-base-200/60 px-4 py-3.5 max-md:px-2 max-md:py-0" data-testid="selection-legend">
+        {{-- Abierta en celular, sigue abierta tras el refresco de 5 s: el morph de Livewire conserva el estado de Alpine (lo prueba SelectionFlowTest). --}}
+        <div x-data="{ open: false }" class="flex flex-wrap items-center justify-between gap-x-7 gap-y-2.5 border-b border-base-300 bg-base-200/60 px-4 py-3.5 max-md:px-2 max-md:py-0" data-testid="selection-legend">
             <p id="selection-legend-title" class="text-[13px] font-medium uppercase tracking-[0.09em] text-neutral max-md:hidden">Significado de los colores</p>
-            <button type="button" class="btn btn-ghost btn-xs w-full justify-between text-[13px] font-medium uppercase tracking-[0.09em] text-neutral md:hidden" aria-controls="selection-legend-list" x-bind:aria-expanded="open.toString()" aria-expanded="false" x-on:click="open = ! open" data-testid="selection-legend-toggle">
+            {{-- Se ve de 24 px y se toca en 44: su ::after sigue 20 px hacia abajo, sobre la hora del primer renglón, que no se toca. --}}
+            <button type="button" class="btn btn-ghost btn-xs relative w-full justify-between text-[13px] font-medium uppercase tracking-[0.09em] text-neutral after:absolute after:inset-x-0 after:top-0 after:-bottom-5 md:hidden" aria-controls="selection-legend-list" x-bind:aria-expanded="open.toString()" aria-expanded="false" x-on:click="open = ! open" data-testid="selection-legend-toggle">
                 Significado de los colores<x-icon name="o-chevron-down" class="h-4 w-4" aria-hidden="true" />
             </button>
             <div id="selection-legend-list" class="max-md:hidden max-md:w-full max-md:px-2 max-md:pb-3" x-bind:class="{ 'max-md:hidden': ! open }">

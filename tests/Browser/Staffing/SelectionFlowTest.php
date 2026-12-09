@@ -122,12 +122,14 @@ it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la se
     $uno = $world->teacher(base: 5, name: 'Docente Uno');
     $dos = $world->teacher(base: 5, slotStartsAt: CarbonImmutable::now()->addMinutes(25), position: 2, name: 'Docente Dos');
     selectionFlowTeacher($uno, 'docente.uno');
-    $world->group('A', [[1, '09:00', '10:00'], [3, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
-    $world->group('B', [[2, '09:00', '10:00']], attributes: ['teacher_id' => $dos->id]);
+    $own = $world->group('A', [[1, '09:00', '10:00'], [3, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
+    $theirs = $world->group('B', [[2, '09:00', '10:00']], attributes: ['teacher_id' => $dos->id]);
     $world->group('C', [[1, '09:00', '10:00']]);
     $world->group('D', [[4, '09:00', '10:00']]);
     $states = "[...document.querySelectorAll('[data-testid=\"selection-timetable\"] [data-state]')].map((card) => card.dataset.state).sort().join()";
     $noOverflow = 'document.documentElement.scrollWidth <= document.documentElement.clientWidth';
+    // Las peticiones de Livewire que ya salieron: el refresco de cada 5 s es una más.
+    $updates = "performance.getEntriesByType('resource').filter((entry) => entry.initiatorType === 'fetch' && entry.name.includes('/update')).length";
 
     $page = visit('/login')
         ->resize(1280, 900)
@@ -142,11 +144,31 @@ it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la se
         ->assertScript($states, 'clash,free,mine,taken')
         ->assertScript($noOverflow)
         ->screenshot(filename: 'task-3-estados-1280')
+        // El cajón dice lo mismo que la ficha: el grupo de otro docente en azul, el suyo con «Tu grupo».
+        ->click('[data-testid="selection-card-'.$theirs->id.'"]')
+        ->assertVisible('[data-testid="selection-owner"]')
+        ->assertSeeIn('[data-testid="selection-owner"]', 'De otro docente')
+        ->assertAttributeContains('[data-testid="selection-owner"]', 'class', 'bg-info/45')
+        ->screenshot(filename: 'task-3-cajon-otro-1280')
+        ->click('[data-testid="selection-group-panel"] [aria-label="Cerrar el panel"]')
+        ->click('[data-testid="selection-card-'.$own->id.'"]')
+        ->assertVisible('[data-testid="selection-mine"]')
+        ->assertSeeIn('[data-testid="selection-mine"]', 'Tu grupo')
+        ->screenshot(filename: 'task-3-cajon-tuyo-1280')
+        ->click('[data-testid="selection-group-panel"] [aria-label="Cerrar el panel"]')
         ->resize(390, 844)
-        // En celular la señalética va plegada tras su botón y se abre con él.
+        // En celular la señalética va plegada tras su botón de 24 px, que se toca en 44 px (sigue 20 px hacia abajo), y se
+        // abre con él; el refresco de cada 5 s no la vuelve a plegar.
         ->assertVisible('[data-testid="selection-legend-toggle"]')
         ->assertMissing('#selection-legend-list')
+        ->screenshot(filename: 'task-3-plegada-390')
+        ->assertScript("(() => { const r = document.querySelector('[data-testid=\"selection-legend-toggle\"]').getBoundingClientRect(); return r.height + 20 >= 44 && document.elementFromPoint(r.left + r.width / 2, r.bottom + 18)?.closest('[data-testid=\"selection-legend-toggle\"]') !== null })()")
         ->click('[data-testid="selection-legend-toggle"]')
+        ->assertVisible('#selection-legend-list');
+
+    $page->script("window.selectionUpdates = {$updates}");
+    $page->wait(6)
+        ->assertScript("{$updates} > window.selectionUpdates")
         ->assertVisible('#selection-legend-list')
         ->assertScript($states, 'clash,free,mine,taken')
         ->assertScript($noOverflow)

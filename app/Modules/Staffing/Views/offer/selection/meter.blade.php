@@ -1,7 +1,8 @@
 {{--
     La cuenta de horas de la barra del turno (SEL-05): «Tus horas frente a grupo», «N h» y «de B h, con margen de B−2 a
     B+2», la barra con la banda del margen y la marca de las horas frente a grupo (PL-01), y qué le falta o cuánto se pasa
-    (en celular, al lado de la barra). Espera $hours, $base y $compact.
+    (en celular, al lado de la barra). En celular el rótulo no se pinta y la línea dice «Llevas 9 h de 20 h, con margen de
+    18 a 22». Espera $hours, $base y $compact.
     Con plaza administrativa (PL-03; $administrative con sus horas y $cap con el tope) no hay banda: «Llevas N h, plaza
     administrativa: A h» y debajo «N+A de 42 h»; en el tope, «ya no te caben clases».
 --}}
@@ -32,10 +33,10 @@
     </div>
 @else
 <div role="group" aria-label="Tus horas frente a grupo" @class(['grid gap-1.5 md:border-s md:border-base-300 md:ps-5 max-md:min-w-0 max-md:flex-1 max-md:gap-1', 'min-w-[18rem]' => ! $compact, 'min-w-[16rem]' => $compact]) data-testid="selection-meter">
-    {{-- En celular el rótulo no se pinta (el grupo lo lleva en aria-label), para que la barra pegada no crezca. --}}
+    {{-- En celular el rótulo no se pinta (el grupo lo lleva en aria-label), para que la barra pegada no crezca; la cifra lleva «Llevas». --}}
     <p class="text-[11.5px] font-medium uppercase leading-tight tracking-[0.09em] text-neutral max-md:hidden">Tus horas frente a grupo</p>
     <p class="flex flex-wrap items-baseline gap-x-1.5 text-sm">
-        <span><b class="font-mono text-[15px] leading-tight md:text-2xl">{{ $hours }}</b> h</span>
+        <span><span class="md:hidden">Llevas </span><b class="font-mono text-[15px] leading-tight md:text-2xl">{{ $hours }}</b> h</span>
         <span class="text-neutral">de <b class="font-mono text-base-content">{{ $base }}</b> h, con margen de {{ $low }} a {{ $high }}</span>
     </p>
     <div class="grid gap-1.5 max-md:flex max-md:items-center max-md:gap-3">

@@ -421,8 +421,9 @@ new #[Title('Oferta Académica')] class extends Component
         $own = in_array(true, array_column($strips, 'mine'), true);
         // Una sola vez (ni el refresco ni tomar o soltar un grupo lo mueven): sin elegir, o al abrir con un «mios» que hoy
         // saldría vacío (una pestaña de ayer), quien tiene grupos en el horario ve los suyos y los demás, la jefatura
-        // incluida, todos: el horario nunca abre vacío y el grupo que toma se queda a la vista.
-        if ($this->picks === '' || ($this->opening && $this->picks === 'mios' && ! $own)) {
+        // incluida, todos: el horario nunca abre vacío y el grupo que toma se queda a la vista. Quien deja de verla como
+        // docente (la selección terminó y es jefatura, decisión 8) ya no tiene «Mis grupos de …»: pasa a todos.
+        if ($this->picks === '' || ($this->opening && $this->picks === 'mios' && ! $own) || ($teacher === null && $this->picks === 'mios')) {
             $this->picks = $own ? 'mios' : 'todos';
         }
         $strips = array_map(fn (array $strip): array => $strip + [
