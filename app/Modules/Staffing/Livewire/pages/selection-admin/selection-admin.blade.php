@@ -215,7 +215,7 @@
                         <x-alert title="El catálogo de salones del departamento aún no está validado" description="Mientras no lo esté no se ofrece ningún salón: los docentes toman los grupos sin salón y la jefatura lo asigna." icon="o-exclamation-triangle" class="alert-warning mb-4" data-testid="rooms-not-validated" />
                     @endunless
                     <ul class="mb-4 list-disc pl-5 text-sm text-neutral">
-                        <li>Le cabe el grupo y le sobran 10 lugares o menos; si ninguno queda, se ofrece el más chico libre que le cabe.</li>
+                        <li>Le cabe el grupo. Una sala o un laboratorio al que le sobran más de 10 lugares también se puede elegir, con un aviso y después de los demás.</li>
                         <li>Los laboratorios son solo para materias de laboratorio.</li>
                         <li>Las salas se apartan para las materias de sala.</li>
                     </ul>

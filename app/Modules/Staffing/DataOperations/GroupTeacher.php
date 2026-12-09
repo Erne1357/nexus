@@ -11,6 +11,7 @@ use App\Modules\Scheduling\DataOperations\Concerns\ResolvesBusinessKeys;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Actions\UnassignTeacher;
+use Closure;
 
 /**
  * `staffing.group_teacher` (paquetes de datos, ADR-0042): que un grupo tenga a un docente (por RFC) o a ninguno
@@ -46,39 +47,44 @@ final class GroupTeacher implements DataOperation
     public function prepare(array $fields): PreparedOperation
     {
         $group = $this->group($this->term($fields['periodo']), $fields['grupo']);
-        $teacher = $fields['docente'] === null ? null : $this->teacher($fields['docente']);
+        $rfc = $fields['docente'];
+        // Un docente que da de alta una operación anterior del mismo paquete (faculty.teacher) todavía no existe al
+        // preparar: se busca otra vez al aplicar, y si sigue sin existir el paquete falla completo, también en el simulacro.
+        $known = $rfc === null ? null : Teacher::withTrashed()->where('rfc', mb_strtoupper(trim($rfc)))->first();
+        $resolve = fn (): ?Teacher => $rfc === null ? null : ($known ?? $this->teacher($rfc));
 
-        return new readonly class($this->assign, $this->unassign, $group, $teacher, $fields['motivo'], self::groupLabel($group)) implements PreparedOperation
+        return new readonly class($this->assign, $this->unassign, $group, $resolve, $fields['motivo'], self::groupLabel($group)) implements PreparedOperation
         {
             public function __construct(
                 private AssignTeacher $assign,
                 private UnassignTeacher $unassign,
                 private Group $group,
-                private ?Teacher $teacher,
+                private Closure $resolve,
                 private string $reason,
                 private string $label,
             ) {}
 
             public function apply(User $actor): OperationOutcome
             {
+                $teacher = ($this->resolve)();
                 $current = $this->group->fresh()->teacher_id;
 
-                if ($current === $this->teacher?->getKey()) {
-                    return OperationOutcome::unchanged($this->teacher === null
+                if ($current === $teacher?->getKey()) {
+                    return OperationOutcome::unchanged($teacher === null
                         ? "El grupo {$this->label} ya no tiene docente"
-                        : "El grupo {$this->label} ya es de {$this->teacher->name} ({$this->teacher->rfc})");
+                        : "El grupo {$this->label} ya es de {$teacher->name} ({$teacher->rfc})");
                 }
 
-                if ($this->teacher === null) {
+                if ($teacher === null) {
                     $previous = Teacher::withTrashed()->whereKey($current)->first();
                     $this->unassign->handle($this->group, $actor, $this->reason, notify: false);
 
                     return OperationOutcome::changed("Quita a {$previous?->name} ({$previous?->rfc}) del grupo {$this->label}");
                 }
 
-                $this->assign->handle($this->group, $this->teacher, $actor, $this->reason, notify: false);
+                $this->assign->handle($this->group, $teacher, $actor, $this->reason, notify: false);
 
-                return OperationOutcome::changed("Asigna a {$this->teacher->name} ({$this->teacher->rfc}) al grupo {$this->label}");
+                return OperationOutcome::changed("Asigna a {$teacher->name} ({$teacher->rfc}) al grupo {$this->label}");
             }
         };
     }

@@ -9,6 +9,7 @@
     elegido; al abrir, el de ahora).
 --}}
 @use('App\Modules\Facilities\Enums\RoomType')
+@use('App\Modules\Staffing\Rules\RoomEligibility')
 <section class="space-y-2" aria-labelledby="assign-teacher-title" data-testid="selection-assign-panel">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="assign-teacher-title" class="text-base font-bold">Docente</h3>
@@ -54,8 +55,11 @@
             $roomLabel = fn (array $room): string => $room['code'].' · '.(RoomType::tryFrom($room['type'])?->label() ?? $room['type']).' · '.$room['capacity'].' lugares'
                 .($room['capacity'] === $card['capacity'] ? ' · justo' : '')
                 .(($room['reason'] ?? null) !== null ? ' — '.$room['reason'] : '');
+            // SEL-03: una sala o un laboratorio sobrado se puede elegir, con su aviso.
+            $surplus = fn (array $room): string => ($type = RoomType::tryFrom($room['type'])) !== null && RoomEligibility::isOversized($type, $room['capacity'], $card['capacity'])
+                ? ', le sobran '.($room['capacity'] - $card['capacity']).' lugares' : '';
             $groups = array_filter([
-                'Recomendado' => array_map(fn ($room) => ['id' => $room['id'], 'name' => $roomLabel($room)], $managerRooms['recommended']),
+                'Recomendado' => array_map(fn ($room) => ['id' => $room['id'], 'name' => $roomLabel($room).$surplus($room)], $managerRooms['recommended']),
                 'Otros salones (con aviso o rechazo al guardar)' => array_map(fn ($room) => ['id' => $room['id'], 'name' => $roomLabel($room)], $managerRooms['others']),
             ]);
         @endphp

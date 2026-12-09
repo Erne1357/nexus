@@ -506,8 +506,9 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 ## Reglas que aplican
 
 - `SEL-01` a `SEL-04` — salones elegibles: activos, del campus del grupo, del departamento que imparte el grupo (GD-01; enmienda de la tarea 1.120: antes «de la selección»), confirmados
-  en su revisión validada, sin bloqueo y libres en todas las sesiones; tipo según la materia; capacidad de cupo a
-  cupo + 10 en salas y laboratorios; reserva de salas. El servidor lo vuelve a revisar al tomar.
+  en su revisión validada, sin bloqueo y libres en todas las sesiones; tipo según la materia; en salas y
+  laboratorios, primero los de cupo a cupo + 10 y después los más grandes, que se pueden elegir con el aviso
+  «Le sobran N lugares» (enmienda de la tarea 1.143); reserva de salas. El servidor lo vuelve a revisar al tomar.
 - `SEL-23` — durante su orden de selección, el Inicio del docente es «Oferta Académica» (con su perfil Docente y renglón vivo); `?mapa=1` abre el mapa.
 - `GD-01` — un grupo que imparte otro departamento entra a la orden de selección de ese departamento, con sus salones propios y sin préstamo.
 - `EXP-06` (supuesto por confirmar) — una materia que está en la experiencia del docente solo por una equivalente no lleva «Fuera de tu experiencia académica» y el drawer dice «En tu experiencia académica por equivalencia con <clave>».
