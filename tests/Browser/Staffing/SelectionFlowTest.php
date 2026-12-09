@@ -10,7 +10,7 @@ use Tests\Support\Staffing\SelectionWorld;
 
 /*
 | Flujo de la orden de selección en el navegador (tarea 1.33): con la selección publicada, el docente en turno abre la
-| oferta, toma un grupo con su salón desde la pestaña Lista y termina su carga; el docente siguiente ve el grupo tomado.
+| oferta, busca el salón en la pestaña Lista, toma el grupo con él y termina su carga; el docente siguiente ve el grupo tomado.
 | Son dos pruebas, cada una con su sesión. Nombres ficticios.
 */
 
@@ -20,12 +20,13 @@ function selectionFlowTeacher(Teacher $teacher, string $username): void
     $teacher->user->update(['username' => $username]);
 }
 
-it('el docente en su turno toma grupo y salón y termina su carga', function () {
+it('el docente en su turno busca el salón, toma grupo y salón y termina su carga', function () {
     $world = SelectionWorld::create();
     $uno = $world->teacher(base: 5, name: 'Docente Uno');
     selectionFlowTeacher($uno, 'docente.uno');
     $group = $world->group('A', [[1, '09:00', '10:00'], [3, '09:00', '10:00']]);
     $room = $world->room('A1');
+    $other = $world->room('B7');
 
     visit('/login')
         ->fill('username', 'docente.uno')
@@ -36,6 +37,13 @@ it('el docente en su turno toma grupo y salón y termina su carga', function () 
         ->assertSee('Es tu turno')
         ->click('[data-testid="selection-card-'.$group->id.'"]')
         ->assertVisible('[data-testid="selection-rooms"]')
+        // El buscador filtra la lista de salones en el navegador.
+        ->type('[data-testid="selection-room-search"]', 'b7')
+        ->assertMissing('input[name="selection-room"][value="'.$room->id.'"]')
+        ->assertVisible('input[name="selection-room"][value="'.$other->id.'"]')
+        ->type('[data-testid="selection-room-search"]', 'zz')
+        ->assertVisible('[data-testid="selection-room-search-empty"]')
+        ->type('[data-testid="selection-room-search"]', '')
         ->click('input[name="selection-room"][value="'.$room->id.'"]')
         ->click('[data-testid="selection-take"]')
         ->assertVisible('[data-testid="selection-finish"]')

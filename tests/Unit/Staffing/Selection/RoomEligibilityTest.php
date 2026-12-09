@@ -23,19 +23,25 @@ function systemsRooms(): array
     ];
 }
 
-it('SEL-03: cupo 28 puede 703 y 705 pero no 701', function () {
+it('SEL-03: cupo 28 puede todas las salas libres: primero las del rango y después las que le sobran más de 10', function () {
     $result = RoomEligibility::evaluate(RequiredSpace::SalaComputo, 28, systemsRooms(), []);
 
-    expect($result['eligible'])->toBe(['703', '705'])
-        ->and($result['rejected']['701'])->toBe('Le sobran más de 10 lugares')
-        ->and($result['rejected']['706'])->toBe('Le sobran más de 10 lugares');
+    expect($result['eligible'])->toBe(['703', '705', '706', '701'])
+        ->and($result['rejected'])->toBe([]);
 });
 
-it('SEL-03: cupo 15 en laboratorio, sin ninguno en rango, ofrece solo el 702', function () {
+it('SEL-03: cupo 15 en laboratorio, sin ninguno en el rango, ofrece los dos, el más chico primero', function () {
     $result = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 15, systemsRooms(), []);
 
-    expect($result['eligible'])->toBe(['702'])
-        ->and($result['rejected']['707'])->toBe('Le sobran más de 10 lugares');
+    expect($result['eligible'])->toBe(['702', '707'])
+        ->and($result['rejected'])->toBe([]);
+});
+
+it('SEL-03: solo una sala o un laboratorio con más de 10 lugares de sobra lleva el aviso', function () {
+    expect(RoomEligibility::isOversized(RoomType::SalaComputo, 31, 20))->toBeTrue()
+        ->and(RoomEligibility::isOversized(RoomType::SalaComputo, 30, 20))->toBeFalse()
+        ->and(RoomEligibility::isOversized(RoomType::Laboratorio, 41, 20))->toBeTrue()
+        ->and(RoomEligibility::isOversized(RoomType::Aula, 80, 20))->toBeFalse();
 });
 
 it('SEL-03: un salón que no le cabe al grupo se rechaza', function () {
@@ -52,7 +58,7 @@ it('SEL-01: un salón ocupado o bloqueado no se ofrece', function () {
 
     $result = RoomEligibility::evaluate(RequiredSpace::SalaComputo, 28, $rooms, []);
 
-    expect($result['eligible'])->toBe(['706'])
+    expect($result['eligible'])->toBe(['706', '701'])
         ->and($result['rejected']['703'])->toBe('Ocupado a esa hora')
         ->and($result['rejected']['705'])->toBe('Bloqueado');
 });
@@ -102,7 +108,7 @@ it('SEL-04: con 4 salas libres y 4 grupos de sala pendientes a esa hora, la bás
 it('SEL-04: con 4 libres y 3 pendientes, la básica sí puede', function () {
     $result = RoomEligibility::evaluate(null, 28, systemsRooms(), ['1|09:00' => 1]);
 
-    expect($result['eligible'])->toBe(['703', '705']);
+    expect($result['eligible'])->toBe(['703', '705', '706', '701']);
 });
 
 it('SEL-04: basta una hora sin reserva para apartar las salas', function () {

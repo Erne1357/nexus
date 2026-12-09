@@ -17,6 +17,7 @@ use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\AssignedSurface;
+use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
@@ -885,6 +886,28 @@ it('SEL-01: el jefe no ve ni puede asignar un salón sin dueño o sin validar en
 
     expect($this->group->fresh()->teacher_id)->toBeNull()
         ->and(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(0);
+});
+
+it('SEL-03: una sala a la que le sobran más de 10 lugares se puede elegir, con su aviso, después de las del rango y con el buscador de salones', function () {
+    $sala = $this->world->group('S', [[2, '09:00', '10:00']], space: RequiredSpace::SalaComputo);
+    $this->world->room('S35', RoomType::SalaComputo, 35);
+    $sobrada = $this->world->room('S45', RoomType::SalaComputo, 45);
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    selectionDrawer($jefe)->call('open', $sala->id)->assertSee('45 lugares, le sobran 15 lugares');
+
+    selectionDrawer($this->uno->user)
+        ->call('open', $sala->id)
+        ->assertSeeHtml('data-testid="selection-room-search"')
+        ->assertSee('de preferencia, de')
+        ->assertSeeInOrder(['Se pueden elegir', 'S35', 'Sobran 5', 'S45', 'Le sobran 15 lugares'])
+        ->assertDontSee('No se pueden elegir')
+        ->set('roomId', $sobrada->id)
+        ->call('take')
+        ->assertHasNoErrors();
+
+    expect($sala->fresh()->teacher_id)->toBe($this->uno->id)
+        ->and(GroupSession::query()->where('group_id', $sala->id)->value('room_id'))->toBe($sobrada->id);
 });
 
 it('SEL-07: con turno compartido nombra a todos los que están en turno', function () {
