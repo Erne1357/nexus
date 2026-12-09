@@ -24,6 +24,7 @@ final class MailKinds
         'ChangeRequestMovedTeacherGroups' => 'Cambió el horario de tus grupos',
         'TeacherAssignmentChanged' => 'Cambió tu asignación de grupos',
         'SelectionTurnPublished' => 'Turno de selección publicado',
+        'SelectionAccessHeld' => 'Corrección del acceso a la selección',
         'SelectionTurnStarting' => 'Turno de selección por empezar',
         'SelectionExtraRoundScheduled' => 'Ronda extra de selección',
         'SelectionFinishedWithPending' => 'Selección terminada con pendientes',
