@@ -370,6 +370,40 @@ it('SEL-27: en su «Oferta Académica» quien carga el jefe ve un aviso en lugar
         ->assertDontSeeHtml('data-testid="selection-head-loaded"');
 });
 
+it('SEL-27: en la «Oferta» de la selección, quien carga el jefe ve su grupo como «Tu grupo» y nada lo invita a tomar o soltar un grupo', function () {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $head = headEntryTeacher($world, 'Docente Del Jefe');
+    RoleAssignment::factory()->for($head->user)->create(['role' => Role::Docente]);
+    $own = $world->group('A', [[1, '09:00', '10:00']], attributes: ['teacher_id' => $head->id]);
+    $free = $world->group('B', [[2, '09:00', '10:00']]);
+    $clash = $world->group('C', [[1, '09:00', '10:00']]);
+
+    $page = Livewire::actingAs($head->user)->test('staffing::pages.offer')
+        ->assertSet('picks', 'mios')
+        ->assertSeeHtml('data-testid="selection-head-loaded"')
+        ->assertSeeHtml('data-testid="selection-order-open"')
+        ->assertDontSeeHtml('data-testid="selection-turn-bar"');
+    $card = domOf($page->html())->querySelector('[data-testid="selection-card-'.$own->id.'"]');
+
+    expect($card?->getAttribute('data-state'))->toBe('mine')
+        ->and(textOf($card))->toContain('Tu grupo');
+
+    $drawer = Livewire::actingAs($head->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $world->selection->id]);
+
+    foreach ([$own, $free, $clash] as $group) {
+        $drawer->call('open', $group->id)
+            ->assertSee('Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.')
+            ->assertDontSee('Eliges solo en tu turno.')
+            ->assertDontSee('Puedes tomarla')
+            ->assertDontSee('Suéltalo para tomar este.')
+            ->assertDontSee('Lo puedes soltar')
+            ->assertDontSeeHtml('data-testid="selection-take"')
+            ->assertDontSeeHtml('data-testid="selection-release"');
+    }
+
+    $drawer->call('open', $own->id)->assertSee('Tu grupo');
+});
+
 describe('con los turnos que mueve el administrador (SEL-25, SEL-28 a SEL-30)', function () {
     it('SEL-27: aunque su renglón trajera horas, no es el primer turno, no está en su turno, no vence y no recibe avisos', function () {
         Notification::fake();

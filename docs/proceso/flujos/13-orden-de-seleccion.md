@@ -29,7 +29,9 @@ Con el orden fijo manda el orden del departamento: quien viene en él conserva s
 honorarios, y solo choca la ficha que dice «Lo carga el jefe», que rechaza publicar (no los demás recálculos); de los
 que no vienen, entran sin turno los de elección previa y los que carga el jefe. Si ese docente abre «Oferta
 Académica», en lugar de la barra del turno ve «Tu carga la captura la jefatura de tu departamento», con el botón
-«Orden de selección», y el cajón del grupo le dice lo mismo en lugar de «Eliges solo en tu turno».
+«Orden de selección»; sus fichas son las de los cuatro estados del docente de la cola («Tu grupo» los que le asignó la
+jefatura) y el cajón del grupo le dice lo mismo en lugar de «Eliges solo en tu turno», sin invitarlo a tomar ni a soltar
+un grupo.
 
 La asignación por ranking del jefe está en [Asignación docente](12-asignacion-docente.md); las dos conviven sobre la
 misma carga.

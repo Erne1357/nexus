@@ -142,7 +142,8 @@
                                 <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
                                     <p class="font-semibold">Fuera de tu experiencia académica</p>
-                                    <p>No está en tu experiencia académica ni en tu historial. Puedes tomarla; queda en tu historial.</p>
+                                    {{-- SEL-27: a quien carga el jefe no se le invita a tomar ni a soltar nada. --}}
+                                    <p>No está en tu experiencia académica ni en tu historial.@unless ($entry->isLoadedByHead()) Puedes tomarla; queda en tu historial.@endunless</p>
                                 </div>
                             </div>
                         @endif
@@ -151,7 +152,9 @@
                                 <x-icon name="o-x-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
                                     <p class="font-semibold">Se empalma con tu {{ $card['clash_with'] }}</p>
-                                    <p>Suéltalo para tomar este.</p>
+                                    @unless ($entry?->isLoadedByHead())
+                                        <p>Suéltalo para tomar este.</p>
+                                    @endunless
                                 </div>
                             </div>
                         @endif
