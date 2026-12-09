@@ -32,7 +32,8 @@
     </div>
 @else
 <div role="group" aria-label="Tus horas frente a grupo" @class(['grid gap-1.5 md:border-s md:border-base-300 md:ps-5 max-md:min-w-0 max-md:flex-1 max-md:gap-1', 'min-w-[18rem]' => ! $compact, 'min-w-[16rem]' => $compact]) data-testid="selection-meter">
-    <p class="text-[11.5px] font-medium uppercase leading-tight tracking-[0.09em] text-neutral">Tus horas frente a grupo</p>
+    {{-- En celular el rótulo no se pinta (el grupo lo lleva en aria-label), para que la barra pegada no crezca. --}}
+    <p class="text-[11.5px] font-medium uppercase leading-tight tracking-[0.09em] text-neutral max-md:hidden">Tus horas frente a grupo</p>
     <p class="flex flex-wrap items-baseline gap-x-1.5 text-sm">
         <span><b class="font-mono text-[15px] leading-tight md:text-2xl">{{ $hours }}</b> h</span>
         <span class="text-neutral">de <b class="font-mono text-base-content">{{ $base }}</b> h, con margen de {{ $low }} a {{ $high }}</span>

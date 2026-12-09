@@ -67,9 +67,8 @@ use Mary\Traits\Toast;
  * usa el mismo modal como «Confirmar mi carga» (SEL-14, FinishMyLoad::confirm). Se refresca cada 5 s. Al tocar una ficha se abre el
  * drawer del grupo (`staffing::components.selection-group-drawer`), que toma, suelta o, para quien tiene
  * `staffing.teacher.assign` sobre el grupo, asigna a mano. El docente sale siempre del usuario de la sesión. Filtros:
- * materia en `?q=` y «Mis grupos de {periodo}», «Grupos libres» y «Todos los grupos» en `?grupos=` (sin elegir: la
- * jefatura, todos; el docente con algún grupo, los suyos; sin ninguno, los libres). Con varias selecciones a la vista,
- * `?depto=` elige.
+ * materia en `?q=` y «Mis grupos de {periodo}», «Grupos libres» y «Todos los grupos» en `?grupos=` (sin elegir: el
+ * docente con algún grupo en el horario, los suyos; los demás, todos). Con varias selecciones a la vista, `?depto=` elige.
  */
 new #[Title('Oferta Académica')] class extends Component
 {
@@ -101,7 +100,7 @@ new #[Title('Oferta Académica')] class extends Component
 
     /**
      * En el horario de selección: 'mios', 'libres' o 'todos'; '' sin elegir, y se resuelve una sola vez al pintar el
-     * horario por primera vez (selectionView).
+     * horario por primera vez (selectionView), igual que un «mios» que al abrir saldría vacío.
      */
     #[Url(as: 'grupos', except: '')]
     public string $picks = '';
@@ -135,12 +134,16 @@ new #[Title('Oferta Académica')] class extends Component
     /** Si ve su lugar en el ranking (SEL-21), una vez por petición. */
     private ?bool $rankingMemo = null;
 
+    /** Si esta petición abre la página (mount): solo entonces se revisa el «mios» que trae la URL. */
+    private bool $opening = false;
+
     public function mount(Actor $context): void
     {
         abort_unless($context->allowsAny(StaffingPermission::OfferView) || $context->allowsAny(StaffingPermission::SelectionView), 403);
 
         $this->updatedState();
         $this->updatedPicks();
+        $this->opening = true;
     }
 
     public function updatedState(): void
@@ -415,10 +418,12 @@ new #[Title('Oferta Académica')] class extends Component
             'mios' => fn (array $card): bool => $card['mine'],
         ];
         $strips = SelectionTimetableQuery::strips($data);
-        // Sin elegir, una sola vez (ni el refresco ni tomar un grupo lo mueven): la jefatura, todos; el docente, sus grupos
-        // si ya tiene alguno en el horario y, si no, los libres, para que su turno nunca abra en un horario vacío.
-        if ($this->picks === '' || ($teacher === null && $this->picks === 'mios')) {
-            $this->picks = $teacher === null ? 'todos' : (in_array(true, array_column($strips, 'mine'), true) ? 'mios' : 'libres');
+        $own = in_array(true, array_column($strips, 'mine'), true);
+        // Una sola vez (ni el refresco ni tomar o soltar un grupo lo mueven): sin elegir, o al abrir con un «mios» que hoy
+        // saldría vacío (una pestaña de ayer), quien tiene grupos en el horario ve los suyos y los demás, la jefatura
+        // incluida, todos: el horario nunca abre vacío y el grupo que toma se queda a la vista.
+        if ($this->picks === '' || ($this->opening && $this->picks === 'mios' && ! $own)) {
+            $this->picks = $own ? 'mios' : 'todos';
         }
         $strips = array_map(fn (array $strip): array => $strip + [
             'visible' => array_values(array_filter($strip['groups'], fn (array $card): bool => $matches($card) && $filters[$this->picks]($card))),

@@ -239,11 +239,11 @@ function selectionPicks(Testable $page): array
     ];
 }
 
-it('sin grupos todavía, el docente abre en «Grupos libres»', function () {
-    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'libres');
+it('sin grupos todavía, el docente abre en «Todos los grupos»', function () {
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
 
     expect(selectionPicks($page))->toBe([
-        'pressed' => ['Grupos libres 1'],
+        'pressed' => ['Todos los grupos 1'],
         'chips' => ['selection-picks-mios', 'selection-picks-libres', 'selection-picks-todos'],
     ])->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull();
 });
@@ -273,27 +273,77 @@ it('la jefatura abre en «Todos los grupos» y no tiene «Mis grupos de …»', 
     ])->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull();
 });
 
-it('?grupos=todos gana sobre el filtro por omisión', function () {
-    $theirs = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->uno->id]);
+it('?grupos= gana sobre el filtro por omisión', function () {
+    $mine = $this->world->group('T', [[2, '11:00', '12:00']], attributes: ['teacher_id' => $this->uno->id]);
 
-    $page = Livewire::withQueryParams(['grupos' => 'todos'])->actingAs($this->dos->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
+    $page = Livewire::withQueryParams(['grupos' => 'libres'])->actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'libres');
 
-    expect(selectionPicks($page)['pressed'])->toBe(['Todos los grupos 2'])
-        ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$theirs->id.'"]'))->not->toBeNull();
+    expect(selectionPicks($page)['pressed'])->toBe(['Grupos libres 1'])
+        ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull()
+        ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$mine->id.'"]'))->toBeNull();
+
+    Livewire::withQueryParams(['grupos' => 'todos'])->actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
 });
 
-it('tomar el primer grupo no cambia el filtro', function () {
+it('tomar el primer grupo no cambia el filtro y su ficha sigue a la vista, ya como suya', function () {
     $other = $this->world->group('X', [[2, '11:00', '12:00']]);
-    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'libres');
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
 
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
 
-    $page->dispatch('selection-changed')->assertSet('picks', 'libres');
-    $page->call('$refresh')->assertSet('picks', 'libres');
+    $page->dispatch('selection-changed')->assertSet('picks', 'todos');
+    $page->call('$refresh')->assertSet('picks', 'todos');
+    $taken = domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]');
 
     expect($this->group->fresh()->teacher_id)->toBe($this->uno->id)
-        ->and(selectionPicks($page)['pressed'])->toBe(['Grupos libres 1'])
+        ->and(selectionPicks($page)['pressed'])->toBe(['Todos los grupos 2'])
+        ->and($taken?->querySelector('[data-assigned-mark="mine"]'))->not->toBeNull()
         ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$other->id.'"]'))->not->toBeNull();
+});
+
+it('un ?grupos=mios de una pestaña vieja, sin grupos suyos en el horario, abre en «Todos los grupos»; con grupos, en los suyos', function () {
+    Livewire::withQueryParams(['grupos' => 'mios'])->actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
+
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+
+    Livewire::withQueryParams(['grupos' => 'mios'])->actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'mios');
+});
+
+it('quien suelta su último grupo estando en «Mis grupos de …» se queda ahí', function () {
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'mios');
+
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('release')->assertHasNoErrors();
+
+    $page->dispatch('selection-changed')->assertSet('picks', 'mios');
+    $page->call('$refresh')->assertSet('picks', 'mios');
+
+    expect($this->group->fresh()->teacher_id)->toBeNull()
+        ->and(selectionPicks($page)['pressed'])->toBe(['Mis grupos de '.$this->world->term->name.' 0']);
+});
+
+it('un valor de ?grupos= que no existe sigue la regla por omisión', function () {
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take')->assertHasNoErrors();
+
+    Livewire::withQueryParams(['grupos' => 'nada'])->actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'mios');
+    Livewire::withQueryParams(['grupos' => 'nada'])->actingAs($this->dos->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
+});
+
+it('la jefatura con ?grupos=mios abre en «Todos los grupos»', function () {
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
+
+    $page = Livewire::withQueryParams(['grupos' => 'mios'])->actingAs($jefe)->test('staffing::pages.offer')->assertSet('picks', 'todos');
+
+    expect(selectionPicks($page)['pressed'])->toBe(['Todos los grupos 1']);
+});
+
+it('quien solo tiene un grupo sin horario abre en «Todos los grupos», no en un horario vacío', function () {
+    $this->world->group('S', [], attributes: ['teacher_id' => $this->uno->id]);
+
+    $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'todos');
+
+    expect(textOf(domOf($page->html())->querySelector('[data-testid="selection-meter"]')))->toContain('5 h de 5 h')
+        ->and(domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"]'))->not->toBeNull();
 });
 
 it('el encabezado dice departamento, modalidad y periodo con su rótulo', function () {
@@ -334,6 +384,25 @@ it('PL-03: con plaza administrativa el medidor sigue diciendo sus horas contra e
 
     expect(textOf($meter))->toBe('Llevas 0 h, plaza administrativa: 36 h 36 de 42 h')
         ->and(textOf($meter->querySelector('[data-testid="selection-meter-administrative"]')))->toBe('36 de 42 h');
+});
+
+it('el drawer pone el horario en su renglón y debajo «Semestre N»', function () {
+    $group = $this->world->group('B', [[1, '09:00', '10:00'], [2, '11:00', '13:00']], attributes: ['semester' => 2]);
+
+    $sub = domOf(selectionDrawer($this->uno->user)->call('open', $group->id)->html())->querySelector('[data-testid="selection-group-panel"] header p');
+
+    expect(textOf($sub->querySelector('span.block')))->not->toBe('')->not->toContain('emestre')
+        ->and(textOf($sub))->toEndWith('Semestre 2')->not->toContain(', semestre');
+});
+
+it('PL-03: el drawer de quien pasaría el tope de 42 h lo dice en otra frase', function () {
+    TeacherPosition::query()->where('teacher_id', $this->uno->id)->delete();
+    TeacherPosition::factory()->for($this->uno)->create(['kind' => PositionKind::Apoyo, 'base_hours' => 36, 'category' => 'IA08']);
+    $over = $this->world->group('B', [[2, '09:00', '10:00']], theory: 8, practice: 0);
+
+    $after = domOf(selectionDrawer($this->uno->user)->call('open', $over->id)->html())->querySelector('[data-testid="selection-after"]');
+
+    expect(textOf($after))->toBe('Con este grupo llevarías 8 h, y 36 h de plaza administrativa (44 de 42 h). Pasas el tope: no puedes tomarlo');
 });
 
 it('LV-02: en el drawer el salón enlaza al mapa, el jefe ve al docente como ficha y nada se resuelve uno por uno', function () {

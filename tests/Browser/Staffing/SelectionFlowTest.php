@@ -49,7 +49,7 @@ it('el docente en su turno toma grupo y salón y termina su carga', function () 
         ->and($world->entryOf($uno)->status)->not->toBe(SelectionEntryStatus::Waiting);
 });
 
-it('a 390 px, el docente sin grupos abre su turno en «Grupos libres» con los tres filtros a la vista, la franja de 180 px o menos y una ficha libre debajo, y la toma', function () {
+it('a 390 px, el docente sin grupos abre su turno en «Todos los grupos» con los tres filtros a la vista, la franja de 180 px o menos y una ficha libre debajo, y la toma sin que se vaya', function () {
     $world = SelectionWorld::create();
     $uno = $world->teacher(base: 5, name: 'Docente Uno');
     selectionFlowTeacher($uno, 'docente.uno');
@@ -58,8 +58,9 @@ it('a 390 px, el docente sin grupos abre su turno en «Grupos libres» con los t
     $box = fn (string $selector): string => "document.querySelector('{$selector}').getBoundingClientRect()";
     $bar = $box('[data-testid="selection-turn-bar"]');
     $card = $box('[data-testid="selection-card-'.$group->id.'"]');
+    $subject = $box('[data-testid="selection-card-'.$group->id.'"] .line-clamp-2');
 
-    $page = visit('/login')
+    visit('/login')
         ->resize(390, 844)
         ->fill('username', 'docente.uno')
         ->fill('password', 'password')
@@ -68,30 +69,52 @@ it('a 390 px, el docente sin grupos abre su turno en «Grupos libres» con los t
         ->navigate('/mi-espacio/oferta')
         ->assertSee('Es tu turno')
         ->assertSee('Tu turno termina a las')
-        ->assertAttribute('[data-testid="selection-picks-libres"]', 'aria-pressed', 'true')
+        ->assertAttribute('[data-testid="selection-picks-todos"]', 'aria-pressed', 'true')
         // Los tres filtros caben a lo ancho, sin desplazar su caja.
         ->assertScript("[...document.querySelectorAll('[data-testid=\"selection-picks\"] button')].every((chip) => { const r = chip.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth }) && document.querySelectorAll('[data-testid=\"selection-picks\"] button').length === 3")
         ->assertScript("(() => { const box = document.querySelector('[data-testid=\"selection-picks\"]').parentElement; return box.scrollWidth <= box.clientWidth })()")
         ->assertScript("{$bar}.height <= 180")
-        // El primer renglón de hora y la ficha libre se ven al abrir, debajo de la franja.
+        // El primer renglón de hora y la materia de la ficha libre se ven al abrir, debajo de la franja.
         ->assertScript("document.querySelector('[data-testid^=\"selection-strip-\"]').getBoundingClientRect().bottom <= window.innerHeight")
-        ->assertScript("{$card}.top >= {$bar}.bottom && {$card}.top < window.innerHeight")
+        ->assertScript("{$card}.top >= {$bar}.bottom && {$subject}.bottom <= window.innerHeight")
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->screenshot(filename: 'task-2-turno-390')
+        ->screenshot(filename: 'task-2b-turno-390')
         ->resize(1280, 900)
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->screenshot(filename: 'task-2-turno-1280')
+        ->screenshot(filename: 'task-2b-turno-1280')
         ->resize(390, 844)
         ->click('[data-testid="selection-card-'.$group->id.'"]')
         ->assertVisible('[data-testid="selection-rooms"]')
         ->click('input[name="selection-room"][value="'.$room->id.'"]')
         ->click('[data-testid="selection-take"]')
         ->waitForText('Tomaste')
-        // Tomar el primer grupo no cambia el filtro.
-        ->assertAttribute('[data-testid="selection-picks-libres"]', 'aria-pressed', 'true')
+        // Tomar el primer grupo no cambia el filtro y su ficha sigue a la vista, ya como suya.
+        ->assertAttribute('[data-testid="selection-picks-todos"]', 'aria-pressed', 'true')
+        ->assertVisible('[data-testid="selection-card-'.$group->id.'"] [data-assigned-mark="mine"]')
         ->assertNoJavaScriptErrors();
 
     expect($group->fresh()->teacher_id)->toBe($uno->id);
+});
+
+it('a 390 px, con más horas que su margen, la franja de su turno sigue en 180 px o menos', function () {
+    $world = SelectionWorld::create();
+    $uno = $world->teacher(base: 5, name: 'Docente Uno');
+    selectionFlowTeacher($uno, 'docente.uno');
+    $world->group('A', [[1, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
+    $world->group('B', [[2, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
+
+    visit('/login')
+        ->resize(390, 844)
+        ->fill('username', 'docente.uno')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/mi-espacio/oferta')
+        ->assertSee('Pasas tu margen por 3 h: honorarios por autorizar')
+        ->assertScript("document.querySelector('[data-testid=\"selection-turn-bar\"]').getBoundingClientRect().height <= 180")
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->screenshot(filename: 'task-2b-margen-390')
+        ->assertNoJavaScriptErrors();
 });
 
 it('SEL-30: el administrador abre «Turnos del día» y da más tiempo a un turno; ve su fin nuevo, el siguiente no se mueve, el cajón sobrevive al refresco y no hay desborde a 390 px', function () {
@@ -151,8 +174,8 @@ it('el docente siguiente ve el grupo tomado por el anterior', function () {
         ->navigate('/mi-espacio/oferta')
         ->assertSee('En turno: Docente Uno')
         ->assertSee('Docente Uno')
-        // Sin grupos abre en «Grupos libres»: el tomado está en «Todos los grupos».
-        ->click('[data-testid="selection-picks-todos"]')
+        // Sin grupos abre en «Todos los grupos», con el grupo tomado a la vista.
+        ->assertAttribute('[data-testid="selection-picks-todos"]', 'aria-pressed', 'true')
         ->assertVisible('[data-testid="selection-card-'.$group->id.'"]')
         ->assertNoJavaScriptErrors();
 });

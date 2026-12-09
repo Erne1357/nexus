@@ -42,7 +42,8 @@
                             <span class="block text-lg font-bold"><x-core::subject-link :id="$card['subject_id']" :name="$card['subject_name']" /></span>
                         </h2>
                         <p class="mt-1 text-sm text-neutral">
-                            {{ implode(', ', array_filter([$card['schedule'], $card['semester'] ? 'semestre '.$card['semester'] : null, $card['department'] ? 'materia de '.$card['department'] : null])) }}
+                            <span class="block">{{ $card['schedule'] }}</span>
+                            {{ ucfirst(implode(', ', array_filter([$card['semester'] ? 'semestre '.$card['semester'] : null, $card['department'] ? 'materia de '.$card['department'] : null]))) }}
                         </p>
                     </div>
                     <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
@@ -178,7 +179,7 @@
                             @if ($hours['administrative'] !== null)
                                 <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                     <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, y <b class="font-mono">{{ $hours['administrative'] }}</b> h de plaza administrativa (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()): <b class="text-error">pasas el tope: no puedes tomarlo</b>@endif</span>
+                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, y <b class="font-mono">{{ $hours['administrative'] }}</b> h de plaza administrativa (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()). <b class="text-error">Pasas el tope: no puedes tomarlo</b>@endif</span>
                                 </p>
                             @else
                             <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
