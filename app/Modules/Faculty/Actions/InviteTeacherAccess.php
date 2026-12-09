@@ -51,9 +51,9 @@ final class InviteTeacherAccess
     /**
      * @throws ValidationException
      */
-    public function handle(Teacher $teacher, ?User $actor = null, bool $unlessInvited = false): bool
+    public function handle(Teacher $teacher, ?User $actor = null, bool $unlessInvited = false, bool $sentByHand = false): bool
     {
-        return DB::transaction(function () use ($teacher, $actor, $unlessInvited): bool {
+        return DB::transaction(function () use ($teacher, $actor, $unlessInvited, $sentByHand): bool {
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
 
@@ -69,7 +69,7 @@ final class InviteTeacherAccess
                 throw ValidationException::withMessages(['access' => $reason]);
             }
 
-            return $this->sendAccessInvitation->handle($user, $locked->institutional_email, $actor, $unlessInvited);
+            return $this->sendAccessInvitation->handle($user, $locked->institutional_email, $actor, $unlessInvited, sentByHand: $sentByHand);
         });
     }
 
@@ -144,15 +144,15 @@ final class InviteTeacherAccess
             throw ValidationException::withMessages(['access' => self::NO_INSTITUTIONAL]);
         }
 
-        return (string) $this->inviteForSelection($teacher, $actor, unlessInvited: false);
+        return (string) $this->inviteForSelection($teacher, $actor, unlessInvited: false, sentByHand: true);
     }
 
     /**
      * @throws ValidationException
      */
-    private function inviteForSelection(Teacher $teacher, ?User $actor, bool $unlessInvited): ?string
+    private function inviteForSelection(Teacher $teacher, ?User $actor, bool $unlessInvited, bool $sentByHand = false): ?string
     {
-        return DB::transaction(function () use ($teacher, $actor, $unlessInvited): ?string {
+        return DB::transaction(function () use ($teacher, $actor, $unlessInvited, $sentByHand): ?string {
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
             $institutional = self::usable($locked->institutional_email);
@@ -171,7 +171,7 @@ final class InviteTeacherAccess
                 throw ValidationException::withMessages(['access' => $reason]);
             }
 
-            return $this->sendAccessInvitation->handle($user, $email, $actor, $unlessInvited, personalMailRule: 'SEL-13') ? $email : null;
+            return $this->sendAccessInvitation->handle($user, $email, $actor, $unlessInvited, personalMailRule: 'SEL-13', sentByHand: $sentByHand) ? $email : null;
         });
     }
 
@@ -201,6 +201,6 @@ final class InviteTeacherAccess
             throw ValidationException::withMessages(['access' => self::NOT_INVITED]);
         }
 
-        return $this->handle($teacher, $actor);
+        return $this->handle($teacher, $actor, sentByHand: true);
     }
 }

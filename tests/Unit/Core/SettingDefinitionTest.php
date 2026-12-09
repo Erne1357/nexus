@@ -133,7 +133,7 @@ it('CF-S7: el catálogo real de los módulos se arma y cada valor por omisión e
         ->and(ProposalAnomalies::fromValue($registry->get(ProposalAnomalies::SETTING)->default))->toEqual(new ProposalAnomalies);
 });
 
-it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21, y el cierre por inactividad, AC-25), Asignación docente (con el lugar del docente en la Oferta, SEL-21, y los correos automáticos del orden de selección, SEL-24), Horarios, Proyección de demanda, Motor de horarios, Alumnos (plazos de las solicitudes de credencial, CO-07), Docentes (quién carga a los de honorarios, SEL-27) y Acuerdos entre departamentos (préstamos de salón, 1.53) declaran sus parámetros', function () {
+it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21, el cierre por inactividad, AC-25, y los correos automáticos, CE-03), Asignación docente (con el lugar del docente en la Oferta, SEL-21, y los correos automáticos del orden de selección, SEL-24), Horarios, Proyección de demanda, Motor de horarios, Alumnos (plazos de las solicitudes de credencial, CO-07), Docentes (quién carga a los de honorarios, SEL-27) y Acuerdos entre departamentos (préstamos de salón, 1.53) declaran sus parámetros', function () {
     expect(array_map(fn (SettingDefinition $d): string => $d->key, app(SettingRegistry::class)->all()))->toEqualCanonicalizing([
         'core.academic_load_visible', 'core.academic_load_heads_by_stage', 'core.department_heads_focused', 'core.role_access',
         'staffing.weights', 'staffing.history_terms', 'staffing.evaluation_terms', 'staffing.extra_hours_tolerance', 'staffing.administrative_max_hours', 'staffing.max_hours_with_honorarios',
@@ -142,6 +142,7 @@ it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
         'catalog_validation.invite_on_validation', 'faculty.head_loads_by_position',
         'core.session_idle_minutes', 'core.session_idle_by_profile', 'core.session_idle_by_role',
+        'core.mail_automatic',
     ]);
 });
 
