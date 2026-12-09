@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\Core\Actions\DataPackages\ApplyDataPackage;
 use App\Modules\Core\DataPackages\InvalidDataPackage;
 use App\Modules\Core\DataPackages\OperationOutcome;
 use App\Modules\Scheduling\Models\Group;
@@ -98,4 +99,35 @@ it('asigna y quita sin avisar al docente (los paquetes no mandan avisos uno por 
     groupTeacherApply($this->group, null);
 
     Notification::assertNothingSent();
+});
+
+it('asigna a un docente que da de alta una operación anterior del mismo paquete, también en el simulacro', function () {
+    $term = $this->world->term->code;
+    $department = $this->world->department->code;
+    $subject = $this->group->subject->code;
+    $path = sys_get_temp_dir().'/nexus-paquete-alta-'.bin2hex(random_bytes(6)).'.yaml';
+    file_put_contents($path, <<<YAML
+        motivo: Alta y asignación en un solo paquete
+        operaciones:
+          - tipo: faculty.teacher
+            rfc: XBXX010101000
+            nombre: Docente Nuevo
+            departamento: "{$department}"
+          - tipo: staffing.group_teacher
+            periodo: "{$term}"
+            grupo: {materia: {$subject}, codigo: C}
+            docente: XBXX010101000
+            motivo: Asignada por la jefatura
+        YAML);
+
+    try {
+        $dry = app(ApplyDataPackage::class)->handle($path, $this->world->admin, dryRun: true);
+        $real = app(ApplyDataPackage::class)->handle($path, $this->world->admin, dryRun: false);
+    } finally {
+        @unlink($path);
+    }
+
+    expect(array_map(fn ($outcome): bool => $outcome->changed, $dry->outcomes))->toBe([true, true])
+        ->and(array_map(fn ($outcome): bool => $outcome->changed, $real->outcomes))->toBe([true, true])
+        ->and($this->group->fresh()->teacher?->rfc)->toBe('XBXX010101000');
 });
