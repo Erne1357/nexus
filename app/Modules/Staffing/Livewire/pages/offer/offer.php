@@ -407,7 +407,7 @@ new #[Title('Oferta Académica')] class extends Component
             return $assignable[$key] ??= Gate::allows('create', [GroupTeacherAssignment::class, new Group(['modality_id' => $modality, 'campus_id' => $campus, 'department_id' => $department])]);
         };
         $canAssign = fn (array $card): bool => $canAssignIn($card['modality_id'], $card['campus_id'], $card['department_id']);
-        // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente en la cola ve «De otro docente» (o «Elección previa»).
+        // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente en la cola ve «Asignada» (o «Elección previa»).
         $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->teachingDepartmentId()));
 
         $needle = self::fold($this->search);
@@ -448,7 +448,8 @@ new #[Title('Oferta Académica')] class extends Component
             'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
             // SEL-27: lo carga el jefe (si además trae elección previa, gana la elección previa).
             'headLoaded' => $entry?->isLoadedByHead() ?? false,
-            'order' => $this->showOrder ? $order->forSelection($selection, $context, $now) : [],
+            // El drawer lista solo a quienes tienen turno: ni elección previa (SEL-16) ni «Lo carga el jefe» (SEL-27).
+            'order' => $this->showOrder ? array_values(array_filter($order->forSelection($selection, $context, $now), fn (array $row): bool => ! $row['prior'] && ! $row['head'])) : [],
         ];
     }
 

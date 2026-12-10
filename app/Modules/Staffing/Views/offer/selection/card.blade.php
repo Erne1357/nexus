@@ -3,8 +3,8 @@
     grupo y el espacio con su cupo en un solo dato («Sala para 30»); la materia en negritas en dos renglones; de quién es
     sin nombrar a nadie (SEL-05) con el salón (o el faltante «Sin salón», LV-03); y los días como marcas L M Mi J V.
     El docente de la cola (excepción de LV-01, señalética del 8 de diciembre de 2026) distingue cuatro estados por
-    claridad, borde e icono, no solo por el tono: «Tu grupo», lila fuerte con filete de 2 px y riel de 6 px; «De otro
-    docente» (o «Elección previa», SEL-16), azul `info/45` con el candado; «Se empalma con tu …», rayado gris con filete
+    claridad, borde e icono, no solo por el tono: «Tu grupo», lila fuerte con filete de 2 px y riel de 6 px;
+    «Asignada» (o «Elección previa», SEL-16), azul `info/45` con el candado; «Se empalma con tu …», rayado gris con filete
     punteado; «Libre», gris liso. La jefatura (sin renglón en la cola, nunca ve «suyo» ni «se empalma») sigue con LV-01:
     todo grupo con docente en lila con «Asignado». Toda la ficha es un botón, así que el salón va como texto con el
     estilo del enlace (`:link="false"`): el enlace al mapa va en el drawer. «Fuera de tu experiencia académica» va al
@@ -66,7 +66,7 @@
                 @include('staffing::offer.assigned-mark', ['markKind' => 'prior'])
             @endif
         @elseif ($card['taken'])
-            @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'De otro docente'] : []))
+            @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'Asignada'] : []))
         @elseif ($state === 'clash')
             {{-- Sobre el rayado, la ficha del choque va sobre blanco (su `error/10` solo, sobre la raya oscura, baja de 4.5:1). --}}
             <span class="inline-flex rounded bg-base-100"><x-core::conflict-chip :label="'Se empalma con tu '.$card['clash_with']" /></span>

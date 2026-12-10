@@ -226,7 +226,7 @@ it('no suelta un grupo que le asignó el jefe', function () {
 
     $errors = pickSelectionErrors(fn () => app(ReleaseSelectionGroup::class)->handle($this->world->selection, $this->teacher, $this->group, $this->teacher->user));
 
-    expect($errors['group'])->toBe(['Solo puedes soltar los grupos que tomaste en la orden de selección.'])
+    expect($errors['group'])->toBe(['Solo puedes eliminar la selección de los grupos que tomaste en la orden de selección.'])
         ->and($this->group->fresh()->teacher_id)->toBe($this->teacher->id);
 });
 

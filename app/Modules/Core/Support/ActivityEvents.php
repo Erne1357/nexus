@@ -125,6 +125,7 @@ final class ActivityEvents
         'selection_turn_moved' => 'Turno de selección cambiado',
         'selection_turn_extended' => 'Turno de selección alargado',
         'selection_turns_swapped' => 'Turnos de selección intercambiados',
+        'selection_entry_loaded_by_head' => 'Docente pasado a «Lo carga el jefe»',
         'data_package_applied' => 'Paquete de datos aplicado',
         'data_package_simulated' => 'Paquete de datos ensayado (simulacro)',
         'extra_hours_decided' => 'Horas extra decididas',

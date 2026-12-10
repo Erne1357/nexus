@@ -99,6 +99,13 @@ it('a 390 px, el docente sin grupos abre su turno en «Todos los grupos» con lo
         // Tomar el primer grupo no cambia el filtro y su ficha sigue a la vista, ya como suya.
         ->assertAttribute('[data-testid="selection-picks-todos"]', 'aria-pressed', 'true')
         ->assertVisible('[data-testid="selection-card-'.$group->id.'"] [data-assigned-mark="mine"]')
+        // En el cajón de su grupo, «Eliminar selección» cabe entero en 390 px y la página no se desborda.
+        ->click('[data-testid="selection-card-'.$group->id.'"]')
+        ->assertVisible('[data-testid="selection-release"]')
+        ->assertSeeIn('[data-testid="selection-release"]', 'Eliminar selección')
+        ->assertScript("(() => { const r = document.querySelector('[data-testid=\"selection-release\"]').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth })()")
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->screenshot(filename: 'oferta-seleccion-cajon-propio-390')
         ->assertNoJavaScriptErrors();
 
     expect($group->fresh()->teacher_id)->toBe($uno->id);
@@ -155,7 +162,7 @@ it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la se
         // El cajón dice lo mismo que la ficha: el grupo de otro docente en azul, el suyo con «Tu grupo».
         ->click('[data-testid="selection-card-'.$theirs->id.'"]')
         ->assertVisible('[data-testid="selection-owner"]')
-        ->assertSeeIn('[data-testid="selection-owner"]', 'De otro docente')
+        ->assertSeeIn('[data-testid="selection-owner"]', 'Asignada')
         ->assertAttributeContains('[data-testid="selection-owner"]', 'class', 'bg-info/45')
         ->screenshot(filename: 'oferta-seleccion-cajon-otro-1280')
         ->click('[data-testid="selection-group-panel"] [aria-label="Cerrar el panel"]')

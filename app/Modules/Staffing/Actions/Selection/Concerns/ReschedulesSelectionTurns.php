@@ -3,6 +3,8 @@
 namespace App\Modules\Staffing\Actions\Selection\Concerns;
 
 use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
+use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
+use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
@@ -44,6 +46,34 @@ trait ReschedulesSelectionTurns
     private static function soonNoticeMark(CarbonInterface $startsAt): ?CarbonImmutable
     {
         return $startsAt->lessThanOrEqualTo(CarbonImmutable::now()->addMinutes(AdvanceSelections::SOON_MINUTES)) ? CarbonImmutable::now() : null;
+    }
+
+    /**
+     * Publicada, el inicio de la selección (`starts_at`) es su primer turno (RecomputeSelectionOrder::firstTurnStart, el
+     * del reloj), antes o después: cancelar se fía de él. Lo pone ahí si cambió; uno que ya pasó no se recorre a más
+     * tarde, porque alguien ya pudo elegir y cancelar se reabriría. En curso o después no lo toca. Devuelve lo que va a
+     * la bitácora: la propiedad `selection_starts_at` (o nada) y la frase que lo dice (o vacía).
+     *
+     * @return array{0: array{selection_starts_at?: array{from: ?string, to: string}}, 1: string}
+     */
+    private function syncSelectionStart(Selection $selection): array
+    {
+        $first = $selection->status === SelectionStatus::Published ? RecomputeSelectionOrder::firstTurnStart($selection)?->setTimezone(config('app.timezone')) : null;
+        $movable = $selection->starts_at === null || $selection->starts_at->isFuture() || $first?->lessThan($selection->starts_at);
+
+        if ($first === null || ! $movable || $selection->starts_at?->equalTo($first)) {
+            return [[], ''];
+        }
+
+        $format = 'dddd D [de] MMMM [a las] H:mm';
+        $from = $selection->starts_at;
+        $selection->update(['starts_at' => $first]);
+
+        return [
+            ['selection_starts_at' => ['from' => $from?->toIso8601String(), 'to' => $first->toIso8601String()]],
+            ' La selección ahora empieza el '.$first->locale('es')->isoFormat($format)
+                .($from === null ? '' : ' (antes, el '.$from->setTimezone(config('app.timezone'))->locale('es')->isoFormat($format).')').'.',
+        ];
     }
 
     /**

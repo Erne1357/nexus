@@ -137,7 +137,7 @@ it('TP-04: Mi carga en curso sigue el periodo de consulta elegido en la credenci
     session([Actor::VIEW_TERM => $old->id]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Tus grupos de Ago-Dic 2025');
+        ->assertSee('Mi carga de Ago-Dic 2025');
 });
 
 it('con el SII muestra el horario del periodo en curso por RFC, con materia, grupo, horario y salón, en solo lectura', function () {
@@ -154,7 +154,7 @@ it('con el SII muestra el horario del periodo en curso por RFC, con materia, gru
         ->and($data['hours']['assigned'])->toBe(4);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Tus grupos de Ago-Dic 2026')
+        ->assertSee('Mi carga de Ago-Dic 2026')
         ->assertSee('Horario del SII del periodo Ago-Dic 2026')
         ->assertSee('Fundamentos de Programación')
         ->assertSee('701')
@@ -244,7 +244,7 @@ it('ofrece el selector con el periodo en planeación solo si el docente ya tiene
         ->assertSee('Ago-Dic 2026 (en curso)')
         ->assertSee('Horario del SII')
         ->set('period', $this->planning->id)
-        ->assertSee('Tus grupos de Ene-Jun 2027')
+        ->assertSee('Mi carga de Ene-Jun 2027')
         ->assertDontSee('Horario del SII')
         ->assertSeeHtml('data-testid="block-'.$planned->id.'"');
 });
@@ -256,12 +256,12 @@ it('con la carga académica oculta no ofrece el periodo en planeación ni por UR
 
     Livewire::withQueryParams(['periodo' => $this->planning->id])->actingAs($this->user)->test('staffing::pages.my-load')
         ->assertDontSeeHtml('data-testid="my-load-term-picker"')
-        ->assertSee('Tus grupos de Ago-Dic 2026')
+        ->assertSee('Mi carga de Ago-Dic 2026')
         ->assertDontSeeHtml('data-testid="block-'.$planned->id.'"')
         ->assertDontSeeHtml('data-testid="request-change"')
         ->assertSee('Las solicitudes de cambio no están disponibles por ahora.')
         ->set('period', $this->planning->id)
-        ->assertSee('Tus grupos de Ago-Dic 2026')
+        ->assertSee('Mi carga de Ago-Dic 2026')
         ->assertDontSeeHtml('data-testid="block-'.$planned->id.'"');
 });
 
