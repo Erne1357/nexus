@@ -78,7 +78,7 @@ trait GuardsSelectionTurn
     private function ownEntry(Selection $selection, Teacher $teacher, User $actor): SelectionEntry
     {
         if ($teacher->user_id === null || $teacher->user_id !== $actor->getKey()) {
-            throw new AuthorizationException('Solo el propio docente elige, suelta, termina o confirma su carga.');
+            throw new AuthorizationException('Solo el propio docente elige, elimina su selección, termina o confirma su carga.');
         }
 
         $entry = SelectionEntry::query()

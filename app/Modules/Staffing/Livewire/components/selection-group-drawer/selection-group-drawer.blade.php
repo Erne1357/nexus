@@ -3,11 +3,11 @@
     derecha, `max-w-xl`). Encabezado con la clave, la materia y su horario; los datos en cuatro casillas (horas, lugares,
     espacio y días); quién lo tiene; los avisos (fuera de tu experiencia académica, choque, solo consulta). En su turno y con el grupo
     libre: «Con este grupo llevarías…» y el salón en pestañas Lista y Mapa; al pie, «Tomar en 704». Si es suyo y está en
-    su turno, «Soltar grupo». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
+    su turno, «Eliminar selección». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
     Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
     para quien asigna, quien lo tiene es `x-core::teacher-link`. Para el docente de la cola ($inQueue) el cajón dice lo
-    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «De otro docente» o «Elección
+    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «Asignada» o «Elección
     previa», sin nombre (SEL-05), y el suyo en lila fuerte con «Tu grupo». La jefatura sigue con LV-01: «Asignado» o
     quien lo tiene, en lila con el riel. Los ids los prepara la clase (prime).
 --}}
@@ -89,7 +89,7 @@
                                 <span>{{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }}</span>
                                 <x-core::teacher-link :id="$card['teacher_id']" :name="$card['teacher']" />
                             @else
-                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'De otro docente'] : []))
+                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'Asignada'] : []))
                                 <span>{{ ($card['prior'] ?? false) ? 'Su docente lo trae por elección previa' : 'Este grupo ya fue asignado' }}</span>
                             @endif
                             @foreach ($card['room_refs'] ?? [] as $room)
@@ -126,7 +126,7 @@
                                             Salón: @foreach ($card['room_refs'] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last), @endif @endforeach.
                                         @endif
                                         @if ($releasable)
-                                            Lo puedes soltar mientras dure tu turno.
+                                            Puedes eliminar esta selección mientras dure tu turno.
                                         @endif
                                     </p>
                                 </div>
@@ -153,7 +153,7 @@
                                 <div>
                                     <p class="font-semibold">Se empalma con tu {{ $card['clash_with'] }}</p>
                                     @unless ($entry?->isLoadedByHead())
-                                        <p>Suéltalo para tomar este.</p>
+                                        <p>Elimina esa selección para tomar este.</p>
                                     @endunless
                                 </div>
                             </div>
@@ -239,7 +239,7 @@
                                 :disabled="! $changesTeacher && ! $changesRoom" data-testid="selection-assign" />
                         </div>
                     @elseif ($pickable)
-                        <p class="mb-2 text-sm text-neutral">Queda a tu nombre; lo puedes soltar mientras dure tu turno.</p>
+                        <p class="mb-2 text-sm text-neutral">Queda a tu nombre; puedes eliminar esta selección mientras dure tu turno.</p>
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             @if ($canAssign)
                                 <x-button label="Asignar a…" icon="o-user-plus" class="btn-ghost me-auto max-md:h-11" wire:click="$set('mode', 'assign')" />
@@ -250,7 +250,7 @@
                     @else
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             @if ($releasable)
-                                <x-button label="Soltar grupo" icon="o-minus-circle" class="btn-ghost me-auto text-error max-md:h-11" wire:click="release" spinner="release" data-testid="selection-release" />
+                                <x-button label="Eliminar selección" icon="o-minus-circle" class="btn-ghost me-auto text-error max-md:h-11" wire:click="release" spinner="release" data-testid="selection-release" />
                             @endif
                             @if ($canAssign)
                                 <x-button label="Asignar a…" icon="o-user-plus" class="btn-ghost max-md:h-11" wire:click="$set('mode', 'assign')" />
