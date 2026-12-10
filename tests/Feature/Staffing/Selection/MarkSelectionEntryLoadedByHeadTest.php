@@ -5,7 +5,10 @@ use App\Modules\Core\Models\User;
 use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
 use App\Modules\Staffing\Actions\Selection\FinishMyLoad;
 use App\Modules\Staffing\Actions\Selection\MarkSelectionEntryLoadedByHead;
+use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
+use App\Modules\Staffing\Actions\Selection\ResetSelectionToDraft;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
+use App\Modules\Staffing\Enums\SelectionOrderMode;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -116,6 +119,24 @@ it('SEL-33: con la selección publicada, si tenía el primer turno, la selecció
         ->and(Activity::query()->where('event', 'selection_entry_loaded_by_head')->sole()->properties['selection_starts_at'])
         ->toBe(['from' => headLoadClock('09:00')->toIso8601String(), 'to' => headLoadClock('09:30')->toIso8601String()]);
 });
+
+it('SEL-33: la marca es de la selección publicada: si regresa a borrador, la cola se arma otra vez sin ella', function (SelectionOrderMode $mode, bool $inQueue) {
+    $world = SelectionWorld::create(SelectionStatus::Running);
+    $world->selection->update(['order_mode' => $mode, 'published_at' => now()]);
+    $loaded = $world->teacher(slotStartsAt: CarbonImmutable::now()->addHour(), position: 1, name: 'Docente Cargado Ficticio');
+    $world->teacher(slotStartsAt: CarbonImmutable::now()->addHours(2), position: 2, name: 'Docente Dos Ficticio');
+    $entries = fn () => $world->selection->entries()->where('teacher_id', $loaded->id);
+
+    app(MarkSelectionEntryLoadedByHead::class)->handle($world->entryOf($loaded), $world->admin);
+    app(ResetSelectionToDraft::class)->handle($world->selection, $world->admin);
+    app(RecomputeSelectionOrder::class)->handle($world->selection->fresh());
+
+    expect($entries()->exists())->toBe($inQueue)
+        ->and($entries()->where('loaded_by_head', true)->exists())->toBeFalse();
+})->with([
+    'por criterios: vuelve a la fila' => [SelectionOrderMode::Criteria, true],
+    'con el orden fijo (SEL-22): ya no tiene turno en el orden y sale de la cola' => [SelectionOrderMode::Fixed, false],
+]);
 
 it('SEL-33: no aplica en borrador, terminada, cancelada ni con la ronda extra ya iniciada', function (SelectionStatus $status, string $why) {
     $world = SelectionWorld::create($status);
