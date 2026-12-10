@@ -128,18 +128,7 @@ final class MoveSelectionTurn
             $properties = ['entry_id' => $entry->getKey(), 'teacher_id' => $entry->teacher_id, 'from' => $from, 'to' => ['starts_at' => $startsAt->toIso8601String(), 'ends_at' => $endsAt->toIso8601String()]];
             $log = "Cambió el turno de {$entry->teacher?->name} del {$before} al ".self::turn($startsAt, $endsAt).' (SEL-25).';
 
-            // Publicada, su inicio es su primer turno (el del reloj), antes o después: cancelar se fía de `starts_at`.
-            $first = $selection->status === SelectionStatus::Published ? RecomputeSelectionOrder::firstTurnStart($selection)?->setTimezone(config('app.timezone')) : null;
-
-            // Un inicio que ya pasó no se recorre a más tarde: alguien ya pudo elegir y cancelar se reabriría.
-            $movable = $selection->starts_at === null || $selection->starts_at->isFuture() || $first?->lessThan($selection->starts_at);
-
-            if ($first !== null && $movable && ($selection->starts_at === null || ! $first->equalTo($selection->starts_at))) {
-                $properties['selection_starts_at'] = ['from' => $selection->starts_at?->toIso8601String(), 'to' => $first->toIso8601String()];
-                $log .= ' La selección ahora empieza el '.$first->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm')
-                    .($selection->starts_at === null ? '' : ' (antes, el '.$selection->starts_at->setTimezone(config('app.timezone'))->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm').')').'.';
-                $selection->update(['starts_at' => $first]);
-            }
+            [$start, $note] = $this->syncSelectionStart($selection);
 
             $this->recompute->refreshFirstRoundEnd($selection);
 
@@ -147,8 +136,8 @@ final class MoveSelectionTurn
                 ->performedOn($selection)
                 ->causedBy($actor)
                 ->event('selection_turn_moved')
-                ->withProperties($properties)
-                ->log($log);
+                ->withProperties([...$properties, ...$start])
+                ->log($log.$note);
 
             return [$selection, $entry];
         });
