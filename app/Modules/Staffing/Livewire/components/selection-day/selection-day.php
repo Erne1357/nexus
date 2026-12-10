@@ -7,6 +7,7 @@ use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Faculty\Actions\SendTeacherCredentials;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\ExtendSelectionTurn;
+use App\Modules\Staffing\Actions\Selection\MarkSelectionEntryLoadedByHead;
 use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\SwapSelectionTurns;
 use App\Modules\Staffing\Enums\SelectionStatus;
@@ -29,7 +30,8 @@ use Mary\Traits\Toast;
  * Administración › Orden de selección donde el admin opera un día de la selección. Una línea de tiempo de los turnos del
  * día (SelectionDayQuery; pueden encimarse, decisión del usuario del 8 de diciembre de 2026) que se refresca cada 10 s,
  * y por docente: «Dar más tiempo» (ExtendSelectionTurn, SEL-28), «Cambiar turno» con el atajo «Al final de hoy»
- * (MoveSelectionTurn, SEL-25), «Intercambiar con…» (SwapSelectionTurns, SEL-29) y «Enviar credenciales»
+ * (MoveSelectionTurn, SEL-25), «Intercambiar con…» (SwapSelectionTurns, SEL-29), «Lo carga el jefe»
+ * (MarkSelectionEntryLoadedByHead, SEL-33: le quita el turno, con confirmación) y «Enviar credenciales»
  * (SendTeacherCredentials, CF-11), que siempre pide confirmar con el correo de destino a la vista; y para todo el día,
  * «Enviar credenciales a los de este día» (los que tienen usuario, nunca han entrado y nunca las recibieron;
  * SelectionDayQuery decide quiénes). Lo que no aplica dice por qué, con el motivo de las Actions. Terminada o en ronda
@@ -50,7 +52,7 @@ new class extends Component
     /** Y-m-d; vacío o sin turnos, el que elige SelectionDayQuery. */
     public string $day = '';
 
-    /** El renglón del cajón abierto: más tiempo, cambiar o intercambiar. */
+    /** El renglón del cajón o del modal abierto: más tiempo, cambiar, intercambiar o «Lo carga el jefe». */
     #[Locked]
     public string $entryId = '';
 
@@ -67,6 +69,8 @@ new class extends Component
     public bool $showSwap = false;
 
     public string $swapWith = '';
+
+    public bool $showLoadedByHead = false;
 
     /** El docente del modal de credenciales. */
     #[Locked]
@@ -205,6 +209,35 @@ new class extends Component
     }
 
     /**
+     * Abre la confirmación de «Lo carga el jefe» (SEL-33).
+     */
+    public function askLoadedByHead(string $entryId): void
+    {
+        $this->open($this->queueEntry($entryId));
+        $this->showLoadedByHead = true;
+    }
+
+    /**
+     * SEL-33: el docente del modal pierde su turno y sale de la pestaña; un rechazo sale en el modal.
+     */
+    public function markLoadedByHead(): void
+    {
+        $entry = $this->queueEntry($this->entryId);
+        $this->resetErrorBag('loadedByHead');
+
+        try {
+            app(MarkSelectionEntryLoadedByHead::class)->handle($entry, $this->actor());
+        } catch (ValidationException $e) {
+            $this->addError('loadedByHead', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->showLoadedByHead = false;
+        $this->success('Turno quitado', e("{$entry->teacher?->name} ya no elige: su carga la captura la jefatura."));
+    }
+
+    /**
      * Abre la confirmación de «Enviar credenciales» (CF-11): siempre, para que el admin vea a qué correo van.
      */
     public function askCredentials(string $teacherId): void
@@ -333,7 +366,7 @@ new class extends Component
     {
         $this->entryId = (string) $entry->getKey();
         $this->resetErrorBag();
-        $this->showExtend = $this->showMove = $this->showSwap = false;
+        $this->showExtend = $this->showMove = $this->showSwap = $this->showLoadedByHead = false;
     }
 
     private function clock(?CarbonInterface $at): string

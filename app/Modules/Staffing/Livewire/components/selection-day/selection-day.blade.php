@@ -100,6 +100,10 @@
                                     @if ($row['refusals']['swap'] === null)
                                         <x-button label="Intercambiar con…" icon="o-arrows-right-left" class="btn-ghost btn-sm" wire:click="openSwap('{{ $entryId }}')" spinner="openSwap('{{ $entryId }}')" aria-label="Intercambiar el turno de {{ $name }}" data-testid="day-swap-{{ $entryId }}" />
                                     @endif
+                                    {{-- SEL-33: a quien se le puede cambiar el turno (la misma condición, MoveSelectionTurn::refusal) --}}
+                                    @if ($row['refusals']['move'] === null)
+                                        <x-button label="Lo carga el jefe" icon="o-user-minus" class="btn-ghost btn-sm" wire:click="askLoadedByHead('{{ $entryId }}')" spinner="askLoadedByHead('{{ $entryId }}')" aria-label="Pasar a {{ $name }} a «Lo carga el jefe»" data-testid="day-head-{{ $entryId }}" />
+                                    @endif
                                     @if ($blocker === null)
                                         <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" wire:click="askCredentials('{{ $teacherId }}')" spinner="askCredentials('{{ $teacherId }}')" aria-label="Enviar credenciales a {{ $name }}" data-testid="day-credentials-{{ $teacherId }}" />
                                     @else
@@ -221,6 +225,24 @@
             </form>
         @endif
     </x-drawer>
+
+    {{-- SEL-33: pasar a «Lo carga el jefe» --}}
+    <x-modal wire:model="showLoadedByHead" title="¿Pasar a «Lo carga el jefe»?" box-class="max-w-lg" data-testid="head-modal">
+        @if ($showLoadedByHead && $current)
+            <p><b>{{ $current['name'] }}</b> pierde su turno del <span class="font-mono">{{ $current['entry']->slot_starts_at->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $current['entry']->slot_ends_at->format('H:i') }}</span> y ya no elige en la orden de selección: sus grupos los asigna la jefatura.</p>
+            <p class="mt-2">Conserva los grupos que ya tiene. No se le manda ningún aviso.</p>
+            <p class="mt-2 text-sm text-neutral">Deja de salir en «Turnos del día»: su acceso se manda desde su ficha de docente, con «Enviar invitación». Desde esta pantalla no se le puede devolver el turno.</p>
+        @endif
+        @error('loadedByHead')
+            <x-alert :title="$message" icon="o-x-circle" class="alert-error mt-3" data-testid="head-error" />
+        @enderror
+        <x-slot:actions>
+            <x-button label="Volver" wire:click="$set('showLoadedByHead', false)" />
+            @if ($showLoadedByHead && $current)
+                <x-button label="Quitar su turno" icon="o-user-minus" class="btn-primary" wire:click="markLoadedByHead" spinner="markLoadedByHead" data-testid="head-confirm" />
+            @endif
+        </x-slot:actions>
+    </x-modal>
 
     {{-- CF-11: credenciales de un docente --}}
     <x-modal wire:model="showCredentials" title="¿Enviar credenciales?" box-class="max-w-lg" data-testid="credentials-modal">

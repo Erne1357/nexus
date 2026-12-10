@@ -648,6 +648,47 @@ it('SEL-30: el refresco de cada 10 s no cierra un cajón abierto ni pierde lo es
         ->assertSet('minutes', '25');
 });
 
+it('SEL-33: «Lo carga el jefe» pide confirmar con el nombre y lo que pasa; al confirmar el docente pierde su turno, sale de la pestaña y el aviso lo dice', function () {
+    dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
+    $dos = dayTabTeacher($this->world, dayTabClock('10:00'), 2, 'Docente Cargado Ficticio');
+    $entry = $this->world->entryOf($dos);
+
+    $tab = dayTab($this->world)
+        ->assertSeeHtml('data-testid="day-head-'.$entry->id.'"')
+        ->call('askLoadedByHead', $entry->id)
+        ->assertSet('showLoadedByHead', true)
+        ->assertSee('pierde su turno')
+        ->assertSee('Enviar invitación');
+
+    expect($this->world->entryOf($dos)->hasTurn())->toBeTrue();
+
+    $tab->call('markLoadedByHead')
+        ->assertSet('showLoadedByHead', false)
+        ->assertDontSeeHtml('data-testid="day-row-'.$entry->id.'"');
+
+    expect($this->world->entryOf($dos)->isLoadedByHead())->toBeTrue()
+        ->and($this->world->entryOf($dos)->slot_starts_at)->toBeNull()
+        ->and(lastToastOf($tab))->type->toBe('success')
+        ->and(lastToastOf($tab)['description'])->toContain('Docente Cargado Ficticio');
+    Notification::assertNothingSent();
+});
+
+it('SEL-33: «Lo carga el jefe» sale solo en quien todavía no cierra su carga, y un rechazo de la Action sale en el modal sin cambiar nada', function () {
+    $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio', ['status' => SelectionEntryStatus::Done, 'closed_at' => now()]);
+    $done = $this->world->entryOf($uno);
+
+    $tab = dayTab($this->world)
+        ->assertDontSeeHtml('data-testid="day-head-'.$done->id.'"')
+        ->call('askLoadedByHead', $done->id)
+        ->call('markLoadedByHead')
+        ->assertSet('showLoadedByHead', true)
+        ->assertSeeHtml('data-testid="head-error"')
+        ->assertSee('Ya terminó su carga');
+
+    expect($this->world->entryOf($uno)->isLoadedByHead())->toBeFalse()
+        ->and(lastToastOf($tab))->toBeNull();
+});
+
 it('SEL-30: con la selección terminada o en ronda extra es de solo lectura: sin acciones de turno, pero con «Enviar credenciales»', function (SelectionStatus $status) {
     $this->world->selection->update(['status' => $status]);
     $uno = dayTabTeacher($this->world, dayTabClock('10:00'), 1, 'Docente Uno Ficticio');
@@ -659,6 +700,7 @@ it('SEL-30: con la selección terminada o en ronda extra es de solo lectura: sin
         ->assertDontSeeHtml('data-testid="day-extend-'.$entry->id.'"')
         ->assertDontSeeHtml('data-testid="day-move-'.$entry->id.'"')
         ->assertDontSeeHtml('data-testid="day-swap-'.$entry->id.'"')
+        ->assertDontSeeHtml('data-testid="day-head-'.$entry->id.'"')
         ->assertSeeHtml('data-testid="day-credentials-'.$uno->id.'"')
         ->assertSeeHtml('data-testid="day-credentials-all"');
 })->with([
@@ -686,6 +728,7 @@ it('SEL-30: si quien llama ya no administra la selección, cada acción da 403 y
 
     expect($this->world->entryOf($dos)->slot_starts_at->equalTo(dayTabClock('09:30')))->toBeTrue()
         ->and($this->world->entryOf($dos)->slot_ends_at->equalTo(dayTabClock('10:00')))->toBeTrue()
+        ->and($this->world->entryOf($dos)->isLoadedByHead())->toBeFalse()
         ->and($uno->user->fresh()->credentials_sent_at)->toBeNull();
     Notification::assertNothingSent();
 })->with([
@@ -696,6 +739,8 @@ it('SEL-30: si quien llama ya no administra la selección, cada acción da 403 y
     'moveTurn' => ['moveTurn', fn () => []],
     'openSwap' => ['openSwap', fn ($world, $uno, $dos) => [$world->entryOf($dos)->id]],
     'swap' => ['swap', fn () => []],
+    'askLoadedByHead' => ['askLoadedByHead', fn ($world, $uno, $dos) => [$world->entryOf($dos)->id]],
+    'markLoadedByHead' => ['markLoadedByHead', fn () => []],
     'askCredentials' => ['askCredentials', fn ($world, $uno) => [$uno->id]],
     'sendCredentials' => ['sendCredentials', fn () => []],
     'askDayCredentials' => ['askDayCredentials', fn () => []],
@@ -708,7 +753,7 @@ it('SEL-30: un renglón o un docente de otra selección no se encuentra', functi
     $id = $method === 'askCredentials' ? $foreign->id : $other->entryOf($foreign)->id;
 
     dayTab($this->world)->call($method, $id)->assertNotFound();
-})->with(['openExtend', 'openMove', 'openSwap', 'askCredentials']);
+})->with(['openExtend', 'openMove', 'openSwap', 'askLoadedByHead', 'askCredentials']);
 
 it('SEL-30: el admin ve la pestaña «Turnos del día» con la selección publicada, no con una cancelada', function () {
     $this->world->selection->update(['status' => SelectionStatus::Published, 'starts_at' => dayTabClock('10:00')]);
