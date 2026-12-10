@@ -512,7 +512,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 - `SEL-23` — durante su orden de selección, el Inicio del docente es «Oferta Académica» (con su perfil Docente y renglón vivo); `?mapa=1` abre el mapa.
 - `GD-01` — un grupo que imparte otro departamento entra a la orden de selección de ese departamento, con sus salones propios y sin préstamo.
 - `EXP-06` (supuesto por confirmar) — una materia que está en la experiencia del docente solo por una equivalente no lleva «Fuera de tu experiencia académica» y el drawer dice «En tu experiencia académica por equivalencia con <clave>».
-- `LV-01`, `LV-02`, `LV-03` — para la jefatura sin renglón en la cola (y para quien ve como jefatura una selección terminada), el horario, las fichas y el cajón de la selección pintan «asignado» en lila; el docente de la cola ve en cambio cuatro estados, también en el cajón, con «Significado de los colores» arriba del horario (excepción de LV-01, por confirmar: «Tu grupo» en lila fuerte, «De otro docente» en azul, «Se empalma con tu …» rayado en gris, «Libre» en gris liso). Docente, salón y materia enlazan solo si quien mira puede abrirlos, y los faltantes van como la ficha punteada `warning`.
+- `LV-01`, `LV-02`, `LV-03` — para la jefatura sin renglón en la cola (y para quien ve como jefatura una selección terminada), el horario, las fichas y el cajón de la selección pintan «asignado» en lila; el docente de la cola ve en cambio cuatro estados, también en el cajón, con «Significado de los colores» arriba del horario (excepción de LV-01, por confirmar: «Tu grupo» en lila fuerte, «Asignada» en azul, «Se empalma con tu …» rayado en gris, «Libre» en gris liso). Docente, salón y materia enlazan solo si quien mira puede abrirlos, y los faltantes van como la ficha punteada `warning`.
 - `SEL-05` — banda de ±2 sobre las horas frente a grupo (de sus plazas en Nexus; sin plazas, del CSV); fuera de ella
   se cierra solo con la casilla; con menos horas en la primera ronda se va a la ronda extra.
 - `SEL-06` — escalón = plaza del CSV (40 → 0, 30 → 1, 20 → 2, otro → 3) + criterios fallidos; quien falla alguno va
@@ -622,7 +622,7 @@ de horas contra su banda, «Orden de selección» en un drawer, y «Terminar mi 
 {periodo}», «Grupos libres», «Todos los grupos» (`?grupos=`) abre una vez en «Mis grupos de …» para el docente con algún
 grupo suyo en el horario y en «Todos los grupos» para los demás, la jefatura incluida; el refresco y tomar o soltar un
 grupo no lo mueven. El docente de la cola ve cada ficha en uno de cuatro estados, explicados en «Significado de los
-colores» arriba del horario (plegada tras su botón en celular): «Tu grupo», «De otro docente» (o «Elección previa»)
+colores» arriba del horario (plegada tras su botón en celular): «Tu grupo», «Asignada» (o «Elección previa»)
 sin el nombre, «Se empalma con tu …» y «Libre», y el cajón del grupo dice lo mismo; la jefatura sin renglón en la cola ve «Asignado» en lila y el nombre. Ya terminada, la última selección del departamento
 en su periodo de carga sigue a la vista: de solo lectura para el docente, con «Asignar a…» y «Quitar docente» para la
 jefatura. El admin sigue la selección en el monitor: quién está en turno (todos, si los turnos se enciman), avance por docente, ronda extra, sin resolver,

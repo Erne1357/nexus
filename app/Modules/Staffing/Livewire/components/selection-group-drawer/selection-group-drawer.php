@@ -301,7 +301,7 @@ new class extends Component
         // Como la página (decisión 8): ya terminada, quien la ve como jefatura la ve con el lila de la jefatura (LV-01).
         $managing = $selection->status === SelectionStatus::Finished
             && $context->allows(StaffingPermission::SelectionView, Target::of(modality: $selection->modality_id, unit: $selection->department_id));
-        // SEL-05: solo quien asigna ve el nombre de quien lo tiene; el docente de la cola ve «De otro docente».
+        // SEL-05: solo quien asigna ve el nombre de quien lo tiene; el docente de la cola ve «Asignada».
         $card = $timetable->card($selection, $group, $entry === null ? null : $teacher, $canAssign);
         $inTurn = $entry !== null && $turns->isTurnOf($selection, $teacher, CarbonImmutable::now()) && Gate::allows('pickOwn', $selection);
         $pickable = $inTurn && ! $card['taken'] && ! $card['clashes'];

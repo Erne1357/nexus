@@ -155,7 +155,7 @@ it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la se
         // El cajón dice lo mismo que la ficha: el grupo de otro docente en azul, el suyo con «Tu grupo».
         ->click('[data-testid="selection-card-'.$theirs->id.'"]')
         ->assertVisible('[data-testid="selection-owner"]')
-        ->assertSeeIn('[data-testid="selection-owner"]', 'De otro docente')
+        ->assertSeeIn('[data-testid="selection-owner"]', 'Asignada')
         ->assertAttributeContains('[data-testid="selection-owner"]', 'class', 'bg-info/45')
         ->screenshot(filename: 'oferta-seleccion-cajon-otro-1280')
         ->click('[data-testid="selection-group-panel"] [aria-label="Cerrar el panel"]')

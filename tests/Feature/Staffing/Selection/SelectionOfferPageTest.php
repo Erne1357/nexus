@@ -223,7 +223,7 @@ it('LV-01: en su horario de selección el docente distingue su grupo, el de otro
 
     expect(array_map(fn ($group) => $card($group)->getAttribute('data-state'), [$this->group, $theirs, $clash, $free]))->toBe(['mine', 'taken', 'clash', 'free'])
         ->and($pill($this->group, '[data-assigned-mark="mine"]'))->toBe(['Tu grupo', selectionIconPath('o-check-circle')])
-        ->and($pill($theirs, '[data-testid="selection-taken"]'))->toBe(['De otro docente', selectionIconPath('o-lock-closed')])
+        ->and($pill($theirs, '[data-testid="selection-taken"]'))->toBe(['Asignada', selectionIconPath('o-lock-closed')])
         ->and($pill($clash, '[data-conflict]'))->toBe(['Se empalma con tu '.$this->group->subject->code.' A', selectionIconPath('o-x-circle')])
         ->and($pill($free, '[data-testid="selection-free"]'))->toBe(['Libre', selectionIconPath('o-plus-circle')])
         // No solo por el tono: el suyo con filete de 2 px y riel, el de otro en azul, el que se empalma rayado y punteado, el libre liso.
@@ -243,7 +243,7 @@ it('SEL-05: el grupo de otro docente no dice de quién es', function () {
     $dom = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->set('picks', 'todos'));
     $card = $dom->querySelector('[data-testid="selection-card-'.$theirs->id.'"]');
 
-    expect(textOf($card))->toContain('De otro docente')
+    expect(textOf($card))->toContain('Asignada')
         ->and($dom->saveHtml($card))->not->toContain('Docente Dos')->not->toContain($this->dos->id);
 });
 
@@ -252,7 +252,7 @@ it('la señalética de colores sale para el docente y no para la jefatura', func
     $legend = fn (User $user) => domOf(Livewire::actingAs($user)->test('staffing::pages.offer'))->querySelector('[data-testid="selection-timetable"] [data-testid="selection-legend"]');
 
     expect(textOf($legend($this->uno->user)->querySelector('p')))->toBe('Significado de los colores')
-        ->and(array_map(textOf(...), iterator_to_array($legend($this->uno->user)->querySelectorAll('li'))))->toBe(['Tu grupo', 'De otro docente', 'Libre', 'Se empalma con tu horario'])
+        ->and(array_map(textOf(...), iterator_to_array($legend($this->uno->user)->querySelectorAll('li'))))->toBe(['Tu grupo', 'Asignada', 'Libre', 'Se empalma con tu horario'])
         ->and($legend($this->uno->user)->getAttribute('class'))->not->toContain('sticky')
         ->and($legend($jefe))->toBeNull();
 });
@@ -283,7 +283,7 @@ it('bajo «Mis grupos de …», una hora sin grupo propio dice «No tienes grupo
     expect($row('11'))->toContain('Ninguno con el filtro');
 });
 
-it('LV-01: en su horario el docente ve su grupo en lila fuerte con el riel y «Tu grupo», el de otro docente en azul con «De otro docente», y el libre liso', function () {
+it('LV-01: en su horario el docente ve su grupo en lila fuerte con el riel y «Tu grupo», el de otro docente en azul con «Asignada», y el libre liso', function () {
     $free = $this->world->group('X', [[2, '11:00', '12:00']]);
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
@@ -295,7 +295,7 @@ it('LV-01: en su horario el docente ve su grupo en lila fuerte con el riel y «T
     expect($mine->getAttribute('class'))->toContain('bg-assigned-border/30')->toContain('border-assigned-border')->toContain('border-s-8')
         ->and($mine->querySelector('[data-assigned-mark="mine"]')?->textContent)->toContain('Tu grupo')
         ->and($theirs->getAttribute('class'))->toContain('bg-info/45')->not->toContain('assigned')
-        ->and($theirs->querySelector('[data-assigned-mark="taken"]')?->textContent)->toContain('De otro docente')
+        ->and($theirs->querySelector('[data-assigned-mark="taken"]')?->textContent)->toContain('Asignada')
         ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->not->toContain('Tu grupo')
         ->and($freeCard->getAttribute('class'))->not->toContain('assigned')->not->toContain('bg-info')->not->toContain('border-dashed')
         ->and($page->querySelector('[data-testid="selection-strip-09"]'))->not->toBeNull();
@@ -329,7 +329,7 @@ it('LV-01: en el cajón, el docente de la cola ve el grupo de otro docente como 
     $panel = fn ($group, string $box) => domOf(selectionDrawer($this->uno->user)->call('open', $group->id)->html())->querySelector('[data-testid="'.$box.'"]');
 
     expect($panel($theirs, 'selection-owner')->getAttribute('class'))->toContain('bg-info/45')->not->toContain('bg-assigned')
-        ->and(textOf($panel($theirs, 'selection-owner')))->toStartWith('De otro docente Este grupo ya fue asignado')->toContain('A1')->not->toContain('Docente Dos')
+        ->and(textOf($panel($theirs, 'selection-owner')))->toStartWith('Asignada Este grupo ya fue asignado')->toContain('A1')->not->toContain('Docente Dos')
         // Sobre el azul, «salón» no va en `neutral` (2.8:1).
         ->and($panel($theirs, 'selection-owner')->querySelector('.text-neutral'))->toBeNull()
         ->and($panel($theirs, 'selection-owner')->querySelector('[data-testid="selection-taken"]')->getAttribute('class'))->toContain('text-info')
@@ -942,12 +942,12 @@ it('cada refresco busca una sola vez la ficha del docente y su renglón en la co
     expect($teacherLookups)->toBe(1)->and($entryLookups)->toBe(1);
 });
 
-it('SEL-05: el docente ve «De otro docente» y no el nombre de quien lo tiene, ni en la ficha ni en el estado de Livewire', function () {
+it('SEL-05: el docente ve «Asignada» y no el nombre de quien lo tiene, ni en la ficha ni en el estado de Livewire', function () {
     selectionDrawer($this->uno->user)->call('open', $this->group->id)->call('take');
 
     $page = Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')->set('picks', 'todos')->assertSeeHtml('data-testid="selection-taken"');
     preg_match('/data-testid="selection-card-'.$this->group->id.'".*?<\/button>/s', $page->html(), $card);
-    expect($card[0])->toContain('De otro docente')->not->toContain('Docente Uno')
+    expect($card[0])->toContain('Asignada')->not->toContain('Docente Uno')
         ->and(json_encode($page->snapshot))->not->toContain($this->uno->id);
 
     $drawer = selectionDrawer($this->dos->user)

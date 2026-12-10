@@ -7,7 +7,7 @@
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
     Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
     para quien asigna, quien lo tiene es `x-core::teacher-link`. Para el docente de la cola ($inQueue) el cajón dice lo
-    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «De otro docente» o «Elección
+    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «Asignada» o «Elección
     previa», sin nombre (SEL-05), y el suyo en lila fuerte con «Tu grupo». La jefatura sigue con LV-01: «Asignado» o
     quien lo tiene, en lila con el riel. Los ids los prepara la clase (prime).
 --}}
@@ -89,7 +89,7 @@
                                 <span>{{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }}</span>
                                 <x-core::teacher-link :id="$card['teacher_id']" :name="$card['teacher']" />
                             @else
-                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'De otro docente'] : []))
+                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'Asignada'] : []))
                                 <span>{{ ($card['prior'] ?? false) ? 'Su docente lo trae por elección previa' : 'Este grupo ya fue asignado' }}</span>
                             @endif
                             @foreach ($card['room_refs'] ?? [] as $room)
