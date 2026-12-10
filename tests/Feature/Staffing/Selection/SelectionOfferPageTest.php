@@ -172,6 +172,18 @@ it('en su turno suelta un grupo que tomó', function () {
         ->and(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(0);
 });
 
+it('el cajón del docente dice «Eliminar selección» y ya no habla de soltar', function () {
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)
+        ->assertSee('Queda a tu nombre; puedes eliminar esta selección mientras dure tu turno.')
+        ->call('take');
+
+    selectionDrawer($this->uno->user)->call('open', $this->group->id)
+        ->assertSee('Eliminar selección')
+        ->assertSee('Puedes eliminar esta selección mientras dure tu turno.')
+        ->assertDontSee('Soltar grupo')
+        ->assertDontSee('soltar');
+});
+
 it('elige el salón con el evento room-picked del mapa, por su map_key', function () {
     $this->world->room('A2')->update(['map_key' => 'edificio-a-a2']);
 

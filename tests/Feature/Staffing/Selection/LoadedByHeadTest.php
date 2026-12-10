@@ -395,8 +395,8 @@ it('SEL-27: en la «Oferta» de la selección, quien carga el jefe ve su grupo c
             ->assertSee('Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.')
             ->assertDontSee('Eliges solo en tu turno.')
             ->assertDontSee('Puedes tomarla')
-            ->assertDontSee('Suéltalo para tomar este.')
-            ->assertDontSee('Lo puedes soltar')
+            ->assertDontSee('Elimina esa selección para tomar este.')
+            ->assertDontSee('eliminar esta selección')
             ->assertDontSeeHtml('data-testid="selection-take"')
             ->assertDontSeeHtml('data-testid="selection-release"');
     }

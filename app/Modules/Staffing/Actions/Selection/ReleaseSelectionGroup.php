@@ -59,7 +59,7 @@ final class ReleaseSelectionGroup
             $current = GroupTeacherAssignment::query()->current()->where('group_id', $group->id)->first();
 
             if ($current?->teacher_id !== $teacher->getKey() || $current->reason !== PickSelectionGroup::reasonFor($entry)) {
-                throw ValidationException::withMessages(['group' => 'Solo puedes soltar los grupos que tomaste en la orden de selección.']);
+                throw ValidationException::withMessages(['group' => 'Solo puedes eliminar la selección de los grupos que tomaste en la orden de selección.']);
             }
 
             $withRoom = GroupSession::query()->where('group_id', $group->id)->whereNotNull('room_id')->pluck('id');

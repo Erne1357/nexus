@@ -151,13 +151,13 @@ new class extends Component
         try {
             $action->handle($selection, $teacher, $group, $user);
         } catch (ValidationException $e) {
-            $this->fail($e, 'No se soltó el grupo');
+            $this->fail($e, 'No se eliminó la selección');
 
             return;
         }
 
         $this->show = false;
-        $this->success('Soltaste '.self::label($group), 'Vuelve a quedar libre.');
+        $this->success('Eliminaste tu selección de '.self::label($group), 'Vuelve a quedar libre.');
         $this->dispatch('selection-changed');
     }
 

@@ -50,7 +50,7 @@
                     @case ('finished')
                         <p class="leading-tight"><b class="md:text-[17px]">La selección terminó</b></p>
                         @if ($bar['confirmable'])
-                            <p class="text-sm text-neutral">Quedaste sin resolver: confirma tu carga con lo que llevas. Ya no tomas ni sueltas grupos.</p>
+                            <p class="text-sm text-neutral">Quedaste sin resolver: confirma tu carga con lo que llevas. Ya no tomas grupos ni eliminas selecciones.</p>
                         @elseif ($bar['in_queue'])
                             <p class="text-sm text-neutral">Solo consulta: los cambios los hacen tu jefe de departamento o el JPD.</p>
                         @elseif ($bar['unresolved'] !== [])
