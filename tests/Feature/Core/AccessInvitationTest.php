@@ -209,6 +209,17 @@ describe('aceptar', function () {
         $this->get(route('home'))->assertOk();
     });
 
+    it('AC-08: después de activar, cierra su sesión y vuelve a entrar con su usuario y la contraseña que eligió', function () {
+        $link = invitationLink($this->user);
+
+        $this->post($link, chosenPassword())->assertRedirect(route('home'));
+        $this->post(route('logout'))->assertRedirect();
+        $this->assertGuest();
+
+        $this->post(route('login'), ['username' => 'ABCD800101XX1', 'password' => 'Propia-clave-2027'])->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($this->user->fresh());
+    });
+
     it('AC-08: una contraseña débil, sin confirmar o igual a la por defecto regresa al formulario del mismo enlace y no habilita', function (Closure $input, string $field) {
         $link = invitationLink($this->user);
 

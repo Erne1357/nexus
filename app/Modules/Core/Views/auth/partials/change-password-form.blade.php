@@ -6,9 +6,9 @@ casilla obligatoria para aceptarlo. --}}
     @csrf
     @method('PUT')
 
-    <x-password label="Contraseña actual" name="current_password" error-field="current_password" autocomplete="current-password" right required />
-    <x-password label="Nueva contraseña" name="password" error-field="password" autocomplete="new-password" right required />
-    <x-password label="Confirma la nueva contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" right required />
+    <x-password label="Contraseña actual" name="current_password" error-field="current_password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
+    <x-password label="Nueva contraseña" name="password" error-field="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
+    <x-password label="Confirma la nueva contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
 
     <x-core::password.requirements :requirements="$requirements" />
 

@@ -54,6 +54,7 @@ use App\Modules\Scheduling\Database\Seeders\CleanScheduleDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\ReanalysisChangesDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\SchedulingAgreementsDemoSeeder;
 use App\Modules\Scheduling\DataOperations\GroupRoom;
+use App\Modules\Scheduling\DataOperations\GroupTeachingDepartment;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
@@ -213,13 +214,13 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * Los tipos de operación de los paquetes de datos (ADR-0042) de Horarios: el salón de un grupo.
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Horarios: el salón de un grupo y el departamento que lo imparte (GD-01).
      *
      * @return list<class-string<DataOperation>>
      */
     public function dataOperations(): array
     {
-        return [GroupRoom::class];
+        return [GroupRoom::class, GroupTeachingDepartment::class];
     }
 
     /**
