@@ -15,9 +15,9 @@
 @use('App\Modules\Core\Support\AssignedSurface')
 <div class="space-y-4">
     <div>
-        <h1 class="text-2xl font-bold leading-tight md:text-3xl">Mi carga</h1>
+        <h1 class="text-2xl font-bold leading-tight md:text-3xl">Mi carga{{ $term ? ' de '.$term->name : '' }}</h1>
         @if ($term)
-            <p class="mt-1.5 text-sm text-neutral">Tus grupos de {{ $term->name }}, día por día.</p>
+            <p class="mt-1.5 text-sm text-neutral">Tus grupos, día por día.</p>
         @endif
         @if ($fromSii)
             <p class="mt-0.5 text-sm text-neutral" data-testid="my-load-sii-source">Horario del SII del periodo {{ $term->name }}. Solo lectura.</p>
