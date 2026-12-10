@@ -448,7 +448,8 @@ new #[Title('Oferta Académica')] class extends Component
             'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
             // SEL-27: lo carga el jefe (si además trae elección previa, gana la elección previa).
             'headLoaded' => $entry?->isLoadedByHead() ?? false,
-            'order' => $this->showOrder ? $order->forSelection($selection, $context, $now) : [],
+            // El drawer lista solo a quienes tienen turno: ni elección previa (SEL-16) ni «Lo carga el jefe» (SEL-27).
+            'order' => $this->showOrder ? array_values(array_filter($order->forSelection($selection, $context, $now), fn (array $row): bool => ! $row['prior'] && ! $row['head'])) : [],
         ];
     }
 

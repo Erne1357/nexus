@@ -302,7 +302,7 @@ it('SEL-27: el jefe lo elige en «Asignar a…» y le asigna el grupo', function
     expect($group->fresh()->teacher_id)->toBe($head->id);
 });
 
-it('SEL-27: el orden lo pone aparte con «Lo carga el jefe»; un compañero solo ve su nombre y ese estado (SEL-26)', function () {
+it('SEL-27: la consulta del orden lo trae aparte con «Lo carga el jefe» y, para un compañero, solo con su nombre y ese estado (SEL-26); el drawer del orden no lo lista', function () {
     $world = SelectionWorld::create(SelectionStatus::Running);
     $head = headEntryTeacher($world, 'Docente Del Jefe');
     $world->entryOf($head)->update(['administrative_post' => 'Plaza de apoyo', 'auto_eval' => false]);
@@ -313,11 +313,15 @@ it('SEL-27: el orden lo pone aparte con «Lo carga el jefe»; un compañero solo
 
     expect($row)->toMatchArray(['name' => 'Docente Del Jefe', 'status' => 'loaded_by_head', 'head' => true, 'prior' => false, 'slot' => null, 'tie' => false, 'in_turn' => false, 'detail' => false, 'criteria' => null, 'admin_post' => null, 'base_hours' => null, 'fixed' => false, 'last' => false]);
 
-    $page = Livewire::actingAs($peer->user)->test('staffing::pages.offer')->set('showOrder', true)->assertSee('Lo carga el jefe · sin turno')
-        ->assertSee('A quien su jefatura le captura la carga va aparte, sin turno.');
-    $text = preg_replace('/\s+/u', ' ', textOf(domOf($page->html())->querySelector('[data-testid="order-row-head-'.$head->id.'"]')));
+    // Decisión del usuario del 10 de diciembre de 2026: el drawer lista solo a quienes tienen turno.
+    $page = Livewire::actingAs($peer->user)->test('staffing::pages.offer')->set('showOrder', true);
 
-    expect($text)->toContain('Docente Del Jefe')->toContain('Lo carga el jefe')->toContain('Sin turno')->not->toContain('Autoevaluación')->not->toContain('Puesto administrativo');
+    expect(textOf(domOf($page->html())->querySelector('[data-testid="selection-order"]')))
+        ->toContain('Docente Compañero')
+        ->toContain('1 docente · turnos')
+        ->not->toContain('Docente Del Jefe')
+        ->not->toContain('carga el jefe')
+        ->not->toContain('captura la carga');
 });
 
 it('SEL-27: el monitor los lista aparte, no los cuenta en el avance y deja invitarlos a mano', function () {

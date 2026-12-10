@@ -630,9 +630,9 @@ en su periodo de carga sigue a la vista: de solo lectura para el docente, con «
 jefatura. El admin sigue la selección en el monitor: quién está en turno (todos, si los turnos se enciman), avance por docente, ronda extra, sin resolver,
 elección previa, «Lo carga el jefe» (aparte y fuera del avance, SEL-27) y acceso a Nexus de cada docente, también de
 quien carga el jefe, para invitarlo a mano. En «Turnos del día» opera un día: los turnos en una línea de tiempo,
-quién está en su turno, su avance y su acceso, y las acciones sobre cada turno y las credenciales. En el orden, quien
-carga el jefe va aparte, «Lo carga el jefe · sin turno»; un compañero ve de él su nombre y ese estado (SEL-26). Él
-mismo, en «Oferta Académica», ve en lugar de la barra del turno el aviso «Tu carga la captura la jefatura de tu
+quién está en su turno, su avance y su acceso, y las acciones sobre cada turno y las credenciales. El drawer «Orden de
+selección» lista solo a quienes tienen turno: ni quien trae elección previa ni quien carga el jefe salen ahí. Este
+último, en «Oferta Académica», ve en lugar de la barra del turno el aviso «Tu carga la captura la jefatura de tu
 departamento» («No eliges en esta selección: tu jefe de departamento o el JPD te asignan tus grupos.»).
 
 ## Dónde está en el código
