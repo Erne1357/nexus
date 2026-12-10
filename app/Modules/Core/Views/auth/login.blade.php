@@ -113,7 +113,7 @@
                                         name="username"
                                         :value="old('username')"
                                         error-field="username"
-                                        placeholder="Control o empleado"
+                                        placeholder="No. de control o RFC"
                                         autocomplete="username"
                                         autocapitalize="characters"
                                         spellcheck="false"
@@ -130,6 +130,9 @@
                                         error-field="password"
                                         placeholder="••••••••"
                                         autocomplete="current-password"
+                                        autocapitalize="none"
+                                        autocorrect="off"
+                                        spellcheck="false"
                                         right
                                         required
                                     />
