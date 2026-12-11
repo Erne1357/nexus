@@ -18,7 +18,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Pruebas escritas primero (TDD) y suite completa verde localmente
+- [ ] Pruebas escritas primero (TDD) y las de lo que toca el cambio en verde en local (la suite completa la corre el CI)
 - [ ] Cada regla HC/SC tocada tiene prueba con su id
 - [ ] Prueba negativa de alcance por rol (si hay pantalla)
 - [ ] Escrituras pasan por Actions con bitácora

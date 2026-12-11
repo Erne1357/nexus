@@ -18,7 +18,7 @@ Nexus es la nueva fuente de verdad académica del Instituto Tecnológico de Ciud
 3. Si la fase está marcada 🟦 (vaga), **no implementes**: primero una sesión de planeación que la vuelva detallada.
 4. Trabaja en una rama `feature/<issue>-<slug>` creada desde la rama padre de tu riel (`riel/<riel>`, que sale de `develop`; ver §7), en un worktree propio dentro del repo (`.worktrees/<rama>`; comandos con `docker compose exec -w /app/.worktrees/<rama> app ...`, detalle en [CONTRIBUTING.md](CONTRIBUTING.md)).
 5. Si el issue es claro, ve directo a TDD. Si hay ambigüedad, usa brainstorming y pregunta antes.
-6. Antes de abrir el PR: suite completa verde, Pint, `/code-review`, documentación de la fase actualizada.
+6. Antes de abrir el PR: las pruebas de lo que tocaste en verde (§6), Pint, `/code-review`, documentación de la fase actualizada. La suite completa la corre el CI del PR.
 
 ## 3. Stack y comandos
 
@@ -97,7 +97,8 @@ TDD: escribe la prueba (rojo), la implementación mínima (verde), refactoriza. 
 - **Arch:** dependencias entre módulos y convenciones.
 - Cada regla `HC-xx` / `SC-xx` tiene una prueba que la nombra. Cada pantalla tiene una prueba negativa de alcance (otro rol u otro campus no ve ni edita).
 - Prohibido `skip` o marcar incompleto para pasar CI. Cobertura mínima por módulo: 80 %.
-- Nunca afirmes que algo pasa sin haber corrido la suite y mostrado el resultado.
+- **Qué correr en local** (decisión del usuario, 11 de diciembre de 2026): solo las pruebas de lo que cambiaste, es decir, los archivos o carpetas de prueba de lo tocado y `tests/Arch`. La suite completa (más de 14,000 pruebas) la corre el CI en cada PR; en local solo cuando el cambio cruza módulos o el usuario la pide.
+- Nunca afirmes que algo pasa sin haber corrido sus pruebas y mostrado el resultado; di qué corriste y qué quedó al CI.
 
 Detalle: `docs/arquitectura/testing.md`.
 
