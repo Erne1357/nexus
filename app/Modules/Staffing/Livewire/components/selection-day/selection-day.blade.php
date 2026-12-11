@@ -231,7 +231,7 @@
         @if ($showLoadedByHead && $current)
             <p><b>{{ $current['name'] }}</b> pierde su turno del <span class="font-mono">{{ $current['entry']->slot_starts_at->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $current['entry']->slot_ends_at->format('H:i') }}</span> y ya no elige en la orden de selección: sus grupos los asigna la jefatura.</p>
             <p class="mt-2">Conserva los grupos que ya tiene. No se le manda ningún aviso.</p>
-            <p class="mt-2 text-sm text-neutral">Deja de salir en «Turnos del día»: su acceso se manda desde su ficha de docente, con «Enviar invitación». Desde esta pantalla no se le puede devolver el turno.</p>
+            <p class="mt-2 text-sm text-neutral">Deja de salir en «Turnos del día»: su acceso se manda desde su ficha de docente, con «Enviar invitación». El turno se le devuelve desde el monitor, con «Devolver turno».</p>
         @endif
         @error('loadedByHead')
             <x-alert :title="$message" icon="o-x-circle" class="alert-error mt-3" data-testid="head-error" />

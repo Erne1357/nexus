@@ -25,6 +25,7 @@ use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
 use App\Modules\Staffing\Actions\Selection\ResolveSelectionEntry;
+use App\Modules\Staffing\Actions\Selection\ReturnSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\ScheduleSelection;
 use App\Modules\Staffing\Actions\Selection\SetSelectionLoads;
 use App\Modules\Staffing\Enums\SelectionEntrySource;
@@ -118,6 +119,9 @@ new #[Title('Orden de selección')] class extends Component
 
     /** SEL-25: el renglón cuyo turno se cambia en el drawer, y la fecha y hora del inicio nuevo. */
     public string $moveEntryId = '';
+
+    /** SEL-34: el drawer se abrió como «Devolver turno» (el renglón estaba en «Lo carga el jefe»). Manda sobre lo que el renglón sea al guardar. */
+    public bool $moveReturning = false;
 
     public string $moveOn = '';
 
@@ -373,13 +377,15 @@ new #[Title('Orden de selección')] class extends Component
     }
 
     /**
-     * «Cambiar turno» del monitor (SEL-25): abre el drawer con el turno actual del renglón.
+     * «Cambiar turno» del monitor (SEL-25): abre el drawer con el turno actual del renglón. También es «Devolver turno»
+     * de quien carga el jefe (SEL-34), que no tiene turno: la fecha y la hora salen vacías.
      */
     public function openMove(string $entryId): void
     {
         $entry = $this->queueEntry($entryId);
 
         $this->moveEntryId = (string) $entry->getKey();
+        $this->moveReturning = $entry->isLoadedByHead();
         $this->moveOn = (string) $entry->slot_starts_at?->format('Y-m-d');
         $this->moveAt = (string) $entry->slot_starts_at?->format('H:i');
         $this->resetErrorBag('moveOn');
@@ -387,9 +393,11 @@ new #[Title('Orden de selección')] class extends Component
     }
 
     /**
-     * Guarda el turno nuevo (MoveSelectionTurn); un rechazo sale como error del campo.
+     * Guarda el turno nuevo (MoveSelectionTurn) o, si el drawer se abrió para quien carga el jefe, se lo devuelve
+     * (ReturnSelectionTurn, SEL-34). Hace lo que el drawer decía al abrirse: si el renglón cambió mientras tanto, la
+     * Action lo rechaza. Un rechazo sale como error del campo.
      */
-    public function moveTurn(MoveSelectionTurn $move): void
+    public function moveTurn(MoveSelectionTurn $move, ReturnSelectionTurn $return): void
     {
         $entry = $this->queueEntry($this->moveEntryId);
         $this->resetErrorBag('moveOn');
@@ -407,7 +415,7 @@ new #[Title('Orden de selección')] class extends Component
         }
 
         try {
-            $move->handle($entry, $startsAt, $this->actor());
+            ($this->moveReturning ? $return : $move)->handle($entry, $startsAt, $this->actor());
         } catch (ValidationException $e) {
             $this->addError('moveOn', collect($e->errors())->flatten()->first());
 
@@ -415,7 +423,7 @@ new #[Title('Orden de selección')] class extends Component
         }
 
         $this->showMove = false;
-        $this->success('Turno cambiado.', e((string) $entry->teacher?->name));
+        $this->success($this->moveReturning ? 'Turno devuelto.' : 'Turno cambiado.', e((string) $entry->teacher?->name));
     }
 
     public function with(): array
@@ -455,7 +463,9 @@ new #[Title('Orden de selección')] class extends Component
         // SEL-25: las filas del monitor que admiten «Cambiar turno», y la del drawer.
         $rows = collect($data['monitor']['rows'] ?? []);
         $data['movable'] = $rows->filter(fn (array $row): bool => MoveSelectionTurn::refusal($selection, $row['entry']) === null)->map(fn (array $row): string => (string) $row['entry']->getKey())->values()->all();
-        $data['moving'] = $rows->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->moveEntryId);
+        $data['moving'] = $rows->concat($data['monitor']['head'] ?? [])->first(fn (array $row): bool => (string) $row['entry']->getKey() === $this->moveEntryId);
+        // SEL-34: «Devolver turno» a quien carga el jefe, mientras los turnos se pueden cambiar.
+        $data['returnable'] = MoveSelectionTurn::selectionRefusal($selection) === null;
         // El mismo aviso que el cajón de «Turnos del día»: la hora elegida hace empezar antes la selección.
         $data['moveStartsEarlier'] = $this->showMove && MoveSelectionTurn::startsSelectionEarlier($selection, rescue(fn () => CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->moveOn} {$this->moveAt}", config('app.timezone')) ?: null, null, false));
         // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.

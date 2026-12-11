@@ -577,7 +577,12 @@
                             @foreach ($monitor['head'] as $row)
                                 <li class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-2" wire:key="head-{{ $row['entry']->id }}">
                                     <b>{{ $row['name'] }}</b>
-                                    <span class="text-sm text-neutral"><span class="font-mono">{{ $row['hours'] }}</span> h · <span class="font-mono text-xs">{{ $row['groups'] === [] ? '—' : implode(', ', $row['groups']) }}</span></span>
+                                    <span class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral">
+                                        <span><span class="font-mono">{{ $row['hours'] }}</span> h · <span class="font-mono text-xs">{{ $row['groups'] === [] ? '—' : implode(', ', $row['groups']) }}</span></span>
+                                        @if ($returnable)
+                                            <x-button label="Devolver turno" icon="o-arrow-uturn-left" class="btn-ghost btn-sm" wire:click="openMove('{{ $row['entry']->id }}')" spinner="openMove('{{ $row['entry']->id }}')" aria-label="Devolver turno a {{ $row['name'] }}" data-testid="monitor-return-{{ $row['entry']->id }}" />
+                                        @endif
+                                    </span>
                                 </li>
                             @endforeach
                         </ul>
@@ -653,15 +658,21 @@
                     <form wire:submit="moveTurn" class="flex min-h-dvh flex-col">
                         <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
                             <div class="min-w-0 flex-1">
-                                <h2 id="move-turn-title" class="text-xl font-bold leading-tight">Cambiar turno</h2>
+                                <h2 id="move-turn-title" class="text-xl font-bold leading-tight">{{ $moveReturning ? 'Devolver turno' : 'Cambiar turno' }}</h2>
                                 <p class="mt-1 text-sm text-neutral">{{ $moving['name'] }}</p>
                             </div>
                             <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
                         </header>
 
                         <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
-                            <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
-                            <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                            {{-- SEL-34: a quien carga el jefe se le devuelve el turno; a los demás se les cambia (SEL-25) --}}
+                            @if ($moveReturning)
+                                <p class="text-sm">Está en «Lo carga el jefe»: no tiene turno. Queda en el último lugar del orden y elige en el turno que usted escriba.</p>
+                                <p class="text-sm text-neutral">El turno dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. Conserva sus grupos y se le avisa de su turno por la campana{{ $mailAutomatic ? ' y por correo' : '' }}. Si no tiene acceso, la invitación se le envía desde «Acceso a Nexus», en esta pestaña.</p>
+                            @else
+                                <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
+                                <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                            @endif
                             <div class="grid grid-cols-2 gap-3">
                                 <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="move-turn-on" />
                                 <x-input label="A las" type="time" wire:model.live="moveAt" data-testid="move-turn-at" />
@@ -673,7 +684,7 @@
 
                         <footer class="flex flex-col-reverse gap-2 border-t border-base-300 px-5 py-3 sm:flex-row sm:justify-end">
                             <x-button label="Volver" class="max-sm:h-11" @click="close()" />
-                            <x-button type="submit" label="Cambiar turno" icon="o-check" class="btn-primary max-sm:h-11" spinner="moveTurn" data-testid="move-turn-save" />
+                            <x-button type="submit" :label="$moveReturning ? 'Devolver turno' : 'Cambiar turno'" icon="o-check" class="btn-primary max-sm:h-11" spinner="moveTurn" data-testid="move-turn-save" />
                         </footer>
                     </form>
                 @endif
