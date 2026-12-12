@@ -1936,19 +1936,19 @@ new #[Title('Validación de catálogos')] class extends Component
     }
 
     /**
-     * La página del plan en la revisión (retícula, 1.166) si ya existe esa ruta; null si no (D15).
+     * La página del plan en la revisión (retícula, 1.166).
      */
-    private function planPageUrl(string $planId): ?string
+    private function planPageUrl(string $planId): string
     {
         return route('catalog-validation.review.plan', ['plan' => $planId]);
     }
 
     /**
-     * «Colocar →» de cada lugar que espera una materia: la página del plan con el pendiente a la vista (1.166), o null si
-     * esa ruta aún no existe. Por id de materia y luego por id de pendiente.
+     * «Colocar →» de cada lugar que espera una materia: la página del plan con el pendiente a la vista (1.166), por id de
+     * pendiente.
      *
      * @param  array<string, list<array{pending_id: string, plan_id: string}>>  $places
-     * @return array<string, ?string>
+     * @return array<string, string>
      */
     private function placeUrls(array $places): array
     {
@@ -1956,8 +1956,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         foreach ($places as $rows) {
             foreach ($rows as $place) {
-                $url = $this->planPageUrl($place['plan_id']);
-                $urls[$place['pending_id']] = $url === null ? null : $url.'?colocar='.$place['pending_id'];
+                $urls[$place['pending_id']] = $this->planPageUrl($place['plan_id']).'?colocar='.$place['pending_id'];
             }
         }
 

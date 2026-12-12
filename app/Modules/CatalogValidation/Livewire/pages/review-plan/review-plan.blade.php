@@ -30,7 +30,7 @@
 
     @include('catalog-validation::review-plan.band-toggle', ['bands' => $openSpecialties, 'open' => true])
 
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+    <div @class(['flex flex-col gap-4', 'lg:flex-row lg:items-start' => $pending > 0])>
         <livewire:catalog-validation::components.review-plan-tray :plan-id="$plan->id" :review-id="$review->id" wire:key="review-plan-tray-{{ $plan->id }}" />
 
         <div class="min-w-0 flex-1 space-y-3">

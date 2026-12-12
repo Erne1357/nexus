@@ -62,9 +62,10 @@ it('el jefe de Servicios Escolares revisa un plan: corrige una materia, coloca u
         ->navigate('/catalog-validation?department=servicios-escolares&catalogo=careers')
         ->click('[data-testid="review-table"] [aria-label="Acciones de ISIC"]')
         ->click('@toggle-ISIC')
-        ->waitForText('2 alumnos activos')
+        ->waitForText('Tiene 2 alumnos activos.')
+        ->assertSee('Desactivarla solo cierra el nuevo ingreso')
         ->click('@confirm-active')
-        ->wait(2);
+        ->waitForText('Carrera desactivada');
 
     $page->assertNoJavaScriptErrors();
 

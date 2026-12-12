@@ -170,8 +170,21 @@ new #[Title('Plan en la revisión')] class extends Component
         $model = $this->plan($contents, $plan);
         $this->planId = $model->getKey();
 
-        $specialties = collect($grids->forPlan($model)['specialties'])->first(fn (array $specialty): bool => $specialty['subjects'] > 0);
-        $this->openBands = $specialties === null ? [] : [$specialties['id']];
+        $this->openBands = $this->defaultOpenBands($grids->forPlan($model)['specialties']);
+    }
+
+    /**
+     * Las bandas que se abren al entrar: las especialidades activas con materias (las dos si son dos o menos; si hay más,
+     * la primera). Las inactivas quedan plegadas (1.170).
+     *
+     * @param  list<array{id: string, subjects: int, is_active: bool}>  $specialties
+     * @return list<string>
+     */
+    private function defaultOpenBands(array $specialties): array
+    {
+        $active = array_values(array_filter($specialties, fn (array $specialty): bool => $specialty['subjects'] > 0 && $specialty['is_active']));
+
+        return array_column(count($active) <= 2 ? $active : array_slice($active, 0, 1), 'id');
     }
 
     /**

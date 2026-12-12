@@ -213,8 +213,8 @@
                                     <th>Carrera</th>
                                     @break
                                 @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
-                                    <th class="max-[1023px]:hidden">Departamento académico</th>
-                                    <th>Nivel</th>
+                                    <th class="max-[1365px]:hidden">Departamento académico</th>
+                                    <th class="max-[1365px]:hidden">Nivel</th>
                                     <th>Estado</th>
                                     <th class="max-[1799px]:hidden">Plan vigente</th>
                                     <th class="text-end max-[1535px]:hidden">Planes</th>
@@ -296,8 +296,8 @@
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
                                         @php($facts = $careerRows[$record->id])
-                                        <td class="max-[1023px]:hidden">{{ $facts['department'] ?? '—' }}</td>
-                                        <td><span class="badge badge-sm badge-soft {{ $facts['level'] === \App\Modules\Academic\Enums\CareerLevel::Posgrado ? 'badge-info' : 'badge-neutral' }}" title="{{ $facts['level']?->label() }}" data-testid="career-level-{{ $record->code }}">{{ $facts['level'] === null ? '—' : substr($facts['level']->label(), 0, 1) }}</span></td>
+                                        <td class="max-[1365px]:hidden">{{ $facts['department'] ?? '—' }}</td>
+                                        <td class="max-[1365px]:hidden"><span class="badge badge-sm badge-soft {{ $facts['level'] === \App\Modules\Academic\Enums\CareerLevel::Posgrado ? 'badge-info' : 'badge-neutral' }}" title="{{ $facts['level']?->label() }}" data-testid="career-level-{{ $record->code }}">{{ $facts['level'] === null ? '—' : substr($facts['level']->label(), 0, 1) }}</span></td>
                                         <td><x-core::status-badge :tone="$record->is_active ? 'success' : 'neutral'" :label="$record->is_active ? 'Activa' : 'Inactiva'" /></td>
                                         <td class="max-[1799px]:hidden">@if ($facts['current_plan'] !== null)<span class="whitespace-nowrap font-mono text-[13px]">{{ $facts['current_plan'] }}</span>@else<span class="text-neutral">Sin plan vigente</span>@endif</td>
                                         <td class="text-end max-[1535px]:hidden"><span class="font-mono tabular-nums">{{ $facts['plans'] }}</span></td>

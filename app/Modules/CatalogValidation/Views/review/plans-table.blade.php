@@ -26,7 +26,7 @@
                 <th class="text-end max-[1599px]:hidden">Créd.</th>
                 <th class="text-end max-[1599px]:hidden">Sem.</th>
                 <th class="max-[1599px]:hidden">Carga</th>
-                <th class="text-end">Materias</th>
+                <th class="text-end max-[1365px]:hidden">Materias</th>
                 <th class="text-end">Por colocar</th>
                 <th>Revisión</th>
                 <th class="w-1"><span class="sr-only">Acciones</span></th>
@@ -78,9 +78,7 @@
                                 @include('catalog-validation::review.flag-badge', ['flags' => $flagMap[$record->id]])
                             @endif
                         </div>
-                        @if ($planUrls[$record->id] ?? null)
-                            <a href="{{ $planUrls[$record->id] }}" wire:navigate class="link link-primary mt-1 inline-flex items-center gap-1 text-[13px] font-medium" data-testid="plan-grid-{{ $record->code }}">Revisar retícula<x-icon name="o-arrow-right" class="h-3.5 w-3.5" aria-hidden="true" /></a>
-                        @endif
+                        <a href="{{ $planUrls[$record->id] }}" wire:navigate class="link link-primary mt-1 inline-flex items-center gap-1 text-[13px] font-medium" data-testid="plan-grid-{{ $record->code }}">Revisar retícula<x-icon name="o-arrow-right" class="h-3.5 w-3.5" aria-hidden="true" /></a>
                     </td>
                     <td data-testid="plan-required-{{ $record->code }}">
                         <span class="block text-sm {{ $plan['required'] ? 'font-medium' : 'text-neutral' }}">{{ $plan['required'] ? 'Obligatorio' : 'Opcional' }}</span>
@@ -96,7 +94,7 @@
                     <td class="text-end max-[1599px]:hidden"><span class="font-mono tabular-nums">{{ $record->total_credits ?? '—' }}</span></td>
                     <td class="text-end max-[1599px]:hidden"><span class="font-mono tabular-nums">{{ $record->semesters_count ?? '—' }}</span></td>
                     <td class="max-[1599px]:hidden"><span class="font-mono tabular-nums">{{ $record->min_load !== null || $record->max_load !== null ? ($record->min_load ?? '—').'–'.($record->max_load ?? '—') : '—' }}</span></td>
-                    <td class="text-end"><span class="font-mono tabular-nums">{{ $plan['subjects'] }}</span></td>
+                    <td class="text-end max-[1365px]:hidden"><span class="font-mono tabular-nums">{{ $plan['subjects'] }}</span></td>
                     <td class="text-end" data-testid="plan-pending-{{ $record->code }}">
                         @if ($plan['pending'] > 0)
                             <span class="badge badge-sm badge-warning badge-soft gap-1 font-mono tabular-nums"><x-icon name="o-clock" class="h-3.5 w-3.5" aria-hidden="true" />{{ $plan['pending'] }}</span>

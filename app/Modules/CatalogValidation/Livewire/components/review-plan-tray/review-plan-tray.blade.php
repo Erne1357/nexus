@@ -9,6 +9,19 @@
     otro x-modal para confirmar (CV24). Sin permiso, solo se lee.
 --}}
 <div>
+    @if ($pendings === [])
+        {{-- Sin pendientes la bandeja es una línea: la retícula de 9 semestres cabe a lo ancho en un escritorio (1.170). --}}
+        <aside aria-labelledby="review-plan-tray-title" data-testid="review-plan-tray"
+            class="inline-flex min-w-0 max-w-full items-center gap-2.5 self-start rounded-box border border-warning/40 bg-warning/8 px-3.5 py-1.5">
+            <h2 id="review-plan-tray-title" class="flex items-center gap-2 font-semibold text-warning">
+                Por colocar
+                <span class="font-mono text-sm" data-testid="tray-count">0</span>
+            </h2>
+            <p class="flex items-center gap-1.5 text-sm font-semibold" data-testid="tray-empty">
+                <x-icon name="o-check-circle" class="h-4 w-4 text-success" aria-hidden="true" />Nada por colocar
+            </p>
+        </aside>
+    @else
     <aside aria-labelledby="review-plan-tray-title" data-testid="review-plan-tray"
         class="flex min-w-0 flex-col rounded-box border border-warning/40 bg-warning/8 lg:sticky lg:top-[calc(var(--shell-top)+1rem)] lg:max-h-[calc(100dvh-var(--shell-top)-2rem)] lg:w-60 lg:shrink-0">
         <h2 id="review-plan-tray-title" class="flex items-center justify-between gap-2 px-3.5 pt-3 pb-2 font-semibold text-warning">
@@ -16,12 +29,6 @@
             <span class="font-mono text-sm" data-testid="tray-count">{{ count($pendings) }}</span>
         </h2>
 
-        @if ($pendings === [])
-            <div class="grid justify-items-center gap-2.5 px-3.5 pt-1 pb-5 text-center" data-testid="tray-empty">
-                <span class="grid size-11 place-items-center rounded-full bg-success/15 text-success" aria-hidden="true"><x-icon name="o-check" class="h-5 w-5" /></span>
-                <p class="font-semibold">Nada por colocar</p>
-            </div>
-        @else
             <ul class="flex min-h-0 gap-1.5 overflow-x-auto px-2.5 pb-2.5 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto" data-testid="tray-chips">
                 @foreach ($pendings as $pending)
                     <li wire:key="pending-{{ $pending['id'] }}" data-pending="{{ $pending['secondary'] ?? $pending['primary'] }}"
@@ -47,8 +54,8 @@
                     </li>
                 @endforeach
             </ul>
-        @endif
     </aside>
+    @endif
 
     @if ($canEdit)
         <x-modal wire:model="showPlace" title="Agregar a la retícula" box-class="max-w-md" separator data-testid="place-modal">
