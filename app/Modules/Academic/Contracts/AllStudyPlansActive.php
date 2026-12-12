@@ -11,4 +11,9 @@ final class AllStudyPlansActive implements ActiveStudyPlans
     {
         return null;
     }
+
+    public function counts(): ?array
+    {
+        return null;
+    }
 }

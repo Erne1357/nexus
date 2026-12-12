@@ -14,4 +14,9 @@ interface ActiveStudyPlans
      * @return list<string>|null ids de los planes activos; null si no se puede decidir y no se restringe nada
      */
     public function ids(): ?array;
+
+    /**
+     * @return array<string, int>|null alumnos con estatus `activo` por id de plan (solo los que tienen); null sin el módulo de alumnos
+     */
+    public function counts(): ?array;
 }
