@@ -66,7 +66,7 @@
                             @endif
                         </td>
                         <td>
-                            <x-toggle id="switch-{{ $dispatch->key }}" :checked="$row['enabled']" :disabled="! $canManageSending" wire:click="toggle('{{ $dispatch->key }}')" aria-label="{{ $dispatch->name }}" data-testid="switch-{{ $dispatch->key }}" />
+                            <x-toggle id="switch-{{ $dispatch->key }}" :checked="$row['enabled']" :disabled="! $canManageSending" wire:click="toggle('{{ $dispatch->key }}', {{ $row['enabled'] ? 'false' : 'true' }})" aria-label="{{ $dispatch->name }}" data-testid="switch-{{ $dispatch->key }}" />
                         </td>
                         <td class="text-end">
                             <x-button icon="o-information-circle" class="btn-ghost btn-sm btn-circle" wire:click="openInfo('{{ $dispatch->key }}')" aria-label="Información de {{ $dispatch->name }}" data-testid="info-{{ $dispatch->key }}" />
@@ -93,7 +93,7 @@
                                     <p class="font-semibold">{{ $dispatch->name }}</p>
                                     <p class="text-xs text-neutral">{{ $dispatch->trigger }}</p>
                                 </div>
-                                <x-toggle id="switch-card-{{ $dispatch->key }}" :checked="$row['enabled']" :disabled="! $canManageSending" wire:click="toggle('{{ $dispatch->key }}')" aria-label="{{ $dispatch->name }}" />
+                                <x-toggle id="switch-card-{{ $dispatch->key }}" :checked="$row['enabled']" :disabled="! $canManageSending" wire:click="toggle('{{ $dispatch->key }}', {{ $row['enabled'] ? 'false' : 'true' }})" aria-label="{{ $dispatch->name }}" />
                                 <x-button icon="o-information-circle" class="btn-ghost btn-sm btn-circle max-md:size-11" wire:click="openInfo('{{ $dispatch->key }}')" aria-label="Información de {{ $dispatch->name }}" />
                             </div>
                             <x-core::status-badge :tone="$typeTone($dispatch)" :label="$typeLabel($dispatch)" icon="" />

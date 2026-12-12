@@ -173,18 +173,18 @@ new #[Title('Correos y colas')] class extends Component
     }
 
     /**
-     * Enciende o apaga el interruptor de un envío (CE-03). Solo quien administra la cuenta de envío; la llave sale del
+     * Pone el interruptor de un envío en `$enabled` (CE-03), el estado al que lo llevó el usuario. Solo quien administra la cuenta de envío; la llave sale del
      * catálogo, no del navegador.
      */
-    public function toggle(string $key, ToggleMailDispatch $toggle, MailDispatchRegistry $registry): void
+    public function toggle(string $key, bool $enabled, ToggleMailDispatch $toggle, MailDispatchRegistry $registry): void
     {
         $this->authorizeSending();
 
         $dispatch = $registry->find($key) ?? abort(404);
-        $enable = ! MailDispatches::enabled($key);
 
-        $toggle->handle($key, $enable);
-        $this->success(($enable ? 'Encendiste' : 'Apagaste')." el envío «{$dispatch->name}»");
+        // Se escribe el estado al que el usuario quiso pasar, no el contrario del actual: una pantalla vieja no lo revierte.
+        $toggle->handle($key, $enabled);
+        $this->success(($enabled ? 'Encendiste' : 'Apagaste')." el envío «{$dispatch->name}»");
     }
 
     public function openInfo(string $key, MailDispatchRegistry $registry): void

@@ -66,7 +66,7 @@
         @if ($dispatch->subject)
             <section class="space-y-1" aria-labelledby="info-subject">
                 <h3 id="info-subject" class="{{ $heading }}">Ejemplo de asunto</h3>
-                <p class="font-mono text-sm">{{ $dispatch->subject }}</p>
+                <p>«{{ $dispatch->subject }}»</p>
             </section>
         @endif
 

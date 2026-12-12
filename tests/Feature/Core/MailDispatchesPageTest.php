@@ -53,7 +53,7 @@ it('quien administra la cuenta de envío enciende un envío y queda en bitácora
 
     $page = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
         ->call('showTab', 'dispatches')
-        ->call('toggle', $dispatch->key)
+        ->call('toggle', $dispatch->key, true)
         ->assertSee('1 de 24 encendidos');
 
     expect(lastToastOf($page)['title'])->toBe('Encendiste el envío «'.$dispatch->name.'»');
@@ -63,7 +63,7 @@ it('quien administra la cuenta de envío enciende un envío y queda en bitácora
 
     $page = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
         ->call('showTab', 'dispatches')
-        ->call('toggle', $dispatch->key);
+        ->call('toggle', $dispatch->key, false);
 
     expect(lastToastOf($page)['title'])->toBe('Apagaste el envío «'.$dispatch->name.'»');
 
@@ -72,7 +72,7 @@ it('quien administra la cuenta de envío enciende un envío y queda en bitácora
 
 it('rechaza una llave que ningún módulo declaró', function () {
     Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
-        ->call('toggle', 'core.inventado')
+        ->call('toggle', 'core.inventado', true)
         ->assertNotFound();
 
     expect(MailDispatchState::query()->count())->toBe(0);
@@ -86,7 +86,7 @@ it('quien solo ve el registro ve los interruptores deshabilitados y no puede cam
         ->call('showTab', 'dispatches')
         ->assertSeeHtml('data-testid="switch-'.$key.'"')
         ->assertSeeHtml('disabled')
-        ->call('toggle', $key)
+        ->call('toggle', $key, true)
         ->assertForbidden();
 
     expect(MailDispatchState::query()->count())->toBe(0);
@@ -135,7 +135,7 @@ it('el drawer dice quién cambió el interruptor y la llave abierta no se puede 
 
     $page = Livewire::actingAs($admin)->test('core::pages.mail-and-queues')
         ->call('showTab', 'dispatches')
-        ->call('toggle', $dispatch->key)
+        ->call('toggle', $dispatch->key, true)
         ->call('openInfo', $dispatch->key)
         ->assertSee('Lo cambió '.$admin->name);
 
@@ -193,4 +193,36 @@ it('arma la lista con consultas fijas, no una por envío', function () {
     app(MailDispatchesQuery::class)->forTable();
 
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(2);
+});
+
+it('dos pantallas viejas que piden el mismo estado no se lo revierten una a la otra', function () {
+    $key = 'core.access_invitation';
+    $first = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')->call('showTab', 'dispatches');
+    $second = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')->call('showTab', 'dispatches');
+
+    $first->call('toggle', $key, true);
+    $second->call('toggle', $key, true);
+
+    expect(MailDispatchState::query()->where('key', $key)->value('enabled'))->toBeTrue();
+
+    $second->call('toggle', $key, false);
+
+    expect(MailDispatchState::query()->where('key', $key)->value('enabled'))->toBeFalse();
+});
+
+it('el drawer muestra el asunto de ejemplo como texto entre comillas', function () {
+    $dispatch = collect($this->registry->all())->first(fn ($d) => $d->subject !== null);
+
+    Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
+        ->call('showTab', 'dispatches')
+        ->call('openInfo', $dispatch->key)
+        ->assertSee('«'.$dispatch->subject.'»');
+});
+
+it('ningún texto declarado de los envíos lleva marcas de markdown', function () {
+    foreach ($this->registry->all() as $d) {
+        foreach ([$d->name, $d->trigger, $d->recipients, $d->whenOff, $d->subject, $d->schedule, ...$d->buttons] as $text) {
+            expect((string) $text)->not->toContain('`')->not->toContain('**');
+        }
+    }
 });
