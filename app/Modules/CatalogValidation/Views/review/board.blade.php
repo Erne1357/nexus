@@ -114,6 +114,14 @@
                 </p>
             @endif
 
+            @if ($card['subjectFigures'] !== null)
+                {{-- CV21: solo las materias sin lugar en ningún plan; las colocadas se revisan con su plan. --}}
+                <p class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-neutral" data-testid="subject-figures">
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['subjectFigures']['waiting'] }}</b> por colocar</span>
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['subjectFigures']['loose'] }}</b> sueltas</span>
+                </p>
+            @endif
+
             @if ($card['readiness'] !== null)
                 @include('catalog-validation::review.readiness', ['counts' => $card['readiness'], 'term' => $term, 'department' => $department])
             @endif

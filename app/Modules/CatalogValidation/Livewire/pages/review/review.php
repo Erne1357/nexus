@@ -4,6 +4,7 @@ use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Academic\Enums\StudyPlanStanding;
 use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\Academic\Queries\StudyPlanFactsQuery;
+use App\Modules\Academic\Queries\SubjectAliasQuery;
 use App\Modules\CatalogValidation\Actions\AddReviewTeacher;
 use App\Modules\CatalogValidation\Actions\ClaimRooms;
 use App\Modules\CatalogValidation\Actions\CorrectRecord;
@@ -33,6 +34,7 @@ use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\PlanReviewRowsQuery;
 use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\CatalogValidation\Queries\RoomClaimQuery;
+use App\Modules\CatalogValidation\Queries\UnplacedSubjectsQuery;
 use App\Modules\CatalogValidation\Rules\CatalogReviewRules;
 use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
@@ -175,6 +177,10 @@ new #[Title('Validación de catálogos')] class extends Component
 
     #[Url(as: 'plan-estado')]
     public string $planState = '';
+
+    /** Materias (CV21): solo las que esperan lugar en este plan (id). */
+    #[Url(as: 'plan')]
+    public string $subjectPlan = '';
 
     public bool $showConfirm = false;
 
@@ -409,7 +415,7 @@ new #[Title('Validación de catálogos')] class extends Component
             $this->resolved = null;
         }
 
-        if (in_array($property, ['search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'department', 'catalog'], true)) {
+        if (in_array($property, ['search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'subjectPlan', 'department', 'catalog'], true)) {
             $this->resetPage();
         }
 
@@ -475,7 +481,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         if (in_array($property, ['department', 'catalog'], true)) {
-            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'showActive', 'activeId', 'activeTarget', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
+            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'subjectPlan', 'showActive', 'activeId', 'activeTarget', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
             $this->segment = $this->segmentOrDefault('');
         }
     }
@@ -485,8 +491,8 @@ new #[Title('Validación de catálogos')] class extends Component
      */
     public function clearFilters(): void
     {
-        $this->reset('search', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState');
-        $this->segment = 'todos';
+        $this->reset('search', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'subjectPlan');
+        $this->segment = $this->openCatalog() === Catalog::Subjects ? 'todas' : 'todos';
         $this->resetPage();
     }
 
@@ -1618,6 +1624,7 @@ new #[Title('Validación de catálogos')] class extends Component
             },
             'careerFigures' => $review->catalog === Catalog::Careers && $withVetoes ? $this->once(CareerReviewRowsQuery::class)->summary() : null,
             'planFigures' => $review->catalog === Catalog::StudyPlans && $withVetoes ? $this->once(PlanReviewRowsQuery::class)->counts($review) : null,
+            'subjectFigures' => $review->catalog === Catalog::Subjects && $withVetoes ? app(CatalogRecordsQuery::class)->subjectCounts($review) : null,
             'editReason' => $editReason,
             'flagReason' => match (true) {
                 ! $isHead => 'Solo el jefe del departamento pone observaciones.',
@@ -1707,6 +1714,10 @@ new #[Title('Validación de catálogos')] class extends Component
         };
         $level = $review->catalog === Catalog::Careers ? CareerLevel::tryFrom($this->careerLevel) : null;
         $isPlans = $review->catalog === Catalog::StudyPlans;
+        $isSubjects = $review->catalog === Catalog::Subjects;
+        // CV21: «Por colocar» y «Sueltas» de Materias son filtros de lugar; «Por revisar», el de lo exigido sin marca.
+        $place = $isSubjects ? ['por-colocar' => 'waiting', 'sueltas' => 'loose'][$this->segment] ?? '' : '';
+        $planId = $isSubjects ? $this->subjectPlan : '';
         // CV14 (supuesto): «Con observación» muestra siempre los registros con observación abierta, sin importar «Estado».
         $pageActive = $this->segment === 'con-observacion' ? null : $active;
         $query = fn (): LengthAwarePaginator => $isPlans
@@ -1715,7 +1726,7 @@ new #[Title('Validación de catálogos')] class extends Component
                 'por-revisar' => 'pending',
                 'revisados' => 'reviewed',
                 default => '',
-            }, $campusId, $buildingId, $departmentId, $level);
+            }, $campusId, $buildingId, $departmentId, $level, $place, $planId);
         $page = $query();
 
         /*
@@ -1747,17 +1758,27 @@ new #[Title('Validación de catálogos')] class extends Component
 
         $planCounts = $isPlans ? $this->once(PlanReviewRowsQuery::class)->counts($review) : null;
         // Los planes no usan estas cifras (sus segmentos son los de $planCounts y no hay «Por revisar» ni «allReviewed»).
-        $segmentCounts = $isPlans ? ['pending' => 0, 'reviewed' => 0, 'flagged' => 0, 'all' => 0] : $records->segmentCounts($review, $active);
+        $subjectCounts = $isSubjects ? $records->subjectCounts($review) : null;
+        $segmentCounts = match (true) {
+            $isPlans => ['pending' => 0, 'reviewed' => 0, 'flagged' => 0, 'all' => 0],
+            $isSubjects => ['pending' => $subjectCounts['pending'], 'reviewed' => 0, 'flagged' => 0, 'all' => $subjectCounts['all']],
+            default => $records->segmentCounts($review, $active),
+        };
+        $subjectIds = $isSubjects ? $ids : [];
+        $subjectPlaces = $isSubjects ? app(UnplacedSubjectsQuery::class)->placesOf($subjectIds) : [];
         $buildingGroups = $isRooms && ($editing['canEdit'] ?? false) ? app(BuildingQuery::class)->groupedByActiveCampus() : [];
         $marks = $this->describeMarks($records->marksOf($review, $ids));
         $planRows = $isPlans ? $this->once(PlanReviewRowsQuery::class)->rows($page->getCollection()) : [];
-        $onlySegment = $this->careerLevel === '' && $this->activity === '' && $this->search === '' && $this->status === '' && $this->missing === '' && $this->change === '' && $this->roomCampus === '' && $this->roomBuilding === '' && $this->recordDepartment === '' && $this->planCareer === '' && $this->planStanding === '' && $this->planState === '';
+        $onlySegment = $this->careerLevel === '' && $this->activity === '' && $this->search === '' && $this->status === '' && $this->missing === '' && $this->change === '' && $this->roomCampus === '' && $this->roomBuilding === '' && $this->recordDepartment === '' && $this->planCareer === '' && $this->planStanding === '' && $this->planState === '' && $this->subjectPlan === '';
 
         return [
             'page' => $page,
             'readiness' => $readiness,
             'teacherRows' => $review->catalog === Catalog::Teachers ? $this->teacherRows($current, $records, $page->getCollection()) : [],
-            'subjectPlans' => $review->catalog === Catalog::Subjects ? $records->subjectPlans($ids) : [],
+            'subjectPlaces' => $subjectPlaces,
+            'subjectPlaceUrls' => $isSubjects ? $this->placeUrls($subjectPlaces) : [],
+            'subjectCodes' => $isSubjects ? app(SubjectAliasQuery::class)->primaryCodes(array_values(array_unique([...$ids, ...($editing === null ? [] : [$editing['record']->getKey()])]))) : [],
+            'subjectPlanOptions' => $isSubjects ? app(UnplacedSubjectsQuery::class)->waitingPlanOptions() : [],
             'discharging' => $this->discharging($review, $contents, $records),
             'disabling' => $this->disabling($review, $contents),
             'dischargeReasons' => array_map(fn (DischargeReason $reason): array => ['id' => $reason->value, 'name' => $reason->label()], DischargeReason::cases()),
@@ -1769,7 +1790,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'doneMessage' => $this->doneMessage($review->catalog, $current['reviewed']['total']),
             'pendingIds' => $current['canMark'] ? ($isPlans
                 ? $this->once(PlanReviewRowsQuery::class)->pendingIds($review, $this->search, $this->segment, $this->planCareer, $this->planStanding, $this->planState)
-                : $records->pendingIds($review, $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId, level: $level)) : [],
+                : $records->pendingIds($review, $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId, level: $level, place: $place, planId: $planId)) : [],
             'planGroups' => $isPlans ? $this->once(PlanReviewRowsQuery::class)->groupSizes($review, $page->getCollection()->pluck('career_id')->unique()->values()->all(), $this->segment, $this->search, $this->planCareer, $this->planStanding, $this->planState) : [],
             'planRows' => $planRows,
             'planUrls' => $isPlans ? $page->getCollection()->mapWithKeys(fn (Model $plan): array => [$plan->getKey() => $this->planPageUrl($plan->getKey())])->all() : [],
@@ -1784,12 +1805,17 @@ new #[Title('Validación de catálogos')] class extends Component
                 ['id' => 'obligatorios', 'label' => 'Obligatorios', 'count' => $planCounts['obligatorios']],
                 ['id' => 'opcionales', 'label' => 'Opcionales', 'count' => $planCounts['opcionales']],
                 ['id' => 'todos', 'label' => 'Todos', 'count' => $planCounts['todos']],
+            ] : ($isSubjects ? [
+                ['id' => 'por-revisar', 'label' => 'Por revisar', 'count' => $subjectCounts['pending']],
+                ['id' => 'por-colocar', 'label' => 'Por colocar', 'count' => $subjectCounts['waiting']],
+                ['id' => 'sueltas', 'label' => 'Sueltas', 'count' => $subjectCounts['loose']],
+                ['id' => 'todas', 'label' => 'Todas', 'count' => $subjectCounts['all']],
             ] : [
                 ['id' => 'por-revisar', 'label' => 'Por revisar', 'count' => $segmentCounts['pending']],
                 ['id' => 'revisados', 'label' => 'Revisados', 'count' => $segmentCounts['reviewed']],
                 ['id' => 'con-observacion', 'label' => 'Con observación', 'count' => $segmentCounts['flagged']],
                 ['id' => 'todos', 'label' => 'Todos', 'count' => $segmentCounts['all']],
-            ],
+            ]),
             'claims' => $isRooms ? app(RoomClaimQuery::class)->activeOf($review, $ids) : [],
             'releasing' => $this->releaseId === null ? null : $contents->query($review)->whereKey($this->releaseId)->first(['rooms.id', 'rooms.code'])?->code,
             'claimable' => $isRooms && $this->showClaim && $current['canClaim'] ? app(RoomQuery::class)->unowned($this->claimSearch, $this->claimCampus, $this->claimBuilding, $this->claimLimit) : null,
@@ -1806,7 +1832,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'removed' => $current['summary']['removed'] ?? [],
             'changeFilters' => [['id' => 'added', 'name' => 'Altas'], ['id' => 'removed', 'name' => 'Bajas']],
             'statusFilters' => [['id' => 'inactivos', 'name' => 'Solo inactivos'], ['id' => 'todos', 'name' => 'Activos e inactivos']],
-            'hasFilters' => $this->search !== '' || $this->status !== '' || ! in_array($this->segment, ['', 'todos'], true) || $this->missing !== '' || $this->change !== '' || $this->roomCampus !== '' || $this->roomBuilding !== '' || $this->recordDepartment !== '' || $this->careerLevel !== '' || $this->activity !== '' || $this->planCareer !== '' || $this->planStanding !== '' || $this->planState !== '',
+            'hasFilters' => $this->search !== '' || $this->status !== '' || ! in_array($this->segment, ['', 'todos', 'todas'], true) || $this->missing !== '' || $this->change !== '' || $this->roomCampus !== '' || $this->roomBuilding !== '' || $this->recordDepartment !== '' || $this->careerLevel !== '' || $this->activity !== '' || $this->planCareer !== '' || $this->planStanding !== '' || $this->planState !== '' || $this->subjectPlan !== '',
             'flagOptions' => collect(ReviewFlag::cases())->filter(fn (ReviewFlag $flag): bool => $flag->appliesTo($review->catalog))->map(fn (ReviewFlag $flag): array => ['id' => $flag->value, 'name' => $flag->label()])->values()->all(),
             'degrees' => array_map(fn (TeacherDegree $degree): array => ['id' => $degree->value, 'name' => $degree->label()], TeacherDegree::cases()),
             'positionKinds' => array_map(fn (PositionKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], PositionKind::cases()),
@@ -1888,9 +1914,12 @@ new #[Title('Validación de catálogos')] class extends Component
      */
     private function segmentsFor(Catalog $catalog): array
     {
-        return $catalog === Catalog::StudyPlans
-            ? ['ids' => ['obligatorios', 'opcionales', 'todos'], 'default' => 'obligatorios']
-            : ['ids' => ['por-revisar', 'revisados', 'con-observacion', 'todos'], 'default' => ''];
+        return match ($catalog) {
+            Catalog::StudyPlans => ['ids' => ['obligatorios', 'opcionales', 'todos'], 'default' => 'obligatorios'],
+            // C10 (CV21): Materias solo trae las que no tienen lugar; por colocar y sueltas las separan.
+            Catalog::Subjects => ['ids' => ['por-revisar', 'por-colocar', 'sueltas', 'todas'], 'default' => ''],
+            default => ['ids' => ['por-revisar', 'revisados', 'con-observacion', 'todos'], 'default' => ''],
+        };
     }
 
     /**
@@ -1899,6 +1928,27 @@ new #[Title('Validación de catálogos')] class extends Component
     private function planPageUrl(string $planId): ?string
     {
         return Route::has('catalog-validation.review.plan') ? route('catalog-validation.review.plan', ['plan' => $planId]) : null;
+    }
+
+    /**
+     * «Colocar →» de cada lugar que espera una materia: la página del plan con el pendiente a la vista (1.166), o null si
+     * esa ruta aún no existe. Por id de materia y luego por id de pendiente.
+     *
+     * @param  array<string, list<array{pending_id: string, plan_id: string}>>  $places
+     * @return array<string, ?string>
+     */
+    private function placeUrls(array $places): array
+    {
+        $urls = [];
+
+        foreach ($places as $rows) {
+            foreach ($rows as $place) {
+                $url = $this->planPageUrl($place['plan_id']);
+                $urls[$place['pending_id']] = $url === null ? null : $url.'?colocar='.$place['pending_id'];
+            }
+        }
+
+        return $urls;
     }
 
     /**
@@ -1924,6 +1974,7 @@ new #[Title('Validación de catálogos')] class extends Component
             $review === null => '',
             $this->missing !== '' => 'todos',
             $review->status !== ReviewStatus::Validated && app(CatalogContentsQuery::class)->unreviewedCount($review) > 0 => 'por-revisar',
+            $review->catalog === Catalog::Subjects => 'todas',
             default => 'todos',
         };
     }
