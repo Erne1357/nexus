@@ -11,12 +11,14 @@ use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\PositionNotice;
 use App\Modules\Core\Notifications\PositionRef;
 use App\Modules\Core\Notifications\RoutesMailAddress;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\StageTimeline;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
@@ -42,7 +44,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * (NotifyHolders) es de puesto (PositionNotice): su correo va al buzón del nombramiento por el que el jefe valida (su
  * unidad) y, si todavía no tiene buzón, espera; la campana llega igual. Sin puesto, sigue la regla de CV11.
  */
-final class CatalogReviewsPending extends NexusNotification implements PositionNotice, RoutesMailAddress, ShouldQueue
+final class CatalogReviewsPending extends NexusNotification implements HasMailDispatch, PositionNotice, RoutesMailAddress, ShouldQueue
 {
     use Queueable;
 
@@ -92,6 +94,12 @@ final class CatalogReviewsPending extends NexusNotification implements PositionN
         if ($department instanceof Department) {
             $this->owner = ReviewOwner::ofDepartment($department);
         }
+    }
+
+    /** La llave del envío: el recordatorio o el aviso de validación abierta. */
+    public function mailDispatch(): string
+    {
+        return $this->reminder ? 'catalog_validation.reminder' : 'catalog_validation.opened';
     }
 
     /**
@@ -145,6 +153,7 @@ final class CatalogReviewsPending extends NexusNotification implements PositionN
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting("Hola, {$notifiable->name}")
             ->line($this->reminder

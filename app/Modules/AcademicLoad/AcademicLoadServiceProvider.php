@@ -76,6 +76,8 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\ModalityDeactivating;
 use App\Modules\Core\Events\TermOpened;
 use App\Modules\Core\Events\TermOpeningPreviewing;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
@@ -616,6 +618,28 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
             CareerProposal::class => ['status' => ['Estado de la propuesta', ProposalReviewStatus::class], 'submitted_at' => 'Enviada', 'submitted_by' => 'Enviada por'],
             ForecastEvaluation::class => ['status' => ['Estado de la evaluación', ForecastEvaluationStatus::class], 'method' => 'Versión de la fórmula', 'history_terms' => 'Semestres de historia'],
             InterdepartmentalAgreement::class => ['status' => ['Estado', AgreementStatus::class], 'kind' => ['Tipo de acuerdo', AgreementKind::class], 'max_seats' => 'Cupo máximo', 'from_department_id' => 'Departamento que da', 'to_department_id' => 'Departamento que recibe', 'cancelled_at' => 'Cancelado', 'cancelled_by' => 'Cancelado por'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'academic_load.republished',
+                module: 'academic_load',
+                area: 'Carga académica',
+                name: 'Carga republicada',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la versión N (N ≥ 2) de una carga con «Publicar versión N».',
+                recipients: 'Los docentes afectados, las coordinaciones de las carreras afectadas y las jefaturas de otros departamentos con grupos compartidos o salones prestados (a su correo de puesto).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-02', 'MN-05'],
+                subject: 'Cambiaron tus grupos en la carga de {depto} / La carga de {depto} cambió grupos de {carrera} / La carga de {depto} cambió préstamos de salón o grupos compartidos de {departamento}',
+                buttons: ['Publicar versión N'],
+            ),
         ];
     }
 }

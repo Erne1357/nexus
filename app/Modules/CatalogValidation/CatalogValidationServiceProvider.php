@@ -34,6 +34,8 @@ use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\HomeCardsRequested;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Faculty\Enums\FacultyPermission;
@@ -218,6 +220,53 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
         return [
             CatalogReview::class => ['status' => ['Estado de la validación', ReviewStatus::class], 'catalog' => ['Catálogo', Catalog::class]],
             CatalogReviewFlag::class => ['flag' => ['Marca', ReviewFlag::class], 'flagged_by' => 'Marcado por', 'flaggable_id' => 'Registro marcado', 'flaggable_type' => 'Tipo de registro marcado'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'catalog_validation.teacher_invitation',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Invitación al validar el catálogo de docentes',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'El jefe valida el catálogo de docentes, o cambia un docente ya validado (AC-09): cada docente sin acceso y sin invitación vigente recibe la suya.',
+                recipients: 'Cada docente, a su correo institucional.',
+                whenOff: 'No sale el correo. Los docentes no reciben su invitación; el administrador o la jefatura pueden mandarla a mano desde su ficha.',
+                rules: ['AC-07', 'AC-09', 'CE-01'],
+                subject: 'Tu acceso a Nexus',
+            ),
+            new MailDispatch(
+                key: 'catalog_validation.opened',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Aviso de validación abierta',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'El administrador presiona «Abrir validación»: cada jefatura con catálogos por validar recibe el aviso.',
+                recipients: 'Los jefes con catálogos por validar, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-01'],
+                subject: 'Tienes catálogos por validar',
+                buttons: ['Abrir validación'],
+            ),
+            new MailDispatch(
+                key: 'catalog_validation.reminder',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Recordatorio de validación pendiente',
+                kind: MailDispatchKind::Manual,
+                trigger: 'Alguien presiona «Recordar» (a una jefatura) o «Recordar a todos los pendientes».',
+                recipients: 'Los jefes que todavía tienen catálogos pendientes, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-01'],
+                subject: 'Recordatorio: te faltan catálogos por validar',
+                buttons: ['Recordar', 'Recordar a todos los pendientes'],
+            ),
         ];
     }
 }

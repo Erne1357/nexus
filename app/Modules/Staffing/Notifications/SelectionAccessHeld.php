@@ -2,8 +2,10 @@
 
 namespace App\Modules\Staffing\Notifications;
 
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\SentByHand;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +16,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * manda el administrador a propósito con un paquete de datos (SentByHand, CE-03), así que sale aunque los correos
  * automáticos estén apagados. Va a su correo como los demás avisos de la selección (SEL-15).
  */
-final class SelectionAccessHeld extends SelectionTeacherNotice implements SentByHand
+final class SelectionAccessHeld extends SelectionTeacherNotice implements HasMailDispatch, SentByHand
 {
     public function __construct(
         private readonly string $termId,
@@ -23,6 +25,13 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements SentBy
         private readonly CarbonImmutable $startsAt,
         private readonly int $minutesBefore,
     ) {}
+
+    public const string DISPATCH = 'staffing.selection_access_held';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
 
     public static function typeKey(): string
     {
@@ -55,6 +64,7 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements SentBy
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Corrección: tu acceso a Nexus para la selección de carga')
             ->greeting(self::greetingFor($notifiable))
             ->line("Te llegó una invitación para entrar a Nexus por la orden de selección de carga de {$this->department}. Esa invitación queda sin efecto: no la uses.")

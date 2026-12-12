@@ -57,7 +57,7 @@ final class SendUserPasswordReset
         });
 
         try {
-            $locked->notify(new PasswordResetLink($locked->username, $locked->name, $this->tokens->url($locked, $token), $this->tokens->minutes()));
+            $locked->notify(new PasswordResetLink($locked->username, $locked->name, $this->tokens->url($locked, $token), $this->tokens->minutes(), PasswordResetLink::ADMIN));
         } catch (Throwable $exception) {
             $this->tokens->delete($locked);
 

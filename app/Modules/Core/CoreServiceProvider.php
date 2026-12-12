@@ -73,6 +73,8 @@ use App\Modules\Core\Listeners\SkipAutomaticMail;
 use App\Modules\Core\Listeners\StampActingAs;
 use App\Modules\Core\Livewire\ActiveRoleHook;
 use App\Modules\Core\Livewire\BlockViewDataCalls;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Mail\MicrosoftGraphTransport;
 use App\Modules\Core\Models\Campus;
@@ -613,5 +615,89 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function dataOperations(): array
     {
         return [AccessInvitationState::class];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'core.access_invitation',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Invitación de acceso a mano',
+                kind: MailDispatchKind::Manual,
+                trigger: 'Alguien presiona un botón de invitación: «Enviar» o «Reenviar invitación» en la ficha de la persona y del docente, «Dar de alta», «Reactivar» o «Reenviar» en Invitaciones, o los del monitor de la selección.',
+                recipients: 'La persona, a su correo institucional; al personal solo cuando el docente de la cola de una selección no tiene institucional (SEL-13).',
+                whenOff: 'No sale el correo. La persona no recibe la invitación.',
+                rules: ['AC-07', 'CE-01', 'CE-03', 'SEL-13'],
+                subject: 'Tu acceso a Nexus',
+                buttons: ['Enviar invitación', 'Reenviar invitación', 'Dar de alta', 'Reactivar', 'Reenviar', 'Reenviar al correo personal'],
+            ),
+            new MailDispatch(
+                key: 'core.password_reset_self',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: '«¿Olvidaste tu contraseña?»',
+                kind: MailDispatchKind::Manual,
+                trigger: 'La persona pide restablecer su contraseña desde el enlace de la pantalla de inicio de sesión.',
+                recipients: 'La persona, a su correo institucional.',
+                whenOff: 'No sale el correo. La persona no recibe el enlace para restablecer su contraseña.',
+                rules: ['AC-16', 'CE-01'],
+                subject: 'Restablece tu contraseña de Nexus',
+                buttons: ['¿Olvidaste tu contraseña?'],
+            ),
+            new MailDispatch(
+                key: 'core.password_reset_admin',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Restablecer y enviar por correo',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona el botón de restablecer y enviar por correo en la ficha de la persona o del docente.',
+                recipients: 'La persona, a su correo institucional.',
+                whenOff: 'No sale el correo. La persona no recibe el enlace de restablecimiento.',
+                rules: ['AC-16', 'CE-01'],
+                subject: 'Restablece tu contraseña de Nexus',
+                buttons: ['Restablecer y enviar por correo'],
+            ),
+            new MailDispatch(
+                key: 'core.temporary_credentials',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Enviar credenciales',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona «Enviar credenciales» (o «… a los de este día») en Turnos del día de la selección.',
+                recipients: 'El docente, a su correo institucional.',
+                whenOff: 'No sale el correo. El docente no recibe su usuario ni su contraseña temporal.',
+                rules: ['CF-11', 'CE-01'],
+                subject: 'Tus datos para entrar a Nexus',
+                buttons: ['Enviar credenciales', 'Enviar credenciales a los de este día'],
+            ),
+            new MailDispatch(
+                key: 'core.email_changed',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Aviso de cambio de correo',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Alguien cambia el correo de una cuenta con «Editar datos».',
+                recipients: 'El correo anterior de la cuenta, para que el dueño sepa del cambio.',
+                whenOff: 'No sale el correo. El dueño de la cuenta no se entera del cambio de correo.',
+                subject: 'Cambió el correo de tu cuenta de Nexus',
+            ),
+            new MailDispatch(
+                key: 'core.mail_test',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Correo de prueba de la cuenta de envío',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona «Enviar correo de prueba» en Configuración, Correos y colas de Nexus.',
+                recipients: 'El administrador que lo pidió.',
+                whenOff: 'No sale el correo. La prueba de la cuenta de envío no llega.',
+                subject: 'Correo de prueba de Nexus',
+                buttons: ['Enviar correo de prueba'],
+            ),
+        ];
     }
 }

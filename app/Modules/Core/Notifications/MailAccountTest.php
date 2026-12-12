@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Notifications;
 
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -10,7 +11,7 @@ use Illuminate\Notifications\Notification;
  * momento, sin cola, siempre por el transporte `microsoft-graph`, aunque MAIL_MAILER diga otro, porque prueba la
  * cuenta conectada. Usa el diseño de correo de Nexus y no lleva enlaces.
  */
-final class MailAccountTest extends Notification implements SentByHand
+final class MailAccountTest extends Notification implements HasMailDispatch, SentByHand
 {
     public function __construct(public readonly string $requestedBy, public readonly string $account) {}
 
@@ -20,6 +21,13 @@ final class MailAccountTest extends Notification implements SentByHand
     public function sentByHand(): bool
     {
         return true;
+    }
+
+    public const string DISPATCH = 'core.mail_test';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
     }
 
     /**
@@ -33,6 +41,7 @@ final class MailAccountTest extends Notification implements SentByHand
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->mailer('microsoft-graph')
             ->subject('Correo de prueba de Nexus')
             ->greeting('Hola')

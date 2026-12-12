@@ -20,6 +20,8 @@ use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\ModuleServiceProvider;
@@ -562,6 +564,163 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         return [
             ChangeRequest::class => ['status' => ['Estado de la solicitud', ChangeRequestStatus::class], 'kind' => ['Tipo de solicitud', ChangeRequestKind::class], 'current' => 'Valor actual', 'proposed' => 'Valor propuesto', 'decision_comment' => 'Comentario de la decisión'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'staffing.selection_invitation',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Invitación al publicar la orden de selección',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la orden de selección: cada docente de la cola sin acceso y sin invitación vigente recibe la suya (SEL-13).',
+                recipients: 'El docente de la cola, a su correo institucional o, si su departamento no validó su catálogo, al personal (SEL-13, CE-01).',
+                whenOff: 'No sale el correo. Los docentes no reciben su invitación; el administrador o la jefatura pueden mandarla a mano desde el monitor de la selección.',
+                rules: ['CE-01', 'SEL-13'],
+                subject: 'Tu acceso a Nexus',
+            ),
+            new MailDispatch(
+                key: 'staffing.change_alternative_moves_group',
+                module: 'staffing',
+                area: 'Solicitudes de cambio',
+                name: 'Grupo movido por una alternativa',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'La jefatura aprueba una solicitud de cambio con una alternativa del motor que mueve un grupo de otra carrera.',
+                recipients: 'La coordinación dueña del grupo movido, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-02', 'MN-05'],
+                subject: 'Se mueve el grupo {grupo} de {carrera}',
+                buttons: ['Aprobar con la alternativa X'],
+            ),
+            new MailDispatch(
+                key: 'staffing.change_moved_teacher_groups',
+                module: 'staffing',
+                area: 'Solicitudes de cambio',
+                name: 'Cambió el horario de tus grupos',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se aplica la alternativa de una solicitud de cambio y con ella cambia el horario de grupos del docente.',
+                recipients: 'Los docentes cuyos grupos cambiaron.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                subject: 'Cambió el horario de tu grupo {grupo} / Cambió el horario de {n} de tus grupos',
+                buttons: ['Aplicar la alternativa X'],
+            ),
+            new MailDispatch(
+                key: 'staffing.teacher_assignment_changed',
+                module: 'staffing',
+                area: 'Asignación docente',
+                name: 'Cambió tu asignación de grupos',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'La jefatura asigna, quita o reemplaza al docente de un grupo (VC-06).',
+                recipients: 'El docente.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['VC-06'],
+                subject: 'Te asignaron el grupo {grupo} / Te quitaron el grupo {grupo}',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_turn_published',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Tu turno de selección',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la orden de selección: cada docente de la cola recibe su día y hora (SEL-11).',
+                recipients: 'El docente de la cola, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-11', 'SEL-15'],
+                subject: 'Tu turno de selección de carga: {día}',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_turn_changed',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Cambió tu turno de selección',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se cambia, devuelve, alarga o intercambia un turno de la orden de selección (SEL-25, SEL-28, SEL-29, SEL-34).',
+                recipients: 'El docente cuyo turno cambió, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-15', 'SEL-25', 'SEL-28', 'SEL-29', 'SEL-34'],
+                subject: 'Tu turno de selección de carga: {día}',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_turn_starting',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Tu turno está por empezar',
+                kind: MailDispatchKind::Scheduled,
+                trigger: 'El reloj lo manda 10 minutos antes y al empezar el turno del docente (SEL-09).',
+                recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-09', 'SEL-15'],
+                schedule: 'Cada minuto',
+                subject: 'Tu turno empieza en 10 minutos / Empieza tu turno de selección',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_extra_round',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Turno en la ronda extra',
+                kind: MailDispatchKind::Scheduled,
+                trigger: 'El reloj lo manda al armar la ronda extra para quien no cerró su carga (SEL-09).',
+                recipients: 'El docente que no cerró su carga, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-09', 'SEL-15'],
+                schedule: 'Cada minuto',
+                subject: 'Tienes un turno en la ronda extra de selección',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_finished_pending',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Selección terminada con pendientes',
+                kind: MailDispatchKind::Scheduled,
+                trigger: 'El reloj lo manda cuando la selección termina con docentes sin resolver.',
+                recipients: 'El jefe y el JPD del departamento, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                schedule: 'Cada minuto',
+                subject: 'Terminó la selección de {depto}: {n} sin resolver',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_cancelled',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Selección cancelada',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'La jefatura cancela la selección.',
+                recipients: 'Los docentes de la cola, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-11', 'SEL-15'],
+                subject: 'Se canceló la selección de carga de {depto}',
+                buttons: ['Cancelar la selección'],
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_prior_choice_hours',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Confirma tus horas',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la orden de selección y el docente con elección previa tiene grupos que pasan de sus horas base (SEL-16).',
+                recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-15', 'SEL-16'],
+                subject: 'Confirma tus horas de carga',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_access_held',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Corrección del acceso a la selección',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador aplica el paquete de datos `staffing.selection_access_hold` (SEL-32), que retiene el acceso hasta poco antes del turno.',
+                recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-03', 'SEL-15', 'SEL-32'],
+                subject: 'Corrección: tu acceso a Nexus para la selección de carga',
+            ),
         ];
     }
 }

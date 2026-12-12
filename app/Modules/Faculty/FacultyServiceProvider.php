@@ -13,6 +13,8 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Links\EntityLinks;
 use App\Modules\Core\Links\EntityType;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
@@ -219,5 +221,26 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     public function dataOperations(): array
     {
         return [ExternalLoad::class, TeacherRecord::class];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'faculty.invitation_on_email_change',
+                module: 'faculty',
+                area: 'Acceso y cuenta',
+                name: 'Nueva invitación al cambiar el correo institucional',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se cambia el correo institucional de un docente que ya había sido invitado (AC-07): se le manda una invitación nueva y la anterior queda sin efecto.',
+                recipients: 'El docente, a su nuevo correo institucional.',
+                whenOff: 'No sale el correo. El docente no recibe su invitación nueva; la jefatura o el administrador pueden reenviarla a mano.',
+                rules: ['AC-07', 'CE-01'],
+                subject: 'Tu acceso a Nexus',
+            ),
+        ];
     }
 }
