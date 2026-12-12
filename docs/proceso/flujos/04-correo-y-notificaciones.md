@@ -10,7 +10,7 @@ Cuando un proceso tiene algo que avisar, su módulo busca a quien ocupa el puest
 alcance) y le manda una copia del aviso a cada persona. Los avisos de los procesos siempre quedan en la campana; si la
 clase del aviso lo pide, también sale un correo por la cola. La invitación de acceso, las credenciales temporales, el
 aviso de cambio de correo y el enlace para restablecer la contraseña van solo por correo, sin campana. Todo correo de un aviso pasa por cuatro guardias
-(correos automáticos apagados, CE-03; carga oculta; buzón del puesto; correo solo institucional) y sale por Microsoft Graph con la cuenta de envío que conectó el admin. Lo que compete al puesto va al
+(su envío apagado, CE-03; carga oculta; buzón del puesto; correo solo institucional) y sale por Microsoft Graph con la cuenta de envío que conectó el admin. Lo que compete al puesto va al
 buzón del puesto y, si el puesto aún no tiene buzón, espera hasta que el admin lo capture. El admin atiende todo desde
 «Correos y colas» y «Buzones de puesto»; la persona abre sus avisos desde la campana.
 
@@ -65,8 +65,9 @@ Los avisos de los procesos (los que heredan de `NexusNotification`) siempre qued
 sin campana, la invitación de acceso, las credenciales temporales (CF-11), el aviso al correo anterior cuando cambia el
 correo y el enlace para restablecer la contraseña (de [Acceso y cuenta](01-acceso-y-cuenta.md)), además del correo de prueba de la cuenta de envío. En un
 aviso de puesto, solo la primera copia de cada puesto lleva el correo; las demás copias de ese puesto se quedan en la
-campana. Los avisos de la orden de selección llevan correo solo con «Correos automáticos del orden de selección»
-encendido (SEL-24); apagado, se quedan en la campana y su correo no entra al camino de abajo.
+campana. Cada correo es de un envío (la llave que da `mailDispatch()` del aviso, CE-03) y sale solo si ese envío
+está encendido en «Correos y colas › Envíos»; todos nacen apagados. Apagado, el aviso se queda en la campana y su
+correo no pasa de la primera guardia del camino de abajo.
 
 ### El camino de un correo
 
@@ -309,17 +310,17 @@ stateDiagram-v2
 | 3 | Admin | Tarjeta, «Enviar correo de prueba» | `SendTestMail` | Cuenta conectada y sin vencer. Va al correo del admin si es institucional; si no, a la cuenta de envío; si ninguno lo es, no sale y lo dice (CE-01) | Sale en el acto, sin cola, siempre por `microsoft-graph`; queda en el registro de correos. Sin bitácora. Si falla, el error sale en pantalla y no se anota | El destino elegido |
 | 4 | Admin | Tarjeta, «Desconectar» (con confirmación) | `DisconnectMailAccount` | `core.mail.connect` | Borra la conexión con sus tokens; desde ese momento ningún correo sale y los de la cola fallan. No revoca nada en Microsoft. Bitácora con la cuenta | — |
 | 5 | Módulo que avisa (automático) | Dentro de la Action del proceso | `RecipientsQuery::holders()` y `NotifyHolders` | Ver «La regla general» más abajo | Una notificación `database` por persona, con su puesto en `data.role`; si es aviso de puesto, el correo solo en la primera copia de cada puesto | Quien ocupa el puesto |
-| 6 | Nexus (automático) | Al salir cada correo de un aviso, en la cola | Guardias `HoldAcademicLoadMail`, `HoldPositionMail` (`RecordHeldPositionMail`) y `GuardMailRecipient` | En ese orden; la primera que dice «no» cancela el correo de ese destinatario | Carga oculta: no sale. Puesto sin buzón: queda en espera. Destino no institucional sin excepción: «Bloqueado» en el registro. La campana no se toca en ningún caso | — |
-| 7 | Nexus (automático) | Transporte `microsoft-graph` | `MicrosoftGraphTransport`, `RefreshMailToken`, `RecordMailConnectionUse`; registro con `LogSentMail` y `LogFailedQueuedMail` (`RecordMail`) | Cuenta conectada y vigente | Manda con `POST /me/sendMail`. Anota en la cuenta la última hora de uso o el último error, y en el registro cada correo enviado o fallido | El destino |
+| 6 | Nexus (automático) | Al salir cada correo de un aviso, en la cola | Guardias `SkipDisabledMailDispatch`, `HoldAcademicLoadMail`, `HoldPositionMail` (`RecordHeldPositionMail`) y `GuardMailRecipient` | En ese orden; la primera que dice «no» cancela el correo de ese destinatario | Envío apagado o aviso sin envío (CE-03): no sale y no queda en espera. Carga oculta: no sale. Puesto sin buzón: queda en espera. Destino no institucional sin excepción: «Bloqueado» en el registro. La campana no se toca en ningún caso | — |
+| 7 | Nexus (automático) | Transporte `microsoft-graph` | `MicrosoftGraphTransport`, `RefreshMailToken`, `RecordMailConnectionUse`; registro con `LogSentMail` y `LogFailedQueuedMail` (`RecordMail`) | Cuenta conectada y vigente | Manda con `POST /me/sendMail`. Anota en la cuenta la última hora de uso o el último error, y en el registro cada correo enviado o fallido, con la llave de su envío (`mail_log.dispatch`) | El destino |
 | 8 | Admin | Buzones de puesto `/configuracion/buzones-de-puesto` (`core.position-mailboxes`): «Agregar buzón», «Capturar buzón» (en un grupo que espera) o «Editar» | `SavePositionMailbox` | `core.mail.manage_mailboxes`. Un puesto con alcance (no admin, docente ni alumno); solo las columnas de alcance que el rol admite, y que existan; correo institucional; un solo buzón activo por puesto y alcance exactos | Buzón activo (editar uno inactivo lo reactiva), en minúsculas; bitácora. Después del commit, `PositionMailboxSaved` encola el barrido de los correos en espera | — |
 | 9 | Admin | Buzones de puesto, menú del buzón, «Desactivar» (con confirmación) | `DeactivatePositionMailbox` | `core.mail.manage_mailboxes`; buzón activo | `is_active` en falso, nunca se borra; bitácora. Los correos nuevos de ese puesto esperan, salvo que otro buzón activo lo cubra | — |
 | 10 | Nexus (automático) | Cola, al guardar un buzón, al reintentar un correo y cada 15 minutos | `ReleaseHeldPositionMails` (job `ReleaseHeldPositionMailsJob`) | Correos en espera, del más viejo al más nuevo, cuyo puesto hoy resuelve a un buzón activo; con la carga oculta, no toma los de la carga | Marca `released_at` (cada uno se toma una sola vez) y encola un `SendHeldPositionMail` por correo en la cola `bulk` | — |
-| 11 | Nexus (automático) | Cola `bulk` | `DeliverHeldPositionMail` | Sigue tomado, sin fallar ni descartar | Lo manda solo por correo y por las mismas guardias. Si la carga se ocultó o el buzón se desactivó, vuelve a la espera en el mismo renglón. Si no se puede volver a armar, queda fallido. El trabajo hace 3 intentos (espera 60 s y 300 s); si se rinde, el correo vuelve a la espera con un intento más, y al tercero queda fallido | El buzón del puesto |
+| 11 | Nexus (automático) | Cola `bulk` | `DeliverHeldPositionMail` | Sigue tomado, sin fallar ni descartar | Lo manda solo por correo y por las mismas guardias. Si la carga se ocultó, su envío está apagado (CE-03) o el buzón se desactivó, vuelve a la espera en el mismo renglón. Si no se puede volver a armar, queda fallido. El trabajo hace 3 intentos (espera 60 s y 300 s); si se rinde, el correo vuelve a la espera con un intento más, y al tercero queda fallido | El buzón del puesto |
 | 12 | Admin | Buzones de puesto, lista de correos, «Reintentar» | `RetryHeldPositionMail` | `core.mail.manage_mailboxes`; correo fallido y no descartado | Vuelve a la espera con los intentos en cero; bitácora; después del commit encola el barrido. Toast «Sale en cuanto su puesto tenga buzón» | — |
 | 13 | Admin | Buzones de puesto, lista de correos, «Descartar» | `DiscardHeldPositionMail` | `core.mail.manage_mailboxes`; en espera o fallido (no tomado) y no descartado | `discarded_at`; no se borra, la campana no cambia; bitácora | — |
 | 14 | Admin | Correos y colas, pestaña «Colas», menú del trabajo, «Reintentar» | `RetryFailedJob` | `core.queue.manage`; el trabajo sigue en los fallidos (si no, «Ese trabajo ya no está en los fallidos») | Bitácora con el trabajo, la cola y el error; `queue:retry` lo saca de `failed_jobs` y lo encola con los intentos en cero | — |
 | 15 | Admin | Correos y colas, pestaña «Colas», menú del trabajo, «Descartar» (con confirmación) | `ForgetFailedJob` | `core.queue.manage` | Lo borra de `failed_jobs` sin correrlo; bitácora | — |
-| 16 | Admin | Correos y colas, pestaña «Correos»; «Ver error» de un trabajo en un panel | Solo lectura: `MailLogQuery`, `FailedJobsQuery`, `QueueSizesQuery` | `core.mail.view`, `core.queue.view` | Registro con búsqueda, tipo, estado y fechas (sin el cuerpo del correo); trabajos que esperan por cola y fallidos. La pestaña «Invitaciones» es de [Acceso y cuenta](01-acceso-y-cuenta.md) | — |
+| 16 | Admin | Correos y colas, pestaña «Correos»; «Ver error» de un trabajo en un panel | Solo lectura: `MailLogQuery`, `FailedJobsQuery`, `QueueSizesQuery` | `core.mail.view`, `core.queue.view` | Registro con búsqueda, tipo, estado y fechas (sin el cuerpo del correo); trabajos que esperan por cola y fallidos. La pestaña «Invitaciones» es de [Acceso y cuenta](01-acceso-y-cuenta.md). La pestaña «Envíos» (1.162, CE-03) lista los envíos del catálogo por área con su interruptor (`core.mail.connect`; quien solo ve el registro los ve deshabilitados), su último envío y un drawer «Información»; `?tab=dispatches` la abre directo | — |
 | 17 | Persona | Campana de la banda o «Todas las notificaciones» `/notifications` (`core.notifications`), tocar un aviso | `OpenNotification` | Solo sus avisos y siendo el usuario de la sesión | Lo marca leído. Si se puede abrir: cambia a su puesto si es otro suyo; si el aviso trae periodo y no es el «Carga» de su credencial, lo deja ahí (si es el periodo vigente, la credencial vuelve a la omisión); y lo lleva a la pantalla con `?modalidad=` y `?campus=`. Si no, toast con el motivo | — |
 | 18 | Persona | Campana o «Todas las notificaciones», «Marcar todas como leídas» | `MarkAllNotificationsRead` | Solo las suyas | Marca leídas las que la campana le muestra; en la página, solo las del tipo filtrado. Las que llevan a una pantalla de la carga cerrada para él se quedan sin leer | — |
 
@@ -335,12 +336,12 @@ stateDiagram-v2
   `ChangeAlternativeMovesCareerGroup` y `SelectionFinishedWithPending`) va al buzón del puesto; el puesto es el
   nombramiento por el que la persona cubre lo avisado. Gana el buzón activo más específico (columnas vacías son
   comodín; a la par, el más viejo). Sin buzón, el correo espera.
-- `CE-03` — «Correos automáticos» (`core.mail_automatic`): apagado, solo sale por correo lo que alguien manda a propósito
-  (`SentByHand`: credenciales temporales, invitación o reenvío desde un botón, correo de prueba y «¿Olvidaste tu contraseña?»);
-  todo lo demás queda solo en la campana. Lo decide `SkipAutomaticMail`, el primer listener de `NotificationSending`.
-- `SEL-24` — con `staffing.selection_mail_automatic` apagado, `SelectionNotice` y sus hijas (los avisos de la orden de
-  selección, también el de pendientes al buzón del puesto) no llevan el canal `mail`: no pasan por las guardias ni
-  quedan en espera. La invitación de acceso que el admin manda a mano (`AccessInvitation`) sale igual, y también las credenciales temporales que manda el admin (CF-11). La decisión se toma al crear cada aviso (`SelectionNotice::via()`): un correo que ya estaba en cola al apagar el parámetro sí sale, y uno fallido que se reintenta a mano desde «Correos y colas» también. Un correo retenido para el buzón de un puesto antes de apagarlo se entrega cuando ese buzón exista (`DeliverHeldPositionMail` lo manda por `mail` sin consultar `via()`), y el administrador puede descartarlo en «Buzones de puesto».
+- `CE-03` — «Envíos de correo»: cada correo es de un envío que declara su módulo (`mailDispatches()`) y sale solo
+  con ese envío encendido en «Correos y colas › Envíos»; todos nacen apagados, también los manuales, y un aviso sin
+  envío (`HasMailDispatch`) nunca sale por correo. Lo decide `SkipDisabledMailDispatch`, el primer listener de
+  `NotificationSending`, al mandar: un correo en cola al apagar su envío no sale, lo apagado no queda en espera del
+  buzón del puesto y nada se reenvía al encenderlo. La campana no se toca. Un correo de puesto retenido que se libera
+  con su envío apagado vuelve a la espera (`DeliverHeldPositionMail`). Reemplazó a «Correos automáticos» y a SEL-24.
 - `CF-S8` — cada correo que sale o falla en la cola queda en el registro, sin el cuerpo. Un correo sin cola que falla
   lanza en quien lo manda y no se anota. El registro anota las credenciales temporales como cualquier correo (destino,
   asunto, tipo «Credenciales temporales»), sin el cuerpo ni la contraseña.
@@ -373,8 +374,8 @@ Cualquier módulo avisa así, sin conocer a las personas:
    (`PositionNotice`), solo la primera copia de cada puesto (mismo rol y alcance) lleva el correo; las demás van solo a
    la campana. Dos puestos distintos que resuelven al mismo buzón le mandan un correo cada uno.
 3. **Lo decide la clase del aviso** (en `<Modulo>/Notifications`, hija de `NexusNotification`): los canales (`via()`:
-   siempre `database`; `mail` si tiene a dónde mandarlo o si es aviso de puesto, salvo los de la orden de selección con
-   su correo automático apagado, SEL-24), la dirección (`RoutesMailAddress` o
+   siempre `database`; `mail` si tiene a dónde mandarlo o si es aviso de puesto; si el correo sale lo decide su envío,
+   CE-03), la llave de su envío (`HasMailDispatch::mailDispatch()`), la dirección (`RoutesMailAddress` o
    el institucional de la persona), si sale por la cola (`ShouldQueue`; hoy todas las hijas de `NexusNotification` que
    llevan correo), si es de la carga (`AcademicLoadNotice`) o de puesto (`PositionNotice`), y cuándo deja de poder
    abrirse (`unavailableReason`).

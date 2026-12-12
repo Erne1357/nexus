@@ -12,11 +12,13 @@ use Illuminate\Support\Facades\DB;
 | y al llegar a cada uno todas las revisiones que declaran los módulos (demoChecks) pasan. Un punto sin revisiones todavía
 | pasa sin más: cada riel agrega las suyas con sus pasos (docs/arquitectura/testing.md, «Demo por puntos del proceso»).
 | Corre con el dominio institucional de la demo (DemoTeacherEmail), como se siembra y se sirve la demo, para que los
-| docentes traigan correo institucional y los avisos de la republicación (RA-06) salgan también por correo.
+| docentes traigan correo institucional y los avisos de la republicación (RA-06) salgan también por correo, con su envío
+| `academic_load.republished` encendido (CE-03: todos nacen apagados).
 */
 
 it('llega a cada punto con todas sus revisiones en verde', function () {
     config(['nexus.institutional_email_domain' => DemoTeacherEmail::DOMAIN]);
+    mailDispatchOn('academic_load.republished');
     $reached = [];
     $failures = [];
 

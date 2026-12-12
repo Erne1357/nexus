@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Notifications;
 
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -19,7 +20,7 @@ use SensitiveParameter;
  * Se encola antes del commit de quien la manda (SendTemporaryCredentials), a propósito: si no se puede encolar, la
  * contraseña no cambia.
  */
-final class TemporaryCredentials extends Notification implements SentByHand, ShouldBeEncrypted, ShouldQueue
+final class TemporaryCredentials extends Notification implements HasMailDispatch, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
@@ -31,12 +32,11 @@ final class TemporaryCredentials extends Notification implements SentByHand, Sho
         $this->beforeCommit();
     }
 
-    /**
-     * CE-03: siempre a propósito: el administrador la manda con «Enviar credenciales» (CF-11).
-     */
-    public function sentByHand(): bool
+    public const string DISPATCH = 'core.temporary_credentials';
+
+    public function mailDispatch(): string
     {
-        return true;
+        return self::DISPATCH;
     }
 
     /**
@@ -50,6 +50,7 @@ final class TemporaryCredentials extends Notification implements SentByHand, Sho
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Tus datos para entrar a Nexus')
             ->greeting("Hola, {$this->name}")
             ->line("Tu usuario es: {$this->username}")

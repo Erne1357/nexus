@@ -97,6 +97,7 @@ it('AC-26: la espera por fallos de ADMIN también frena al que escribe admin', f
 });
 
 it('AC-26: el enlace de restablecer sirve con el usuario en minúsculas (los enlaces ya enviados lo traen así)', function () {
+    mailDispatchOn('core.password_reset_self');
     $user = User::factory()->create(['username' => 'ADMIN', 'email' => 'admin@cdjuarez.tecnm.mx']);
     Notification::fake();
 
@@ -150,6 +151,8 @@ it('AC-26: la migración se detiene, sin tocar nada, si dos usuarios solo difier
 });
 
 it('AC-26: el campo Usuario del login y el del olvido de contraseña piden mayúsculas', function () {
+    mailDispatchOn('core.password_reset_self');
+
     foreach (['/login', '/forgot-password'] as $path) {
         $dom = new DOMDocument;
         @$dom->loadHTML($this->get($path)->assertOk()->getContent());

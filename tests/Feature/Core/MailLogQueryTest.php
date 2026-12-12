@@ -63,3 +63,10 @@ it('conserva el usuario del correo si se reconoce', function () {
     expect(app(MailLogQuery::class)->forTable()->first()->user->id)->toBe($user->id)
         ->and($log->user->is($user))->toBeTrue();
 });
+
+it('filtra por envío (CE-03, mail_log.dispatch)', function () {
+    $this->b->update(['dispatch' => 'core.password_reset_self']);
+
+    expect(app(MailLogQuery::class)->forTable(dispatch: 'core.password_reset_self')->pluck('id')->all())->toBe([$this->b->id])
+        ->and(app(MailLogQuery::class)->forTable(dispatch: 'core.mail_test')->pluck('id')->all())->toBe([]);
+});

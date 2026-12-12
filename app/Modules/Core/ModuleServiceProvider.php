@@ -7,6 +7,7 @@ use App\Modules\Core\Authorization\UnitTab;
 use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingDefinition;
 use Illuminate\Notifications\Notification;
@@ -194,6 +195,17 @@ abstract class ModuleServiceProvider extends ServiceProvider
      * @return list<SettingDefinition>
      */
     public function settings(): array
+    {
+        return [];
+    }
+
+    /**
+     * Los envíos de correo que el módulo puede mandar, cada uno con su interruptor (apagado por omisión). Core los junta en
+     * el MailDispatchRegistry y la pantalla «Envíos de correo» los muestra por área (1.158).
+     *
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
     {
         return [];
     }

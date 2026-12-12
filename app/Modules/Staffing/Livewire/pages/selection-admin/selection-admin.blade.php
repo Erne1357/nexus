@@ -459,12 +459,12 @@
                         <div class="min-w-0">
                             <p class="font-bold">Al publicar</p>
                             <ul class="mt-1 list-disc space-y-0.5 ps-5 text-sm">
-                                <li>Cada docente con cuenta ve su turno y el orden en «Oferta Académica», y recibe un aviso en la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</li>
+                                <li>Cada docente con cuenta ve su turno y el orden en «Oferta Académica», y recibe un aviso en la campana{{ $mailOn['turnPublished'] ? ' y por correo' : '' }}.</li>
                                 <li>Los turnos empiezan a correr a la hora de cada uno.</li>
                                 <li>Después de publicar todavía puedes ajustar: cambiar, intercambiar o alargar turnos y enviar credenciales desde «Turnos del día».</li>
                                 <li>La jefatura puede asignar grupos a mano en cualquier momento.</li>
-                                @unless ($mailAutomatic)
-                                    <li>Los correos automáticos están apagados: no sale ninguno por su cuenta.</li>
+                                @unless ($mailOn['invitation'])
+                                    <li>La invitación al publicar está apagada en «Correos y colas»: Nexus no invita por su cuenta.</li>
                                 @endunless
                             </ul>
                         </div>
@@ -544,7 +544,7 @@
                     $accessLabels = ['access' => 'Con acceso', 'invited' => 'Invitado', 'pending' => 'Pendiente', 'no_email' => 'Sin correo'];
                 @endphp
                 <x-card title="Acceso a Nexus" shadow class="mt-4" data-testid="monitor-access">
-                    <p class="text-sm text-neutral">{{ $mailAutomatic ? 'Al publicar se invita a quien no tiene acceso: a su correo institucional si su departamento validó el catálogo de docentes y, si no, al personal.' : 'Los correos automáticos del orden de selección están apagados: Nexus no invita por su cuenta. Invita a cada docente con «Enviar invitación».' }}</p>
+                    <p class="text-sm text-neutral">{{ $mailOn['invitation'] ? 'Al publicar se invita a quien no tiene acceso: a su correo institucional si su departamento validó el catálogo de docentes y, si no, al personal.' : 'La invitación al publicar está apagada en «Correos y colas»: Nexus no invita por su cuenta. Invita a cada docente con «Enviar invitación».' }}</p>
                     <dl class="mt-3 grid grid-cols-2 overflow-hidden rounded-box border border-base-300 text-center sm:grid-cols-4">
                         @foreach ($accessLabels as $state => $label)
                             <div class="p-3"><dt class="text-xs text-neutral">{{ $label }}</dt><dd @class(['text-xl font-bold', 'text-warning' => in_array($state, ['pending', 'no_email'], true) && $monitor['access']['counts'][$state] > 0])>{{ $monitor['access']['counts'][$state] }}</dd></div>
@@ -560,7 +560,12 @@
                                         @if ($row['invited_at'] !== null)
                                             <span>Última invitación: <span class="font-mono">{{ $row['invited_at']->locale('es')->isoFormat('D MMM, H:mm') }}</span></span>
                                         @endif
-                                        @if ($row['resendable'])
+                                        @if ($row['resendable'] && ! $mailOn['manualInvitation'])
+                                            <span class="flex flex-col items-end gap-0.5">
+                                                <x-button :label="$row['invited_at'] === null ? 'Enviar invitación' : 'Reenviar invitación'" icon="o-paper-airplane" class="btn-ghost btn-sm" disabled data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
+                                                <x-core::dispatch-off-hint :can-see-log="$canSeeLog" data-testid="monitor-resend-off-{{ $row['teacher_id'] }}" />
+                                            </span>
+                                        @elseif ($row['resendable'])
                                             <x-button :label="$row['invited_at'] === null ? 'Enviar invitación' : 'Reenviar invitación'" icon="o-paper-airplane" class="btn-ghost btn-sm" wire:click="resendInvitation('{{ $row['teacher_id'] }}')" spinner="resendInvitation('{{ $row['teacher_id'] }}')" data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
                                         @endif
                                     </span>
@@ -668,10 +673,10 @@
                             {{-- SEL-34: a quien carga el jefe se le devuelve el turno; a los demás se les cambia (SEL-25) --}}
                             @if ($moveReturning)
                                 <p class="text-sm">Está en «Lo carga el jefe»: no tiene turno. Queda en el último lugar del orden y elige en el turno que usted escriba.</p>
-                                <p class="text-sm text-neutral">El turno dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. Conserva sus grupos y se le avisa de su turno por la campana{{ $mailAutomatic ? ' y por correo' : '' }}. Si no tiene acceso, la invitación se le envía desde «Acceso a Nexus», en esta pestaña.</p>
+                                <p class="text-sm text-neutral">El turno dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. Conserva sus grupos y se le avisa de su turno por la campana{{ $mailOn['turnChanged'] ? ' y por correo' : '' }}. Si no tiene acceso, la invitación se le envía desde «Acceso a Nexus», en esta pestaña.</p>
                             @else
                                 <p class="text-sm">Turno actual: <span class="font-mono">{{ $moving['entry']->slot_starts_at?->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $moving['entry']->slot_ends_at?->format('H:i') }}</span></p>
-                                <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                                <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos, como los demás; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Esperando» y se le avisa de su turno nuevo por la campana{{ $mailOn['turnChanged'] ? ' y por correo' : '' }}.</p>
                             @endif
                             <div class="grid grid-cols-2 gap-3">
                                 <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="move-turn-on" />
@@ -697,7 +702,7 @@
             @if ($draft)
                 <p>Se descarta el borrador y no se avisa a nadie. Puedes abrir otra después.</p>
             @else
-                <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana{{ $mailOn['cancelled'] ? ' y por correo' : '' }}.</p>
                 <p class="mt-2 text-sm text-neutral">Las cargas que ya pasaron a asignación se quedan así. Puedes preparar y publicar otra selección después.</p>
             @endif
             <x-slot:actions>

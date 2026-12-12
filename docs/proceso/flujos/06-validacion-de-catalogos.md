@@ -23,7 +23,7 @@ departamento no sale de borrador (HC-14): no se acepta la propuesta de carrera e
 | Jefe de Servicios Escolares | `jefe_departamento` con el nombramiento exactamente sobre la unidad de Servicios Escolares; los mismos permisos de revisión | Revisa, corrige y valida materias, planes de estudio y carreras de todo el Tec |
 | Subdirección | `subdireccion`: `catalog_validation.progress.view`, `.progress.remind`, `.review.view`, `.review.resolve_flag`; no sobre las revisiones de Servicios Escolares | Ve el tablero y las revisiones en lectura, recuerda, resuelve observaciones |
 | Directivo | `directivo`: `catalog_validation.progress.view`, `.review.view` | Solo ve |
-| Nexus (automático) | Jobs y listeners | Crea revisiones, avisa, pasa revisiones a «En revisión», invita docentes si está encendido |
+| Nexus (automático) | Jobs y listeners | Crea revisiones, avisa, pasa revisiones a «En revisión», invita docentes si su envío está encendido (CE-03) |
 
 **Cómo llega cada quien.** El jefe de departamento tiene «Validar catálogos» en el menú, área Académico. Si es jefe solo
 de departamentos académicos y el enfoque está encendido (MN-09, `core.department_heads_focused`, encendido por
@@ -221,8 +221,8 @@ condiciona a un jefe al abrir es lo de Servicios Escolares: sin su jefe, materia
   reabrir.
 - `CV-S4` — la revisión pasa a «En revisión» con la primera acción del jefe, también con su primera captura en Faculty.
 - `CV-S9` — «Agregar docente» reactiva y asigna a uno que ya existe.
-- `AC-09` — validar la revisión de docentes invita a sus docentes solo con el parámetro
-  `catalog_validation.invite_on_validation` encendido; viene apagado.
+- `AC-09` — validar la revisión de docentes invita a sus docentes solo con el envío
+  `catalog_validation.teacher_invitation` encendido en «Correos y colas › Envíos» (CE-03); viene apagado.
 - `MN-03` — «Validar catálogos», «Validación de catálogos» y «Avance de validación» solo están en el menú mientras el
   periodo tiene alguna revisión pendiente o en revisión, de cualquier departamento (`OpenValidationQuery`); el admin
   las ve marcadas con el motivo.
@@ -244,8 +244,9 @@ condiciona a un jefe al abrir es lo de Servicios Escolares: sin su jefe, materia
   departamento sobre un docente suyo (disponibilidad, experiencia académica, horas fuera del ITCJ, ficha, asignación o
   plaza) pasa su revisión de docentes pendiente a «En revisión». La del admin, la Subdirección o el jefe de proyecto
   docente no.
-- **Invitaciones.** `InviteTeachersOnReviewValidated` e `InviteTeacherAfterValidation` encolan `InviteReviewTeachersJob`
-  solo con `catalog_validation.invite_on_validation` encendido (sigue en [Acceso y cuenta](01-acceso-y-cuenta.md)).
+- **Invitaciones.** `InviteTeachersOnReviewValidated` e `InviteTeacherAfterValidation` siempre encolan
+  `InviteReviewTeachersJob`; con el envío `catalog_validation.teacher_invitation` apagado (CE-03) no invita ni marca a
+  nadie (sigue en [Acceso y cuenta](01-acceso-y-cuenta.md)).
 - **Observación resuelta.** `NotifyFlaggerOnFlagResolved`, en la cola, avisa al jefe que la puso.
 - **Tarjeta de Inicio.** `ReportValidationHomeCard`: al jefe, «Tienes N catálogos por validar» con la fecha límite; a
   la Subdirección y al admin, «X de Y departamentos validados».

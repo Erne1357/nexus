@@ -15,6 +15,7 @@ use App\Modules\Staffing\Models\SelectionEntry;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -30,6 +31,8 @@ use Tests\Support\Staffing\SelectionWorld;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.temporary_credentials');
     CarbonImmutable::setTestNow(dayTabClock('09:05'));
     Notification::fake();
     // Un transporte que manda de verdad: con `log` o `array` las credenciales no salen (CF-11).
@@ -426,6 +429,23 @@ it('CF-11: si el último correo de credenciales no salió, la línea de acceso l
         ->assertDontSee('El correo de credenciales no salió')
         ->call('askCredentials', $uno->id)
         ->assertDontSee('Nadie tiene esa contraseña');
+});
+
+it('CF-11 y CE-03: credenciales en cola cuyo envío se apaga antes de salir dejan el correo fallido y Turnos del día avisa que hay que volver a enviarlas', function () {
+    $uno = dayTabTeacher($this->world, dayTabClock('09:00'), 1, 'Docente Uno Ficticio');
+    $uno->user->forceFill(['password' => 'temporal-ficticia', 'password_origin' => PasswordOrigin::Temporary, 'must_change_password' => true, 'credentials_sent_at' => now()->subMinute()])->save();
+    mailDispatchOff('core.temporary_credentials');
+
+    // Las notificaciones están simuladas en este archivo: se dispara el evento que el canal de correo preguntaría al salir de la cola.
+    event(new NotificationSending(
+        (new AnonymousNotifiable)->route('mail', 'docente.uno.ficticio@cdjuarez.tecnm.mx'),
+        new TemporaryCredentials('XAXX010101000', 'Docente Uno', 'abcDEF234567'),
+        'mail',
+    ));
+
+    expect(MailLog::query()->where('kind', 'TemporaryCredentials')->sole()->status)->toBe(MailStatus::Failed);
+
+    dayTab($this->world)->assertSee('El correo de credenciales no salió: vuelve a enviarlas');
 });
 
 it('CF-11: si ya usa su cuenta con otro correo, el modal dice el motivo de Core y que no cambió nada', function () {

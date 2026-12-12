@@ -25,6 +25,7 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
     // El enlace se arma después de levantar el servidor de la prueba, para que su firma sea la de esa dirección.
     $page = visit('/login')->assertSee('¿Olvidaste tu contraseña?');
 
+    mailDispatchOn('core.access_invitation');
     Notification::fake();
     app(SendAccessInvitation::class)->handle($teacher, 'ana.perez@cdjuarez.tecnm.mx');
     $link = null;

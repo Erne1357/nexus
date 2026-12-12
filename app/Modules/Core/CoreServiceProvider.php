@@ -69,10 +69,13 @@ use App\Modules\Core\Listeners\HoldAcademicLoadMail;
 use App\Modules\Core\Listeners\HoldPositionMail;
 use App\Modules\Core\Listeners\LogFailedQueuedMail;
 use App\Modules\Core\Listeners\LogSentMail;
-use App\Modules\Core\Listeners\SkipAutomaticMail;
+use App\Modules\Core\Listeners\SkipDisabledMailDispatch;
 use App\Modules\Core\Listeners\StampActingAs;
 use App\Modules\Core\Livewire\ActiveRoleHook;
 use App\Modules\Core\Livewire\BlockViewDataCalls;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Mail\MicrosoftGraphTransport;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\LoginNotice;
@@ -98,7 +101,6 @@ use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
 use App\Modules\Core\Queries\UnitAdscriptions;
-use App\Modules\Core\Rules\AutomaticMail;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
@@ -235,6 +237,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
+        // Singleton porque es inmutable: los envíos de correo que declaran los módulos, sin el estado de sus interruptores.
+        $this->app->singleton(MailDispatchRegistry::class, fn (Application $app): MailDispatchRegistry => MailDispatchRegistry::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
         // Singleton porque es inmutable: los tipos de operación de los paquetes de datos que declaran los módulos (ADR-0042),
         // solo nombres de clase. Cada operación se resuelve nueva con make().
         $this->app->singleton(DataOperationRegistry::class, fn (Application $app): DataOperationRegistry => DataOperationRegistry::fromModules(
@@ -295,8 +302,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetAcademicLoadVisibility::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetDepartmentHeadFocus::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetRoleAccess::class);
-        // CE-03: con «Correos automáticos» apagado, solo sale el correo que alguien manda a propósito; va primero.
-        Event::listen(NotificationSending::class, SkipAutomaticMail::class);
+        // CE-03: el correo sale solo si su envío está encendido (y el aviso dice de cuál es); va primero.
+        Event::listen(NotificationSending::class, SkipDisabledMailDispatch::class);
         Event::listen(NotificationSending::class, HoldAcademicLoadMail::class);
         // CE-02: el correo de un puesto sin buzón espera; va después de MN-05 y antes de la guardia de CE-01.
         Event::listen(NotificationSending::class, HoldPositionMail::class);
@@ -332,6 +339,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(Navigation::class);
             $app->make(PermissionRegistry::class);
             $app->make(SettingRegistry::class);
+            $app->make(MailDispatchRegistry::class);
             $app->make(DataOperationRegistry::class);
         });
     }
@@ -447,7 +455,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
      */
     public function settings(): array
     {
-        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition(), ...SessionTimeout::definitions(), AutomaticMail::definition()];
+        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition(), ...SessionTimeout::definitions()];
     }
 
     /**
@@ -606,5 +614,89 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function dataOperations(): array
     {
         return [AccessInvitationState::class];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'core.access_invitation',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Invitación de acceso a mano',
+                kind: MailDispatchKind::Manual,
+                trigger: 'Alguien presiona un botón de invitación: «Enviar» o «Reenviar invitación» en la ficha de la persona y del docente, «Dar de alta», «Reactivar» o «Reenviar» en Invitaciones, o los del monitor de la selección.',
+                recipients: 'La persona, a su correo institucional; al personal solo cuando el docente de la cola de una selección no tiene institucional (SEL-13).',
+                whenOff: 'No sale el correo. Los botones «Enviar invitación», «Reenviar» y «Reenviar al correo personal» se ven deshabilitados y no invitan; «Dar de alta» y «Reactivar» sí se hacen y avisan que la invitación no salió.',
+                rules: ['AC-07', 'CE-01', 'CE-03', 'SEL-13'],
+                subject: 'Tu acceso a Nexus',
+                buttons: ['Enviar invitación', 'Reenviar invitación', 'Dar de alta', 'Reactivar', 'Reenviar', 'Reenviar al correo personal'],
+            ),
+            new MailDispatch(
+                key: 'core.password_reset_self',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: '«¿Olvidaste tu contraseña?»',
+                kind: MailDispatchKind::Manual,
+                trigger: 'La persona pide restablecer su contraseña desde el enlace de la pantalla de inicio de sesión.',
+                recipients: 'La persona, a su correo institucional.',
+                whenOff: 'No sale el correo. El enlace «¿Olvidaste tu contraseña?» se ve deshabilitado, la pantalla dice que por ahora no se puede restablecer por correo y no se crea ningún enlace.',
+                rules: ['AC-16', 'CE-01'],
+                subject: 'Restablece tu contraseña de Nexus',
+                buttons: ['¿Olvidaste tu contraseña?'],
+            ),
+            new MailDispatch(
+                key: 'core.password_reset_admin',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Restablecer y enviar por correo',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona el botón de restablecer y enviar por correo en la ficha de la persona o del docente.',
+                recipients: 'La persona, a su correo institucional.',
+                whenOff: 'No sale el correo. El botón «Restablecer y enviar por correo» se ve deshabilitado y no crea ningún enlace.',
+                rules: ['AC-16', 'CE-01'],
+                subject: 'Restablece tu contraseña de Nexus',
+                buttons: ['Restablecer y enviar por correo'],
+            ),
+            new MailDispatch(
+                key: 'core.temporary_credentials',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Enviar credenciales',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona «Enviar credenciales» (o «… a los de este día») en Turnos del día de la selección.',
+                recipients: 'El docente, a su correo institucional.',
+                whenOff: 'No sale el correo. Los botones «Enviar credenciales» se ven deshabilitados y no cambian la contraseña. Ojo: si se apaga con un correo ya en cola, ese correo se cancela, queda como fallido en el registro y Turnos del día avisa que hay que volver a enviar las credenciales.',
+                rules: ['CF-11', 'CE-01'],
+                subject: 'Tus datos para entrar a Nexus',
+                buttons: ['Enviar credenciales', 'Enviar credenciales a los de este día'],
+            ),
+            new MailDispatch(
+                key: 'core.email_changed',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Aviso de cambio de correo',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Alguien cambia el correo de una cuenta con «Editar datos».',
+                recipients: 'El correo anterior de la cuenta, para que el dueño sepa del cambio.',
+                whenOff: 'No sale el correo. El dueño de la cuenta no se entera del cambio de correo.',
+                subject: 'Cambió el correo de tu cuenta de Nexus',
+            ),
+            new MailDispatch(
+                key: 'core.mail_test',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Correo de prueba de la cuenta de envío',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona «Enviar correo de prueba» en Configuración, Correos y colas de Nexus.',
+                recipients: 'El administrador que lo pidió.',
+                whenOff: 'No sale el correo. El botón «Enviar correo de prueba» se ve deshabilitado y no manda nada.',
+                subject: 'Correo de prueba de Nexus',
+                buttons: ['Enviar correo de prueba'],
+            ),
+        ];
     }
 }

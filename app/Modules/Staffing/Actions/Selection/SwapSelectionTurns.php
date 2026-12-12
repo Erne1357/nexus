@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  * En una transacción, bajo el candado de la selección, escribe los dos turnos, deja los dos renglones en `waiting` sin
  * sus marcas de aviso (el reloj los avisa a su hora nueva), recalcula el fin de la primera ronda
  * (RecomputeSelectionOrder::refreshFirstRoundEnd) y deja la bitácora `selection_turns_swapped` con el turno anterior y
- * el nuevo de cada uno. Ya confirmada, avisa a los dos (SelectionTurnPublished, por los canales de SEL-24).
+ * el nuevo de cada uno. Ya confirmada, avisa a los dos (SelectionTurnPublished; su correo, con el envío `staffing.selection_turn_changed` encendido, CE-03).
  */
 final class SwapSelectionTurns
 {

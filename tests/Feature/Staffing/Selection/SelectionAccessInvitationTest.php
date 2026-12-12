@@ -33,6 +33,8 @@ use Tests\Support\Staffing\SelectionWorld;
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx']);
+    // CE-03: la invitación al publicar sale solo con su envío encendido.
+    mailDispatchOn('staffing.selection_invitation');
     $this->world = SelectionWorld::create(SelectionStatus::Draft);
     $this->world->term->update(['starts_on' => now()->addMonth()->toDateString(), 'ends_on' => now()->addMonths(6)->toDateString()]);
     $this->world->selection->update(['starts_at' => CarbonImmutable::now()->addDays(3)->setTime(9, 0)]);

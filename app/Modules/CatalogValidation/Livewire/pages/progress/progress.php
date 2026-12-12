@@ -7,15 +7,18 @@ use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\CatalogValidationPermission;
 use App\Modules\CatalogValidation\Jobs\RemindPendingReviewsJob;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Notifications\CatalogReviewsPending;
 use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\CatalogValidation\Queries\ValidationProgressQuery;
 use App\Modules\CatalogValidation\Queries\ValidationWindowQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\StageStatus;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\StageWindow;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Facilities\Queries\RoomQuery;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -69,6 +72,9 @@ new #[Title('Avance de validación')] class extends Component
         Gate::authorize('viewProgress', CatalogReview::class);
     }
 
+    /** D2: el recordatorio es una acción compuesta; con su envío apagado solo llega la campana. */
+    public const string BELL_ONLY = 'Recordatorio enviado solo por la campana: el envío de correo está apagado.';
+
     /**
      * @return array<string, mixed>
      */
@@ -91,12 +97,15 @@ new #[Title('Avance de validación')] class extends Component
             'term' => $term,
             'open' => $open,
             'board' => $board,
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             'window' => $this->window($windows, $term),
             'detail' => $this->showDrawer && $this->detailId !== null ? $this->detail($progress, $term, $board, $withSchoolServices) : null,
             'canOpen' => $canOpen,
             'options' => $reviews->openingOptions($term),
             'allFlags' => $this->showFlags ? $progress->allOpenFlags($term, $withSchoolServices) : null,
             'roomsWithoutOwner' => $canOpen && $this->showOpen ? $rooms->withoutOwnerCount() : 0,
+            // D2: «Recordar» sigue (la campana llega) pero avisa que el correo del recordatorio no sale.
+            'reminderMailOn' => MailDispatches::enabled(CatalogReviewsPending::REMINDER),
         ];
     }
 
@@ -195,7 +204,7 @@ new #[Title('Avance de validación')] class extends Component
             }
 
             RemindPendingReviewsJob::dispatch($term->getKey(), $this->user()->getKey(), $ids);
-            $this->info('Enviando recordatorios a '.count($ids).(count($ids) === 1 ? ' departamento' : ' departamentos'), e($term->name));
+            $this->info('Enviando recordatorios a '.count($ids).(count($ids) === 1 ? ' departamento' : ' departamentos'), e($term->name.(MailDispatches::enabled(CatalogReviewsPending::REMINDER) ? '' : '. '.self::BELL_ONLY)));
 
             return;
         }
@@ -210,7 +219,7 @@ new #[Title('Avance de validación')] class extends Component
             return;
         }
 
-        $this->success($notified === 1 ? 'Se avisó a 1 jefe' : "Se avisó a {$notified} jefes", e($department->name));
+        $this->success($notified === 1 ? 'Se avisó a 1 jefe' : "Se avisó a {$notified} jefes", e($department->name.(MailDispatches::enabled(CatalogReviewsPending::REMINDER) ? '' : '. '.self::BELL_ONLY)));
     }
 
     /**

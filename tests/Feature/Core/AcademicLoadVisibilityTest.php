@@ -19,6 +19,7 @@ use App\Modules\Core\Navigation\MenuEntry;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Notifications\AcademicLoadNotice;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Queries\PageTrailQuery;
@@ -55,8 +56,14 @@ final class HiddenLoadNotice extends NexusNotification
 }
 
 /** Un aviso de la carga que sale por la campana y por correo, sin cola. */
-final class HiddenLoadMailNotice extends NexusNotification implements AcademicLoadNotice
+final class HiddenLoadMailNotice extends NexusNotification implements AcademicLoadNotice, HasMailDispatch
 {
+    /** Un envío de la carga, encendido en beforeEach (CE-03). */
+    public function mailDispatch(): string
+    {
+        return 'academic_load.republished';
+    }
+
     public function via(object $notifiable): array
     {
         return ['database', 'mail'];
@@ -74,8 +81,14 @@ final class HiddenLoadMailNotice extends NexusNotification implements AcademicLo
 }
 
 /** Un aviso al docente que lleva a «Mi carga» (siempre visible): sale por la campana y por correo aunque la carga esté oculta. */
-final class HiddenMyLoadMailNotice extends NexusNotification
+final class HiddenMyLoadMailNotice extends NexusNotification implements HasMailDispatch
 {
+    /** Un envío al docente, encendido en beforeEach (CE-03). */
+    public function mailDispatch(): string
+    {
+        return 'staffing.change_moved_teacher_groups';
+    }
+
     public function via(object $notifiable): array
     {
         return ['database', 'mail'];
@@ -94,6 +107,7 @@ final class HiddenMyLoadMailNotice extends NexusNotification
 
 beforeEach(function () {
     departmentHeadFocus(false);
+    mailDispatchOn('academic_load.republished', 'staffing.change_moved_teacher_groups');
     $this->campus = Campus::factory()->create(['code' => 'C2']);
     Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
     $this->admin = User::factory()->admin()->create();

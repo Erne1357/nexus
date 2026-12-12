@@ -38,6 +38,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    mailDispatchOn('core.access_invitation');
     invitationsOnValidation();
     Storage::fake('imports');
     Notification::fake();

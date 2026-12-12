@@ -3,6 +3,7 @@
 namespace App\Modules\CatalogValidation\Actions;
 
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Faculty\Queries\TeacherAccessQuery;
@@ -20,6 +21,9 @@ use Illuminate\Validation\ValidationException;
  * Si una invitación no se puede mandar (por ejemplo, el correo ya es de otro usuario), sigue con los demás. Si invitó
  * o falló alguna, deja una entrada `teachers-invited` sobre la revisión con cuántas mandó y el motivo de cada RFC que
  * falló; cada invitación deja además la suya sobre el usuario (SendAccessInvitation).
+ *
+ * CE-03: con su envío `catalog_validation.teacher_invitation` apagado no invita a nadie ni marca a nadie como invitado
+ * (como el parámetro `catalog_validation.invite_on_validation` que reemplazó); al encenderlo no se reenvía nada.
  */
 final class InviteReviewTeachers
 {
@@ -33,13 +37,17 @@ final class InviteReviewTeachers
      */
     public function handle(CatalogReview $review, ?string $teacherId = null, ?User $actor = null): array
     {
+        if (! TeacherAccessSettings::invitesOnValidation()) {
+            return ['invited' => 0, 'failed' => []];
+        }
+
         $actor ??= $review->validator;
         $invited = 0;
         $failed = [];
 
         foreach ($this->teachers->awaitingInvitation($review->department_id, $review->term->starts_on, $teacherId) as $teacher) {
             try {
-                $invited += $this->inviteTeacherAccess->handle($teacher, $actor, unlessInvited: true) ? 1 : 0;
+                $invited += $this->inviteTeacherAccess->handle($teacher, $actor, unlessInvited: true, dispatch: 'catalog_validation.teacher_invitation') ? 1 : 0;
             } catch (ValidationException $exception) {
                 $failed[$teacher->rfc] = (string) collect($exception->errors())->flatten()->first();
             }

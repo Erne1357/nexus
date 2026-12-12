@@ -3,6 +3,7 @@
 namespace App\Modules\Core\Notifications;
 
 use App\Modules\Core\Queries\MailConnectionQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use SensitiveParameter;
@@ -15,21 +16,28 @@ use SensitiveParameter;
  * memoria (transporte `log` o `array`), no lleva el enlace, que serviría a quien lea el log: dice que lo pida otra vez
  * cuando el correo esté configurado (ADR-0024).
  */
-final class PasswordResetLink extends Notification implements SentByHand
+final class PasswordResetLink extends Notification implements HasMailDispatch
 {
+    public const string SELF = 'core.password_reset_self';
+
+    public const string ADMIN = 'core.password_reset_admin';
+
+    /** La llave del envío: la persona en «¿Olvidaste tu contraseña?» (por omisión) o el administrador desde la ficha. */
+    private string $dispatch = 'core.password_reset_self';
+
     public function __construct(
         public readonly string $username,
         public readonly string $name,
         #[SensitiveParameter] public readonly string $url,
         public readonly int $minutes,
-    ) {}
+        string $dispatch = self::SELF,
+    ) {
+        $this->dispatch = $dispatch;
+    }
 
-    /**
-     * CE-03: siempre a propósito: la persona la pide en «¿Olvidaste tu contraseña?».
-     */
-    public function sentByHand(): bool
+    public function mailDispatch(): string
     {
-        return true;
+        return $this->dispatch;
     }
 
     /**
@@ -43,6 +51,7 @@ final class PasswordResetLink extends Notification implements SentByHand
     public function toMail(object $notifiable): MailMessage
     {
         $message = (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Restablece tu contraseña de Nexus')
             ->greeting("Hola, {$this->name}")
             ->line("Se pidió restablecer la contraseña de tu usuario {$this->username} en Nexus, el sistema académico del ITCJ.");

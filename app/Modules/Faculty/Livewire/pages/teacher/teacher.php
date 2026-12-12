@@ -12,13 +12,17 @@ use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Livewire\Concerns\ReturnsToValidation;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Notifications\PasswordResetLink;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Queries\PositionMailboxQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\PasswordResetTokens;
 use App\Modules\Faculty\Actions\AddExternalLoad;
 use App\Modules\Faculty\Actions\AddPosition;
@@ -298,6 +302,7 @@ new #[Title('Ficha del docente')] class extends Component
 
         return [
             'subjectOptions' => collect(),
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             ...$tabData,
             'canAppoint' => $canAppoint,
             'canSeeHeadships' => $canSeeHeadships,
@@ -1049,7 +1054,7 @@ new #[Title('Ficha del docente')] class extends Component
      * `personalInvite` es el correo personal al que se le puede reenviar la invitación (SEL-13: sin correo institucional
      * y en la cola de una orden de selección), o null.
      *
-     * @return array{resetReason: ?string, resetDefaultReason: ?string, inviteReason: ?string, personalInvite: ?string, invited: bool, panelDeactivated: bool}
+     * @return array{resetReason: ?string, resetDefaultReason: ?string, inviteReason: ?string, personalInvite: ?string, invited: bool, panelDeactivated: bool, resetDispatchOff: bool, inviteDispatchOff: bool}
      */
     private function accessActions(Teacher $teacher, TeacherRecord $record, TeacherAccessQuery $access): array
     {
@@ -1070,6 +1075,9 @@ new #[Title('Ficha del docente')] class extends Component
                 || (! $access->headsMayInvite() && ! ($user !== null && Gate::allows('invite', $user))) ? null : $access->personalInvitationEmail($teacher),
             'invited' => $invited,
             'panelDeactivated' => $panelDeactivated,
+            // D2: «Restablecer y enviar por correo» y las invitaciones solo mandan un correo; con su envío apagado salen deshabilitadas.
+            'resetDispatchOff' => ! MailDispatches::enabled(PasswordResetLink::ADMIN),
+            'inviteDispatchOff' => ! MailDispatches::enabled(AccessInvitation::MANUAL),
         ];
     }
 

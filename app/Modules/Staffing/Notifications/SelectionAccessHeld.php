@@ -2,8 +2,9 @@
 
 namespace App\Modules\Staffing\Notifications;
 
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
-use App\Modules\Core\Notifications\SentByHand;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,10 +12,10 @@ use Illuminate\Notifications\Messages\MailMessage;
 /**
  * SEL-32: la corrección al docente de la cola al que se le quitó el acceso hasta su turno (HoldSelectionAccess): la
  * invitación que recibió queda sin efecto y su acceso llega a partir de `$minutesBefore` minutos antes de su turno. La
- * manda el administrador a propósito con un paquete de datos (SentByHand, CE-03), así que sale aunque los correos
- * automáticos estén apagados. Va a su correo como los demás avisos de la selección (SEL-15).
+ * manda el administrador con un paquete de datos; su correo sale solo con su envío `staffing.selection_access_held`
+ * encendido (CE-03) y la campana, siempre. Va a su correo como los demás avisos de la selección (SEL-15).
  */
-final class SelectionAccessHeld extends SelectionTeacherNotice implements SentByHand
+final class SelectionAccessHeld extends SelectionTeacherNotice implements HasMailDispatch
 {
     public function __construct(
         private readonly string $termId,
@@ -24,6 +25,13 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements SentBy
         private readonly int $minutesBefore,
     ) {}
 
+    public const string DISPATCH = 'staffing.selection_access_held';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
+
     public static function typeKey(): string
     {
         return 'selection-access-held';
@@ -32,11 +40,6 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements SentBy
     public static function typeLabel(): string
     {
         return 'Acceso a la selección';
-    }
-
-    public function sentByHand(): bool
-    {
-        return true;
     }
 
     public function message(object $notifiable): NotificationMessage
@@ -55,6 +58,7 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements SentBy
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Corrección: tu acceso a Nexus para la selección de carga')
             ->greeting(self::greetingFor($notifiable))
             ->line("Te llegó una invitación para entrar a Nexus por la orden de selección de carga de {$this->department}. Esa invitación queda sin efecto: no la uses.")
