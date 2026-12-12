@@ -79,7 +79,7 @@ final class MailDispatchesQuery
      */
     public function find(string $key): ?array
     {
-        return $this->registry->find($key) === null ? null : $this->rows()[$key];
+        return $this->rows()[$key] ?? null;
     }
 
     /**
