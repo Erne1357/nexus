@@ -1,5 +1,5 @@
 {{--
-    El modal «Activar/Desactivar» de una carrera (CV20, ADR-0023): `$activating` lo arma review.php (activating()) con el
+    El modal «Activar/Desactivar» de una carrera o un plan (CV20, RE13, ADR-0023): `$activating` lo arma review.php (activating()) con el
     título, las líneas, el botón y su tono; sin alumnos activos o con ellos, la consecuencia es la misma: solo cierra el
     nuevo ingreso. Quien lo abre es la fila («Acciones») o la sección «Estado» del drawer.
 --}}
@@ -9,7 +9,7 @@
             @foreach ($activating['lines'] as $line)
                 <p>{{ $line }}</p>
             @endforeach
-            <p class="text-neutral">Queda en la bitácora de la carrera y de la revisión.</p>
+            <p class="text-neutral">{{ $activating['footer'] }}</p>
         </div>
     @endif
 

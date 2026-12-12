@@ -6,6 +6,7 @@ use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlanFactsQuery;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReview;
@@ -39,6 +40,7 @@ final class CatalogRecordsQuery
     public function __construct(
         private readonly CatalogContentsQuery $contents,
         private readonly RoleAssignmentRules $roles,
+        private readonly StudyPlanFactsQuery $facts,
     ) {}
 
     /**
@@ -78,7 +80,7 @@ final class CatalogRecordsQuery
         }
 
         if ($reviewed === 'pending') {
-            $query->where($model->qualifyColumn('is_active'), true);
+            $query->whereIn($model->qualifyColumn('id'), $this->contents->requiredQuery($review)->select($model->qualifyColumn('id')));
         }
 
         return $query->paginate($perPage);
@@ -187,12 +189,17 @@ final class CatalogRecordsQuery
         $query = $this->filtered($review, $search, $onlyIds, $campusId, $buildingId, $departmentId, $level);
         $model = $query->getModel();
 
-        return $query
-            ->where($model->qualifyColumn('is_active'), true)
+        $ids = $query
+            ->whereIn($model->qualifyColumn('id'), $this->contents->requiredQuery($review)->select($model->qualifyColumn('id')))
             ->whereNotIn($model->qualifyColumn('id'), $review->marks()->select('record_id'))
             ->limit($limit)
             ->pluck($model->qualifyColumn('id'))
             ->all();
+
+        // RE5: un plan con materias por colocar no se marca, ni en lote: no se ofrece.
+        return $review->catalog === Catalog::StudyPlans
+            ? array_values(array_diff($ids, array_keys($this->facts->pendingPlacements($ids))))
+            : $ids;
     }
 
     /**

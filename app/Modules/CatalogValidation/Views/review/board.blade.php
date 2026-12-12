@@ -106,6 +106,14 @@
                 </p>
             @endif
 
+            @if ($card['planFigures'] !== null)
+                {{-- CV21: «N de M revisados» cuenta los obligatorios; los opcionales se ven y no bloquean Validar. --}}
+                <p class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-neutral" data-testid="plan-figures">
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['planFigures']['obligatorios'] }}</b> obligatorios (con alumnos activos)</span>
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['planFigures']['opcionales'] }}</b> opcionales, no bloquean Validar</span>
+                </p>
+            @endif
+
             @if ($card['readiness'] !== null)
                 @include('catalog-validation::review.readiness', ['counts' => $card['readiness'], 'term' => $term, 'department' => $department])
             @endif

@@ -19,6 +19,7 @@
 @php($isTeacher = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Teachers)
 @php($locked = ! $editing['canEdit'])
 @php($isCareer = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers)
+@php($isPlan = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
 <div class="flex min-h-dvh flex-col" data-testid="record-panel">
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
@@ -52,18 +53,18 @@
             @include('catalog-validation::review.drawer-flags')
         @endif
 
-        @if ($isCareer)
-            {{-- CV20: el estado de la carrera va arriba, como botón que abre el modal con lo que pasa al cambiarlo. --}}
+        @if ($isCareer || $isPlan)
+            {{-- CV20: el estado de la carrera o del plan va arriba, como botón que abre el modal con lo que pasa al cambiarlo. --}}
             <section class="space-y-2.5" aria-labelledby="drawer-state">
                 <h3 id="drawer-state" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Estado</h3>
                 @if ($card['canToggle'])
                     <div class="flex items-center justify-between gap-3">
-                        <span class="flex items-center gap-2 text-sm font-semibold"><span @class(['inline-block h-2.5 w-2.5 rounded-full', 'bg-success' => $record->is_active, 'bg-neutral' => ! $record->is_active])></span>{{ $record->is_active ? 'Activa' : 'Inactiva' }}</span>
+                        <span class="flex items-center gap-2 text-sm font-semibold"><span @class(['inline-block h-2.5 w-2.5 rounded-full', 'bg-success' => $record->is_active, 'bg-neutral' => ! $record->is_active])></span>{{ $isPlan ? ($record->is_active ? 'Activo' : 'Inactivo') : ($record->is_active ? 'Activa' : 'Inactiva') }}</span>
                         <x-button :label="$record->is_active ? 'Desactivar' : 'Activar'" :icon="$record->is_active ? 'o-pause-circle' : 'o-play-circle'" class="btn-sm btn-outline" wire:click="askActive('{{ $record->id }}')" spinner="askActive" data-testid="drawer-toggle-active" />
                     </div>
-                    <p class="text-xs text-neutral">Se desactiva, nunca se borra. Desactivarla solo cierra el nuevo ingreso.</p>
+                    <p class="text-xs text-neutral">Se desactiva, nunca se borra. {{ $isPlan ? 'Desactivarlo' : 'Desactivarla' }} solo cierra el nuevo ingreso.</p>
                 @else
-                    <p class="text-sm"><span class="text-neutral">Activa en el catálogo</span> <span class="font-semibold">{{ $record->is_active ? 'Sí' : 'No' }}</span></p>
+                    <p class="text-sm"><span class="text-neutral">{{ $isPlan ? 'Activo' : 'Activa' }} en el catálogo</span> <span class="font-semibold">{{ $record->is_active ? 'Sí' : 'No' }}</span></p>
                     @if ($card['toggleReason'] !== null)
                         <p class="text-xs text-neutral">{{ $card['toggleReason'] }}</p>
                     @endif
@@ -74,7 +75,7 @@
         <section class="space-y-3" aria-labelledby="drawer-data">
             <h3 id="drawer-data" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Datos</h3>
 
-            @php($facts = [...array_map(fn (array $field): array => ['mono' => false, ...$field], $editing['locked']), ...($locked || $isCareer ? $editing['facts'] : [])])
+            @php($facts = [...array_map(fn (array $field): array => ['mono' => false, ...$field], $editing['locked']), ...($locked || $isCareer || $isPlan ? array_values(array_filter($editing['facts'], fn (array $fact): bool => $locked || ! ($fact['form'] ?? false))) : [])])
             @if ($isCareer)
                 @include('catalog-validation::review.career-facts', ['facts' => $facts, 'career' => $editing['career'], 'part' => 'facts'])
             @else
@@ -160,6 +161,10 @@
                             <x-input label="Vigente desde" name="valid_from" wire:model="valid_from" type="date" />
                             <x-input label="Semestres" name="semesters_count" wire:model="semesters_count" type="number" min="1" inputmode="numeric" class="font-mono" />
                             <x-input label="Créditos" name="total_credits" wire:model="total_credits" type="number" min="0" inputmode="numeric" class="font-mono" />
+                            <x-input label="Termina" name="valid_until" wire:model="valid_until" type="date" hint="Vacío: sin término" />
+                            <span class="hidden sm:block"></span>
+                            <x-input label="Carga mínima" name="min_load" wire:model="min_load" type="number" min="0" inputmode="numeric" class="font-mono" />
+                            <x-input label="Carga máxima" name="max_load" wire:model="max_load" type="number" min="0" inputmode="numeric" class="font-mono" />
                         </div>
                     @elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Rooms)
                         <fieldset class="fieldset py-0">
@@ -198,7 +203,7 @@
             @endif
         </section>
 
-        @if (! $isTeacher && ! $locked && ! $isCareer)
+        @if (! $isTeacher && ! $locked && ! $isCareer && ! $isPlan)
             <section class="space-y-2.5" aria-labelledby="drawer-state">
                 <h3 id="drawer-state" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Estado</h3>
                 @if ($card['canToggle'])
@@ -221,7 +226,7 @@
     @php($saves = $editing['canEdit'])
     <footer class="sticky bottom-0 flex flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-base-300 bg-base-100 px-5 py-3">
         @if ($saves)
-            <p class="flex items-center gap-1.5 text-xs text-neutral"><x-icon name="o-pencil" class="h-3.5 w-3.5" aria-hidden="true" />Al guardar, queda revisado.</p>
+            <p class="flex items-center gap-1.5 text-xs text-neutral"><x-icon name="o-pencil" class="h-3.5 w-3.5" aria-hidden="true" />{{ $isPlan && ($editing['plan']['pending'] ?? 0) > 0 ? 'Tiene materias por colocar: al guardar, queda por revisar.' : 'Al guardar, queda revisado.' }}</p>
         @endif
         <div class="flex gap-2">
             <x-button label="{{ $saves ? 'Cancelar' : 'Cerrar' }}" @click="close()" />

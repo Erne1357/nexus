@@ -30,6 +30,7 @@ use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Faculty\Queries\TeacherTermReadinessQuery;
+use App\Modules\Students\Models\Student;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -366,7 +367,8 @@ describe('lista de un catálogo', function () {
         $building = Building::factory()->create(['campus_id' => $this->campus->id, 'code' => 'ED-K']);
         Room::factory()->for($building)->create(['code' => 'K-201', 'capacity' => 38, 'department_id' => $this->sis->id]);
         $career = Career::factory()->create(['code' => 'ISC', 'name' => 'Sistemas Computacionales', 'department_id' => $this->sis->id]);
-        StudyPlan::factory()->create(['code' => 'ISIC-2010', 'career_id' => $career->id]);
+        $plan = StudyPlan::factory()->create(['code' => 'ISIC-2010', 'career_id' => $career->id]);
+        Student::factory()->create(['study_plan_id' => $plan->id]); // CV21: el plan es obligatorio con un alumno activo y se ve al entrar
         Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => '04230', 'name' => 'Ana Torres']);
 
         reviewPage($this->jefe, ['catalogo' => 'rooms'])->assertSee('K-201')->assertSee('ED-K')->assertSee('38');
