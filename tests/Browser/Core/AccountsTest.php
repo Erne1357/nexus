@@ -33,6 +33,7 @@ function signInToAccounts()
 }
 
 it('CF-S3, CF-07, CF-05 y CF-06: el admin da de alta, nombra, da de baja y reactiva una cuenta', function () {
+    mailDispatchOn('core.access_invitation');
     $page = signInToAccounts()
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Personas y puestos"]')

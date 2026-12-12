@@ -5,6 +5,8 @@ namespace App\Modules\Core\Actions;
 use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Events\UserReactivated;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\PasswordResetTokens;
@@ -30,6 +32,10 @@ use Illuminate\Validation\ValidationException;
  *
  * Deja bitácora sobre el usuario (sin contraseña) y avisa con UserReactivated después del commit. Quién puede lo decide
  * UserPolicy. Devuelve el correo al que mandó la invitación, o null si no la mandó.
+ *
+ * D2 (confirmada el 11 de diciembre de 2026): es una acción compuesta. Con el envío de la invitación (`core.access_invitation`)
+ * apagado la cuenta se reactiva igual y no se genera invitación (ni pendiente ni `access_invited_at`); quien la llama
+ * avisa que no salió.
  */
 final class ReactivateUser
 {
@@ -95,7 +101,7 @@ final class ReactivateUser
      */
     private function invite(User $user, User $actor): ?string
     {
-        if (Gate::forUser($actor)->denies('invite', $user) || $this->rules->invitationBlocker($user) !== null) {
+        if (! MailDispatches::enabled(AccessInvitation::MANUAL) || Gate::forUser($actor)->denies('invite', $user) || $this->rules->invitationBlocker($user) !== null) {
             return null;
         }
 

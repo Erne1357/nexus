@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\PasswordResetLink;
 use App\Modules\Core\Notifications\RoutesMailAddress;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -12,7 +13,8 @@ use Symfony\Component\Mime\Address;
 /*
 | A qué correo le llega un aviso a un usuario (CV11, tarea 1.21): una notificación que implementa RoutesMailAddress
 | elige la dirección, y null es que ese usuario no recibe el correo; las demás van a su correo institucional (CE-01),
-| como PasswordResetLink. La invitación de acceso no pasa por el usuario: va al correo que se le da (AC-07).
+| como PasswordResetLink. La invitación de acceso no pasa por el usuario: va al correo que se le da (AC-07). Los envíos
+| que usan están encendidos (CE-03).
 */
 
 /**
@@ -20,9 +22,14 @@ use Symfony\Component\Mime\Address;
  */
 function mailRoutedTo(?string $address): Notification
 {
-    return new class($address) extends Notification implements RoutesMailAddress
+    return new class($address) extends Notification implements HasMailDispatch, RoutesMailAddress
     {
         public function __construct(private readonly ?string $address) {}
+
+        public function mailDispatch(): string
+        {
+            return 'core.email_changed';
+        }
 
         /**
          * @return list<string>
@@ -58,6 +65,7 @@ function routedRecipients(): array
 }
 
 beforeEach(function () {
+    mailDispatchOn('core.email_changed', 'core.access_invitation');
     $this->user = User::factory()->create(['email' => 'ana.perez@gmail.com']);
 });
 

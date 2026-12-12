@@ -24,6 +24,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation', 'core.password_reset_admin');
     $this->travelTo('2026-11-14 10:00:00');
     Notification::fake();
 

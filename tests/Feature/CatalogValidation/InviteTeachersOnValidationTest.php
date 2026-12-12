@@ -248,6 +248,7 @@ it('AC-09: al docente que recibe su usuario después de validar lo invita, a nom
 });
 
 it('AC-07: la invitación va al correo que tiene el docente en la base, aunque el modelo que llega sea viejo', function () {
+    mailDispatchOn('core.access_invitation');
     $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     $stale = Teacher::query()->find($teacher->id);
     $teacher->update(['institutional_email' => 'ana.nueva@cdjuarez.tecnm.mx']);
@@ -312,6 +313,7 @@ it('AC-09: con todos los correos capturados, el aviso no sale', function () {
 });
 
 it('AC-09: una invitación ya enviada al validar no se repite al reenviar el mismo correo', function () {
+    mailDispatchOn('core.access_invitation');
     $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     app(SendAccessInvitation::class)->handle($teacher->user, 'ana@cdjuarez.tecnm.mx');
 
@@ -321,10 +323,10 @@ it('AC-09: una invitación ya enviada al validar no se repite al reenviar el mis
     expect(Activity::where('event', 'teachers-invited')->exists())->toBeFalse();
 });
 
-it('AC-09 (tarea 1.96): con «Invitar a los docentes al validar su catálogo» apagado, validar no invita a nadie ni encola el trabajo', function () {
+it('AC-09 y CE-03: con su envío `catalog_validation.teacher_invitation` apagado, validar encola el trabajo, que no invita ni marca a nadie', function () {
     invitationsOnValidation(false);
     Queue::fake();
-    teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
+    $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     markAllReviewed($this->review, $this->jefe);
 
     Livewire::withQueryParams(['department' => $this->sc->id])->actingAs($this->jefe)->test('catalog-validation::pages.review')
@@ -332,20 +334,37 @@ it('AC-09 (tarea 1.96): con «Invitar a los docentes al validar su catálogo» a
         ->assertDontSeeText('no recibirá su acceso')
         ->call('confirmed');
 
-    Queue::assertNotPushed(InviteReviewTeachersJob::class);
+    Queue::assertPushed(InviteReviewTeachersJob::class, 1);
+    Queue::pushed(InviteReviewTeachersJob::class)->each(fn (InviteReviewTeachersJob $job) => app()->call([$job, 'handle']));
+
     Notification::assertNothingSent();
-    expect($this->review->fresh()->status)->toBe(ReviewStatus::Validated);
+    expect($this->review->fresh()->status)->toBe(ReviewStatus::Validated)
+        ->and($teacher->fresh()->user->access_invited_at)->toBeNull()
+        ->and(Activity::where('event', 'teachers-invited')->exists())->toBeFalse();
 });
 
 it('AC-09 (tarea 1.96): apagado, capturar el correo, adscribir o crear el usuario después de validar tampoco invita', function () {
     invitationsOnValidation(false);
     $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', null);
     validateAllReviewed($this->review, $this->jefe);
+    Queue::fake();
 
     app(UpdateTeacher::class)->handle($teacher, ['institutional_email' => 'ana@cdjuarez.tecnm.mx']);
 
+    // El listener ya no busca la revisión ni encola el trabajo cuando el envío está apagado.
+    Queue::assertNotPushed(InviteReviewTeachersJob::class);
     Notification::assertNothingSent();
     expect($teacher->fresh()->user->access_invited_at)->toBeNull();
+});
+
+it('AC-09: encendido, capturar el correo después de validar sí encola el trabajo de ese docente', function () {
+    $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', null);
+    validateAllReviewed($this->review, $this->jefe);
+    Queue::fake();
+
+    app(UpdateTeacher::class)->handle($teacher, ['institutional_email' => 'ana@cdjuarez.tecnm.mx']);
+
+    Queue::assertPushed(InviteReviewTeachersJob::class, 1);
 });
 
 it('AC-09 (tarea 1.96): apagado, el recuadro del correo y el aviso de guardar no prometen la invitación', function () {

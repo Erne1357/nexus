@@ -29,7 +29,9 @@ use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\MailDispatchState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\OrgUnit;
@@ -108,19 +110,35 @@ function departmentHeadFocus(bool $focused = true): void
 }
 
 /*
-| Validar el catálogo de docentes ya no invita por omisión (tarea 1.96, `catalog_validation.invite_on_validation`). Las
-| pruebas de AC-09 y AC-07 lo encienden con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el
-| comportamiento por omisión llama invitationsOnValidation(false).
+| CE-03 (D1 y D4, 11 de diciembre de 2026): cada envío de correo nace apagado, también en las pruebas. La que espera que
+| salga un correo enciende solo su envío con mailDispatchOn('modulo.nombre', …) y mailDispatchOff() lo apaga. Una llave
+| que ningún módulo declaró falla (MailDispatchRegistry::get), para que un error de dedo no deje la prueba en verde.
+*/
+function mailDispatchOn(string ...$keys): void
+{
+    foreach ($keys as $key) {
+        app(MailDispatchRegistry::class)->get($key);
+        MailDispatchState::query()->updateOrCreate(['key' => $key], ['enabled' => true]);
+    }
+}
+
+function mailDispatchOff(string ...$keys): void
+{
+    foreach ($keys as $key) {
+        app(MailDispatchRegistry::class)->get($key);
+        MailDispatchState::query()->updateOrCreate(['key' => $key], ['enabled' => false]);
+    }
+}
+
+/*
+| Validar el catálogo de docentes no invita mientras su envío esté apagado (AC-09, `catalog_validation.teacher_invitation`,
+| antes el parámetro `catalog_validation.invite_on_validation` de la tarea 1.96). Las pruebas de AC-09 y AC-07 lo encienden
+| con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el comportamiento por omisión llama
+| invitationsOnValidation(false).
 */
 function invitationsOnValidation(bool $enabled = true): void
 {
-    $key = TeacherAccessSettings::SETTING;
-
-    if ($enabled) {
-        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
-    } else {
-        Setting::query()->where('key', $key)->delete();
-    }
+    $enabled ? mailDispatchOn(TeacherAccessSettings::DISPATCH) : mailDispatchOff(TeacherAccessSettings::DISPATCH);
 }
 
 /*

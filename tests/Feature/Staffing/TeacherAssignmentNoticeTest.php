@@ -1,7 +1,5 @@
 <?php
 
-use App\Modules\Core\Enums\SettingScope;
-use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\AssignTeacher;
@@ -11,17 +9,18 @@ use App\Modules\Staffing\Actions\Selection\ReleaseSelectionGroup;
 use App\Modules\Staffing\Actions\UnassignTeacher;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Notifications\TeacherAssignmentChanged;
-use App\Modules\Staffing\Rules\SelectionMail;
-use App\Modules\Staffing\Rules\TeacherAssignmentMail;
 use Illuminate\Contracts\Notifications\Dispatcher;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\SentMessage;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
 | VC-06 (decisión delegada por el usuario el 8 de diciembre de 2026; por confirmar): cuando la jefatura asigna, quita o
-| reemplaza al docente de un grupo, el docente afectado recibe un aviso por la campana y, si los parámetros lo permiten,
-| por su correo institucional. No se avisa lo que hace el docente en su turno ni la elección previa. Nombres ficticios.
+| reemplaza al docente de un grupo, el docente afectado recibe un aviso por la campana y, con su envío
+| `staffing.teacher_assignment_changed` encendido (CE-03), por su correo institucional. No se avisa lo que hace el docente en su turno ni la elección previa. Nombres ficticios.
 */
 
 beforeEach(function () {
@@ -113,28 +112,23 @@ it('VC-06: no avisa si la asignación se rechaza', function () {
     Notification::assertNothingSent();
 });
 
-function setAssignmentSetting(string $key, bool $value): void
-{
-    Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => $value]);
-}
-
-it('VC-06: el correo exige los dos parámetros y la campana sale siempre', function (?string $off, array $channels) {
+it('VC-06 y CE-03: la campana sale siempre y el correo solo con su envío encendido', function (bool $on) {
+    Notification::swap(new ChannelManager(app()));
+    $on && mailDispatchOn('staffing.teacher_assignment_changed');
     $this->first->update(['institutional_email' => 'docente.uno@cdjuarez.tecnm.mx']);
     $user = User::query()->findOrFail($this->first->user_id);
     $notice = new TeacherAssignmentChanged(true, 'A', 'Materia', null, $this->world->term->id, $this->group->modality_id, false);
 
     expect($notice->via($user))->toBe(['database', 'mail']);
 
-    if ($off !== null) {
-        setAssignmentSetting($off, false);
-    }
+    $user->notify($notice);
 
-    expect($notice->via($user))->toBe($channels);
-})->with([
-    'ambos encendidos' => [null, ['database', 'mail']],
-    'aviso apagado' => [TeacherAssignmentMail::SETTING, ['database']],
-    'correos automáticos apagados' => [SelectionMail::SETTING, ['database']],
-]);
+    $mails = app('mail.manager')->mailer()->getSymfonyTransport()->messages()
+        ->filter(fn (SentMessage $message): bool => $message->getOriginalMessage()->getTo()[0]->getAddress() === 'docente.uno@cdjuarez.tecnm.mx');
+
+    expect($mails)->toHaveCount($on ? 1 : 0)
+        ->and(DatabaseNotification::query()->where('notifiable_id', $user->id)->where('type', TeacherAssignmentChanged::class)->count())->toBe(1);
+})->with(['encendido' => true, 'apagado' => false]);
 
 it('VC-06: si el aviso falla, la asignación y el quitar se guardan igual', function () {
     $dispatcher = Mockery::mock(Dispatcher::class);

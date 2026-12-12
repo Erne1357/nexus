@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  *
  * En una transacción: el inicio de la selección publicada y el fin de la primera ronda se recalculan como al cambiar un
  * turno (SEL-25) y queda la bitácora `selection_turn_returned` con el lugar y el turno que recibe. Ya confirmada, se le
- * avisa su turno con el aviso de la publicación (SelectionTurnPublished), por los canales que decide SEL-24.
+ * avisa su turno con el aviso de la publicación (SelectionTurnPublished), y su correo sale con el envío `staffing.selection_turn_changed` encendido (CE-03).
  *
  * Toma primero el candado de la selección (`staffing_selection:{id}`), como las demás Actions de turno.
  */

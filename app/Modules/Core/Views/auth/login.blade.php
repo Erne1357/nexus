@@ -138,7 +138,15 @@
                                     />
 
                                     <div class="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
-                                        <a href="{{ route('password.request') }}" class="link text-[14.5px] underline-offset-3">¿Olvidaste tu contraseña?</a>
+                                        @if ($resetUnavailable)
+                                            {{-- D2: su envío está apagado; el mensaje es público y no lleva enlace a la configuración. --}}
+                                            <span class="flex flex-col text-[14.5px]" data-testid="forgot-unavailable">
+                                                <span class="cursor-not-allowed text-neutral" aria-disabled="true" aria-describedby="forgot-unavailable-reason">¿Olvidaste tu contraseña?</span>
+                                                <span id="forgot-unavailable-reason" class="text-[13px] text-neutral">Por ahora no se puede restablecer por correo; pide ayuda a tu administrador.</span>
+                                            </span>
+                                        @else
+                                            <a href="{{ route('password.request') }}" class="link text-[14.5px] underline-offset-3">¿Olvidaste tu contraseña?</a>
+                                        @endif
                                         <x-checkbox label="Recordarme" name="remember" value="1" :checked="(bool) old('remember')" />
                                     </div>
 
