@@ -2,14 +2,15 @@
 
 use App\Modules\Core\Authorization\AssignmentScope;
 use App\Modules\Core\Enums\Role;
-use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\HeldPositionMail;
-use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\AdvanceSelections;
 use App\Modules\Staffing\Actions\Selection\CancelSelection;
+use App\Modules\Staffing\Actions\Selection\InviteSelectionTeachers;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Jobs\InviteSelectionTeachersJob;
@@ -21,19 +22,19 @@ use App\Modules\Staffing\Notifications\SelectionExtraRoundScheduled;
 use App\Modules\Staffing\Notifications\SelectionFinishedWithPending;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Notifications\SelectionTurnStarting;
-use App\Modules\Staffing\Rules\SelectionMail;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Symfony\Component\Mailer\SentMessage;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| SEL-24 (decisión delegada por el usuario el 8 de diciembre de 2026; por confirmar): el parámetro
-| `staffing.selection_mail_automatic`, encendido por omisión, decide si el orden de selección manda correo por su cuenta.
-| Apagado, al publicar no sale la invitación de SEL-13 y ningún aviso de la selección va por correo; la campana, las
-| marcas de aviso y la invitación a mano siguen igual. Nombres y correos ficticios.
+| CE-03 «Envíos de correo» en el orden de selección (1.160; reemplazó a SEL-24 y su parámetro
+| `staffing.selection_mail_automatic`): cada aviso de la selección y la invitación al publicar tienen su envío, apagado
+| por omisión (D1). Apagado, su correo no sale; la campana, las marcas de aviso y la invitación a mano siguen igual, y
+| al encenderlo no se reenvía nada. Nombres y correos ficticios.
 */
 
 beforeEach(function () {
@@ -41,11 +42,6 @@ beforeEach(function () {
 });
 
 afterEach(fn () => CarbonImmutable::setTestNow());
-
-function selectionMailAutomatic(bool $automatic): void
-{
-    Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => SelectionMail::SETTING], ['value' => $automatic]);
-}
 
 function selectionMailsTo(string $address): int
 {
@@ -104,57 +100,50 @@ function selectionMailClock(): array
     return [$selection, $entry, $user];
 }
 
-it('SEL-24: el parámetro está en «Parámetros › Asignación docente», encendido por omisión, y solo lo cambia quien cambia los demás parámetros', function () {
-    $definition = app(SettingRegistry::class)->get(SelectionMail::SETTING);
-    $admin = User::factory()->admin()->create();
-    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
-    $docente = User::factory()->withRole(Role::Docente)->create();
+it('CE-03: el orden de selección ya no tiene parámetro de correo en «Parámetros»; cada aviso trae su envío', function () {
+    $registry = app(SettingRegistry::class);
 
-    expect($definition->module)->toBe('staffing')
-        ->and($definition->default)->toBeTrue()
-        ->and($definition->label)->toBe('Correos automáticos del orden de selección')
-        ->and($definition->help)->toBe('Apagado, Nexus no manda por su cuenta las invitaciones ni ningún aviso del orden de selección por correo, ni a docentes ni a jefaturas, ni el correo al docente cuando la jefatura cambia sus grupos; la campana sigue igual y el administrador invita a cada docente desde el monitor.')
-        ->and(SelectionMail::automatic())->toBeTrue()
-        ->and($admin->can('update', [Setting::class, $definition]))->toBeTrue()
-        ->and($jefe->can('update', [Setting::class, $definition]))->toBeFalse()
-        ->and($docente->can('update', [Setting::class, $definition]))->toBeFalse();
-
-    Livewire::actingAs($jefe)->test('core::pages.settings')->assertForbidden();
-
-    expect(SelectionMail::automatic())->toBeTrue();
-
-    Livewire::actingAs($admin)->test('core::pages.settings')
-        ->set('values.staffing__selection_mail_automatic', false)
-        ->call('save', 'staffing')
-        ->assertHasNoErrors();
-
-    expect(SelectionMail::automatic())->toBeFalse();
+    expect($registry->find('staffing.selection_mail_automatic'))->toBeNull()
+        ->and($registry->find('staffing.notify_teacher_on_assignment'))->toBeNull();
 });
 
-it('SEL-24: apagado, ningún aviso de la familia del orden de selección va por correo y la campana sigue', function (Closure $make) {
+it('CE-03: cada aviso de la familia del orden de selección pide su correo, pero sale solo con su envío encendido; la campana sigue', function (Closure $make, string $dispatch) {
     $user = User::factory()->create(['email' => 'lucia.prueba@cdjuarez.tecnm.mx']);
     $notice = $make();
 
-    expect($notice->via($user))->toBe(['database', 'mail']);
+    expect($notice->via($user))->toBe(['database', 'mail'])
+        ->and($notice->mailDispatch())->toBe($dispatch)
+        ->and(MailDispatches::allowsMail($notice))->toBeFalse();
 
-    selectionMailAutomatic(false);
+    mailDispatchOn($dispatch);
 
-    expect($notice->via($user))->toBe(['database']);
+    expect(MailDispatches::allowsMail($notice))->toBeTrue();
 })->with([
-    'su turno al publicar' => [fn () => new SelectionTurnPublished('term', 'modality', 'Sistemas y Computación', CarbonImmutable::now(), CarbonImmutable::now()->addMinutes(30))],
-    '10 minutos antes' => [fn () => new SelectionTurnStarting('term', 'modality', CarbonImmutable::now(), false)],
-    'al empezar' => [fn () => new SelectionTurnStarting('term', 'modality', CarbonImmutable::now(), true)],
-    'la ronda extra' => [fn () => new SelectionExtraRoundScheduled('term', 'modality', CarbonImmutable::now())],
-    'la cancelación' => [fn () => new SelectionCancelled('term', 'modality', 'Sistemas y Computación', CarbonImmutable::now())],
-    'confirma tus horas' => [fn () => new PriorChoiceHoursPending('term', 'modality', 'Sistemas y Computación', 20, 12)],
-    'los pendientes al jefe' => [fn () => new SelectionFinishedWithPending('term', 'modality', 'Sistemas y Computación', 'selection-id', ['Docente Uno Ficticio'])],
-    'los pendientes al buzón del puesto del jefe' => [fn () => (new SelectionFinishedWithPending('term', 'modality', 'Sistemas y Computación', 'selection-id', ['Docente Uno Ficticio']))
-        ->addressedTo(Role::JefeDepartamento, new AssignmentScope(Role::JefeDepartamento, null, 'department-id', null, 'modality-id'))],
+    'su turno al publicar' => [fn () => new SelectionTurnPublished('term', 'modality', 'Sistemas y Computación', CarbonImmutable::now(), CarbonImmutable::now()->addMinutes(30)), 'staffing.selection_turn_published'],
+    'su turno cambió' => [fn () => new SelectionTurnPublished('term', 'modality', 'Sistemas y Computación', CarbonImmutable::now(), CarbonImmutable::now()->addMinutes(30), SelectionTurnPublished::CHANGED), 'staffing.selection_turn_changed'],
+    '10 minutos antes' => [fn () => new SelectionTurnStarting('term', 'modality', CarbonImmutable::now(), false), 'staffing.selection_turn_starting'],
+    'al empezar' => [fn () => new SelectionTurnStarting('term', 'modality', CarbonImmutable::now(), true), 'staffing.selection_turn_starting'],
+    'la ronda extra' => [fn () => new SelectionExtraRoundScheduled('term', 'modality', CarbonImmutable::now()), 'staffing.selection_extra_round'],
+    'la cancelación' => [fn () => new SelectionCancelled('term', 'modality', 'Sistemas y Computación', CarbonImmutable::now()), 'staffing.selection_cancelled'],
+    'confirma tus horas' => [fn () => new PriorChoiceHoursPending('term', 'modality', 'Sistemas y Computación', 20, 12), 'staffing.selection_prior_choice_hours'],
+    'los pendientes al jefe' => [fn () => new SelectionFinishedWithPending('term', 'modality', 'Sistemas y Computación', 'selection-id', ['Docente Uno Ficticio']), 'staffing.selection_finished_pending'],
 ]);
 
-it('SEL-24: al publicar, la invitación de SEL-13 y el correo de su hora salen solo con el parámetro encendido; la campana, siempre', function (bool $automatic) {
+it('CE-03: los pendientes al buzón del puesto del jefe piden su correo y siguen a su envío', function () {
+    $notice = (new SelectionFinishedWithPending('term', 'modality', 'Sistemas y Computación', 'selection-id', ['Docente Uno Ficticio']))
+        ->addressedTo(Role::JefeDepartamento, new AssignmentScope(Role::JefeDepartamento, null, 'department-id', null, 'modality-id'));
+
+    expect($notice->via(User::factory()->create()))->toContain('mail')
+        ->and(MailDispatches::allowsMail($notice))->toBeFalse();
+
+    mailDispatchOn('staffing.selection_finished_pending');
+
+    expect(MailDispatches::allowsMail($notice))->toBeTrue();
+});
+
+it('CE-03: al publicar siempre se encola la invitación de SEL-13; el correo de su hora sale solo con su envío encendido y la campana, siempre', function (bool $on) {
     Queue::fake([InviteSelectionTeachersJob::class]);
-    selectionMailAutomatic($automatic);
+    $on && mailDispatchOn('staffing.selection_turn_published');
     $world = SelectionWorld::create(SelectionStatus::Draft);
     $world->term->update(['starts_on' => now()->addMonth()->toDateString(), 'ends_on' => now()->addMonths(6)->toDateString()]);
     $world->selection->update(['starts_at' => CarbonImmutable::now()->addDays(3)->setTime(9, 0)]);
@@ -164,13 +153,34 @@ it('SEL-24: al publicar, la invitación de SEL-13 y el correo de su hora salen s
 
     app(PublishSelection::class)->handle($world->selection, $world->admin);
 
-    $automatic ? Queue::assertPushed(InviteSelectionTeachersJob::class) : Queue::assertNotPushed(InviteSelectionTeachersJob::class);
+    Queue::assertPushed(InviteSelectionTeachersJob::class);
     expect(selectionBellsOf($teacher->user, SelectionTurnPublished::class))->toBe(1)
-        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe($automatic ? 1 : 0);
+        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe($on ? 1 : 0);
 })->with(['encendido' => true, 'apagado' => false]);
 
-it('SEL-24: apagado, los avisos de su turno llegan solo a la campana, las marcas se escriben igual y al encenderlo no se reenvía nada', function () {
-    selectionMailAutomatic(false);
+it('CE-03 y SEL-13: con la invitación al publicar apagada, el trabajo no invita ni marca a nadie y lo deja en la bitácora; encendida, invita', function () {
+    $world = SelectionWorld::create(SelectionStatus::Published);
+    $teacher = $world->teacher(name: 'Nora Ficticia', slotStartsAt: CarbonImmutable::now()->addDay());
+    $teacher->update(['institutional_email' => 'nora.ficticia@cdjuarez.tecnm.mx', 'email' => null]);
+    $teacher->user->forceFill(['password' => null, 'access_invited_at' => null])->save();
+
+    expect(app(InviteSelectionTeachers::class)->handle($world->selection, $world->admin))->toBe(['invited' => 0, 'skipped' => 0, 'without_email' => 0, 'failed' => []])
+        ->and($teacher->user->fresh()->access_invited_at)->toBeNull()
+        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(0);
+
+    $log = Activity::query()->where('event', 'selection_teachers_invited')->sole();
+    expect($log->description)->toBe('No invitó a la cola a activar su acceso: el envío «Invitación al publicar la orden de selección» está apagado en Correos y colas')
+        ->and($log->properties['dispatch_off'])->toBeTrue();
+
+    mailDispatchOn('staffing.selection_invitation');
+
+    expect(app(InviteSelectionTeachers::class)->handle($world->selection, $world->admin)['invited'])->toBe(1)
+        ->and($teacher->user->fresh()->access_invited_at)->not->toBeNull()
+        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(1)
+        ->and(MailLog::query()->where('dispatch', 'staffing.selection_invitation')->count())->toBe(1);
+});
+
+it('CE-03: con su envío apagado, los avisos de su turno llegan solo a la campana, las marcas se escriben igual y al encenderlo no se reenvía nada', function () {
     [, $entry, $user] = selectionMailClock();
 
     selectionMailAdvance('08:50');
@@ -181,14 +191,23 @@ it('SEL-24: apagado, los avisos de su turno llegan solo a la campana, las marcas
         ->and(selectionBellsOf($user, SelectionTurnStarting::class))->toBe(2)
         ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(0);
 
-    selectionMailAutomatic(true);
+    mailDispatchOn('staffing.selection_turn_starting');
 
     expect(selectionMailAdvance('09:05'))->toBe(['advanced' => 0, 'notices' => 0])
         ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(0);
 });
 
-it('SEL-24: apagado, el aviso de la ronda extra y el de pendientes al jefe llegan solo a la campana, sin correo en espera', function () {
-    selectionMailAutomatic(false);
+it('CE-03: con su envío encendido, el aviso de que su turno empieza sale por correo', function () {
+    mailDispatchOn('staffing.selection_turn_starting');
+    [, , $user] = selectionMailClock();
+
+    selectionMailAdvance('08:50');
+
+    expect(selectionBellsOf($user, SelectionTurnStarting::class))->toBe(1)
+        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(1);
+});
+
+it('CE-03: con sus envíos apagados, el aviso de la ronda extra y el de pendientes al jefe llegan solo a la campana, sin correo en espera', function () {
     [$selection, $entry, $user] = selectionMailClock();
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $selection->department_id])->create(['email' => 'jefe.ficticio@cdjuarez.tecnm.mx']);
 
@@ -206,8 +225,8 @@ it('SEL-24: apagado, el aviso de la ronda extra y el de pendientes al jefe llega
         ->and(selectionMailsTo('jefe.ficticio@cdjuarez.tecnm.mx'))->toBe(0);
 });
 
-it('SEL-24: apagado, la cancelación llega solo a la campana', function () {
-    selectionMailAutomatic(false);
+it('CE-03: la cancelación llega a la campana y por correo solo con su envío encendido', function (bool $on) {
+    $on && mailDispatchOn('staffing.selection_cancelled');
     $world = SelectionWorld::create(SelectionStatus::Published);
     $world->selection->update(['starts_at' => CarbonImmutable::now()->addDay(), 'published_at' => now()]);
     $teacher = $world->teacher(name: 'Nora Ficticia', slotStartsAt: CarbonImmutable::now()->addDay());
@@ -216,10 +235,10 @@ it('SEL-24: apagado, la cancelación llega solo a la campana', function () {
     app(CancelSelection::class)->handle($world->selection, $world->admin);
 
     expect(selectionBellsOf($teacher->user, SelectionCancelled::class))->toBe(1)
-        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(0);
-});
+        ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe($on ? 1 : 0);
+})->with(['encendido' => true, 'apagado' => false]);
 
-describe('SEL-24: la invitación a mano desde el monitor', function () {
+describe('CE-03: la invitación a mano desde el monitor', function () {
     beforeEach(function () {
         $this->world = SelectionWorld::create(SelectionStatus::Published);
         $this->world->selection->update(['starts_at' => CarbonImmutable::now()->addDay(), 'published_at' => now()]);
@@ -232,7 +251,7 @@ describe('SEL-24: la invitación a mano desde el monitor', function () {
         };
     });
 
-    it('SEL-24: «Enviar invitación» a quien nunca se invitó y «Reenviar invitación», con la fecha de la última, a quien ya se invitó y no tiene acceso', function () {
+    it('SEL-13: «Enviar invitación» a quien nunca se invitó y «Reenviar invitación», con la fecha de la última, a quien ya se invitó y no tiene acceso', function () {
         $never = ($this->invitee)('Ana Nunca Ficticia', 'ana.nunca@cdjuarez.tecnm.mx');
         $current = ($this->invitee)('Beto Vigente Ficticio', 'beto.vigente@cdjuarez.tecnm.mx', ['access_invited_at' => now()->subDay()]);
         $expired = ($this->invitee)('Carla Vencida Ficticia', 'carla.vencida@cdjuarez.tecnm.mx', ['access_invited_at' => now()->subDays(8)]);
@@ -251,16 +270,18 @@ describe('SEL-24: la invitación a mano desde el monitor', function () {
             ->and($dom->querySelector('[data-testid="monitor-resend-'.$inside->id.'"]'))->toBeNull();
     });
 
-    it('SEL-24: apagado, el admin invita a mano desde el monitor y desde la ficha, y el correo sale', function () {
-        selectionMailAutomatic(false);
+    it('CE-03: con la invitación al publicar apagada, el monitor lo dice y el admin invita a mano desde el monitor y la ficha (envío core.access_invitation)', function () {
+        mailDispatchOn('core.access_invitation');
         $nora = ($this->invitee)('Nora Ficticia', 'nora.ficticia@cdjuarez.tecnm.mx');
 
         $page = Livewire::actingAs($this->world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $this->world->selection->id])
+            ->assertSee('La invitación al publicar está apagada en «Correos y colas»: Nexus no invita por su cuenta.')
             ->call('resendInvitation', $nora->id);
 
         expect(lastToastOf($page))->type->toBe('success')->title->toBe('Invitación enviada')
             ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(1)
-            ->and($nora->user->fresh()->access_invited_at)->not->toBeNull();
+            ->and($nora->user->fresh()->access_invited_at)->not->toBeNull()
+            ->and(MailLog::query()->where('dispatch', 'core.access_invitation')->count())->toBe(1);
 
         $page->call('resendInvitation', $nora->id);
 
@@ -270,5 +291,13 @@ describe('SEL-24: la invitación a mano desde el monitor', function () {
         Livewire::actingAs($this->world->admin)->test('faculty::pages.teacher', ['teacher' => $nora->id])->call('resendInvitation');
 
         expect(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(3);
+    });
+
+    it('CE-03: con la invitación al publicar encendida, el monitor dice a quién invita al publicar', function () {
+        mailDispatchOn('staffing.selection_invitation');
+
+        Livewire::actingAs($this->world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $this->world->selection->id])
+            ->assertSee('Al publicar se invita a quien no tiene acceso')
+            ->assertDontSee('La invitación al publicar está apagada');
     });
 });

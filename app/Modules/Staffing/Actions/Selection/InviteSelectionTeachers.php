@@ -2,7 +2,9 @@
 
 namespace App\Modules\Staffing\Actions\Selection;
 
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Staffing\Models\Selection;
 use Illuminate\Validation\ValidationException;
@@ -20,13 +22,20 @@ use Throwable;
  * Deja una entrada `selection_teachers_invited` sobre la selección con cuántas mandó, cuántos ya tenían acceso o una
  * invitación vigente, cuántos no tienen correo y el motivo de cada RFC que no se pudo invitar. El monitor del admin
  * muestra el estado de cada uno (SelectionMonitorQuery). Lo corre InviteSelectionTeachersJob.
+ *
+ * CE-03: con su envío `staffing.selection_invitation` apagado no invita a nadie, ni marca a nadie como invitado, y lo
+ * deja dicho en la misma entrada (`dispatch_off`): el admin invita a cada uno desde el monitor. Al encenderlo no se
+ * reenvía nada (supuesto por confirmar, 1.160).
  */
 final class InviteSelectionTeachers
 {
     /** El motivo en la bitácora de una invitación que falló por algo que no es de las reglas. */
     public const string UNEXPECTED = 'No se pudo invitar por un error inesperado; ya quedó reportado.';
 
-    public function __construct(private readonly InviteTeacherAccess $invite) {}
+    /** El envío de esta invitación (CE-03). */
+    public const string DISPATCH = 'staffing.selection_invitation';
+
+    public function __construct(private readonly InviteTeacherAccess $invite, private readonly MailDispatchRegistry $dispatches) {}
 
     /**
      * @return array{invited: int, skipped: int, without_email: int, failed: array<string, string>}
@@ -34,6 +43,17 @@ final class InviteSelectionTeachers
     public function handle(Selection $selection, ?User $actor = null): array
     {
         $result = ['invited' => 0, 'skipped' => 0, 'without_email' => 0, 'failed' => []];
+
+        if (! MailDispatches::enabled(self::DISPATCH)) {
+            activity()
+                ->performedOn($selection)
+                ->causedBy($actor)
+                ->event('selection_teachers_invited')
+                ->withProperties([...$result, 'dispatch_off' => true])
+                ->log("No invitó a la cola a activar su acceso: el envío «{$this->dispatches->get(self::DISPATCH)->name}» está apagado en Correos y colas");
+
+            return $result;
+        }
 
         foreach ($selection->entries()->whereNotNull('teacher_id')->with('teacher')->orderBy('position')->get()->reject->isLoadedByHead() as $entry) {
             if ($entry->teacher === null) {

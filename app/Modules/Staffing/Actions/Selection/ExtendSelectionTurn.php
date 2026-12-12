@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  * En una transacción, bajo el candado de la selección, escribe el fin nuevo (las marcas de aviso se quedan: el inicio no
  * cambia), recalcula el fin de la primera ronda (RecomputeSelectionOrder::refreshFirstRoundEnd) y deja la bitácora
  * `selection_turn_extended` con los minutos y el fin anterior y el nuevo. Ya confirmada, le avisa su turno
- * (SelectionTurnPublished, por los canales de SEL-24).
+ * (SelectionTurnPublished; su correo, con el envío `staffing.selection_turn_changed` encendido, CE-03).
  */
 final class ExtendSelectionTurn
 {

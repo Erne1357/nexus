@@ -20,7 +20,7 @@ use SensitiveParameter;
  * Se encola antes del commit de quien la manda (SendTemporaryCredentials), a propósito: si no se puede encolar, la
  * contraseña no cambia.
  */
-final class TemporaryCredentials extends Notification implements HasMailDispatch, SentByHand, ShouldBeEncrypted, ShouldQueue
+final class TemporaryCredentials extends Notification implements HasMailDispatch, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
@@ -30,14 +30,6 @@ final class TemporaryCredentials extends Notification implements HasMailDispatch
         #[SensitiveParameter] private readonly string $password,
     ) {
         $this->beforeCommit();
-    }
-
-    /**
-     * CE-03: siempre a propósito: el administrador la manda con «Enviar credenciales» (CF-11).
-     */
-    public function sentByHand(): bool
-    {
-        return true;
     }
 
     public const string DISPATCH = 'core.temporary_credentials';

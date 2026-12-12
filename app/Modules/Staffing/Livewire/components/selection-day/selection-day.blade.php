@@ -137,7 +137,7 @@
 
                 <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                     <p class="text-sm">Su turno: <span class="font-mono">{{ $current['entry']->slot_starts_at->setTimezone(config('app.timezone'))->format('H:i') }}</span> a <span class="font-mono">{{ $current['entry']->slot_ends_at->setTimezone(config('app.timezone'))->format('H:i') }}</span>.</p>
-                    <p class="text-sm text-neutral">Solo se recorre su fin. Los demás turnos se quedan a su hora y pueden encimarse con el suyo: eligen a la vez. Se le avisa su hora nueva por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                    <p class="text-sm text-neutral">Solo se recorre su fin. Los demás turnos se quedan a su hora y pueden encimarse con el suyo: eligen a la vez. Se le avisa su hora nueva por la campana{{ $turnChangeMail ? ' y por correo' : '' }}.</p>
                     <div class="flex flex-wrap gap-2" role="group" aria-label="Minutos de más">
                         @foreach ([5, 10, 20] as $add)
                             <x-button :label="'+'.$add.' min'" class="btn-outline max-sm:h-11" wire:click="extend({{ $add }})" spinner="extend({{ $add }})" data-testid="extend-turn-{{ $add }}" />
@@ -168,7 +168,7 @@
 
                 <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                     <p class="text-sm">Turno actual: <span class="font-mono">{{ $current['entry']->slot_starts_at->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $current['entry']->slot_ends_at->format('H:i') }}</span></p>
-                    <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Espera su turno» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                    <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Espera su turno» y se le avisa de su turno nuevo por la campana{{ $turnChangeMail ? ' y por correo' : '' }}.</p>
                     <div class="grid grid-cols-2 gap-3">
                         <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="day-move-on" />
                         <x-input label="A las" type="time" wire:model.live="moveAt" data-testid="day-move-at" />

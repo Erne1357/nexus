@@ -10,6 +10,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\AllowsPersonalMail;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\InstitutionalMail;
 use App\Modules\Core\Notifications\PasswordResetLink;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
@@ -32,11 +33,13 @@ use Symfony\Component\Mime\Address;
 | excepciones declaradas (SEL-13 y SEL-15). El correo de una persona es su institucional (el de su usuario si lo es, el de
 | su ficha de docente, el del alumno por su número de control) y, sin ninguno, no le sale correo. Una guardia revisa cada
 | correo al salir: si el destino no es institucional y el aviso no es de una excepción declarada, no sale y queda en el
-| registro de correos como bloqueado. Las pruebas mandan el correo de verdad (transporte `array`, cola `sync`).
+| registro de correos como bloqueado. Las pruebas mandan el correo de verdad (transporte `array`, cola `sync`), con los
+| envíos que usan encendidos (CE-03): los avisos de prueba son del envío `core.email_changed`.
 */
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx', 'nexus.institutional_email_domains' => ['cdjuarez.tecnm.mx']]);
+    mailDispatchOn('core.access_invitation', 'core.password_reset_self', 'core.email_changed', 'staffing.selection_prior_choice_hours');
 });
 
 /**
@@ -57,8 +60,13 @@ function ce01Recipients(): array
  */
 function ce01PersonNotice(): Notification
 {
-    return new class extends Notification
+    return new class extends Notification implements HasMailDispatch
     {
+        public function mailDispatch(): string
+        {
+            return 'core.email_changed';
+        }
+
         /**
          * @return list<string>
          */
@@ -80,9 +88,14 @@ function ce01PersonNotice(): Notification
 function ce01RoutedNotice(string $address, ?string $rule = null): Notification
 {
     return $rule === null
-        ? new class($address) extends Notification implements RoutesMailAddress
+        ? new class($address) extends Notification implements HasMailDispatch, RoutesMailAddress
         {
             public function __construct(private readonly string $address) {}
+
+            public function mailDispatch(): string
+            {
+                return 'core.email_changed';
+            }
 
             /**
              * @return list<string>
@@ -102,9 +115,14 @@ function ce01RoutedNotice(string $address, ?string $rule = null): Notification
                 return $this->address;
             }
         }
-    : new class($address, $rule) extends Notification implements AllowsPersonalMail, RoutesMailAddress
+    : new class($address, $rule) extends Notification implements AllowsPersonalMail, HasMailDispatch, RoutesMailAddress
     {
         public function __construct(private readonly string $address, private readonly string $rule) {}
+
+        public function mailDispatch(): string
+        {
+            return 'core.email_changed';
+        }
 
         /**
          * @return list<string>

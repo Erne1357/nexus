@@ -34,11 +34,10 @@ use LogicException;
  * mandarla a uno personal (SEL-13, la de la cola de una orden de selección y su reenvío, InviteTeacherAccess). Sin ella,
  * a un correo personal la guardia no la deja salir (GuardMailRecipient).
  *
- * Cada invitación lleva la llave de su envío (`$dispatch`, 1.159): `core.access_invitation` la de un botón (la del admin y
- * los reenvíos, por omisión) y otra la que sale sola.
- *
- * CE-03: la del admin (`$byAdmin`) y la de un botón de reenvío (`core.access_invitation`) salen aunque «Correos automáticos» esté
- * apagado; las que salen solas (SEL-13 al publicar, AC-07 al capturar el correo, AC-09 al validar el catálogo), no.
+ * CE-03: cada invitación lleva la llave de su envío (`$dispatch`, 1.159): `core.access_invitation` la de un botón (la del
+ * admin y los reenvíos, por omisión) y otra la que sale sola (`staffing.selection_invitation` al publicar, SEL-13;
+ * `catalog_validation.teacher_invitation` al validar, AC-09; `faculty.invitation_on_email_change` al cambiar el correo,
+ * AC-07). Su correo sale solo con ese envío encendido (SkipDisabledMailDispatch).
  */
 final class SendAccessInvitation
 {

@@ -38,6 +38,8 @@ use Symfony\Component\Mime\Address;
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx']);
+    // CE-03: el correo de la republicación sale solo con su envío encendido.
+    mailDispatchOn('academic_load.republished');
 
     $this->load = AcademicLoad::factory()->create(['status' => LoadStatus::Closed, 'department_id' => departmentKey(10)]);
     $this->publisher = User::factory()->create(['name' => 'Laura Méndez']);

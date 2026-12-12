@@ -16,7 +16,7 @@ interface InvitationRelease
 
     /**
      * Si el jefe de departamento puede mandar o reenviar invitaciones desde la ficha (AC-07): CatalogValidation lo apaga
-     * con el parámetro «Invitar a los docentes al validar su catálogo» (tarea 1.96). El admin no depende de esto (CF-07).
+     * con el envío `catalog_validation.teacher_invitation` (tarea 1.96; desde 1.160, CE-03). El admin no depende de esto (CF-07).
      */
     public function headsMayInvite(): bool;
 }

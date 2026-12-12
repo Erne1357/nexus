@@ -17,7 +17,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  *
  * CE-02 (confirmado el 26 de noviembre de 2026): compete al puesto (PositionNotice): su correo va al buzón del
  * nombramiento por el que lo recibe el jefe o el JPD y, sin buzón, espera; la campana llega igual. Sus canales los da
- * SelectionNotice::via(), que también apaga el correo con SEL-24.
+ * SelectionNotice::via(); el correo sale solo con su envío `staffing.selection_finished_pending` encendido (CE-03).
  */
 final class SelectionFinishedWithPending extends SelectionNotice implements HasMailDispatch, PositionNotice
 {

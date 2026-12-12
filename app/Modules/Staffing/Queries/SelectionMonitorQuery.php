@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
  * cosa, sin importar la cola. Quien no tiene turno (SelectionEntry::hasTurn) sale aparte, en `prior` (elección previa,
  * SEL-16) o en `head` (lo carga el jefe, SEL-27), y no cuenta en el avance; su acceso sí, para invitarlo a mano.
  *
- * SEL-24: el monitor es donde el admin invita a mano. `missing` (sin acceso ni invitación vigente) e `invited` (con una
+ * SEL-13 y CE-03: el monitor es donde el admin invita a mano, también con la invitación al publicar apagada. `missing` (sin acceso ni invitación vigente) e `invited` (con una
  * vigente, que todavía no entra) llevan cuándo salió su última invitación (`users.access_invited_at`, null si nunca);
  * `resendable` dice si se ofrece mandarla desde ahí: a quien se puede invitar y no la tiene o ya venció, y a todo invitado.
  *
@@ -42,7 +42,7 @@ final class SelectionMonitorQuery
     /** El motivo de quien se puede invitar pero su invitación no salió o venció: el monitor ofrece reenviarla (SEL-13). */
     public const string NOT_SENT = 'Su invitación todavía no sale o ya venció.';
 
-    /** El motivo de quien tiene una invitación vigente y todavía no entra: el monitor ofrece reenviarla (SEL-24). */
+    /** El motivo de quien tiene una invitación vigente y todavía no entra: el monitor ofrece reenviarla (SEL-13). */
     public const string INVITED = 'Su invitación sigue vigente y todavía no entra.';
 
     public function __construct(
@@ -140,7 +140,7 @@ final class SelectionMonitorQuery
      * SEL-13: el acceso a Nexus de cada docente de la cola, por id del docente: `access` (ya tiene contraseña), `invited`
      * (invitación vigente), `no_email` (sin correo institucional ni personal) o `pending`, con el motivo (sin usuario,
      * usuario inactivo, otro puesto o la invitación todavía no sale o ya venció), y cuándo salió su última invitación
-     * (SEL-24). Tres consultas.
+     * (SEL-13). Tres consultas.
      *
      * @param  Collection<int, SelectionEntry>  $entries
      * @return array<string, array{state: string, reason: ?string, invited_at: ?CarbonInterface}>

@@ -105,10 +105,8 @@ use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
-use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use App\Modules\Staffing\Rules\SelectionSlotMinutes;
-use App\Modules\Staffing\Rules\TeacherAssignmentMail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -321,10 +319,8 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 help: 'El tiempo que necesita un docente entre dos clases seguidas en campus distintos. Con menos, Nexus avisa del traslado (no bloquea).',
                 type: SettingType::Integer, default: CampusTravel::DEFAULT_MINUTES, rules: ['min:0', 'max:240'], unit: 'minutos'),
             OfferRankingVisibility::definition(),
-            SelectionMail::definition(),
             SelectionOrderPeersVisibility::definition(),
             SelectionSlotMinutes::definition(),
-            TeacherAssignmentMail::definition(),
         ];
     }
 

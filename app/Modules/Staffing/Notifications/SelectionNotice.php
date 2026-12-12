@@ -6,8 +6,6 @@ use App\Modules\CatalogValidation\Queries\HeadMailAddressQuery;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\RoutesMailAddress;
-use App\Modules\Core\Notifications\SentByHand;
-use App\Modules\Staffing\Rules\SelectionMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -24,9 +22,8 @@ use Illuminate\Notifications\AnonymousNotifiable;
  * va por la cola (Microsoft Graph, unos 25 por minuto). No son avisos de la carga (AcademicLoadNotice): llevan a
  * «Oferta», que siempre se ve, así que el correo sale aunque el admin tenga oculta la carga académica.
  *
- * SEL-24: el correo de todos ellos sale solo con «Correos automáticos del orden de selección» encendido (SelectionMail);
- * se decide en via(), al mandar el aviso, así que lo que se mandó apagado no se reenvía al encenderlo. Un aviso que alguien
- * manda a propósito (SentByHand, CE-03; la corrección de acceso de SEL-32) no es automático y sí lleva correo.
+ * CE-03: el correo de cada uno sale solo con su envío encendido (`mailDispatch()` de cada hija; SkipDisabledMailDispatch
+ * lo decide al mandar, así que lo que se mandó apagado no se reenvía al encenderlo). La campana sale siempre.
  */
 abstract class SelectionNotice extends NexusNotification implements RoutesMailAddress, ShouldQueueAfterCommit
 {
@@ -56,22 +53,17 @@ abstract class SelectionNotice extends NexusNotification implements RoutesMailAd
 
     /**
      * Los canales de toda la familia, también los del aviso de puesto (CE-02, positionChannels()): ninguna hija los
-     * cambia. SEL-24: con `staffing.selection_mail_automatic` apagado se quita el correo y la campana queda igual.
+     * cambia. Si el correo sale lo decide su envío al mandar (CE-03), no este método.
      *
      * @return list<string>
      */
     final public function via(object $notifiable): array
     {
-        $channels = $this->positionChannels() ?? match (true) {
+        return $this->positionChannels() ?? match (true) {
             $notifiable instanceof AnonymousNotifiable => ['mail'],
             $notifiable instanceof User && $this->mailAddressFor($notifiable) !== null => ['database', 'mail'],
             default => ['database'],
         };
-
-        // SEL-24 apaga el correo automático; uno que alguien manda a propósito (SentByHand, CE-03) sale igual.
-        $byHand = $this instanceof SentByHand && $this->sentByHand();
-
-        return SelectionMail::automatic() || $byHand ? $channels : array_values(array_diff($channels, ['mail']));
     }
 
     public function mailAddressFor(User $user): ?string

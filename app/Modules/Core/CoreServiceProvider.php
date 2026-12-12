@@ -69,7 +69,7 @@ use App\Modules\Core\Listeners\HoldAcademicLoadMail;
 use App\Modules\Core\Listeners\HoldPositionMail;
 use App\Modules\Core\Listeners\LogFailedQueuedMail;
 use App\Modules\Core\Listeners\LogSentMail;
-use App\Modules\Core\Listeners\SkipAutomaticMail;
+use App\Modules\Core\Listeners\SkipDisabledMailDispatch;
 use App\Modules\Core\Listeners\StampActingAs;
 use App\Modules\Core\Livewire\ActiveRoleHook;
 use App\Modules\Core\Livewire\BlockViewDataCalls;
@@ -101,7 +101,6 @@ use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
 use App\Modules\Core\Queries\UnitAdscriptions;
-use App\Modules\Core\Rules\AutomaticMail;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
@@ -303,8 +302,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetAcademicLoadVisibility::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetDepartmentHeadFocus::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetRoleAccess::class);
-        // CE-03: con «Correos automáticos» apagado, solo sale el correo que alguien manda a propósito; va primero.
-        Event::listen(NotificationSending::class, SkipAutomaticMail::class);
+        // CE-03: el correo sale solo si su envío está encendido (y el aviso dice de cuál es); va primero.
+        Event::listen(NotificationSending::class, SkipDisabledMailDispatch::class);
         Event::listen(NotificationSending::class, HoldAcademicLoadMail::class);
         // CE-02: el correo de un puesto sin buzón espera; va después de MN-05 y antes de la guardia de CE-01.
         Event::listen(NotificationSending::class, HoldPositionMail::class);
@@ -456,7 +455,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
      */
     public function settings(): array
     {
-        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition(), ...SessionTimeout::definitions(), AutomaticMail::definition()];
+        return [AcademicLoadVisibility::definition(), AcademicLoadVisibility::headsDefinition(), DepartmentHeadFocus::definition(), RoleAccess::definition(), ...SessionTimeout::definitions()];
     }
 
     /**
