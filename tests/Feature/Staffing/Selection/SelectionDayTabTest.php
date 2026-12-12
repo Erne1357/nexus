@@ -30,6 +30,8 @@ use Tests\Support\Staffing\SelectionWorld;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.temporary_credentials');
     CarbonImmutable::setTestNow(dayTabClock('09:05'));
     Notification::fake();
     // Un transporte que manda de verdad: con `log` o `array` las credenciales no salen (CF-11).

@@ -20,6 +20,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation');
     $this->travelTo('2026-11-14 10:00:00');
 
     $this->admin = User::factory()->admin()->create(['name' => 'Ada Admin', 'username' => 'ada']);

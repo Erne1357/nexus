@@ -237,7 +237,7 @@ final class FacultyServiceProvider extends ModuleServiceProvider
                 kind: MailDispatchKind::Automatic,
                 trigger: 'Se cambia el correo institucional de un docente que ya había sido invitado (AC-07): se le manda una invitación nueva y la anterior queda sin efecto.',
                 recipients: 'El docente, a su nuevo correo institucional.',
-                whenOff: 'No sale el correo. El docente no recibe su invitación nueva; la jefatura o el administrador pueden reenviarla a mano.',
+                whenOff: 'No sale el correo. Al cambiar el correo se deja sin efecto la invitación pendiente y el docente queda «Pendiente»; la jefatura o el administrador pueden invitarlo a mano.',
                 rules: ['AC-07', 'CE-01'],
                 subject: 'Tu acceso a Nexus',
             ),

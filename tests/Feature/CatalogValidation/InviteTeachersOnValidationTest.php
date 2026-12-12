@@ -248,6 +248,7 @@ it('AC-09: al docente que recibe su usuario después de validar lo invita, a nom
 });
 
 it('AC-07: la invitación va al correo que tiene el docente en la base, aunque el modelo que llega sea viejo', function () {
+    mailDispatchOn('core.access_invitation');
     $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     $stale = Teacher::query()->find($teacher->id);
     $teacher->update(['institutional_email' => 'ana.nueva@cdjuarez.tecnm.mx']);
@@ -312,6 +313,7 @@ it('AC-09: con todos los correos capturados, el aviso no sale', function () {
 });
 
 it('AC-09: una invitación ya enviada al validar no se repite al reenviar el mismo correo', function () {
+    mailDispatchOn('core.access_invitation');
     $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     app(SendAccessInvitation::class)->handle($teacher->user, 'ana@cdjuarez.tecnm.mx');
 

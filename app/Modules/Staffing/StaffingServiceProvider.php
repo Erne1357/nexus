@@ -713,7 +713,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 kind: MailDispatchKind::Manual,
                 trigger: 'El administrador aplica el paquete de datos `staffing.selection_access_hold` (SEL-32), que retiene el acceso hasta poco antes del turno.',
                 recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
-                whenOff: 'No sale el correo; la campana sí llega.',
+                whenOff: 'No sale el correo; la campana sí llega. El paquete quita el acceso igual y su reporte dice que el aviso llegó solo por la campana.',
                 rules: ['CE-03', 'SEL-15', 'SEL-32'],
                 subject: 'Corrección: tu acceso a Nexus para la selección de carga',
             ),

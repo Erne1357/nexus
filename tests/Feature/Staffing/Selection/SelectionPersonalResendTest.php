@@ -21,6 +21,8 @@ use Tests\Support\Staffing\SelectionWorld;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation');
     invitationsOnValidation();
     Notification::fake();
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx']);

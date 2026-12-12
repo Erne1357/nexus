@@ -19,6 +19,8 @@ use Livewire\Livewire;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation', 'core.password_reset_admin');
     Notification::fake();
     $this->admin = User::factory()->admin()->create();
     $this->rosa = User::factory()->withRole(Role::Subdireccion)->create(['username' => 'rosa', 'email' => 'rosa.ruiz@cdjuarez.tecnm.mx', 'password' => null, 'must_change_password' => true]);

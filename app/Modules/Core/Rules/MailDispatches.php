@@ -5,6 +5,7 @@ namespace App\Modules\Core\Rules;
 use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Models\MailDispatchState;
 use App\Modules\Core\Notifications\HasMailDispatch;
+use Illuminate\Validation\ValidationException;
 
 /**
  * CE-03 «Envíos de correo»: si un envío de correo está encendido. Todos nacen apagados (D1 y D4, confirmadas el 11 de
@@ -33,5 +34,26 @@ final class MailDispatches
     public static function allowsMail(object $notification): bool
     {
         return $notification instanceof HasMailDispatch && self::enabled($notification->mailDispatch());
+    }
+
+    /**
+     * D2 (confirmada el 11 de diciembre de 2026): lo que dice una Action o una pantalla cuando su único fin es mandar el
+     * correo de un envío apagado, y por eso no hace nada.
+     */
+    public static function offMessage(string $key): string
+    {
+        return 'El envío «'.app(MailDispatchRegistry::class)->get($key)->name.'» está apagado en Correos y colas.';
+    }
+
+    /**
+     * Rechaza, sin escribir nada, una Action cuyo único fin es mandar el correo del envío `$key` si está apagado (D2).
+     *
+     * @throws ValidationException sobre `$field`
+     */
+    public static function ensureEnabled(string $key, string $field = 'user'): void
+    {
+        if (! self::enabled($key)) {
+            throw ValidationException::withMessages([$field => self::offMessage($key)]);
+        }
     }
 }

@@ -39,7 +39,7 @@ use Symfony\Component\Mime\Address;
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx', 'nexus.institutional_email_domains' => ['cdjuarez.tecnm.mx']]);
-    mailDispatchOn('core.access_invitation', 'core.password_reset_self', 'core.email_changed', 'staffing.selection_prior_choice_hours');
+    mailDispatchOn('core.access_invitation', 'core.password_reset_self', 'core.mail_test', 'core.email_changed', 'staffing.selection_prior_choice_hours');
 });
 
 /**

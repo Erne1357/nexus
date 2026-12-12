@@ -6,6 +6,7 @@ use App\Modules\Core\Actions\InviteUser;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\InvitationRelease;
@@ -28,6 +29,10 @@ use Illuminate\Validation\ValidationException;
  * `byAdmin()` es la invitación del admin desde la ficha (CF-07, confirmado el 14 de noviembre de 2026): la de Core
  * (InviteUser) al correo institucional del docente, con el mismo bloqueo, aunque su usuario tenga otro puesto y aunque
  * su departamento todavía no valide el catálogo de docentes. Reemplaza a «Dar acceso» con la contraseña por defecto.
+ *
+ * D2 (confirmada el 11 de diciembre de 2026): `byAdmin()`, `resend()` y `resendToPersonal()` son botones que solo mandan el
+ * correo del envío `core.access_invitation`; con él apagado se rechazan sin escribir nada. La invitación que sale sola
+ * (`forSelection()`, AC-09) no se rechaza aquí: su correo lo corta su propio envío al mandar.
  */
 final class InviteTeacherAccess
 {
@@ -82,6 +87,8 @@ final class InviteTeacherAccess
      */
     public function byAdmin(Teacher $teacher, User $actor): string
     {
+        MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
+
         return DB::transaction(function () use ($teacher, $actor): string {
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
@@ -137,6 +144,8 @@ final class InviteTeacherAccess
      */
     public function resendToPersonal(Teacher $teacher, User $actor): string
     {
+        MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
+
         if (self::usable($teacher->institutional_email) !== null) {
             throw ValidationException::withMessages(['access' => 'Tiene correo institucional: usa «Reenviar invitación».']);
         }
@@ -194,6 +203,8 @@ final class InviteTeacherAccess
      */
     public function resend(Teacher $teacher, ?User $actor = null): bool
     {
+        MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
+
         if (! $this->releases->headsMayInvite()) {
             throw ValidationException::withMessages(['access' => self::ADMIN_ONLY]);
         }

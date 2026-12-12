@@ -4,6 +4,7 @@ namespace App\Modules\Core\Actions;
 
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Support\AccessInvitationLink;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -37,7 +38,9 @@ use LogicException;
  * CE-03: cada invitación lleva la llave de su envío (`$dispatch`, 1.159): `core.access_invitation` la de un botón (la del
  * admin y los reenvíos, por omisión) y otra la que sale sola (`staffing.selection_invitation` al publicar, SEL-13;
  * `catalog_validation.teacher_invitation` al validar, AC-09; `faculty.invitation_on_email_change` al cambiar el correo,
- * AC-07). Su correo sale solo con ese envío encendido (SkipDisabledMailDispatch).
+ * AC-07). Su correo sale solo con ese envío encendido (SkipDisabledMailDispatch). La del botón (`core.access_invitation`)
+ * es lo único que hace, así que con su envío apagado se rechaza sin escribir nada (D2, CE-03); las que salen solas no
+ * se rechazan aquí: su correo lo corta el envío al mandar.
  */
 final class SendAccessInvitation
 {
@@ -55,6 +58,10 @@ final class SendAccessInvitation
     public function handle(User $user, string $email, ?User $actor = null, bool $unlessInvited = false, bool $byAdmin = false, ?string $personalMailRule = null, string $dispatch = AccessInvitation::MANUAL): bool
     {
         $email = mb_strtolower(trim($email));
+
+        if ($dispatch === AccessInvitation::MANUAL) {
+            MailDispatches::ensureEnabled(AccessInvitation::MANUAL);
+        }
 
         if ($byAdmin && $actor === null) {
             throw new LogicException('La invitación del admin necesita a quien la manda.');

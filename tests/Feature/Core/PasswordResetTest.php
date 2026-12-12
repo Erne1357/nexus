@@ -24,6 +24,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.password_reset_self');
     $this->staff = User::factory()->create([
         'username' => 'PEAA800101XX1',
         'name' => 'Ana Pérez',

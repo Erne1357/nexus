@@ -12,12 +12,15 @@ use App\Modules\Core\Models\FailedJob;
 use App\Modules\Core\Models\MailConnection;
 use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Notifications\MailAccountTest;
 use App\Modules\Core\Queries\FailedJobsQuery;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Queries\MailLogQuery;
 use App\Modules\Core\Queries\PendingInvitationsQuery;
 use App\Modules\Core\Queries\QueueSizesQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\MailKinds;
 use App\Modules\Core\Support\RedactsSecrets;
 use Carbon\CarbonImmutable;
@@ -41,7 +44,8 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  * Arriba de las pestañas, la tarjeta «Cuenta de envío» (tarea 1.29, ADR-0032, CF-S9): la cuenta de Microsoft 365 con que
  * sale el correo por Microsoft Graph y su estado, con «Conectar con Microsoft» (lleva al inicio de sesión de Microsoft;
  * el regreso lo atiende MicrosoftMailCallback), «Desconectar» con confirmación y «Enviar correo de prueba». Sus acciones
- * son del admin (MailConnectionPolicy::manage).
+ * son del admin (MailConnectionPolicy::manage). «Reenviar» y «Enviar correo de prueba» solo mandan un correo: con su envío
+ * apagado (`core.access_invitation`, `core.mail_test`; D2) salen deshabilitados con su aviso y sus Actions los rechazan.
  */
 new #[Title('Correos y colas')] class extends Component
 {
@@ -100,6 +104,8 @@ new #[Title('Correos y colas')] class extends Component
             'activeTab' => $tab,
             'sending' => Gate::allows('viewAny', MailLog::class) ? $connections->card() : null,
             'canManageSending' => Gate::allows('manage', MailConnection::class),
+            // D2: «Reenviar» y «Enviar correo de prueba» solo mandan un correo; con su envío apagado salen deshabilitados.
+            'dispatchOn' => ['invitation' => MailDispatches::enabled(AccessInvitation::MANUAL), 'test' => MailDispatches::enabled(MailAccountTest::DISPATCH)],
         ];
 
         return $data + match ($tab) {
@@ -108,7 +114,7 @@ new #[Title('Correos y colas')] class extends Component
                 'kinds' => array_map(fn (string $kind): array => ['id' => $kind, 'name' => MailKinds::label($kind)], $mail->kinds()),
                 'statuses' => array_map(fn (MailStatus $status): array => ['id' => $status->value, 'name' => $status->label()], MailStatus::cases()),
             ],
-            'invitations' => ['pending' => $invitations->all()],
+            'invitations' => ['pending' => $invitations->all()->map(fn (array $row): array => [...$row, 'mailOn' => $data['dispatchOn']['invitation']])],
             default => [
                 'sizes' => $sizes->all(),
                 'failedJobs' => $failed->forTable(),

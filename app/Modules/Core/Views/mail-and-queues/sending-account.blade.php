@@ -4,7 +4,7 @@
     o vencida), el aviso del regreso de Microsoft, lo que falta en el .env (MAIL_MAILER, MAIL_FROM_ADDRESS) y la
     dirección de regreso que se registra en Azure. Acciones: «Conectar con Microsoft» (o «Reconectar»), «Enviar correo de
     prueba» y «Desconectar» con la confirmación de Core (ADR-0023). Lo que el puesto no puede, deshabilitado con su
-    motivo. Espera $sending (MailConnectionQuery::card()), $notice y $canManageSending.
+    motivo. «Enviar correo de prueba» sale deshabilitado con su aviso si su envío está apagado (D2, `$dispatchOn['test']`). Espera $sending (MailConnectionQuery::card()), $notice, $canManageSending y $dispatchOn.
 --}}
 @php
     $state = $sending['state'];
@@ -112,7 +112,13 @@
             @endif
 
             @if ($state === $States::Connected)
-                @if ($canManageSending)
+                @if ($canManageSending && ! $dispatchOn['test'])
+                    {{-- D2: su envío (`core.mail_test`) está apagado; la prueba solo manda ese correo. --}}
+                    <span class="flex flex-col gap-1">
+                        <x-button label="Enviar correo de prueba" icon="o-paper-airplane" class="btn-primary max-sm:h-11" disabled data-testid="sending-test" />
+                        <x-core::dispatch-off-hint data-testid="sending-test-off" />
+                    </span>
+                @elseif ($canManageSending)
                     <x-button label="Enviar correo de prueba" icon="o-paper-airplane" class="btn-primary max-sm:h-11" wire:click="sendTestMail" spinner="sendTestMail" data-testid="sending-test" />
                 @else
                     <span class="tooltip" data-tip="{{ $reason }}">

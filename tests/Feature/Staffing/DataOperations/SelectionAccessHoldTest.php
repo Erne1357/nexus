@@ -89,3 +89,10 @@ it('SEL-32: correrla otra vez no repite el correo ni cambia nada', function () {
     expect($outcome->changed)->toBeFalse();
     Notification::assertNothingSent();
 });
+
+it('SEL-32 y D2: con su envío apagado, el reporte dice que la corrección llegó solo por la campana', function () {
+    $outcome = accessHoldApply();
+
+    expect($outcome->line)->toContain('corrección solo por la campana a 1: el correo no salió porque el envío «Corrección del acceso a la selección» está apagado en Correos y colas')
+        ->and($outcome->line)->not->toContain('corrección por correo a');
+});

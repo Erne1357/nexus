@@ -25,6 +25,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): la invitación del botón es del envío `core.access_invitation`.
+    mailDispatchOn('core.access_invitation');
     $this->admin = User::factory()->admin()->create();
     $this->user = User::factory()->create(['username' => 'ABCD800101XX1', 'name' => 'Ana Pérez', 'email' => null, 'password' => null, 'must_change_password' => true]);
 });

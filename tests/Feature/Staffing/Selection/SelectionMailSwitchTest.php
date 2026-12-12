@@ -168,8 +168,9 @@ it('CE-03 y SEL-13: con la invitación al publicar apagada, el trabajo no invita
         ->and($teacher->user->fresh()->access_invited_at)->toBeNull()
         ->and(selectionMailsTo('nora.ficticia@cdjuarez.tecnm.mx'))->toBe(0);
 
-    $log = Activity::query()->where('event', 'selection_teachers_invited')->sole();
-    expect($log->description)->toBe('No invitó a la cola a activar su acceso: el envío «Invitación al publicar la orden de selección» está apagado en Correos y colas')
+    $log = Activity::query()->where('event', 'selection_teachers_not_invited')->sole();
+    expect(Activity::query()->where('event', 'selection_teachers_invited')->count())->toBe(0)
+        ->and($log->description)->toBe('No invitó a la cola a activar su acceso: el envío «Invitación al publicar la orden de selección» está apagado en Correos y colas')
         ->and($log->properties['dispatch_off'])->toBeTrue();
 
     mailDispatchOn('staffing.selection_invitation');

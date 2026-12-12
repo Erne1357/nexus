@@ -25,6 +25,7 @@ final class ActivityEvents
         'selection_cancelled' => 'Selección cancelada',
         'selection_loads_set' => 'Cargas de la selección ajustadas',
         'selection_teachers_invited' => 'Docentes de la selección invitados a Nexus',
+        'selection_teachers_not_invited' => 'Docentes de la selección sin invitar: envío apagado',
         'updated' => 'Cambio',
         'deleted' => 'Borrado',
         'restored' => 'Restaurado',

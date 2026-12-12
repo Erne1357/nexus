@@ -24,7 +24,7 @@ use Throwable;
  * muestra el estado de cada uno (SelectionMonitorQuery). Lo corre InviteSelectionTeachersJob.
  *
  * CE-03: con su envío `staffing.selection_invitation` apagado no invita a nadie, ni marca a nadie como invitado, y lo
- * deja dicho en la misma entrada (`dispatch_off`): el admin invita a cada uno desde el monitor. Al encenderlo no se
+ * deja dicho en su propia entrada `selection_teachers_not_invited` (con `dispatch_off`, para que no se lea como «invitados»): el admin invita a cada uno desde el monitor. Al encenderlo no se
  * reenvía nada (supuesto por confirmar, 1.160).
  */
 final class InviteSelectionTeachers
@@ -48,7 +48,7 @@ final class InviteSelectionTeachers
             activity()
                 ->performedOn($selection)
                 ->causedBy($actor)
-                ->event('selection_teachers_invited')
+                ->event('selection_teachers_not_invited')
                 ->withProperties([...$result, 'dispatch_off' => true])
                 ->log("No invitó a la cola a activar su acceso: el envío «{$this->dispatches->get(self::DISPATCH)->name}» está apagado en Correos y colas");
 

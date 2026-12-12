@@ -48,6 +48,10 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
 {
     use Queueable;
 
+    public const string OPENED = 'catalog_validation.opened';
+
+    public const string REMINDER = 'catalog_validation.reminder';
+
     public static function typeKey(): string
     {
         return 'catalog-reviews-pending';
@@ -99,7 +103,7 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
     /** La llave del envío: el recordatorio o el aviso de validación abierta. */
     public function mailDispatch(): string
     {
-        return $this->reminder ? 'catalog_validation.reminder' : 'catalog_validation.opened';
+        return $this->reminder ? self::REMINDER : self::OPENED;
     }
 
     /**
