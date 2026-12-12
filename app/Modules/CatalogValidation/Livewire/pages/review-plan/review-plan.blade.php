@@ -5,9 +5,8 @@
     a la izquierda de la retícula (core::semester-grid.frame con el tronco común y las especialidades abiertas); debajo, las
     bandas plegadas (collapsed-bands). Tocar una materia abre el drawer (x-drawer a la derecha, a pantalla completa en celular)
     con sus datos, su lugar y su seriación (subject-drawer). Debajo de 768 px la bandeja va arriba y los semestres se apilan.
-    Sin marca ni avance por materia (RE10). La retícula es de solo lectura en esta tarea (`$canEditGrid`).
+    Sin marca ni avance por materia (RE10). Quien corrige (`$canEditGrid`) arrastra los mosaicos entre semestres y alturas (`moveTile`), agrega materias por semestre (+) y edita el lugar y la seriación en el drawer (1.167).
 --}}
-@php($canEditGrid = false)
 <div class="space-y-5" data-testid="review-plan">
     <x-core::back-link :href="$backUrl" label="Planes de estudio" data-testid="back-to-plans" />
 
@@ -38,6 +37,9 @@
             @if ($grid['semesters'] === [])
                 <div class="rounded-box border border-base-300 bg-base-100 px-5 py-6 text-center" data-testid="empty-grid">
                     <p class="text-neutral">Este plan todavía no tiene semestres ni materias en su retícula.</p>
+                    @if ($canEditGrid)
+                        <x-button label="Agregar materia" icon="o-plus" class="btn-primary btn-sm mt-3" wire:click="openAdd(1)" spinner="openAdd(1)" data-testid="add-first-subject" />
+                    @endif
                 </div>
             @else
                 <x-core::semester-grid.frame :layout="$layout" data-testid="plan-grid">
@@ -46,8 +48,21 @@
                     @endforeach
 
                     @foreach ($grid['semesters'] as $semester => $rows)
-                        <x-core::semester-grid.semester :semester="$semester" :column="$layout->columns[$semester]" wire:key="semester-{{ $semester }}">
+                        <x-core::semester-grid.semester :semester="$semester" :column="$layout->columns[$semester]" :sortable="$canEditGrid ? 'moveTile' : null" :group="$canEditGrid ? 'reticula' : null" :group-id="$semester" wire:key="semester-{{ $semester }}">
                             <x-slot:figures>{{ $commonCredits[$semester] }} cr</x-slot:figures>
+                            @if ($canEditGrid && $semester <= $offeredSemesters)
+                                {{-- El tooltip va a la izquierda: arriba, el del último semestre se saldría de la caja y la desplazaría. --}}
+                                <x-slot:actions>
+                                    <x-button
+                                        icon="o-plus"
+                                        class="btn-ghost btn-xs btn-square -my-1 -mr-1 shrink-0 text-neutral hover:text-base-content"
+                                        tooltip-left="Agregar materia"
+                                        wire:click="openAdd({{ $semester }})"
+                                        aria-label="Agregar materia al semestre {{ $semester }}"
+                                        data-add-semester="{{ $semester }}"
+                                    />
+                                </x-slot:actions>
+                            @endif
 
                             @foreach ($rows as $row)
                                 @if ($row['specialty_id'] !== null && ($loop->first || $rows[$loop->index - 1]['specialty_id'] !== $row['specialty_id']))
@@ -64,6 +79,24 @@
             @include('catalog-validation::review-plan.collapsed-bands')
         </div>
     </div>
+
+    {{--
+        «Agregar materia» y la confirmación de quitar van en la página y no dentro del drawer: el drawer se desliza con
+        transform y un modal dentro quedaría encerrado en él. Esc los cierra sin llegar al drawer (que lo escucha en window).
+    --}}
+    @if ($canEditGrid)
+        <x-modal wire:model="showAdd" box-class="max-w-2xl" aria-labelledby="add-title" data-testid="add-modal" x-on:keydown.escape.stop="$wire.showAdd = false">
+            @if ($showAdd && $catalog !== null)
+                @include('academic::plan.add-subject')
+            @endif
+        </x-modal>
+
+        <x-modal wire:model="showRemove" box-class="max-w-xl" aria-labelledby="remove-title" data-testid="remove-modal" x-on:keydown.escape.stop="$wire.showRemove = false">
+            @if ($removal !== null)
+                @include('academic::plan.remove-placement', ['row' => $panel])
+            @endif
+        </x-modal>
+    @endif
 
     {{-- Los atributos que no son de x-drawer caen en su panel: ahí van la semántica de diálogo y el título que lo nombra. --}}
     <x-drawer wire:model.live="showDrawer" right close-on-escape class="w-screen max-w-md p-0!" role="dialog" aria-modal="true" aria-labelledby="review-plan-drawer-title" data-testid="review-plan-drawer">

@@ -138,9 +138,19 @@ final class CatalogReviewRules
         $planId = array_key_first($pending);
         $total = $pending[$planId];
         $code = StudyPlan::query()->whereKey($planId)->value('code');
+
+        throw ValidationException::withMessages(['records' => self::pendingPlacementsMessage((string) $code, $total)]);
+    }
+
+    /**
+     * El texto de RE5, el mismo en el error de MarkRecordsReviewed y en el motivo del botón «Marcar plan revisado» de la
+     * página del plan: el plan `$code` tiene `$total` materias por colocar.
+     */
+    public static function pendingPlacementsMessage(string $code, int $total): string
+    {
         $materias = $total === 1 ? '1 materia por colocar' : "{$total} materias por colocar";
 
-        throw ValidationException::withMessages(['records' => "El plan {$code} tiene {$materias}: colócalas o descártalas antes de marcarlo revisado."]);
+        return "El plan {$code} tiene {$materias}: colócalas o descártalas antes de marcarlo revisado.";
     }
 
     /**

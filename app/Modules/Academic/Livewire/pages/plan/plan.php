@@ -2,11 +2,11 @@
 
 use App\Modules\Academic\Actions\AddPrerequisite;
 use App\Modules\Academic\Actions\CreateSpecialty;
+use App\Modules\Academic\Actions\MovePlacement;
 use App\Modules\Academic\Actions\PlaceSubject;
 use App\Modules\Academic\Actions\RemovePlacement;
 use App\Modules\Academic\Actions\RemovePrerequisite;
 use App\Modules\Academic\Actions\RemoveSpecialty;
-use App\Modules\Academic\Actions\ReorderPlacements;
 use App\Modules\Academic\Actions\UpdatePlacement;
 use App\Modules\Academic\Actions\UpdatePrerequisite;
 use App\Modules\Academic\Actions\UpdateSpecialty;
@@ -24,7 +24,6 @@ use App\Modules\Core\Livewire\Concerns\ReturnsToValidation;
 use App\Modules\Core\Support\SemesterGrid;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -109,6 +108,9 @@ new #[Title('Retícula del plan')] class extends Component
 
     /** La especialidad de la materia del panel; '' es el tronco común. */
     public string $specialty_id = '';
+
+    /** La altura de la materia del panel dentro de su sección del semestre (D21, #278); se llena al elegirla. */
+    public string $height = '';
 
     /** Si la materia del panel es obligatoria. */
     public bool $is_required = true;
@@ -227,16 +229,17 @@ new #[Title('Retícula del plan')] class extends Component
             'placementOptions' => $selected === null ? null : [
                 'semesters' => $this->semesterOptions(max($offeredSemesters, $selected['semester'])),
                 'specialties' => $this->specialtyOptions($grid['specialties'], $selected['specialty_id']),
+                'heights' => $this->heightOptions($grid),
             ],
-            'removal' => $this->showRemove && $selected !== null ? $this->removal($rows, $selected) : null,
+            'removal' => $this->showRemove && $selected !== null ? ['orphans' => PlanGridEditorQuery::removalOrphans($rows, $selected)] : null,
             'addOptions' => $this->showAdd ? [
                 'semesters' => $this->semesterOptions($offeredSemesters),
                 'specialties' => $this->specialtyOptions($grid['specialties']),
             ] : null,
             'catalog' => $this->showAdd ? $grids->catalog($plan, $this->addSearch) : null,
             'kindOptions' => array_map(fn (PrerequisiteKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], PrerequisiteKind::cases()),
-            'requisiteOptions' => $selected === null ? null : $this->requisiteOptions($rows, $selected),
-            'cyclePath' => $selected === null ? null : $this->cyclePath($rows),
+            'requisiteOptions' => $selected === null ? null : PlanGridEditorQuery::requisiteOptions($rows, $selected, $this->requisiteSearch, $this->prerequisite_subject_id, self::REQUISITE_LIMIT),
+            'cyclePath' => $selected === null || $this->cycle === null ? null : SeriationRules::cycleCodes($rows, $this->cycle['subject_id'], $this->cycle['prerequisite_subject_id']),
             ...$this->highlight($grid, $rows, $selected),
         ];
     }
@@ -282,7 +285,7 @@ new #[Title('Retícula del plan')] class extends Component
         $this->panel = 'subject';
         $this->showDrawer = Gate::allows('editGrid', $plan);
         $this->showRemove = false;
-        $this->fillPlacement($placement);
+        $this->fillPlacement($placement, $grids->forPlan($plan)['semesters']);
         $this->resetRequisiteForm();
     }
 
@@ -322,8 +325,8 @@ new #[Title('Retícula del plan')] class extends Component
     public function updatedShowDrawer(bool $open): void
     {
         if (! $open) {
-            $this->resetValidation(['semester', 'specialty_id', 'is_required']);
-            $this->reset('selectedId', 'renamingId', 'renamedName', 'showRemove', 'semester', 'specialty_id', 'is_required');
+            $this->resetValidation(['semester', 'specialty_id', 'is_required', 'height']);
+            $this->reset('selectedId', 'renamingId', 'renamedName', 'showRemove', 'semester', 'specialty_id', 'is_required', 'height');
             $this->resetRequisiteForm();
 
             return;
@@ -433,11 +436,12 @@ new #[Title('Retícula del plan')] class extends Component
     }
 
     /**
-     * Guarda el lugar de la materia de la fila `$id` (la del panel): su semestre, su especialidad y si es
-     * obligatoria. Los errores de UpdatePlacement caen en su campo, que se llama como su clave. Si otra sesión
-     * la quitó, lo dice y cierra el panel (selectedPlacementGone()).
+     * Guarda el lugar de la materia de la fila `$id` (la del panel): su semestre, su especialidad, si es obligatoria y,
+     * si el usuario la cambió, su altura dentro de su sección del semestre (D21, #278; la materia que cambia de semestre
+     * sin elegir altura queda al final). Los errores de las Actions caen en su campo, que se llama como su clave. Si otra
+     * sesión la quitó, lo dice y cierra el panel (selectedPlacementGone()).
      */
-    public function savePlacement(string $id, StudyPlanQuery $plans, PlanGridEditorQuery $grids, UpdatePlacement $updatePlacement): void
+    public function savePlacement(string $id, StudyPlanQuery $plans, PlanGridEditorQuery $grids, UpdatePlacement $updatePlacement, MovePlacement $movePlacement): void
     {
         $placement = $this->selectedPlacement($id, $plans, $grids);
 
@@ -449,7 +453,10 @@ new #[Title('Retícula del plan')] class extends Component
             'semester' => ['required', 'integer'],
             'specialty_id' => ['nullable', 'string'],
             'is_required' => ['boolean'],
+            'height' => ['nullable', 'integer', 'min:1'],
         ]);
+        $plan = $this->plan($plans);
+        $heightBefore = $this->heightOfPlacement($grids->forPlan($plan)['semesters'], $placement->getKey());
 
         try {
             $placement = $updatePlacement->handle($placement, [
@@ -457,16 +464,22 @@ new #[Title('Retícula del plan')] class extends Component
                 'specialty_id' => $data['specialty_id'] ?? null,
                 'is_required' => (bool) $data['is_required'],
             ]);
+            $changed = $placement->wasChanged();
+
+            if (($data['height'] ?? '') !== '' && (string) $data['height'] !== (string) $heightBefore) {
+                $placement = $movePlacement->handle($placement, $placement->semester, (int) $data['height'], auth()->user());
+                $changed = true;
+            }
         } catch (ModelNotFoundException) {
             $this->selectedPlacementGone();
 
             return;
         }
 
-        $this->fillPlacement($placement);
-        $subject = $placement->subject;
+        $this->fillPlacement($placement, $grids->forPlan($plan)['semesters']);
+        $subject = $placement->subject()->withTrashed()->firstOrFail();
 
-        if (! $placement->wasChanged()) {
+        if (! $changed) {
             $this->info('Sin cambios', e("{$subject->code} {$subject->name} ya estaba así."));
 
             return;
@@ -477,24 +490,30 @@ new #[Title('Retícula del plan')] class extends Component
 
     /**
      * Suelta una materia en otra posición de su semestre (`wire:sort`, D21): `$position` es el lugar que ocupa ahora
-     * entre las materias de su semestre, empezando en 0, y se acota a sus extremos. Reordena con ReorderPlacements
-     * a partir del orden que muestra la retícula. Pide `editGrid`; una fila de otro plan o quitada no existe (404). Si
-     * la retícula cambió entre tanto (otra sesión quitó o puso una materia), lo dice y la retícula se pinta al día.
+     * entre las materias de su semestre, empezando en 0, y se acota a sus extremos. La deja a esa altura dentro de su
+     * sección con MovePlacement; soltarla en otra sección no la cambia de sección, la deja al principio o al final de
+     * la suya y lo avisa (#278). Pide `editGrid`; una fila de otro plan o quitada no existe (404). Si la retícula cambió
+     * entre tanto (otra sesión quitó o puso una materia), lo dice y la retícula se pinta al día.
      */
-    public function sortPlacement(string $id, int $position, StudyPlanQuery $plans, PlanGridEditorQuery $grids, ReorderPlacements $reorder): void
+    public function sortPlacement(string $id, int $position, StudyPlanQuery $plans, PlanGridEditorQuery $grids, MovePlacement $move): void
     {
         $plan = $this->plan($plans);
         $this->authorize('editGrid', $plan);
 
         $placement = $grids->placementOrFail($plan, $id);
-        $ids = array_column($grids->forPlan($plan)['semesters'][$placement->semester] ?? [], 'placement_id');
-        $ids = array_values(array_diff($ids, [$id]));
-        array_splice($ids, max(0, min($position, count($ids))), 0, [$id]);
+        $shown = array_values(array_filter($grids->forPlan($plan)['semesters'][$placement->semester] ?? [], fn (array $row): bool => $row['placement_id'] !== $id));
+        $drop = PlanGridEditorQuery::heightFromDrop($shown, $placement->specialty_id, $position);
 
         try {
-            $reorder->handle($plan, $placement->semester, $ids, auth()->user());
+            $move->handle($placement, $placement->semester, $drop['height'], auth()->user());
         } catch (ValidationException) {
             $this->info('La retícula cambió', 'Ya está al día; vuelve a intentarlo.');
+
+            return;
+        }
+
+        if ($drop['crossed']) {
+            $this->info('Se queda en su sección', 'Para cambiarla de especialidad, usa «Especialidad» en el panel.');
         }
     }
 
@@ -535,8 +554,8 @@ new #[Title('Retícula del plan')] class extends Component
 
         $subject = $placement->subject;
 
-        $this->resetValidation(['semester', 'specialty_id', 'is_required']);
-        $this->reset('selectedId', 'showDrawer', 'showRemove', 'semester', 'specialty_id', 'is_required');
+        $this->resetValidation(['semester', 'specialty_id', 'is_required', 'height']);
+        $this->reset('selectedId', 'showDrawer', 'showRemove', 'semester', 'specialty_id', 'is_required', 'height');
         $this->resetRequisiteForm();
         $this->success('Materia quitada', e("{$subject->code} {$subject->name} ya no está en la retícula".match ($removed) {
             0 => '.',
@@ -805,6 +824,7 @@ new #[Title('Retícula del plan')] class extends Component
             'renamedName' => 'nombre',
             'semester' => 'semestre',
             'specialty_id' => 'especialidad',
+            'height' => 'altura',
             'addSubjectId' => 'materia',
             'addSemester' => 'semestre',
             'addSpecialtyId' => 'especialidad',
@@ -868,21 +888,61 @@ new #[Title('Retícula del plan')] class extends Component
      */
     private function selectedPlacementGone(): void
     {
-        $this->resetValidation(['semester', 'specialty_id', 'is_required']);
-        $this->reset('selectedId', 'showDrawer', 'showRemove', 'semester', 'specialty_id', 'is_required');
+        $this->resetValidation(['semester', 'specialty_id', 'is_required', 'height']);
+        $this->reset('selectedId', 'showDrawer', 'showRemove', 'semester', 'specialty_id', 'is_required', 'height');
         $this->resetRequisiteForm();
         $this->info('Esa materia ya no está en la retícula.', 'La retícula ya está al día.');
     }
 
     /**
      * Llena el formulario del panel con el lugar de la fila y le quita sus errores.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $semesters  la retícula (PlanGridEditorQuery::forPlan()['semesters'])
      */
-    private function fillPlacement(StudyPlanSubject $placement): void
+    private function fillPlacement(StudyPlanSubject $placement, array $semesters): void
     {
-        $this->resetValidation(['semester', 'specialty_id', 'is_required']);
+        $this->resetValidation(['semester', 'specialty_id', 'is_required', 'height']);
         $this->semester = (string) $placement->semester;
         $this->specialty_id = (string) $placement->specialty_id;
         $this->is_required = $placement->is_required;
+        $this->height = (string) $this->heightOfPlacement($semesters, $placement->getKey());
+    }
+
+    /**
+     * La altura de la fila `$placementId` en su semestre: su lugar de arriba abajo entre las de su misma sección.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $semesters
+     */
+    private function heightOfPlacement(array $semesters, string $placementId): int
+    {
+        foreach ($semesters as $rows) {
+            $row = collect($rows)->firstWhere('placement_id', $placementId);
+
+            if ($row !== null) {
+                $section = array_values(array_filter($rows, fn (array $candidate): bool => $candidate['specialty_id'] === $row['specialty_id']));
+
+                return ((int) array_search($placementId, array_column($section, 'placement_id'), true)) + 1;
+            }
+        }
+
+        return 1;
+    }
+
+    /**
+     * Las alturas que ofrece el select «Altura»: de 1 a una más que la sección más llena de cualquier semestre.
+     *
+     * @param  array<string, mixed>  $grid
+     * @return list<array{id: string, name: string}>
+     */
+    private function heightOptions(array $grid): array
+    {
+        $most = 0;
+
+        foreach ($grid['semesters'] as $rows) {
+            $most = max($most, ...array_values(array_count_values(array_map(fn (array $row): string => (string) $row['specialty_id'], $rows)) ?: [0]));
+        }
+
+        return array_map(fn (int $height): array => ['id' => (string) $height, 'name' => (string) $height], range(1, $most + 1));
     }
 
     /**
@@ -931,74 +991,6 @@ new #[Title('Retícula del plan')] class extends Component
     }
 
     /**
-     * Las materias de esta retícula que «Agregar requisito» ofrece para la búsqueda: todas menos la del panel y las
-     * que ya pide, con cada palabra en la clave o el nombre (sin importar mayúsculas ni acentos), en el orden de la
-     * retícula y a lo más REQUISITE_LIMIT. Null sin búsqueda o con una materia ya elegida. No consulta: filtra
-     * la retícula que ya se leyó.
-     *
-     * @param  list<array<string, mixed>>  $rows
-     * @param  array<string, mixed>  $selected
-     * @return list<array{subject_id: string, code: string, name: string, semester: int}>|null
-     */
-    private function requisiteOptions(array $rows, array $selected): ?array
-    {
-        $fold = fn (string $text): string => Str::lower(Str::ascii($text));
-        $words = preg_split('/\s+/u', $fold($this->requisiteSearch), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-
-        if ($words === [] || $this->prerequisite_subject_id !== null) {
-            return null;
-        }
-
-        $taken = array_fill_keys([$selected['subject_id'], ...array_column($selected['requires'], 'subject_id')], true);
-        $options = [];
-
-        foreach ($rows as $row) {
-            $text = $fold("{$row['code']} {$row['name']}");
-
-            if (isset($taken[$row['subject_id']]) || array_filter($words, fn (string $word): bool => ! str_contains($text, $word)) !== []) {
-                continue;
-            }
-
-            $options[] = ['subject_id' => $row['subject_id'], 'code' => $row['code'], 'name' => $row['name'], 'semester' => $row['semester']];
-
-            if (count($options) === self::REQUISITE_LIMIT) {
-                break;
-            }
-        }
-
-        return $options;
-    }
-
-    /**
-     * La cadena del ciclo que se rechazó (`cycle`), del requisito a la materia, con sus claves; null sin ciclo o
-     * si la retícula ya no lo tiene.
-     *
-     * @param  list<array<string, mixed>>  $rows
-     * @return list<string>|null
-     */
-    private function cyclePath(array $rows): ?array
-    {
-        if ($this->cycle === null) {
-            return null;
-        }
-
-        $edges = [];
-
-        foreach ($rows as $row) {
-            foreach ($row['requires'] as $requisite) {
-                if ($requisite['kind'] === PrerequisiteKind::Seriacion->value) {
-                    $edges[$row['subject_id']][$requisite['subject_id']] = true;
-                }
-            }
-        }
-
-        $path = SeriationRules::cyclePath($edges, $this->cycle['subject_id'], $this->cycle['prerequisite_subject_id']);
-        $codes = array_column($rows, 'code', 'subject_id');
-
-        return $path === null ? null : array_map(fn (string $id): string => $codes[$id], $path);
-    }
-
-    /**
      * Los semestres del 1 al `$last` para un select.
      *
      * @return list<array{id: string, name: string}>
@@ -1022,22 +1014,6 @@ new #[Title('Retícula del plan')] class extends Component
             'name' => $specialty['name'].($specialty['is_active'] ? '' : ' (inactiva)'),
             'disabled' => ! $specialty['is_active'] && $specialty['id'] !== $current,
         ], $specialties);
-    }
-
-    /**
-     * Lo que dice la confirmación de quitar la materia del panel: las materias que la piden y se quedan sin
-     * ningún requisito al quitarla.
-     *
-     * @param  list<array<string, mixed>>  $rows
-     * @param  array<string, mixed>  $selected
-     * @return array{orphans: list<string>}
-     */
-    private function removal(array $rows, array $selected): array
-    {
-        $byId = array_column($rows, null, 'subject_id');
-        $orphans = array_filter($selected['required_by'], fn (array $requisite): bool => count($byId[$requisite['subject_id']]['requires'] ?? []) === 1);
-
-        return ['orphans' => array_values(array_unique(array_column($orphans, 'code')))];
     }
 
     /**

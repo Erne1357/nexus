@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * La retícula de un plan para su editor (academic::pages.plan; tarea 1.8): sus materias por semestre con su
@@ -239,6 +240,95 @@ final class PlanGridEditorQuery
     public function semestersCount(StudyPlan $plan): int
     {
         return max((int) $plan->semesters_count, (int) $this->visiblePlacements($plan)->max('study_plan_subjects.semester'));
+    }
+
+    /**
+     * La altura a la que cae una materia soltada en un semestre (#278, RE3): su lugar, de arriba abajo, dentro de su
+     * sección (el tronco común o su especialidad). `$shown` son las filas que se ven en el semestre destino, en su orden y
+     * sin la arrastrada; `$position` es el lugar donde se soltó entre ellas, de 0 a su cuenta (se acota). Soltarla antes de
+     * su sección la deja al principio de ella, y después, al final: `crossed` lo avisa. Si su sección no tiene filas
+     * visibles, queda en la altura 1 y solo cruza si la soltó antes del tronco común (una especialidad) o tras una
+     * especialidad (el tronco común). Pura: no consulta.
+     *
+     * @param  list<array{placement_id: string, specialty_id: ?string}>  $shown
+     * @return array{height: int, crossed: bool}
+     */
+    public static function heightFromDrop(array $shown, ?string $specialtyId, int $position): array
+    {
+        $position = max(0, min($position, count($shown)));
+        $inSection = array_keys(array_filter($shown, fn (array $row): bool => $row['specialty_id'] === $specialtyId));
+
+        if ($inSection === []) {
+            // Su sección no tiene filas visibles: queda sola en ella. Cruza si la soltó donde no le toca: el tronco común va
+            // primero, así que una especialidad no queda antes de una de sus filas, ni el tronco después de una especialidad.
+            $trunkAfter = array_filter($shown, fn (array $row, int $index): bool => $row['specialty_id'] === null && $index >= $position, ARRAY_FILTER_USE_BOTH);
+
+            return ['height' => 1, 'crossed' => $specialtyId === null ? $position > 0 : $trunkAfter !== []];
+        }
+
+        $start = min($inSection);
+        $end = max($inSection) + 1;
+
+        return match (true) {
+            $position < $start => ['height' => 1, 'crossed' => true],
+            $position > $end => ['height' => count($inSection) + 1, 'crossed' => true],
+            default => ['height' => $position - $start + 1, 'crossed' => false],
+        };
+    }
+
+    /**
+     * Las materias de esta retícula que «Agregar requisito» ofrece para la búsqueda `$search`: todas menos la elegida
+     * (`$selected`) y las que ya pide, con cada palabra en la clave o el nombre (sin importar mayúsculas ni acentos), en el
+     * orden de la retícula y a lo más `$limit`. Null sin búsqueda o con una materia ya elegida (`$picked`). No consulta:
+     * filtra la retícula que ya se leyó.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $selected
+     * @return list<array{subject_id: string, code: string, name: string, semester: int}>|null
+     */
+    public static function requisiteOptions(array $rows, array $selected, string $search, ?string $picked, int $limit): ?array
+    {
+        $fold = fn (string $text): string => Str::lower(Str::ascii($text));
+        $words = preg_split('/\s+/u', $fold($search), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        if ($words === [] || $picked !== null) {
+            return null;
+        }
+
+        $taken = array_fill_keys([$selected['subject_id'], ...array_column($selected['requires'], 'subject_id')], true);
+        $options = [];
+
+        foreach ($rows as $row) {
+            $text = $fold("{$row['code']} {$row['name']}");
+
+            if (isset($taken[$row['subject_id']]) || array_filter($words, fn (string $word): bool => ! str_contains($text, $word)) !== []) {
+                continue;
+            }
+
+            $options[] = ['subject_id' => $row['subject_id'], 'code' => $row['code'], 'name' => $row['name'], 'semester' => $row['semester']];
+
+            if (count($options) === $limit) {
+                break;
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Las claves de las materias que piden la elegida y se quedan sin ningún requisito al quitarla (lo que dice la
+     * confirmación de quitar). No consulta.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $selected
+     * @return list<string>
+     */
+    public static function removalOrphans(array $rows, array $selected): array
+    {
+        $byId = array_column($rows, null, 'subject_id');
+        $orphans = array_filter($selected['required_by'], fn (array $requisite): bool => count($byId[$requisite['subject_id']]['requires'] ?? []) === 1);
+
+        return array_values(array_unique(array_column($orphans, 'code')));
     }
 
     /**
