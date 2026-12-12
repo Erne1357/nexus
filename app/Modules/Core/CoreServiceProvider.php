@@ -73,6 +73,7 @@ use App\Modules\Core\Listeners\SkipAutomaticMail;
 use App\Modules\Core\Listeners\StampActingAs;
 use App\Modules\Core\Livewire\ActiveRoleHook;
 use App\Modules\Core\Livewire\BlockViewDataCalls;
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Mail\MicrosoftGraphTransport;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\LoginNotice;
@@ -235,6 +236,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
+        // Singleton porque es inmutable: los envíos de correo que declaran los módulos, sin el estado de sus interruptores.
+        $this->app->singleton(MailDispatchRegistry::class, fn (Application $app): MailDispatchRegistry => MailDispatchRegistry::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
         // Singleton porque es inmutable: los tipos de operación de los paquetes de datos que declaran los módulos (ADR-0042),
         // solo nombres de clase. Cada operación se resuelve nueva con make().
         $this->app->singleton(DataOperationRegistry::class, fn (Application $app): DataOperationRegistry => DataOperationRegistry::fromModules(
@@ -332,6 +338,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(Navigation::class);
             $app->make(PermissionRegistry::class);
             $app->make(SettingRegistry::class);
+            $app->make(MailDispatchRegistry::class);
             $app->make(DataOperationRegistry::class);
         });
     }
