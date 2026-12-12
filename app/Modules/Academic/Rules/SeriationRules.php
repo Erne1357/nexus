@@ -102,6 +102,31 @@ final class SeriationRules
     }
 
     /**
+     * La cadena del ciclo que se rechazó, del requisito a la materia, con sus claves, a partir de las filas de la retícula
+     * de PlanGridEditorQuery::forPlan() (solo cuenta la seriación; sin consultar). Null si ya no cierra un ciclo.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<string>|null
+     */
+    public static function cycleCodes(array $rows, string $subjectId, string $prerequisiteId): ?array
+    {
+        $edges = [];
+
+        foreach ($rows as $row) {
+            foreach ($row['requires'] as $requisite) {
+                if ($requisite['kind'] === PrerequisiteKind::Seriacion->value) {
+                    $edges[$row['subject_id']][$requisite['subject_id']] = true;
+                }
+            }
+        }
+
+        $path = self::cyclePath($edges, $subjectId, $prerequisiteId);
+        $codes = array_column($rows, 'code', 'subject_id');
+
+        return $path === null ? null : array_map(fn (string $id): string => $codes[$id] ?? $id, $path);
+    }
+
+    /**
      * El plan como está en la base, bloqueado para escribir (`FOR UPDATE`): dos sesiones que agregan seriación al
      * mismo plan se esperan, así cada una revisa el ciclo con la seriación que dejó la otra.
      */

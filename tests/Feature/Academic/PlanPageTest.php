@@ -10,6 +10,7 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectPrerequisite;
+use App\Modules\Academic\Queries\PlanGridEditorQuery;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
@@ -1316,5 +1317,53 @@ describe('orden de las materias en el semestre (D21)', function () {
         planPage($this->admin, $this->plan)->call('sortPlacement', $foreign->id, 0)->assertNotFound();
 
         expect($foreign->fresh()->position)->toBeNull();
+    });
+});
+
+describe('arrastre y «Altura» (tarea 1.167, #278)', function () {
+    beforeEach(function () {
+        planFixture($this);
+        // Semestre 4: una materia del tronco común (primero) y la de la especialidad de Software.
+        $this->basic = placeInPlan($this->plan, Subject::factory()->create(['code' => 'ZZZ-0001', 'name' => 'Materia de tronco']), 4);
+        $this->softwareRow = StudyPlanSubject::query()->where('semester', 4)->whereNotNull('specialty_id')->sole();
+    });
+
+    it('#278: el editor de Academic avisa al soltar en otra sección y no la cambia de sección', function () {
+        $component = planPage($this->admin, $this->plan)->call('sortPlacement', $this->softwareRow->id, 0);
+
+        expect(lastToastOf($component))->type->toBe('info')->title->toBe('Se queda en su sección')
+            ->and($this->softwareRow->fresh()->specialty_id)->toBe($this->software->id)
+            ->and(array_column(app(PlanGridEditorQuery::class)->forPlan($this->plan)['semesters'][4], 'code'))->toBe(['ZZZ-0001', 'ISD-2001']);
+    });
+
+    it('soltar dentro de su sección no avisa', function () {
+        $component = planPage($this->admin, $this->plan)->call('sortPlacement', $this->softwareRow->id, 1);
+
+        expect(lastToastOf($component))->toBeNull();
+    });
+
+    it('el panel de Academic reordena con «Altura»', function () {
+        $component = planPage($this->admin, $this->plan)->call('select', $this->integralRow->id);
+
+        expect($component->get('height'))->toBe('1');
+
+        $component->set('height', '2')->call('savePlacement', $this->integralRow->id)->assertHasNoErrors();
+
+        expect(array_column(app(PlanGridEditorQuery::class)->forPlan($this->plan)['semesters'][2], 'code'))->toBe(['SCC-1017', 'ACF-0902'])
+            ->and($component->get('height'))->toBe('2');
+    });
+
+    it('cambiar de semestre sin tocar la altura la deja al final; con altura, donde se pidió', function () {
+        $component = planPage($this->admin, $this->plan)->call('select', $this->integralRow->id)->set('semester', '1')->call('savePlacement', $this->integralRow->id);
+
+        expect(array_column(app(PlanGridEditorQuery::class)->forPlan($this->plan)['semesters'][1], 'code'))->toBe(['ACF-0901', 'ACF-0902']);
+
+        $component->set('semester', '3')->set('height', '1')->call('savePlacement', $this->integralRow->id);
+
+        expect(array_column(app(PlanGridEditorQuery::class)->forPlan($this->plan)['semesters'][3], 'code'))->toBe(['ACF-0902', 'ACF-0904', 'SCC-1005']);
+    });
+
+    it('una altura que no es número da su error', function () {
+        planPage($this->admin, $this->plan)->call('select', $this->integralRow->id)->set('height', '0')->call('savePlacement', $this->integralRow->id)->assertHasErrors('height');
     });
 });

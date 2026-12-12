@@ -2,9 +2,13 @@
     El drawer de una materia en la página del plan (maqueta A, `a-plan-drawer.html`; CV22, RE10): la clave del SII y debajo
     «Nexus {clave}», el nombre y, si es de varios planes, el aviso «También en N planes. Se revisa una vez y cuenta en
     todos.» (o «Solo está en este plan.»); los datos de la materia (un formulario si `$canCorrect`, si no, texto); su lugar
-    en la retícula, de solo lectura en esta tarea; y lo que pide y quién la pide (academic::plan.requisites, de solo
-    lectura). Al pie «Cada cambio queda en la bitácora.» y «Guardar». Sin «Marcar revisada»: las materias se revisan con su
-    plan (RE10). `$selected` es la fila de PlanGridEditorQuery con su `height`, `$selectedSubject` la materia.
+    en la retícula (semestre, altura, tipo y especialidad con «Guardar lugar» si `$canCorrect`, CV23; si no, texto); y lo que
+    pide y quién la pide (academic::plan.requires-editor editable, o academic::plan.requisites de solo lectura). Al pie
+    «Cada cambio queda en la bitácora.», «Quitar de la retícula…» y «Guardar». Sin «Marcar revisada»: las materias se revisan
+    con su plan (RE10). `$selected` es la fila de PlanGridEditorQuery con su `height`, `$selectedSubject` la materia y `$panel`
+    la misma fila con la clave del SII en `code` (meta 8). Cada campo que se edita muestra su error (los componentes de MaryUI
+    lo pintan bajo su campo, con el nombre de la propiedad: `name`, `theory_hours`, `practice_hours`, `credits`,
+    `subjectKind`, `needs_lab` e `is_active`).
 --}}
 @php
     [$primaryCode, $secondaryCode] = \App\Modules\Academic\Queries\SubjectAliasQuery::display($selected['code'], $selected['sii_code'] ?? null);
@@ -52,10 +56,8 @@
                         <x-input label="Créditos" name="credits" wire:model="credits" type="number" min="0" inputmode="numeric" class="font-mono" />
                     </div>
                     <x-select label="Tipo de materia" name="subjectKind" wire:model="subjectKind" :options="$kinds" placeholder="Sin tipo" placeholder-value="" />
-                    @error('kind') <p class="text-sm text-error">{{ $message }}</p> @enderror
                     <x-toggle label="Requiere laboratorio" name="needs_lab" wire:model="needs_lab" />
                     <x-toggle label="Activa en el catálogo" name="is_active" wire:model="is_active" />
-                    @error('is_active') <p class="text-sm text-error" data-testid="subject-error">{{ $message }}</p> @enderror
                 </form>
             @else
                 <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[15px]" data-testid="subject-facts">
@@ -71,29 +73,52 @@
 
         <section class="space-y-2.5" aria-labelledby="drawer-place" data-testid="place-section">
             <h3 id="drawer-place" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Lugar en la retícula</h3>
-            <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[15px]">
-                <dt class="text-neutral">Semestre</dt><dd class="font-mono">{{ $selected['semester'] }}</dd>
-                <dt class="text-neutral">Altura</dt><dd class="font-mono">{{ $selected['height'] }}</dd>
-                <dt class="text-neutral">Tipo</dt><dd>{{ $selected['is_required'] ? 'Obligatoria' : 'Optativa' }}</dd>
-                <dt class="text-neutral">Especialidad</dt><dd>{{ $placeLabel }}</dd>
-            </dl>
+            @if ($canEditGrid && $placementOptions !== null)
+                <x-form wire:submit="savePlace('{{ $selected['placement_id'] }}')" class="gap-2!" data-testid="place-form">
+                    <div class="grid grid-cols-[6.5rem_6.5rem_minmax(0,1fr)] gap-3 max-sm:grid-cols-2">
+                        <x-select label="Semestre" name="semester" wire:model="semester" :options="$placementOptions['semesters']" class="font-mono" data-testid="placement-semester" />
+                        <x-select label="Altura" name="height" wire:model="height" :options="$placementOptions['heights']" class="font-mono" hint="De arriba abajo" data-testid="placement-height" />
+                        <div class="max-sm:col-span-2">
+                            <x-select label="Especialidad" name="specialty_id" wire:model="specialty_id" :options="$placementOptions['specialties']" placeholder="Tronco común" placeholder-value="" data-testid="placement-specialty" />
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <x-checkbox label="Obligatoria" name="is_required" wire:model="is_required" />
+                        <x-button label="Guardar lugar" type="submit" icon="o-check" class="btn-primary btn-sm" spinner="savePlace" data-testid="save-place" />
+                    </div>
+                </x-form>
+            @else
+                <dl class="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[15px]">
+                    <dt class="text-neutral">Semestre</dt><dd class="font-mono">{{ $selected['semester'] }}</dd>
+                    <dt class="text-neutral">Altura</dt><dd class="font-mono">{{ $selected['height'] }}</dd>
+                    <dt class="text-neutral">Tipo</dt><dd>{{ $selected['is_required'] ? 'Obligatoria' : 'Optativa' }}</dd>
+                    <dt class="text-neutral">Especialidad</dt><dd>{{ $placeLabel }}</dd>
+                </dl>
+            @endif
         </section>
 
-        <section class="space-y-2.5" data-testid="requires-section">
-            <h3 class="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Pide <span class="font-mono tracking-normal text-base-content">{{ count($selected['requires']) }}</span></h3>
-            @include('academic::plan.requisites', ['requisites' => $selected['requires'], 'empty' => 'No pide ninguna materia.'])
-        </section>
+        @if ($canEditGrid)
+            @include('academic::plan.requires-editor', ['row' => $panel])
+        @else
+            <section class="space-y-2.5" data-testid="requires-section">
+                <h3 class="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Pide <span class="font-mono tracking-normal text-base-content">{{ count($panel['requires']) }}</span></h3>
+                @include('academic::plan.requisites', ['requisites' => $panel['requires'], 'empty' => 'No pide ninguna materia.'])
+            </section>
+        @endif
 
         <section class="space-y-2.5" data-testid="required-by-section">
-            <h3 class="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">La piden <span class="font-mono tracking-normal text-base-content">{{ count($selected['required_by']) }}</span></h3>
-            @include('academic::plan.requisites', ['requisites' => $selected['required_by'], 'empty' => 'Ninguna materia la pide.'])
+            <h3 class="flex items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">La piden <span class="font-mono tracking-normal text-base-content">{{ count($panel['required_by']) }}</span></h3>
+            @include('academic::plan.requisites', ['requisites' => $panel['required_by'], 'empty' => 'Ninguna materia la pide.'])
         </section>
     </div>
 
     <footer class="sticky bottom-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-base-300 bg-base-100 py-2.5 ps-5 pe-3">
         <p class="text-sm text-neutral">Cada cambio queda en la bitácora.</p>
         @if ($canCorrect)
-            <x-button label="Guardar" type="submit" form="review-plan-subject-form" icon="o-check" class="btn-primary btn-sm" spinner="saveSubject" data-testid="save-subject" />
+            <div class="flex flex-wrap items-center gap-2">
+                <x-button label="Quitar de la retícula…" icon="o-trash" class="btn-ghost btn-sm text-error" wire:click="confirmRemove" spinner="confirmRemove" data-testid="remove-placement" />
+                <x-button label="Guardar" type="submit" form="review-plan-subject-form" icon="o-check" class="btn-primary btn-sm" spinner="saveSubject" data-testid="save-subject" />
+            </div>
         @endif
     </footer>
 </div>
