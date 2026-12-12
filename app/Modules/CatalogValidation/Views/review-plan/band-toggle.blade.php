@@ -27,7 +27,7 @@
                     class="flex min-w-[14rem] flex-1 items-baseline gap-x-2 px-3 py-2 text-left">
                     <x-icon name="o-chevron-right" class="h-3.5 w-3.5 shrink-0 self-center" aria-hidden="true" />
                     <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Especialidad</span>
-                    <span class="min-w-0 flex-1 font-semibold">{{ $band['name'] }}@unless ($band['is_active']) <span class="font-normal text-neutral">· inactiva</span>@endunless</span>
+                    <span class="min-w-0 flex-1 font-semibold">{{ $band['name'] }}@unless ($band['is_active'] || $canEditGrid) <span class="font-normal text-neutral">· inactiva</span>@endunless</span>
                     <span class="shrink-0 text-neutral"><span class="font-mono">{{ $band['subjects'] }}</span> {{ $band['subjects'] === 1 ? 'materia' : 'materias' }}</span>
                 </button>
                 @include('catalog-validation::review-plan.specialty-switch', ['band' => $band])

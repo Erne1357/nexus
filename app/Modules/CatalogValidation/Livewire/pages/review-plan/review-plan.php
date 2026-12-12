@@ -211,7 +211,7 @@ new #[Title('Plan en la revisión')] class extends Component
         ));
         $open = array_values(array_filter(
             array_map(fn (array $specialty): array => [...$specialty, 'subjects' => $subjectCounts[$specialty['id']] ?? 0], $grid['specialties']),
-            fn (array $specialty): bool => $specialty['subjects'] > 0 && in_array($specialty['id'], $this->openBands, true),
+            fn (array $specialty): bool => ($specialty['subjects'] > 0 || $canCorrect) && in_array($specialty['id'], $this->openBands, true),
         ));
 
         $pending = $facts->pendingPlacements([$plan->getKey()])[$plan->getKey()] ?? 0;
@@ -245,7 +245,7 @@ new #[Title('Plan en la revisión')] class extends Component
             'collapsed' => $collapsed,
             'openSpecialties' => $open,
             'specialtiesById' => $specialtiesById,
-            'selected' => $selected === null ? null : [...$selected, 'height' => $this->heightOf($grid['semesters'][$selected['semester']] ?? [], $selected)],
+            'selected' => $selected === null ? null : [...$selected, 'height' => PlanGridEditorQuery::heightOf($grid['semesters'], $selected['placement_id'])],
             'selectedSubject' => $selectedSubject,
             'alsoIn' => $alsoIn,
             'mark' => isset($marks[$plan->getKey()]) ? $this->describeMark($marks[$plan->getKey()]) : null,
@@ -254,14 +254,14 @@ new #[Title('Plan en la revisión')] class extends Component
             'panel' => $panel,
             'offeredSemesters' => $offeredSemesters,
             'placementOptions' => $panel === null ? null : [
-                'semesters' => $this->semesterOptions(max($offeredSemesters, $panel['semester'])),
-                'specialties' => $this->specialtyOptions($grid['specialties'], $panel['specialty_id']),
-                'heights' => $this->heightOptions($grid['semesters']),
+                'semesters' => PlanGridEditorQuery::semesterOptions(max($offeredSemesters, $panel['semester'])),
+                'specialties' => PlanGridEditorQuery::specialtyOptions($grid['specialties'], $panel['specialty_id']),
+                'heights' => PlanGridEditorQuery::heightOptions($grid['semesters']),
             ],
             'removal' => $this->showRemove && $panel !== null ? ['orphans' => PlanGridEditorQuery::removalOrphans($panelRows, $panel)] : null,
             'addOptions' => $this->showAdd ? [
-                'semesters' => $this->semesterOptions($offeredSemesters),
-                'specialties' => $this->specialtyOptions($grid['specialties']),
+                'semesters' => PlanGridEditorQuery::semesterOptions($offeredSemesters),
+                'specialties' => PlanGridEditorQuery::specialtyOptions($grid['specialties']),
             ] : null,
             'catalog' => $this->showAdd ? $grids->catalog($plan, $this->addSearch) : null,
             'kindOptions' => array_map(fn (PrerequisiteKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], PrerequisiteKind::cases()),
@@ -464,7 +464,7 @@ new #[Title('Plan en la revisión')] class extends Component
             'is_required' => ['boolean'],
             'height' => ['nullable', 'integer', 'min:1'],
         ]);
-        $heightBefore = $this->heightOfPlacement($grids->forPlan($plan)['semesters'], $placement->getKey());
+        $heightBefore = PlanGridEditorQuery::heightOf($grids->forPlan($plan)['semesters'], $placement->getKey());
         $user = $this->user();
 
         [$result, $changed] = $this->edit($review, $plan, function () use ($placement, $data, $heightBefore, $user): array {
@@ -475,7 +475,7 @@ new #[Title('Plan en la revisión')] class extends Component
             ]);
             $changed = $placement->wasChanged();
 
-            if (($data['height'] ?? '') !== '' && (string) $data['height'] !== (string) $heightBefore) {
+            if (PlanGridEditorQuery::heightChanged($data['height'] ?? null, $heightBefore)) {
                 $placement = app(MovePlacement::class)->handle($placement, $placement->semester, (int) $data['height'], $user);
                 $changed = true;
             }
@@ -907,67 +907,7 @@ new #[Title('Plan en la revisión')] class extends Component
         $this->semester = (string) $placement->semester;
         $this->specialty_id = (string) $placement->specialty_id;
         $this->is_required = $placement->is_required;
-        $this->height = (string) $this->heightOfPlacement($semesters, $placement->getKey());
-    }
-
-    /**
-     * La altura de la fila `$placementId` en su semestre: su lugar de arriba abajo entre las de su misma sección.
-     *
-     * @param  array<int, list<array<string, mixed>>>  $semesters
-     */
-    private function heightOfPlacement(array $semesters, string $placementId): int
-    {
-        foreach ($semesters as $rows) {
-            $row = collect($rows)->firstWhere('placement_id', $placementId);
-
-            if ($row !== null) {
-                return $this->heightOf($rows, $row);
-            }
-        }
-
-        return 1;
-    }
-
-    /**
-     * Las alturas que ofrece el select «Altura»: de 1 a una más que la sección más llena de cualquier semestre.
-     *
-     * @param  array<int, list<array<string, mixed>>>  $semesters
-     * @return list<array{id: string, name: string}>
-     */
-    private function heightOptions(array $semesters): array
-    {
-        $most = 0;
-
-        foreach ($semesters as $rows) {
-            $most = max($most, 0, ...array_values(array_count_values(array_map(fn (array $row): string => (string) $row['specialty_id'], $rows))));
-        }
-
-        return array_map(fn (int $height): array => ['id' => (string) $height, 'name' => (string) $height], range(1, $most + 1));
-    }
-
-    /**
-     * Los semestres del 1 al `$last` para un select.
-     *
-     * @return list<array{id: string, name: string}>
-     */
-    private function semesterOptions(int $last): array
-    {
-        return array_map(fn (int $semester): array => ['id' => (string) $semester, 'name' => (string) $semester], range(1, max(1, $last)));
-    }
-
-    /**
-     * Las especialidades del plan para un select; una inactiva no se puede elegir, salvo la que ya tiene la materia.
-     *
-     * @param  list<array{id: string, code: string, name: string, is_active: bool, subjects: int}>  $specialties
-     * @return list<array{id: string, name: string, disabled: bool}>
-     */
-    private function specialtyOptions(array $specialties, ?string $current = null): array
-    {
-        return array_map(fn (array $specialty): array => [
-            'id' => $specialty['id'],
-            'name' => $specialty['name'].($specialty['is_active'] ? '' : ' (inactiva)'),
-            'disabled' => ! $specialty['is_active'] && $specialty['id'] !== $current,
-        ], $specialties);
+        $this->height = (string) PlanGridEditorQuery::heightOf($semesters, $placement->getKey());
     }
 
     /**
@@ -1014,20 +954,6 @@ new #[Title('Plan en la revisión')] class extends Component
         }
 
         return $grid;
-    }
-
-    /**
-     * La altura de la materia en su semestre: su lugar, de arriba abajo, entre las de su misma sección (tronco común o
-     * especialidad).
-     *
-     * @param  list<array<string, mixed>>  $semester
-     * @param  array<string, mixed>  $selected
-     */
-    private function heightOf(array $semester, array $selected): int
-    {
-        $section = array_values(array_filter($semester, fn (array $row): bool => $row['specialty_id'] === $selected['specialty_id']));
-
-        return ((int) array_search($selected['placement_id'], array_column($section, 'placement_id'), true)) + 1;
     }
 
     /**

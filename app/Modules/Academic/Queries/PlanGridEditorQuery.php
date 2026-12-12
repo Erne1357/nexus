@@ -332,6 +332,80 @@ final class PlanGridEditorQuery
     }
 
     /**
+     * La altura de la fila `$placementId` en su semestre: su lugar de arriba abajo entre las de su misma sección (tronco común
+     * o su especialidad), contado desde 1. 1 si la fila no está. Pura.
+     *
+     * @param  array<int, list<array<string, mixed>>>  $semesters  PlanGridEditorQuery::forPlan()['semesters']
+     */
+    public static function heightOf(array $semesters, string $placementId): int
+    {
+        foreach ($semesters as $rows) {
+            $row = collect($rows)->firstWhere('placement_id', $placementId);
+
+            if ($row !== null) {
+                $section = array_values(array_filter($rows, fn (array $candidate): bool => $candidate['specialty_id'] === $row['specialty_id']));
+
+                return ((int) array_search($placementId, array_column($section, 'placement_id'), true)) + 1;
+            }
+        }
+
+        return 1;
+    }
+
+    /**
+     * Si el formulario del lugar pide mover la materia a una altura: la pidió (no vacía) y es distinta de la que tenía al
+     * abrir. Así cambiar de semestre sin tocar «Altura» la deja al final del semestre (D21).
+     */
+    public static function heightChanged(?string $requested, int $before): bool
+    {
+        return ($requested ?? '') !== '' && (string) $requested !== (string) $before;
+    }
+
+    /**
+     * Las alturas que ofrece el select «Altura»: de 1 a una más que la sección más llena de cualquier semestre (supuesto
+     * por confirmar: el semestre destino no se conoce hasta guardar).
+     *
+     * @param  array<int, list<array<string, mixed>>>  $semesters
+     * @return list<array{id: string, name: string}>
+     */
+    public static function heightOptions(array $semesters): array
+    {
+        $most = 0;
+
+        foreach ($semesters as $rows) {
+            $most = max($most, 0, ...array_values(array_count_values(array_map(fn (array $row): string => (string) $row['specialty_id'], $rows))));
+        }
+
+        return array_map(fn (int $height): array => ['id' => (string) $height, 'name' => (string) $height], range(1, $most + 1));
+    }
+
+    /**
+     * Los semestres del 1 al `$last` para un select.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public static function semesterOptions(int $last): array
+    {
+        return array_map(fn (int $semester): array => ['id' => (string) $semester, 'name' => (string) $semester], range(1, max(1, $last)));
+    }
+
+    /**
+     * Las especialidades del plan para un select; una inactiva no se puede elegir, salvo la que ya tiene la materia
+     * (`$current`): conservarla vale.
+     *
+     * @param  list<array{id: string, code: string, name: string, is_active: bool, subjects: int}>  $specialties
+     * @return list<array{id: string, name: string, disabled: bool}>
+     */
+    public static function specialtyOptions(array $specialties, ?string $current = null): array
+    {
+        return array_map(fn (array $specialty): array => [
+            'id' => $specialty['id'],
+            'name' => $specialty['name'].($specialty['is_active'] ? '' : ' (inactiva)'),
+            'disabled' => ! $specialty['is_active'] && $specialty['id'] !== $current,
+        ], $specialties);
+    }
+
+    /**
      * Las filas sin quitar del plan cuya materia sigue en el catálogo.
      *
      * @return Builder<StudyPlanSubject>

@@ -18,8 +18,10 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 /*
 | 1.167 (#1138), CV23, RE3, RE6, RE8, RE11 y #278: la edición de la retícula desde la página del plan en la revisión de
@@ -117,14 +119,32 @@ it('#278: soltarla en otra sección avisa y no la cambia de sección', function 
         ->and(gridOrder(3))->toBe(['C1', 'C2', 'A1', 'B1']);
 });
 
-it('si la retícula cambió mientras tanto avisa y no escribe', function () {
+it('el destino ya se pinta con lo que hay en la base: una materia quitada por otra sesión no estorba', function () {
     $page = gridPage();
     $this->rows['M2']->delete();
 
-    // El navegador sigue creyendo que el semestre 3 tiene otra materia más.
     $page->call('moveTile', $this->rows['M1']->id, 0, '3');
 
     expect($this->rows['M1']->fresh()->semester)->toBe(3);
+});
+
+it('si la retícula cambió mientras se movía avisa «La retícula cambió» y no escribe', function () {
+    $page = gridPage();
+    $deleted = false;
+    // Otra sesión quita M2 después de que MovePlacement leyó el semestre y antes de que ReorderPlacements bloquee el plan.
+    DB::listen(function ($query) use (&$deleted): void {
+        if (! $deleted && str_contains($query->sql, 'from "study_plans"') && str_contains($query->sql, 'for share')) {
+            $deleted = true;
+            DB::table('study_plan_subjects')->where('id', test()->rows['M2']->id)->update(['deleted_at' => now()]);
+        }
+    });
+
+    $page->call('moveTile', $this->rows['M2']->id, 0)->assertHasNoErrors();
+
+    expect($deleted)->toBeTrue()
+        ->and(lastToastOf($page))->type->toBe('info')->title->toBe('La retícula cambió')
+        ->and($this->rows['M1']->fresh()->position)->toBe(1)
+        ->and(Activity::query()->where('description', 'like', 'Reordenó%')->count())->toBe(0);
 });
 
 it('una fila de otro plan no existe', function () {
@@ -204,6 +224,25 @@ it('RE8: activa y desactiva una especialidad', function () {
     $page->call('toggleSpecialty', $this->specialtyA->id);
     expect($this->specialtyA->fresh()->is_active)->toBeTrue()
         ->and($this->plansReview->fresh()->status)->toBe(ReviewStatus::InReview);
+});
+
+it('RE8: una especialidad sin materias se ve plegada y desplegada, y se puede activar o desactivar', function () {
+    $empty = Specialty::factory()->for($this->plan)->create(['code' => 'ISIC-ZZZ', 'name' => 'Especialidad vacía']);
+    $switch = fn ($page): bool => domOf($page)->querySelector("[data-toggle-specialty=\"{$empty->id}\"]") !== null;
+
+    $page = gridPage();
+    expect($switch($page))->toBeTrue();
+
+    $page->call('toggleBand', $empty->id);
+    expect($switch($page))->toBeTrue()
+        ->and(domOf($page)->querySelector("[data-open-band=\"{$empty->id}\"]"))->not->toBeNull();
+
+    $page->call('expandAll');
+    expect($switch($page))->toBeTrue();
+
+    $page->call('toggleSpecialty', $empty->id);
+    expect($empty->fresh()->is_active)->toBeFalse()
+        ->and($switch($page))->toBeTrue();
 });
 
 it('RE8: una especialidad de otro plan no existe', function () {
