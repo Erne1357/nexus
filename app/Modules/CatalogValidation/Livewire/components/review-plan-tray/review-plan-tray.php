@@ -92,11 +92,6 @@ new class extends Component
         ])->all();
         $picked = $this->pickedId === null ? null : (collect($pendings)->firstWhere('id', $this->pickedId));
 
-        // Otra sesión lo resolvió: sale del panel y de la bandeja.
-        if ($this->pickedId !== null && $picked === null) {
-            $this->closePanels();
-        }
-
         $offered = PlacementRules::offeredSemesters($plan->semesters_count, $grids->semestersCount($plan));
 
         return [
@@ -143,14 +138,29 @@ new class extends Component
 
     public function cancelPlace(): void
     {
-        $this->reset('showPlace', 'semester');
-        $this->resetValidation();
+        $this->closePanels();
     }
 
     public function cancelDiscard(): void
     {
-        $this->reset('showDiscard');
-        $this->resetValidation();
+        $this->closePanels();
+    }
+
+    /**
+     * Cerrar el modal (la X, el fondo o Esc) suelta la ficha, como Cancelar.
+     */
+    public function updatedShowPlace(bool $open): void
+    {
+        if (! $open) {
+            $this->closePanels();
+        }
+    }
+
+    public function updatedShowDiscard(bool $open): void
+    {
+        if (! $open) {
+            $this->closePanels();
+        }
     }
 
     /**
@@ -226,7 +236,17 @@ new class extends Component
      * El plan se pone al día cuando la página avisa que algo cambió.
      */
     #[On('review-plan-changed')]
-    public function planChanged(): void {}
+    public function planChanged(PendingPlacementsQuery $pendings, CatalogContentsQuery $contents): void
+    {
+        // Otra sesión resolvió la ficha elegida: sale del panel.
+        if ($this->pickedId !== null) {
+            try {
+                $pendings->pendingOrFail($this->plan($contents), $this->pickedId);
+            } catch (ModelNotFoundException) {
+                $this->closePanels();
+            }
+        }
+    }
 
     /**
      * @return array<string, string>

@@ -165,3 +165,44 @@ it('otra sesión ya lo resolvió: lo dice y lo saca de la bandeja', function () 
 
     $tray->call('place')->assertSet('showPlace', false)->assertSet('pickedId', null);
 });
+
+it('elegir, cancelar y volver a elegir la misma ficha abre Colocar', function () {
+    reviewPlanTray()
+        ->call('pick', $this->pending->id)
+        ->assertSet('showPlace', true)
+        ->call('cancelPlace')
+        ->assertSet('showPlace', false)
+        ->assertSet('pickedId', null)
+        ->assertSet('preselect', '')
+        ->call('pick', $this->pending->id)
+        ->assertSet('showPlace', true)
+        ->assertSet('pickedId', $this->pending->id)
+        ->set('showPlace', false)
+        ->assertSet('pickedId', null)
+        ->call('askDiscard', $this->pending->id)
+        ->call('cancelDiscard')
+        ->assertSet('pickedId', null)
+        ->call('pick', $this->pending->id)
+        ->assertSet('showPlace', true);
+});
+
+it('RE6: descartar con la pantalla abierta después de validar se rechaza y no escribe', function () {
+    $tray = reviewPlanTray()->call('askDiscard', $this->pending->id)->assertSet('showDiscard', true);
+    validateAllReviewed($this->plansReview, $this->escolares);
+
+    $tray->call('discard')->assertHasErrors('pending');
+
+    expect($this->pending->fresh()->resolved_at)->toBeNull()->and($this->pending->fresh()->discarded_at)->toBeNull();
+});
+
+it('el error de semestre de la Action se muestra en el modal de Colocar', function () {
+    $this->pending->update(['suggested_semester' => null]);
+
+    reviewPlanTray()
+        ->call('pick', $this->pending->id)
+        ->set('semester', '40')
+        ->call('place')
+        ->assertHasErrors('semester')
+        ->assertSet('showPlace', true)
+        ->assertSeeHtml('data-testid="place-modal"');
+});
