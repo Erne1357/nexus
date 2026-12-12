@@ -3,6 +3,7 @@
 namespace App\Modules\Academic\Models;
 
 use App\Modules\Academic\Database\Factories\CareerFactory;
+use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Core\Models\Campus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * Carrera, con el departamento que la coordina. `code` es la clave natural.
  */
-#[Fillable(['code', 'name', 'department_id', 'is_active'])]
+#[Fillable(['code', 'name', 'department_id', 'is_active', 'level'])]
 #[UseFactory(CareerFactory::class)]
 class Career extends Model
 {
@@ -29,7 +30,7 @@ class Career extends Model
      */
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'level' => CareerLevel::class];
     }
 
     /**
