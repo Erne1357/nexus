@@ -7,7 +7,9 @@ use App\Modules\Academic\Models\StudyPlanSubjectPending;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectAlias;
 use App\Modules\CatalogValidation\Enums\Catalog;
+use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -52,6 +54,16 @@ it('la pestaña dice clave SII, materia, HT-HP-CR, departamento y «Por colocar 
         ->assertSeeInOrder(['Por colocar', 'en', 'ISIC-2010-224', 'semestre sugerido', '3'])
         ->assertSee('Suelta')
         ->assertSeeHtml('data-testid="subject-place-ISC-1001"');
+});
+
+it('D19: «Con observación» de Materias cuenta y lista las materias sin lugar con observación abierta, exigidas o no', function () {
+    CatalogReviewFlag::factory()->on($this->loose)->create(['review_id' => $this->review->id, 'flag' => ReviewFlag::MissingData]);
+    CatalogReviewFlag::factory()->on($this->waiting)->resolved()->create(['review_id' => $this->review->id]);
+
+    subjectsPage(query: ['revision' => 'por-revisar'])
+        ->assertSeeHtmlInOrder(['data-testid="segment-con-observacion"', '1', 'data-testid="segment-todas"'])
+        ->set('segment', 'con-observacion')->assertSet('segment', 'con-observacion')
+        ->assertSee('ELE-2002')->assertDontSee('ISC-1001');
 });
 
 it('Colocar enlaza a la página del plan con el pendiente a la vista cuando la ruta existe', function () {
