@@ -62,13 +62,13 @@ it('los acuerdos rechazados o cancelados no aparecen', function (AgreementStatus
     expect(app(GroupQuotasQuery::class)->for($this->group)['rows'])->toHaveCount(1);
 })->with([AgreementStatus::Rejected, AgreementStatus::Cancelled]);
 
-it('ofrece las carreras activas del campus sin cupo ni acuerdo vivo, con si necesitan acuerdo', function () {
+it('CV20: ofrece las carreras del campus, aunque estén inactivas, sin cupo ni acuerdo vivo, con si necesitan acuerdo', function () {
     $same = ($this->offer)(Career::factory()->create(['code' => 'AAA', 'department_id' => $this->imparte->id]));
     $foreign = ($this->offer)(Career::factory()->create(['code' => 'BBB', 'department_id' => $this->otro->id]));
     ($this->offer)(Career::factory()->create(['department_id' => $this->otro->id]), false);
     ($this->offer)(Career::factory()->create(['department_id' => $this->otro->id]), true, CareerCampus::factory()->create()->campus_id);
     Career::factory()->create(['department_id' => $this->otro->id]);
-    ($this->offer)(Career::factory()->inactive()->create(['department_id' => $this->otro->id]));
+    ($this->offer)(Career::factory()->inactive()->create(['code' => 'CCC', 'department_id' => $this->otro->id]));
     ($this->offer)($this->owner);
     $taken = ($this->offer)(Career::factory()->create(['department_id' => $this->imparte->id]));
     GroupQuota::factory()->create(['group_id' => $this->group->id, 'career_id' => $taken->id]);
@@ -80,7 +80,7 @@ it('ofrece las carreras activas del campus sin cupo ni acuerdo vivo, con si nece
 
     $addable = app(GroupQuotasQuery::class)->for($this->group)['addable'];
 
-    expect(array_column($addable, 'code'))->toBe(['AAA', 'BBB'])
-        ->and(array_column($addable, 'needs_agreement'))->toBe([false, true])
+    expect(array_column($addable, 'code'))->toBe(['AAA', 'BBB', 'CCC'])
+        ->and(array_column($addable, 'needs_agreement'))->toBe([false, true, true])
         ->and($addable[1])->toMatchArray(['id' => $foreign->id, 'department' => ['code' => $this->otro->code, 'name' => $this->otro->name]]);
 });

@@ -64,8 +64,8 @@ function plannerGroup(StudyPlan $plan, int $semester, int $hours = 5, array $att
     ]);
 }
 
-it('al admin y a la Subdirección les da las carreras activas que se ofrecen en el campus, por clave', function (Closure $user) {
-    expect(plannerCareersFor($user($this)))->toBe(['IIND', 'ISC']);
+it('al admin y a la Subdirección les da las carreras que se ofrecen en el campus, aunque la carrera esté inactiva (CV20), por clave', function (Closure $user) {
+    expect(plannerCareersFor($user($this)))->toBe(['IIND', 'IQUI', 'ISC']);
 })->with([
     'admin' => [fn () => User::factory()->admin()->create()],
     'subdirección' => [fn () => User::factory()->withRole(Role::Subdireccion)->create()],

@@ -135,7 +135,7 @@ it('no toca las propuestas vivas de otras carreras', function () {
     expect(InterdepartmentalAgreement::query()->sole()->status)->toBe(AgreementStatus::Proposed);
 });
 
-it('una carrera nueva debe estar activa, sin borrar y ofrecida en el campus del grupo', function (Closure $prepare) {
+it('CV20: una carrera nueva debe estar sin borrar y ofrecida en el campus del grupo; que esté inactiva no cuenta', function (Closure $prepare) {
     $career = Career::factory()->create(['department_id' => $this->imparte->id]);
     $prepare($career, $this->group);
 
@@ -145,15 +145,19 @@ it('una carrera nueva debe estar activa, sin borrar y ofrecida en el campus del 
     'no se ofrece' => [fn () => null],
     'oferta inactiva' => [fn (Career $career, Group $group) => CareerCampus::factory()->inactive()->create(['career_id' => $career->id, 'campus_id' => $group->campus_id])],
     'oferta en otro campus' => [fn (Career $career) => CareerCampus::factory()->create(['career_id' => $career->id])],
-    'carrera inactiva' => [function (Career $career, Group $group) {
-        CareerCampus::factory()->create(['career_id' => $career->id, 'campus_id' => $group->campus_id]);
-        $career->update(['is_active' => false]);
-    }],
     'carrera borrada' => [function (Career $career, Group $group) {
         CareerCampus::factory()->create(['career_id' => $career->id, 'campus_id' => $group->campus_id]);
         $career->delete();
     }],
 ]);
+
+it('CV20 y HC-13: una carrera inactiva que se sigue ofreciendo en el campus del grupo sí gana cupo', function () {
+    $this->sameDept->update(['is_active' => false]);
+
+    setQuotas([$this->owner->id => 20, $this->sameDept->id => 10]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 20, $this->sameDept->id => 10]);
+});
 
 it('no edita cupos de un grupo cancelado ni con la carga fuera de proposed, staffing o adjusting', function (?LoadStatus $status, string $message) {
     if ($status !== null) {

@@ -205,7 +205,7 @@ Mientras llegan, cada módulo trabaja con factories y un `DemoSeeder` que reprod
 | 1.168 🟨 [#1150](https://github.com/Erne1357/nexus/pull/1150) | Colocar o descartar pendientes por colocar ([#1139](https://github.com/Erne1357/nexus/issues/1139)) | CatalogValidation, Academic | CV24 (RE5) | | |
 | 1.169 🟨 [#1153](https://github.com/Erne1357/nexus/pull/1153) | Revisión de Materias: sueltas ([#1140](https://github.com/Erne1357/nexus/issues/1140)) | CatalogValidation | CV21 (RE1) | | |
 | 1.170 🟨 | Cierre del riel: flujos, pruebas de navegador y reglas | CatalogValidation | Completa las líneas «Pruebas» de CV20–CV24 | | |
-| 1.171 ⬜ | Consultas que descartan planes inactivos ([#1141](https://github.com/Erne1357/nexus/issues/1141)) | Academic, Scheduling, Demand | CV20 | | |
+| 1.171 🟨 [#1157](https://github.com/Erne1357/nexus/pull/1157) | Consultas que descartan planes inactivos ([#1141](https://github.com/Erne1357/nexus/issues/1141)) | Academic, Scheduling, Demand | CV20 | | |
 | 1.172 ⬜ | Contrato de los renglones viejos de envío (issue [#1149](https://github.com/Erne1357/nexus/issues/1149); riel `riel/correos`; expand/contract, ADR-0033): borrar de `settings` los cuatro renglones que ya nadie lee (`core.mail_automatic`, `staffing.selection_mail_automatic`, `staffing.notify_teacher_on_assignment`, `catalog_validation.invite_on_validation`) en un release posterior al que dejó de leerlos, con `#[Contract]` y sin valores escritos a mano. Reglas: CE-03. | Core | migración de contrato con `#[Contract]` | `MigrationSafetyTest` | |
 
 ## Pruebas de la fase

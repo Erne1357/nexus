@@ -15,6 +15,7 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Students\Models\Student;
+use Illuminate\Database\Query\Builder;
 use Livewire\Livewire;
 
 /*
@@ -305,6 +306,11 @@ it('hallazgo 1.164: los alumnos activos se cuentan pocas veces por pintada', fun
             $this->calls++;
 
             return Student::query()->selectRaw('study_plan_id, count(*) as total')->groupBy('study_plan_id')->pluck('total', 'study_plan_id')->map(fn ($t): int => (int) $t)->all();
+        }
+
+        public function planIdsQuery(): ?Builder
+        {
+            return null;
         }
     };
     app()->instance(ActiveStudyPlans::class, $counter);

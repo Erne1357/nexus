@@ -131,7 +131,6 @@ final class GroupQuotasQuery
     {
         return Career::query()
             ->with(['department' => fn ($query) => $query->withTrashed()])
-            ->where('is_active', true)
             ->whereNotIn('id', $taken)
             ->whereHas('offerings', fn ($query) => $query->where('campus_id', $group->campus_id)->where('is_active', true))
             ->orderBy('code')
