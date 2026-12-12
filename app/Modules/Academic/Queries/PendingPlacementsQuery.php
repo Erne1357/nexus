@@ -61,7 +61,7 @@ final class PendingPlacementsQuery
     /**
      * Cuántos pendientes sin resolver tiene cada plan sin borrar que no es una retícula histórica, por id de plan; los
      * planes sin pendientes no aparecen. Con `$withHistorical` cuenta también los de las
-     * retícula históricas (la revisión de Servicios Escolares los muestra, aunque no sean trabajo pendiente).
+     * retículas históricas (la revisión de Servicios Escolares los muestra, aunque no sean trabajo pendiente).
      *
      * @return array<string, int>
      */

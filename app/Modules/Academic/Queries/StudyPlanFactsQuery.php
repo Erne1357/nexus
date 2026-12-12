@@ -125,7 +125,7 @@ final class StudyPlanFactsQuery
     }
 
     /**
-     * Las materias sueltas: sin borrar, sin lugar en la retícula de ningún plan sin borrar y sin pendiente sin resolver.
+     * Las materias sueltas: sin borrar, sin lugar en la retícula de ningún plan sin borrar y sin pendiente sin resolver en un plan sin borrar.
      * Con `$subjectIds`, solo entre esas.
      *
      * @param  list<string>|null  $subjectIds
@@ -145,8 +145,10 @@ final class StudyPlanFactsQuery
                 ->whereNull('study_plan_subjects.deleted_at')
                 ->whereNull('study_plans.deleted_at'))
             ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('study_plan_subject_pendings')
+                ->join('study_plans as pending_plans', 'pending_plans.id', '=', 'study_plan_subject_pendings.study_plan_id')
                 ->whereColumn('study_plan_subject_pendings.subject_id', 'subjects.id')
-                ->whereNull('study_plan_subject_pendings.resolved_at'))
+                ->whereNull('study_plan_subject_pendings.resolved_at')
+                ->whereNull('pending_plans.deleted_at'))
             ->pluck('subjects.id')
             ->map(fn ($id): string => (string) $id)
             ->all();

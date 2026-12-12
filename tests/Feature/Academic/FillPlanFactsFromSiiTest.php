@@ -190,3 +190,38 @@ describe('comando academic:fill-plan-facts-from-sii', function () {
             ->and($plan->career->level)->toBe(CareerLevel::Licenciatura);
     });
 });
+
+it('lee fechas d/m/Y', function () {
+    $plan = fpfBarePlan('ISIC-2010-224');
+
+    app(FillPlanFactsFromSii::class)->handle([fpfRow('IS2', '26', 'ISIC-2010-224', inicio: '02/08/2010', fin: '15/08/2030')], [], []);
+
+    expect($plan->fresh()->valid_from->toDateString())->toBe('2010-08-02')
+        ->and($plan->fresh()->valid_until->toDateString())->toBe('2030-08-15');
+});
+
+it('01/01/9999 no escribe término', function () {
+    $plan = fpfBarePlan('ISIC-2010-224');
+
+    $result = app(FillPlanFactsFromSii::class)->handle([fpfRow('IS2', '26', 'ISIC-2010-224', fin: '01/01/9999')], [], []);
+
+    expect($plan->fresh()->valid_until)->toBeNull()->and($result['unreadable_dates'])->toBe([]);
+});
+
+it('una fecha que no se entiende no se escribe y se informa', function () {
+    $plan = fpfBarePlan('ISIC-2010-224');
+
+    $result = app(FillPlanFactsFromSii::class)->handle([fpfRow('IS2', '26', 'ISIC-2010-224', inicio: '30/02/2010', fin: 'mañana')], [], []);
+
+    expect($plan->fresh()->valid_from)->toBeNull()->and($plan->fresh()->valid_until)->toBeNull()
+        ->and($result['unreadable_dates'])->toHaveCount(2)
+        ->and(implode(' ', $result['unreadable_dates']))->toContain('ISIC-2010-224 fecha_inicio', '30/02/2010', 'mañana');
+});
+
+it('valid_until vacío no borra un término ya capturado', function () {
+    $plan = StudyPlan::factory()->create(['code' => 'ISIC-2010-224', 'valid_from' => '2010-08-02', 'valid_until' => '2030-06-30']);
+
+    app(FillPlanFactsFromSii::class)->handle([fpfRow('IS2', '26', 'ISIC-2010-224', fin: '')], [], []);
+
+    expect($plan->fresh()->valid_until->toDateString())->toBe('2030-06-30');
+});

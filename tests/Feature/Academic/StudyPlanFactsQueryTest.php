@@ -107,3 +107,11 @@ it('una materia suelta no tiene lugar ni pendiente sin resolver', function () {
         ->and($query->looseSubjectIds([$placed->id, $waiting->id, $loose->id]))->toBe([$loose->id])
         ->and($query->looseSubjectIds([]))->toBe([]);
 });
+
+it('una materia cuyo único pendiente está en un plan borrado es suelta', function () {
+    $plan = StudyPlan::factory()->create();
+    $pending = StudyPlanSubjectPending::factory()->create(['study_plan_id' => $plan->id]);
+    $plan->delete();
+
+    expect(app(StudyPlanFactsQuery::class)->looseSubjectIds([$pending->subject_id]))->toBe([$pending->subject_id]);
+});

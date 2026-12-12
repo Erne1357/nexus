@@ -6,8 +6,7 @@ use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\StudyPlan;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
-use Throwable;
+use Carbon\Exceptions\InvalidFormatException;
 
 /**
  * Comando de una sola vez (1.163, cierra #281): llena lo que el SII sabe de cada plan (inicio, término, semestres,
@@ -25,12 +24,12 @@ final class FillPlanFactsFromSii
      * @param  list<array{carrera: string, reticula: string, clave_oficial: string, nivel_escolar: string, carga_minima: string, carga_maxima: string, fecha_inicio: string, fecha_termino: string, creditos_totales: string}>  $rows
      * @param  array<string, string>  $curated  «carrera/retícula» → clave del plan
      * @param  array<string, int>  $semesters  «carrera/retícula» → mayor semestre_reticula
-     * @return array{plans: array<string, list<string>>, careers: array<string, list<string>>, differs: list<string>, conflicts: list<string>, unmatched_rows: list<string>, plans_without_row: list<string>}
+     * @return array{plans: array<string, list<string>>, careers: array<string, list<string>>, differs: list<string>, conflicts: list<string>, unmatched_rows: list<string>, plans_without_row: list<string>, unreadable_dates: list<string>}
      */
     public function handle(array $rows, array $curated, array $semesters, bool $dryRun = false): array
     {
         $plans = StudyPlan::query()->with('career')->get()->keyBy('code');
-        $result = ['plans' => [], 'careers' => [], 'differs' => [], 'conflicts' => [], 'unmatched_rows' => [], 'plans_without_row' => []];
+        $result = ['plans' => [], 'careers' => [], 'differs' => [], 'conflicts' => [], 'unmatched_rows' => [], 'plans_without_row' => [], 'unreadable_dates' => []];
 
         /** @var array<string, array{key: string, row: array<string, string>, start: ?string}> $chosen */
         $chosen = [];
@@ -45,7 +44,7 @@ final class FillPlanFactsFromSii
                 continue;
             }
 
-            $start = $this->date($row['fecha_inicio']);
+            $start = $this->date($row['fecha_inicio'])[0];
             $current = $chosen[$code] ?? null;
 
             if ($current === null || $this->earlier($start, $key, $current['start'], $current['key'])) {
@@ -76,7 +75,7 @@ final class FillPlanFactsFromSii
             }
         }
 
-        $this->fillCareers($levels, $plans, $dryRun, $result);
+        $this->fillCareers($levels, $dryRun, $result);
 
         $result['plans_without_row'] = $plans->keys()->diff(array_keys($chosen))->sort()->values()->all();
 
@@ -95,10 +94,11 @@ final class FillPlanFactsFromSii
         $min = $this->integer($row['carga_minima']);
         $max = $this->integer($row['carga_maxima']);
         $credits = $this->integer($row['creditos_totales']);
-        $until = trim($row['fecha_termino']) === '9999-01-01' ? null : $this->date($row['fecha_termino']);
+        $from = $this->readDate($row['fecha_inicio'], "{$plan->code} fecha_inicio", $result);
+        $until = $this->readDate($row['fecha_termino'], "{$plan->code} fecha_termino", $result);
 
         $wanted = [
-            'valid_from' => $this->date($row['fecha_inicio']),
+            'valid_from' => $from,
             'valid_until' => $until,
             'semesters_count' => $semesters > 0 ? $semesters : null,
             'total_credits' => $credits !== null && $credits > 0 ? $credits : null,
@@ -144,10 +144,9 @@ final class FillPlanFactsFromSii
 
     /**
      * @param  array<string, array<string, CareerLevel>>  $levels  carrera → niveles de los renglones de sus planes
-     * @param  Collection<string, StudyPlan>  $plans
      * @param  array<string, mixed>  $result
      */
-    private function fillCareers(array $levels, $plans, bool $dryRun, array &$result): void
+    private function fillCareers(array $levels, bool $dryRun, array &$result): void
     {
         $careers = Career::query()->whereKey(array_keys($levels))->get()->keyBy('id');
 
@@ -195,18 +194,48 @@ final class FillPlanFactsFromSii
         return is_numeric($value) ? (int) $value : null;
     }
 
-    private function date(string $value): ?string
+    /**
+     * La fecha de un renglón, o null si viene vacía, es el año 9999 («sin término») o no se entiende; esta última se
+     * anota en `unreadable_dates`.
+     *
+     * @param  array<string, mixed>  $result
+     */
+    private function readDate(string $value, string $label, array &$result): ?string
+    {
+        [$date, $understood] = $this->date($value);
+
+        if (! $understood) {
+            $result['unreadable_dates'][] = "{$label}: «".trim($value).'»';
+        }
+
+        return $date;
+    }
+
+    /**
+     * Estricta: solo `Y-m-d` o `d/m/Y`, sin desbordes (30/02 no vale). El año 9999 es «sin término» y vacío es nada.
+     *
+     * @return array{0: ?string, 1: bool} la fecha (Y-m-d) y si se entendió
+     */
+    private function date(string $value): array
     {
         $value = trim($value);
 
         if ($value === '') {
-            return null;
+            return [null, true];
         }
 
-        try {
-            return CarbonImmutable::parse($value)->toDateString();
-        } catch (Throwable) {
-            return null;
+        foreach (['Y-m-d', 'd/m/Y'] as $format) {
+            try {
+                $date = CarbonImmutable::createFromFormat('!'.$format, $value);
+            } catch (InvalidFormatException) {
+                continue;
+            }
+
+            if ($date !== null && $date !== false && $date->format($format) === $value) {
+                return [$date->year >= 9999 ? null : $date->toDateString(), true];
+            }
         }
+
+        return [null, false];
     }
 }

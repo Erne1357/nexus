@@ -60,7 +60,7 @@ final class FillPlanFactsFromSiiCommand extends Command
 
         $this->table(['Plan', 'Campos', 'Fuente'], $table);
 
-        foreach (['differs' => 'Difiere de lo que ya tiene Nexus (no se tocó)', 'conflicts' => 'Contradicción en el SII', 'unmatched_rows' => 'Renglones del SII sin plan en Nexus', 'plans_without_row' => 'Planes de Nexus sin renglón en el SII'] as $key => $title) {
+        foreach (['differs' => 'Difiere de lo que ya tiene Nexus (no se tocó)', 'conflicts' => 'Contradicción en el SII', 'unmatched_rows' => 'Renglones del SII sin plan en Nexus', 'plans_without_row' => 'Planes de Nexus sin renglón en el SII', 'unreadable_dates' => 'Fecha que no se entiende (no se escribió)'] as $key => $title) {
             if ($result[$key] !== []) {
                 $this->warn($title.' ('.count($result[$key]).'): '.implode('; ', $result[$key]));
             }
