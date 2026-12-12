@@ -85,7 +85,7 @@ it('«Marcar plan revisado» va deshabilitado con su motivo y la página dice qu
 
     StudyPlanSubjectPending::query()->update(['resolved_at' => now()]);
 
-    $page->call('markPlan')->assertHasNoErrors()->assertSeeText('Revisado por Sara Escolar')->assertSeeHtml('data-testid="unmark-plan"');
+    $page->call('markPlan')->assertHasNoErrors()->assertSeeText('Revisado por Sara ·')->assertSeeHtml('data-testid="unmark-plan"');
 
     expect(CatalogReviewMark::query()->where('record_id', $this->plan->id)->count())->toBe(1);
 
