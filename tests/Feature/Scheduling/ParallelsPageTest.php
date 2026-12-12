@@ -263,7 +263,15 @@ it('el error de la Action se muestra en su lugar', function () {
         ->assertHasErrors('groups')
         ->assertSet('showDrawer', true)
         ->assertSeeHtml('data-testid="parallels-error"')
-        ->assertSee('IIND no está activa u ofrecida en C1 (HC-13).');
+        ->assertSee('IIND no se ofrece en C1 (HC-13).');
+});
+
+it('CV20 y HC-13: una carrera inactiva que se sigue ofreciendo en el campus no impide armar', function () {
+    $this->iind->update(['is_active' => false]);
+
+    parallelsPageOpen(parallelsPageAs($this->jefe))
+        ->call('arm')
+        ->assertHasNoErrors('groups');
 });
 
 it('con la carga no editable lo dice y no deja armar', function () {

@@ -17,7 +17,7 @@ use LogicException;
  * Foto en memoria de lo que el validador revisa en un periodo (tarea 3.2): los grupos y sesiones de la modalidad que se
  * valida, de todos sus campus (M1), más los grupos con docente de otras modalidades del periodo (HC-01 cruza campus y
  * modalidades) y los que usan salón, y las materias, salones, docentes, bloqueos, cupos, préstamos, perfiles de las
- * modalidades, carreras ofrecidas y planes activos que las reglas consultan. Cada regla lee el perfil de la modalidad
+ * modalidades, carreras ofrecidas y planes en uso (CV20) que las reglas consultan. Cada regla lee el perfil de la modalidad
  * del grupo (profile()). Las reglas son puras: leen esta foto y nunca la base, así que se prueban sin base y el editor puede
  * preguntar «¿y si…?» sin escribir (withSession(), withTeacher()). La arma ScheduleStateQuery o, en las pruebas,
  * ScheduleStateBuilder. Inmutable: los with…() devuelven otra foto.
@@ -49,7 +49,7 @@ final class ScheduleState
      * @param  array<string, list<StateRoomLoan>>  $loans  por grupo
      * @param  array<string, ModalityProfile>  $profiles  por modalidad
      * @param  array<string, true>  $offerings  llaves «carrera|campus» de las carreras ofrecidas
-     * @param  array<string, true>  $activePlans  ids de los planes activos
+     * @param  array<string, true>  $activePlans  ids de los planes en uso (CV20)
      * @param  array<string, mixed>  $settings  parámetros (`staffing.extra_hours_tolerance`…)
      * @param  array<string, string>  $campusCodes  clave de cada campus, por id (para los mensajes)
      * @param  array<string, list<array{string, string, string, int}>>  $typicalStudentSemesters  por grupo, los [modalidad, campus, plan, semestre] del alumno tipo en que cuenta, si no es solo el suyo

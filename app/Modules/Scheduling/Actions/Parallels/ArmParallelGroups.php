@@ -283,8 +283,8 @@ final class ArmParallelGroups
                 throw ValidationException::withMessages(['groups' => "{$career->code} no tiene aceptada su parte con {$subject->name} en {$campus->code}: acéptala antes de armar."]);
             }
 
-            if (! $career->is_active || $career->trashed() || ! $offered->has($id)) {
-                throw ValidationException::withMessages(['groups' => "{$career->code} no está activa u ofrecida en {$campus->code} (HC-13)."]);
+            if ($career->trashed() || ! $offered->has($id)) {
+                throw ValidationException::withMessages(['groups' => "{$career->code} no se ofrece en {$campus->code} (HC-13)."]);
             }
         }
 

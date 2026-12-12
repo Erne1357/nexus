@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
@@ -69,6 +70,7 @@ final class ScheduleEditorQuery
         private readonly TeacherScheduleQuery $teacherSchedules,
         private readonly RoomScheduleQuery $roomSchedules,
         private readonly GroupQuotasQuery $quotas,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     public function term(string $id): Term
@@ -162,7 +164,7 @@ final class ScheduleEditorQuery
         $placement = StudyPlanSubject::query()
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->where('study_plans.career_id', $career)
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->ids())
             ->where('study_plan_subjects.subject_id', $group->subject_id)
             ->orderByDesc('study_plans.is_current')
             ->first(['study_plan_subjects.study_plan_id', 'study_plan_subjects.semester']);

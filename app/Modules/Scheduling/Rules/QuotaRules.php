@@ -104,17 +104,18 @@ final class QuotaRules
     }
 
     /**
-     * La carrera, para ganar un cupo nuevo, está activa, sin borrar y se ofrece activa en el campus del grupo.
+     * La carrera, para ganar un cupo nuevo, está sin borrar y se ofrece activa en el campus del grupo (HC-13; que la carrera
+     * esté inactiva no cuenta, CV20: solo cierra el nuevo ingreso).
      *
      * @throws ValidationException
      */
     public function ensureOffered(Career $career, Group $group): void
     {
-        $offered = ! $career->trashed() && $career->is_active
+        $offered = ! $career->trashed()
             && CareerCampus::query()->where('career_id', $career->getKey())->where('campus_id', $group->campus_id)->where('is_active', true)->exists();
 
         if (! $offered) {
-            throw ValidationException::withMessages(["quotas.{$career->getKey()}" => 'La carrera no está activa u ofrecida en el campus del grupo.']);
+            throw ValidationException::withMessages(["quotas.{$career->getKey()}" => 'La carrera no se ofrece en el campus del grupo.']);
         }
     }
 

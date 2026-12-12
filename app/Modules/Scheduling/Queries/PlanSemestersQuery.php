@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
@@ -41,6 +42,8 @@ use Illuminate\Database\Query\JoinClause;
  */
 final class PlanSemestersQuery
 {
+    public function __construct(private readonly StudyPlansInUseQuery $plansInUse) {}
+
     /**
      * @return list<array{id: string, code: string, name: string}>
      */
@@ -127,7 +130,7 @@ final class PlanSemestersQuery
     }
 
     /**
-     * Los planes activos de la carrera y, con periodo, campus y modalidad, los inactivos con grupos sin cancelar en ellos.
+     * Los planes en uso de la carrera (CV20) y, con periodo, campus y modalidad, los inactivos con grupos sin cancelar en ellos.
      *
      * @return Builder<StudyPlan>
      */
@@ -135,7 +138,7 @@ final class PlanSemestersQuery
     {
         return StudyPlan::query()
             ->where('career_id', $career->id)
-            ->where(fn (Builder $plans) => $plans->where('is_active', true)
+            ->where(fn (Builder $plans) => $plans->whereIn('id', $this->plansInUse->ids())
                 ->when($term !== null && $campus !== null && $modality !== null, fn (Builder $withGroups) => $withGroups->orWhereIn('id', Group::query()->active()
                     ->where('term_id', $term?->id)->where('modality_id', $modality?->id)->where('campus_id', $campus?->id)->where('owner_career_id', $career->id)->select('study_plan_id'))));
     }
@@ -155,7 +158,6 @@ final class PlanSemestersQuery
                 ->join('modalities as page_modality', fn (JoinClause $join) => $join->where('page_modality.id', $modality->id))
                 ->where('career_campus.campus_id', $campus->id)
                 ->where('career_campus.is_active', true)
-                ->where('offered.is_active', true)
                 ->select('career_campus.career_id'),
             SchedulingPermission::ScheduleView,
             ['modality' => 'page_modality.id', 'unit' => 'offered.department_id', 'career' => 'career_campus.career_id'],

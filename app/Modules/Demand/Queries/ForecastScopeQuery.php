@@ -6,6 +6,7 @@ use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use Illuminate\Support\Collection;
@@ -27,6 +28,8 @@ use Illuminate\Support\Collection;
  */
 final class ForecastScopeQuery
 {
+    public function __construct(private readonly StudyPlansInUseQuery $plansInUse) {}
+
     /**
      * Los tipos de materia que no entran a la proyección (igual que la propuesta).
      *
@@ -39,8 +42,8 @@ final class ForecastScopeQuery
      */
     public function careers(): Collection
     {
+        // CV20: no se mira `careers.is_active`; una carrera inactiva puede tener alumnos y decide su oferta.
         return Career::query()
-            ->where('is_active', true)
             ->whereIn('id', CareerCampus::query()
                 ->select('career_id')
                 ->where('is_active', true)
@@ -76,7 +79,7 @@ final class ForecastScopeQuery
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->join('subjects', 'subjects.id', '=', 'study_plan_subjects.subject_id')
             ->where('study_plans.career_id', $career->getKey())
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->ids())
             ->whereNull('study_plans.deleted_at')
             ->where('subjects.is_active', true)
             ->whereNull('subjects.deleted_at')
@@ -94,9 +97,11 @@ final class ForecastScopeQuery
                 'subjects.department_id',
                 'study_plan_subjects.specialty_id',
                 'study_plans.is_current',
+                'study_plans.is_active as plan_is_active',
             ]);
 
-        $currentPlanSemester = $placements->filter(fn (object $row): bool => (bool) $row->is_current)
+        // CV20: un plan inactivo no recibe nuevo ingreso, así que no es el «plan vigente» de la materia aunque esté marcado.
+        $currentPlanSemester = $placements->filter(fn (object $row): bool => (bool) $row->is_current && (bool) $row->plan_is_active)
             ->mapWithKeys(fn (object $row): array => [$row->subject_id => (int) $row->semester])
             ->all();
 

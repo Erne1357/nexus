@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Queries;
 
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\AgreementKind;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
@@ -51,6 +52,7 @@ final class AgreementsInboxQuery
         private readonly RoomScheduleQuery $rooms,
         private readonly RoomLoanFree $free,
         private readonly AgreementPlaceQuery $place,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -376,7 +378,7 @@ final class AgreementsInboxQuery
 
     /**
      * Dónde está el grupo: su semestre y el plan de la carrera dueña, y los semestres en que la carrera del cupo lleva
-     * la materia en sus planes vigentes (activos y sin borrar), del plan actual al más viejo.
+     * la materia en sus planes vigentes (en uso y sin borrar, CV20), del plan actual al más viejo.
      *
      * @return array{semester: int, plan: string, owner: string, career: list<array{plan: string, semester: int}>}
      */
@@ -385,7 +387,7 @@ final class AgreementsInboxQuery
         $career = $agreement->career_id === null ? [] : StudyPlanSubject::query()
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->where('study_plans.career_id', $agreement->career_id)
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->ids())
             ->whereNull('study_plans.deleted_at')
             ->where('study_plan_subjects.subject_id', $group->subject_id)
             ->orderByDesc('study_plans.is_current')

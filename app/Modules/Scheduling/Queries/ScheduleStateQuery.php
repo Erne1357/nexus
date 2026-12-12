@@ -3,8 +3,8 @@
 namespace App\Modules\Scheduling\Queries;
 
 use App\Modules\Academic\Models\CareerCampus;
-use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Queries\RoomLoansQuery;
@@ -69,6 +69,7 @@ final class ScheduleStateQuery
     public function __construct(
         private readonly RoomLoansQuery $roomLoans,
         private readonly SelectionCsvHours $csvHours,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -140,8 +141,10 @@ final class ScheduleStateQuery
         CareerCampus::query()->where('is_active', true)->get(['career_id', 'campus_id'])
             ->each(fn (CareerCampus $offering) => $builder->offering($offering->career_id, $offering->campus_id));
 
-        StudyPlan::query()->where('is_active', true)->pluck('id')
-            ->each(fn (string $id) => $builder->activePlan($id));
+        // CV20: un plan inactivo con alumnos activos sigue en uso.
+        foreach ($this->plansInUse->ids() as $id) {
+            $builder->activePlan($id);
+        }
 
         Setting::query()->where('scope', SettingScope::Global)->whereNull('scope_id')
             ->where(function (Builder $query): void {

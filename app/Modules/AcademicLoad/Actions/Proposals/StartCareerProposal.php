@@ -5,6 +5,7 @@ namespace App\Modules\AcademicLoad\Actions\Proposals;
 use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\ProposalStatus;
 use App\Modules\AcademicLoad\Events\CareerProposalStarted;
 use App\Modules\AcademicLoad\Models\CareerProposal;
@@ -67,6 +68,7 @@ final class StartCareerProposal
         private readonly ProposalAvailability $availability,
         private readonly DemandForecastsQuery $forecasts,
         private readonly ProposalPackageRules $packageRules,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -203,7 +205,7 @@ final class StartCareerProposal
     }
 
     /**
-     * Las materias activas de la retícula de los planes activos de la carrera, sin lo borrado ni lo quitado de la
+     * Las materias activas de la retícula de los planes en uso de la carrera (CV20), sin lo borrado ni lo quitado de la
      * retícula, una vez cada una: la del primer plan por clave. Sin residencia, servicio social ni actividades
      * complementarias, que no abren grupos de clase, y sin las materias sin horas de clase, tengan o no capturado
      * su tipo, porque el SII no lo trae (confirmado el 2 de noviembre de 2026).
@@ -216,7 +218,7 @@ final class StartCareerProposal
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->join('subjects', 'subjects.id', '=', 'study_plan_subjects.subject_id')
             ->where('study_plans.career_id', $career->getKey())
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->ids())
             ->whereNull('study_plans.deleted_at')
             ->where('subjects.is_active', true)
             ->whereNull('subjects.deleted_at')

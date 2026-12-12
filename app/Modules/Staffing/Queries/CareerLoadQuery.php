@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Queries;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Models\Modality;
@@ -29,8 +30,10 @@ use Illuminate\Support\Str;
  */
 final class CareerLoadQuery
 {
+    public function __construct(private readonly StudyPlansInUseQuery $plansInUse) {}
+
     /**
-     * VC-S1: las carreras activas cuya carga puede validar el usuario en la modalidad, por clave.
+     * VC-S1: las carreras activas, o inactivas con un plan en uso (CV20), cuya carga puede validar el usuario en la modalidad, por clave.
      *
      * @return Collection<int, Career>
      */
@@ -40,7 +43,8 @@ final class CareerLoadQuery
         $campuses = $actor->campuses()->modelKeys();
 
         return Career::query()
-            ->where('is_active', true)
+            ->where(fn ($careers) => $careers->where('is_active', true)
+                ->orWhereHas('studyPlans', fn ($plans) => $plans->whereIn('study_plans.id', $this->plansInUse->ids())))
             ->orderBy('code')
             ->get()
             ->filter(fn (Career $career): bool => $actor->allows(StaffingPermission::LoadValidationCareer, Target::of(campus: $campuses, modality: $modalityId, career: $career->getKey())))
@@ -118,7 +122,7 @@ final class CareerLoadQuery
     }
 
     /**
-     * VC-02: las materias de los planes activos de la carrera que no tienen ningún grupo no cancelado de la carrera en
+     * VC-02: las materias de los planes en uso de la carrera (CV20) que no tienen ningún grupo no cancelado de la carrera en
      * el periodo y la modalidad, por semestre y nombre.
      *
      * @return Collection<int, Subject>
@@ -126,7 +130,7 @@ final class CareerLoadQuery
     public function missingSubjects(string $termId, string $modalityId, string $careerId): Collection
     {
         $placements = StudyPlanSubject::query()
-            ->whereHas('studyPlan', fn ($query) => $query->where('career_id', $careerId)->where('is_active', true))
+            ->whereHas('studyPlan', fn ($query) => $query->where('career_id', $careerId)->whereIn('study_plans.id', $this->plansInUse->ids()))
             ->whereNotIn('subject_id', Group::query()->active()
                 ->where('term_id', $termId)
                 ->where('modality_id', $modalityId)
