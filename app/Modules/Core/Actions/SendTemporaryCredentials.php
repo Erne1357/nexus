@@ -6,6 +6,7 @@ use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\TemporaryCredentials;
 use App\Modules\Core\Queries\MailConnectionQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\DefaultPassword;
 use App\Modules\Core\Support\PasswordResetTokens;
@@ -41,6 +42,9 @@ use Random\Randomizer;
  * antes. Si se encola pero después la cola no lo puede entregar, la contraseña nueva ya quedó: el admin reintenta el
  * correo fallido en «Correos y colas» (llega la misma contraseña) o vuelve a mandar las credenciales (otra). Devuelve el
  * correo al que fue y si reemplazó una contraseña propia.
+ *
+ * D2 (confirmada el 11 de diciembre de 2026): con su envío (`core.temporary_credentials`) apagado la rechaza antes de tocar
+ * nada, porque la contraseña nueva solo le llega a la persona por ese correo y sin él quedaría fuera de su cuenta.
  */
 final class SendTemporaryCredentials
 {
@@ -67,6 +71,7 @@ final class SendTemporaryCredentials
     public function handle(User $user, User $actor, ?string $email = null): array
     {
         Gate::forUser($actor)->authorize('invite', $user);
+        MailDispatches::ensureEnabled(TemporaryCredentials::DISPATCH);
 
         return DB::transaction(function () use ($user, $actor, $email): array {
             $locked = User::query()->lockForUpdate()->findOrFail($user->getKey());

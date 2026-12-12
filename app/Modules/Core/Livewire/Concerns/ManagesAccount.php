@@ -11,8 +11,10 @@ use App\Modules\Core\Actions\UpdateUserProfile;
 use App\Modules\Core\Enums\DeactivationReason;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Queries\PeopleQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Core\Support\PasswordResetTokens;
@@ -30,6 +32,10 @@ use Throwable;
  * también invita, con `x-confirm`), según ADR-0023. Cada método vuelve a autorizar la ficha (RoleAssignmentPolicy) y
  * su ability de UserPolicy, porque una petición puede llegar con una página que abrió otra sesión. Los rechazos de las
  * reglas salen junto al campo o en un toast. El componente da `personId` y `use Toast`.
+ *
+ * D2 (confirmada el 11 de diciembre de 2026): «Enviar invitación» y «Restablecer y enviar por correo» solo mandan un correo,
+ * así que con su envío apagado el menú las deshabilita y las Actions las rechazan (su toast lo dice); «Reactivar» sí se
+ * hace y avisa que la invitación no salió.
  */
 trait ManagesAccount
 {
@@ -210,6 +216,7 @@ trait ManagesAccount
 
         $this->success('Cuenta reactivada', e(match (true) {
             $email !== null => "Invitación enviada a {$email}.",
+            $institutional && ! MailDispatches::enabled(AccessInvitation::MANUAL) => 'Queda sin acceso: la invitación no salió porque su envío está apagado en Correos y colas.',
             ! $institutional => 'Queda sin acceso: captura su correo institucional y mándale la invitación.',
             default => 'Queda sin acceso: la invitación no salió; mándala desde «Acciones».',
         }.' Sus puestos no regresan: nómbralo otra vez si hace falta.'));

@@ -14,6 +14,7 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
+use App\Modules\Students\Models\Student;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /*
@@ -168,6 +169,7 @@ describe('cuántos van revisados (CV7)', function () {
         $teacher = Teacher::factory()->adscribedTo($this->department)->adscribedTo($this->other, primary: false)->create();
         Teacher::factory()->adscribedTo($this->department)->create();
         $plan = StudyPlan::factory()->for(Career::factory()->create(['department_id' => $this->department->id]))->create();
+        Student::factory()->create(['study_plan_id' => $plan->id]); // CV21: solo se exigen los planes con un alumno activo
         $room = roomIn($campus, ['department_id' => $this->department->id]);
         roomIn(Campus::factory()->create(), ['department_id' => $this->department->id]);
         CatalogReviewMark::factory()->for($teachers, 'review')->on($teacher)->create();

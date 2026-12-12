@@ -60,7 +60,13 @@ function headLoadsByPosition(bool $on): void
     app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), $on);
 }
 
-beforeEach(fn () => headLoadsByPosition(true));
+beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation');
+    headLoadsByPosition(true);
+    // CE-03: la invitación al publicar (SEL-13) sale solo con su envío encendido.
+    mailDispatchOn('staffing.selection_invitation');
+});
 
 /**
  * Una selección en borrador del mundo de pruebas, con su horario de turnos de 30 minutos.

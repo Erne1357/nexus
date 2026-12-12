@@ -21,6 +21,8 @@ use Illuminate\Validation\ValidationException;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.temporary_credentials');
     Notification::fake();
     config(['mail.default' => 'smtp']);
     $this->sc = Department::factory()->create(['code' => 'SC']);

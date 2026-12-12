@@ -30,6 +30,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation', 'faculty.invitation_on_email_change');
     invitationsOnValidation();
     Notification::fake();
     $this->sc = Department::factory()->create(['code' => 'SC']);

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Notifications;
 
+use App\Modules\Core\Rules\MailDispatches;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -15,7 +16,7 @@ use Illuminate\Notifications\Notification;
  * (`Notification::route('mail', …)`, UpdateUserProfile), y sale de la cola después del commit. Usa el diseño de correo
  * de Nexus.
  */
-final class UserEmailChanged extends Notification implements ShouldQueue
+final class UserEmailChanged extends Notification implements HasMailDispatch, ShouldQueue
 {
     use Queueable;
 
@@ -27,6 +28,13 @@ final class UserEmailChanged extends Notification implements ShouldQueue
         public readonly ?string $newEmail,
     ) {
         $this->afterCommit();
+    }
+
+    public const string DISPATCH = 'core.email_changed';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
     }
 
     /**
@@ -42,6 +50,7 @@ final class UserEmailChanged extends Notification implements ShouldQueue
         $when = $this->changedAt->timezone(config('app.timezone'))->translatedFormat('j \d\e F \d\e Y \a \l\a\s H:i');
 
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Cambió el correo de tu cuenta de Nexus')
             ->greeting("Hola, {$this->name}")
             ->line("{$this->changedBy} cambió el correo de tu usuario {$this->username} en Nexus, el sistema académico del ITCJ, el {$when}.")

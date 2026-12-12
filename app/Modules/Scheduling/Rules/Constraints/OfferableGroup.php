@@ -7,7 +7,8 @@ use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Scheduling\Validation\Violation;
 
 /**
- * HC-13: solo se pueden crear grupos de materias activas de planes activos, en carreras ofrecidas en el campus.
+ * HC-13: solo se pueden crear grupos de materias activas de planes en uso (activos o con alumnos activos: un plan inactivo solo cierra el nuevo ingreso, CV20), en carreras
+ * ofrecidas en el campus.
  * Cada razón que no se cumple da su propio choque.
  */
 final class OfferableGroup implements Constraint
@@ -38,7 +39,7 @@ final class OfferableGroup implements Constraint
 
             if (! $state->isPlanActive($group->studyPlanId)) {
                 $reasons['plan_inactive'] = [
-                    "{$label} es de un plan de estudios que no está activo.",
+                    "{$label} es de un plan de estudios que no está en uso (inactivo y sin alumnos activos).",
                     ['study_plan_id' => $group->studyPlanId],
                 ];
             }

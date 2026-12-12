@@ -2,6 +2,7 @@
 
 namespace App\Modules\Academic\Rules;
 
+use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Queries\KeyLookup;
@@ -17,6 +18,7 @@ use Illuminate\Validation\ValidationException;
  *   vacío y único entre todas las carreras, también las borradas: la clave de una borrada sigue
  *   reservada.
  * - `department_id`: un departamento que existe y no está borrado (uno inactivo vale).
+ * - `level`: licenciatura, posgrado o vacío.
  */
 final class CareerRules
 {
@@ -75,5 +77,20 @@ final class CareerRules
     {
         return KeyLookup::find(Department::query(), $id)
             ?? throw ValidationException::withMessages(['department_id' => 'El departamento no existe o fue borrado.']);
+    }
+
+    /**
+     * El nivel de `$value` (el enum o su texto); vacío es «sin nivel».
+     *
+     * @throws ValidationException sobre `level`
+     */
+    public function level(mixed $value): ?CareerLevel
+    {
+        if ($value === null || $value === '' || $value instanceof CareerLevel) {
+            return $value === '' ? null : $value;
+        }
+
+        return (is_string($value) ? CareerLevel::tryFrom($value) : null)
+            ?? throw ValidationException::withMessages(['level' => 'El nivel debe ser licenciatura o posgrado.']);
     }
 }

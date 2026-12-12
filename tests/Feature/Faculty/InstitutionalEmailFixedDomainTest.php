@@ -155,6 +155,7 @@ describe('correo con «ñ» en el envío', function () {
         MailConnection::factory()->create(['access_token' => 'at-vigente', 'access_token_expires_at' => now()->addHour()]);
         Http::preventStrayRequests();
         Http::fake(['https://graph.microsoft.com/v1.0/me/sendMail' => Http::response(null, 202)]);
+        mailDispatchOn('core.access_invitation');
 
         Notification::route('mail', 'muñoz.peña@cdjuarez.tecnm.mx')->notifyNow(
             new AccessInvitation('MUPA800101XX1', 'Ana Muñoz', 'https://nexus.test/access/x', CarbonImmutable::now()->addDays(7)),

@@ -9,10 +9,13 @@ use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Links\EntityType;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Facilities\Actions\UpdateRoom;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
@@ -21,6 +24,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\CancelSelection;
 use App\Modules\Staffing\Actions\Selection\CreateSelection;
 use App\Modules\Staffing\Actions\Selection\ImportSelectionCsv;
+use App\Modules\Staffing\Actions\Selection\InviteSelectionTeachers;
 use App\Modules\Staffing\Actions\Selection\MoveSelectionTurn;
 use App\Modules\Staffing\Actions\Selection\PublishSelection;
 use App\Modules\Staffing\Actions\Selection\RecomputeSelectionOrder;
@@ -33,10 +37,11 @@ use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
+use App\Modules\Staffing\Notifications\SelectionCancelled;
+use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\OpenSelectionsQuery;
 use App\Modules\Staffing\Queries\SelectionGroupsQuery;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
-use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -431,6 +436,7 @@ new #[Title('Orden de selección')] class extends Component
         $selection = $this->selection();
         $data = [
             'selection' => $selection,
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             'terms' => Term::query()->orderByDesc('starts_on')->get(['id', 'name', 'code']),
             'modalities' => Modality::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'departments' => Department::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
@@ -468,17 +474,25 @@ new #[Title('Orden de selección')] class extends Component
         $data['returnable'] = MoveSelectionTurn::selectionRefusal($selection) === null;
         // El mismo aviso que el cajón de «Turnos del día»: la hora elegida hace empezar antes la selección.
         $data['moveStartsEarlier'] = $this->showMove && MoveSelectionTurn::startsSelectionEarlier($selection, rescue(fn () => CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->moveOn} {$this->moveAt}", config('app.timezone')) ?: null, null, false));
-        // SEL-24: el monitor y el modal de cancelar no prometen correos con el automático apagado.
-        $data['mailAutomatic'] = SelectionMail::automatic();
+        // CE-03: los textos no prometen un correo cuyo envío está apagado.
+        $data['mailOn'] = [
+            'invitation' => MailDispatches::enabled(InviteSelectionTeachers::DISPATCH),
+            'turnPublished' => MailDispatches::enabled(SelectionTurnPublished::PUBLISHED),
+            'turnChanged' => MailDispatches::enabled(SelectionTurnPublished::CHANGED),
+            'cancelled' => MailDispatches::enabled(SelectionCancelled::DISPATCH),
+            // D2: «Enviar/Reenviar invitación» del monitor solo manda el correo de `core.access_invitation`.
+            'manualInvitation' => MailDispatches::enabled(AccessInvitation::MANUAL),
+        ];
 
         return $data;
     }
 
     /**
-     * «Enviar invitación» o «Reenviar invitación» del monitor (SEL-13, SEL-24) a un docente de la cola sin acceso: con
+     * «Enviar invitación» o «Reenviar invitación» del monitor (SEL-13) a un docente de la cola sin acceso: con
      * correo institucional, la de siempre (la del admin si la puede mandar, CF-07; si no, la de AC-07); sin él, a su
-     * correo personal (InviteTeacherAccess::resendToPersonal). Sale aunque los correos automáticos del orden de selección
-     * estén apagados. Quién puede lo decide TeacherPolicy (`inviteAccess`). Un rechazo, en un toast.
+     * correo personal (InviteTeacherAccess::resendToPersonal). Es del envío `core.access_invitation` (CE-03), no del de
+     * la publicación; con él apagado el botón sale deshabilitado y las Actions lo rechazan (D2). Quién puede lo decide
+     * TeacherPolicy (`inviteAccess`). Un rechazo, en un toast.
      */
     public function resendInvitation(string $teacherId, InviteTeacherAccess $invite): void
     {

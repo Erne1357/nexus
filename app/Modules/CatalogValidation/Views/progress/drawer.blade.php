@@ -66,6 +66,9 @@
 
     <footer class="sticky bottom-0 flex flex-wrap items-center justify-end gap-2 border-t border-base-300 bg-base-100 px-5 py-3">
         @php($reason = $row['remind_blocked_reason'])
+        @unless ($reminderMailOn)
+            <x-core::dispatch-off-hint :can-see-log="$canSeeLog" text="Envío apagado en Correos y colas: el recordatorio llega solo por la campana." class="me-auto" data-testid="drawer-remind-off" />
+        @endunless
         <x-button label="Recordar" icon="o-bell" wire:click="remind('{{ $department->id }}')" spinner="remind('{{ $department->id }}')" :disabled="$reason !== null" :title="$reason" data-testid="drawer-remind" />
         <x-button label="Abrir revisión" icon="o-arrow-top-right-on-square" :link="route('catalog-validation.review', ['department' => $department->id])" class="btn-primary" data-testid="drawer-review" />
     </footer>

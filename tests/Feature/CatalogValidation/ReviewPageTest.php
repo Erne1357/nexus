@@ -30,6 +30,7 @@ use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Faculty\Queries\TeacherTermReadinessQuery;
+use App\Modules\Students\Models\Student;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -350,23 +351,25 @@ describe('lista de un catálogo', function () {
             ->assertSet('segment', 'por-revisar')
             ->assertSee('SCD-1027')->assertSee('Programación Orientada a Objetos')->assertDontSee('SCA-1002')
             ->assertSee('AEF-1009')
-            ->set('segment', 'todos')->assertSee('SCA-1002')->assertSee('Inactivo')
+            ->set('segment', 'todas')->assertSee('SCA-1002')->assertSee('Inactivo')
             ->set('search', 'Redes')->assertSee('SCA-1002')->assertDontSee('SCD-1027');
     });
 
     it('filtra por observación abierta con «Con observación»', function () {
         CatalogReviewFlag::factory()->on($this->subject)->create(['review_id' => reviewOf(Catalog::Subjects)->id, 'flag' => ReviewFlag::MissingData]);
 
-        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todos'])
-            ->assertSee('Faltan datos')->assertSee('SCA-1002')
-            ->set('segment', 'con-observacion')->assertSee('SCD-1027')->assertDontSee('SCA-1002');
+        // 1.169 (C10) + ronda final: Materias tiene Por revisar · Por colocar · Sueltas · Con observación · Todas.
+        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todas'])
+            ->assertSee('Faltan datos')->assertSee('SCA-1002')->assertSee('SCD-1027')
+            ->assertSeeHtml('data-testid="segment-con-observacion"');
     });
 
     it('lista las columnas propias de salones, planes, carreras y docentes', function () {
         $building = Building::factory()->create(['campus_id' => $this->campus->id, 'code' => 'ED-K']);
         Room::factory()->for($building)->create(['code' => 'K-201', 'capacity' => 38, 'department_id' => $this->sis->id]);
         $career = Career::factory()->create(['code' => 'ISC', 'name' => 'Sistemas Computacionales', 'department_id' => $this->sis->id]);
-        StudyPlan::factory()->create(['code' => 'ISIC-2010', 'career_id' => $career->id]);
+        $plan = StudyPlan::factory()->create(['code' => 'ISIC-2010', 'career_id' => $career->id]);
+        Student::factory()->create(['study_plan_id' => $plan->id]); // CV21: el plan es obligatorio con un alumno activo y se ve al entrar
         Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => '04230', 'name' => 'Ana Torres']);
 
         reviewPage($this->jefe, ['catalogo' => 'rooms'])->assertSee('K-201')->assertSee('ED-K')->assertSee('38');
@@ -916,7 +919,7 @@ describe('marcas de revisado (CV7)', function () {
         expect(CatalogReviewMark::query()->where('record_id', $this->subject->id)->exists())->toBeTrue()
             ->and(reviewOf(Catalog::Subjects)->status)->toBe(ReviewStatus::InReview);
 
-        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todos'])->assertSeeHtml("wire:click=\"setReviewed('{$this->subject->id}', false)\"")->call('setReviewed', $this->subject->id, false)->assertHasNoErrors();
+        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todas'])->assertSeeHtml("wire:click=\"setReviewed('{$this->subject->id}', false)\"")->call('setReviewed', $this->subject->id, false)->assertHasNoErrors();
 
         expect(CatalogReviewMark::query()->where('record_id', $this->subject->id)->exists())->toBeFalse();
     });
@@ -989,16 +992,16 @@ describe('marcas de revisado (CV7)', function () {
         reviewPage($this->escolares, ['catalogo' => 'subjects'])
             ->assertSet('segment', 'por-revisar')
             ->assertSeeHtml('data-testid="segment-por-revisar"')
-            ->assertSeeInOrder(['Por revisar', '2', 'Revisados', '1', 'Con observación', '0', 'Todos', '4'])
+            ->assertSeeInOrder(['Por revisar', '2', 'Por colocar', '0', 'Sueltas', '4', 'Todas', '4'])
             ->assertSee('SCD-1099')->assertDontSee('SCA-1002')->assertDontSee('SCD-1027')
-            ->set('segment', 'revisados')->assertSee('SCD-1027')->assertDontSee('SCA-1002')->assertDontSee('SCD-1099')
+            ->set('segment', 'todas')->assertSee('SCD-1027')->assertSee('SCA-1002')->assertSee('SCD-1099')
             ->set('segment', 'nada')->assertSet('segment', 'por-revisar');
     });
 
     it('sin nada por revisar la lista abre en «Todos», y «Por revisar» vacío dice «Revisaste los N» con Validar catálogo', function () {
         reviewMarkAll(Catalog::Subjects);
 
-        reviewPage($this->escolares, ['catalogo' => 'subjects'])->assertSet('segment', 'todos')->assertSee('SCD-1027');
+        reviewPage($this->escolares, ['catalogo' => 'subjects'])->assertSet('segment', 'todas')->assertSee('SCD-1027');
 
         reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'por-revisar'])
             ->assertSeeHtml('data-testid="all-reviewed"')
@@ -1205,7 +1208,7 @@ describe('revisión por registro (opción A)', function () {
         $laura = User::factory()->create(['name' => 'Laura Ramos']);
         CatalogReviewMark::factory()->for(reviewOf(Catalog::Subjects), 'review')->on($this->subject)->create(['reviewed_by' => $laura->id, 'reviewed_at' => now()]);
 
-        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todos'])
+        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todas'])
             ->assertSee('Laura · 10 nov., 18:40')
             ->assertSee('Lo marcó Laura Ramos el 10 nov. 2026, 18:40.')
             ->assertSeeHtml("wire:click=\"setReviewed('{$this->subject->id}', false)\"")
@@ -1323,7 +1326,7 @@ describe('revisión por registro (opción A)', function () {
     it('CV7: un inactivo sin marca no se revisa: sin casilla, sin «Por revisar» y fuera de los pendientes', function () {
         $inactive = Subject::where('code', 'SCA-1002')->sole();
 
-        $html = reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todos'])
+        $html = reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todas'])
             ->assertSee('Inactivo: no se revisa')
             ->assertDontSeeHtml('data-testid="select-SCA-1002"')
             ->assertDontSeeHtml('data-testid="mark-SCA-1002"')
@@ -1333,7 +1336,7 @@ describe('revisión por registro (opción A)', function () {
         expect(str($html)->after('data-row="'.$inactive->id.'"')->before('>')->contains('data-pending'))->toBeFalse()
             ->and(substr_count(str($html)->after('data-testid="record-cards"')->toString(), 'Por revisar'))->toBe(2);
 
-        reviewPage(User::factory()->admin()->create(), ['department' => ReviewOwner::SCHOOL_SERVICES, 'catalogo' => 'subjects', 'revision' => 'todos'])
+        reviewPage(User::factory()->admin()->create(), ['department' => ReviewOwner::SCHOOL_SERVICES, 'catalogo' => 'subjects', 'revision' => 'todas'])
             ->assertSee('Inactivo: no se revisa');
     });
 

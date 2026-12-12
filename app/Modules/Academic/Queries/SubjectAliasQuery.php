@@ -3,6 +3,7 @@
 namespace App\Modules\Academic\Queries;
 
 use App\Modules\Academic\Models\SubjectAlias;
+use Illuminate\Support\Facades\DB;
 
 /**
  * La clave del SII de las materias de una retícula (regla D8-bis, confirmada el 22 de noviembre de 2026): el alias de la
@@ -46,6 +47,55 @@ final class SubjectAliasQuery
         }
 
         return $aliases;
+    }
+
+    /**
+     * La clave principal de cada materia (meta 8): su alias del SII en `$planId` si es distinto de su clave; si no, el menor
+     * alias de la materia en cualquier plan (o sin plan); si no, su propia clave. `secondary` es la clave de Nexus cuando
+     * `primary` es un alias. Una consulta.
+     *
+     * @param  list<string>  $subjectIds
+     * @return array<string, array{primary: string, secondary: ?string}>
+     */
+    public function primaryCodes(array $subjectIds, ?string $planId = null): array
+    {
+        if ($subjectIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('subjects')
+            ->leftJoin('subject_aliases', fn ($join) => $join->on('subject_aliases.subject_id', '=', 'subjects.id')->whereColumn('subject_aliases.code', '!=', 'subjects.code'))
+            ->whereIn('subjects.id', array_values(array_unique($subjectIds)))
+            ->get(['subjects.id', 'subjects.code', 'subject_aliases.code as alias', 'subject_aliases.study_plan_id']);
+
+        $codes = [];
+        $inPlan = [];
+        $lowest = [];
+
+        foreach ($rows as $row) {
+            $codes[$row->id] = $row->code;
+
+            if ($row->alias === null) {
+                continue;
+            }
+
+            if ($planId !== null && $row->study_plan_id === $planId && (! isset($inPlan[$row->id]) || $row->alias < $inPlan[$row->id])) {
+                $inPlan[$row->id] = $row->alias;
+            }
+
+            if (! isset($lowest[$row->id]) || $row->alias < $lowest[$row->id]) {
+                $lowest[$row->id] = $row->alias;
+            }
+        }
+
+        $result = [];
+
+        foreach ($codes as $id => $code) {
+            $primary = $inPlan[$id] ?? $lowest[$id] ?? $code;
+            $result[$id] = ['primary' => $primary, 'secondary' => $primary === $code ? null : $code];
+        }
+
+        return $result;
     }
 
     /**

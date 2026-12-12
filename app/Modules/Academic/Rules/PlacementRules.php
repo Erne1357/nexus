@@ -53,12 +53,13 @@ final class PlacementRules
      * La posición que deja una materia al final de su semestre (D21). Bloquea las filas del semestre. Si alguna no
      * tiene posición (se creó antes de D21 o el SII no trajo renglón), numera primero todo el semestre 1..n en el orden
      * en que se ve (posición, las nulas al final, y clave de materia): así «al final» lo es de verdad y nada cambia de
-     * lugar. La numeración no deja bitácora: no cambia el orden que ya se veía.
+     * lugar. No cuenta las materias borradas del catálogo: no se ven en el editor (supuesto por confirmar, #278). La numeración no deja bitácora: no cambia el orden que ya se veía.
      */
     public function endOfSemester(StudyPlan $plan, int $semester): int
     {
         $positions = StudyPlanSubject::query()
             ->join('subjects', 'subjects.id', '=', 'study_plan_subjects.subject_id')
+            ->whereNull('subjects.deleted_at')
             ->where('study_plan_subjects.study_plan_id', $plan->getKey())
             ->where('study_plan_subjects.semester', $semester)
             ->orderByRaw('study_plan_subjects.position asc nulls last')

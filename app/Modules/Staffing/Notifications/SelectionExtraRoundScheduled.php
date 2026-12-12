@@ -2,7 +2,9 @@
 
 namespace App\Modules\Staffing\Notifications;
 
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,13 +13,20 @@ use Illuminate\Notifications\Messages\MailMessage;
  * Llega al docente que no cerró su turno cuando se arma la ronda extra, con su nueva hora (diseño 6.3 y 6.9), por la
  * campana y por correo.
  */
-final class SelectionExtraRoundScheduled extends SelectionTeacherNotice
+final class SelectionExtraRoundScheduled extends SelectionTeacherNotice implements HasMailDispatch
 {
     public function __construct(
         private readonly string $termId,
         private readonly string $modalityId,
         private readonly CarbonImmutable $startsAt,
     ) {}
+
+    public const string DISPATCH = 'staffing.selection_extra_round';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
 
     public static function typeKey(): string
     {
@@ -47,6 +56,7 @@ final class SelectionExtraRoundScheduled extends SelectionTeacherNotice
         $start = $this->startsAt->setTimezone(SelectionSlots::TIMEZONE)->locale('es');
 
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Tienes un turno en la ronda extra de selección')
             ->greeting(self::greetingFor($notifiable))
             ->line('Tu carga quedó incompleta en tu turno, así que vuelves a elegir en la ronda extra, en el mismo orden.')

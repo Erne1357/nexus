@@ -18,7 +18,14 @@
             <div class="w-full sm:w-72">
                 <x-select label="Día" wire:model.live="day" :options="$dayOptions" data-testid="day-select" />
             </div>
-            <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" wire:click="askDayCredentials" spinner="askDayCredentials" data-testid="day-credentials-all" />
+            @if ($credentialsOff)
+                <span class="flex flex-col gap-1">
+                    <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" disabled data-testid="day-credentials-all" />
+                    <x-core::dispatch-off-hint :can-see-log="$canSeeLog" data-testid="day-credentials-off" />
+                </span>
+            @else
+                <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" wire:click="askDayCredentials" spinner="askDayCredentials" data-testid="day-credentials-all" />
+            @endif
         </div>
 
         @if ($draft)
@@ -104,7 +111,10 @@
                                     @if ($row['refusals']['move'] === null)
                                         <x-button label="Lo carga el jefe" icon="o-user-minus" class="btn-ghost btn-sm" wire:click="askLoadedByHead('{{ $entryId }}')" spinner="askLoadedByHead('{{ $entryId }}')" aria-label="Pasar a {{ $name }} a «Lo carga el jefe»" data-testid="day-head-{{ $entryId }}" />
                                     @endif
-                                    @if ($blocker === null)
+                                    @if ($blocker === null && $credentialsOff)
+                                        <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" disabled aria-label="Enviar credenciales a {{ $name }}" aria-describedby="credentials-reason-{{ $entryId }}" data-testid="day-credentials-{{ $teacherId }}" />
+                                        <x-core::dispatch-off-hint :can-see-log="$canSeeLog" id="credentials-reason-{{ $entryId }}" data-testid="day-credentials-off-{{ $teacherId }}" />
+                                    @elseif ($blocker === null)
                                         <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" wire:click="askCredentials('{{ $teacherId }}')" spinner="askCredentials('{{ $teacherId }}')" aria-label="Enviar credenciales a {{ $name }}" data-testid="day-credentials-{{ $teacherId }}" />
                                     @else
                                         <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" disabled aria-label="Enviar credenciales a {{ $name }}" aria-describedby="credentials-reason-{{ $entryId }}" data-testid="day-credentials-{{ $teacherId }}" />
@@ -137,7 +147,7 @@
 
                 <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                     <p class="text-sm">Su turno: <span class="font-mono">{{ $current['entry']->slot_starts_at->setTimezone(config('app.timezone'))->format('H:i') }}</span> a <span class="font-mono">{{ $current['entry']->slot_ends_at->setTimezone(config('app.timezone'))->format('H:i') }}</span>.</p>
-                    <p class="text-sm text-neutral">Solo se recorre su fin. Los demás turnos se quedan a su hora y pueden encimarse con el suyo: eligen a la vez. Se le avisa su hora nueva por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                    <p class="text-sm text-neutral">Solo se recorre su fin. Los demás turnos se quedan a su hora y pueden encimarse con el suyo: eligen a la vez. Se le avisa su hora nueva por la campana{{ $turnChangeMail ? ' y por correo' : '' }}.</p>
                     <div class="flex flex-wrap gap-2" role="group" aria-label="Minutos de más">
                         @foreach ([5, 10, 20] as $add)
                             <x-button :label="'+'.$add.' min'" class="btn-outline max-sm:h-11" wire:click="extend({{ $add }})" spinner="extend({{ $add }})" data-testid="extend-turn-{{ $add }}" />
@@ -168,7 +178,7 @@
 
                 <div class="flex-1 space-y-4 px-5 pt-4 pb-6">
                     <p class="text-sm">Turno actual: <span class="font-mono">{{ $current['entry']->slot_starts_at->locale('es')->isoFormat('dddd D [de] MMMM, H:mm') }}</span> a <span class="font-mono">{{ $current['entry']->slot_ends_at->format('H:i') }}</span></p>
-                    <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Espera su turno» y se le avisa de su turno nuevo por la campana{{ $mailAutomatic ? ' y por correo' : '' }}.</p>
+                    <p class="text-sm text-neutral">El turno nuevo dura {{ $selection->slot_minutes }} minutos; puede encimarse con otro, que se queda a su hora. El docente vuelve a «Espera su turno» y se le avisa de su turno nuevo por la campana{{ $turnChangeMail ? ' y por correo' : '' }}.</p>
                     <div class="grid grid-cols-2 gap-3">
                         <x-input label="Empieza" type="date" wire:model.live="moveOn" data-testid="day-move-on" />
                         <x-input label="A las" type="time" wire:model.live="moveAt" data-testid="day-move-at" />

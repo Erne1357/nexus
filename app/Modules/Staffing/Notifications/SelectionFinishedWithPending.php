@@ -2,9 +2,11 @@
 
 namespace App\Modules\Staffing\Notifications;
 
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\PositionNotice;
 use App\Modules\Core\Notifications\PositionRef;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
@@ -15,9 +17,9 @@ use Illuminate\Notifications\Messages\MailMessage;
  *
  * CE-02 (confirmado el 26 de noviembre de 2026): compete al puesto (PositionNotice): su correo va al buzón del
  * nombramiento por el que lo recibe el jefe o el JPD y, sin buzón, espera; la campana llega igual. Sus canales los da
- * SelectionNotice::via(), que también apaga el correo con SEL-24.
+ * SelectionNotice::via(); el correo sale solo con su envío `staffing.selection_finished_pending` encendido (CE-03).
  */
-final class SelectionFinishedWithPending extends SelectionNotice implements PositionNotice
+final class SelectionFinishedWithPending extends SelectionNotice implements HasMailDispatch, PositionNotice
 {
     /**
      * @param  list<string>  $teachers
@@ -29,6 +31,13 @@ final class SelectionFinishedWithPending extends SelectionNotice implements Posi
         private readonly string $selectionId,
         private readonly array $teachers,
     ) {}
+
+    public const string DISPATCH = 'staffing.selection_finished_pending';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
 
     public static function typeKey(): string
     {
@@ -66,6 +75,7 @@ final class SelectionFinishedWithPending extends SelectionNotice implements Posi
     {
         $count = count($this->teachers);
         $mail = (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject("Terminó la selección de {$this->department}: {$count} sin resolver")
             ->greeting(self::greetingFor($notifiable))
             ->line("Terminó la orden de selección de carga de {$this->department}, con la ronda extra. ".($count === 1 ? 'Este docente no completó su carga:' : "Estos {$count} docentes no completaron su carga:"));

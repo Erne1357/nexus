@@ -588,6 +588,17 @@ El admin edita la retícula de un plan en `academic::pages.plan` (`/academic/pla
   Al final va «Nueva especialidad», con clave y nombre.
 - **El resaltado lo pinta el servidor** con `data-focus`, `data-me` y `data-on-chain`, que leen las mismas utilidades de la retícula del alumno. La retícula cambia con cada edición, y así no queda estado de Alpine desfasado.
 
+### Retícula del plan en la revisión
+La página del plan dentro de la revisión de Servicios Escolares (`catalog-validation::pages.review-plan`, tareas 1.166 a 1.168 y 1.170; CV22 a CV24). Reusa las piezas de «Retícula del plan (editor)» (`x-core::semester-grid`, el mosaico `academic::plan.tile`, el panel de requisitos) y cambia lo que rodea a la retícula:
+
+- **Encabezado:** «‹ Planes de estudio» regresa a la lista; debajo, las mismas pestañas de la revisión (Tablero, Materias, Planes de estudio, Carreras), el nombre de la carrera, la clave del plan en Mono, su tipo (Vigente, Especialidad, Histórico), Obligatorio u Opcional con los alumnos activos, y una línea de datos (vigencia, créditos, semestres, carga, materias y por colocar). A la derecha, «Por revisar» o «Revisado por …» y el botón «Marcar plan revisado» (`btn-primary`), deshabilitado con su motivo escrito cuando faltan materias por colocar (RE5).
+- **Bandeja «Por colocar»** a la izquierda de la retícula (arriba en menos de 768 px): una ficha por pendiente con clave del SII y de Nexus, horas y créditos, departamento y semestre sugerido. Cada ficha lleva «Colocar» (abre el modal «Agregar a la retícula», con el semestre) y «No es de este plan» (modal de confirmación, `btn-error`). Vacía dice «Nada por colocar» con una palomita.
+- **Especialidades abiertas:** un selector que muestra u oculta la banda de cada especialidad; la inactiva lleva su insignia. El resto de las bandas se ve plegado.
+- **Drawer de la materia** (`x-drawer` derecho): clave del SII arriba y «Nexus clave» debajo, aviso «También en N planes. Se revisa una vez y cuenta en todos.», los datos de la materia como formulario, su lugar (semestre, altura, tipo y especialidad), y lo que pide y quién la pide. Al pie «Quitar de la retícula…» y «Guardar». No lleva «Marcar revisada»: las materias se revisan con su plan (RE10).
+- **Con la revisión validada** todo queda de lectura y el motivo aparece escrito arriba (RE6); no hay botones deshabilitados sin motivo.
+- **En la lista de planes** «Revisar retícula» es un enlace bajo la clave del plan (no una columna de acciones): entre 768 y 1599 px la tabla pierde los créditos, los semestres y la carga, y «Editar» queda solo con su icono, para que lo importante entre sin desplazarse. En Carreras, la columna «Plan vigente» aparece desde 1800 px por lo mismo.
+- Todo usa tokens de tema (sin `dark:`); revisado en claro y oscuro a 390, 1024, 1440 y 1920 px.
+
 ### Retícula de la propuesta de carrera
 La vista «Retícula» de la propuesta de carrera (`academic-load::pages.proposal`), decidida por el usuario el 4 de noviembre de 2026 (maqueta C «Las dos»; maquetas en `.impeccable/mocks/proposal-grid/`). Usa las piezas de Core de "Retícula del alumno"; en [`grid.blade.php`](app/Modules/AcademicLoad/Views/proposal/grid.blade.php).
 

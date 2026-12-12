@@ -78,7 +78,7 @@ trait ReschedulesSelectionTurns
 
     /**
      * Ya confirmada la transacción, avisa a cada docente su turno con el aviso de la publicación (SelectionTurnPublished),
-     * por los canales que decide SEL-24. Un aviso que falla se reporta: no deshace el cambio ni detiene los demás.
+     * y su correo sale con el envío `staffing.selection_turn_changed` encendido (CE-03). Un aviso que falla se reporta: no deshace el cambio ni detiene los demás.
      *
      * @param  iterable<SelectionEntry>  $entries  con `teacher.user` cargado
      */
@@ -92,7 +92,7 @@ trait ReschedulesSelectionTurns
             }
 
             try {
-                $user->notify((new SelectionTurnPublished($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $entry->slot_starts_at, $entry->slot_ends_at))->ofSelection((string) $selection->getKey()));
+                $user->notify((new SelectionTurnPublished($selection->term_id, $selection->modality_id, (string) $selection->department()->value('name'), $entry->slot_starts_at, $entry->slot_ends_at, SelectionTurnPublished::CHANGED))->ofSelection((string) $selection->getKey()));
             } catch (Throwable $e) {
                 report($e);
             }
