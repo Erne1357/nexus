@@ -61,6 +61,8 @@ function headLoadsByPosition(bool $on): void
 }
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation');
     headLoadsByPosition(true);
     // CE-03: la invitación al publicar (SEL-13) sale solo con su envío encendido.
     mailDispatchOn('staffing.selection_invitation');

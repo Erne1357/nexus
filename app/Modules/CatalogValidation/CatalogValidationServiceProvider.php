@@ -253,7 +253,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 kind: MailDispatchKind::Manual,
                 trigger: 'Alguien presiona «Recordar» (a una jefatura) o «Recordar a todos los pendientes».',
                 recipients: 'Los jefes que todavía tienen catálogos pendientes, al correo de su puesto.',
-                whenOff: 'No sale el correo; la campana sí llega.',
+                whenOff: 'No sale el correo; la campana sí llega. «Recordar» sigue activo, muestra el aviso y dice que el recordatorio llegó solo por la campana.',
                 rules: ['CE-01'],
                 subject: 'Recordatorio: te faltan catálogos por validar',
                 buttons: ['Recordar', 'Recordar a todos los pendientes'],

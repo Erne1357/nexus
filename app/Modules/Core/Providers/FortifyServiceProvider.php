@@ -13,7 +13,9 @@ use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Http\Responses\LoginResponse;
 use App\Modules\Core\Http\Responses\PasswordUpdateResponse;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\PasswordResetLink;
 use App\Modules\Core\Queries\LoginScreenQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\DefaultPassword;
 use App\Modules\Core\Support\LoginThrottle;
 use App\Modules\Core\Support\SiiNip;
@@ -101,7 +103,7 @@ final class FortifyServiceProvider extends ServiceProvider
                 Cookie::queue(SessionTimeout::COOKIE, '1', SessionTimeout::COOKIE_GRACE_MINUTES);
             }
 
-            return view('core::auth.login', ['notices' => $screen->notices(), 'shortcuts' => $screen->shortcuts(), 'idle' => $idle]);
+            return view('core::auth.login', ['notices' => $screen->notices(), 'shortcuts' => $screen->shortcuts(), 'idle' => $idle, 'resetUnavailable' => ! MailDispatches::enabled(PasswordResetLink::SELF)]);
         });
         Fortify::confirmPasswordView(fn () => view('core::auth.confirm-password'));
         Fortify::authenticateUsing($this->authenticate(...));

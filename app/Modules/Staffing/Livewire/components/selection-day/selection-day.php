@@ -2,6 +2,7 @@
 
 use App\Modules\Core\Actions\SendTemporaryCredentials;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\TemporaryCredentials;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Rules\MailDispatches;
@@ -245,7 +246,7 @@ new class extends Component
     {
         $this->teacherId = (string) $this->queueTeacher($teacherId)->getKey();
         $this->resetErrorBag('credentials');
-        $this->showCredentials = true;
+        $this->showCredentials = MailDispatches::enabled(TemporaryCredentials::DISPATCH);
     }
 
     /**
@@ -273,7 +274,7 @@ new class extends Component
     {
         $this->managed();
         $this->dayResult = null;
-        $this->showDayCredentials = true;
+        $this->showDayCredentials = MailDispatches::enabled(TemporaryCredentials::DISPATCH);
     }
 
     /**
@@ -284,6 +285,13 @@ new class extends Component
     public function sendDayCredentials(): void
     {
         $selection = $this->managed();
+
+        if (! MailDispatches::enabled(TemporaryCredentials::DISPATCH)) {
+            $this->showDayCredentials = false;
+
+            return;
+        }
+
         $pending = app(SelectionDayQuery::class)->for($selection, $this->day, CarbonImmutable::now())['credentials']['to_send'];
         $teachers = Teacher::query()->whereIn('id', $selection->entries()->select('teacher_id'))->whereIn('id', array_column(array_column($pending, 'entry'), 'teacher_id'))->get()->keyBy('id');
         $failed = [];
@@ -333,6 +341,8 @@ new class extends Component
             // CE-03: el cajón no promete el correo del cambio de turno si su envío está apagado.
             'turnChangeMail' => MailDispatches::enabled(SelectionTurnPublished::CHANGED),
             // CF-11: lo que impide hoy mandar credenciales a cualquiera, en el orden de SendTemporaryCredentials.
+            // D2: «Enviar credenciales» solo manda el correo de `core.temporary_credentials`; apagado, sus botones salen deshabilitados.
+            'credentialsOff' => ! MailDispatches::enabled(TemporaryCredentials::DISPATCH),
             'mailBlocker' => MailConnectionQuery::keepsMailInClear() ? SendTemporaryCredentials::MAIL_NOT_REAL : app(MailConnectionQuery::class)->sendingBlocker(),
         ];
     }

@@ -560,7 +560,12 @@
                                         @if ($row['invited_at'] !== null)
                                             <span>Última invitación: <span class="font-mono">{{ $row['invited_at']->locale('es')->isoFormat('D MMM, H:mm') }}</span></span>
                                         @endif
-                                        @if ($row['resendable'])
+                                        @if ($row['resendable'] && ! $mailOn['manualInvitation'])
+                                            <span class="flex flex-col items-end gap-0.5">
+                                                <x-button :label="$row['invited_at'] === null ? 'Enviar invitación' : 'Reenviar invitación'" icon="o-paper-airplane" class="btn-ghost btn-sm" disabled data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
+                                                <x-core::dispatch-off-hint data-testid="monitor-resend-off-{{ $row['teacher_id'] }}" />
+                                            </span>
+                                        @elseif ($row['resendable'])
                                             <x-button :label="$row['invited_at'] === null ? 'Enviar invitación' : 'Reenviar invitación'" icon="o-paper-airplane" class="btn-ghost btn-sm" wire:click="resendInvitation('{{ $row['teacher_id'] }}')" spinner="resendInvitation('{{ $row['teacher_id'] }}')" data-testid="monitor-resend-{{ $row['teacher_id'] }}" />
                                         @endif
                                     </span>

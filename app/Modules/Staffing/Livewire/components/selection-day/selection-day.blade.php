@@ -18,7 +18,14 @@
             <div class="w-full sm:w-72">
                 <x-select label="Día" wire:model.live="day" :options="$dayOptions" data-testid="day-select" />
             </div>
-            <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" wire:click="askDayCredentials" spinner="askDayCredentials" data-testid="day-credentials-all" />
+            @if ($credentialsOff)
+                <span class="flex flex-col gap-1">
+                    <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" disabled data-testid="day-credentials-all" />
+                    <x-core::dispatch-off-hint data-testid="day-credentials-off" />
+                </span>
+            @else
+                <x-button label="Enviar credenciales a los de este día" icon="o-envelope" class="btn-ghost max-sm:w-full" wire:click="askDayCredentials" spinner="askDayCredentials" data-testid="day-credentials-all" />
+            @endif
         </div>
 
         @if ($draft)
@@ -104,7 +111,10 @@
                                     @if ($row['refusals']['move'] === null)
                                         <x-button label="Lo carga el jefe" icon="o-user-minus" class="btn-ghost btn-sm" wire:click="askLoadedByHead('{{ $entryId }}')" spinner="askLoadedByHead('{{ $entryId }}')" aria-label="Pasar a {{ $name }} a «Lo carga el jefe»" data-testid="day-head-{{ $entryId }}" />
                                     @endif
-                                    @if ($blocker === null)
+                                    @if ($blocker === null && $credentialsOff)
+                                        <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" disabled aria-label="Enviar credenciales a {{ $name }}" aria-describedby="credentials-reason-{{ $entryId }}" data-testid="day-credentials-{{ $teacherId }}" />
+                                        <x-core::dispatch-off-hint id="credentials-reason-{{ $entryId }}" data-testid="day-credentials-off-{{ $teacherId }}" />
+                                    @elseif ($blocker === null)
                                         <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" wire:click="askCredentials('{{ $teacherId }}')" spinner="askCredentials('{{ $teacherId }}')" aria-label="Enviar credenciales a {{ $name }}" data-testid="day-credentials-{{ $teacherId }}" />
                                     @else
                                         <x-button label="Enviar credenciales" icon="o-key" class="btn-ghost btn-sm" disabled aria-label="Enviar credenciales a {{ $name }}" aria-describedby="credentials-reason-{{ $entryId }}" data-testid="day-credentials-{{ $teacherId }}" />

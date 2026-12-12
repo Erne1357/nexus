@@ -3,7 +3,7 @@
     Docentes, el encabezado con su nombre, número y estado, sus datos clave y a la derecha «Editar datos» y
     «Acciones» (baja o reactivación y, según su acceso, «Enviar invitación» o «Reenviar invitación» si su usuario no
     tiene contraseña, CF-07 y AC-07, o «Restablecer y enviar por correo» (o «Restablecer sin correo», CF-10) si la tiene, CF-08, cada una deshabilitada con
-    su motivo para quien no la puede; con la cuenta dada de baja en el panel, CF-09, solo «Se reactiva desde el panel»);
+    su motivo para quien no la puede, y deshabilitada con `x-core::dispatch-off-hint` si su envío de correo está apagado (D2, `$resetDispatchOff`, `$inviteDispatchOff`); con la cuenta dada de baja en el panel, CF-09, solo «Se reactiva desde el panel»);
     una franja de cifras (horas base del periodo activo, plazas con las que cuenta y asignaciones) y cinco
     pestañas (`tabs tabs-border`): Datos, Plazas, Disponibilidad, Experiencia académica (materias apto/preferente y «Carga académica en
     otra modalidad») e Historial (grupos por periodo y evaluaciones, de solo lectura). Disponibilidad es la vista de solo lectura
@@ -65,7 +65,10 @@
                         <x-core::row-menu-item label="Se reactiva desde el panel" reason="Cuenta dada de baja por el admin." disabled data-testid="reactivate-from-panel" />
                     @endif
                 @endif
-                @if ($resetReason === '')
+                @if ($resetReason === '' && $resetDispatchOff)
+                    <x-core::row-menu-item label="Restablecer y enviar por correo" disabled data-testid="reset-password" />
+                    <x-core::dispatch-off-hint class="px-3 pb-2" data-testid="reset-password-off" />
+                @elseif ($resetReason === '')
                     <x-core::row-menu-item
                         label="Restablecer y enviar por correo"
                         wire:click="resetPassword"
@@ -93,7 +96,10 @@
                 @elseif ($resetDefaultReason !== null)
                     <x-core::row-menu-item label="Restablecer sin correo" :reason="$resetDefaultReason" disabled data-testid="reset-password-default" />
                 @endif
-                @if ($personalInvite !== null)
+                @if ($inviteDispatchOff && ($personalInvite !== null || $inviteReason === ''))
+                    <x-core::row-menu-item :label="$personalInvite !== null ? 'Reenviar al correo personal' : ($invited ? 'Reenviar invitación' : 'Enviar invitación')" disabled data-testid="{{ $personalInvite !== null ? 'resend-personal-invitation' : 'resend-invitation' }}" />
+                    <x-core::dispatch-off-hint class="px-3 pb-2" data-testid="resend-invitation-off" />
+                @elseif ($personalInvite !== null)
                     <x-core::row-menu-item
                         label="Reenviar al correo personal"
                         wire:click="resendToPersonal"

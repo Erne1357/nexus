@@ -13,11 +13,14 @@ use App\Modules\Core\Livewire\Concerns\EditsAssignmentTabs;
 use App\Modules\Core\Livewire\Concerns\ManagesAccount;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Notifications\PasswordResetLink;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\DeactivationPreviewQuery;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Queries\PersonRecordQuery;
 use App\Modules\Core\Queries\UserAccountQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Support\AccessInvitationLink;
 use App\Modules\Core\Support\PasswordResetTokens;
@@ -116,6 +119,8 @@ new #[Title('Ficha de la persona')] class extends Component
             'preview' => $this->showDeactivate && $abilities['deactivate'] ? $previews->for($person, auth()->user()) : null,
             'resetMinutes' => $tokens->minutes(),
             'inviteDays' => AccessInvitationLink::DAYS,
+            // D2: sus envíos apagados dejan «Enviar invitación» y «Restablecer y enviar por correo» deshabilitados.
+            'mailOn' => ['invite' => MailDispatches::enabled(AccessInvitation::MANUAL), 'reset' => MailDispatches::enabled(PasswordResetLink::ADMIN)],
             'reasons' => array_map(fn (DeactivationReason $reason): array => ['id' => $reason->value, 'name' => $reason->label()], DeactivationReason::cases()),
             'mayAppoint' => Gate::allows('create', RoleAssignment::class),
             'mayEnd' => Gate::allows('end', RoleAssignment::class),

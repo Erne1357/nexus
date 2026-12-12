@@ -12,6 +12,7 @@ use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Facilities\Actions\UpdateRoom;
@@ -477,6 +478,8 @@ new #[Title('Orden de selección')] class extends Component
             'turnPublished' => MailDispatches::enabled(SelectionTurnPublished::PUBLISHED),
             'turnChanged' => MailDispatches::enabled(SelectionTurnPublished::CHANGED),
             'cancelled' => MailDispatches::enabled(SelectionCancelled::DISPATCH),
+            // D2: «Enviar/Reenviar invitación» del monitor solo manda el correo de `core.access_invitation`.
+            'manualInvitation' => MailDispatches::enabled(AccessInvitation::MANUAL),
         ];
 
         return $data;
@@ -486,7 +489,8 @@ new #[Title('Orden de selección')] class extends Component
      * «Enviar invitación» o «Reenviar invitación» del monitor (SEL-13) a un docente de la cola sin acceso: con
      * correo institucional, la de siempre (la del admin si la puede mandar, CF-07; si no, la de AC-07); sin él, a su
      * correo personal (InviteTeacherAccess::resendToPersonal). Es del envío `core.access_invitation` (CE-03), no del de
-     * la publicación. Quién puede lo decide TeacherPolicy (`inviteAccess`). Un rechazo, en un toast.
+     * la publicación; con él apagado el botón sale deshabilitado y las Actions lo rechazan (D2). Quién puede lo decide
+     * TeacherPolicy (`inviteAccess`). Un rechazo, en un toast.
      */
     public function resendInvitation(string $teacherId, InviteTeacherAccess $invite): void
     {

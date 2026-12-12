@@ -5,6 +5,7 @@ namespace App\Modules\Faculty\Actions;
 use App\Modules\Core\Actions\CancelAccessInvitation;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Events\TeacherUpdated;
@@ -128,7 +129,8 @@ final class UpdateTeacher
     /**
      * La invitación de acceso del usuario del docente tras cambiar su correo institucional: de nuevo al correo nuevo, o
      * sin efecto si ya no tiene correo o está inactivo. Sin usuario, con contraseña o sin invitación, nada. Un correo
-     * que ya es de otro usuario sale como error del correo institucional.
+     * que ya es de otro usuario sale como error del correo institucional. Con el envío `faculty.invitation_on_email_change`
+     * apagado no se manda otra: se deja sin efecto la pendiente (CancelAccessInvitation), supuesto por confirmar.
      *
      * @throws ValidationException
      */
@@ -141,6 +143,14 @@ final class UpdateTeacher
         }
 
         if ($teacher->institutional_email === null || ! $teacher->is_active || $this->roleRules->holdsStaffRole($user->getKey())) {
+            $this->cancelAccessInvitation->handle($user, $actor);
+
+            return;
+        }
+
+        // AC-07 (supuesto por confirmar, D2): con su envío apagado la invitación no se vuelve a mandar. Reescribirla dejaría
+        // `access_invited_at` y «Invitó…» sin correo; se deja sin efecto la pendiente y el docente queda «Pendiente».
+        if (! MailDispatches::enabled('faculty.invitation_on_email_change')) {
             $this->cancelAccessInvitation->handle($user, $actor);
 
             return;
