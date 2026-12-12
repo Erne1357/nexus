@@ -116,7 +116,7 @@
                     {{-- D2: su envío (`core.mail_test`) está apagado; la prueba solo manda ese correo. --}}
                     <span class="flex flex-col gap-1">
                         <x-button label="Enviar correo de prueba" icon="o-paper-airplane" class="btn-primary max-sm:h-11" disabled data-testid="sending-test" />
-                        <x-core::dispatch-off-hint data-testid="sending-test-off" />
+                        <x-core::dispatch-off-hint :can-see-log="$canSeeLog" data-testid="sending-test-off" />
                     </span>
                 @elseif ($canManageSending)
                     <x-button label="Enviar correo de prueba" icon="o-paper-airplane" class="btn-primary max-sm:h-11" wire:click="sendTestMail" spinner="sendTestMail" data-testid="sending-test" />

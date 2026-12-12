@@ -51,7 +51,7 @@
 
             <x-slot:action>
                 @unless ($reminderMailOn)
-                    <x-core::dispatch-off-hint text="Envío apagado en Correos y colas: el recordatorio llega solo por la campana." class="mb-1" data-testid="remind-off" />
+                    <x-core::dispatch-off-hint :can-see-log="$canSeeLog" text="Envío apagado en Correos y colas: el recordatorio llega solo por la campana." class="mb-1" data-testid="remind-off" />
                 @endunless
                 <x-button icon="o-bell" class="btn-primary" wire:click="remind" spinner="remind" data-testid="remind-all" :disabled="$board['remindable']['departments'] === 0" :title="$board['remindable']['departments'] === 0 ? 'Ningún departamento visible tiene jefe con catálogos pendientes.' : null">
                     Recordar a todos los pendientes

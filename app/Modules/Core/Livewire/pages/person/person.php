@@ -11,6 +11,7 @@ use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Livewire\Concerns\AppointsRoles;
 use App\Modules\Core\Livewire\Concerns\EditsAssignmentTabs;
 use App\Modules\Core\Livewire\Concerns\ManagesAccount;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AccessInvitation;
@@ -119,6 +120,7 @@ new #[Title('Ficha de la persona')] class extends Component
             'preview' => $this->showDeactivate && $abilities['deactivate'] ? $previews->for($person, auth()->user()) : null,
             'resetMinutes' => $tokens->minutes(),
             'inviteDays' => AccessInvitationLink::DAYS,
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             // D2: sus envíos apagados dejan «Enviar invitación» y «Restablecer y enviar por correo» deshabilitados.
             'mailOn' => ['invite' => MailDispatches::enabled(AccessInvitation::MANUAL), 'reset' => MailDispatches::enabled(PasswordResetLink::ADMIN)],
             'reasons' => array_map(fn (DeactivationReason $reason): array => ['id' => $reason->value, 'name' => $reason->label()], DeactivationReason::cases()),

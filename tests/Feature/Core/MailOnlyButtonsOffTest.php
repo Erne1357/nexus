@@ -84,7 +84,7 @@ describe('el menú de la cuenta', function () {
             ->and($item->hasAttribute('wire:click'))->toBeFalse()
             ->and($item->hasAttribute('x-confirm'))->toBeFalse()
             ->and(textOf($dom->querySelector('[data-testid="account-invite-off"]')))->toStartWith(OFF_HINT)
-            ->and($dom->querySelector('[data-testid="account-invite-off"] a')->getAttribute('href'))->toBe(route('core.mail-and-queues'));
+            ->and($dom->querySelector('[data-testid="account-invite-off"] a')->getAttribute('href'))->toBe(route('core.mail-and-queues', ['tab' => 'dispatches']));
 
         $page = accountPageOf($this->nora)->call('invite');
 
@@ -295,10 +295,10 @@ describe('el aviso de envío apagado', function () {
     it('el administrador, que ve la pestaña, lo lee con el enlace a «Correos y colas»', function () {
         $this->actingAs($this->admin);
 
-        $dom = domOf(Blade::render('<x-core::dispatch-off-hint />'));
+        $dom = domOf(Blade::render('<x-core::dispatch-off-hint :can-see-log="true" />'));
 
         expect(textOf($dom->querySelector('[data-dispatch-off]')))->toStartWith(OFF_HINT)
-            ->and($dom->querySelector('[data-dispatch-off] a')->getAttribute('href'))->toBe(route('core.mail-and-queues'));
+            ->and($dom->querySelector('[data-dispatch-off] a')->getAttribute('href'))->toBe(route('core.mail-and-queues', ['tab' => 'dispatches']));
     });
 
     it('quien no ve la pestaña lee el aviso sin enlace', function () {

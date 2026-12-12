@@ -9,6 +9,7 @@ use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Links\EntityType;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -435,6 +436,7 @@ new #[Title('Orden de selección')] class extends Component
         $selection = $this->selection();
         $data = [
             'selection' => $selection,
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             'terms' => Term::query()->orderByDesc('starts_on')->get(['id', 'name', 'code']),
             'modalities' => Modality::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'departments' => Department::query()->where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),

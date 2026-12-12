@@ -669,7 +669,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
                 kind: MailDispatchKind::Manual,
                 trigger: 'El administrador presiona «Enviar credenciales» (o «… a los de este día») en Turnos del día de la selección.',
                 recipients: 'El docente, a su correo institucional.',
-                whenOff: 'No sale el correo. Los botones «Enviar credenciales» se ven deshabilitados y no cambian la contraseña.',
+                whenOff: 'No sale el correo. Los botones «Enviar credenciales» se ven deshabilitados y no cambian la contraseña. Ojo: si se apaga con un correo ya en cola, ese correo se cancela, queda como fallido en el registro y Turnos del día avisa que hay que volver a enviar las credenciales.',
                 rules: ['CF-11', 'CE-01'],
                 subject: 'Tus datos para entrar a Nexus',
                 buttons: ['Enviar credenciales', 'Enviar credenciales a los de este día'],

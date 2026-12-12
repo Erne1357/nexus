@@ -14,6 +14,7 @@ use App\Modules\CatalogValidation\Queries\ValidationProgressQuery;
 use App\Modules\CatalogValidation\Queries\ValidationWindowQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\StageStatus;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\StageWindow;
@@ -71,12 +72,12 @@ new #[Title('Avance de validación')] class extends Component
         Gate::authorize('viewProgress', CatalogReview::class);
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     /** D2: el recordatorio es una acción compuesta; con su envío apagado solo llega la campana. */
     public const string BELL_ONLY = 'Recordatorio enviado solo por la campana: el envío de correo está apagado.';
 
+    /**
+     * @return array<string, mixed>
+     */
     public function with(ValidationProgressQuery $progress, ValidationWindowQuery $windows, CatalogReviewQuery $reviews, RoomQuery $rooms, Actor $context): array
     {
         Gate::authorize('viewProgress', CatalogReview::class);
@@ -96,6 +97,7 @@ new #[Title('Avance de validación')] class extends Component
             'term' => $term,
             'open' => $open,
             'board' => $board,
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             'window' => $this->window($windows, $term),
             'detail' => $this->showDrawer && $this->detailId !== null ? $this->detail($progress, $term, $board, $withSchoolServices) : null,
             'canOpen' => $canOpen,

@@ -12,6 +12,7 @@ use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Livewire\Concerns\ReturnsToValidation;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Notifications\AccessInvitation;
@@ -301,6 +302,7 @@ new #[Title('Ficha del docente')] class extends Component
 
         return [
             'subjectOptions' => collect(),
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             ...$tabData,
             'canAppoint' => $canAppoint,
             'canSeeHeadships' => $canSeeHeadships,

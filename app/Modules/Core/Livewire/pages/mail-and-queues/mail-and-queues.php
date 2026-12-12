@@ -5,7 +5,11 @@ use App\Modules\Core\Actions\ForgetFailedJob;
 use App\Modules\Core\Actions\InviteUser;
 use App\Modules\Core\Actions\RetryFailedJob;
 use App\Modules\Core\Actions\SendTestMail;
+use App\Modules\Core\Actions\ToggleMailDispatch;
 use App\Modules\Core\Enums\MailStatus;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Mail\MicrosoftGraph;
 use App\Modules\Core\Mail\MicrosoftSignIn;
 use App\Modules\Core\Models\FailedJob;
@@ -17,6 +21,7 @@ use App\Modules\Core\Notifications\MailAccountTest;
 use App\Modules\Core\Queries\FailedJobsQuery;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\MailConnectionQuery;
+use App\Modules\Core\Queries\MailDispatchesQuery;
 use App\Modules\Core\Queries\MailLogQuery;
 use App\Modules\Core\Queries\PendingInvitationsQuery;
 use App\Modules\Core\Queries\QueueSizesQuery;
@@ -35,9 +40,12 @@ use Mary\Traits\Toast;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
- * «Correos y colas» (CF-S8), solo del administrador (CF-03): tres pestañas. Correos es el registro de lo que salió
+ * «Correos y colas» (CF-S8), solo del administrador (CF-03): cuatro pestañas. Correos es el registro de lo que salió
  * (sin el cuerpo) con búsqueda, tipo, estado y fechas; Invitaciones, los usuarios invitados que todavía no activan su
- * acceso, con su vencimiento y «Reenviar» (la invitación del admin, InviteUser, CF-07); Colas, cuántos trabajos hay en cada cola y los
+ * acceso, con su vencimiento y «Reenviar» (la invitación del admin, InviteUser, CF-07); Envíos (1.162, CE-03), los envíos del
+ * catálogo por área con su interruptor (`toggle`, solo con `manage` de MailConnection; los demás lo ven deshabilitado),
+ * su último envío y su drawer «Información» (`openInfo`); `?tab=dispatches` la abre directo (los avisos de «envío
+ * apagado» enlazan ahí); Colas, cuántos trabajos hay en cada cola y los
  * fallidos, que se reintentan, se descartan o se leen en un drawer. Cada pestaña y cada acción se autoriza con su
  * policy (MailLogPolicy, FailedJobPolicy), también al llamarla directo.
  *
@@ -63,11 +71,28 @@ new #[Title('Correos y colas')] class extends Component
     #[Session]
     public string $status = '';
 
+    /** Llave del envío (CE-03) por el que se filtra el registro; vacío, todos. */
+    #[Session]
+    public string $dispatchFilter = '';
+
     #[Session]
     public string $from = '';
 
     #[Session]
     public string $to = '';
+
+    /** Filtros de la pestaña Envíos: texto, tipo (MailDispatchKind) y estado del interruptor (`on`, `off` o todos). */
+    public string $dispatchSearch = '';
+
+    public string $dispatchKind = '';
+
+    public string $dispatchState = '';
+
+    public bool $showInfo = false;
+
+    /** El envío cuya información se lee en el drawer. El navegador no lo puede cambiar. */
+    #[Locked]
+    public ?string $infoKey = null;
 
     public bool $showError = false;
 
@@ -87,7 +112,8 @@ new #[Title('Correos y colas')] class extends Component
     {
         abort_if($this->tabs() === [], 403);
 
-        $this->tab = $this->tabOrFirst($this->tab);
+        $requested = request()->query('tab');
+        $this->tab = $this->tabOrFirst(is_string($requested) ? $requested : $this->tab);
 
         $notice = session(MicrosoftSignIn::NOTICE_KEY);
         $this->notice = is_array($notice) && in_array($notice['tone'] ?? null, ['success', 'error'], true) ? $notice : null;
@@ -96,13 +122,15 @@ new #[Title('Correos y colas')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(MailLogQuery $mail, PendingInvitationsQuery $invitations, FailedJobsQuery $failed, QueueSizesQuery $sizes, MailConnectionQuery $connections): array
+    public function with(MailLogQuery $mail, PendingInvitationsQuery $invitations, FailedJobsQuery $failed, QueueSizesQuery $sizes, MailConnectionQuery $connections, MailDispatchesQuery $dispatches): array
     {
         $tab = $this->tabOrFirst($this->tab);
+        $canSeeLog = Gate::allows('viewAny', MailLog::class);
         $data = [
             'tabs' => $this->tabs(),
             'activeTab' => $tab,
-            'sending' => Gate::allows('viewAny', MailLog::class) ? $connections->card() : null,
+            'canSeeLog' => $canSeeLog,
+            'sending' => $canSeeLog ? $connections->card() : null,
             'canManageSending' => Gate::allows('manage', MailConnection::class),
             // D2: «Reenviar» y «Enviar correo de prueba» solo mandan un correo; con su envío apagado salen deshabilitados.
             'dispatchOn' => ['invitation' => MailDispatches::enabled(AccessInvitation::MANUAL), 'test' => MailDispatches::enabled(MailAccountTest::DISPATCH)],
@@ -110,11 +138,25 @@ new #[Title('Correos y colas')] class extends Component
 
         return $data + match ($tab) {
             'mail' => [
-                'mailLog' => $mail->forTable($this->search, $this->kind, MailStatus::tryFrom($this->status), $this->date($this->from), $this->date($this->to)),
+                'mailLog' => $mail->forTable($this->search, $this->kind, MailStatus::tryFrom($this->status), $this->date($this->from), $this->date($this->to), dispatch: $this->dispatchFilter),
                 'kinds' => array_map(fn (string $kind): array => ['id' => $kind, 'name' => MailKinds::label($kind)], $mail->kinds()),
+                'dispatchFilterOptions' => array_values(array_map(fn (MailDispatch $dispatch): array => ['id' => $dispatch->key, 'name' => $dispatch->name], app(MailDispatchRegistry::class)->all())),
                 'statuses' => array_map(fn (MailStatus $status): array => ['id' => $status->value, 'name' => $status->label()], MailStatus::cases()),
             ],
-            'invitations' => ['pending' => $invitations->all()->map(fn (array $row): array => [...$row, 'mailOn' => $data['dispatchOn']['invitation']])],
+            'invitations' => ['pending' => $invitations->all()->map(fn (array $row): array => [...$row, 'mailOn' => $data['dispatchOn']['invitation'], 'canSeeLog' => $canSeeLog])],
+            'dispatches' => [
+                'groups' => $dispatches->forTable($this->dispatchSearch, MailDispatchKind::tryFrom($this->dispatchKind), match ($this->dispatchState) {
+                    'on' => true,
+                    'off' => false,
+                    default => null,
+                }),
+                'counts' => $dispatches->counts(),
+                'areaTotals' => array_map('count', app(MailDispatchRegistry::class)->areas()),
+                'areaOn' => $dispatches->onByArea(),
+                'kindOptions' => array_map(fn (MailDispatchKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], MailDispatchKind::cases()),
+                'stateOptions' => [['id' => 'on', 'name' => 'Encendidos'], ['id' => 'off', 'name' => 'Apagados']],
+                'info' => $this->showInfo && $this->infoKey !== null ? $this->infoOrClose($dispatches) : null,
+            ],
             default => [
                 'sizes' => $sizes->all(),
                 'failedJobs' => $failed->forTable(),
@@ -125,7 +167,7 @@ new #[Title('Correos y colas')] class extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'kind', 'status', 'from', 'to'], true)) {
+        if (in_array($property, ['search', 'kind', 'status', 'dispatchFilter', 'from', 'to', 'dispatchSearch', 'dispatchKind', 'dispatchState'], true)) {
             $this->resetPage();
         }
     }
@@ -134,6 +176,46 @@ new #[Title('Correos y colas')] class extends Component
     {
         $this->tab = $this->tabOrFirst($tab);
         $this->resetPage();
+    }
+
+    /**
+     * Pone el interruptor de un envío en `$enabled` (CE-03), el estado al que lo llevó el usuario. Solo quien administra la cuenta de envío; la llave sale del
+     * catálogo, no del navegador.
+     */
+    public function toggle(string $key, bool $enabled, ToggleMailDispatch $toggle, MailDispatchRegistry $registry): void
+    {
+        $this->authorizeSending();
+
+        $dispatch = $registry->find($key) ?? abort(404);
+
+        // Se escribe el estado al que el usuario quiso pasar, no el contrario del actual: una pantalla vieja no lo revierte.
+        if (! $toggle->handle($key, $enabled)) {
+            $this->info("El envío «{$dispatch->name}» ya estaba ".($enabled ? 'encendido' : 'apagado'));
+
+            return;
+        }
+
+        $this->success(($enabled ? 'Encendiste' : 'Apagaste')." el envío «{$dispatch->name}»");
+    }
+
+    /**
+     * El enlace «N en 30 días» de Envíos: abre Correos filtrado por ese envío (la llave sale del catálogo).
+     */
+    public function showMailOf(string $key, MailDispatchRegistry $registry): void
+    {
+        $this->authorize('viewAny', MailLog::class);
+
+        $this->dispatchFilter = ($registry->find($key) ?? abort(404))->key;
+        $this->search = $this->kind = $this->status = $this->from = $this->to = '';
+        $this->showTab('mail');
+    }
+
+    public function openInfo(string $key, MailDispatchRegistry $registry): void
+    {
+        $this->authorize('viewAny', MailLog::class);
+
+        $this->infoKey = ($registry->find($key) ?? abort(404))->key;
+        $this->showInfo = true;
     }
 
     public function resend(string $id, InviteUser $invite): void
@@ -262,6 +344,22 @@ new #[Title('Correos y colas')] class extends Component
         return $job;
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function infoOrClose(MailDispatchesQuery $dispatches): ?array
+    {
+        $dispatch = app(MailDispatchRegistry::class)->find($this->infoKey);
+
+        if ($dispatch === null) {
+            $this->showInfo = false;
+
+            return null;
+        }
+
+        return ['dispatch' => $dispatch, ...$dispatches->find($dispatch->key)];
+    }
+
     private function authorizeSending(): void
     {
         $this->authorize('viewAny', MailLog::class);
@@ -284,7 +382,7 @@ new #[Title('Correos y colas')] class extends Component
         $tabs = [];
 
         if (Gate::allows('viewAny', MailLog::class)) {
-            $tabs = ['mail' => 'Correos', 'invitations' => 'Invitaciones'];
+            $tabs = ['mail' => 'Correos', 'invitations' => 'Invitaciones', 'dispatches' => 'Envíos'];
         }
 
         if (Gate::allows('viewAny', FailedJob::class)) {
