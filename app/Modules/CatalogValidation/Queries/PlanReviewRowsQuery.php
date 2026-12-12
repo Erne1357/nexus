@@ -10,6 +10,7 @@ use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\Core\Queries\TextSearch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -25,16 +26,16 @@ final class PlanReviewRowsQuery
 
     /**
      * Una página de planes por nombre de carrera, los obligatorios primero y luego por clave, con su carrera.
-     * `$scope`: `obligatorios`, `opcionales` o `todos`; `$standing`: vacío, `vigente`, `especialidad` o `historico`;
+     * `$scope`: `obligatorios`, `opcionales`, `con-observacion` (con una observación abierta) o `todos`; `$standing`: vacío, `vigente`, `especialidad` o `historico`;
      * `$state`: vacío, `por-revisar` (exigidos sin marca: activos y obligatorios), `revisados` o `inactivos`. La búsqueda es por clave del plan o
      * nombre de la carrera; un id de carrera que no es uuid no deja ninguno.
      *
      * @return LengthAwarePaginator<int, StudyPlan>
      */
-    public function page(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, int $perPage): LengthAwarePaginator
+    public function page(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, int $perPage, string $departmentId = '', ?array $onlyIds = null): LengthAwarePaginator
     {
         $required = $this->facts->withActiveStudentsIds();
-        $query = $this->filtered($review, $search, $scope, $careerId, $standing, $state)->with('career')->orderBy('careers.name');
+        $query = $this->filtered($review, $search, $scope, $careerId, $standing, $state, $departmentId, $onlyIds)->with('career')->orderBy('careers.name');
 
         if ($required === []) {
             $query->orderBy('study_plans.code');
@@ -52,9 +53,9 @@ final class PlanReviewRowsQuery
      *
      * @return list<string>
      */
-    public function pendingIds(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, int $limit = 500): array
+    public function pendingIds(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, int $limit = 500, string $departmentId = '', ?array $onlyIds = null): array
     {
-        $ids = $this->filtered($review, $search, $scope, $careerId, $standing, $state)->reorder()
+        $ids = $this->filtered($review, $search, $scope, $careerId, $standing, $state, $departmentId, $onlyIds)->reorder()
             ->whereIn('study_plans.id', $this->contents->requiredQuery($review)->select('study_plans.id'))
             ->whereNotIn('study_plans.id', $review->marks()->select('record_id'))
             ->orderBy('study_plans.code')
@@ -72,9 +73,9 @@ final class PlanReviewRowsQuery
      * @param  list<string>  $careerIds
      * @return array<string, int>
      */
-    public function groupSizes(CatalogReview $review, array $careerIds, string $scope, string $search = '', string $careerId = '', string $standing = '', string $state = ''): array
+    public function groupSizes(CatalogReview $review, array $careerIds, string $scope, string $search = '', string $careerId = '', string $standing = '', string $state = '', string $departmentId = '', ?array $onlyIds = null): array
     {
-        return $this->filtered($review, $search, $scope, $careerId, $standing, $state)->reorder()
+        return $this->filtered($review, $search, $scope, $careerId, $standing, $state, $departmentId, $onlyIds)->reorder()
             ->whereIn('study_plans.career_id', $careerIds)
             ->select(['study_plans.career_id'])
             ->selectRaw('count(*) as total')
@@ -90,7 +91,7 @@ final class PlanReviewRowsQuery
      *
      * @return Builder<StudyPlan>
      */
-    private function filtered(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state): Builder
+    private function filtered(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, string $departmentId = '', ?array $onlyIds = null): Builder
     {
         $required = $this->facts->withActiveStudentsIds();
         $query = $this->base($review);
@@ -100,8 +101,18 @@ final class PlanReviewRowsQuery
         match ($scope) {
             'obligatorios' => $query->whereIn('study_plans.id', $required),
             'opcionales' => $query->whereNotIn('study_plans.id', $required),
+            'con-observacion' => $query->whereIn('study_plans.id', $this->openFlagged($review)),
             default => null,
         };
+
+        // CV15: el departamento del plan es el de su carrera; un id que no es uuid no deja ninguno.
+        if ($departmentId !== '') {
+            Str::isUuid($departmentId) ? $query->where('careers.department_id', $departmentId) : $query->whereRaw('false');
+        }
+
+        if ($onlyIds !== null) {
+            $query->whereIn('study_plans.id', $onlyIds);
+        }
 
         if ($careerId !== '') {
             Str::isUuid($careerId) ? $query->where('study_plans.career_id', $careerId) : $query->whereRaw('false');
@@ -151,6 +162,22 @@ final class PlanReviewRowsQuery
             'subjects' => $subjects[$plan->getKey()] ?? 0,
             'pending' => $pending[$plan->getKey()] ?? 0,
         ]])->all();
+    }
+
+    /**
+     * Cuántos planes de la revisión tienen una observación abierta (el segmento «Con observación»), sea o no obligatorio.
+     */
+    public function flaggedCount(CatalogReview $review): int
+    {
+        return $this->base($review)->whereIn('study_plans.id', $this->openFlagged($review))->count();
+    }
+
+    /**
+     * Los ids de plan con observación abierta en la revisión, como subconsulta.
+     */
+    private function openFlagged(CatalogReview $review): QueryBuilder
+    {
+        return $review->flags()->whereNull('resolved_at')->where('flaggable_type', (new StudyPlan)->getMorphClass())->select('flaggable_id')->toBase();
     }
 
     /**

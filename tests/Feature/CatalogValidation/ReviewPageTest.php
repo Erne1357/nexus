@@ -358,10 +358,10 @@ describe('lista de un catálogo', function () {
     it('filtra por observación abierta con «Con observación»', function () {
         CatalogReviewFlag::factory()->on($this->subject)->create(['review_id' => reviewOf(Catalog::Subjects)->id, 'flag' => ReviewFlag::MissingData]);
 
-        // 1.169 (C10): Materias tiene Por revisar · Por colocar · Sueltas · Todas; la observación se ve en la fila.
+        // 1.169 (C10) + ronda final: Materias tiene Por revisar · Por colocar · Sueltas · Con observación · Todas.
         reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todas'])
             ->assertSee('Faltan datos')->assertSee('SCA-1002')->assertSee('SCD-1027')
-            ->assertDontSeeHtml('data-testid="segment-con-observacion"');
+            ->assertSeeHtml('data-testid="segment-con-observacion"');
     });
 
     it('lista las columnas propias de salones, planes, carreras y docentes', function () {

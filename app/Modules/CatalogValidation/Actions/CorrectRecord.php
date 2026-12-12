@@ -38,9 +38,9 @@ use Illuminate\Validation\ValidationException;
  *
  * Quita lo que ata el registro al SII o a su departamento (CV-S3, supuesto por confirmar): la clave, el
  * departamento, la carrera dueña de un plan y el campus de un salón, que sigue a su edificio (UpdateRoom, CV-S10); de un
- * docente solo pasa el correo institucional. Tampoco activa ni desactiva carreras ni planes, que no tienen veto de
- * desactivación: si quiere darlos de baja, les pone la observación «Inactivo» y lo resuelve el admin. Las materias sí,
- * porque SubjectDeactivating las veta. Todo en una transacción con
+ * docente solo pasa el correo institucional. Tampoco activa ni desactiva carreras ni planes con esta Action: Servicios
+ * Escolares lo hace con SetRecordActive (CV20), que avisa los alumnos activos del plan. Las materias sí se
+ * desactivan aquí, porque SubjectDeactivating las veta. Todo en una transacción con
  * la revisión bloqueada (así no se cruza con ValidateReview): exige que no esté validada y que el registro sea
  * suyo, delega y marca el registro como revisado (MarkRecordsReviewed, CV7), también si no cambió nada: guardar sin
  * cambios es decir que está bien (CV-S7, D9, confirmado el 14 de noviembre de 2026); salvo un plan con materias por

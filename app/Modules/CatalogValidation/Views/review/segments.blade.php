@@ -4,7 +4,7 @@
     Fija `segment` (`?revision=`). Desde 768 px es un `join` de 40 px; más angosto, cuatro columnas iguales de 44 px con
     la etiqueta sobre la cifra, para que nunca desborde. `$segments` y `$segment` son de review.php.
 --}}
-<div role="group" aria-label="Revisión" @class(['grid w-full md:join md:flex md:w-auto', 'grid-cols-4' => count($segments) === 4, 'grid-cols-3' => count($segments) === 3]) data-testid="filter-segment">
+<div role="group" aria-label="Revisión" @class(['grid w-full md:join md:flex md:w-auto', 'grid-cols-4' => count($segments) === 4, 'grid-cols-5' => count($segments) === 5, 'grid-cols-3' => count($segments) === 3]) data-testid="filter-segment">
     @foreach ($segments as $option)
         @php($pressed = $segment === $option['id'])
         <button type="button" wire:click="$set('segment', '{{ $option['id'] }}')" aria-pressed="{{ $pressed ? 'true' : 'false' }}" data-testid="segment-{{ $option['id'] }}"

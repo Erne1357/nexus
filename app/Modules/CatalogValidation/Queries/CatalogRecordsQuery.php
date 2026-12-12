@@ -168,9 +168,9 @@ final class CatalogRecordsQuery
 
     /**
      * Las cifras de las pestañas de Materias (CV21), de todas las que están sin lugar: `pending` (exigidas sin marca),
-     * `waiting` (por colocar), `loose` (sueltas) y `all`.
+     * `waiting` (por colocar), `loose` (sueltas), `flagged` (con observación abierta) y `all`.
      *
-     * @return array{pending: int, waiting: int, loose: int, all: int}
+     * @return array{pending: int, waiting: int, loose: int, flagged: int, all: int}
      */
     public function subjectCounts(CatalogReview $review): array
     {
@@ -178,6 +178,7 @@ final class CatalogRecordsQuery
             'pending' => $this->contents->unreviewedCount($review),
             'waiting' => $this->unplaced->waiting($this->contents->query($review)->reorder())->count(),
             'loose' => $this->unplaced->loose($this->contents->query($review)->reorder())->count(),
+            'flagged' => $this->contents->query($review)->reorder()->whereIn('subjects.id', $this->openFlagged($review, $this->contents->query($review)->getModel()))->count(),
             'all' => $this->contents->query($review)->reorder()->count(),
         ];
     }

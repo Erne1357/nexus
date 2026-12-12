@@ -367,7 +367,7 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 - `HC-08` — horas del docente contra su banda: aviso, no choque, para lo que deciden las personas; duro solo en la entrada del motor.
 - `HC-09` — disponibilidad del docente: choque duro marcado; la celda del editor «choca».
 - `HC-12` — horas semanales de las sesiones igual a las de la materia, con tolerancia: no revisa grupos sin sesiones, no marca celdas y, mientras el parámetro de HC-15 esté encendido, no veta el cierre ni el paso o el regreso a Asignación.
-- `HC-13` — materia y plan activos y carrera ofrecida en el campus: choque duro; `MoveGroupToCampus` lo exige.
+- `HC-13` — materia activa, plan en uso (activo o con alumnos activos, CV20) y carrera ofrecida en el campus: choque duro; `MoveGroupToCampus` lo exige.
 - `HC-15` — para cerrar y publicar: cero choques duros (sin contar HC-03 ni HC-12 mientras `scheduling.closing_waives_planned_conflicts` esté encendido, su valor por omisión) y grupos con horario, docente y salón (o justificados). «Choques y avance» cuenta los pendientes por grupo sin esa exención y sin las justificaciones.
 - `HC-22` — tope de la plaza administrativa y con honorarios: choque duro.
 - `SC-09` — traslado justo entre campus: aviso en los dos grupos. Las demás `SC` solo las puntúa el motor (pesos en `solver.soft_weights`).

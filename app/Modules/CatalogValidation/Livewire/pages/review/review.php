@@ -639,7 +639,8 @@ new #[Title('Validación de catálogos')] class extends Component
         $pending = $review->catalog === Catalog::StudyPlans ? ($this->once(StudyPlanFactsQuery::class)->pendingPlacements([$record->getKey()])[$record->getKey()] ?? 0) : 0;
 
         if ($pending > 0) {
-            $this->warning('Plan actualizado; queda por revisar: tiene '.$pending.($pending === 1 ? ' materia' : ' materias').' por colocar.', $this->describe($review, $record));
+            // Solo dice «actualizado» si algo cambió: guardar sin cambios no actualiza nada, pero sigue por revisar.
+            $this->warning(($record->wasChanged() ? 'Plan actualizado; queda' : 'Queda').' por revisar: tiene '.$pending.($pending === 1 ? ' materia' : ' materias').' por colocar.', $this->describe($review, $record));
             $this->closeDrawer();
 
             return;
@@ -1734,7 +1735,7 @@ new #[Title('Validación de catálogos')] class extends Component
         // CV14 (supuesto): «Con observación» muestra siempre los registros con observación abierta, sin importar «Estado».
         $pageActive = $this->segment === 'con-observacion' ? null : $active;
         $query = fn (): LengthAwarePaginator => $isPlans
-            ? $this->once(PlanReviewRowsQuery::class)->page($review, $this->search, $this->segment, $this->planCareer, $this->planStanding, $this->planState, self::PER_PAGE)
+            ? $this->once(PlanReviewRowsQuery::class)->page($review, $this->search, $this->segment, $this->planCareer, $this->planStanding, $this->planState, self::PER_PAGE, $departmentId, $onlyIds)
             : $records->page($review, $this->search, $pageActive, $this->segment === 'con-observacion' ? 'with' : '', self::PER_PAGE, $onlyIds, match ($this->segment) {
                 'por-revisar' => 'pending',
                 'revisados' => 'reviewed',
@@ -1802,9 +1803,9 @@ new #[Title('Validación de catálogos')] class extends Component
             'allReviewed' => $this->segment === 'por-revisar' && $segmentCounts['pending'] === 0 && $onlySegment,
             'doneMessage' => $this->doneMessage($review->catalog, $current['reviewed']['total']),
             'pendingIds' => $current['canMark'] ? ($isPlans
-                ? $this->once(PlanReviewRowsQuery::class)->pendingIds($review, $this->search, $this->segment, $this->planCareer, $this->planStanding, $this->planState)
+                ? $this->once(PlanReviewRowsQuery::class)->pendingIds($review, $this->search, $this->segment, $this->planCareer, $this->planStanding, $this->planState, departmentId: $departmentId, onlyIds: $onlyIds)
                 : $records->pendingIds($review, $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId, level: $level, place: $place, planId: $planId)) : [],
-            'planGroups' => $isPlans ? $this->once(PlanReviewRowsQuery::class)->groupSizes($review, $page->getCollection()->pluck('career_id')->unique()->values()->all(), $this->segment, $this->search, $this->planCareer, $this->planStanding, $this->planState) : [],
+            'planGroups' => $isPlans ? $this->once(PlanReviewRowsQuery::class)->groupSizes($review, $page->getCollection()->pluck('career_id')->unique()->values()->all(), $this->segment, $this->search, $this->planCareer, $this->planStanding, $this->planState, $departmentId, $onlyIds) : [],
             'planRows' => $planRows,
             'planUrls' => $isPlans ? $page->getCollection()->mapWithKeys(fn (Model $plan): array => [$plan->getKey() => $this->planPageUrl($plan->getKey())])->all() : [],
             'planCareers' => $isPlans ? $this->once(PlanReviewRowsQuery::class)->careerOptions($review) : [],
@@ -1817,11 +1818,13 @@ new #[Title('Validación de catálogos')] class extends Component
             'segments' => $isPlans ? [
                 ['id' => 'obligatorios', 'label' => 'Obligatorios', 'count' => $planCounts['obligatorios']],
                 ['id' => 'opcionales', 'label' => 'Opcionales', 'count' => $planCounts['opcionales']],
+                ['id' => 'con-observacion', 'label' => 'Con observación', 'count' => $this->once(PlanReviewRowsQuery::class)->flaggedCount($review)],
                 ['id' => 'todos', 'label' => 'Todos', 'count' => $planCounts['todos']],
             ] : ($isSubjects ? [
                 ['id' => 'por-revisar', 'label' => 'Por revisar', 'count' => $subjectCounts['pending']],
                 ['id' => 'por-colocar', 'label' => 'Por colocar', 'count' => $subjectCounts['waiting']],
                 ['id' => 'sueltas', 'label' => 'Sueltas', 'count' => $subjectCounts['loose']],
+                ['id' => 'con-observacion', 'label' => 'Con observación', 'count' => $subjectCounts['flagged']],
                 ['id' => 'todas', 'label' => 'Todas', 'count' => $subjectCounts['all']],
             ] : [
                 ['id' => 'por-revisar', 'label' => 'Por revisar', 'count' => $segmentCounts['pending']],
@@ -1928,9 +1931,9 @@ new #[Title('Validación de catálogos')] class extends Component
     private function segmentsFor(Catalog $catalog): array
     {
         return match ($catalog) {
-            Catalog::StudyPlans => ['ids' => ['obligatorios', 'opcionales', 'todos'], 'default' => 'obligatorios'],
+            Catalog::StudyPlans => ['ids' => ['obligatorios', 'opcionales', 'con-observacion', 'todos'], 'default' => 'obligatorios'],
             // C10 (CV21): Materias solo trae las que no tienen lugar; por colocar y sueltas las separan.
-            Catalog::Subjects => ['ids' => ['por-revisar', 'por-colocar', 'sueltas', 'todas'], 'default' => ''],
+            Catalog::Subjects => ['ids' => ['por-revisar', 'por-colocar', 'sueltas', 'con-observacion', 'todas'], 'default' => ''],
             default => ['ids' => ['por-revisar', 'revisados', 'con-observacion', 'todos'], 'default' => ''],
         };
     }

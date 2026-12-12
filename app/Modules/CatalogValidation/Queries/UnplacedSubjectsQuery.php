@@ -7,6 +7,8 @@ use App\Modules\Academic\Models\StudyPlanSubjectPending;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Queries\StudyPlanFactsQuery;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * La revisión de Materias solo trae las que no tienen lugar en ningún plan (CV21, RE1): las demás se revisan con la
@@ -63,8 +65,24 @@ final class UnplacedSubjectsQuery
         return $this->unplaced($subjects)
             ->where('subjects.is_active', true)
             ->where(fn (Builder $either) => $either
-                ->whereNotExists($this->facts->waitingClosure())
-                ->when($requiredPlanIds !== [], fn (Builder $query) => $query->orWhereExists($this->facts->waitingClosure($requiredPlanIds))));
+                ->whereNotIn('subjects.id', $this->waitingSubjectIds())
+                ->when($requiredPlanIds !== [], fn (Builder $query) => $query->orWhereIn('subjects.id', $this->waitingSubjectIds($requiredPlanIds))));
+    }
+
+    /**
+     * Las materias con un pendiente sin resolver en un plan sin borrar (con `$planIds`, solo en esos planes), como
+     * subconsulta de ids. Con `IN` el planificador no se ahoga con una lista literal de planes (era un `EXISTS` con JIT).
+     *
+     * @param  ?list<string>  $planIds
+     */
+    private function waitingSubjectIds(?array $planIds = null): QueryBuilder
+    {
+        return DB::table('study_plan_subject_pendings')
+            ->join('study_plans as pending_plans', 'pending_plans.id', '=', 'study_plan_subject_pendings.study_plan_id')
+            ->whereNull('study_plan_subject_pendings.resolved_at')
+            ->whereNull('pending_plans.deleted_at')
+            ->when($planIds !== null, fn ($inner) => $inner->whereIn('study_plan_subject_pendings.study_plan_id', $planIds))
+            ->select('study_plan_subject_pendings.subject_id');
     }
 
     /**

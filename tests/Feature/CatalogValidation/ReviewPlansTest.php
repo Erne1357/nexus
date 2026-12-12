@@ -6,7 +6,9 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubjectPending;
 use App\Modules\CatalogValidation\Enums\Catalog;
+use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
 use App\Modules\CatalogValidation\Queries\CatalogRecordsQuery;
@@ -229,6 +231,42 @@ it('RE5: guardar un plan con materias por colocar dice que queda por revisar y n
 
     expect(lastToastOf($page)['title'])->toBe('Plan actualizado; queda por revisar: tiene 3 materias por colocar.')
         ->and($this->review->marks()->where('record_id', $this->current->id)->exists())->toBeFalse();
+});
+
+it('RE5: guardar sin cambios un plan con materias por colocar no dice «Plan actualizado»', function () {
+    StudyPlanSubjectPending::factory()->count(2)->create(['study_plan_id' => $this->current->id]);
+
+    $page = plansPage()->call('edit', $this->current->id)->call('save');
+
+    expect(lastToastOf($page)['title'])->toBe('Queda por revisar: tiene 2 materias por colocar.')
+        ->and($this->review->marks()->where('record_id', $this->current->id)->exists())->toBeFalse();
+});
+
+it('CV15: el filtro «Departamento» de Planes deja los planes de las carreras de ese departamento, también en «Elegir los N» y en los grupos', function () {
+    $mat = Department::factory()->create(['code' => 'MAT']);
+    $this->iele->update(['department_id' => $mat->id]);
+    $rows = app(PlanReviewRowsQuery::class);
+
+    expect($rows->page($this->review, '', 'todos', '', '', '', 50, $mat->id)->pluck('code')->all())->toBe(['IELE-2010-209'])
+        ->and($rows->pendingIds($this->review, '', 'obligatorios', '', '', '', departmentId: $mat->id))->toBe([$this->ieleCurrent->id])
+        ->and($rows->pendingIds($this->review, '', 'obligatorios', '', '', '', departmentId: $this->sis->id))->toBe([$this->current->id])
+        ->and($rows->groupSizes($this->review, [$this->isic->id, $this->iele->id], 'todos', departmentId: $mat->id))->toBe([$this->iele->id => 1])
+        ->and($rows->page($this->review, '', 'todos', '', '', '', 50, 'no-es-uuid')->total())->toBe(0)
+        ->and($rows->page($this->review, '', 'todos', '', '', '', 50, onlyIds: [$this->history->id])->pluck('code')->all())->toBe(['ISIC-1993-224']);
+
+    plansPage(query: ['revision' => 'todos'])
+        ->set('recordDepartment', $mat->id)->assertSee('IELE-2010-209')->assertDontSee('ISIC-2010-224')
+        ->set('recordDepartment', $this->sis->id)->assertSee('ISIC-2010-224')->assertDontSee('IELE-2010-209');
+});
+
+it('D19 (CV14): «Con observación» de Planes cuenta y lista los planes con observación abierta, obligatorios o no', function () {
+    CatalogReviewFlag::factory()->on($this->history)->create(['review_id' => $this->review->id, 'flag' => ReviewFlag::MissingData]);
+    CatalogReviewFlag::factory()->on($this->current)->resolved()->create(['review_id' => $this->review->id]);
+
+    plansPage()
+        ->assertSeeHtmlInOrder(['data-testid="segment-con-observacion"', '1', 'data-testid="segment-todos"'])
+        ->set('segment', 'con-observacion')->assertSet('segment', 'con-observacion')
+        ->assertSee('ISIC-1993-224')->assertDontSee('ISIC-2010-224')->assertDontSee('IELE-2010-209');
 });
 
 it('RE5: «Marcar revisado» de un plan con materias por colocar va deshabilitado con su motivo', function () {
