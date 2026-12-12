@@ -4,9 +4,11 @@ namespace App\Modules\Staffing\Notifications;
 
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AcademicLoadNotice;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\PositionNotice;
 use App\Modules\Core\Notifications\PositionRef;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Str;
 
@@ -21,7 +23,7 @@ use Illuminate\Support\Str;
  * nombramiento por el que lo recibe cada quien (su carrera, su modalidad y su campus, si lo fija) y, sin buzón, espera;
  * la campana llega igual.
  */
-final class ChangeAlternativeMovesCareerGroup extends ChangeAlternativeNotice implements AcademicLoadNotice, PositionNotice
+final class ChangeAlternativeMovesCareerGroup extends ChangeAlternativeNotice implements AcademicLoadNotice, HasMailDispatch, PositionNotice
 {
     /**
      * @param  array{group_id: string, label: string, subject: ?string, career: ?string, campus: ?string, from: string, to: string}  $group  el grupo que se mueve
@@ -35,6 +37,13 @@ final class ChangeAlternativeMovesCareerGroup extends ChangeAlternativeNotice im
         private readonly string $modalityId,
     ) {
         $this->afterCommit();
+    }
+
+    public const string DISPATCH = 'staffing.change_alternative_moves_group';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
     }
 
     public static function typeKey(): string
@@ -80,6 +89,7 @@ final class ChangeAlternativeMovesCareerGroup extends ChangeAlternativeNotice im
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting($notifiable instanceof User ? "Hola, {$notifiable->name}" : 'Hola')
             ->line("El jefe del departamento aprobó la solicitud de cambio de {$this->requested} con la alternativa {$this->letter} del motor, que mueve un grupo de tu carrera para hacerle lugar.")

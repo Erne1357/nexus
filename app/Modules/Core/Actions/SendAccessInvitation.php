@@ -34,7 +34,10 @@ use LogicException;
  * mandarla a uno personal (SEL-13, la de la cola de una orden de selección y su reenvío, InviteTeacherAccess). Sin ella,
  * a un correo personal la guardia no la deja salir (GuardMailRecipient).
  *
- * CE-03: la del admin (`$byAdmin`) y la de un botón de reenvío (`$sentByHand`) salen aunque «Correos automáticos» esté
+ * Cada invitación lleva la llave de su envío (`$dispatch`, 1.159): `core.access_invitation` la de un botón (la del admin y
+ * los reenvíos, por omisión) y otra la que sale sola.
+ *
+ * CE-03: la del admin (`$byAdmin`) y la de un botón de reenvío (`core.access_invitation`) salen aunque «Correos automáticos» esté
  * apagado; las que salen solas (SEL-13 al publicar, AC-07 al capturar el correo, AC-09 al validar el catálogo), no.
  */
 final class SendAccessInvitation
@@ -50,7 +53,7 @@ final class SendAccessInvitation
      * @throws ValidationException si el usuario ya tiene acceso, está inactivo, tiene otro puesto (salvo `$byAdmin`) o el
      *                             correo es de otro usuario
      */
-    public function handle(User $user, string $email, ?User $actor = null, bool $unlessInvited = false, bool $byAdmin = false, ?string $personalMailRule = null, bool $sentByHand = false): bool
+    public function handle(User $user, string $email, ?User $actor = null, bool $unlessInvited = false, bool $byAdmin = false, ?string $personalMailRule = null, string $dispatch = AccessInvitation::MANUAL): bool
     {
         $email = mb_strtolower(trim($email));
 
@@ -58,7 +61,7 @@ final class SendAccessInvitation
             throw new LogicException('La invitación del admin necesita a quien la manda.');
         }
 
-        return DB::transaction(function () use ($user, $email, $actor, $unlessInvited, $byAdmin, $personalMailRule, $sentByHand): bool {
+        return DB::transaction(function () use ($user, $email, $actor, $unlessInvited, $byAdmin, $personalMailRule, $dispatch): bool {
             $user = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
             if ($unlessInvited && $user->access_invited_at !== null && $this->link->expiresAt($user)->isFuture()) {
@@ -109,7 +112,7 @@ final class SendAccessInvitation
                 $this->link->url($user),
                 $this->link->expiresAt($user),
                 $personalMailRule,
-                sentByHand: $byAdmin || $sentByHand,
+                $dispatch,
             ));
 
             return true;

@@ -2,7 +2,9 @@
 
 namespace App\Modules\Staffing\Notifications;
 
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,7 +13,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * Llega al docente 10 minutos antes de su turno de selección y otra vez cuando empieza (diseño 6.9, supuesto por
  * confirmar), por la campana y por correo. Lleva a «Oferta», donde elige.
  */
-final class SelectionTurnStarting extends SelectionTeacherNotice
+final class SelectionTurnStarting extends SelectionTeacherNotice implements HasMailDispatch
 {
     public function __construct(
         private readonly string $termId,
@@ -20,6 +22,13 @@ final class SelectionTurnStarting extends SelectionTeacherNotice
         private readonly bool $started,
         private readonly ?CarbonImmutable $endsAt = null,
     ) {}
+
+    public const string DISPATCH = 'staffing.selection_turn_starting';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
 
     public static function typeKey(): string
     {
@@ -50,6 +59,7 @@ final class SelectionTurnStarting extends SelectionTeacherNotice
         $until = $this->endsAt === null ? '' : ' y tienes hasta las '.$this->endsAt->setTimezone(SelectionSlots::TIMEZONE)->format('G:i');
 
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting(self::greetingFor($notifiable))
             ->line($this->started

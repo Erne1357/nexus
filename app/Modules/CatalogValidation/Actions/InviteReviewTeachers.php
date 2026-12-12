@@ -39,7 +39,7 @@ final class InviteReviewTeachers
 
         foreach ($this->teachers->awaitingInvitation($review->department_id, $review->term->starts_on, $teacherId) as $teacher) {
             try {
-                $invited += $this->inviteTeacherAccess->handle($teacher, $actor, unlessInvited: true) ? 1 : 0;
+                $invited += $this->inviteTeacherAccess->handle($teacher, $actor, unlessInvited: true, dispatch: 'catalog_validation.teacher_invitation') ? 1 : 0;
             } catch (ValidationException $exception) {
                 $failed[$teacher->rfc] = (string) collect($exception->errors())->flatten()->first();
             }

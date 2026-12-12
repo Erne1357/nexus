@@ -147,7 +147,7 @@ final class UpdateTeacher
         }
 
         try {
-            $this->sendAccessInvitation->handle($user, $teacher->institutional_email, $actor);
+            $this->sendAccessInvitation->handle($user, $teacher->institutional_email, $actor, dispatch: 'faculty.invitation_on_email_change');
         } catch (ValidationException $exception) {
             throw ValidationException::withMessages(['institutional_email' => (string) collect($exception->errors())->flatten()->first()]);
         }

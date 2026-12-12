@@ -3,7 +3,9 @@
 namespace App\Modules\Staffing\Notifications;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Staffing\Rules\SelectionMail;
 use App\Modules\Staffing\Rules\TeacherAssignmentMail;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +16,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * del docente y, si no, a «Mi carga». La campana sale siempre; el correo, solo con `staffing.notify_teacher_on_assignment`
  * y `staffing.selection_mail_automatic` encendidos (se decide al mandar, en via()).
  */
-final class TeacherAssignmentChanged extends ChangeAlternativeNotice
+final class TeacherAssignmentChanged extends ChangeAlternativeNotice implements HasMailDispatch
 {
     public function __construct(
         private readonly bool $assigned,
@@ -27,6 +29,13 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice
         private readonly bool $replaced = false,
     ) {
         $this->afterCommit();
+    }
+
+    public const string DISPATCH = 'staffing.teacher_assignment_changed';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
     }
 
     public static function typeKey(): string
@@ -65,6 +74,7 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting($notifiable instanceof User ? "Hola, {$notifiable->name}" : 'Hola')
             ->line($this->detail());

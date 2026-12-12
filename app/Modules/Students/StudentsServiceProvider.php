@@ -16,6 +16,8 @@ use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Exceptions\InvalidPhoto;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
@@ -191,6 +193,27 @@ final class StudentsServiceProvider extends ModuleServiceProvider
     {
         return [
             Student::class => ['control_number' => 'Número de control', 'status' => ['Estatus', StudentStatus::class], 'status_reason' => 'Motivo del estatus', 'current_semester' => 'Semestre actual'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'students.credential_request',
+                module: 'students',
+                area: 'Comunicación',
+                name: 'Avisos de la solicitud de credencial',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Comunicación cita, reprograma, marca lista, entrega o rechaza la solicitud de credencial del alumno (cinco variantes).',
+                recipients: 'El alumno, a su correo institucional.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-01'],
+                subject: 'Según el cambio: cita, cita nueva, credencial lista, entregada o rechazada',
+            ),
         ];
     }
 }

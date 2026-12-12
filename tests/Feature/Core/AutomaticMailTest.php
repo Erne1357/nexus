@@ -113,8 +113,8 @@ it('CE-03: apagado, la invitaciÃ³n de acceso sale si la manda el admin o un botÃ
     $send = app(SendAccessInvitation::class);
 
     $send->handle($byAdmin, 'admin.manda@cdjuarez.tecnm.mx', $admin, byAdmin: true);
-    $send->handle($byButton, 'reenvio@cdjuarez.tecnm.mx', $admin, sentByHand: true);
-    $send->handle($automatic, 'sola@cdjuarez.tecnm.mx', $admin);
+    $send->handle($byButton, 'reenvio@cdjuarez.tecnm.mx', $admin);
+    $send->handle($automatic, 'sola@cdjuarez.tecnm.mx', $admin, dispatch: 'faculty.invitation_on_email_change');
 
     expect(automaticMailsTo('admin.manda@cdjuarez.tecnm.mx'))->toBe(1)
         ->and(automaticMailsTo('reenvio@cdjuarez.tecnm.mx'))->toBe(1)

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Core\Notifications;
 
+use App\Modules\Core\Rules\MailDispatches;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -21,14 +22,20 @@ use Illuminate\Notifications\Notification;
  * (PersonalMailExceptions). La propiedad no es promovida y tiene valor por omisión, para que una invitación que se guardó
  * en la cola antes de este cambio se lea igual (sin excepción).
  */
-final class AccessInvitation extends Notification implements AllowsPersonalMail, SentByHand, ShouldBeEncrypted, ShouldQueue
+final class AccessInvitation extends Notification implements AllowsPersonalMail, HasMailDispatch, SentByHand, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
     private ?string $personalMailRule = null;
 
-    /** CE-03: si la mandó alguien con un botón; sin valor (una invitación que ya estaba en la cola) cuenta como automática. */
-    private bool $sentByHand = false;
+    /** La llave del envío al que pertenece. Los botones mandan `core.access_invitation`; las demás llaves salen solas. */
+    public const string MANUAL = 'core.access_invitation';
+
+    /**
+     * Propiedad no promovida y con valor por omisión: una invitación que se guardó en la cola antes de este cambio no la
+     * trae y se lee como la de a mano (CE-03).
+     */
+    private string $dispatch = 'core.access_invitation';
 
     public function __construct(
         public readonly string $username,
@@ -36,10 +43,10 @@ final class AccessInvitation extends Notification implements AllowsPersonalMail,
         public readonly string $url,
         public readonly CarbonImmutable $expiresAt,
         ?string $personalMailRule = null,
-        bool $sentByHand = false,
+        string $dispatch = self::MANUAL,
     ) {
         $this->personalMailRule = $personalMailRule;
-        $this->sentByHand = $sentByHand;
+        $this->dispatch = $dispatch;
         $this->afterCommit();
     }
 
@@ -56,7 +63,12 @@ final class AccessInvitation extends Notification implements AllowsPersonalMail,
      */
     public function sentByHand(): bool
     {
-        return $this->sentByHand;
+        return $this->dispatch === self::MANUAL;
+    }
+
+    public function mailDispatch(): string
+    {
+        return $this->dispatch;
     }
 
     /**
@@ -70,6 +82,7 @@ final class AccessInvitation extends Notification implements AllowsPersonalMail,
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Tu acceso a Nexus')
             ->greeting("Hola, {$this->name}")
             ->line('Ya puedes entrar a Nexus, el sistema académico del ITCJ.')
