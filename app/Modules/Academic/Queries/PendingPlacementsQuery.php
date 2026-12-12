@@ -77,6 +77,15 @@ final class PendingPlacementsQuery
     }
 
     /**
+     * Sin lugar visible en ningún plan sin borrar ni pendiente sin resolver: suelta (CV21). Lo decide
+     * StudyPlanFactsQuery::looseSubjectIds, que no se redefine aquí.
+     */
+    public function isLoose(string $subjectId): bool
+    {
+        return app(StudyPlanFactsQuery::class)->looseSubjectIds([$subjectId]) !== [];
+    }
+
+    /**
      * @return Builder<StudyPlanSubjectPending>
      */
     private function unresolved(): Builder
