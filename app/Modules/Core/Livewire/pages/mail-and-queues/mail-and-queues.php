@@ -7,6 +7,7 @@ use App\Modules\Core\Actions\RetryFailedJob;
 use App\Modules\Core\Actions\SendTestMail;
 use App\Modules\Core\Actions\ToggleMailDispatch;
 use App\Modules\Core\Enums\MailStatus;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Mail\MicrosoftGraph;
@@ -69,6 +70,10 @@ new #[Title('Correos y colas')] class extends Component
 
     #[Session]
     public string $status = '';
+
+    /** Llave del envío (CE-03) por el que se filtra el registro; vacío, todos. */
+    #[Session]
+    public string $dispatchFilter = '';
 
     #[Session]
     public string $from = '';
@@ -133,8 +138,9 @@ new #[Title('Correos y colas')] class extends Component
 
         return $data + match ($tab) {
             'mail' => [
-                'mailLog' => $mail->forTable($this->search, $this->kind, MailStatus::tryFrom($this->status), $this->date($this->from), $this->date($this->to)),
+                'mailLog' => $mail->forTable($this->search, $this->kind, MailStatus::tryFrom($this->status), $this->date($this->from), $this->date($this->to), dispatch: $this->dispatchFilter),
                 'kinds' => array_map(fn (string $kind): array => ['id' => $kind, 'name' => MailKinds::label($kind)], $mail->kinds()),
+                'dispatchFilterOptions' => array_values(array_map(fn (MailDispatch $dispatch): array => ['id' => $dispatch->key, 'name' => $dispatch->name], app(MailDispatchRegistry::class)->all())),
                 'statuses' => array_map(fn (MailStatus $status): array => ['id' => $status->value, 'name' => $status->label()], MailStatus::cases()),
             ],
             'invitations' => ['pending' => $invitations->all()->map(fn (array $row): array => [...$row, 'mailOn' => $data['dispatchOn']['invitation'], 'canSeeLog' => $canSeeLog])],
@@ -161,7 +167,7 @@ new #[Title('Correos y colas')] class extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'kind', 'status', 'from', 'to', 'dispatchSearch', 'dispatchKind', 'dispatchState'], true)) {
+        if (in_array($property, ['search', 'kind', 'status', 'dispatchFilter', 'from', 'to', 'dispatchSearch', 'dispatchKind', 'dispatchState'], true)) {
             $this->resetPage();
         }
     }
@@ -183,8 +189,25 @@ new #[Title('Correos y colas')] class extends Component
         $dispatch = $registry->find($key) ?? abort(404);
 
         // Se escribe el estado al que el usuario quiso pasar, no el contrario del actual: una pantalla vieja no lo revierte.
-        $toggle->handle($key, $enabled);
+        if (! $toggle->handle($key, $enabled)) {
+            $this->info("El envío «{$dispatch->name}» ya estaba ".($enabled ? 'encendido' : 'apagado'));
+
+            return;
+        }
+
         $this->success(($enabled ? 'Encendiste' : 'Apagaste')." el envío «{$dispatch->name}»");
+    }
+
+    /**
+     * El enlace «N en 30 días» de Envíos: abre Correos filtrado por ese envío (la llave sale del catálogo).
+     */
+    public function showMailOf(string $key, MailDispatchRegistry $registry): void
+    {
+        $this->authorize('viewAny', MailLog::class);
+
+        $this->dispatchFilter = ($registry->find($key) ?? abort(404))->key;
+        $this->search = $this->kind = $this->status = $this->from = $this->to = '';
+        $this->showTab('mail');
     }
 
     public function openInfo(string $key, MailDispatchRegistry $registry): void

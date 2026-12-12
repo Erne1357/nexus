@@ -35,6 +35,7 @@
             </x-slot:search>
 
             <x-select wire:model.live="kind" aria-label="Tipo" :options="$kinds" placeholder="Tipo" />
+            <x-select wire:model.live="dispatchFilter" aria-label="Envío" :options="$dispatchFilterOptions" placeholder="Envío" data-testid="filter-dispatch" />
             <x-select wire:model.live="status" aria-label="Estado" :options="$statuses" placeholder="Estado" />
             <x-input wire:model.live="from" type="date" aria-label="Desde" />
             <x-input wire:model.live="to" type="date" aria-label="Hasta" />

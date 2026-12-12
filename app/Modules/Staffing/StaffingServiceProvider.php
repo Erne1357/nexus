@@ -577,7 +577,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 kind: MailDispatchKind::Automatic,
                 trigger: 'Se publica la orden de selección: cada docente de la cola sin acceso y sin invitación vigente recibe la suya (SEL-13).',
                 recipients: 'El docente de la cola, a su correo institucional o, si su departamento no validó su catálogo, al personal (SEL-13, CE-01).',
-                whenOff: 'No sale el correo. Los docentes no reciben su invitación; el administrador o la jefatura pueden mandarla a mano desde el monitor de la selección.',
+                whenOff: 'No sale el correo. Los docentes no reciben su invitación al publicar la orden; el botón del monitor de la selección solo manda correo si «Invitación de acceso a mano» (core.access_invitation) está encendido.',
                 rules: ['CE-01', 'SEL-13'],
                 subject: 'Tu acceso a Nexus',
             ),

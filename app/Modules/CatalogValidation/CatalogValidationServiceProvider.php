@@ -228,7 +228,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 kind: MailDispatchKind::Automatic,
                 trigger: 'El jefe valida el catálogo de docentes, o cambia un docente ya validado (AC-09): cada docente sin acceso y sin invitación vigente recibe la suya.',
                 recipients: 'Cada docente, a su correo institucional.',
-                whenOff: 'No sale el correo. Los docentes no reciben su invitación; el administrador o la jefatura pueden mandarla a mano desde su ficha.',
+                whenOff: 'No sale el correo. Los docentes no reciben su invitación al validarse su catálogo, y la jefatura tampoco puede invitar desde la ficha porque sigue este mismo envío (supuesto por confirmar). Solo queda la «Invitación de acceso a mano» del administrador, y esa necesita su envío (core.access_invitation) encendido.',
                 rules: ['AC-07', 'AC-09', 'CE-01'],
                 subject: 'Tu acceso a Nexus',
             ),

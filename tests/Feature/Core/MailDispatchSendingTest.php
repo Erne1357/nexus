@@ -2,11 +2,13 @@
 
 use App\Modules\Core\Actions\DeliverHeldPositionMail;
 use App\Modules\Core\Actions\NotifyHolders;
+use App\Modules\Core\Actions\RecordMail;
 use App\Modules\Core\Actions\ReleaseHeldPositionMails;
 use App\Modules\Core\Actions\SavePositionMailbox;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Actions\ToggleMailDispatch;
 use App\Modules\Core\Authorization\AssignmentScope;
+use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
@@ -223,7 +225,7 @@ it('CE-03 (D1): también los envíos manuales nacen apagados: las credenciales t
 
     expect(dispatchMailsTo('uno@cdjuarez.tecnm.mx'))->toBe(1)
         ->and(dispatchMailsTo('tres@cdjuarez.tecnm.mx'))->toBe(1)
-        ->and(MailLog::query()->pluck('dispatch')->sort()->values()->all())->toBe(['core.password_reset_self', 'core.temporary_credentials']);
+        ->and(MailLog::query()->where('status', MailStatus::Sent)->pluck('dispatch')->sort()->values()->all())->toBe(['core.password_reset_self', 'core.temporary_credentials']);
 });
 
 it('CE-03: la invitación de acceso sale según su envío: la de un botón con core.access_invitation y la que sale sola con el suyo', function () {
@@ -302,4 +304,33 @@ it('CE-03: Parámetros ya no muestra ningún interruptor de correo, aunque sigan
     expect($html)->not->toContain('Correos automáticos')
         ->and($html)->not->toContain('Invitar a los docentes al validar su catálogo')
         ->and($html)->not->toContain('Correo al docente cuando');
+});
+
+it('CE-03 (supuesto por confirmar): un correo manual cancelado porque su envío se apagó queda en el registro como fallido; uno automático, no', function () {
+    // Manual: credenciales ya en cola cuando se apagó su envío.
+    Notify::route('mail', 'uno@cdjuarez.tecnm.mx')->notify(new TemporaryCredentials('XAXX010101000', 'Docente Uno', 'abcDEF234567'));
+
+    $row = MailLog::query()->sole();
+
+    expect(dispatchMailsTo('uno@cdjuarez.tecnm.mx'))->toBe(0)
+        ->and($row->status)->toBe(MailStatus::Failed)
+        ->and($row->kind)->toBe('TemporaryCredentials')
+        ->and($row->dispatch)->toBe('core.temporary_credentials')
+        ->and($row->to)->toBe('uno@cdjuarez.tecnm.mx')
+        ->and($row->error)->toBe('Cancelado (CE-03): su envío se apagó antes de salir')
+        ->and($row->subject)->not->toBe('');
+
+    // Automático: no se anota, para no inundar el registro.
+    Notify::route('mail', 'dos@cdjuarez.tecnm.mx')->notify(new MailDispatchProbeNotice('staffing.teacher_assignment_changed'));
+
+    expect(MailLog::query()->count())->toBe(1);
+});
+
+it('CE-03: si anotar el rastro del correo cancelado falla, el correo sigue cancelado y no se lanza nada', function () {
+    app()->bind(RecordMail::class, fn () => throw new RuntimeException('registro caído'));
+
+    Notify::route('mail', 'uno@cdjuarez.tecnm.mx')->notify(new TemporaryCredentials('XAXX010101000', 'Docente Uno', 'abcDEF234567'));
+
+    expect(dispatchMailsTo('uno@cdjuarez.tecnm.mx'))->toBe(0)
+        ->and(MailLog::query()->count())->toBe(0);
 });

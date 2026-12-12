@@ -5,6 +5,7 @@ use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Models\MailDispatchState;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
@@ -57,4 +58,32 @@ it('apagar un envío ya apagado no deja bitácora', function () {
     expect(app(ToggleMailDispatch::class)->handle('core.mail_test', false))->toBeFalse()
         ->and(Activity::query()->where('event', 'mail_dispatch_toggled')->count())->toBe(0)
         ->and(MailDispatchState::query()->count())->toBe(0);
+});
+
+it('ToggleMailDispatch: el primer encendido sin renglón lo crea y uno con renglón lo cambia, y solo registra el cambio real', function () {
+    expect(MailDispatchState::query()->count())->toBe(0);
+
+    // Sin renglón, apagarlo no cambia nada: no escribe ni registra.
+    expect(app(ToggleMailDispatch::class)->handle('core.mail_test', false))->toBeFalse()
+        ->and(Activity::query()->where('event', 'mail_dispatch_toggled')->count())->toBe(0);
+
+    // Un renglón que otro proceso creó entre la lectura y la escritura no revienta con la llave única.
+    MailDispatchState::query()->create(['key' => 'core.mail_test', 'enabled' => false]);
+
+    expect(app(ToggleMailDispatch::class)->handle('core.mail_test', true))->toBeTrue()
+        ->and(MailDispatchState::query()->count())->toBe(1)
+        ->and(MailDispatches::enabled('core.mail_test'))->toBeTrue()
+        ->and(app(ToggleMailDispatch::class)->handle('core.mail_test', true))->toBeFalse()
+        ->and(Activity::query()->where('event', 'mail_dispatch_toggled')->count())->toBe(1);
+});
+
+it('ToggleMailDispatch: encender sin renglón previo crea un solo renglón con quién lo cambió', function () {
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+
+    expect(app(ToggleMailDispatch::class)->handle('core.mail_test', true))->toBeTrue();
+
+    $state = MailDispatchState::query()->sole();
+
+    expect($state->enabled)->toBeTrue()->and($state->updated_by)->toBe($admin->id);
 });

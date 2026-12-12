@@ -347,11 +347,24 @@ it('AC-09 (tarea 1.96): apagado, capturar el correo, adscribir o crear el usuari
     invitationsOnValidation(false);
     $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', null);
     validateAllReviewed($this->review, $this->jefe);
+    Queue::fake();
 
     app(UpdateTeacher::class)->handle($teacher, ['institutional_email' => 'ana@cdjuarez.tecnm.mx']);
 
+    // El listener ya no busca la revisión ni encola el trabajo cuando el envío está apagado.
+    Queue::assertNotPushed(InviteReviewTeachersJob::class);
     Notification::assertNothingSent();
     expect($teacher->fresh()->user->access_invited_at)->toBeNull();
+});
+
+it('AC-09: encendido, capturar el correo después de validar sí encola el trabajo de ese docente', function () {
+    $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', null);
+    validateAllReviewed($this->review, $this->jefe);
+    Queue::fake();
+
+    app(UpdateTeacher::class)->handle($teacher, ['institutional_email' => 'ana@cdjuarez.tecnm.mx']);
+
+    Queue::assertPushed(InviteReviewTeachersJob::class, 1);
 });
 
 it('AC-09 (tarea 1.96): apagado, el recuadro del correo y el aviso de guardar no prometen la invitación', function () {

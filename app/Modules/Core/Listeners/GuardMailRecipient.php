@@ -7,9 +7,8 @@ use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\InstitutionalMail;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
-use Illuminate\Notifications\AnonymousNotifiable;
+use App\Modules\Core\Support\MailTarget;
 use Illuminate\Notifications\Events\NotificationSending;
-use Illuminate\Notifications\Notification;
 use Throwable;
 
 /**
@@ -36,7 +35,7 @@ final class GuardMailRecipient
             return null;
         }
 
-        $addresses = $this->addresses($event->notifiable, $event->notification);
+        $addresses = MailTarget::addresses($event->notifiable, $event->notification);
         $outside = array_values(array_filter($addresses, fn (string $address): bool => ! InstitutionalMail::isInstitutional($address)));
 
         if ($outside === [] || $this->exceptions->ruleFor($event->notification) !== null) {
@@ -46,7 +45,7 @@ final class GuardMailRecipient
         try {
             $this->record->handle(
                 $addresses,
-                $this->subject($event->notifiable, $event->notification),
+                MailTarget::subject($event->notifiable, $event->notification),
                 class_basename($event->notification),
                 MailStatus::Failed,
                 MailStatus::BLOCKED_PREFIX.': '.implode(', ', $outside).' no es institucional y este aviso no tiene una excepción declarada.',
@@ -57,38 +56,5 @@ final class GuardMailRecipient
         }
 
         return false;
-    }
-
-    /**
-     * Las direcciones del destino, como las lee MailChannel: una cadena, una lista o un mapa correo => nombre.
-     *
-     * @return list<string>
-     */
-    private function addresses(object $notifiable, Notification $notification): array
-    {
-        $route = $notifiable instanceof AnonymousNotifiable
-            ? $notifiable->routeNotificationFor('mail')
-            : (method_exists($notifiable, 'routeNotificationFor') ? $notifiable->routeNotificationFor('mail', $notification) : null);
-
-        $addresses = [];
-
-        foreach ((array) $route as $key => $value) {
-            $address = trim((string) (is_string($key) ? $key : $value));
-
-            if ($address !== '') {
-                $addresses[] = $address;
-            }
-        }
-
-        return $addresses;
-    }
-
-    private function subject(object $notifiable, Notification $notification): string
-    {
-        try {
-            return method_exists($notification, 'toMail') ? (string) ($notification->toMail($notifiable)->subject ?? '') : '';
-        } catch (Throwable) {
-            return '';
-        }
     }
 }

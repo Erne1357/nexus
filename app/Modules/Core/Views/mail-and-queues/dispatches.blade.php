@@ -60,7 +60,7 @@
                         <td class="whitespace-nowrap text-sm">
                             @if ($row['lastSentAt'])
                                 <span class="block tabular-nums">{{ $stamp($row['lastSentAt']) }}</span>
-                                <span class="block text-xs tabular-nums text-neutral">{{ $row['sentLast30Days'] }} en 30 días</span>
+                                <button type="button" class="link block text-xs tabular-nums text-neutral" wire:click="showMailOf('{{ $dispatch->key }}')" data-testid="mail-of-{{ $dispatch->key }}">{{ $row['sentLast30Days'] }} en 30 días</button>
                             @else
                                 <span class="text-neutral">Nunca</span>
                             @endif
@@ -100,7 +100,7 @@
                             <p class="text-sm">{{ $dispatch->recipients }}</p>
                             <p class="text-sm tabular-nums text-neutral">
                                 @if ($row['lastSentAt'])
-                                    {{ $stamp($row['lastSentAt']) }} · {{ $row['sentLast30Days'] }} en 30 días
+                                    {{ $stamp($row['lastSentAt']) }} · <button type="button" class="link" wire:click="showMailOf('{{ $dispatch->key }}')">{{ $row['sentLast30Days'] }} en 30 días</button>
                                 @else
                                     Nunca
                                 @endif

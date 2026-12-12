@@ -226,3 +226,41 @@ it('ningún texto declarado de los envíos lleva marcas de markdown', function (
         }
     }
 });
+
+it('encender o apagar un envío que ya estaba así avisa que no cambió nada, no «Encendiste»', function () {
+    $dispatch = $this->registry->get('core.access_invitation');
+    mailDispatchOn($dispatch->key);
+
+    $page = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
+        ->call('showTab', 'dispatches')
+        ->call('toggle', $dispatch->key, true);
+
+    expect(lastToastOf($page)['title'])->toBe('El envío «'.$dispatch->name.'» ya estaba encendido');
+
+    $page = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
+        ->call('showTab', 'dispatches')
+        ->call('toggle', 'core.mail_test', false);
+
+    expect(lastToastOf($page)['title'])->toBe('El envío «'.$this->registry->get('core.mail_test')->name.'» ya estaba apagado');
+});
+
+it('la pestaña Correos filtra por envío, el filtro se queda en la sesión y «N en 30 días» de Envíos lo aplica', function () {
+    MailLog::factory()->create(['to' => 'uno@cdjuarez.tecnm.mx', 'dispatch' => 'core.access_invitation', 'sent_at' => now()]);
+    MailLog::factory()->create(['to' => 'dos@cdjuarez.tecnm.mx', 'dispatch' => 'core.mail_test', 'sent_at' => now()]);
+    MailLog::factory()->create(['to' => 'tres@cdjuarez.tecnm.mx', 'dispatch' => null, 'sent_at' => now()]);
+
+    Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
+        ->assertSee('uno@cdjuarez.tecnm.mx')->assertSee('dos@cdjuarez.tecnm.mx')->assertSee('tres@cdjuarez.tecnm.mx')
+        ->set('dispatchFilter', 'core.mail_test')
+        ->assertSee('dos@cdjuarez.tecnm.mx')->assertDontSee('uno@cdjuarez.tecnm.mx')->assertDontSee('tres@cdjuarez.tecnm.mx');
+
+    // Persistido en la sesión: una pantalla nueva sigue filtrada.
+    Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
+        ->assertSet('dispatchFilter', 'core.mail_test')
+        ->call('showTab', 'dispatches')
+        ->call('showMailOf', 'core.access_invitation')
+        ->assertSet('tab', 'mail')
+        ->assertSee('uno@cdjuarez.tecnm.mx')->assertDontSee('dos@cdjuarez.tecnm.mx')
+        ->call('showMailOf', 'core.no_declarado')
+        ->assertNotFound();
+});
