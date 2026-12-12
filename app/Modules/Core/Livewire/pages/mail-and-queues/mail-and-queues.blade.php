@@ -1,6 +1,6 @@
 {{--
     «Correos y colas» (CF-S8): encabezado, la tarjeta «Cuenta de envío» (tarea 1.29, sending-account), pestañas y, según la pestaña, el registro de correos con su barra de
-    filtros estándar, las invitaciones pendientes con «Reenviar», o los tamaños de las colas y los trabajos fallidos con
+    filtros estándar, las invitaciones pendientes con «Reenviar», los envíos del catálogo con su interruptor (dispatches), o los tamaños de las colas y los trabajos fallidos con
     «Acciones» (Reintentar, Descartar con confirmación corta y Ver error en un drawer). Solo lectura salvo esas acciones.
     El tipo de correo sale en español (MailKinds). Debajo de 768 px cada tabla cede su lugar a renglones apilados, que no
     repiten los data-testid de la tabla.
@@ -141,6 +141,8 @@
                 @endforelse
             </ul>
         </div>
+    @elseif ($activeTab === 'dispatches')
+        @include('core::mail-and-queues.dispatches')
     @else
         <ul class="mb-4 grid gap-3 sm:grid-cols-2" data-testid="queue-sizes">
             @foreach ($sizes as $size)

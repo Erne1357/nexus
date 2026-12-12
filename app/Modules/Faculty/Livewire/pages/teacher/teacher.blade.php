@@ -67,7 +67,7 @@
                 @endif
                 @if ($resetReason === '' && $resetDispatchOff)
                     <x-core::row-menu-item label="Restablecer y enviar por correo" disabled data-testid="reset-password" />
-                    <x-core::dispatch-off-hint class="px-3 pb-2" data-testid="reset-password-off" />
+                    <x-core::dispatch-off-hint :can-see-log="$canSeeLog" class="px-3 pb-2" data-testid="reset-password-off" />
                 @elseif ($resetReason === '')
                     <x-core::row-menu-item
                         label="Restablecer y enviar por correo"
@@ -98,7 +98,7 @@
                 @endif
                 @if ($inviteDispatchOff && ($personalInvite !== null || $inviteReason === ''))
                     <x-core::row-menu-item :label="$personalInvite !== null ? 'Reenviar al correo personal' : ($invited ? 'Reenviar invitación' : 'Enviar invitación')" disabled data-testid="{{ $personalInvite !== null ? 'resend-personal-invitation' : 'resend-invitation' }}" />
-                    <x-core::dispatch-off-hint class="px-3 pb-2" data-testid="resend-invitation-off" />
+                    <x-core::dispatch-off-hint :can-see-log="$canSeeLog" class="px-3 pb-2" data-testid="resend-invitation-off" />
                 @elseif ($personalInvite !== null)
                     <x-core::row-menu-item
                         label="Reenviar al correo personal"

@@ -24,7 +24,7 @@
             @php($inviteLabel = $resend ? 'Reenviar invitación' : 'Enviar invitación')
             @if ($account->inviteBlocker === null && ! $mailOn['invite'])
                 <x-core::row-menu-item :label="$inviteLabel" disabled data-testid="account-invite" />
-                <x-core::dispatch-off-hint class="px-3 pb-2" data-testid="account-invite-off" />
+                <x-core::dispatch-off-hint :can-see-log="$canSeeLog" class="px-3 pb-2" data-testid="account-invite-off" />
             @elseif ($account->inviteBlocker === null)
                 <x-core::row-menu-item
                     :label="$inviteLabel"
@@ -46,7 +46,7 @@
         @if ($abilities['resetPassword'] && $account->access->hasPassword())
             @if ($account->resetBlocker === null && ! $mailOn['reset'])
                 <x-core::row-menu-item label="Restablecer y enviar por correo" disabled data-testid="account-reset" />
-                <x-core::dispatch-off-hint class="px-3 pb-2" data-testid="account-reset-off" />
+                <x-core::dispatch-off-hint :can-see-log="$canSeeLog" class="px-3 pb-2" data-testid="account-reset-off" />
             @elseif ($account->resetBlocker === null)
                 <x-core::row-menu-item
                     label="Restablecer y enviar por correo"

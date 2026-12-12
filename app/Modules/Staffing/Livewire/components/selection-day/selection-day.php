@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Actions\SendTemporaryCredentials;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\TemporaryCredentials;
 use App\Modules\Core\Queries\KeyLookup;
@@ -319,6 +320,7 @@ new class extends Component
 
         return [
             'selection' => $selection,
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             'draft' => $selection->status === SelectionStatus::Draft,
             'scheduled' => $data['days'] !== [],
             'turns' => $data['turns'],
