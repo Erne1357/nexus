@@ -97,6 +97,15 @@
             @endif
             @include('catalog-validation::review.counters', ['summary' => $card['summary'], 'firstTerm' => $firstTerm])
 
+            @if ($card['careerFigures'] !== null)
+                {{-- CV20: de cuántas carreras hay, cuántas siguen abiertas al nuevo ingreso y de qué nivel. --}}
+                <p class="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-neutral" data-testid="career-figures">
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['careerFigures']['active'] }}</b> activas</span>
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['careerFigures']['licenciatura'] }}</b> de licenciatura</span>
+                    <span><b class="font-mono font-semibold text-base-content">{{ $card['careerFigures']['posgrado'] }}</b> de posgrado</span>
+                </p>
+            @endif
+
             @if ($card['readiness'] !== null)
                 @include('catalog-validation::review.readiness', ['counts' => $card['readiness'], 'term' => $term, 'department' => $department])
             @endif

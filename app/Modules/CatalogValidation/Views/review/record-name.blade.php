@@ -13,7 +13,7 @@
     @if (! empty($flagMap[$record->id]))
         @include('catalog-validation::review.flag-badge', ['flags' => $flagMap[$record->id]])
     @endif
-    @if (! $record->is_active)
+    @if (! $record->is_active && ! ($inTable && $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers))
         <x-core::status-badge tone="neutral" :label="$record instanceof \App\Modules\Faculty\Models\Teacher ? $record->statusLabel() : 'Inactivo'" />
     @endif
     @if (isset($claims[$record->id]))
@@ -46,6 +46,8 @@
             <span class="font-mono">{{ implode(' · ', array_slice($plans, 0, 3)) }}</span>{{ count($plans) > 3 ? ' · y '.(count($plans) - 3).' más' : '' }}
         @endif
     </p>
+@elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers && $inTable)
+    <p class="mt-0.5 font-mono text-[12.5px] text-neutral">{{ $record->code }}</p>
 @elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Rooms)
     <p class="mt-0.5 text-[12.5px] text-neutral min-[1536px]:hidden">{{ $record->type->label() }}<span class="min-[1024px]:hidden"> · <span class="font-mono tabular-nums">{{ $record->capacity }}</span> lugares</span></p>
 @endif

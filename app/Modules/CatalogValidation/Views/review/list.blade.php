@@ -31,6 +31,7 @@
 @php($hasPrevious = $current['summary']['added'] !== null)
 @php($isTeachers = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Teachers)
 @php($isRooms = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Rooms)
+@php($isCareers = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers)
 @php($validated = $review->status === \App\Modules\CatalogValidation\Enums\ReviewStatus::Validated)
 @php($canMark = $current['canMark'])
 {{-- CV19 en bloque: «Inhabilitar N» si la página tiene a alguien que este usuario inhabilita. --}}
@@ -95,6 +96,10 @@
             @endif
             @if ($departmentFilters !== [])
                 <x-select wire:model.live="recordDepartment" aria-label="Departamento" :options="$departmentFilters" placeholder="Departamento" data-testid="filter-department" />
+            @endif
+            @if ($isCareers)
+                <x-select wire:model.live="careerLevel" aria-label="Nivel" :options="$levelFilters" placeholder="Nivel" data-testid="filter-level" />
+                <x-select wire:model.live="activity" aria-label="Estado" :options="$activityFilters" placeholder="Estado" data-testid="filter-activity" />
             @endif
             @if ($hasPrevious)
                 <x-select wire:model.live="change" aria-label="Cambio" :options="$changeFilters" placeholder="Cambio" data-testid="filter-change" />
@@ -171,7 +176,9 @@
                                     @endif
                                 </th>
                             @endif
-                            <th>{{ $isTeachers ? 'RFC' : 'Clave' }}</th>
+                            @unless ($isCareers)
+                                <th>{{ $isTeachers ? 'RFC' : 'Clave' }}</th>
+                            @endunless
                             <th class="min-w-40 min-[1200px]:min-w-56">{{ match ($catalog) { \App\Modules\CatalogValidation\Enums\Catalog::Teachers => 'Docente', \App\Modules\CatalogValidation\Enums\Catalog::Subjects => 'Materia', \App\Modules\CatalogValidation\Enums\Catalog::StudyPlans => 'Plan', \App\Modules\CatalogValidation\Enums\Catalog::Careers => 'Carrera', default => 'Nombre' } }}</th>
                             @switch ($catalog)
                                 @case (\App\Modules\CatalogValidation\Enums\Catalog::Teachers)
@@ -193,6 +200,15 @@
                                     @break
                                 @case (\App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
                                     <th>Carrera</th>
+                                    @break
+                                @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
+                                    <th class="max-[1023px]:hidden">Departamento académico</th>
+                                    <th>Nivel</th>
+                                    <th>Estado</th>
+                                    <th class="max-[1199px]:hidden">Plan vigente</th>
+                                    <th class="text-end max-[1535px]:hidden">Planes</th>
+                                    <th class="text-end max-[1023px]:hidden">Alumnos</th>
+                                    <th class="max-[1535px]:hidden">Campus</th>
                                     @break
                             @endswitch
                             <th>Revisión</th>
@@ -222,7 +238,9 @@
                                         @endif
                                     </td>
                                 @endif
-                                <td><span @class(['whitespace-nowrap font-mono text-[15px] tabular-nums', 'font-semibold' => $record->is_active])>{{ $isRooms ? $record->code : $key }}</span></td>
+                                @unless ($isCareers)
+                                    <td><span @class(['whitespace-nowrap font-mono text-[15px] tabular-nums', 'font-semibold' => $record->is_active])>{{ $isRooms ? $record->code : $key }}</span></td>
+                                @endunless
                                 <td data-email-anchor="{{ $record->id }}">
                                     @include('catalog-validation::review.record-name', ['record' => $record, 'inTable' => true])
                                 </td>
@@ -255,6 +273,16 @@
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
                                         <td><span class="font-mono" title="{{ $record->career?->name }}">{{ $record->career?->code }}</span></td>
+                                        @break
+                                    @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
+                                        @php($facts = $careerRows[$record->id])
+                                        <td class="max-[1023px]:hidden">{{ $facts['department'] ?? '—' }}</td>
+                                        <td><span class="badge badge-sm badge-soft {{ $facts['level'] === \App\Modules\Academic\Enums\CareerLevel::Posgrado ? 'badge-info' : 'badge-neutral' }}" title="{{ $facts['level']?->label() }}" data-testid="career-level-{{ $record->code }}">{{ $facts['level'] === null ? '—' : substr($facts['level']->label(), 0, 1) }}</span></td>
+                                        <td><x-core::status-badge :tone="$record->is_active ? 'success' : 'neutral'" :label="$record->is_active ? 'Activa' : 'Inactiva'" /></td>
+                                        <td class="max-[1199px]:hidden">@if ($facts['current_plan'] !== null)<span class="whitespace-nowrap font-mono text-[13px]">{{ $facts['current_plan'] }}</span>@else<span class="text-neutral">Sin plan vigente</span>@endif</td>
+                                        <td class="text-end max-[1535px]:hidden"><span class="font-mono tabular-nums">{{ $facts['plans'] }}</span></td>
+                                        <td class="text-end max-[1023px]:hidden"><span class="font-mono tabular-nums" data-testid="career-students-{{ $record->code }}">{{ number_format($facts['active_students'], 0, '.', ' ') }}</span></td>
+                                        <td class="max-[1535px]:hidden" data-testid="career-campuses-{{ $record->code }}"><span class="flex flex-wrap gap-1">@foreach ($facts['campuses'] as $campusCode)<span class="badge badge-sm badge-ghost font-mono">{{ $campusCode }}</span>@endforeach</span></td>
                                         @break
                                 @endswitch
                                 <td class="w-1 whitespace-nowrap">
@@ -314,6 +342,9 @@
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
                                         <span class="font-mono">{{ $record->career?->code }}</span> · {{ $record->career?->name }}
+                                        @break
+                                    @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
+                                        {{ $careerRows[$record->id]['department'] ?? '—' }} · {{ $careerRows[$record->id]['level']?->label() }} · <span class="font-mono tabular-nums">{{ $careerRows[$record->id]['active_students'] }}</span> alumnos · {{ $careerRows[$record->id]['plans'] }} planes
                                         @break
                                 @endswitch
                             </p>
@@ -375,6 +406,10 @@
             @include('catalog-validation::review.drawer', ['card' => $current, 'editing' => $editing])
         @endif
     </x-drawer>
+
+    @if ($isCareers && ! $current['viewOnly'])
+        @include('catalog-validation::review.active-modal')
+    @endif
 
     <x-drawer wire:model.live="showRemoved" right close-on-escape class="w-full max-w-md p-0!" role="dialog" aria-modal="true" aria-labelledby="removed-drawer-title" data-testid="removed-drawer">
         @if ($showRemoved)

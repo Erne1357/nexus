@@ -8,7 +8,7 @@
       D10), que abre el modal con la consecuencia y el motivo opcional, «Inhabilitar» y «Fallecido» (CV19, inactivo en todo
       el Tec); si no se puede (CV-S8: ocupa un puesto), quedan deshabilitados con su motivo escrito en su segundo renglón.
     - Lo demás: «Editar» visible (o «Ver» si el usuario no corrige), que abre el drawer; en «Acciones», «Agregar
-      observación», «Quitar «Revisado»» y «Activar/Desactivar» (materias y salones) o su motivo.
+      observación», «Quitar «Revisado»» y «Activar/Desactivar» (materias y salones; en carreras abre el modal de CV20) o su motivo.
 
     Lo que el rol o el estado no permite se queda en el menú, deshabilitado y con su motivo escrito; a quien solo mira
     (Subdirección, el admin) no se le muestra (tarea 1.21). Enter en una fila abre `data-row-enter`. `$record`,
@@ -133,16 +133,27 @@
 
         @if (! $teachers && ! $viewOnly)
             @if ($current['canToggle'])
-                <x-core::row-menu-item
-                    :label="$record->is_active ? 'Desactivar' : 'Activar'"
-                    :danger="$record->is_active"
-                    wire:click="toggleActive('{{ $record->id }}')"
-                    x-confirm="{{ $record->is_active ? 'Deja de ofrecerse en el catálogo.' : 'Vuelve a ofrecerse en el catálogo.' }}"
-                    data-confirm-title="{{ $record->is_active ? '¿Desactivar '.$code.'?' : '¿Activar '.$code.'?' }}"
-                    data-confirm-button="{{ $record->is_active ? 'Desactivar' : 'Activar' }}"
-                    data-confirm-tone="{{ $record->is_active ? 'error' : 'primary' }}"
-                    :spinner="'toggleActive(\''.$record->id.'\')'"
-                />
+                @if ($current['review']->catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers)
+                    {{-- CV20: el modal dice cuántos alumnos activos tiene y qué pasa (en lugar de la confirmación corta). --}}
+                    <x-core::row-menu-item
+                        :label="$record->is_active ? 'Desactivar' : 'Activar'"
+                        :danger="$record->is_active"
+                        wire:click="askActive('{{ $record->id }}')"
+                        :spinner="'askActive(\''.$record->id.'\')'"
+                        :data-testid="$inTable ? 'toggle-'.$code : null"
+                    />
+                @else
+                    <x-core::row-menu-item
+                        :label="$record->is_active ? 'Desactivar' : 'Activar'"
+                        :danger="$record->is_active"
+                        wire:click="toggleActive('{{ $record->id }}')"
+                        x-confirm="{{ $record->is_active ? 'Deja de ofrecerse en el catálogo.' : 'Vuelve a ofrecerse en el catálogo.' }}"
+                        data-confirm-title="{{ $record->is_active ? '¿Desactivar '.$code.'?' : '¿Activar '.$code.'?' }}"
+                        data-confirm-button="{{ $record->is_active ? 'Desactivar' : 'Activar' }}"
+                        data-confirm-tone="{{ $record->is_active ? 'error' : 'primary' }}"
+                        :spinner="'toggleActive(\''.$record->id.'\')'"
+                    />
+                @endif
             @else
                 <x-core::row-menu-item :label="$record->is_active ? 'Desactivar' : 'Activar'" disabled :reason="$current['toggleReason']" />
             @endif
