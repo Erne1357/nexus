@@ -213,8 +213,9 @@ final class CatalogContentsQuery
     }
 
     /**
-     * CV7 y CV21: los registros de la revisión que hay que revisar: los activos y, en planes, además los obligatorios
-     * (con al menos un alumno activo, StudyPlanFactsQuery::withActiveStudentsIds). En materias, 1.169. Sin orden.
+     * CV7 y CV21: los registros de la revisión que hay que revisar: los activos y, en planes, los obligatorios: los que
+     * tienen al menos un alumno activo (StudyPlanFactsQuery::withActiveStudentsIds), activos o no (RE12: un plan
+     * desactivado con alumnos sigue exigido). En materias, 1.169. Sin orden.
      *
      * @return Builder<Model>
      */
@@ -228,11 +229,13 @@ final class CatalogContentsQuery
      */
     private function required(Catalog $catalog, string|Expression|null $department): Builder
     {
-        $query = $this->active($this->scoped($catalog, $department));
+        if ($catalog === Catalog::StudyPlans) {
+            $query = $this->scoped($catalog, $department);
 
-        return $catalog === Catalog::StudyPlans
-            ? $query->whereIn($query->getModel()->qualifyColumn('id'), $this->facts->withActiveStudentsIds())
-            : $query;
+            return $query->whereIn($query->getModel()->qualifyColumn('id'), $this->facts->withActiveStudentsIds());
+        }
+
+        return $this->active($this->scoped($catalog, $department));
     }
 
     /**

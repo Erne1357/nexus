@@ -7,7 +7,8 @@
 --}}
 @php($mark = $marks[$record->id] ?? null)
 @php($code = $record->code ?? $record->rfc)
-@if ($mark === null && ! $record->is_active)
+{{-- RE12: un plan exigido (con alumnos activos) se revisa aunque esté desactivado. --}}
+@if ($mark === null && ! $record->is_active && ! ($planRows[$record->id]['required'] ?? false))
     <span class="text-[12.5px] text-neutral">Inactivo: no se revisa</span>
 @elseif ($mark === null && $current['canMark'] && ($planRows[$record->id]['pending'] ?? 0) > 0)
     {{-- RE5: un plan con materias por colocar no se marca. --}}

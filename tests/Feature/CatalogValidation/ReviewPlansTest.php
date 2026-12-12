@@ -105,20 +105,65 @@ it('Obligatorios es la entrada; Opcionales y Todos cambian la lista', function (
     plansPage(query: ['revision' => 'por-revisar'])->assertSet('segment', 'obligatorios');
 });
 
-it('CV20: «Desactivar» de un plan obligatorio avisa sus alumnos activos y que deja de exigirse', function () {
+it('CV20 (RE12): «Desactivar» de un plan obligatorio avisa sus alumnos activos y sigue exigido', function () {
     $page = plansPage()
         ->call('askActive', $this->ieleCurrent->id)
         ->assertSet('showActive', true)
         ->assertSee('¿Desactivar el plan IELE-2010-209?')
         ->assertSee('Tiene 1 alumnos activos. Desactivarlo solo cierra el nuevo ingreso: sus alumnos siguen con él, y sus materias se siguen ofertando, programando y proyectando para ellos.')
-        ->assertSee('Deja de exigirse')
+        ->assertDontSee('Deja de exigirse')
         ->assertSee('Queda en la bitácora del plan y de la revisión.');
 
     $page->call('confirmActive')->assertSet('showActive', false);
 
     expect($this->ieleCurrent->fresh()->is_active)->toBeFalse()
         ->and($this->review->fresh()->status->value)->toBe('in_review')
-        ->and(app(CatalogContentsQuery::class)->progress($this->review))->toBe(['reviewed' => 0, 'total' => 1]);
+        ->and(app(CatalogContentsQuery::class)->progress($this->review))->toBe(['reviewed' => 0, 'total' => 2]);
+});
+
+it('RE12: un plan obligatorio desactivado se puede elegir y marcar en la lista', function () {
+    $this->ieleCurrent->update(['is_active' => false]);
+
+    $page = plansPage()
+        ->assertSeeHtml('data-testid="select-IELE-2010-209"')
+        ->assertSeeHtml('data-testid="mark-IELE-2010-209"');
+
+    expect(app(CatalogRecordsQuery::class)->pendingIds($this->review))->toContain($this->ieleCurrent->id);
+
+    $page->call('markSelected', [$this->ieleCurrent->id])->assertHasNoErrors();
+
+    expect($this->review->marks()->where('record_id', $this->ieleCurrent->id)->exists())->toBeTrue();
+});
+
+it('I3: «N planes» del grupo cuenta los de la carrera, no los de la página', function () {
+    foreach (range(1, 3) as $n) {
+        $plan = StudyPlan::factory()->for($this->iele)->create(['code' => "IELE-X{$n}"]);
+        Student::factory()->create(['study_plan_id' => $plan->id]);
+    }
+
+    // IELE tiene 4 planes obligatorios: el grupo sale de la consulta, no de la porción de la página (que se parte en 50).
+    $counts = app(PlanReviewRowsQuery::class)->groupSizes($this->review, [$this->iele->id, $this->isic->id], 'obligatorios');
+
+    expect($counts)->toMatchArray([$this->iele->id => 4, $this->isic->id => 1])->toHaveCount(2);
+    plansPage()->assertSee('4 planes');
+});
+
+it('I2: «Elegir los N por revisar» respeta carrera, tipo, estado, pestaña y búsqueda de la lista', function () {
+    $opt = StudyPlan::factory()->for($this->iele)->create(['code' => 'IELE-OPT']);
+    $records = app(CatalogRecordsQuery::class);
+    $rows = app(PlanReviewRowsQuery::class);
+
+    // Exigidos sin marca: ISIC-2010-224 y IELE-2010-209.
+    expect($rows->pendingIds($this->review, '', 'obligatorios', '', '', ''))->toEqualCanonicalizing([$this->current->id, $this->ieleCurrent->id])
+        ->and($rows->pendingIds($this->review, '', 'obligatorios', $this->iele->id, '', ''))->toBe([$this->ieleCurrent->id])
+        ->and($rows->pendingIds($this->review, 'ISIC', 'obligatorios', '', '', ''))->toBe([$this->current->id])
+        ->and($rows->pendingIds($this->review, '', 'obligatorios', '', 'historico', ''))->toBe([])
+        ->and($rows->pendingIds($this->review, '', 'opcionales', '', '', ''))->toBe([]) // los opcionales no son «por revisar»
+        ->and($rows->pendingIds($this->review, '', 'obligatorios', '', '', 'revisados'))->toBe([]);
+
+    // En pantalla: con el filtro de carrera, el elegir-todos lleva solo esa.
+    $page = plansPage()->set('planCareer', $this->iele->id);
+    expect($page->html())->toContain(e(json_encode([$this->ieleCurrent->id])));
 });
 
 it('CV20: el plan vigente se desactiva con su aviso y sigue siendo el vigente', function () {

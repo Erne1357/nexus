@@ -311,7 +311,7 @@
                 @foreach ($page as $record)
                     @php($key = $record->code ?? $record->rfc)
                     @php($isReviewed = isset($marks[$record->id]))
-                    @php($isPending = $record->is_active && ! $isReviewed)
+                    @php($isPending = ($record->is_active || ($planRows[$record->id]['required'] ?? false)) && ! $isReviewed)
                     @php($canPick = $isPending && ($planRows[$record->id]['pending'] ?? 0) === 0)
                     @php($canChoose = ($canMark && $canPick) || (isset($teacherRows[$record->id]) && $teacherRows[$record->id]['disableReason'] === null))
                     <li wire:key="record-card-{{ $record->id }}" x-bind:class="isSelected('{{ $record->id }}') && 'bg-primary/5'" @class(['grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1 px-3 py-3', 'text-neutral' => ! $record->is_active])>

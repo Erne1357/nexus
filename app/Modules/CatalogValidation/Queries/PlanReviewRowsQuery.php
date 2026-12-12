@@ -34,7 +34,66 @@ final class PlanReviewRowsQuery
     public function page(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, int $perPage): LengthAwarePaginator
     {
         $required = $this->facts->withActiveStudentsIds();
-        $query = $this->base($review)->with('career');
+        $query = $this->filtered($review, $search, $scope, $careerId, $standing, $state)->with('career')->orderBy('careers.name');
+
+        if ($required === []) {
+            $query->orderBy('study_plans.code');
+        } else {
+            $query->orderByRaw('case when study_plans.id in ('.implode(',', array_fill(0, count($required), '?')).') then 0 else 1 end', $required)->orderBy('study_plans.code');
+        }
+
+        return $query->paginate($perPage);
+    }
+
+    /**
+     * Los ids de los planes que «Elegir los N por revisar» marca (CV7, CV21, RE5): exigidos (RE12: también los
+     * desactivados con alumnos), sin marca y sin materias por colocar, dentro de lo que la lista deja ver (los mismos
+     * filtros de page()), por clave y hasta `$limit`.
+     *
+     * @return list<string>
+     */
+    public function pendingIds(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state, int $limit = 500): array
+    {
+        $ids = $this->filtered($review, $search, $scope, $careerId, $standing, $state)->reorder()
+            ->whereIn('study_plans.id', $this->contents->requiredQuery($review)->select('study_plans.id'))
+            ->whereNotIn('study_plans.id', $review->marks()->select('record_id'))
+            ->orderBy('study_plans.code')
+            ->limit($limit)
+            ->pluck('study_plans.id')
+            ->map(fn ($id): string => (string) $id)
+            ->all();
+
+        return array_values(array_diff($ids, array_keys($this->facts->pendingPlacements($ids))));
+    }
+
+    /**
+     * Cuántos planes tiene cada carrera dada dentro de lo que la lista deja ver (todas las páginas), por id de carrera.
+     *
+     * @param  list<string>  $careerIds
+     * @return array<string, int>
+     */
+    public function groupSizes(CatalogReview $review, array $careerIds, string $scope, string $search = '', string $careerId = '', string $standing = '', string $state = ''): array
+    {
+        return $this->filtered($review, $search, $scope, $careerId, $standing, $state)->reorder()
+            ->whereIn('study_plans.career_id', $careerIds)
+            ->select(['study_plans.career_id'])
+            ->selectRaw('count(*) as total')
+            ->groupBy('study_plans.career_id')
+            ->toBase()
+            ->pluck('total', 'career_id')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
+    }
+
+    /**
+     * Los planes de la revisión con los filtros de la barra, sin orden: la base de page(), pendingIds() y groupSizes().
+     *
+     * @return Builder<StudyPlan>
+     */
+    private function filtered(CatalogReview $review, string $search, string $scope, string $careerId, string $standing, string $state): Builder
+    {
+        $required = $this->facts->withActiveStudentsIds();
+        $query = $this->base($review);
 
         TextSearch::apply($query, ['study_plans.code', 'careers.name'], $search);
 
@@ -62,15 +121,7 @@ final class PlanReviewRowsQuery
             default => null,
         };
 
-        $query->orderBy('careers.name');
-
-        if ($required === []) {
-            $query->orderBy('study_plans.code');
-        } else {
-            $query->orderByRaw('case when study_plans.id in ('.implode(',', array_fill(0, count($required), '?')).') then 0 else 1 end', $required)->orderBy('study_plans.code');
-        }
-
-        return $query->paginate($perPage);
+        return $query;
     }
 
     /**

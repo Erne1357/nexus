@@ -1428,12 +1428,10 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         if (! $isCareer) {
-            $plan = $this->once(PlanReviewRowsQuery::class)->rows(collect([$record]))[$record->getKey()];
-            $students = $plan['active_students'];
+            $students = $this->once(PlanReviewRowsQuery::class)->rows(collect([$record]))[$record->getKey()]['active_students'];
             $lines = [$students > 0
                 ? "Tiene {$students} alumnos activos. Desactivarlo solo cierra el nuevo ingreso: sus alumnos siguen con él, y sus materias se siguen ofertando, programando y proyectando para ellos."
                 : 'No tiene alumnos activos. Desactivarlo cierra el nuevo ingreso.'];
-            $plan['required'] && $lines[] = 'Deja de exigirse en la revisión: ya no cuenta en «N de M revisados».';
             $record->is_current && $lines[] = "Es el plan vigente de {$record->career?->name}: mientras no haya otro vigente, la carrera no tiene plan para alumnos nuevos.";
 
             return ['title' => "¿Desactivar el plan {$record->code}?", 'lines' => $lines, 'button' => 'Desactivar', 'tone' => 'error', 'footer' => $footer];
@@ -1748,6 +1746,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         $planCounts = $isPlans ? $this->once(PlanReviewRowsQuery::class)->counts($review) : null;
+        // Los planes no usan estas cifras (sus segmentos son los de $planCounts y no hay «Por revisar» ni «allReviewed»).
         $segmentCounts = $isPlans ? ['pending' => 0, 'reviewed' => 0, 'flagged' => 0, 'all' => 0] : $records->segmentCounts($review, $active);
         $buildingGroups = $isRooms && ($editing['canEdit'] ?? false) ? app(BuildingQuery::class)->groupedByActiveCampus() : [];
         $marks = $this->describeMarks($records->marksOf($review, $ids));
@@ -1765,10 +1764,13 @@ new #[Title('Validación de catálogos')] class extends Component
             'buildingGroups' => $buildingGroups,
             'buildingCampus' => $this->campusOfBuilding($buildingGroups, $this->building_id),
             'marks' => $marks,
-            'pagePending' => $page->getCollection()->filter(fn (Model $record): bool => $record->is_active && ! isset($marks[$record->getKey()]) && ($planRows[$record->getKey()]['pending'] ?? 0) === 0)->count(),
+            'pagePending' => $page->getCollection()->filter(fn (Model $record): bool => ($isPlans ? ($planRows[$record->getKey()]['required'] ?? false) : $record->is_active) && ! isset($marks[$record->getKey()]) && ($planRows[$record->getKey()]['pending'] ?? 0) === 0)->count(),
             'allReviewed' => $this->segment === 'por-revisar' && $segmentCounts['pending'] === 0 && $onlySegment,
             'doneMessage' => $this->doneMessage($review->catalog, $current['reviewed']['total']),
-            'pendingIds' => $current['canMark'] ? $records->pendingIds($review, $isPlans ? '' : $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId, level: $level) : [],
+            'pendingIds' => $current['canMark'] ? ($isPlans
+                ? $this->once(PlanReviewRowsQuery::class)->pendingIds($review, $this->search, $this->segment, $this->planCareer, $this->planStanding, $this->planState)
+                : $records->pendingIds($review, $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId, level: $level)) : [],
+            'planGroups' => $isPlans ? $this->once(PlanReviewRowsQuery::class)->groupSizes($review, $page->getCollection()->pluck('career_id')->unique()->values()->all(), $this->segment, $this->search, $this->planCareer, $this->planStanding, $this->planState) : [],
             'planRows' => $planRows,
             'planUrls' => $isPlans ? $page->getCollection()->mapWithKeys(fn (Model $plan): array => [$plan->getKey() => $this->planPageUrl($plan->getKey())])->all() : [],
             'planCareers' => $isPlans ? $this->once(PlanReviewRowsQuery::class)->careerOptions($review) : [],

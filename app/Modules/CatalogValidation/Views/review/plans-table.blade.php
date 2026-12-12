@@ -37,10 +37,11 @@
             @foreach ($page as $record)
                 @php($plan = $planRows[$record->id])
                 @php($isReviewed = isset($marks[$record->id]))
-                @php($canPick = $canMark && $record->is_active && ! $isReviewed && $plan['pending'] === 0)
+                {{-- RE12: se elige y se marca un plan exigido (con alumnos activos), esté activo o no. --}}
+                @php($canPick = $canMark && $plan['required'] && ! $isReviewed && $plan['pending'] === 0)
                 @if ($record->career_id !== $previousCareer)
                     @php($previousCareer = $record->career_id)
-                    @php($groupSize = $page->getCollection()->where('career_id', $record->career_id)->count())
+                    @php($groupSize = $planGroups[$record->career_id] ?? 1)
                     <tr class="border-base-300 bg-base-200/50" wire:key="career-{{ $record->career_id }}-{{ $record->id }}" data-testid="plans-group-{{ $record->career?->code }}">
                         <td colspan="{{ $canMark ? 11 : 10 }}" class="text-sm">
                             <span class="font-semibold">{{ $record->career?->name }}</span>

@@ -12,6 +12,7 @@ use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
 use App\Modules\CatalogValidation\Queries\CatalogRecordsQuery;
+use App\Modules\CatalogValidation\Queries\PlanReviewRowsQuery;
 use App\Modules\CatalogValidation\Queries\ValidationProgressQuery;
 use App\Modules\Core\Models\Term;
 use App\Modules\Students\Enums\StudentStatus;
@@ -42,10 +43,10 @@ it('CV21: solo se exigen los planes con al menos un alumno activo, activos o no'
 
     $contents = app(CatalogContentsQuery::class);
 
-    // Activo y con alumnos se exige (RE12: uno inactivo con alumnos sigue siendo obligatorio, pero ya no se revisa: CV7).
-    expect($contents->requiredQuery($this->plansReview)->pluck('code')->all())->toBe(['REQ-1'])
+    // RE12: un plan desactivado con alumnos activos sigue exigido; uno sin alumnos activos (OPT-1, OTH-1) no.
+    expect($contents->requiredQuery($this->plansReview)->orderBy('code')->pluck('code')->all())->toBe(['INA-1', 'REQ-1'])
         ->and(app(StudyPlanFactsQuery::class)->withActiveStudentsIds())->toContain($inactive->id)
-        ->and($contents->progress($this->plansReview))->toBe(['reviewed' => 0, 'total' => 1]);
+        ->and($contents->progress($this->plansReview))->toBe(['reviewed' => 0, 'total' => 2]);
 });
 
 it('CV21: un opcional se marca si se quiere y no bloquea Validar', function () {
@@ -63,27 +64,48 @@ it('CV21: un opcional se marca si se quiere y no bloquea Validar', function () {
 });
 
 it('CV21: la pestaña, la tarjeta, Validar, la selección y el avance cuentan los mismos planes obligatorios', function () {
-    // Otro obligatorio sin marca y uno opcional marcado: ni su marca ni su existencia cambian la cuenta de lo exigido.
+    // Otro obligatorio sin marca, uno desactivado con alumnos (RE12: sigue exigido) y un opcional marcado.
     $second = StudyPlan::factory()->for($this->career)->create(['code' => 'REQ-2']);
     Student::factory()->create(['study_plan_id' => $second->id]);
+    $inactive = StudyPlan::factory()->for($this->career)->inactive()->create(['code' => 'INA-1']);
+    Student::factory()->create(['study_plan_id' => $inactive->id]);
     CatalogReviewMark::factory()->for($this->plansReview, 'review')->create(['record_id' => $this->required->id, 'reviewed_by' => $this->escolares->id]);
     CatalogReviewMark::factory()->for($this->plansReview, 'review')->create(['record_id' => $this->optional->id, 'reviewed_by' => $this->escolares->id]);
 
     $contents = app(CatalogContentsQuery::class);
     $records = app(CatalogRecordsQuery::class);
     $board = collect(app(ValidationProgressQuery::class)->board($this->term)['rows'])->first(fn (array $row): bool => $row['department']->isSchoolServices());
+    $tab = app(PlanReviewRowsQuery::class)->counts($this->plansReview)['obligatorios'];
 
-    expect($contents->progress($this->plansReview))->toBe(['reviewed' => 1, 'total' => 2])
-        ->and($contents->unreviewedCount($this->plansReview))->toBe(1)
-        ->and($records->segmentCounts($this->plansReview)['pending'])->toBe(1)
-        ->and($records->pendingIds($this->plansReview))->toBe([$second->id])
-        ->and($records->page($this->plansReview, reviewed: 'pending')->total())->toBe(1)
-        ->and($board['reviewed']['study_plans'])->toBe(['reviewed' => 1, 'total' => 2]);
+    expect($tab)->toBe(3)
+        ->and($contents->progress($this->plansReview))->toBe(['reviewed' => 1, 'total' => 3])
+        ->and($contents->unreviewedCount($this->plansReview))->toBe(2)
+        ->and($records->segmentCounts($this->plansReview)['pending'])->toBe(2)
+        ->and($records->pendingIds($this->plansReview))->toEqualCanonicalizing([$second->id, $inactive->id])
+        ->and($records->page($this->plansReview, reviewed: 'pending')->total())->toBe(2)
+        ->and(app(PlanReviewRowsQuery::class)->page($this->plansReview, '', 'todos', '', '', 'por-revisar', 50)->total())->toBe(2)
+        ->and($board['reviewed']['study_plans'])->toBe(['reviewed' => 1, 'total' => 3]);
 
-    // «Validar» lo detiene el obligatorio sin marca y lo suelta al marcarlo.
+    // «Validar» lo detienen los dos obligatorios sin marca, el desactivado incluido, y lo suelta al marcarlos.
     expect(fn () => app(ValidateReview::class)->handle($this->plansReview->fresh(), $this->escolares))->toThrow(ValidationException::class);
     CatalogReviewMark::factory()->for($this->plansReview, 'review')->create(['record_id' => $second->id, 'reviewed_by' => $this->escolares->id]);
+    expect(fn () => app(ValidateReview::class)->handle($this->plansReview->fresh(), $this->escolares))->toThrow(ValidationException::class);
+    CatalogReviewMark::factory()->for($this->plansReview, 'review')->create(['record_id' => $inactive->id, 'reviewed_by' => $this->escolares->id]);
     app(ValidateReview::class)->handle($this->plansReview->fresh(), $this->escolares);
+});
+
+it('CV21 (RE12): un plan obligatorio desactivado se marca solo y en lote, y cuenta en el avance', function () {
+    $inactive = StudyPlan::factory()->for($this->career)->inactive()->create(['code' => 'INA-1']);
+    Student::factory()->create(['study_plan_id' => $inactive->id]);
+
+    app(MarkRecordsReviewed::class)->handle($this->plansReview, [$inactive->id], $this->escolares);
+
+    expect(app(CatalogContentsQuery::class)->progress($this->plansReview))->toBe(['reviewed' => 1, 'total' => 2]);
+
+    CatalogReviewMark::query()->delete();
+    app(MarkRecordsReviewed::class)->handle($this->plansReview, app(CatalogRecordsQuery::class)->pendingIds($this->plansReview), $this->escolares);
+
+    expect(app(CatalogContentsQuery::class)->progress($this->plansReview))->toBe(['reviewed' => 2, 'total' => 2]);
 });
 
 it('RE5: guardar los datos de un plan con materias por colocar guarda y no lo marca', function () {
