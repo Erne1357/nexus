@@ -10,7 +10,7 @@
     @foreach ($facts as $fact)
         <dt class="text-neutral">{{ $fact['label'] }}</dt>
         <dd @class(['min-w-0 break-words text-base-content', 'font-mono tabular-nums' => $fact['mono']])>
-            @if ($fact['label'] === 'Campus donde se ofrece')
+            @if ($fact['badges'] ?? false)
                 <span class="flex flex-wrap gap-1">@forelse ($career['campuses'] as $campusCode)<span class="badge badge-sm badge-ghost font-mono">{{ $campusCode }}</span>@empty —@endforelse</span>
             @else
                 {{ $fact['value'] ?? '—' }}

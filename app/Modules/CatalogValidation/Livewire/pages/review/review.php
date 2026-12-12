@@ -1463,15 +1463,6 @@ new #[Title('Validación de catálogos')] class extends Component
     }
 
     /**
-     * Una consulta de esta petición, resuelta una sola vez: así los alumnos activos se cuentan una vez por pintada y no
-     * en cada llamada. Vive en el componente (por petición), nunca en el contenedor (Octane).
-     *
-     * @template T of object
-     *
-     * @param  class-string<T>  $class
-     * @return T
-     */
-    /**
      * Las cifras de las pestañas de Materias, una vez por petición (la tarjeta y la lista las piden las dos).
      *
      * @return array{pending: int, waiting: int, loose: int, all: int}
@@ -1481,6 +1472,15 @@ new #[Title('Validación de catálogos')] class extends Component
         return $this->subjectCountsMemo[$review->getKey()] ??= ($records ?? app(CatalogRecordsQuery::class))->subjectCounts($review);
     }
 
+    /**
+     * Una consulta de esta petición, resuelta una sola vez: así los alumnos activos se cuentan una vez por pintada y no
+     * en cada llamada. Vive en el componente (por petición), nunca en el contenedor (Octane).
+     *
+     * @template T of object
+     *
+     * @param  class-string<T>  $class
+     * @return T
+     */
     private function once(string $class): object
     {
         return $this->queries[$class] ??= app($class);
@@ -1940,7 +1940,7 @@ new #[Title('Validación de catálogos')] class extends Component
      */
     private function planPageUrl(string $planId): ?string
     {
-        return Route::has('catalog-validation.review.plan') ? route('catalog-validation.review.plan', ['plan' => $planId]) : null;
+        return route('catalog-validation.review.plan', ['plan' => $planId]);
     }
 
     /**
@@ -2198,11 +2198,11 @@ new #[Title('Validación de catálogos')] class extends Component
      * deshabilitados): el nombre ya va en el encabezado del drawer.
      *
      * @param  ?array<string, mixed>  $extra  la fila de la carrera (careerOf) o los hechos del plan (PlanReviewRowsQuery::rows)
-     * @return list<array{label: string, value: ?string, mono: bool}>
+     * @return list<array{label: string, value: ?string, mono: bool, form: bool, badges: bool}>
      */
     private function factsOf(Catalog $catalog, Model $record, ?array $extra = null): array
     {
-        $fact = fn (string $label, mixed $value, bool $mono = false, bool $form = false): array => ['label' => $label, 'value' => $value === null || $value === '' ? null : (string) $value, 'mono' => $mono, 'form' => $form];
+        $fact = fn (string $label, mixed $value, bool $mono = false, bool $form = false, bool $badges = false): array => ['label' => $label, 'value' => $value === null || $value === '' ? null : (string) $value, 'mono' => $mono, 'form' => $form, 'badges' => $badges];
         $career = $extra;
 
         return match ($catalog) {
@@ -2226,7 +2226,7 @@ new #[Title('Validación de catálogos')] class extends Component
             ],
             Catalog::Careers => [
                 $fact('Departamento académico', $career['department'] ?? null), $fact('Nivel', $record->level?->label()),
-                $fact('Campus donde se ofrece', implode(', ', $career['campuses'] ?? [])), $fact('Alumnos activos', $career['active_students'] ?? 0, true),
+                $fact('Campus donde se ofrece', implode(', ', $career['campuses'] ?? []), false, false, true), $fact('Alumnos activos', $career['active_students'] ?? 0, true),
                 $fact('Desde', $career['since']?->translatedFormat('j M Y'), true), $fact('Alta en Nexus', $record->created_at?->timezone(config('app.timezone'))->translatedFormat('j M Y'), true),
             ],
             default => [],

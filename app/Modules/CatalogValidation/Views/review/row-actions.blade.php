@@ -35,7 +35,7 @@
             class="btn-ghost btn-sm max-md:h-11"
             spinner="edit('{{ $record->id }}')"
         >
-            <span @class(['max-[1199px]:hidden' => $inTable])>{{ $current['canEdit'] ? 'Editar' : 'Ver' }}</span>
+            <span @class(['max-[1199px]:hidden' => $inTable && ! ($compactEdit ?? false), 'max-[1599px]:hidden' => $inTable && ($compactEdit ?? false)])>{{ $current['canEdit'] ? 'Editar' : 'Ver' }}</span>
         </x-button>
     @endunless
 
