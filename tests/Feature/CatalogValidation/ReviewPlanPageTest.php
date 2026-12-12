@@ -104,10 +104,12 @@ it('RE10: ni los mosaicos ni el encabezado llevan marca o avance por materia', f
         ->assertDontSeeHtml('data-reviewed');
 });
 
-it('despliega el tronco común y la primera especialidad; las demás se despliegan al tocarlas y con «Desplegar todas»', function () {
+it('despliega el tronco común y la primera especialidad activa; las demás se despliegan al tocarlas y con «Desplegar todas»', function () {
+    $inactive = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => '0-ESP', 'name' => 'Antigua', 'is_active' => false]);
     $first = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => 'A-ESP', 'name' => 'Ciberseguridad aplicada']);
     $second = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => 'B-ESP', 'name' => 'Redes y seguridad']);
-    foreach ([[$first, 'CID-2501', 'Seguridad A'], [$second, 'CID-2601', 'Redes B']] as [$specialty, $code, $name]) {
+    $third = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => 'C-ESP', 'name' => 'Datos']);
+    foreach ([[$inactive, 'CID-2401', 'Antigua A'], [$first, 'CID-2501', 'Seguridad A'], [$second, 'CID-2601', 'Redes B'], [$third, 'CID-2701', 'Datos C']] as [$specialty, $code, $name]) {
         $subject = Subject::factory()->create(['code' => $code, 'name' => $name]);
         StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => $subject->id, 'semester' => 3, 'specialty_id' => $specialty->id]);
     }
@@ -115,12 +117,43 @@ it('despliega el tronco común y la primera especialidad; las demás se desplieg
     $page = reviewPlanPage()
         ->assertSeeHtml('data-subject="SCF-1006"')
         ->assertSeeHtml('data-subject="CID-2501"')
+        ->assertDontSeeHtml('data-subject="CID-2401"')
         ->assertDontSeeHtml('data-subject="CID-2601"')
+        ->assertSeeHtml('data-collapsed-band="'.$inactive->id.'"')
         ->assertSeeHtml('data-collapsed-band="'.$second->id.'"');
 
     $page->call('toggleBand', $second->id)->assertSeeHtml('data-subject="CID-2601"')->assertDontSeeHtml('data-collapsed-band="'.$second->id.'"');
     $page->call('toggleBand', $second->id)->assertDontSeeHtml('data-subject="CID-2601"');
-    $page->call('expandAll')->assertSeeHtml('data-subject="CID-2601"')->assertSeeHtml('data-subject="CID-2501"');
+    $page->call('expandAll')->assertSeeHtml('data-subject="CID-2601"')->assertSeeHtml('data-subject="CID-2501"')->assertSeeHtml('data-subject="CID-2401"');
+});
+
+it('con dos especialidades activas o menos se abren todas las activas y la inactiva queda plegada', function () {
+    $inactive = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => '0-ESP', 'name' => 'Redes', 'is_active' => false]);
+    $first = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => 'A-ESP', 'name' => 'Ciberseguridad aplicada']);
+    $second = Specialty::factory()->create(['study_plan_id' => $this->plan->id, 'code' => 'B-ESP', 'name' => 'Inteligencia artificial']);
+    foreach ([[$inactive, 'CID-2401'], [$first, 'CID-2501'], [$second, 'CID-2601']] as [$specialty, $code]) {
+        StudyPlanSubject::factory()->create(['study_plan_id' => $this->plan->id, 'subject_id' => Subject::factory()->create(['code' => $code])->id, 'semester' => 3, 'specialty_id' => $specialty->id]);
+    }
+
+    reviewPlanPage()
+        ->assertSeeHtml('data-subject="CID-2501"')
+        ->assertSeeHtml('data-subject="CID-2601"')
+        ->assertDontSeeHtml('data-subject="CID-2401"')
+        ->assertSeeHtml('data-collapsed-band="'.$inactive->id.'"');
+});
+
+it('sin pendientes la bandeja es una línea («Nada por colocar») y la retícula ocupa todo el ancho; con pendientes vuelve la columna', function () {
+    reviewPlanPage()
+        ->assertSeeHtml('data-testid="tray-empty"')
+        ->assertDontSeeHtml('data-testid="tray-chips"')
+        ->assertDontSeeHtml('lg:flex-row lg:items-start');
+
+    StudyPlanSubjectPending::factory()->create(['study_plan_id' => $this->plan->id]);
+
+    reviewPlanPage()
+        ->assertSeeHtml('data-testid="tray-chips"')
+        ->assertDontSeeHtml('data-testid="tray-empty"')
+        ->assertSeeHtml('lg:flex-row lg:items-start');
 });
 
 it('la bandeja «Por colocar» lista los pendientes del plan con su clave SII', function () {

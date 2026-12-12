@@ -2,9 +2,9 @@
     La tabla de planes de la revisión (CV21, mockup a-lista; sin «Avance de revisión»: no hay marca por materia, RE10):
     agrupada por nombre de carrera, con lo obligatorio primero (RE2). Por plan: clave y tipo (vigente, especialidad,
     histórico), Obligatorio u Opcional con sus alumnos activos, vigencia («2 ago 2010 – sin término» o «Sin fechas en el
-    SII»), créditos, semestres y carga (desde 1536 px; debajo, en el drawer), materias, por colocar como insignia de
+    SII»), créditos, semestres y carga (desde 1600 px; debajo, en el drawer), materias, por colocar como insignia de
     advertencia, la columna Revisión y las acciones. Con materias por colocar, «Marcar revisado» va deshabilitado con su
-    motivo (RE5) y el plan no se elige para marcarlo en lote. «Revisar retícula» solo si existe la página del plan (D15).
+    motivo (RE5) y el plan no se elige para marcarlo en lote. «Revisar retícula» lleva a la página del plan (1.166).
     Debajo de 768 px la lista genérica pone renglones apilados. `$page`, `$planRows`, `$planUrls`, `$marks`, `$current`,
     `$canMark` y `$flagMap` son de review.php y de list.blade.php.
 --}}
@@ -23,10 +23,10 @@
                 <th class="min-w-40">Plan</th>
                 <th>Obligatorio</th>
                 <th>Vigencia</th>
-                <th class="text-end max-[1535px]:hidden">Créd.</th>
-                <th class="text-end max-[1535px]:hidden">Sem.</th>
-                <th class="max-[1535px]:hidden">Carga</th>
-                <th class="text-end">Materias</th>
+                <th class="text-end max-[1599px]:hidden">Créd.</th>
+                <th class="text-end max-[1599px]:hidden">Sem.</th>
+                <th class="max-[1599px]:hidden">Carga</th>
+                <th class="text-end max-[1365px]:hidden">Materias</th>
                 <th class="text-end">Por colocar</th>
                 <th>Revisión</th>
                 <th class="w-1"><span class="sr-only">Acciones</span></th>
@@ -78,22 +78,23 @@
                                 @include('catalog-validation::review.flag-badge', ['flags' => $flagMap[$record->id]])
                             @endif
                         </div>
+                        <a href="{{ $planUrls[$record->id] }}" wire:navigate class="link link-primary mt-1 inline-flex items-center gap-1 text-[13px] font-medium" data-testid="plan-grid-{{ $record->code }}">Revisar retícula<x-icon name="o-arrow-right" class="h-3.5 w-3.5" aria-hidden="true" /></a>
                     </td>
                     <td data-testid="plan-required-{{ $record->code }}">
                         <span class="block text-sm {{ $plan['required'] ? 'font-medium' : 'text-neutral' }}">{{ $plan['required'] ? 'Obligatorio' : 'Opcional' }}</span>
                         <span class="block font-mono text-[12.5px] tabular-nums text-neutral" data-testid="plan-students-{{ $record->code }}">{{ number_format($plan['active_students'], 0, '.', ' ') }} {{ $plan['active_students'] === 1 ? 'alumno' : 'alumnos' }}</span>
                     </td>
-                    <td class="whitespace-nowrap text-sm" data-testid="plan-validity-{{ $record->code }}">
+                    <td class="text-sm min-[1600px]:whitespace-nowrap" data-testid="plan-validity-{{ $record->code }}">
                         @if ($record->valid_from === null && $record->valid_until === null)
                             <span class="text-neutral">Sin fechas en el SII</span>
                         @else
                             {{ $record->valid_from?->translatedFormat('j M Y') ?? '—' }} – {{ $record->valid_until?->translatedFormat('j M Y') ?? 'sin término' }}
                         @endif
                     </td>
-                    <td class="text-end max-[1535px]:hidden"><span class="font-mono tabular-nums">{{ $record->total_credits ?? '—' }}</span></td>
-                    <td class="text-end max-[1535px]:hidden"><span class="font-mono tabular-nums">{{ $record->semesters_count ?? '—' }}</span></td>
-                    <td class="max-[1535px]:hidden"><span class="font-mono tabular-nums">{{ $record->min_load !== null || $record->max_load !== null ? ($record->min_load ?? '—').'–'.($record->max_load ?? '—') : '—' }}</span></td>
-                    <td class="text-end"><span class="font-mono tabular-nums">{{ $plan['subjects'] }}</span></td>
+                    <td class="text-end max-[1599px]:hidden"><span class="font-mono tabular-nums">{{ $record->total_credits ?? '—' }}</span></td>
+                    <td class="text-end max-[1599px]:hidden"><span class="font-mono tabular-nums">{{ $record->semesters_count ?? '—' }}</span></td>
+                    <td class="max-[1599px]:hidden"><span class="font-mono tabular-nums">{{ $record->min_load !== null || $record->max_load !== null ? ($record->min_load ?? '—').'–'.($record->max_load ?? '—') : '—' }}</span></td>
+                    <td class="text-end max-[1365px]:hidden"><span class="font-mono tabular-nums">{{ $plan['subjects'] }}</span></td>
                     <td class="text-end" data-testid="plan-pending-{{ $record->code }}">
                         @if ($plan['pending'] > 0)
                             <span class="badge badge-sm badge-warning badge-soft gap-1 font-mono tabular-nums"><x-icon name="o-clock" class="h-3.5 w-3.5" aria-hidden="true" />{{ $plan['pending'] }}</span>
@@ -106,10 +107,7 @@
                     </td>
                     <td class="w-1">
                         <div class="flex items-center justify-end gap-1 whitespace-nowrap">
-                            @if ($planUrls[$record->id] ?? null)
-                                <a href="{{ $planUrls[$record->id] }}" wire:navigate class="btn btn-ghost btn-sm" data-testid="plan-grid-{{ $record->code }}">Revisar retícula</a>
-                            @endif
-                            @include('catalog-validation::review.row-actions', ['record' => $record, 'inTable' => true])
+                            @include('catalog-validation::review.row-actions', ['record' => $record, 'inTable' => true, 'compactEdit' => true])
                         </div>
                     </td>
                 </tr>

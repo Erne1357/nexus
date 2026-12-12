@@ -213,10 +213,10 @@
                                     <th>Carrera</th>
                                     @break
                                 @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
-                                    <th class="max-[1023px]:hidden">Departamento académico</th>
-                                    <th>Nivel</th>
+                                    <th class="max-[1365px]:hidden">Departamento académico</th>
+                                    <th class="max-[1365px]:hidden">Nivel</th>
                                     <th>Estado</th>
-                                    <th class="max-[1199px]:hidden">Plan vigente</th>
+                                    <th class="max-[1799px]:hidden">Plan vigente</th>
                                     <th class="text-end max-[1535px]:hidden">Planes</th>
                                     <th class="text-end max-[1023px]:hidden">Alumnos</th>
                                     <th class="max-[1535px]:hidden">Campus</th>
@@ -296,10 +296,10 @@
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
                                         @php($facts = $careerRows[$record->id])
-                                        <td class="max-[1023px]:hidden">{{ $facts['department'] ?? '—' }}</td>
-                                        <td><span class="badge badge-sm badge-soft {{ $facts['level'] === \App\Modules\Academic\Enums\CareerLevel::Posgrado ? 'badge-info' : 'badge-neutral' }}" title="{{ $facts['level']?->label() }}" data-testid="career-level-{{ $record->code }}">{{ $facts['level'] === null ? '—' : substr($facts['level']->label(), 0, 1) }}</span></td>
+                                        <td class="max-[1365px]:hidden">{{ $facts['department'] ?? '—' }}</td>
+                                        <td class="max-[1365px]:hidden"><span class="badge badge-sm badge-soft {{ $facts['level'] === \App\Modules\Academic\Enums\CareerLevel::Posgrado ? 'badge-info' : 'badge-neutral' }}" title="{{ $facts['level']?->label() }}" data-testid="career-level-{{ $record->code }}">{{ $facts['level'] === null ? '—' : substr($facts['level']->label(), 0, 1) }}</span></td>
                                         <td><x-core::status-badge :tone="$record->is_active ? 'success' : 'neutral'" :label="$record->is_active ? 'Activa' : 'Inactiva'" /></td>
-                                        <td class="max-[1199px]:hidden">@if ($facts['current_plan'] !== null)<span class="whitespace-nowrap font-mono text-[13px]">{{ $facts['current_plan'] }}</span>@else<span class="text-neutral">Sin plan vigente</span>@endif</td>
+                                        <td class="max-[1799px]:hidden">@if ($facts['current_plan'] !== null)<span class="whitespace-nowrap font-mono text-[13px]">{{ $facts['current_plan'] }}</span>@else<span class="text-neutral">Sin plan vigente</span>@endif</td>
                                         <td class="text-end max-[1535px]:hidden"><span class="font-mono tabular-nums">{{ $facts['plans'] }}</span></td>
                                         <td class="text-end max-[1023px]:hidden"><span class="font-mono tabular-nums" data-testid="career-students-{{ $record->code }}">{{ number_format($facts['active_students'], 0, '.', ' ') }}</span></td>
                                         <td class="max-[1535px]:hidden" data-testid="career-campuses-{{ $record->code }}"><span class="flex flex-wrap gap-1">@foreach ($facts['campuses'] as $campusCode)<span class="badge badge-sm badge-ghost font-mono">{{ $campusCode }}</span>@endforeach</span></td>
@@ -309,7 +309,7 @@
                                     @include('catalog-validation::review.review-cell', ['record' => $record, 'inTable' => true])
                                 </td>
                                 <td class="w-1">
-                                    @include('catalog-validation::review.row-actions', ['record' => $record, 'inTable' => true])
+                                    @include('catalog-validation::review.row-actions', ['record' => $record, 'inTable' => true, 'compactEdit' => $current['review']->catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers])
                                 </td>
                             </tr>
                         @endforeach

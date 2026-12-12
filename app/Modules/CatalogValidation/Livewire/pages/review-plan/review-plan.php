@@ -38,7 +38,6 @@ use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Support\SemesterGrid;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -171,8 +170,21 @@ new #[Title('Plan en la revisión')] class extends Component
         $model = $this->plan($contents, $plan);
         $this->planId = $model->getKey();
 
-        $specialties = collect($grids->forPlan($model)['specialties'])->first(fn (array $specialty): bool => $specialty['subjects'] > 0);
-        $this->openBands = $specialties === null ? [] : [$specialties['id']];
+        $this->openBands = $this->defaultOpenBands($grids->forPlan($model)['specialties']);
+    }
+
+    /**
+     * Las bandas que se abren al entrar: las especialidades activas con materias (las dos si son dos o menos; si hay más,
+     * la primera). Las inactivas quedan plegadas (1.170).
+     *
+     * @param  list<array{id: string, subjects: int, is_active: bool}>  $specialties
+     * @return list<string>
+     */
+    private function defaultOpenBands(array $specialties): array
+    {
+        $active = array_values(array_filter($specialties, fn (array $specialty): bool => $specialty['subjects'] > 0 && $specialty['is_active']));
+
+        return array_column(count($active) <= 2 ? $active : array_slice($active, 0, 1), 'id');
     }
 
     /**
@@ -248,7 +260,7 @@ new #[Title('Plan en la revisión')] class extends Component
             'selected' => $selected === null ? null : [...$selected, 'height' => PlanGridEditorQuery::heightOf($grid['semesters'], $selected['placement_id'])],
             'selectedSubject' => $selectedSubject,
             'alsoIn' => $alsoIn,
-            'mark' => isset($marks[$plan->getKey()]) ? $this->describeMark($marks[$plan->getKey()]) : null,
+            'mark' => isset($marks[$plan->getKey()]) ? CatalogRecordsQuery::markLabel($marks[$plan->getKey()]['by'], $marks[$plan->getKey()]['at']) : null,
             'canCorrect' => $canCorrect,
             'canEditGrid' => $canCorrect,
             'panel' => $panel,
@@ -970,26 +982,6 @@ new #[Title('Plan en la revisión')] class extends Component
         }
 
         return CatalogReviewRules::pendingPlacementsMessage((string) StudyPlan::query()->whereKey($this->planId)->value('code'), $pending);
-    }
-
-    /**
-     * Quién y cuándo marcó el plan, en la zona de la aplicación. Es el mismo texto que `describeMarks` de la lista de la
-     * revisión; lo unifica CatalogRecordsQuery::markLabel (tarea 1.164).
-     *
-     * TODO(1.170): usar CatalogRecordsQuery::markLabel.
-     *
-     * @param  array{by: ?string, at: CarbonImmutable}  $mark
-     * @return array{short: string, long: string}
-     */
-    private function describeMark(array $mark): array
-    {
-        $at = $mark['at']->timezone(config('app.timezone'));
-        $by = $mark['by'] ?? 'un usuario ya dado de baja';
-
-        return [
-            'short' => "{$by} · {$at->translatedFormat('j M, H:i')}",
-            'long' => "Lo marcó {$by} el {$at->translatedFormat('j M Y, H:i')}.",
-        ];
     }
 
     /**

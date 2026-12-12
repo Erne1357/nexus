@@ -93,6 +93,15 @@ it('filtra por carrera, tipo y estado y busca por clave o carrera', function () 
         ->assertDontSee('ISIC-OLD')->set('planStanding', '')->assertSee('ISIC-OLD')->assertDontSee('ISIC-2010-224');
 });
 
+it('«Revisar retícula» enlaza a la página del plan (CV22)', function () {
+    $url = route('catalog-validation.review.plan', ['plan' => $this->current->id]);
+
+    plansPage(query: ['revision' => 'todos'])
+        ->assertSeeHtml('data-testid="plan-grid-ISIC-2010-224"')
+        ->assertSeeHtml('href="'.$url.'"')
+        ->assertSee('Revisar retícula');
+});
+
 it('Obligatorios es la entrada; Opcionales y Todos cambian la lista', function () {
     plansPage()
         ->assertSet('segment', 'obligatorios')
