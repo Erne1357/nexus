@@ -5,6 +5,7 @@ namespace App\Modules\CatalogValidation\Actions;
 use App\Modules\Academic\Actions\UpdateCareer;
 use App\Modules\Academic\Actions\UpdateStudyPlan;
 use App\Modules\Academic\Actions\UpdateSubject;
+use App\Modules\Academic\Queries\StudyPlanFactsQuery;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Rules\CatalogReviewRules;
@@ -42,7 +43,8 @@ use Illuminate\Validation\ValidationException;
  * porque SubjectDeactivating las veta. Todo en una transacción con
  * la revisión bloqueada (así no se cruza con ValidateReview): exige que no esté validada y que el registro sea
  * suyo, delega y marca el registro como revisado (MarkRecordsReviewed, CV7), también si no cambió nada: guardar sin
- * cambios es decir que está bien (CV-S7, D9, confirmado el 14 de noviembre de 2026). Si algo cambió, pasa la revisión a
+ * cambios es decir que está bien (CV-S7, D9, confirmado el 14 de noviembre de 2026); salvo un plan con materias por
+ * colocar, que se guarda sin marcarlo (RE5). Si algo cambió, pasa la revisión a
  * en revisión (StartReview, CV-S4); marcar uno nuevo también la pasa.
  */
 final class CorrectRecord
@@ -51,6 +53,7 @@ final class CorrectRecord
         private readonly CatalogReviewRules $rules,
         private readonly StartReview $startReview,
         private readonly MarkRecordsReviewed $markRecords,
+        private readonly StudyPlanFactsQuery $facts,
         private readonly UpdateSubject $updateSubject,
         private readonly UpdateCareer $updateCareer,
         private readonly UpdateStudyPlan $updateStudyPlan,
@@ -96,7 +99,10 @@ final class CorrectRecord
                 $record->wasChanged() || $record->touch();
             }
 
-            $this->markRecords->handle($review, [$record->getKey()], $actor);
+            // RE5: un plan con materias por colocar se guarda sin marcarlo: queda por revisar (review.php lo dice).
+            if ($review->catalog !== Catalog::StudyPlans || $this->facts->pendingPlacements([$record->getKey()]) === []) {
+                $this->markRecords->handle($review, [$record->getKey()], $actor);
+            }
 
             if ($record->wasChanged()) {
                 $this->startReview->handle($review, $actor);

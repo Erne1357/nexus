@@ -8,7 +8,7 @@
       D10), que abre el modal con la consecuencia y el motivo opcional, «Inhabilitar» y «Fallecido» (CV19, inactivo en todo
       el Tec); si no se puede (CV-S8: ocupa un puesto), quedan deshabilitados con su motivo escrito en su segundo renglón.
     - Lo demás: «Editar» visible (o «Ver» si el usuario no corrige), que abre el drawer; en «Acciones», «Agregar
-      observación», «Quitar «Revisado»» y «Activar/Desactivar» (materias y salones; en carreras abre el modal de CV20) o su motivo.
+      observación», «Quitar «Revisado»» y «Activar/Desactivar» (materias y salones; en carreras y planes abre el modal de CV20) o su motivo.
 
     Lo que el rol o el estado no permite se queda en el menú, deshabilitado y con su motivo escrito; a quien solo mira
     (Subdirección, el admin) no se le muestra (tarea 1.21). Enter en una fila abre `data-row-enter`. `$record`,
@@ -133,7 +133,7 @@
 
         @if (! $teachers && ! $viewOnly)
             @if ($current['canToggle'])
-                @if ($current['review']->catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers)
+                @if (in_array($current['review']->catalog, [\App\Modules\CatalogValidation\Enums\Catalog::Careers, \App\Modules\CatalogValidation\Enums\Catalog::StudyPlans], true))
                     {{-- CV20: el modal dice cuántos alumnos activos tiene y qué pasa (en lugar de la confirmación corta). --}}
                     <x-core::row-menu-item
                         :label="$record->is_active ? 'Desactivar' : 'Activar'"

@@ -32,6 +32,7 @@
 @php($isTeachers = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Teachers)
 @php($isRooms = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Rooms)
 @php($isCareers = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers)
+@php($isPlans = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
 @php($validated = $review->status === \App\Modules\CatalogValidation\Enums\ReviewStatus::Validated)
 @php($canMark = $current['canMark'])
 {{-- CV19 en bloque: «Inhabilitar N» si la página tiene a alguien que este usuario inhabilita. --}}
@@ -77,7 +78,7 @@
     {{-- Barra de herramientas: la de catálogo (DESIGN.md), con el filtro segmentado de la revisión en lugar de «Estado». --}}
     <div class="mb-2 flex flex-wrap items-start gap-x-2.5 gap-y-3 md:items-center" data-testid="catalog-toolbar">
         <div class="w-full md:w-56" data-testid="catalog-search">
-            <x-input wire:model.live.debounce.300ms="search" :placeholder="$isTeachers ? 'RFC o nombre' : 'Clave o nombre'" aria-label="Buscar registros" icon="o-magnifying-glass" clearable />
+            <x-input wire:model.live.debounce.300ms="search" :placeholder="$isTeachers ? 'RFC o nombre' : ($isPlans ? 'Clave o carrera' : 'Clave o nombre')" aria-label="Buscar registros" icon="o-magnifying-glass" clearable />
         </div>
 
         <div class="w-full md:w-auto">
@@ -100,6 +101,11 @@
             @if ($isCareers)
                 <x-select wire:model.live="careerLevel" aria-label="Nivel" :options="$levelFilters" placeholder="Nivel" data-testid="filter-level" />
                 <x-select wire:model.live="activity" aria-label="Estado" :options="$activityFilters" placeholder="Estado" data-testid="filter-activity" />
+            @endif
+            @if ($isPlans)
+                <x-select wire:model.live="planCareer" aria-label="Carrera" :options="$planCareers" placeholder="Carrera" data-testid="filter-plan-career" />
+                <x-select wire:model.live="planStanding" aria-label="Tipo" :options="$standingFilters" placeholder="Tipo" data-testid="filter-plan-standing" />
+                <x-select wire:model.live="planState" aria-label="Estado" :options="$planStateFilters" placeholder="Estado" data-testid="filter-plan-state" />
             @endif
             @if ($hasPrevious)
                 <x-select wire:model.live="change" aria-label="Cambio" :options="$changeFilters" placeholder="Cambio" data-testid="filter-change" />
@@ -164,6 +170,9 @@
                 <div class="px-4 py-6">@include('catalog-validation::review.empty-list')</div>
             @endif
         @else
+            @if ($isPlans)
+                @include('catalog-validation::review.plans-table')
+            @else
             <div class="overflow-x-auto max-md:hidden">
                 <table class="table [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3" data-testid="review-table">
                     <thead class="bg-secondary/40 text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">
@@ -296,13 +305,15 @@
                     </tbody>
                 </table>
             </div>
+            @endif
 
             <ul class="divide-y divide-base-300 md:hidden" data-testid="record-cards">
                 @foreach ($page as $record)
                     @php($key = $record->code ?? $record->rfc)
                     @php($isReviewed = isset($marks[$record->id]))
-                    @php($isPending = $record->is_active && ! $isReviewed)
-                    @php($canChoose = ($canMark && $isPending) || (isset($teacherRows[$record->id]) && $teacherRows[$record->id]['disableReason'] === null))
+                    @php($isPending = ($record->is_active || ($planRows[$record->id]['required'] ?? false)) && ! $isReviewed)
+                    @php($canPick = $isPending && ($planRows[$record->id]['pending'] ?? 0) === 0)
+                    @php($canChoose = ($canMark && $canPick) || (isset($teacherRows[$record->id]) && $teacherRows[$record->id]['disableReason'] === null))
                     <li wire:key="record-card-{{ $record->id }}" x-bind:class="isSelected('{{ $record->id }}') && 'bg-primary/5'" @class(['grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1 px-3 py-3', 'text-neutral' => ! $record->is_active])>
                         <div class="pt-0.5">
                             @if ($canChoose)
@@ -341,7 +352,11 @@
                                         · <span class="font-mono tabular-nums">{{ $ready['subjects'] ?? 0 }}</span> materias en su experiencia académica
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
-                                        <span class="font-mono">{{ $record->career?->code }}</span> · {{ $record->career?->name }}
+                                        @php($plan = $planRows[$record->id])
+                                        {{ $record->career?->name }} · {{ $plan['standing']->label() }} · {{ $plan['required'] ? 'Obligatorio' : 'Opcional' }} · <span class="font-mono tabular-nums">{{ $plan['active_students'] }}</span> alumnos · <span class="font-mono tabular-nums">{{ $plan['subjects'] }}</span> materias
+                                        @if ($plan['pending'] > 0)
+                                            · <span class="text-warning">{{ $plan['pending'] }} por colocar</span>
+                                        @endif
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::Careers)
                                         {{ $careerRows[$record->id]['department'] ?? '—' }} · {{ $careerRows[$record->id]['level']?->label() }} · <span class="font-mono tabular-nums">{{ $careerRows[$record->id]['active_students'] }}</span> alumnos · {{ $careerRows[$record->id]['plans'] }} planes
@@ -407,7 +422,7 @@
         @endif
     </x-drawer>
 
-    @if ($isCareers && ! $current['viewOnly'])
+    @if (($isCareers || $isPlans) && ! $current['viewOnly'])
         @include('catalog-validation::review.active-modal')
     @endif
 

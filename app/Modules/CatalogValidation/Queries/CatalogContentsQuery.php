@@ -5,6 +5,7 @@ namespace App\Modules\CatalogValidation\Queries;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\StudyPlanFactsQuery;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
@@ -33,6 +34,8 @@ use Illuminate\Support\Str;
  */
 final class CatalogContentsQuery
 {
+    public function __construct(private readonly StudyPlanFactsQuery $facts) {}
+
     /**
      * Los registros con su id, clave, nombre y estado, por clave.
      *
@@ -122,18 +125,18 @@ final class CatalogContentsQuery
     }
 
     /**
-     * Cuántos registros activos de la revisión quedan sin revisar (CV7): los que están en ella, activos y sin marca. Los
-     * inactivos no hace falta revisarlos (confirmado el 12 de noviembre de 2026).
+     * Cuántos registros exigidos de la revisión quedan sin revisar (CV7, CV21): los que están en ella, exigidos (requiredQuery)
+     * y sin marca. Los inactivos no hace falta revisarlos (confirmado el 12 de noviembre de 2026).
      */
     public function unreviewedCount(CatalogReview $review): int
     {
-        $query = $this->active($this->scoped($review->catalog, $review->department_id));
+        $query = $this->requiredQuery($review);
 
         return $query->whereNotIn($query->getModel()->qualifyColumn('id'), $review->marks()->select('record_id'))->count();
     }
 
     /**
-     * «N de M revisados» de una revisión, solo de los registros activos (CV7).
+     * «N de M revisados» de una revisión, solo de los registros exigidos: activos y, en planes, obligatorios (CV7, CV21).
      *
      * @return array{reviewed: int, total: int}
      */
@@ -155,7 +158,7 @@ final class CatalogContentsQuery
         $department = new Expression('"catalog_reviews"."department_id"');
 
         foreach ($reviews->groupBy(fn (CatalogReview $review): string => $review->catalog->value) as $catalog => $group) {
-            $records = fn (): Builder => $this->active($this->scoped(Catalog::from($catalog), $department));
+            $records = fn (): Builder => $this->required(Catalog::from($catalog), $department);
             $model = $records()->getModel();
             $marks = CatalogReviewMark::query()->select('record_id')->whereColumn('catalog_review_marks.catalog_review_id', 'catalog_reviews.id');
 
@@ -207,6 +210,32 @@ final class CatalogContentsQuery
         $query = $this->scoped($review->catalog, $review->department_id);
 
         return $query->orderBy($query->getModel()->qualifyColumn($this->codeColumn($review->catalog)));
+    }
+
+    /**
+     * CV7 y CV21: los registros de la revisión que hay que revisar: los activos y, en planes, los obligatorios: los que
+     * tienen al menos un alumno activo (StudyPlanFactsQuery::withActiveStudentsIds), activos o no (RE12: un plan
+     * desactivado con alumnos sigue exigido). En materias, 1.169. Sin orden.
+     *
+     * @return Builder<Model>
+     */
+    public function requiredQuery(CatalogReview $review): Builder
+    {
+        return $this->required($review->catalog, $review->department_id);
+    }
+
+    /**
+     * @return Builder<Model>
+     */
+    private function required(Catalog $catalog, string|Expression|null $department): Builder
+    {
+        if ($catalog === Catalog::StudyPlans) {
+            $query = $this->scoped($catalog, $department);
+
+            return $query->whereIn($query->getModel()->qualifyColumn('id'), $this->facts->withActiveStudentsIds());
+        }
+
+        return $this->active($this->scoped($catalog, $department));
     }
 
     /**
