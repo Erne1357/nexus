@@ -338,6 +338,9 @@ new #[Title('Validación de catálogos')] class extends Component
     /** Las consultas de esta petición, memorizadas: cada una cuenta los alumnos una sola vez. @var array<class-string, object> */
     private array $queries = [];
 
+    /** Las cifras de Materias de esta petición, por id de revisión. @var array<string, array{pending: int, waiting: int, loose: int, all: int}> */
+    private array $subjectCountsMemo = [];
+
     public function mount(): void
     {
         $state = $this->state();
@@ -1468,6 +1471,16 @@ new #[Title('Validación de catálogos')] class extends Component
      * @param  class-string<T>  $class
      * @return T
      */
+    /**
+     * Las cifras de las pestañas de Materias, una vez por petición (la tarjeta y la lista las piden las dos).
+     *
+     * @return array{pending: int, waiting: int, loose: int, all: int}
+     */
+    private function subjectCountsOf(CatalogReview $review, ?CatalogRecordsQuery $records = null): array
+    {
+        return $this->subjectCountsMemo[$review->getKey()] ??= ($records ?? app(CatalogRecordsQuery::class))->subjectCounts($review);
+    }
+
     private function once(string $class): object
     {
         return $this->queries[$class] ??= app($class);
@@ -1624,7 +1637,7 @@ new #[Title('Validación de catálogos')] class extends Component
             },
             'careerFigures' => $review->catalog === Catalog::Careers && $withVetoes ? $this->once(CareerReviewRowsQuery::class)->summary() : null,
             'planFigures' => $review->catalog === Catalog::StudyPlans && $withVetoes ? $this->once(PlanReviewRowsQuery::class)->counts($review) : null,
-            'subjectFigures' => $review->catalog === Catalog::Subjects && $withVetoes ? app(CatalogRecordsQuery::class)->subjectCounts($review) : null,
+            'subjectFigures' => $review->catalog === Catalog::Subjects && $withVetoes ? $this->subjectCountsOf($review) : null,
             'editReason' => $editReason,
             'flagReason' => match (true) {
                 ! $isHead => 'Solo el jefe del departamento pone observaciones.',
@@ -1758,7 +1771,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         $planCounts = $isPlans ? $this->once(PlanReviewRowsQuery::class)->counts($review) : null;
         // Los planes no usan estas cifras (sus segmentos son los de $planCounts y no hay «Por revisar» ni «allReviewed»).
-        $subjectCounts = $isSubjects ? $records->subjectCounts($review) : null;
+        $subjectCounts = $isSubjects ? $this->subjectCountsOf($review, $records) : null;
         $segmentCounts = match (true) {
             $isPlans => ['pending' => 0, 'reviewed' => 0, 'flagged' => 0, 'all' => 0],
             $isSubjects => ['pending' => $subjectCounts['pending'], 'reviewed' => 0, 'flagged' => 0, 'all' => $subjectCounts['all']],

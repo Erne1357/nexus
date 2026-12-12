@@ -26,11 +26,7 @@ final class UnplacedSubjectsQuery
      */
     public function unplaced(Builder $subjects): Builder
     {
-        return $subjects->whereNotExists(fn ($query) => $query->selectRaw('1')->from('study_plan_subjects')
-            ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
-            ->whereColumn('study_plan_subjects.subject_id', 'subjects.id')
-            ->whereNull('study_plan_subjects.deleted_at')
-            ->whereNull('study_plans.deleted_at'));
+        return $this->facts->unplacedScope($subjects);
     }
 
     /**
@@ -41,7 +37,7 @@ final class UnplacedSubjectsQuery
      */
     public function waiting(Builder $subjects, ?string $planId = null): Builder
     {
-        return $subjects->whereExists($this->waitingIn($planId === null ? null : [$planId]));
+        return $subjects->whereExists($this->facts->waitingClosure($planId === null ? null : [$planId]));
     }
 
     /**
@@ -52,7 +48,7 @@ final class UnplacedSubjectsQuery
      */
     public function loose(Builder $subjects): Builder
     {
-        return $this->unplaced($subjects)->whereNotExists($this->waitingIn(null));
+        return $this->facts->looseScope($subjects);
     }
 
     /**
@@ -67,8 +63,8 @@ final class UnplacedSubjectsQuery
         return $this->unplaced($subjects)
             ->where('subjects.is_active', true)
             ->where(fn (Builder $either) => $either
-                ->whereNotExists($this->waitingIn(null))
-                ->when($requiredPlanIds !== [], fn (Builder $query) => $query->orWhereExists($this->waitingIn($requiredPlanIds))));
+                ->whereNotExists($this->facts->waitingClosure())
+                ->when($requiredPlanIds !== [], fn (Builder $query) => $query->orWhereExists($this->facts->waitingClosure($requiredPlanIds))));
     }
 
     /**
@@ -110,21 +106,6 @@ final class UnplacedSubjectsQuery
         }
 
         return $places;
-    }
-
-    /**
-     * Subconsulta: pendientes sin resolver de la materia de la consulta exterior en planes sin borrar; con `$planIds`, solo en esos.
-     *
-     * @param  ?list<string>  $planIds
-     */
-    private function waitingIn(?array $planIds): \Closure
-    {
-        return fn ($query) => $query->selectRaw('1')->from('study_plan_subject_pendings')
-            ->join('study_plans as pending_plans', 'pending_plans.id', '=', 'study_plan_subject_pendings.study_plan_id')
-            ->whereColumn('study_plan_subject_pendings.subject_id', 'subjects.id')
-            ->whereNull('study_plan_subject_pendings.resolved_at')
-            ->whereNull('pending_plans.deleted_at')
-            ->when($planIds !== null, fn ($inner) => $inner->whereIn('study_plan_subject_pendings.study_plan_id', $planIds));
     }
 
     /**

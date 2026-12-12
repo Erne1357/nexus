@@ -10,7 +10,10 @@ use App\Modules\CatalogValidation\Actions\ValidateReview;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
+use App\Modules\CatalogValidation\Queries\CatalogRecordsQuery;
+use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\UnplacedSubjectsQuery;
+use App\Modules\CatalogValidation\Queries\ValidationProgressQuery;
 use App\Modules\Core\Models\Term;
 use App\Modules\Students\Models\Student;
 use Illuminate\Validation\ValidationException;
@@ -89,4 +92,49 @@ it('lista por colocar con el plan, si es obligatorio y el semestre sugerido, obl
     expect($places[$this->loose->id])->toBe([])
         ->and(array_map(fn (array $place): array => [$place['plan_code'], $place['required'], $place['suggested_semester']], $places[$this->waitsOptional->id]))
         ->toBe([['REQ-1', true, 4], ['OPT-1', false, null]]);
+});
+
+it('CV21: una materia suelta inactiva no se exige', function () {
+    $this->loose->update(['is_active' => false]);
+
+    expect(app(CatalogContentsQuery::class)->requiredQuery($this->review)->pluck('code')->all())->toBe(['WRQ-1']);
+});
+
+it('CV21: una materia cuyo único pendiente es de un plan borrado cuenta como suelta', function () {
+    $gone = StudyPlan::factory()->for(Career::factory()->create())->create(['code' => 'GON-1']);
+    $subject = Subject::factory()->create(['code' => 'GON-S']);
+    StudyPlanSubjectPending::factory()->create(['study_plan_id' => $gone->id, 'subject_id' => $subject->id]);
+    $gone->delete();
+
+    expect(app(UnplacedSubjectsQuery::class)->loose(Subject::query())->pluck('code')->all())->toContain('GON-S')
+        ->and(app(CatalogContentsQuery::class)->requiredQuery($this->review)->pluck('code')->all())->toContain('GON-S');
+});
+
+it('CV21: la pestaña, el avance, «Elegir los N» y la tarjeta del tablero cuentan las mismas exigidas', function () {
+    $contents = app(CatalogContentsQuery::class);
+    $records = app(CatalogRecordsQuery::class);
+    $board = collect(app(ValidationProgressQuery::class)->board($this->term)['rows'])->first(fn (array $row): bool => $row['department']->isSchoolServices());
+
+    expect($contents->progress($this->review)['total'])->toBe(2)
+        ->and($records->subjectCounts($this->review)['pending'])->toBe(2)
+        ->and($records->page($this->review, reviewed: 'pending')->total())->toBe(2)
+        ->and($records->pendingIds($this->review))->toHaveCount(2)
+        ->and($board['reviewed']['subjects'])->toBe(['reviewed' => 0, 'total' => 2]);
+});
+
+it('CV3: colocar una materia no la vuelve baja en la foto', function () {
+    $previous = Term::factory()->create(['starts_on' => now()->subMonths(8)->toDateString(), 'ends_on' => now()->subMonths(2)->toDateString()]);
+    CatalogReview::factory()->general(Catalog::Subjects)->validated()->create([
+        'term_id' => $previous->id,
+        'snapshot' => [['id' => $this->loose->id, 'code' => 'LOO-1', 'name' => $this->loose->name]],
+    ]);
+
+    // Se coloca la suelta en un plan: ya no está en la revisión de Materias, pero tampoco es una baja.
+    StudyPlanSubject::factory()->create(['study_plan_id' => $this->required->id, 'subject_id' => $this->loose->id, 'semester' => 2]);
+    $summary = app(CatalogReviewQuery::class)->summary($this->review);
+    $snapshotIds = array_column(app(CatalogContentsQuery::class)->snapshot($this->review), 'id');
+
+    expect($summary['removed'])->toBe([])
+        ->and($snapshotIds)->toContain($this->loose->id, $this->placed->id)
+        ->and(app(CatalogContentsQuery::class)->records($this->review))->toHaveCount(2);
 });

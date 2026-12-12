@@ -87,12 +87,35 @@ final class CatalogContentsQuery
      */
     public function snapshot(CatalogReview $review): array
     {
-        $query = $this->query($review);
+        $query = $this->catalogQuery($review);
 
         return array_map(
             fn (array $record): array => ['id' => $record['id'], 'code' => $record['code'], 'name' => $record['name']],
             $this->rows($query->where($query->getModel()->qualifyColumn('is_active'), true), $review->catalog),
         );
+    }
+
+    /**
+     * Todos los registros del catálogo, con el alcance de la revisión de la foto (CV3) y de sus altas y bajas: en Materias,
+     * todas las del catálogo y no solo las que hoy no tienen lugar (RE1), para que colocar una materia no la vuelva «baja».
+     *
+     * @return list<array{id: string, code: string, name: ?string, is_active: bool}>
+     */
+    public function catalogRecords(CatalogReview $review): array
+    {
+        return $this->rows($this->catalogQuery($review), $review->catalog);
+    }
+
+    /**
+     * @return Builder<Model>
+     */
+    private function catalogQuery(CatalogReview $review): Builder
+    {
+        if ($review->catalog !== Catalog::Subjects) {
+            return $this->query($review);
+        }
+
+        return Subject::query()->orderBy('subjects.code');
     }
 
     /**
