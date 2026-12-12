@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\CatalogValidation\Actions\AddReviewTeacher;
 use App\Modules\CatalogValidation\Actions\ClaimRooms;
@@ -12,6 +13,7 @@ use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
 use App\Modules\CatalogValidation\Actions\ReleaseRoomClaim;
 use App\Modules\CatalogValidation\Actions\ReopenReview;
 use App\Modules\CatalogValidation\Actions\ResolveFlag;
+use App\Modules\CatalogValidation\Actions\SetRecordActive;
 use App\Modules\CatalogValidation\Actions\SetReviewTeacherEmail;
 use App\Modules\CatalogValidation\Actions\UnmarkRecordReviewed;
 use App\Modules\CatalogValidation\Actions\ValidateEmptyReviews;
@@ -22,6 +24,7 @@ use App\Modules\CatalogValidation\Enums\DischargeReason;
 use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Queries\CareerReviewRowsQuery;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
 use App\Modules\CatalogValidation\Queries\CatalogRecordsQuery;
 use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
@@ -58,7 +61,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -154,6 +156,13 @@ new #[Title('Validación de catálogos')] class extends Component
     /** Solo en las de Servicios Escolares (CV15): el departamento que deja la lista (id; vacío, todos). */
     public string $recordDepartment = '';
 
+    /** Solo carreras: el nivel (`licenciatura`, `posgrado`) y la actividad (`activas`, `inactivas`) que dejan la lista; vacío, todas. */
+    #[Url(as: 'nivel')]
+    public string $careerLevel = '';
+
+    #[Url(as: 'actividad')]
+    public string $activity = '';
+
     public bool $showConfirm = false;
 
     /** 'validate' o 'reopen'; solo lo pone confirm(). */
@@ -180,6 +189,9 @@ new #[Title('Validación de catálogos')] class extends Component
     public string $kind = '';
 
     public bool $needs_lab = false;
+
+    /** El nivel de una carrera (CareerLevel o vacío, sin nivel). */
+    public string $level = '';
 
     public string $version = '';
 
@@ -269,6 +281,12 @@ new #[Title('Validación de catálogos')] class extends Component
 
     #[Locked]
     public ?string $releaseId = null;
+
+    /** El modal «Activar/Desactivar» de una carrera (CV20): el registro, que el navegador no cambia. */
+    public bool $showActive = false;
+
+    #[Locked]
+    public ?string $activeId = null;
 
     public bool $showEmpty = false;
 
@@ -361,7 +379,7 @@ new #[Title('Validación de catálogos')] class extends Component
             $this->resolved = null;
         }
 
-        if (in_array($property, ['search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'department', 'catalog'], true)) {
+        if (in_array($property, ['search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'department', 'catalog'], true)) {
             $this->resetPage();
         }
 
@@ -393,6 +411,19 @@ new #[Title('Validación de catálogos')] class extends Component
             $this->segment = $this->segmentOrDefault($this->segment);
         }
 
+        /*
+        | Carreras: nivel y actividad solo tienen los valores de sus filtros; las inactivas no entran en «Por revisar» (CV7),
+        | así que verlas pasa el filtro segmentado a «Todos».
+        */
+        if ($property === 'careerLevel') {
+            $this->careerLevel = CareerLevel::tryFrom($this->careerLevel)?->value ?? '';
+        }
+
+        if ($property === 'activity') {
+            $this->activity = in_array($this->activity, ['activas', 'inactivas'], true) ? $this->activity : '';
+            $this->activity === 'inactivas' && $this->segment = 'todos';
+        }
+
         if ($property === 'roomCampus') {
             $this->roomBuilding = '';
         }
@@ -406,7 +437,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         if (in_array($property, ['department', 'catalog'], true)) {
-            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
+            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'showActive', 'activeId', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
             $this->segment = $this->segmentOrDefault('');
         }
     }
@@ -416,7 +447,7 @@ new #[Title('Validación de catálogos')] class extends Component
      */
     public function clearFilters(): void
     {
-        $this->reset('search', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment');
+        $this->reset('search', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity');
         $this->segment = 'todos';
         $this->resetPage();
     }
@@ -615,6 +646,50 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         $this->success($record->is_active ? 'Registro activado' : 'Registro desactivado', $this->describe($review, $record));
+    }
+
+    /**
+     * Abre el modal «Activar/Desactivar» de una carrera (CV20): dice cuántos alumnos activos tiene y qué pasa. Solo
+     * carreras en 1.164; los planes se suman en 1.165 con su propio texto.
+     */
+    public function askActive(string $id, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('correct', $review);
+        abort_unless($review->catalog === Catalog::Careers, 403);
+        $record = $contents->findOrFail($review, $id);
+
+        $this->resetValidation();
+        $this->activeId = $record->getKey();
+        $this->showActive = true;
+    }
+
+    /**
+     * Activa o desactiva la carrera del modal (CV20, SetRecordActive); un veto o la revisión validada salen en un aviso.
+     */
+    public function confirmActive(SetRecordActive $setActive, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('correct', $review);
+        abort_unless($review->catalog === Catalog::Careers && $this->activeId !== null, 403);
+        $record = $contents->findOrFail($review, $this->activeId);
+        $this->cancelActive();
+
+        try {
+            $record = $setActive->handle($review, $record, ! $record->is_active, $this->user());
+        } catch (ValidationException $exception) {
+            $this->error('No se pudo cambiar '.$this->describe($review, $record), e(implode(' ', Arr::flatten($exception->errors()))));
+
+            return;
+        }
+
+        $this->success($record->is_active ? 'Carrera activada' : 'Carrera desactivada', $this->describe($review, $record));
+    }
+
+    public function cancelActive(): void
+    {
+        $this->showActive = false;
+        $this->reset('activeId');
     }
 
     /**
@@ -1030,6 +1105,7 @@ new #[Title('Validación de catálogos')] class extends Component
     {
         return [
             'name' => 'nombre',
+            'level' => 'nivel',
             'theory_hours' => 'horas de teoría',
             'practice_hours' => 'horas de práctica',
             'credits' => 'créditos',
@@ -1248,6 +1324,60 @@ new #[Title('Validación de catálogos')] class extends Component
     }
 
     /**
+     * Lo que dice el modal «Activar/Desactivar» de la carrera que se pidió (CV20, RE7, RE9): cuántos alumnos activos tiene
+     * y que sus planes no cambian. Null sin modal abierto. La reusa 1.165 para planes.
+     *
+     * @return ?array{title: string, lines: list<string>, button: string, tone: string}
+     */
+    private function activating(CatalogReview $review, CatalogContentsQuery $contents): ?array
+    {
+        if (! $this->showActive || $this->activeId === null || $review->catalog !== Catalog::Careers) {
+            return null;
+        }
+
+        try {
+            $career = $contents->findOrFail($review, $this->activeId);
+        } catch (ModelNotFoundException) {
+            $this->cancelActive();
+
+            return null;
+        }
+
+        if (! $career->is_active) {
+            return ['title' => "¿Activar la carrera {$career->code}?", 'lines' => ['Vuelve a abrirse al nuevo ingreso.'], 'button' => 'Activar', 'tone' => 'primary'];
+        }
+
+        $students = app(CareerReviewRowsQuery::class)->rows(collect([$career]))[$career->getKey()]['active_students'];
+
+        return [
+            'title' => "¿Desactivar la carrera {$career->code}?",
+            'lines' => $students > 0
+                ? [
+                    "Tiene {$students} alumnos activos. Desactivarla solo cierra el nuevo ingreso: los alumnos que ya están en sus planes siguen con ellos, y sus materias se siguen ofertando, programando y proyectando para ellos.",
+                    'Sus planes no cambian: cada plan se desactiva aparte.',
+                ]
+                : ['No tiene alumnos activos. Desactivarla cierra el nuevo ingreso.', 'Sus planes no cambian: cada plan se desactiva aparte.'],
+            'button' => 'Desactivar',
+            'tone' => 'error',
+        ];
+    }
+
+    /**
+     * Lo de una carrera para su drawer: su fila de la tabla y sus planes con su revisión (CareerReviewRowsQuery).
+     *
+     * @return array<string, mixed>
+     */
+    private function careerOf(Model $career): array
+    {
+        $rows = app(CareerReviewRowsQuery::class);
+        $plansReview = $this->state()['reviews']->first(fn (CatalogReview $review): bool => $review->catalog === Catalog::StudyPlans);
+        $plans = $rows->plansOf($career, $plansReview);
+        $marks = array_map(fn (array $plan): ?array => $plan['mark'] === null ? null : CatalogRecordsQuery::markLabel($plan['mark']['by'], $plan['mark']['at']), $plans);
+
+        return [...$rows->rows(collect([$career]))[$career->getKey()], 'plan_rows' => array_map(fn (array $plan, ?array $mark): array => [...$plan, 'mark' => $mark], $plans, $marks)];
+    }
+
+    /**
      * Lo que dicen los modales «Inhabilitar» y «Fallecido» del docente que se pidió (CV19). Null sin modal abierto.
      *
      * @return ?array{title: string, lines: list<string>, button: string, icon: string}
@@ -1375,12 +1505,14 @@ new #[Title('Validación de catálogos')] class extends Component
             'canFlag' => ! $validated && $isHead,
             'canClaim' => $review->catalog === Catalog::Rooms && $review->department_id !== null && $canCorrect,
             'claimReason' => $validated ? self::CLAIM_VALIDATED : null,
-            'canToggle' => ! $validated && in_array($review->catalog, [Catalog::Subjects, Catalog::Rooms], true) && $canCorrect,
+            'canToggle' => ! $validated && in_array($review->catalog, [Catalog::Subjects, Catalog::Rooms, Catalog::Careers], true) && $canCorrect,
             'toggleReason' => match ($review->catalog) {
-                Catalog::Careers, Catalog::StudyPlans => 'Carreras y planes no se activan ni se desactivan aquí: pon la observación «Debe desactivarse».',
+                Catalog::Careers => $editReason,
+                Catalog::StudyPlans => 'Los planes no se activan ni se desactivan aquí: pon la observación «Debe desactivarse».',
                 Catalog::Teachers => "Un docente se quita con «Desasignar de {$review->department?->name}», en «Acciones».",
                 default => $editReason,
             },
+            'careerFigures' => $review->catalog === Catalog::Careers && $withVetoes ? app(CareerReviewRowsQuery::class)->summary() : null,
             'editReason' => $editReason,
             'flagReason' => match (true) {
                 ! $isHead => 'Solo el jefe del departamento pone observaciones.',
@@ -1463,14 +1595,19 @@ new #[Title('Validación de catálogos')] class extends Component
         $onlyIds = $this->onlyIds($review, $current['summary']);
         [$campusId, $buildingId] = $isRooms ? [$this->roomCampus, $this->roomBuilding] : ['', ''];
         $departmentId = $review->department_id === null ? $this->recordDepartment : '';
-        $active = $review->catalog === Catalog::Teachers ? $this->activeFilter() : null;
+        $active = match ($review->catalog) {
+            Catalog::Teachers => $this->activeFilter(),
+            Catalog::Careers => ['activas' => true, 'inactivas' => false][$this->activity] ?? null,
+            default => null,
+        };
+        $level = $review->catalog === Catalog::Careers ? CareerLevel::tryFrom($this->careerLevel) : null;
         // CV14 (supuesto): «Con observación» muestra siempre los registros con observación abierta, sin importar «Estado».
         $pageActive = $this->segment === 'con-observacion' ? null : $active;
         $query = fn (): LengthAwarePaginator => $records->page($review, $this->search, $pageActive, $this->segment === 'con-observacion' ? 'with' : '', self::PER_PAGE, $onlyIds, match ($this->segment) {
             'por-revisar' => 'pending',
             'revisados' => 'reviewed',
             default => '',
-        }, $campusId, $buildingId, $departmentId);
+        }, $campusId, $buildingId, $departmentId, $level);
         $page = $query();
 
         /*
@@ -1492,7 +1629,8 @@ new #[Title('Validación de catálogos')] class extends Component
         if ($this->showDrawer && $this->editingId !== null) {
             try {
                 $record = $contents->findOrFail($review, $this->editingId);
-                $editing = ['record' => $record, 'flags' => $records->flagsOf($review, $record), 'locked' => $this->lockedOf($review, $record), 'facts' => $this->factsOf($review->catalog, $record), 'mark' => $this->describeMarks($records->marksOf($review, [$record->getKey()]))[$record->getKey()] ?? null, ...$this->editableOf($current, $record)];
+                $career = $review->catalog === Catalog::Careers ? $this->careerOf($record) : null;
+                $editing = ['record' => $record, 'career' => $career, 'flags' => $records->flagsOf($review, $record), 'locked' => $this->lockedOf($review, $record), 'facts' => $this->factsOf($review->catalog, $record, $career), 'mark' => $this->describeMarks($records->marksOf($review, [$record->getKey()]))[$record->getKey()] ?? null, ...$this->editableOf($current, $record)];
             } catch (ModelNotFoundException) {
                 $this->closeDrawer();
             }
@@ -1501,7 +1639,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $segmentCounts = $records->segmentCounts($review, $active);
         $buildingGroups = $isRooms && ($editing['canEdit'] ?? false) ? app(BuildingQuery::class)->groupedByActiveCampus() : [];
         $marks = $this->describeMarks($records->marksOf($review, $ids));
-        $onlySegment = $this->search === '' && $this->status === '' && $this->missing === '' && $this->change === '' && $this->roomCampus === '' && $this->roomBuilding === '' && $this->recordDepartment === '';
+        $onlySegment = $this->careerLevel === '' && $this->activity === '' && $this->search === '' && $this->status === '' && $this->missing === '' && $this->change === '' && $this->roomCampus === '' && $this->roomBuilding === '' && $this->recordDepartment === '';
 
         return [
             'page' => $page,
@@ -1517,7 +1655,11 @@ new #[Title('Validación de catálogos')] class extends Component
             'pagePending' => $page->getCollection()->filter(fn (Model $record): bool => $record->is_active && ! isset($marks[$record->getKey()]))->count(),
             'allReviewed' => $this->segment === 'por-revisar' && $segmentCounts['pending'] === 0 && $onlySegment,
             'doneMessage' => $this->doneMessage($review->catalog, $current['reviewed']['total']),
-            'pendingIds' => $current['canMark'] ? $records->pendingIds($review, $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId) : [],
+            'pendingIds' => $current['canMark'] ? $records->pendingIds($review, $this->search, $onlyIds, $campusId, $buildingId, departmentId: $departmentId, level: $level) : [],
+            'careerRows' => $review->catalog === Catalog::Careers ? app(CareerReviewRowsQuery::class)->rows($page->getCollection()) : [],
+            'levelFilters' => array_map(fn (CareerLevel $level): array => ['id' => $level->value, 'name' => $level->label()], CareerLevel::cases()),
+            'activityFilters' => [['id' => 'activas', 'name' => 'Activas'], ['id' => 'inactivas', 'name' => 'Inactivas']],
+            'activating' => $this->activating($review, $contents),
             'segments' => [
                 ['id' => 'por-revisar', 'label' => 'Por revisar', 'count' => $segmentCounts['pending']],
                 ['id' => 'revisados', 'label' => 'Revisados', 'count' => $segmentCounts['reviewed']],
@@ -1540,7 +1682,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'removed' => $current['summary']['removed'] ?? [],
             'changeFilters' => [['id' => 'added', 'name' => 'Altas'], ['id' => 'removed', 'name' => 'Bajas']],
             'statusFilters' => [['id' => 'inactivos', 'name' => 'Solo inactivos'], ['id' => 'todos', 'name' => 'Activos e inactivos']],
-            'hasFilters' => $this->search !== '' || $this->status !== '' || ! in_array($this->segment, ['', 'todos'], true) || $this->missing !== '' || $this->change !== '' || $this->roomCampus !== '' || $this->roomBuilding !== '' || $this->recordDepartment !== '',
+            'hasFilters' => $this->search !== '' || $this->status !== '' || ! in_array($this->segment, ['', 'todos'], true) || $this->missing !== '' || $this->change !== '' || $this->roomCampus !== '' || $this->roomBuilding !== '' || $this->recordDepartment !== '' || $this->careerLevel !== '' || $this->activity !== '',
             'flagOptions' => collect(ReviewFlag::cases())->filter(fn (ReviewFlag $flag): bool => $flag->appliesTo($review->catalog))->map(fn (ReviewFlag $flag): array => ['id' => $flag->value, 'name' => $flag->label()])->values()->all(),
             'degrees' => array_map(fn (TeacherDegree $degree): array => ['id' => $degree->value, 'name' => $degree->label()], TeacherDegree::cases()),
             'positionKinds' => array_map(fn (PositionKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], PositionKind::cases()),
@@ -1611,15 +1753,7 @@ new #[Title('Validación de catálogos')] class extends Component
      */
     private function describeMarks(array $marks): array
     {
-        return array_map(function (array $mark): array {
-            $at = $mark['at']->timezone(config('app.timezone'));
-            $by = $mark['by'] ?? 'un usuario ya dado de baja';
-
-            return [
-                'short' => ($mark['by'] === null ? 'Usuario dado de baja' : Str::before($mark['by'], ' ')).' · '.$at->translatedFormat('j M, H:i'),
-                'long' => "Lo marcó {$by} el {$at->translatedFormat('j M Y, H:i')}.",
-            ];
-        }, $marks);
+        return array_map(fn (array $mark): array => CatalogRecordsQuery::markLabel($mark['by'], $mark['at']), $marks);
     }
 
     /**
@@ -1848,9 +1982,10 @@ new #[Title('Validación de catálogos')] class extends Component
      * Los datos que el jefe no corrige, como texto (sin permiso de corregir el drawer los muestra así, no como campos
      * deshabilitados): el nombre ya va en el encabezado del drawer.
      *
+     * @param  ?array<string, mixed>  $career  la fila de la carrera (careerOf)
      * @return list<array{label: string, value: ?string, mono: bool}>
      */
-    private function factsOf(Catalog $catalog, Model $record): array
+    private function factsOf(Catalog $catalog, Model $record, ?array $career = null): array
     {
         $fact = fn (string $label, mixed $value, bool $mono = false): array => ['label' => $label, 'value' => $value === null || $value === '' ? null : (string) $value, 'mono' => $mono];
 
@@ -1868,6 +2003,11 @@ new #[Title('Validación de catálogos')] class extends Component
                 $fact('Tipo de salón', $record->type->label()), $fact('Capacidad', $record->capacity, true),
                 $fact('Características', implode(', ', $record->features ?? [])),
             ],
+            Catalog::Careers => [
+                $fact('Departamento académico', $career['department'] ?? null), $fact('Nivel', $record->level?->label()),
+                $fact('Campus donde se ofrece', implode(', ', $career['campuses'] ?? [])), $fact('Alumnos activos', $career['active_students'] ?? 0, true),
+                $fact('Desde', $career['since']?->translatedFormat('j M Y'), true), $fact('Alta en Nexus', $record->created_at?->timezone(config('app.timezone'))->translatedFormat('j M Y'), true),
+            ],
             default => [],
         };
     }
@@ -1880,10 +2020,11 @@ new #[Title('Validación de catálogos')] class extends Component
     private function lockedOf(CatalogReview $review, Model $record): array
     {
         return match ($review->catalog) {
-            Catalog::Subjects, Catalog::Careers => [
+            Catalog::Subjects => [
                 ['label' => 'Clave', 'value' => $record->code, 'mono' => true],
                 ['label' => 'Departamento', 'value' => $record->department?->name],
             ],
+            Catalog::Careers => [['label' => 'Clave', 'value' => $record->code, 'mono' => true]],
             Catalog::StudyPlans => [
                 ['label' => 'Clave', 'value' => $record->code, 'mono' => true],
                 ['label' => 'Carrera', 'value' => $record->career?->name],
@@ -1913,6 +2054,7 @@ new #[Title('Validación de catálogos')] class extends Component
                 'kind' => $record->kind?->value ?? '',
                 'needs_lab' => (bool) $record->needs_lab,
             ],
+            Catalog::Careers => ['level' => $record->level?->value ?? ''],
             Catalog::StudyPlans => [
                 'version' => (string) $record->version,
                 'semesters_count' => (string) $record->semesters_count,
@@ -1956,7 +2098,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         return match ($catalog) {
             Catalog::Subjects => $this->subjectData($common),
-            Catalog::Careers => $this->validate(['name' => ['required', 'string', 'max:255']]),
+            Catalog::Careers => $this->careerData(),
             Catalog::StudyPlans => $this->planData(),
             Catalog::Rooms => $this->roomData($common),
             Catalog::Teachers => $this->validate([
@@ -1998,6 +2140,18 @@ new #[Title('Validación de catálogos')] class extends Component
             'credits' => (int) $data['credits'],
             'kind' => (string) $data['kind'],
         ];
+    }
+
+    /**
+     * El nombre y el nivel de una carrera (el nivel vacío es «sin nivel»).
+     *
+     * @return array<string, mixed>
+     */
+    private function careerData(): array
+    {
+        $data = $this->validate(['name' => ['required', 'string', 'max:255'], 'level' => ['nullable', Rule::enum(CareerLevel::class)]]);
+
+        return [...$data, 'level' => ($data['level'] ?? '') === '' ? null : $data['level']];
     }
 
     /**

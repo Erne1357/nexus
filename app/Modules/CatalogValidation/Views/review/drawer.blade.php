@@ -18,6 +18,7 @@
 @php($catalog = $review->catalog)
 @php($isTeacher = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Teachers)
 @php($locked = ! $editing['canEdit'])
+@php($isCareer = $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers)
 <div class="flex min-h-dvh flex-col" data-testid="record-panel">
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
@@ -51,16 +52,39 @@
             @include('catalog-validation::review.drawer-flags')
         @endif
 
+        @if ($isCareer)
+            {{-- CV20: el estado de la carrera va arriba, como botón que abre el modal con lo que pasa al cambiarlo. --}}
+            <section class="space-y-2.5" aria-labelledby="drawer-state">
+                <h3 id="drawer-state" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Estado</h3>
+                @if ($card['canToggle'])
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="flex items-center gap-2 text-sm font-semibold"><span @class(['inline-block h-2.5 w-2.5 rounded-full', 'bg-success' => $record->is_active, 'bg-neutral' => ! $record->is_active])></span>{{ $record->is_active ? 'Activa' : 'Inactiva' }}</span>
+                        <x-button :label="$record->is_active ? 'Desactivar' : 'Activar'" :icon="$record->is_active ? 'o-pause-circle' : 'o-play-circle'" class="btn-sm btn-outline" wire:click="askActive('{{ $record->id }}')" spinner="askActive" data-testid="drawer-toggle-active" />
+                    </div>
+                    <p class="text-xs text-neutral">Se desactiva, nunca se borra. Desactivarla solo cierra el nuevo ingreso.</p>
+                @else
+                    <p class="text-sm"><span class="text-neutral">Activa en el catálogo</span> <span class="font-semibold">{{ $record->is_active ? 'Sí' : 'No' }}</span></p>
+                    @if ($card['toggleReason'] !== null)
+                        <p class="text-xs text-neutral">{{ $card['toggleReason'] }}</p>
+                    @endif
+                @endif
+            </section>
+        @endif
+
         <section class="space-y-3" aria-labelledby="drawer-data">
             <h3 id="drawer-data" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Datos</h3>
 
-            @php($facts = [...array_map(fn (array $field): array => ['mono' => false, ...$field], $editing['locked']), ...($locked ? $editing['facts'] : [])])
+            @php($facts = [...array_map(fn (array $field): array => ['mono' => false, ...$field], $editing['locked']), ...($locked || $isCareer ? $editing['facts'] : [])])
+            @if ($isCareer)
+                @include('catalog-validation::review.career-facts', ['facts' => $facts, 'career' => $editing['career'], 'part' => 'facts'])
+            @else
             <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm" data-testid="record-facts">
                 @foreach ($facts as $fact)
                     <dt class="text-neutral">{{ $fact['label'] }}</dt>
                     <dd @class(['min-w-0 break-words text-base-content', 'font-mono tabular-nums' => $fact['mono']])>{{ $fact['value'] ?? '—' }}</dd>
                 @endforeach
             </dl>
+            @endif
 
             @if ($isTeacher && $locked)
                 <p class="text-sm"><span class="text-neutral">Correo institucional</span> <span class="font-mono">{{ $record->institutional_email ?? 'Sin correo institucional' }}</span></p>
@@ -120,7 +144,9 @@
                         </div>
                     @endif
 
-                    @if ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects)
+                    @if ($isCareer)
+                        <x-select label="Nivel" name="level" wire:model="level" :options="$levelFilters" placeholder="Sin nivel" placeholder-value="" />
+                    @elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects)
                         <div class="grid grid-cols-3 gap-3">
                             <x-input label="Teoría" name="theory_hours" wire:model="theory_hours" type="number" min="0" inputmode="numeric" class="font-mono" />
                             <x-input label="Práctica" name="practice_hours" wire:model="practice_hours" type="number" min="0" inputmode="numeric" class="font-mono" />
@@ -166,9 +192,13 @@
                     @endif
                 </form>
             @endif
+
+            @if ($isCareer)
+                @include('catalog-validation::review.career-facts', ['facts' => $facts, 'career' => $editing['career'], 'part' => 'plans'])
+            @endif
         </section>
 
-        @if (! $isTeacher && ! $locked)
+        @if (! $isTeacher && ! $locked && ! $isCareer)
             <section class="space-y-2.5" aria-labelledby="drawer-state">
                 <h3 id="drawer-state" class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Estado</h3>
                 @if ($card['canToggle'])
