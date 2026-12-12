@@ -9,7 +9,7 @@ use App\Modules\Academic\Models\StudyPlan;
  * Los planes de estudio en uso (CV20): sin borrar y activos o con al menos un alumno activo. Un plan o una carrera
  * inactivos solo cierran el nuevo ingreso; quien ya lo cursa lo conserva y sus materias se siguen ofreciendo,
  * programando, proyectando y validando. Sin el módulo de alumnos (el contrato no decide) cuentan todos los sin borrar.
- * Memoriza por instancia: una consulta por petición.
+ * Memoriza por instancia y AcademicServiceProvider lo liga `scoped`: una lectura por petición.
  */
 final class StudyPlansInUseQuery
 {

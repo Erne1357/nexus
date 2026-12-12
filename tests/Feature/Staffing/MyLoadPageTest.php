@@ -193,6 +193,8 @@ it('un docente sin grupos igual ve base y externas con asignadas en 0', function
 
 it('mantiene un número constante de consultas sin importar cuántos grupos tiene', function () {
     $count = function (): int {
+        // CV20: los planes en uso se leen una vez por petición (scoped); cada medición es una petición nueva.
+        app()->forgetScopedInstances();
         DB::flushQueryLog();
         DB::enableQueryLog();
         app(MyLoadQuery::class)->forTeacher($this->me, $this->term);

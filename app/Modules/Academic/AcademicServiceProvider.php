@@ -25,6 +25,7 @@ use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectEquivalence;
 use App\Modules\Academic\Models\SubjectPrerequisite;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Academic\Queries\SubjectLinksQuery;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Demo\DemoContext;
@@ -54,6 +55,8 @@ final class AcademicServiceProvider extends ModuleServiceProvider
 
         // SEL-19: sin Students todas las retículas cuentan; Students lo reemplaza en su register().
         $this->app->bindIf(ActiveStudyPlans::class, AllStudyPlansActive::class);
+        // Una lectura de los planes en uso por petición (CV20); `scoped`, nunca singleton, por Octane.
+        $this->app->scoped(StudyPlansInUseQuery::class);
     }
 
     public function boot(): void
