@@ -212,7 +212,7 @@ final class StudentsServiceProvider extends ModuleServiceProvider
                 recipients: 'El alumno, a su correo institucional.',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['CE-01'],
-                subject: 'Según el cambio: cita, cita nueva, credencial lista, entregada o rechazada',
+                subject: 'Te citaron por tu solicitud de credencial / Cambió la cita de tu solicitud de credencial / Tu credencial está lista para recoger / Tu solicitud de credencial se entregó / Rechazaron tu solicitud de credencial',
             ),
         ];
     }

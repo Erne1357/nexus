@@ -96,14 +96,15 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
         }
     }
 
-    /**
-     * @return list<string>
-     */
+    /** La llave del envío: el recordatorio o el aviso de validación abierta. */
     public function mailDispatch(): string
     {
         return $this->reminder ? 'catalog_validation.reminder' : 'catalog_validation.opened';
     }
 
+    /**
+     * @return list<string>
+     */
     public function via(object $notifiable): array
     {
         return $this->positionChannels()

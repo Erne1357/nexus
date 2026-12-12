@@ -35,7 +35,7 @@ final class AccessInvitation extends Notification implements AllowsPersonalMail,
      * Propiedad no promovida y con valor por omisión: una invitación que se guardó en la cola antes de este cambio no la
      * trae y se lee como la de a mano (CE-03).
      */
-    private string $dispatch = 'core.access_invitation';
+    private string $dispatch = self::MANUAL;
 
     public function __construct(
         public readonly string $username,

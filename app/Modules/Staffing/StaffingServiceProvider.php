@@ -607,7 +607,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 trigger: 'Se aplica la alternativa de una solicitud de cambio y con ella cambia el horario de grupos del docente.',
                 recipients: 'Los docentes cuyos grupos cambiaron.',
                 whenOff: 'No sale el correo; la campana sí llega.',
-                subject: 'Cambió el horario de tu grupo {grupo}',
+                subject: 'Cambió el horario de tu grupo {grupo} / Cambió el horario de {n} de tus grupos',
                 buttons: ['Aplicar la alternativa X'],
             ),
             new MailDispatch(
