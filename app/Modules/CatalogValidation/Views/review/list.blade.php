@@ -107,6 +107,9 @@
                 <x-select wire:model.live="planStanding" aria-label="Tipo" :options="$standingFilters" placeholder="Tipo" data-testid="filter-plan-standing" />
                 <x-select wire:model.live="planState" aria-label="Estado" :options="$planStateFilters" placeholder="Estado" data-testid="filter-plan-state" />
             @endif
+            @if ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects)
+                <x-select wire:model.live="subjectPlan" aria-label="Plan" :options="$subjectPlanOptions" placeholder="Plan" data-testid="filter-subject-plan" />
+            @endif
             @if ($hasPrevious)
                 <x-select wire:model.live="change" aria-label="Cambio" :options="$changeFilters" placeholder="Cambio" data-testid="filter-change" />
             @endif
@@ -186,7 +189,7 @@
                                 </th>
                             @endif
                             @unless ($isCareers)
-                                <th>{{ $isTeachers ? 'RFC' : 'Clave' }}</th>
+                                <th>{{ $isTeachers ? 'RFC' : ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects ? 'Clave SII' : 'Clave') }}</th>
                             @endunless
                             <th class="min-w-40 min-[1200px]:min-w-56">{{ match ($catalog) { \App\Modules\CatalogValidation\Enums\Catalog::Teachers => 'Docente', \App\Modules\CatalogValidation\Enums\Catalog::Subjects => 'Materia', \App\Modules\CatalogValidation\Enums\Catalog::StudyPlans => 'Plan', \App\Modules\CatalogValidation\Enums\Catalog::Careers => 'Carrera', default => 'Nombre' } }}</th>
                             @switch ($catalog)
@@ -203,9 +206,8 @@
                                     <th class="max-[1535px]:hidden">Tipo</th>
                                     @break
                                 @case (\App\Modules\CatalogValidation\Enums\Catalog::Subjects)
-                                    <th class="text-end">HT</th>
-                                    <th class="text-end">HP</th>
-                                    <th class="text-end">Créd.</th>
+                                    <th class="whitespace-nowrap">HT-HP-CR</th>
+                                    <th class="max-[1023px]:hidden">Departamento</th>
                                     @break
                                 @case (\App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
                                     <th>Carrera</th>
@@ -248,7 +250,17 @@
                                     </td>
                                 @endif
                                 @unless ($isCareers)
-                                    <td><span @class(['whitespace-nowrap font-mono text-[15px] tabular-nums', 'font-semibold' => $record->is_active])>{{ $isRooms ? $record->code : $key }}</span></td>
+                                    @if ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects)
+                                        {{-- Meta 8: la clave del SII va grande; la de Nexus, chica debajo. --}}
+                                        <td data-testid="subject-code-{{ $record->code }}">
+                                            <span @class(['whitespace-nowrap font-mono text-[15px] tabular-nums', 'font-bold' => $record->is_active])>{{ $subjectCodes[$record->id]['primary'] ?? $key }}</span>
+                                            @if (($subjectCodes[$record->id]['secondary'] ?? null) !== null)
+                                                <span class="block whitespace-nowrap font-mono text-[11.5px] text-neutral">Nexus {{ $subjectCodes[$record->id]['secondary'] }}</span>
+                                            @endif
+                                        </td>
+                                    @else
+                                        <td><span @class(['whitespace-nowrap font-mono text-[15px] tabular-nums', 'font-semibold' => $record->is_active])>{{ $isRooms ? $record->code : $key }}</span></td>
+                                    @endif
                                 @endunless
                                 <td data-email-anchor="{{ $record->id }}">
                                     @include('catalog-validation::review.record-name', ['record' => $record, 'inTable' => true])
@@ -276,9 +288,8 @@
                                         <td class="max-[1535px]:hidden">{{ $record->type->label() }}</td>
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::Subjects)
-                                        <td class="text-end"><span class="font-mono tabular-nums">{{ $record->theory_hours }}</span></td>
-                                        <td class="text-end"><span class="font-mono tabular-nums">{{ $record->practice_hours }}</span></td>
-                                        <td class="text-end"><span class="font-mono tabular-nums">{{ $record->credits }}</span></td>
+                                        <td class="whitespace-nowrap"><span class="font-mono tabular-nums">{{ $record->theory_hours }}-{{ $record->practice_hours }}-{{ $record->credits }}</span></td>
+                                        <td class="max-[1023px]:hidden">{{ $record->department?->name ?? '—' }}</td>
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::StudyPlans)
                                         <td><span class="font-mono" title="{{ $record->career?->name }}">{{ $record->career?->code }}</span></td>
@@ -324,7 +335,7 @@
                         </div>
                         <div class="min-w-0 space-y-1">
                             <div class="flex items-start justify-between gap-2.5">
-                                <span @class(['font-mono text-[15px] tabular-nums', 'font-semibold' => $record->is_active])>{{ $isRooms ? \App\Modules\CatalogValidation\Queries\CatalogContentsQuery::roomCode($record) : $key }}</span>
+                                <span @class(['font-mono text-[15px] tabular-nums', 'font-semibold' => $record->is_active])>{{ $isRooms ? \App\Modules\CatalogValidation\Queries\CatalogContentsQuery::roomCode($record) : ($subjectCodes[$record->id]['primary'] ?? $key) }}</span>
                                 @if ($isReviewed)
                                     <x-core::status-badge tone="success" label="Revisado" />
                                 @elseif ($isPending)
@@ -338,6 +349,9 @@
                                 @switch ($catalog)
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::Subjects)
                                         <span class="font-mono tabular-nums">{{ $record->theory_hours }}-{{ $record->practice_hours }}-{{ $record->credits }}</span>
+                                        @if (($subjectCodes[$record->id]['secondary'] ?? null) !== null)
+                                            · Nexus <span class="font-mono">{{ $subjectCodes[$record->id]['secondary'] }}</span>
+                                        @endif
                                         @break
                                     @case (\App\Modules\CatalogValidation\Enums\Catalog::Rooms)
                                         <span class="font-mono">{{ $record->building?->code }}</span> · <span class="font-mono tabular-nums">{{ $record->capacity }}</span> lugares · {{ $record->type->label() }}

@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection as SupportCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -41,6 +42,7 @@ final class CatalogRecordsQuery
         private readonly CatalogContentsQuery $contents,
         private readonly RoleAssignmentRules $roles,
         private readonly StudyPlanFactsQuery $facts,
+        private readonly UnplacedSubjectsQuery $unplaced,
     ) {}
 
     /**
@@ -48,20 +50,20 @@ final class CatalogRecordsQuery
      * `$onlyIds`, si no es null, deja solo esos registros (el filtro «Falta» de docentes); `$reviewed` es `reviewed`
      * (marcados como revisados), `unreviewed` (sin marca), `pending` (activos sin marca: los que faltan por revisar, CV7)
      * o vacío. En salones, `$campusId` y `$buildingId` dejan los de ese campus o edificio (un id que no es uuid no deja
-     * ninguno). En las de Servicios Escolares, `$departmentId` deja los de ese departamento (CV15); en carreras, `$level` deja las de ese nivel.
+     * ninguno). En las de Servicios Escolares, `$departmentId` deja los de ese departamento (CV15); en carreras, `$level` deja las de ese nivel. En materias, `$place` es `waiting` (esperan lugar, «Por colocar»), `loose` (sueltas) o vacío, y `$planId` deja las que esperan lugar en ese plan (CV21).
      *
      * @param  ?list<string>  $onlyIds
      * @return LengthAwarePaginator<int, Model>
      */
-    public function page(CatalogReview $review, string $search = '', ?bool $active = null, string $flag = '', int $perPage = 15, ?array $onlyIds = null, string $reviewed = '', string $campusId = '', string $buildingId = '', string $departmentId = '', ?CareerLevel $level = null): LengthAwarePaginator
+    public function page(CatalogReview $review, string $search = '', ?bool $active = null, string $flag = '', int $perPage = 15, ?array $onlyIds = null, string $reviewed = '', string $campusId = '', string $buildingId = '', string $departmentId = '', ?CareerLevel $level = null, string $place = '', string $planId = ''): LengthAwarePaginator
     {
-        $query = $this->filtered($review, $search, $onlyIds, $campusId, $buildingId, $departmentId, $level);
+        $query = $this->filtered($review, $search, $onlyIds, $campusId, $buildingId, $departmentId, $level, $place, $planId);
         $model = $query->getModel();
 
         match ($review->catalog) {
             Catalog::Rooms => $query->with(['building', 'campus']),
             Catalog::StudyPlans => $query->with('career'),
-            Catalog::Careers => $query->with('department'),
+            Catalog::Careers, Catalog::Subjects => $query->with('department'),
             default => null,
         };
 
@@ -95,12 +97,26 @@ final class CatalogRecordsQuery
      * @param  ?list<string>  $onlyIds
      * @return Builder<Model>
      */
-    private function filtered(CatalogReview $review, string $search, ?array $onlyIds, string $campusId, string $buildingId, string $departmentId = '', ?CareerLevel $level = null): Builder
+    private function filtered(CatalogReview $review, string $search, ?array $onlyIds, string $campusId, string $buildingId, string $departmentId = '', ?CareerLevel $level = null, string $place = '', string $planId = ''): Builder
     {
         $query = $this->contents->query($review);
         $model = $query->getModel();
 
-        TextSearch::apply($query, [$review->catalog === Catalog::Teachers ? 'rfc' : 'code', 'name'], $search);
+        $review->catalog === Catalog::Subjects
+            ? $this->searchSubjects($query, $search)
+            : TextSearch::apply($query, [$review->catalog === Catalog::Teachers ? 'rfc' : 'code', 'name'], $search);
+
+        if ($review->catalog === Catalog::Subjects) {
+            match ($place) {
+                'waiting' => $this->unplaced->waiting($query),
+                'loose' => $this->unplaced->loose($query),
+                default => null,
+            };
+
+            if ($planId !== '') {
+                Str::isUuid($planId) ? $this->unplaced->waiting($query, $planId) : $query->whereRaw('false');
+            }
+        }
 
         if ($onlyIds !== null) {
             $query->whereIn($model->qualifyColumn('id'), $onlyIds);
@@ -127,6 +143,43 @@ final class CatalogRecordsQuery
         }
 
         return $query;
+    }
+
+    /**
+     * Meta 8: las materias se buscan por su clave de Nexus, su nombre o cualquier clave del SII (sus alias).
+     *
+     * @param  Builder<Model>  $query
+     */
+    private function searchSubjects(Builder $query, string $search): void
+    {
+        $term = trim($search);
+
+        if ($term === '') {
+            return;
+        }
+
+        $pattern = '%'.TextSearch::escape($term).'%';
+
+        $query->where(fn (Builder $match) => $match
+            ->orWhereLike('subjects.code', $pattern)
+            ->orWhereLike('subjects.name', $pattern)
+            ->orWhereIn('subjects.id', DB::table('subject_aliases')->select('subject_id')->whereLike('code', $pattern)));
+    }
+
+    /**
+     * Las cifras de las pestañas de Materias (CV21), de todas las que están sin lugar: `pending` (exigidas sin marca),
+     * `waiting` (por colocar), `loose` (sueltas) y `all`.
+     *
+     * @return array{pending: int, waiting: int, loose: int, all: int}
+     */
+    public function subjectCounts(CatalogReview $review): array
+    {
+        return [
+            'pending' => $this->contents->unreviewedCount($review),
+            'waiting' => $this->unplaced->waiting($this->contents->query($review)->reorder())->count(),
+            'loose' => $this->unplaced->loose($this->contents->query($review)->reorder())->count(),
+            'all' => $this->contents->query($review)->reorder()->count(),
+        ];
     }
 
     /**
@@ -184,9 +237,9 @@ final class CatalogRecordsQuery
      * @param  ?list<string>  $onlyIds
      * @return list<string>
      */
-    public function pendingIds(CatalogReview $review, string $search = '', ?array $onlyIds = null, string $campusId = '', string $buildingId = '', int $limit = 500, string $departmentId = '', ?CareerLevel $level = null): array
+    public function pendingIds(CatalogReview $review, string $search = '', ?array $onlyIds = null, string $campusId = '', string $buildingId = '', int $limit = 500, string $departmentId = '', ?CareerLevel $level = null, string $place = '', string $planId = ''): array
     {
-        $query = $this->filtered($review, $search, $onlyIds, $campusId, $buildingId, $departmentId, $level);
+        $query = $this->filtered($review, $search, $onlyIds, $campusId, $buildingId, $departmentId, $level, $place, $planId);
         $model = $query->getModel();
 
         $ids = $query
@@ -270,7 +323,7 @@ final class CatalogRecordsQuery
 
     /**
      * En qué planes de estudio está cada una de las materias dadas, por clave del plan: así se distinguen en la lista
-     * las que se llaman igual («Química» de IMCT-2005-284 y de IELC-2010-211). Sin las que se quitaron de la retícula ni
+     * las que se llaman igual («Química» de IMCT-2005-284 y de IELC-2010-211). La usa la página del plan de la revisión (review-plan). Sin las que se quitaron de la retícula ni
      * los planes borrados; una materia sin plan trae una lista vacía.
      *
      * @param  list<string>  $subjectIds

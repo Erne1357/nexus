@@ -24,7 +24,15 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <div class="flex flex-wrap items-center gap-2">
-                <span class="font-mono text-[15px] font-semibold">{{ $record->code ?? $record->rfc }}</span>
+                @if ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects && isset($subjectCodes[$record->id]))
+                    {{-- Meta 8: la clave del SII es la principal; la de Nexus va chica. --}}
+                    <span class="font-mono text-[15px] font-semibold" data-testid="drawer-subject-code">{{ $subjectCodes[$record->id]['primary'] }}</span>
+                    @if ($subjectCodes[$record->id]['secondary'] !== null)
+                        <span class="font-mono text-[12.5px] text-neutral">Nexus {{ $subjectCodes[$record->id]['secondary'] }}</span>
+                    @endif
+                @else
+                    <span class="font-mono text-[15px] font-semibold">{{ $record->code ?? $record->rfc }}</span>
+                @endif
                 <x-core::status-badge :tone="$record->is_active ? 'success' : 'neutral'" :label="$isTeacher ? $record->statusLabel() : ($record->is_active ? 'Activo' : 'Inactivo')" />
                 @if ($editing['mark'] !== null)
                     <x-core::status-badge tone="success" label="Revisado" :title="$editing['mark']['long']" />

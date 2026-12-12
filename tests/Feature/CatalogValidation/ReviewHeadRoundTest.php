@@ -280,19 +280,13 @@ describe('cada «Tipo» con su nombre', function () {
 });
 
 describe('materias con su plan', function () {
-    it('cada materia dice en qué planes está, para distinguir las que se llaman igual', function () {
-        $other = Subject::factory()->create(['code' => 'AEC-1058', 'name' => 'Química', 'department_id' => $this->sis->id]);
-        Subject::factory()->create(['code' => 'ZZZ-0001', 'name' => 'Química', 'department_id' => $this->sis->id]);
+    it('RE1: una materia colocada en un plan no está en la revisión de Materias; la que no tiene lugar dice «Suelta»', function () {
         placeInPlan(StudyPlan::factory()->create(['code' => 'IMCT-2005-284']), $this->subject);
-        placeInPlan(StudyPlan::factory()->create(['code' => 'IELC-2010-211']), $other);
-        placeInPlan(StudyPlan::factory()->create(['code' => 'IELE-2010-209']), $other);
+        Subject::factory()->create(['code' => 'ZZZ-0001', 'name' => 'Química', 'department_id' => $this->sis->id]);
 
-        $html = headPage($this->escolares, ['catalogo' => 'subjects'])->html();
-        $row = fn (string $code): string => textOf(domOf($html)->querySelector('[data-testid="subject-plans-'.$code.'"]'));
+        $html = headPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'todas'])->assertDontSee('SCD-1027')->html();
 
-        expect($row('SCD-1027'))->toBe('IMCT-2005-284')
-            ->and($row('AEC-1058'))->toBe('IELC-2010-211 · IELE-2010-209')
-            ->and($row('ZZZ-0001'))->toBe('En ningún plan');
+        expect(textOf(domOf($html)->querySelector('[data-testid="subject-place-ZZZ-0001"]')))->toBe('Suelta');
     });
 });
 

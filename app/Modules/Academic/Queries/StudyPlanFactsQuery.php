@@ -6,6 +6,8 @@ use App\Modules\Academic\Contracts\ActiveStudyPlans;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Los hechos de cada plan para la revisión de Servicios Escolares (1.163): alumnos activos, pendientes por colocar y
@@ -137,20 +139,51 @@ final class StudyPlanFactsQuery
             return [];
         }
 
-        return Subject::query()
-            ->when($subjectIds !== null, fn ($query) => $query->whereIn('subjects.id', $subjectIds))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('study_plan_subjects')
-                ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
-                ->whereColumn('study_plan_subjects.subject_id', 'subjects.id')
-                ->whereNull('study_plan_subjects.deleted_at')
-                ->whereNull('study_plans.deleted_at'))
-            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('study_plan_subject_pendings')
-                ->join('study_plans as pending_plans', 'pending_plans.id', '=', 'study_plan_subject_pendings.study_plan_id')
-                ->whereColumn('study_plan_subject_pendings.subject_id', 'subjects.id')
-                ->whereNull('study_plan_subject_pendings.resolved_at')
-                ->whereNull('pending_plans.deleted_at'))
+        return $this->looseScope(Subject::query()->when($subjectIds !== null, fn ($query) => $query->whereIn('subjects.id', $subjectIds)))
             ->pluck('subjects.id')
             ->map(fn ($id): string => (string) $id)
             ->all();
+    }
+
+    /**
+     * La definición única de «sin lugar»: las materias sin fila de retícula sin quitar en un plan sin borrar.
+     *
+     * @param  Builder<Subject>  $subjects
+     * @return Builder<Subject>
+     */
+    public function unplacedScope(Builder $subjects): Builder
+    {
+        return $subjects->whereNotExists(fn ($query) => $query->selectRaw('1')->from('study_plan_subjects')
+            ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
+            ->whereColumn('study_plan_subjects.subject_id', 'subjects.id')
+            ->whereNull('study_plan_subjects.deleted_at')
+            ->whereNull('study_plans.deleted_at'));
+    }
+
+    /**
+     * Subconsulta de «espera lugar»: pendiente sin resolver de la materia de la consulta exterior en un plan sin borrar;
+     * con `$planIds`, solo en esos planes. Para `whereExists` / `whereNotExists`.
+     *
+     * @param  ?list<string>  $planIds
+     */
+    public function waitingClosure(?array $planIds = null): Closure
+    {
+        return fn ($query) => $query->selectRaw('1')->from('study_plan_subject_pendings')
+            ->join('study_plans as pending_plans', 'pending_plans.id', '=', 'study_plan_subject_pendings.study_plan_id')
+            ->whereColumn('study_plan_subject_pendings.subject_id', 'subjects.id')
+            ->whereNull('study_plan_subject_pendings.resolved_at')
+            ->whereNull('pending_plans.deleted_at')
+            ->when($planIds !== null, fn ($inner) => $inner->whereIn('study_plan_subject_pendings.study_plan_id', $planIds));
+    }
+
+    /**
+     * Las materias sueltas como consulta: sin lugar y sin pendiente sin resolver.
+     *
+     * @param  Builder<Subject>  $subjects
+     * @return Builder<Subject>
+     */
+    public function looseScope(Builder $subjects): Builder
+    {
+        return $this->unplacedScope($subjects)->whereNotExists($this->waitingClosure());
     }
 }

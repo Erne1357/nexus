@@ -34,7 +34,7 @@ use Illuminate\Support\Str;
  */
 final class CatalogContentsQuery
 {
-    public function __construct(private readonly StudyPlanFactsQuery $facts) {}
+    public function __construct(private readonly StudyPlanFactsQuery $facts, private readonly UnplacedSubjectsQuery $unplaced) {}
 
     /**
      * Los registros con su id, clave, nombre y estado, por clave.
@@ -87,12 +87,35 @@ final class CatalogContentsQuery
      */
     public function snapshot(CatalogReview $review): array
     {
-        $query = $this->query($review);
+        $query = $this->catalogQuery($review);
 
         return array_map(
             fn (array $record): array => ['id' => $record['id'], 'code' => $record['code'], 'name' => $record['name']],
             $this->rows($query->where($query->getModel()->qualifyColumn('is_active'), true), $review->catalog),
         );
+    }
+
+    /**
+     * Todos los registros del catálogo, con el alcance de la revisión de la foto (CV3) y de sus altas y bajas: en Materias,
+     * todas las del catálogo y no solo las que hoy no tienen lugar (RE1), para que colocar una materia no la vuelva «baja».
+     *
+     * @return list<array{id: string, code: string, name: ?string, is_active: bool}>
+     */
+    public function catalogRecords(CatalogReview $review): array
+    {
+        return $this->rows($this->catalogQuery($review), $review->catalog);
+    }
+
+    /**
+     * @return Builder<Model>
+     */
+    private function catalogQuery(CatalogReview $review): Builder
+    {
+        if ($review->catalog !== Catalog::Subjects) {
+            return $this->query($review);
+        }
+
+        return Subject::query()->orderBy('subjects.code');
     }
 
     /**
@@ -215,7 +238,8 @@ final class CatalogContentsQuery
     /**
      * CV7 y CV21: los registros de la revisión que hay que revisar: los activos y, en planes, los obligatorios: los que
      * tienen al menos un alumno activo (StudyPlanFactsQuery::withActiveStudentsIds), activos o no (RE12: un plan
-     * desactivado con alumnos sigue exigido). En materias, 1.169. Sin orden.
+     * desactivado con alumnos sigue exigido). En materias (CV21, RE1), las activas sin lugar que están sueltas o esperan
+     * lugar en un plan obligatorio. Sin orden.
      *
      * @return Builder<Model>
      */
@@ -229,6 +253,11 @@ final class CatalogContentsQuery
      */
     private function required(Catalog $catalog, string|Expression|null $department): Builder
     {
+        // CV21 (materias): sueltas o con pendiente en un plan obligatorio (RE12), de las que no tienen lugar.
+        if ($catalog === Catalog::Subjects) {
+            return $this->unplaced->required(Subject::query(), $this->facts->withActiveStudentsIds());
+        }
+
         if ($catalog === Catalog::StudyPlans) {
             $query = $this->scoped($catalog, $department);
 
@@ -260,7 +289,8 @@ final class CatalogContentsQuery
         return match ($catalog) {
             Catalog::Teachers => Teacher::query()->whereHas('adscriptions', fn (Builder $adscription) => $adscription->where('department_id', $department)),
             Catalog::Rooms => Room::query()->where('department_id', $department),
-            Catalog::Subjects => Subject::query(),
+            // RE1: la revisión de Materias solo trae las que no tienen lugar en ningún plan; las demás se revisan con su plan (CV22).
+            Catalog::Subjects => $this->unplaced->unplaced(Subject::query()),
             Catalog::Careers => Career::query(),
             Catalog::StudyPlans => StudyPlan::query()->whereIn('career_id', Career::query()->select('id')),
         };
