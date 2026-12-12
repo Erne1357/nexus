@@ -28,7 +28,9 @@ it('ToggleMailDispatch lo enciende y deja bitácora', function () {
     expect(app(ToggleMailDispatch::class)->handle('core.mail_test', true))->toBeTrue()
         ->and(MailDispatches::enabled('core.mail_test'))->toBeTrue();
 
-    $log = Activity::query()->where('description', 'mail_dispatch_toggled')->sole();
+    $log = Activity::query()->where('event', 'mail_dispatch_toggled')->sole();
+
+    expect($log->description)->toBe('Encendió el envío «Prueba»');
 
     expect($log->properties['key'])->toBe('core.mail_test')
         ->and($log->properties['old'])->toBeFalse()
@@ -36,6 +38,7 @@ it('ToggleMailDispatch lo enciende y deja bitácora', function () {
 
     expect(app(ToggleMailDispatch::class)->handle('core.mail_test', false))->toBeTrue()
         ->and(MailDispatches::enabled('core.mail_test'))->toBeFalse()
+        ->and(Activity::query()->where('event', 'mail_dispatch_toggled')->latest('id')->first()->description)->toBe('Apagó el envío «Prueba»')
         ->and(MailDispatchState::query()->count())->toBe(1);
 });
 
@@ -52,6 +55,6 @@ it('una llave no registrada se rechaza', function () {
 
 it('apagar un envío ya apagado no deja bitácora', function () {
     expect(app(ToggleMailDispatch::class)->handle('core.mail_test', false))->toBeFalse()
-        ->and(Activity::query()->where('description', 'mail_dispatch_toggled')->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'mail_dispatch_toggled')->count())->toBe(0)
         ->and(MailDispatchState::query()->count())->toBe(0);
 });

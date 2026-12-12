@@ -3,6 +3,7 @@
 use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
+use App\Modules\Core\ModuleServiceProvider;
 
 /*
 | El registro de envíos de correo (1.158): inmutable, se valida al armarlo.
@@ -44,4 +45,18 @@ it('las etiquetas de la clase del envío', function () {
     expect(MailDispatchKind::Manual->label())->toBe('Manual')
         ->and(MailDispatchKind::Automatic->label())->toBe('Automático')
         ->and(MailDispatchKind::Scheduled->label())->toBe('Programado');
+});
+
+it('fromModules junta los envíos que declaran los providers', function () {
+    $provider = new class(app()) extends ModuleServiceProvider
+    {
+        public function mailDispatches(): array
+        {
+            return [probeDispatch('core.uno'), probeDispatch('core.dos')];
+        }
+    };
+
+    $registry = MailDispatchRegistry::fromModules([$provider, new class(app()) extends ModuleServiceProvider {}]);
+
+    expect(array_map(fn (MailDispatch $d) => $d->key, $registry->all()))->toBe(['core.uno', 'core.dos']);
 });

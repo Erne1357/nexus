@@ -75,6 +75,7 @@ final class ActivityEvents
         'password-reset-with-link' => 'Contraseña restablecida',
         'password-reset-to-default' => 'Contraseña restablecida a la predeterminada',
         'user_temporary_credentials_sent' => 'Credenciales temporales enviadas',
+        'mail_dispatch_toggled' => 'Envío de correo encendido o apagado',
         'failed-job-retried' => 'Trabajo reintentado',
         'retried' => 'Reintentado',
         'failed-job-forgotten' => 'Trabajo descartado',

@@ -24,11 +24,13 @@ final class ToggleMailDispatch
      */
     public function handle(string $key, bool $enabled): bool
     {
-        if ($this->registry->find($key) === null) {
+        $definition = $this->registry->find($key);
+
+        if ($definition === null) {
             throw ValidationException::withMessages(['key' => 'Ese envío no existe.']);
         }
 
-        return DB::transaction(function () use ($key, $enabled): bool {
+        return DB::transaction(function () use ($key, $enabled, $definition): bool {
             $state = MailDispatchState::query()->where('key', $key)->lockForUpdate()->first();
             $previous = (bool) $state?->enabled;
 
@@ -45,7 +47,7 @@ final class ToggleMailDispatch
                 ->performedOn($state)
                 ->event('mail_dispatch_toggled')
                 ->withProperties(['key' => $key, 'old' => $previous, 'new' => $enabled])
-                ->log('mail_dispatch_toggled');
+                ->log(($enabled ? 'Encendió' : 'Apagó')." el envío «{$definition->name}»");
 
             return true;
         });
