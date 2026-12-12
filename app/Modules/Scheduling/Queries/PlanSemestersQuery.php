@@ -25,14 +25,14 @@ use Illuminate\Database\Query\JoinClause;
  * (reglas-de-negocio.md, "Editor de horarios"). Solo cuentan los grupos de esa modalidad: un semestre que mezcla
  * modalidades sigue la elegida.
  *
- * - careers(): las carreras activas que se ofrecen en el campus (`career_campus` activa) y que el actor ve con
+ * - careers(): las carreras que se ofrecen en el campus (aunque la carrera esté inactiva, CV20) (`career_campus` activa) y que el actor ve con
  *   «Ver los horarios» (SchedulingPermission::ScheduleView) en la modalidad de la página sobre la carrera: la modalidad
  *   (MS6, sin el campus), su departamento como unidad y ella misma. Además, como supuesto por confirmar, las carreras
  *   donde el actor ve algún grupo sin cancelar del periodo, la modalidad y el campus, aunque ya no se ofrezcan o estén
  *   inactivas: el jefe de un departamento que imparte en otras carreras (Ciencias Básicas) llega así a sus grupos, y
  *   ningún grupo se queda sin camino.
- * - plans(): los planes activos de la carrera y, para que sus grupos tengan camino, los inactivos con grupos sin
- *   cancelar en el periodo y campus (`is_active` en falso). El vigente primero, luego los activos y luego los inactivos,
+ * - plans(): los planes en uso de la carrera (activos o con alumnos activos, CV20) y, para que sus grupos tengan camino,
+ *   los inactivos con grupos sin cancelar en el periodo y campus (`is_active` en falso). El vigente primero, luego los activos y luego los inactivos,
  *   cada bloque por clave. `is_priority` es `! is_current`: la marca «Prioridad» de las retículas que no son la vigente.
  *   Con cuántos grupos tienen en el periodo y campus y cuántos tienen horas sin acomodar.
  * - semesters(): los semestres de un plan, del 1 al último, con los mismos conteos.
@@ -94,7 +94,7 @@ final class PlanSemestersQuery
     }
 
     /**
-     * Un plan de la carrera que plans() da: activo o, con el periodo, el campus y la modalidad, inactivo con grupos en
+     * Un plan de la carrera que plans() da: en uso (CV20) o, con el periodo, el campus y la modalidad, inactivo con grupos en
      * ellos. El id llega del cliente.
      */
     public function planOrFail(Career $career, string $planId, ?Term $term = null, ?Campus $campus = null, ?Modality $modality = null): StudyPlan
@@ -138,7 +138,7 @@ final class PlanSemestersQuery
     {
         return StudyPlan::query()
             ->where('career_id', $career->id)
-            ->where(fn (Builder $plans) => $plans->whereIn('id', $this->plansInUse->ids())
+            ->where(fn (Builder $plans) => $plans->whereIn('id', $this->plansInUse->query())
                 ->when($term !== null && $campus !== null && $modality !== null, fn (Builder $withGroups) => $withGroups->orWhereIn('id', Group::query()->active()
                     ->where('term_id', $term?->id)->where('modality_id', $modality?->id)->where('campus_id', $campus?->id)->where('owner_career_id', $career->id)->select('study_plan_id'))));
     }

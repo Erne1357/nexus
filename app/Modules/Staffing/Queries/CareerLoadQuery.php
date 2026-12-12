@@ -44,7 +44,7 @@ final class CareerLoadQuery
 
         return Career::query()
             ->where(fn ($careers) => $careers->where('is_active', true)
-                ->orWhereHas('studyPlans', fn ($plans) => $plans->whereIn('study_plans.id', $this->plansInUse->ids())))
+                ->orWhereHas('studyPlans', fn ($plans) => $plans->whereIn('study_plans.id', $this->plansInUse->query())))
             ->orderBy('code')
             ->get()
             ->filter(fn (Career $career): bool => $actor->allows(StaffingPermission::LoadValidationCareer, Target::of(campus: $campuses, modality: $modalityId, career: $career->getKey())))
@@ -130,7 +130,7 @@ final class CareerLoadQuery
     public function missingSubjects(string $termId, string $modalityId, string $careerId): Collection
     {
         $placements = StudyPlanSubject::query()
-            ->whereHas('studyPlan', fn ($query) => $query->where('career_id', $careerId)->whereIn('study_plans.id', $this->plansInUse->ids()))
+            ->whereHas('studyPlan', fn ($query) => $query->where('career_id', $careerId)->whereIn('study_plans.id', $this->plansInUse->query()))
             ->whereNotIn('subject_id', Group::query()->active()
                 ->where('term_id', $termId)
                 ->where('modality_id', $modalityId)

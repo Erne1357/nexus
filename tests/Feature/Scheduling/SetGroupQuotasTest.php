@@ -151,6 +151,14 @@ it('CV20: una carrera nueva debe estar sin borrar y ofrecida en el campus del gr
     }],
 ]);
 
+it('CV20 y HC-13: una carrera inactiva que se sigue ofreciendo en el campus del grupo sí gana cupo', function () {
+    $this->sameDept->update(['is_active' => false]);
+
+    setQuotas([$this->owner->id => 20, $this->sameDept->id => 10]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 20, $this->sameDept->id => 10]);
+});
+
 it('no edita cupos de un grupo cancelado ni con la carga fuera de proposed, staffing o adjusting', function (?LoadStatus $status, string $message) {
     if ($status !== null) {
         $this->load->update(['status' => $status]);

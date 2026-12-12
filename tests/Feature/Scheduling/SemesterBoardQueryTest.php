@@ -272,5 +272,5 @@ it('lee con pocas consultas aunque el semestre tenga 10 grupos', function () {
     DB::disableQueryLog();
 
     expect($board['groups'])->toHaveCount(10)
-        ->and($queries)->toBeLessThanOrEqual(32);
+        ->and($queries)->toBeLessThanOrEqual(30);
 });

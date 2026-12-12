@@ -40,3 +40,16 @@ it('CV20: el nuevo ingreso no cuenta un plan inactivo aunque esté marcado como 
 
     expect($row->current_plan_semester)->toBeNull();
 });
+
+it('CV20: una carrera inactiva no recibe nuevo ingreso aunque su plan vigente siga activo', function () {
+    $career = Career::factory()->create(['is_active' => false]);
+    $plan = StudyPlan::factory()->create(['career_id' => $career->id, 'is_current' => true, 'is_active' => true]);
+    placeInPlan($plan, Subject::factory()->create(), 1);
+    $active = Career::factory()->create();
+    placeInPlan(StudyPlan::factory()->create(['career_id' => $active->id, 'is_current' => true, 'is_active' => true]), Subject::factory()->create(), 1);
+
+    $scope = app(ForecastScopeQuery::class);
+
+    expect($scope->subjectsFor($career)->sole()->current_plan_semester)->toBeNull()
+        ->and($scope->subjectsFor($active)->sole()->current_plan_semester)->toBe(1);
+});

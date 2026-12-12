@@ -387,7 +387,7 @@ final class AgreementsInboxQuery
         $career = $agreement->career_id === null ? [] : StudyPlanSubject::query()
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->where('study_plans.career_id', $agreement->career_id)
-            ->whereIn('study_plans.id', $this->plansInUse->ids())
+            ->whereIn('study_plans.id', $this->plansInUse->query())
             ->whereNull('study_plans.deleted_at')
             ->where('study_plan_subjects.subject_id', $group->subject_id)
             ->orderByDesc('study_plans.is_current')

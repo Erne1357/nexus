@@ -36,7 +36,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * en algún campus activo, leída con bloqueo compartido); si no, una ValidationException sobre `term` o `career`
  * (supuestos por confirmar). Crea la propuesta en borrador y, por cada columna (ProposalAvailability::columns: los
  * campus donde se ofrece la carrera, o una sin campus en una modalidad sin salones, MS5), una fila por cada materia
- * activa y sin borrar de la retícula de los planes activos y sin borrar de la carrera (HC-13), una sola vez por materia,
+ * activa y sin borrar de la retícula de los planes en uso y sin borrar de la carrera (HC-13, CV20), una sola vez por materia,
  * con el plan y el semestre del primer plan por clave. Cada fila lleva los alumnos posibles del momento en su campus:
  * los activos de la carrera, la modalidad y ese campus (EligibleStudentsQuery). Los esperados y los grupos nacen de la
  * proyección de Demand de esa materia y ese campus (DemandForecastsQuery::forCareer, leída una vez; tarea 5.5), que se
@@ -218,7 +218,7 @@ final class StartCareerProposal
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->join('subjects', 'subjects.id', '=', 'study_plan_subjects.subject_id')
             ->where('study_plans.career_id', $career->getKey())
-            ->whereIn('study_plans.id', $this->plansInUse->ids())
+            ->whereIn('study_plans.id', $this->plansInUse->query())
             ->whereNull('study_plans.deleted_at')
             ->where('subjects.is_active', true)
             ->whereNull('subjects.deleted_at')

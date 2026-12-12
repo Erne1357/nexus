@@ -5,6 +5,7 @@ namespace App\Modules\Students\Queries;
 use App\Modules\Academic\Contracts\ActiveStudyPlans;
 use App\Modules\Students\Enums\StudentStatus;
 use App\Modules\Students\Models\Student;
+use Illuminate\Database\Query\Builder;
 
 /**
  * Los planes de estudio con al menos un alumno activo (SEL-19; confirmado el 27 de noviembre de 2026) y cuántos son.
@@ -28,5 +29,14 @@ final class ActiveStudyPlansQuery implements ActiveStudyPlans
             ->pluck('total', 'study_plan_id')
             ->map(fn ($total): int => (int) $total)
             ->all();
+    }
+
+    public function planIdsQuery(): Builder
+    {
+        return Student::query()
+            ->where('status', StudentStatus::Activo->value)
+            ->whereNotNull('study_plan_id')
+            ->select('study_plan_id')
+            ->toBase();
     }
 }

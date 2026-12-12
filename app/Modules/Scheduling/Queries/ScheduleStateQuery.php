@@ -58,7 +58,7 @@ use Illuminate\Database\Eloquent\Builder;
  *   no disponibles, si es de honorarios y sus horas autorizadas del periodo (`teacher_hour_allowances`, SEL-12);
  * - los perfiles de las modalidades (todas, borradas incluidas; una con perfil guardado inválido toma el perfil por
  *   omisión, ModalityProfile::DEFAULTS, para que un perfil roto no tumbe la foto de todas las modalidades:
- *   Modality::valid_profile), las claves de los campus, las carreras ofrecidas, los planes activos y los parámetros
+ *   Modality::valid_profile), las claves de los campus, las carreras ofrecidas, los planes en uso (CV20) y los parámetros
  *   `staffing.*` y `scheduling.*`;
  * - los préstamos de salón vivos (aceptados o propuestos) de esos campus, de RoomLoansQuery de AcademicLoad (HC-10).
  */
