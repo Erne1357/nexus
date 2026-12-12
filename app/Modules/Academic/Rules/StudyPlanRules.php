@@ -121,6 +121,29 @@ final class StudyPlanRules
     }
 
     /**
+     * La carga mínima no puede pasar de la máxima y el término no puede ser anterior al inicio. Se revisa con el plan ya
+     * llenado, así vale tanto lo que llega como lo que el plan ya tenía.
+     *
+     * @throws ValidationException sobre `max_load` o `valid_until`
+     */
+    public function ensureRangesAreValid(StudyPlan $plan): void
+    {
+        $errors = [];
+
+        if ($plan->min_load !== null && $plan->max_load !== null && $plan->min_load > $plan->max_load) {
+            $errors['max_load'] = 'La carga mínima no puede ser mayor que la máxima.';
+        }
+
+        if ($plan->valid_until !== null && $plan->valid_from !== null && $plan->valid_until->lt($plan->valid_from)) {
+            $errors['valid_until'] = 'El término no puede ser anterior al inicio.';
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
      * Dentro de la transacción de la Action, bloquea la carrera para compartir (`FOR SHARE`): así
      * DeleteCareer no la borra mientras se le agrega o se le pasa un plan.
      *

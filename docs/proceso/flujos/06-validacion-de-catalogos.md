@@ -130,6 +130,41 @@ flowchart TB
     Q4 -->|"sí"| S8
 ```
 
+### Carreras, planes y retícula en la revisión de Servicios Escolares
+
+```mermaid
+flowchart TB
+    subgraph JEF["Jefe de Servicios Escolares"]
+        J1["Desactiva o activa una carrera o un plan"]
+        J2["Abre un plan: «Revisar retícula»"]
+        J3["Corrige una materia o mueve la retícula"]
+        Q1{"¿La revisión de Planes está validada?"}
+        J4["Coloca un pendiente en un semestre"]
+        J5["Lo descarta: «No es de este plan»"]
+        Q2{"¿Quedan materias por colocar?"}
+        J6["Marca el plan revisado"]
+    end
+    subgraph SIS["Nexus (automático)"]
+        S1[["Modal con los alumnos activos; si es el plan vigente, avisa que la carrera se queda sin plan para nuevos"]]
+        S2[["Guarda el cambio, lo deja en la bitácora y pasa la revisión a en revisión"]]
+        S3[["Rechaza: reabre la revisión para corregir (RE6)"]]
+        S4[["Resuelve el pendiente con lugar o sin lugar (queda suelta en Materias)"]]
+        S5[["Marca el plan; cuenta en el avance de obligatorios"]]
+        S6[["No deja marcar: dice cuántas materias faltan (RE5)"]]
+    end
+    J1 --> Q1
+    J3 --> Q1
+    Q1 -->|"sí"| S3
+    Q1 -->|"no, J1"| S1 --> S2
+    Q1 -->|"no, J3"| S2
+    J2 --> J3
+    J2 --> J4 --> S4
+    J2 --> J5 --> S4
+    J2 --> J6 --> Q2
+    Q2 -->|"sí"| S6
+    Q2 -->|"no"| S5
+```
+
 ## Estados
 
 ```mermaid
@@ -157,7 +192,7 @@ Una revisión no se borra. Un catálogo abierto no se quita del periodo.
 | 2 | Jefe | «Validar catálogos» (`/catalog-validation`, `catalog-validation.review`), tablero | Lee `CatalogReviewQuery` y `CatalogContentsQuery` | Periodo activo de la credencial; `?department=` elige el departamento (o Servicios Escolares) entre los que cubre | Ve una tarjeta por revisión con «N de M revisados», altas y bajas contra la foto de la validación anterior (CV3), observaciones abiertas y, en docentes, cuántos activos no tienen correo institucional, disponibilidad o experiencia académica, cada cifra con su lista filtrada (CV6; `?falta=correo`, `disponibilidad` o `perfil`) | — |
 | 3 | Jefe | Lista de un catálogo (`?catalogo=`), casilla «Revisado» de la fila o «Marcar N como revisados» | `MarkRecordsReviewed`; quitar la marca, `UnmarkRecordReviewed` | `mark` (permiso de validar). Revisión no validada; todos los registros son de la revisión; ningún docente inactivo (CV14); hasta 500 a la vez | Marca con quién y cuándo; bitácora `reviewed` o `unreviewed`. La primera marca pasa la revisión a `in_review` | — |
 | 4 | Jefe | Panel del registro, «Guardar» | `CorrectRecord` con la Action del módulo dueño (`UpdateSubject`, `UpdateCareer`, `UpdateStudyPlan`, `UpdateRoom`, `UpdateTeacher`, y `AddPosition` o `UpdatePosition` para plazas) | `correct`. Revisión no validada. No cambia clave, departamento, carrera de un plan ni campus de un salón (sigue a su edificio). De un docente no cambia el RFC; el correo institucional solo con `updateInstitutionalEmail` y las plazas solo con `managePositions`. No guarda con una observación a medio escribir (CV13) | El registro, con la bitácora y el evento de su módulo. Queda revisado aunque no cambie nada. La revisión pasa a `in_review` | — |
-| 5 | Jefe | Fila de materias o salones: «Activar» o «Desactivar» | `CorrectRecord` con `is_active` | `correct`. Solo materias y salones; carreras y planes no se activan ni desactivan aquí. Una materia que los alumnos necesitan no se desactiva | El registro y su marca de revisado | — |
+| 5 | Jefe | Fila de materias o salones: «Activar» o «Desactivar» | `CorrectRecord` con `is_active` | `correct`. Solo materias y salones; carreras y planes se activan y desactivan con su aviso (paso 19, CV20). Una materia que los alumnos necesitan no se desactiva | El registro y su marca de revisado | — |
 | 6 | Jefe | Panel del registro, «Agregar observación» | `FlagRecord` | `flag`. Revisión no validada. «Capacidad incorrecta» solo en salones. «Otra» lleva comentario. No en docentes inactivos | `catalog_review_flags` con quién la puso; bitácora. La revisión pasa a `in_review`. No impide validar (CV4) | Nadie |
 | 7 | Jefe, Subdirección o admin | Panel del registro, o «Observaciones abiertas» del tablero de avance: «Marcar como resuelta» | `ResolveFlag` | `resolve_flag` sobre esa revisión. Nota opcional de hasta 1000 caracteres. Vale también con la revisión validada. Una ya resuelta no cambia | Resuelta con quién, cuándo y la nota; bitácora | `CatalogReviewFlagResolvedNotice` en la campana al jefe que la puso, salvo si él mismo la resolvió o ya no es jefe de ese departamento |
 | 8 | Jefe | Docentes: recuadro del correo institucional en la fila | `SetReviewTeacherEmail` | `correct` y `updateInstitutionalEmail`. Dominio institucional y único (AC-06) | Con la revisión abierta: corrige con `CorrectRecord` y queda revisado. Con la revisión validada: solo cambia el correo, sin marca nueva | Con invitar al validar encendido y la revisión validada, la invitación del docente (sigue en [Acceso y cuenta](01-acceso-y-cuenta.md)) |
@@ -171,6 +206,13 @@ Una revisión no se borra. Un catálogo abierto no se quita del periodo.
 | 16 | Jefe | «Reabrir», con confirmación | `ReopenReview` | `reopen`. Revisión validada. Nadie la veta por `CatalogReviewReopening`: ninguna carga del departamento en el periodo fuera de borrador; en una de Servicios Escolares, ninguna carga del periodo de ningún departamento | `in_review` sin quién ni cuándo; la foto y las marcas se quedan; bitácora `reopened` | — |
 | 17 | Subdirección o admin | «Avance de validación»: «Recordar» en una fila, o «Recordar a todos los pendientes» | `RemindPendingReviews` (en la fila) o `RemindPendingReviewsJob` (todos los visibles) | `remind`. Dueño con catálogos pendientes y jefe vigente | Bitácora `reminded` en el departamento o en la unidad de Servicios Escolares | `CatalogReviewsPending` como recordatorio, con cuánto lleva revisado de cada catálogo (campana y correo) |
 | 18 | Subdirección, admin o directivo | «Avance de validación» | Lee `ValidationProgressQuery` | `progress.view`. El renglón de Servicios Escolares solo lo ve el admin (la Subdirección y el directivo no) | Ve una fila por departamento activo y una de Servicios Escolares, la ventana de la etapa con su fecha límite, las observaciones abiertas y, por fila, «Abrir revisión» | — |
+| 19 | Jefe de Servicios Escolares | Carreras o Planes: «Acciones» → «Desactivar» o «Activar», con modal | `SetRecordActive` → `UpdateCareer` o `UpdateStudyPlan` | CV20 (RE4, RE7, RE9, RE13). Revisión no validada. El modal dice cuántos alumnos activos tiene; desactivar un plan vigente avisa que la carrera se queda sin plan para alumnos nuevos y el plan sigue vigente. Los planes de una carrera no se tocan | `is_active` del registro; bitácora sobre la revisión; la revisión pasa a «en revisión». No marca el registro | Nadie |
+| 20 | Jefe de Servicios Escolares | Planes: lista por carrera con Obligatorios (entrada), Opcionales y Todos; «Marcar revisado» | `MarkRecordsReviewed` | CV21 (RE2, RE12). Solo se exigen los planes con al menos un alumno activo (`ActiveStudyPlans`), activos o no; el avance, «Validar» y la tarjeta del tablero cuentan los mismos. Un plan con materias por colocar no se marca (RE5) | Marca del plan | Nadie |
+| 21 | Jefe de Servicios Escolares | Planes: «Revisar retícula» → página del plan (`/catalog-validation/plans/{plan}`, `catalog-validation.review.plan`); drawer de una materia, «Guardar» | `CorrectPlanSubject` → `EditPlanFromReview` | CV22 (RE1, RE10, RE11). Los mismos campos y vetos que `CorrectRecord` para materias; el cambio vale en todos sus planes y el drawer avisa «También en N planes». «Marcar plan revisado» (`MarkRecordsReviewed`) en cualquier momento salvo con materias por colocar (RE5) | La materia; la marca del plan; la revisión pasa a «en revisión» | Nadie |
+| 22 | Jefe de Servicios Escolares | Página del plan: arrastrar una materia, «Agregar materia», «Quitar de la retícula…», seriación y especialidades | `EditPlanFromReview` envolviendo `MovePlacement`, `PlaceSubject`, `UpdatePlacement`, `RemovePlacement`, `AddPrerequisite`, `UpdatePrerequisite`, `RemovePrerequisite` y `UpdateSpecialty` | CV23 (RE3, RE6, RE8, RE11). Solo con la revisión de Planes no validada (RE6); valen «Retícula del plan», «Seriación del plan» y «Especialidades» (D21 para el renglón) | Retícula del plan; bitácora del plan; la revisión pasa a «en revisión»; el plan conserva su marca | Nadie |
+| 23 | Jefe de Servicios Escolares | Página del plan, bandeja «Por colocar»: elegir un pendiente y «Agregar a la retícula» | `ResolvePendingPlacement` (dentro de `EditPlanFromReview`) | CV24 (RE5, D19). El semestre va de 1 a los que se ofrecen | La materia entra a la retícula; el pendiente queda resuelto | Nadie |
+| 24 | Jefe de Servicios Escolares | Página del plan, bandeja «Por colocar»: «No es de este plan» | `DiscardPendingPlacement` (dentro de `EditPlanFromReview`) | CV24 (RE5). El pendiente no estaba resuelto; la revisión no está validada | El pendiente se resuelve sin lugar (`discarded_at`); bitácora con quién y cuándo. La materia sigue en el catálogo y, sin otro lugar ni pendiente, queda suelta en Materias (exigida, CV21) | Nadie |
+| 25 | Jefe de Servicios Escolares | Materias: pestañas Por revisar, Por colocar, Sueltas y Todas | Lee `CatalogRecordsQuery` y `CatalogContentsQuery` | CV21 (RE1). Se exige una materia activa que esté suelta o tenga un pendiente sin resolver en un plan obligatorio; las colocadas se revisan con su plan (CV22). Cada materia lleva su clave del SII y «Colocar →» lleva a la página del plan | Nada (lectura) | Nadie |
 
 ### Qué bloquea mientras no se valida
 
@@ -197,6 +239,9 @@ condiciona a un jefe al abrir es lo de Servicios Escolares: sin su jefe, materia
   que le toca (`CatalogsValidated`); las de Servicios Escolares cuentan para todos los departamentos.
 - `CV1`, `CV2`, `CV17`, `CV-S3` — el jefe corrige con la Action del módulo dueño y sus vetos; no cambia lo que ata el
   registro al SII o a su departamento (`CorrectRecord::lockedFields()`).
+- `CV20` a `CV24` — Servicios Escolares activa o desactiva carreras y planes con aviso (CV20, RE4, RE7, RE9, RE13), exige
+  solo los planes con alumnos activos (CV21, RE2, RE12), revisa las materias colocadas con su plan (CV22, RE1, RE10), edita
+  la retícula con la revisión de Planes abierta (CV23, RE3, RE6, RE8, RE11) y coloca o descarta los pendientes (CV24, RE5).
 - `CV3` — al validar se guarda la foto de los activos; altas y bajas se cuentan contra la última validación anterior
   del mismo dueño y catálogo; en el primer periodo no se cuentan.
 - `CV4` — las observaciones abiertas no impiden validar.
@@ -263,7 +308,10 @@ condiciona a un jefe al abrir es lo de Servicios Escolares: sin su jefe, materia
   `MarkRecordsReviewed`, `UnmarkRecordReviewed`, `CorrectRecord`, `FlagRecord`, `ResolveFlag`, `SetReviewTeacherEmail`,
   `AddReviewTeacher`, `DischargeReviewTeacher`, `DisableReviewTeacher`, `DisableReviewTeachers`, `ClaimRooms`,
   `ReleaseRoomClaim`, `ValidateReview`, `ValidateEmptyReviews`, `ReopenReview`, `NotifyPendingReviews`,
-  `RemindPendingReviews`, `InviteReviewTeachers`, `NotifyFlagResolved`).
+  `RemindPendingReviews`, `InviteReviewTeachers`, `NotifyFlagResolved`, `SetRecordActive`, `EditPlanFromReview`,
+  `CorrectPlanSubject`). La página del plan está en `app/Modules/CatalogValidation/Livewire/pages/review-plan/` y la bandeja «Por colocar» en
+  `Livewire/components/review-plan-tray/`; los datos de planes, carreras y materias sueltas salen de `PlanReviewRowsQuery`,
+  `CareerReviewRowsQuery` y `CatalogRecordsQuery`.
 - En otros módulos: `app/Modules/Facilities/Actions/ClaimRoomForDepartment.php`, `ReleaseRoomFromDepartment.php`;
   `app/Modules/Faculty/Actions/DisableTeacher.php`, `DischargeTeacherFromDepartment.php`, `SetTeacherActive.php`;
   `app/Modules/AcademicLoad/Rules/Constraints/CatalogsValidated.php` (HC-14),
@@ -274,4 +322,5 @@ condiciona a un jefe al abrir es lo de Servicios Escolares: sin su jefe, materia
 - Jobs, listeners y avisos: `app/Modules/CatalogValidation/Jobs/`, `Listeners/`, `Notifications/`.
 - Pruebas: `tests/Feature/CatalogValidation/` (`ReviewStateActionsTest`, `ReviewMarksTest`, `ReviewTeachersTest`,
   `ClaimRoomsTest`, `OpenCatalogValidationTest`, `ReopeningVetoesTest`, `SchoolServicesValidationTest`, `ReviewPageTest`,
-  `ProgressPageTest`).
+  `ProgressPageTest`, `SetRecordActiveTest`, `ReviewCareersTest`, `ReviewPlansTest`, `ReviewPlanPageTest`, `ReviewPlanGridEditTest`,
+  `ReviewPlanTrayTest`, `ReviewSubjectsTest`) y el flujo de navegador `tests/Browser/CatalogValidation/SchoolServicesReviewTest.php`.

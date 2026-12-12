@@ -18,6 +18,8 @@ use Illuminate\Validation\ValidationException;
  * todos los registros sean suyos (CatalogReviewRules: si uno no lo es, no marca ninguno), guarda la marca de los que no la
  * tenían con quién y cuándo (la de quien marcó primero se conserva), deja una entrada de bitácora en la revisión con los
  * ids nuevos y pasa la revisión a en revisión (StartReview, CV-S4). Marcar lo ya marcado no escribe. Da cuántos marcó.
+ *
+ * RE5 (tarea 1.166): en la revisión de Planes, un plan con materias por colocar no se marca (ensureNothingToPlace).
  */
 final class MarkRecordsReviewed
 {
@@ -45,6 +47,7 @@ final class MarkRecordsReviewed
             $this->rules->ensureOpen($review);
             $this->rules->ensureContainsAll($review, $ids);
             $this->rules->ensureNoInactiveTeachers($review, $ids); // CV14
+            $this->rules->ensureNothingToPlace($review, $ids); // RE5
 
             $new = array_values(array_diff($ids, $review->marks()->whereIn('record_id', $ids)->pluck('record_id')->all()));
 

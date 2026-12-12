@@ -153,3 +153,30 @@ describe('al final del semestre', function () {
             ->and($placement->fresh()->position)->toBe(2);
     });
 });
+
+describe('al final del semestre sin las materias borradas (#278)', function () {
+    it('#278: al final del semestre no cuenta las materias borradas del catálogo', function () {
+        placeInPlan($this->plan, ($this->subject)('AAA-1'))->update(['position' => 1]);
+        placeInPlan($this->plan, ($this->subject)('BBB-1'))->update(['position' => 2]);
+        $gone = placeInPlan($this->plan, ($this->subject)('GGG-1'));
+        $gone->update(['position' => 3]);
+        $gone->subject->delete();
+
+        $placed = app(PlaceSubject::class)->handle($this->plan, ($this->subject)('CCC-1'), 1);
+
+        expect($placed->fresh()->position)->toBe(3)
+            ->and(editorOrder($this->plan, 1))->toBe(['AAA-1', 'BBB-1', 'CCC-1']);
+    });
+
+    it('#278: las sin posición se numeran sin contar las borradas', function () {
+        placeInPlan($this->plan, ($this->subject)('AAA-1'));
+        $gone = placeInPlan($this->plan, ($this->subject)('BBB-1'));
+        $gone->subject->delete();
+        placeInPlan($this->plan, ($this->subject)('CCC-1'));
+
+        $placed = app(PlaceSubject::class)->handle($this->plan, ($this->subject)('DDD-1'), 1);
+
+        expect(editorOrder($this->plan, 1))->toBe(['AAA-1', 'CCC-1', 'DDD-1'])
+            ->and($placed->fresh()->position)->toBe(3);
+    });
+});

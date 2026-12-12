@@ -2,8 +2,7 @@
     El nombre de un registro de la lista con lo que hace falta saber para revisarlo: su observación abierta y si está
     inactivo, como insignias; en docentes, su correo institucional o «Sin correo institucional» con «Agregar» (abre el
     recuadro del correo, AC-06; quien no lo captura ve su motivo en «Acciones») y sus otros departamentos («También en»
-    si este es su principal, «Principal en» si no); en materias, en qué planes está (`$subjectPlans`; así se distinguen
-    las que se llaman igual, tarea 1.21); en salones, su tipo y su capacidad cuando sus columnas se ocultan.
+    si este es su principal, «Principal en» si no); en materias, si espera lugar en un plan («Por colocar en …», con «Colocar» a la página del plan) o está suelta (`$subjectPlaces`, 1.169); en salones, su tipo y su capacidad cuando sus columnas se ocultan.
     `$record`, `$inTable` (la tabla lleva los data-testid; los renglones apilados no); `$flagMap`, `$teacherRows` y
     `$current` son de review.php.
 --}}
@@ -13,7 +12,7 @@
     @if (! empty($flagMap[$record->id]))
         @include('catalog-validation::review.flag-badge', ['flags' => $flagMap[$record->id]])
     @endif
-    @if (! $record->is_active)
+    @if (! $record->is_active && ! ($inTable && $catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers))
         <x-core::status-badge tone="neutral" :label="$record instanceof \App\Modules\Faculty\Models\Teacher ? $record->statusLabel() : 'Inactivo'" />
     @endif
     @if (isset($claims[$record->id]))
@@ -38,14 +37,24 @@
         @endif
     </div>
 @elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Subjects)
-    @php($plans = $subjectPlans[$record->id] ?? [])
-    <p class="mt-0.5 text-[12.5px] text-neutral" @if ($inTable) data-testid="subject-plans-{{ $record->code }}" @endif>
-        @if ($plans === [])
-            En ningún plan
+    {{-- CV21: la materia no tiene lugar en ningún plan; o espera uno (por colocar) o está suelta. --}}
+    @php($places = $subjectPlaces[$record->id] ?? [])
+    <div class="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-neutral" @if ($inTable) data-testid="subject-place-{{ $record->code }}" @endif>
+        @if ($places === [])
+            <span>Suelta</span>
         @else
-            <span class="font-mono">{{ implode(' · ', array_slice($plans, 0, 3)) }}</span>{{ count($plans) > 3 ? ' · y '.(count($plans) - 3).' más' : '' }}
+            @php($first = $places[0])
+            <span class="inline-flex flex-wrap items-center gap-x-1.5">
+                <x-core::status-badge tone="warning" icon="o-clock" label="Por colocar" />
+                <span>en <span class="font-mono">{{ $first['plan_code'] }}</span> · semestre sugerido <span class="font-mono">{{ $first['suggested_semester'] ?? '—' }}</span>{{ count($places) > 1 ? ' · y '.(count($places) - 1).' más' : '' }}</span>
+            </span>
+            @if (($subjectPlaceUrls[$first['pending_id']] ?? null) !== null)
+                <a href="{{ $subjectPlaceUrls[$first['pending_id']] }}" class="btn btn-outline btn-sm" wire:navigate @if ($inTable) data-testid="place-{{ $record->code }}" @endif>Colocar <x-icon name="o-arrow-right" class="h-4 w-4" aria-hidden="true" /></a>
+            @endif
         @endif
-    </p>
+    </div>
+@elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Careers && $inTable)
+    <p class="mt-0.5 font-mono text-[12.5px] text-neutral">{{ $record->code }}</p>
 @elseif ($catalog === \App\Modules\CatalogValidation\Enums\Catalog::Rooms)
     <p class="mt-0.5 text-[12.5px] text-neutral min-[1536px]:hidden">{{ $record->type->label() }}<span class="min-[1024px]:hidden"> · <span class="font-mono tabular-nums">{{ $record->capacity }}</span> lugares</span></p>
 @endif
