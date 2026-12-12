@@ -22,7 +22,7 @@ use Illuminate\Notifications\Notification;
  * (PersonalMailExceptions). La propiedad no es promovida y tiene valor por omisión, para que una invitación que se guardó
  * en la cola antes de este cambio se lea igual (sin excepción).
  */
-final class AccessInvitation extends Notification implements AllowsPersonalMail, HasMailDispatch, SentByHand, ShouldBeEncrypted, ShouldQueue
+final class AccessInvitation extends Notification implements AllowsPersonalMail, HasMailDispatch, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
@@ -56,14 +56,6 @@ final class AccessInvitation extends Notification implements AllowsPersonalMail,
     public function personalMailRule(): ?string
     {
         return $this->personalMailRule;
-    }
-
-    /**
-     * CE-03: la del botón del admin o del reenvío sí; la que sale sola (SEL-13, AC-07, AC-09) no.
-     */
-    public function sentByHand(): bool
-    {
-        return $this->dispatch === self::MANUAL;
     }
 
     public function mailDispatch(): string

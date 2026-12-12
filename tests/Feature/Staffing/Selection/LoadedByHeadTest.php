@@ -60,7 +60,11 @@ function headLoadsByPosition(bool $on): void
     app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(HeadLoadsByPosition::SETTING), $on);
 }
 
-beforeEach(fn () => headLoadsByPosition(true));
+beforeEach(function () {
+    headLoadsByPosition(true);
+    // CE-03: la invitación al publicar (SEL-13) sale solo con su envío encendido.
+    mailDispatchOn('staffing.selection_invitation');
+});
 
 /**
  * Una selección en borrador del mundo de pruebas, con su horario de turnos de 30 minutos.

@@ -4,7 +4,6 @@ namespace App\Modules\CatalogValidation\Listeners;
 
 use App\Modules\CatalogValidation\Jobs\InviteReviewTeachersJob;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
-use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Faculty\Enums\AccessSync;
 use App\Modules\Faculty\Events\AdscriptionChanged;
 use App\Modules\Faculty\Events\TeacherAccessChanged;
@@ -19,8 +18,9 @@ use App\Modules\Faculty\Models\Teacher;
  * vigente, a nombre de quien hizo el cambio o, sin él, de quien validó.
  *
  * Cuenta la revisión que libera su invitación (TeacherInvitationReleaseQuery): una de docentes validada de cualquiera de
- * sus departamentos en un periodo que no ha terminado, la primera que se validó. Sale después del commit de Faculty. Con
- * `catalog_validation.invite_on_validation` apagado (por omisión, tarea 1.96) no invita a nadie.
+ * sus departamentos en un periodo que no ha terminado, la primera que se validó. Sale después del commit de Faculty. Corre
+ * siempre: con el envío `catalog_validation.teacher_invitation` apagado (CE-03, por omisión) el trabajo no invita a nadie
+ * (InviteReviewTeachers).
  */
 final class InviteTeacherAfterValidation
 {
@@ -28,10 +28,6 @@ final class InviteTeacherAfterValidation
 
     public function handle(TeacherUpdated|AdscriptionChanged|TeacherAccessChanged $event): void
     {
-        if (! TeacherAccessSettings::invitesOnValidation()) {
-            return;
-        }
-
         $teacher = match (true) {
             $event instanceof TeacherUpdated => array_intersect(['institutional_email', 'is_active'], $event->changed) === [] ? null : $event->teacher,
             $event instanceof AdscriptionChanged => $event->adscription->trashed() ? null : $event->adscription->teacher,

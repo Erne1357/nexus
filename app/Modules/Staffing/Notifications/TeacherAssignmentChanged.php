@@ -6,15 +6,13 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Rules\MailDispatches;
-use App\Modules\Staffing\Rules\SelectionMail;
-use App\Modules\Staffing\Rules\TeacherAssignmentMail;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * VC-06: llega al docente cuando la jefatura (o el jefe de proyecto docente) le asigna un grupo o se lo quita, también
  * al reemplazarlo. Dice el grupo, la materia y, al quitar, el motivo. Lleva a «Oferta» si hay una selección a la vista
- * del docente y, si no, a «Mi carga». La campana sale siempre; el correo, solo con `staffing.notify_teacher_on_assignment`
- * y `staffing.selection_mail_automatic` encendidos (se decide al mandar, en via()).
+ * del docente y, si no, a «Mi carga». La campana sale siempre; el correo, solo con su envío
+ * `staffing.teacher_assignment_changed` encendido (CE-03, se decide al mandar).
  */
 final class TeacherAssignmentChanged extends ChangeAlternativeNotice implements HasMailDispatch
 {
@@ -46,16 +44,6 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice implements 
     public static function typeLabel(): string
     {
         return 'Cambió tu asignación de grupos';
-    }
-
-    /**
-     * @return list<string>
-     */
-    public function via(object $notifiable): array
-    {
-        $channels = parent::via($notifiable);
-
-        return TeacherAssignmentMail::enabled() && SelectionMail::automatic() ? $channels : array_values(array_diff($channels, ['mail']));
     }
 
     public function message(object $notifiable): NotificationMessage

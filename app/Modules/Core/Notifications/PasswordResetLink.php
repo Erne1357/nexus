@@ -16,7 +16,7 @@ use SensitiveParameter;
  * memoria (transporte `log` o `array`), no lleva el enlace, que serviría a quien lea el log: dice que lo pida otra vez
  * cuando el correo esté configurado (ADR-0024).
  */
-final class PasswordResetLink extends Notification implements HasMailDispatch, SentByHand
+final class PasswordResetLink extends Notification implements HasMailDispatch
 {
     public const string SELF = 'core.password_reset_self';
 
@@ -38,14 +38,6 @@ final class PasswordResetLink extends Notification implements HasMailDispatch, S
     public function mailDispatch(): string
     {
         return $this->dispatch;
-    }
-
-    /**
-     * CE-03: siempre a propósito: la persona la pide en «¿Olvidaste tu contraseña?».
-     */
-    public function sentByHand(): bool
-    {
-        return true;
     }
 
     /**

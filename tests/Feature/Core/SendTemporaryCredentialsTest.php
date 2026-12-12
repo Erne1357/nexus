@@ -39,6 +39,8 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 
 beforeEach(function () {
     $this->travelTo('2026-12-08 10:00:00');
+    // CE-03: su envío nace apagado; con él apagado el botón se deshabilita (tarea 1.161).
+    mailDispatchOn('core.temporary_credentials');
     // Un transporte que manda de verdad: con `log` o `array` las credenciales no salen (ADR-0024).
     config(['mail.default' => 'smtp']);
 

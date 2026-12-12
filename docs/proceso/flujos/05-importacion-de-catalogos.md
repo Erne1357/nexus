@@ -257,7 +257,7 @@ stateDiagram-v2
   plantilla de correos institucionales es la excepción: cada docente que cambia deja además la suya, porque escribe con
   `UpdateTeacher`.
 - `AC-06`: la plantilla de correos institucionales aplica las reglas del correo institucional de la ficha del docente.
-- `AC-09`: con «Invitar a los docentes al validar su catálogo» encendido, guardar un correo institucional por
+- `AC-09`: con el envío «Invitación al validar el catálogo de docentes» encendido (CE-03), guardar un correo institucional por
   importación puede liberar la invitación del docente (sigue en [Acceso y cuenta](01-acceso-y-cuenta.md)).
 - `D-02`: la experiencia académica «Apto» derivada del historial no se calcula al importar el historial; la deriva el
   comando `faculty:derive-qualifications` (ver [Captura docente](07-captura-docente.md)).

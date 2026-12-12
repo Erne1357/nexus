@@ -4,6 +4,7 @@ use App\Modules\Core\Actions\SendTemporaryCredentials;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\MailConnectionQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Faculty\Actions\SendTeacherCredentials;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Actions\Selection\ExtendSelectionTurn;
@@ -13,8 +14,8 @@ use App\Modules\Staffing\Actions\Selection\SwapSelectionTurns;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Models\SelectionEntry;
+use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\SelectionDayQuery;
-use App\Modules\Staffing\Rules\SelectionMail;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -329,7 +330,8 @@ new class extends Component
             'moveOverlaps' => $moveStart === null ? [] : SelectionDayQuery::overlapsWith($data['rows'], $moveStart, $moveStart->addMinutes((int) $selection->slot_minutes), [$this->entryId]),
             'credentialsRow' => $rows->first(fn (array $row): bool => $row['entry']->teacher_id === $this->teacherId),
             'dayCredentials' => $data['credentials'],
-            'mailAutomatic' => SelectionMail::automatic(),
+            // CE-03: el cajón no promete el correo del cambio de turno si su envío está apagado.
+            'turnChangeMail' => MailDispatches::enabled(SelectionTurnPublished::CHANGED),
             // CF-11: lo que impide hoy mandar credenciales a cualquiera, en el orden de SendTemporaryCredentials.
             'mailBlocker' => MailConnectionQuery::keepsMailInClear() ? SendTemporaryCredentials::MAIL_NOT_REAL : app(MailConnectionQuery::class)->sendingBlocker(),
         ];

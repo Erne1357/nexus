@@ -23,6 +23,8 @@ use Symfony\Component\Mailer\SentMessage;
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx']);
+    // CE-03: cada aviso de la selección sale por correo solo con su envío encendido.
+    mailDispatchOn('staffing.selection_turn_published', 'staffing.selection_turn_changed', 'staffing.selection_turn_starting', 'staffing.selection_extra_round', 'staffing.selection_cancelled', 'staffing.selection_prior_choice_hours', 'staffing.selection_finished_pending');
     $this->user = User::factory()->create(['name' => 'Lucía Prueba Ficticia', 'email' => 'lucia.prueba@cdjuarez.tecnm.mx']);
     $this->at = CarbonImmutable::parse('2027-01-04 09:00', 'America/Ciudad_Juarez');
 });

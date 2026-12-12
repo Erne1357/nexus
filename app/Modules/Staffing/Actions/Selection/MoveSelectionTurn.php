@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  * nuevo a su hora), recalcula el fin de la primera ronda como al publicar (RecomputeSelectionOrder::refreshFirstRoundEnd)
  * y deja la bitácora `selection_turn_moved` con el turno anterior y el nuevo (y el inicio anterior y el nuevo de la
  * selección, si cambió). Ya confirmada, avisa al docente con el
- * aviso de la publicación (SelectionTurnPublished), por los canales que decide SEL-24.
+ * aviso de la publicación (SelectionTurnPublished), y su correo sale con el envío `staffing.selection_turn_changed` encendido (CE-03).
  *
  * Toma primero el candado de la selección (pg_advisory_xact_lock sobre `staffing_selection:{id}`), el mismo que usan
  * el reloj y los turnos de los docentes, antes de cualquier bloqueo de fila.

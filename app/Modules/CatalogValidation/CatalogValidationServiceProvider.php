@@ -22,7 +22,6 @@ use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\CatalogValidation\Queries\OpenValidationQuery;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
-use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -69,14 +68,6 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
 
         // Faculty pregunta si la primera invitación de un docente ya se liberó con la validación (AC-07, AC-09).
         $this->app->bind(InvitationRelease::class, TeacherInvitationReleaseQuery::class);
-    }
-
-    /**
-     * Si validar el catálogo de docentes invita a los docentes (AC-09, tarea 1.96); apagado por omisión.
-     */
-    public function settings(): array
-    {
-        return TeacherAccessSettings::definitions();
     }
 
     public function boot(): void

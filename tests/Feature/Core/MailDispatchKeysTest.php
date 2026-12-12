@@ -22,11 +22,9 @@ function invitation(string ...$dispatch): AccessInvitation
 
 it('la invitación al publicar lleva staffing.selection_invitation y la del botón core.access_invitation', function () {
     expect(invitation()->mailDispatch())->toBe('core.access_invitation')
-        ->and(invitation()->sentByHand())->toBeTrue()
         ->and(invitation('staffing.selection_invitation')->mailDispatch())->toBe('staffing.selection_invitation')
-        ->and(invitation('staffing.selection_invitation')->sentByHand())->toBeFalse()
-        ->and(invitation('catalog_validation.teacher_invitation')->sentByHand())->toBeFalse()
-        ->and(invitation('faculty.invitation_on_email_change')->sentByHand())->toBeFalse();
+        ->and(invitation('catalog_validation.teacher_invitation')->mailDispatch())->toBe('catalog_validation.teacher_invitation')
+        ->and(invitation('faculty.invitation_on_email_change')->mailDispatch())->toBe('faculty.invitation_on_email_change');
 });
 
 it('una AccessInvitation serializada sin llave cae en core.access_invitation', function () {
@@ -38,8 +36,7 @@ it('una AccessInvitation serializada sin llave cae en core.access_invitation', f
 
     $restored = unserialize($old);
 
-    expect($restored->mailDispatch())->toBe('core.access_invitation')
-        ->and($restored->sentByHand())->toBeTrue();
+    expect($restored->mailDispatch())->toBe('core.access_invitation');
 });
 
 it('el aviso de turno por cambio lleva staffing.selection_turn_changed', function () {

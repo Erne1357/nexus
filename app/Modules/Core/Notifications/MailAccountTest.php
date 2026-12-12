@@ -11,17 +11,9 @@ use Illuminate\Notifications\Notification;
  * momento, sin cola, siempre por el transporte `microsoft-graph`, aunque MAIL_MAILER diga otro, porque prueba la
  * cuenta conectada. Usa el diseño de correo de Nexus y no lleva enlaces.
  */
-final class MailAccountTest extends Notification implements HasMailDispatch, SentByHand
+final class MailAccountTest extends Notification implements HasMailDispatch
 {
     public function __construct(public readonly string $requestedBy, public readonly string $account) {}
-
-    /**
-     * CE-03: siempre a propósito: el administrador la manda al probar la cuenta de correo.
-     */
-    public function sentByHand(): bool
-    {
-        return true;
-    }
 
     public const string DISPATCH = 'core.mail_test';
 

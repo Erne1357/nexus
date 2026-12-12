@@ -16,6 +16,7 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    mailDispatchOn('core.access_invitation');
     $this->admin = User::factory()->admin()->create();
 });
 

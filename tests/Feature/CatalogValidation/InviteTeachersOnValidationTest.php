@@ -321,10 +321,10 @@ it('AC-09: una invitación ya enviada al validar no se repite al reenviar el mis
     expect(Activity::where('event', 'teachers-invited')->exists())->toBeFalse();
 });
 
-it('AC-09 (tarea 1.96): con «Invitar a los docentes al validar su catálogo» apagado, validar no invita a nadie ni encola el trabajo', function () {
+it('AC-09 y CE-03: con su envío `catalog_validation.teacher_invitation` apagado, validar encola el trabajo, que no invita ni marca a nadie', function () {
     invitationsOnValidation(false);
     Queue::fake();
-    teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
+    $teacher = teacherWithoutAccess($this->sc, 'AAAA800101AA1', 'ana@cdjuarez.tecnm.mx');
     markAllReviewed($this->review, $this->jefe);
 
     Livewire::withQueryParams(['department' => $this->sc->id])->actingAs($this->jefe)->test('catalog-validation::pages.review')
@@ -332,9 +332,13 @@ it('AC-09 (tarea 1.96): con «Invitar a los docentes al validar su catálogo» a
         ->assertDontSeeText('no recibirá su acceso')
         ->call('confirmed');
 
-    Queue::assertNotPushed(InviteReviewTeachersJob::class);
+    Queue::assertPushed(InviteReviewTeachersJob::class, 1);
+    Queue::pushed(InviteReviewTeachersJob::class)->each(fn (InviteReviewTeachersJob $job) => app()->call([$job, 'handle']));
+
     Notification::assertNothingSent();
-    expect($this->review->fresh()->status)->toBe(ReviewStatus::Validated);
+    expect($this->review->fresh()->status)->toBe(ReviewStatus::Validated)
+        ->and($teacher->fresh()->user->access_invited_at)->toBeNull()
+        ->and(Activity::where('event', 'teachers-invited')->exists())->toBeFalse();
 });
 
 it('AC-09 (tarea 1.96): apagado, capturar el correo, adscribir o crear el usuario después de validar tampoco invita', function () {
