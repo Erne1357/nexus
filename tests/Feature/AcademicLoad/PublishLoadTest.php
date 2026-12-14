@@ -9,8 +9,11 @@ use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\AcademicLoad\Rules\SnapshotPayload;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\HistorySource;
@@ -186,4 +189,18 @@ it('con visto bueno, publica la carga aprobada pero no la cerrada', function () 
     $this->load->update(['status' => LoadStatus::Approved]);
 
     expect(publish($this->load->fresh())->version)->toBe(1);
+});
+
+it('RC-05: publicar congela la configuración de choques vigente en la foto', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $snapshot = app(PublishLoad::class)->handle(test()->load, test()->publisher, 'Carga lista');
+
+    expect($snapshot->fresh()->rule_config['base']['HC-03'])->toBe('blocks')
+        ->and($snapshot->fresh()->rule_config['base']['HC-12'])->toBe('warns');
+});
+
+it('RC-05: la columna es nula en versiones sin foto de configuración', function () {
+    expect(LoadSnapshot::factory()->create()->rule_config)->toBeNull();
 });

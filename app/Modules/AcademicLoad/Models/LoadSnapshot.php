@@ -19,9 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * forma del `payload` la fija `Rules\SnapshotPayload` y la documenta docs/dominio/modelo-de-datos.md («Contenido del
  * snapshot»). Desde la tarea 8.4 lleva también lo que cambió contra la versión anterior (`diff`, forma en
  * `Rules\SnapshotDiff`; nulo en la versión 1) y de dónde salió (`reason`); los dos se escriben al crearla y son nulos en
- * las versiones de antes.
+ * las versiones de antes. `rule_config` es la foto de la configuración de choques con que se publicó (RC-05; forma de
+ * `RuleConfig::snapshot()`), nula en las versiones de antes, que valen la configuración de fábrica.
  */
-#[Fillable(['academic_load_id', 'version', 'payload', 'diff', 'reason', 'created_by'])]
+#[Fillable(['academic_load_id', 'version', 'payload', 'diff', 'reason', 'rule_config', 'created_by'])]
 #[UseFactory(LoadSnapshotFactory::class)]
 class LoadSnapshot extends Model
 {
@@ -39,6 +40,7 @@ class LoadSnapshot extends Model
             'version' => 'integer',
             'payload' => 'array',
             'diff' => 'array',
+            'rule_config' => 'array',
             'reason' => SnapshotReason::class,
             'created_at' => 'immutable_datetime',
         ];
