@@ -3,8 +3,10 @@
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -79,6 +81,7 @@ it('no cuenta contra una celda lo que el grupo ya rompía antes', function () {
 });
 
 it('HC-03: marca las celdas que empalman al grupo con la única opción de otra materia de su plan y semestre', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'state' => RuleState::Blocks]); // C7: de fábrica HC-03 solo avisa
     $mate = fitGroup(['code' => 'E', 'owner_career_id' => $this->group->owner_career_id, 'study_plan_id' => $this->group->study_plan_id,
         'subject_id' => Subject::factory()->create(['name' => 'Física'])->id]);
     GroupSession::factory()->for($mate)->on(4, '08:00', '10:00')->create();

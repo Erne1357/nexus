@@ -9,7 +9,7 @@ use App\Modules\Scheduling\Validation\Violation;
 /**
  * HC-07: la suma de `max_seats` de los cupos por carrera de un grupo no puede exceder su capacidad.
  */
-final class QuotasWithinCapacity implements Constraint
+final class QuotasWithinCapacity implements Constraint, IndependentOfPlacement
 {
     public function rule(): string
     {

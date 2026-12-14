@@ -293,6 +293,26 @@ final class ScheduleState
     }
 
     /**
+     * Alguna configuración de la foto (la viva o una congelada) deja la regla encendida; si no, nadie la necesita.
+     */
+    public function anyOn(string $rule): bool
+    {
+        foreach ([$this->liveConfig ?? RuleConfig::factory(), ...array_values($this->loadConfigs)] as $config) {
+            if ($config->isOn($rule)) {
+                return true;
+            }
+
+            foreach ($config->snapshot()['departments'] as $rules) {
+                if (isset($rules[$rule]) && $rules[$rule] !== RuleState::Off->value) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * La carga del grupo: la del departamento que lo imparte en su modalidad (M1); `null` si no hay carga.
      */
     public function loadIdOf(string $groupId): ?string

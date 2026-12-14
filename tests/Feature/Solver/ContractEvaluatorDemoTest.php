@@ -5,8 +5,11 @@ use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoRunner;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Validation\Minutes;
@@ -65,6 +68,11 @@ it('con la demo y su horario movido a propósito, cada carga presencial da en me
     $pres = modalityOf('PRES');
 
     demoEquivalenceShake($term, $pres);
+    // C7: de fábrica HC-03 y HC-12 solo avisan; el evaluador del contrato aún los trata como duros (tarea 7d).
+    foreach (['HC-03', 'HC-12'] as $rule) {
+        RuleSetting::factory()->create(['rule' => $rule, 'state' => RuleState::Blocks]);
+    }
+    app()->forgetInstance(RuleConfig::class);
 
     $state = app(ScheduleStateQuery::class)->forModality($term, $pres->id);
     $seen = [];
