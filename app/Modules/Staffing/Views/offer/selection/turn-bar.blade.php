@@ -120,7 +120,7 @@
                 <span class="text-[13px] text-neutral">{{ $bar['mine_in'] ? $bar['mine_in'].', ' : '' }}lugar {{ $bar['position'] }} de {{ $bar['total'] }}</span>
             </div>
         @endif
-        @include('staffing::offer.selection.meter', ['hours' => $data['my_hours'], 'base' => $data['base_hours'], 'administrative' => $data['administrative_hours'], 'cap' => $data['administrative_cap'], 'compact' => $kind !== 'mine'])
+        @include('staffing::offer.selection.meter', ['hours' => $data['my_hours'], 'base' => $data['base_hours'], 'administrative' => $data['administrative_hours'], 'cap' => $data['administrative_cap'], 'career' => $data['career_plaza'] ?? false, 'compact' => $kind !== 'mine'])
     @endif
 
     {{-- En escritorio, la acción principal arriba y «Orden de selección» debajo, en contorno; en celular, lado a lado y en el orden de siempre. --}}

@@ -58,7 +58,7 @@ final class TeacherLoadsBoardQuery
             ->orderBy('day')->orderBy('starts_at')
             ->get(['group_id', 'day', 'starts_at', 'ends_at'])->groupBy('group_id');
 
-        $extra = $this->extraHours->forTerm($term, $ids, $loads->map->extra_hours->all(), $teachers->pluck('user_id', 'id')->all());
+        $extra = $this->extraHours->forTerm($term, $ids, $loads->map->extra_hours->all(), $teachers->pluck('user_id', 'id')->all(), $loads->map->honorarios_eligible->all());
         $reviews = LoadTeacherReview::query()->where('term_id', $term->getKey())->where('department_id', $department->getKey())->whereIn('teacher_id', $ids)
             ->with('reviewer:id,name')->get()->keyBy('teacher_id')->all();
         $rows = [];

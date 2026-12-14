@@ -50,7 +50,7 @@ function boardTeacher(string $name, ?string $kind, ?Department $department = nul
     $teacher = Teacher::factory()->adscribedTo($department ?? test()->sc)->create(['name' => $name]);
 
     if ($kind !== null) {
-        TeacherPosition::factory()->for($teacher)->{$kind}()->create();
+        TeacherPosition::factory()->for($teacher)->{$kind}(...($kind === 'asignatura' ? [12] : []))->create();
     }
 
     return $teacher;
@@ -66,7 +66,8 @@ function teacherLoadsGroup(Teacher $teacher, Campus $campus, int $hours, string 
 
 function boardSeed(): array
 {
-    $over = boardTeacher('Olga Excedida', 'medioTiempo');
+    // A2: solo una plaza de asignatura (12 h, banda de 10 a 14) pasa a honorarios.
+    $over = boardTeacher('Olga Excedida', 'asignatura');
     teacherLoadsGroup($over, test()->c2, 15, 'A1');
     teacherLoadsGroup($over, test()->c1, 8, 'A2');
     $none = boardTeacher('Nora Sinclase', 'tiempoCompleto');
@@ -382,7 +383,7 @@ describe('TeacherLoadsBoardQuery', function () {
         $row = collect($board->rows)->firstWhere('teacherId', $seed['over']->id);
 
         expect($board->pending)->toBe(1)
-            ->and($row->positionLabels)->toBe(['MT'])
+            ->and($row->positionLabels)->toBe(['Asig. 12 h'])
             ->and($row->hoursByCampus)->toBe(['C1' => 8, 'C2' => 15])
             ->and($board->totals()['over'])->toBe(1);
     });

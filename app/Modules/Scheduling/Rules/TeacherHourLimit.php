@@ -30,13 +30,17 @@ use App\Modules\Scheduling\Validation\State\StateTeacher;
  * falso). Su `limit` es lo que le queda hasta ese tope (`administrative_cap` menos las horas administrativas, nunca menos
  * de 0), `remaining_hours` es `limit` menos lo suyo (negativo si ya lo pasa) y `administrative_excess` las horas de más.
  *
+ * A2 (confirmado el 14 de diciembre de 2026): solo la plaza de asignatura pasa a honorarios, tras
+ * `staffing.hours_over_appointment_before_honorarios` (2 de fábrica) horas sobre su nombramiento. Quien tiene una plaza de
+ * carrera y pasa su banda no tiene horas de honorarios (`honorarios_eligible` falso): requiere oficio de conformidad.
+ *
  * `$exceptGroupId` no cuenta ese grupo: así el ranking pregunta cuántas horas le quedarían a un candidato sin contarse a
  * sí mismo.
  */
 final class TeacherHourLimit
 {
     /**
-     * @return array{base_hours: int, teaching_hours: int, band_from: int, band_to: int, external_hours: int, assigned_hours: int, tolerance: int, honorarios_cap: ?int, band_limit: int, allowance_hours: ?int, limit: int, remaining_hours: int, over_band: bool, accepted: bool, hard: bool, groups: array<string, int>, administrative_hours: ?int, administrative_cap: ?int, administrative_excess: int, plaza_hours: int, extra_hours: int, with_honorarios_max: ?int, honorarios_excess: int, no_plaza: bool}|null
+     * @return array{base_hours: int, teaching_hours: int, band_from: int, band_to: int, external_hours: int, assigned_hours: int, tolerance: int, honorarios_cap: ?int, band_limit: int, allowance_hours: ?int, limit: int, remaining_hours: int, over_band: bool, accepted: bool, hard: bool, groups: array<string, int>, administrative_hours: ?int, administrative_cap: ?int, administrative_excess: int, plaza_hours: int, extra_hours: int, with_honorarios_max: ?int, honorarios_excess: int, no_plaza: bool, honorarios_eligible: bool}|null
      */
     public static function of(ScheduleState $state, string $teacherId, ?string $exceptGroupId = null): ?array
     {
@@ -73,8 +77,12 @@ final class TeacherHourLimit
         $bandLimit = $teacher->engineLimit ?? $honorariosCap ?? $bandTo + $tolerance;
         $limit = $teacher->engineLimit ?? max($bandLimit, $teacher->allowanceHours ?? $bandLimit);
         $overBand = $total > $bandLimit;
-        $extra = $teacher->engineLimit !== null ? 0 : ($noPlaza ? $total : max(0, $total - ($bandTo + $tolerance)));
-        $honorariosExcess = $teacher->engineLimit !== null || $noPlaza ? 0 : max(0, $plaza + $extra - $withHonorarios);
+        // A2: solo la plaza de asignatura (y quien no tiene plaza docente) pasa a honorarios, y lo hace tras `$over` horas
+        // sobre su nombramiento; quien tiene plaza de carrera y pasa su banda requiere oficio de conformidad, sin horas extra.
+        $over = max(0, (int) $state->setting('staffing.hours_over_appointment_before_honorarios', 2));
+        $eligible = $teacher->honorariosEligible;
+        $extra = $teacher->engineLimit !== null ? 0 : ($noPlaza ? $total : ($eligible ? max(0, $total - ($teaching + $over + $tolerance)) : 0));
+        $honorariosExcess = $teacher->engineLimit !== null || $noPlaza || ! $eligible ? 0 : max(0, $plaza + $extra - $withHonorarios);
 
         return [
             'base_hours' => $teacher->baseHours,
@@ -102,6 +110,7 @@ final class TeacherHourLimit
             'honorarios_excess' => $honorariosExcess,
             // Quien tiene una plaza de honorarios ya es de honorarios: no es «sin plaza docente» aunque su base sea 0.
             'no_plaza' => $noPlaza && ! $teacher->isHonorarios,
+            'honorarios_eligible' => $eligible,
         ];
     }
 
@@ -154,6 +163,7 @@ final class TeacherHourLimit
             'with_honorarios_max' => null,
             'honorarios_excess' => 0,
             'no_plaza' => false,
+            'honorarios_eligible' => $teacher->honorariosEligible,
         ];
     }
 
@@ -226,6 +236,7 @@ final class TeacherHourLimit
         return match ($state) {
             'authorized' => "{$extra} h de honorarios autorizadas",
             'unauthorized' => "{$extra} h extra no autorizadas · requiere oficio del docente (pendiente)",
+            'oficio' => "{$extra} h extra · pasa su banda, requiere oficio de conformidad",
             'jefatura' => "{$extra} h extra · Jefatura: sin honorarios · requiere oficio del docente (pendiente)",
             default => "{$extra} h extra · honorarios por autorizar (jefe de depto)",
         };
@@ -237,7 +248,7 @@ final class TeacherHourLimit
      * cubre sus horas (SEL-12), «…: lleva 26 h, aceptado por el docente (casilla).». De honorarios con tope, «Pasa su
      * tope de honorarios (20 h): …». Con `extra_state` (el que decidió el jefe, PL-04) dice ese estado en vez del de por autorizar.
      *
-     * @param  array{teaching_hours: int, band_from: int, band_to: int, honorarios_cap: ?int, assigned_hours: int, external_hours: int, over_band: bool, accepted: bool, extra_hours?: int, extra_state?: string}  $hours
+     * @param  array{teaching_hours: int, band_from: int, band_to: int, honorarios_cap: ?int, assigned_hours: int, external_hours: int, over_band: bool, accepted: bool, extra_hours?: int, extra_state?: string, honorarios_eligible?: bool}  $hours
      */
     public static function notice(array $hours): ?string
     {
@@ -252,6 +263,10 @@ final class TeacherHourLimit
 
         if ($hours['accepted']) {
             return "{$band}: lleva {$total} h, aceptado por el docente (casilla).";
+        }
+
+        if (($hours['honorarios_eligible'] ?? true) === false) {
+            return "{$band}: lleva {$total} h. Pasa su banda, requiere oficio de conformidad.";
         }
 
         $extra = $hours['extra_hours'] ?? null;

@@ -200,3 +200,48 @@ it('PL-04: sin plaza docente todas sus horas son extra y no hay tope duro; el es
         ->and(TeacherHourLimit::extraLabel(2, 'unauthorized'))->toBe('2 h extra no autorizadas · requiere oficio del docente (pendiente)')
         ->and(TeacherHourLimit::extraLabel(2, 'jefatura'))->toContain('Jefatura: sin honorarios · requiere oficio del docente (pendiente)');
 });
+
+it('A2, PL-04: un docente de plaza de asignatura de 10 h con 13 h de clase tiene 1 h extra de honorarios y con 15 h tiene 3', function () {
+    $state = fn (int $theory) => States::builder()
+        ->teacher(States::teacher('T1', base: 10, teaching: 10))
+        ->subject(States::subject('S-A', theory: $theory, practice: 0))
+        ->group(States::group('A', teacher: 'T1', subject: 'S-A'))
+        ->build();
+
+    expect(TeacherHourLimit::of($state(13), 'T1'))->extra_hours->toBe(1)->honorarios_eligible->toBeTrue()
+        ->and(TeacherHourLimit::of($state(15), 'T1'))->extra_hours->toBe(3);
+});
+
+it('A2, PL-04: el parámetro de horas sobre el nombramiento mueve el umbral de honorarios de asignatura', function () {
+    $state = States::builder()
+        ->setting('staffing.hours_over_appointment_before_honorarios', 4)
+        ->teacher(States::teacher('T1', base: 10, teaching: 10))
+        ->subject(States::subject('S-A', theory: 13, practice: 0))
+        ->group(States::group('A', teacher: 'T1', subject: 'S-A'))
+        ->build();
+
+    expect(TeacherHourLimit::of($state, 'T1'))->extra_hours->toBe(0)->over_band->toBeTrue();
+});
+
+it('A2, HC-08: un docente de carrera que pasa su banda no tiene horas de honorarios y su aviso pide oficio de conformidad', function () {
+    $state = States::builder()
+        ->teacher(States::teacher('T1', base: 40, teaching: 22, honorariosEligible: false))
+        ->subject(States::subject('S-A', theory: 26, practice: 0))
+        ->group(States::group('A', teacher: 'T1', subject: 'S-A'))
+        ->build();
+    $hours = TeacherHourLimit::of($state, 'T1');
+
+    expect($hours)->honorarios_eligible->toBeFalse()->extra_hours->toBe(0)->over_band->toBeTrue()
+        ->and(TeacherHourLimit::notice($hours))->toContain('requiere oficio de conformidad')->not->toContain('honorarios')
+        ->and(TeacherHourLimit::extraLabel(2, 'oficio'))->toBe('2 h extra · pasa su banda, requiere oficio de conformidad');
+});
+
+it('A2, HC-22: el tope de 44 h con honorarios solo aplica a quien puede tener honorarios', function () {
+    $state = States::builder()
+        ->teacher(States::teacher('T1', base: 40, teaching: 22, honorariosEligible: false))
+        ->subject(States::subject('S-A', theory: 50, practice: 0))
+        ->group(States::group('A', teacher: 'T1', subject: 'S-A'))
+        ->build();
+
+    expect(TeacherHourLimit::of($state, 'T1'))->honorarios_excess->toBe(0);
+});
