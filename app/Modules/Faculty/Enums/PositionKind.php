@@ -47,6 +47,12 @@ enum PositionKind: string
         };
     }
 
+    /** Plaza de carrera (TC, tres cuartos, medio tiempo): no pasa a honorarios por pasar su banda (A2). */
+    public function isCareer(): bool
+    {
+        return in_array($this, [self::TiempoCompleto, self::TresCuartos, self::MedioTiempo], true);
+    }
+
     public function allows(int $hours): bool
     {
         return $this->fixedHours() === null

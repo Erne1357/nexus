@@ -9,6 +9,7 @@
 @use('App\Modules\Staffing\Rules\LoadBand')
 @php
     $administrative ??= null;
+    $career ??= false;
     $low = $base - LoadBand::MARGIN;
     $high = $base + LoadBand::MARGIN;
     $max = max(30, $hours + 2, $high + 2);
@@ -16,7 +17,7 @@
     $band = LoadBand::classify($hours, $base);
     $text = match ($band) {
         'under' => 'Te faltan de '.($low - $hours).' a '.($high - $hours).' h',
-        'over' => 'Pasas tu margen por '.($hours - $high).' h: honorarios por autorizar',
+        'over' => $career ? 'Pasas tu banda por '.($hours - $high).' h: requiere oficio de conformidad' : 'Pasas tu margen por '.($hours - $high).' h: honorarios por autorizar',
         default => 'Dentro de tu margen',
     };
 @endphp

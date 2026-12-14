@@ -289,7 +289,9 @@ final class TeacherSummaryQuery
                 'title' => 'Pasas de tu banda de horas',
                 'detail' => $h['administrative'] !== null
                     ? "Pasas del tope de {$h['administrative_cap']} h de tu plaza administrativa: Nexus no deja asignarte más clases."
-                    : 'Te pasas de tus horas de nombramiento: '.($h['extra_label'] ?? $h['extra'].' h extra · honorarios por autorizar (jefe de depto)').'.',
+                    : (($h['honorarios_eligible'] ?? true) === false
+                        ? 'Pasas tu banda de horas frente a grupo: requiere oficio de conformidad.'
+                        : 'Te pasas de tus horas de nombramiento: '.($h['extra_label'] ?? $h['extra'].' h extra · honorarios por autorizar (jefe de depto)').'.'),
                 'url' => $myLoad,
             ];
         }

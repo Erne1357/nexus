@@ -55,6 +55,7 @@ final readonly class TeacherLoadRow
         public ?int $administrativeHours = null,
         public ?int $administrativeCapHours = null,
         public ?ExtraHoursStatus $extraHours = null,
+        public ?bool $honorariosEligible = null,
     ) {}
 
     /**
@@ -156,7 +157,7 @@ final readonly class TeacherLoadRow
      * Lo que TeacherHourLimit necesita para la banda y el aviso, desde la fila: pasa su banda si lleva más que su tope;
      * la casilla lo cubre si con eso no rebasa su límite (que ya es lo que autorizó, SEL-12).
      *
-     * @return array{teaching_hours: int, band_from: int, band_to: int, honorarios_cap: ?int, assigned_hours: int, external_hours: int, over_band: bool, accepted: bool, extra_hours: ?int, extra_state: string}
+     * @return array{teaching_hours: int, band_from: int, band_to: int, honorarios_cap: ?int, assigned_hours: int, external_hours: int, over_band: bool, accepted: bool, extra_hours: ?int, extra_state: string, honorarios_eligible: bool}
      */
     private function hourLimit(): array
     {
@@ -174,6 +175,7 @@ final readonly class TeacherLoadRow
             'accepted' => $overBand && $this->remainingHours >= 0,
             'extra_hours' => $this->extraHours?->extra,
             'extra_state' => $this->extraHours?->state->value ?? 'pending',
+            'honorarios_eligible' => $this->honorariosEligible ?? true,
         ];
     }
 }

@@ -297,7 +297,7 @@ final class MyLoadQuery
      * (PL-03: con plaza administrativa no hay banda, solo el tope duro de 42 h, HC-22; HC-08, que desde la tarea 1.50 se mide contra las horas frente a grupo: el límite es el tope de su banda o lo que
      * autorizó su casilla, SEL-12). `over_band` y `accepted` dicen si pasa su banda y si su casilla lo cubre.
      *
-     * @return array{no_plaza: bool, extra: int, extra_state: string, extra_label: ?string, base: int, teaching: int, band_from: int, band_to: int, band_limit: int, honorarios_cap: ?int, limit: int, tolerance: int, external: int, assigned: int, remaining: int, administrative: ?int, administrative_cap: ?int, over_band: bool, accepted: bool, sources: list<array{source: string, hours: int}>}
+     * @return array{no_plaza: bool, honorarios_eligible: bool, extra: int, extra_state: string, extra_label: ?string, base: int, teaching: int, band_from: int, band_to: int, band_limit: int, honorarios_cap: ?int, limit: int, tolerance: int, external: int, assigned: int, remaining: int, administrative: ?int, administrative_cap: ?int, over_band: bool, accepted: bool, sources: list<array{source: string, hours: int}>}
      */
     private function hours(Teacher $teacher, Term $term, ScheduleState $state, int $assigned): array
     {
@@ -316,14 +316,18 @@ final class MyLoadQuery
         // PL-04: las horas extra de ahora (de lo que ve) y su estado: por autorizar, autorizadas, no autorizadas o jefatura.
         $extra = $limit['extra_hours'] ?? 0;
         $extraStatus = $administrative === null && $extra > 0
-            ? $this->extraHours->forTerm($term, [$teacher->id], [$teacher->id => $extra], [$teacher->id => $teacher->user_id])[$teacher->id]
+            ? $this->extraHours->forTerm($term, [$teacher->id], [$teacher->id => $extra], [$teacher->id => $teacher->user_id], [$teacher->id => $limit['honorarios_eligible'] ?? true])[$teacher->id]
             : ExtraHoursStatus::none();
 
         return [
             'no_plaza' => $administrative === null && ($limit['no_plaza'] ?? false),
             'extra' => $extra,
+            'honorarios_eligible' => $limit['honorarios_eligible'] ?? true,
             'extra_state' => $extraStatus->state->value,
-            'extra_label' => $extraStatus->hasExtra() ? $extraStatus->label() : null,
+            // A2: quien tiene plaza de carrera y pasa su banda no tiene horas de honorarios: pide oficio de conformidad.
+            'extra_label' => $extraStatus->hasExtra() ? $extraStatus->label()
+                : (($limit['honorarios_eligible'] ?? true) === false && $administrative === null && $overBand && ! ($limit['allowance_hours'] !== null && $total <= $limit['allowance_hours'])
+                    ? TeacherHourLimit::extraLabel($total - $limit['band_limit'], 'oficio') : null),
             'base' => $limit['base_hours'],
             'teaching' => $limit['teaching_hours'],
             'band_from' => $limit['band_from'],

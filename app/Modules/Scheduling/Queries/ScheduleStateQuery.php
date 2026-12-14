@@ -183,6 +183,8 @@ final class ScheduleStateQuery
             'kind' => $position->kind, 'base_hours' => $position->base_hours,
         ])));
         $honorarios = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind === PositionKind::Honorarios));
+        // A2: elegible a honorarios quien no tiene ninguna plaza vigente de carrera (supuesto por confirmar).
+        $career = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind->isCareer()));
         $csv = $this->csvHours->forTerm($term, $teacherIds);
 
         $external = TeacherExternalLoad::query()->where('term_id', $term->id)->whereIn('teacher_id', $teacherIds)
@@ -219,6 +221,7 @@ final class ScheduleStateQuery
                 ($administrative[$teacher->id] ?? null) !== null ? 0 : (($teaching[$teacher->id] ?? 0) > 0 ? $teaching[$teacher->id] : ($csv[$teacher->id] ?? 0)),
                 null,
                 $administrative[$teacher->id] ?? null,
+                ! $career->has($teacher->id),
             ))
             ->all();
     }

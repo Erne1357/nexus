@@ -164,6 +164,18 @@ it('HC-08: si pasa su banda, ve que su oficio de conformidad está pendiente', f
         ->assertSee('h extra · honorarios por autorizar (jefe de depto).');
 });
 
+it('A2, PL-04: un docente de carrera que pasa su banda lee «requiere oficio de conformidad»; el de asignatura conserva «honorarios por autorizar»', function () {
+    myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
+    myLoadGroup($this->c1, '1B', 'Cálculo', [[2, '07:00', '09:00']]);
+    myLoadGroup($this->c1, '1C', 'Álgebra', [[3, '07:00', '09:00']]);
+    myLoadGroup($this->c1, '1D', 'Física', [[4, '07:00', '09:00']]);
+    TeacherPosition::factory()->medioTiempo()->create(['teacher_id' => $this->me->id]);
+
+    Livewire::actingAs($this->user)->test('staffing::pages.my-load')
+        ->assertSee('Pasas tu banda de horas frente a grupo: requiere oficio de conformidad.')
+        ->assertDontSee('honorarios por autorizar');
+});
+
 it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga», no suma en sus asignadas y se nombra bajo ellas', function () {
     myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
     $tutoring = myLoadGroup($this->c2, 'TUT', 'Tutorías', [[2, '07:00', '08:00']]);

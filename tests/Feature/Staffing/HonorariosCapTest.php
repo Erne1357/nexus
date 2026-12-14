@@ -22,12 +22,12 @@ beforeEach(function () {
     $this->world = SelectionWorld::create();
 });
 
-/** Un docente en la cola con plaza de tiempo completo (40 h, 22 h frente a grupo, banda de 20 a 24). */
+/** Un docente en la cola con plaza de asignatura de 20 h (A2: solo ella pasa a honorarios; banda de 18 a 22, extra desde las 22 h). */
 function tcTeacher(SelectionWorld $world): Teacher
 {
-    $teacher = $world->teacher(base: 40);
+    $teacher = $world->teacher(base: 20);
     TeacherPosition::query()->where('teacher_id', $teacher->id)->delete();
-    TeacherPosition::factory()->for($teacher)->create(['kind' => PositionKind::TiempoCompleto, 'base_hours' => 40, 'category' => 'E3817']);
+    TeacherPosition::factory()->for($teacher)->create(['kind' => PositionKind::Asignatura, 'base_hours' => 20]);
 
     return $teacher;
 }
@@ -43,10 +43,10 @@ function honorariosErrors(Closure $callback): array
     return [];
 }
 
-it('HC-22 y PL-04: AssignTeacher veta a un TC de 40 h con 29 h (40 + 5 > 44) y permite 28 h (40 + 4 = 44)', function () {
+it('HC-22 y PL-04: AssignTeacher veta a una plaza de asignatura de 20 h con 47 h (20 + 25 > 44) y permite 46 h (20 + 24 = 44)', function () {
     $teacher = tcTeacher($this->world);
-    $over = $this->world->group('A', [[1, '09:00', '10:00']], theory: 29, practice: 0);
-    $fits = $this->world->group('B', [[2, '09:00', '10:00']], theory: 28, practice: 0);
+    $over = $this->world->group('A', [[1, '09:00', '10:00']], theory: 47, practice: 0);
+    $fits = $this->world->group('B', [[2, '09:00', '10:00']], theory: 46, practice: 0);
 
     $errors = honorariosErrors(fn () => app(AssignTeacher::class)->handle($over, $teacher, $this->world->admin, 'motivo'));
     $assignment = app(AssignTeacher::class)->handle($fits, $teacher, $this->world->admin, 'motivo');
@@ -56,11 +56,11 @@ it('HC-22 y PL-04: AssignTeacher veta a un TC de 40 h con 29 h (40 + 5 > 44) y p
         ->and($assignment->teacher_id)->toBe($teacher->id);
 });
 
-it('HC-22 y PL-04: tomar un grupo en la orden de selección que pasa de 44 h se veta; 28 h sí se toma', function () {
+it('HC-22 y PL-04: tomar un grupo en la orden de selección que pasa de 44 h se veta; 46 h sí se toma', function () {
     $teacher = tcTeacher($this->world);
     $room = $this->world->room('A1');
-    $over = $this->world->group('A', [[1, '09:00', '10:00']], theory: 29, practice: 0);
-    $fits = $this->world->group('B', [[2, '09:00', '10:00']], theory: 28, practice: 0);
+    $over = $this->world->group('A', [[1, '09:00', '10:00']], theory: 47, practice: 0);
+    $fits = $this->world->group('B', [[2, '09:00', '10:00']], theory: 46, practice: 0);
 
     $errors = honorariosErrors(fn () => app(PickSelectionGroup::class)->handle($this->world->selection, $teacher, $over, $room, $teacher->user));
     $picked = app(PickSelectionGroup::class)->handle($this->world->selection, $teacher, $fits, $room, $teacher->user);
@@ -70,10 +70,10 @@ it('HC-22 y PL-04: tomar un grupo en la orden de selección que pasa de 44 h se 
         ->and($picked)->toBeInstanceOf(GroupTeacherAssignment::class);
 });
 
-it('HC-22 y PL-04: el validador lo reporta como choque duro y el ranking lo marca «sin_cupo»; con 24 h no hay nada', function () {
+it('HC-22 y PL-04: el validador lo reporta como choque duro y el ranking lo marca «sin_cupo»; con 22 h no hay nada', function () {
     $teacher = tcTeacher($this->world);
-    $over = $this->world->group('A', [[1, '09:00', '10:00']], theory: 29, practice: 0);
-    $within = $this->world->group('B', [[2, '09:00', '10:00']], theory: 24, practice: 0);
+    $over = $this->world->group('A', [[1, '09:00', '10:00']], theory: 47, practice: 0);
+    $within = $this->world->group('B', [[2, '09:00', '10:00']], theory: 22, practice: 0);
 
     $validator = app(ScheduleValidator::class);
     $validator->forget();

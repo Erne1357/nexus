@@ -10,7 +10,9 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Faculty\Models\TeacherSubjectHistory;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Scheduling\Enums\GroupStatus;
@@ -277,6 +279,8 @@ final class SelectionTimetableQuery
             // PL-03: las horas administrativas de quien tiene plaza administrativa (sin banda), o null.
             'administrative_hours' => $entry === null ? null : $this->administrativeOf($selection, $entry),
             'administrative_cap' => AdministrativeCap::current(),
+            // A2: con plaza de carrera, pasar la banda pide oficio de conformidad y no es de honorarios.
+            'career_plaza' => $entry !== null && $this->careerOf($selection, $entry),
             'my_groups' => $mine,
             'groups' => $groups->count(),
             'free' => $groups->whereNull('teacher_id')->count(),
@@ -553,6 +557,21 @@ final class SelectionTimetableQuery
     private function administrativeOf(Selection $selection, SelectionEntry $entry): ?int
     {
         return $entry->teacher_id === null ? null : ($this->targets->administrativeForTerm($this->term($selection), [$entry->teacher_id])[$entry->teacher_id] ?? null);
+    }
+
+    private function careerOf(Selection $selection, SelectionEntry $entry): bool
+    {
+        if ($entry->teacher_id === null) {
+            return false;
+        }
+
+        // La pantalla «Oferta» carga el periodo sin sus fechas: sin `starts_on` se busca completo.
+        $term = $this->term($selection);
+        $starts = $term->starts_on ?? Term::query()->whereKey($term->getKey())->value('starts_on');
+
+        return $starts !== null
+            && TeacherPosition::query()->currentOn($starts)->where('teacher_id', $entry->teacher_id)
+                ->whereIn('kind', array_filter(PositionKind::cases(), fn (PositionKind $kind): bool => $kind->isCareer()))->exists();
     }
 
     private function term(Selection $selection): Term
