@@ -172,6 +172,10 @@ final class PositionsStep implements SiiStep
             }
         }
 
+        if (($hours[PositionKind::Asignatura->value] ?? 0) > PositionKind::ASSIGNMENT_NOTICE_HOURS) {
+            $incidents[] = $this->warning($ref, 'La plaza de asignatura de esta línea suma '.$hours[PositionKind::Asignatura->value].' h, más de las '.PositionKind::ASSIGNMENT_NOTICE_HOURS.' del reglamento (arts. 13 y 155): se migra y conviene confirmarla.');
+        }
+
         $total = array_sum($hours);
         $declared = trim($row['cantidad_horas_nombramiento']);
         if (is_numeric($declared) && (float) $declared !== (float) $total) {
