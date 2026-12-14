@@ -18,6 +18,7 @@ use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Authorization\SessionTimeout;
 use App\Modules\Core\Authorization\UnitTabs;
 use App\Modules\Core\Console\ApplyDataPackageCommand;
+use App\Modules\Core\Console\ApplyOfficialTermDates;
 use App\Modules\Core\Console\ListDataOperationsCommand;
 use App\Modules\Core\Console\MigrationPlanCommand;
 use App\Modules\Core\Console\ProvisionStaffCommand;
@@ -282,7 +283,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Blade::component('core::entity-link', EntityLink::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedDemo::class, SyncTermsFromData::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);
+            $this->commands([SeedDemo::class, SyncTermsFromData::class, ApplyOfficialTermDates::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);
         }
 
         // `/health` (tarea 1.31) fuera del grupo `web`: sin sesión, cookies ni throttle, para que un Valkey caído dé 503 y no 500.

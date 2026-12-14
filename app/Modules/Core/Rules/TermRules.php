@@ -31,8 +31,19 @@ final class TermRules
     public const array REGULAR_SUFFIXES = ['1', '3'];
 
     /**
-     * Fechas por sufijo, como `m-d` (TP-01, supuesto por confirmar): 1 del 22 de enero al 5 de junio, 2 del 22 de
-     * junio al 7 de agosto, 3 del 17 de agosto al 11 de diciembre.
+     * Fechas del Calendario Académico TecNM 2026-2027 (TP-01, A6 confirmado el 14 de diciembre de 2026;
+     * `calendario-academico-2026-2027`), por código completo: Ago-Dic 2026 del 24 de agosto al 11 de diciembre y
+     * Ene-Jun 2027 del 25 de enero al 28 de mayo. El verano 2027 (20272) no entra: el calendario trae rangos que se
+     * traslapan y quedan por confirmar.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    private const OFFICIAL_DATES = ['20263' => ['2026-08-24', '2026-12-11'], '20271' => ['2027-01-25', '2027-05-28']];
+
+    /**
+     * Respaldo para los años sin calendario oficial en OFFICIAL_DATES: fechas por sufijo, como `m-d` (TP-01, supuesto
+     * por confirmar): 1 del 22 de enero al 5 de junio, 2 del 22 de junio al 7 de agosto, 3 del 17 de agosto al 11 de
+     * diciembre.
      *
      * @var array<string, array{0: string, 1: string}>
      */
@@ -69,7 +80,7 @@ final class TermRules
     }
 
     /**
-     * Las fechas fijas de un código válido (TP-01); null si el código no tiene la forma.
+     * Las fechas de un código válido (TP-01): las oficiales si las hay, si no las del sufijo; null si el código no tiene la forma.
      *
      * @return array{0: string, 1: string}|null `[inicio, fin]` como `Y-m-d`
      */
@@ -81,9 +92,31 @@ final class TermRules
             return null;
         }
 
+        if (isset(self::OFFICIAL_DATES[$code])) {
+            return self::OFFICIAL_DATES[$code];
+        }
+
         $year = substr($code, 0, 4);
 
         return [$year.'-'.self::DATES[$code[4]][0], $year.'-'.self::DATES[$code[4]][1]];
+    }
+
+    /**
+     * Si el código tiene fechas del calendario oficial y no solo las de respaldo por sufijo (TP-01).
+     */
+    public function hasOfficialDates(string $code): bool
+    {
+        return isset(self::OFFICIAL_DATES[trim($code)]);
+    }
+
+    /**
+     * Los códigos con fechas oficiales y sus fechas (TP-01).
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public function officialDates(): array
+    {
+        return self::OFFICIAL_DATES;
     }
 
     /**
