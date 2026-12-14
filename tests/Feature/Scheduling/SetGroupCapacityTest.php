@@ -123,3 +123,17 @@ it('HC-05: el sobrecupo permitido del parámetro sube el límite del salón', fu
     expect($this->group->fresh()->capacity)->toBe(49)
         ->and(setCapacityErrors($this->group, 50, $this->actor)['capacity'][0])->toBe('HC-05: el salón A-102 tiene 45 lugares; la capacidad del grupo A no sube de 49.');
 });
+
+it('HC-07, RC-01: con Bloquea, el piso de la capacidad cuenta el sobrecupo permitido', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Blocks]);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.quota_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+    InterdepartmentalAgreement::factory()->sharedGroup(5)->create(['group_id' => $this->group->id, 'term_id' => $this->group->term_id]);
+
+    // 30 repartidos + 5 apartados = 35; 31 * 1.10 = 34.1 → 34 no alcanza, 32 * 1.10 = 35.2 → 35 sí.
+    expect(setCapacityErrors($this->group, 31, $this->actor)['capacity'][0])->toBe('HC-07: el grupo A tiene 30 lugares repartidos y 5 apartados; la capacidad no baja de 32.');
+
+    app(SetGroupCapacity::class)->handle($this->group, 32, $this->actor);
+
+    expect($this->group->fresh()->capacity)->toBe(32);
+});
