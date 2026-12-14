@@ -249,6 +249,12 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('scheduling.weekly_hours_tolerance', 'scheduling', 'Horarios', label: 'Tolerancia de las horas semanales de un grupo',
                 help: 'Cuántos minutos de diferencia se aceptan entre las horas semanales que suman las sesiones de un grupo y las de su materia. La modalidad puede traer la suya en su perfil.',
                 type: SettingType::Integer, default: 0, rules: ['min:0'], unit: 'minutos'),
+            new SettingDefinition('scheduling.room_capacity_overbooking_pct', 'scheduling', 'Horarios', label: 'Sobrecupo permitido sobre la capacidad del salón (HC-05)',
+                help: 'Cuánto por ciento puede pasar la capacidad de un grupo la del salón de sus sesiones antes de que HC-05 lo marque. 0 es sin sobrecupo.',
+                type: SettingType::Integer, default: 0, rules: ['min:0', 'max:100'], unit: '%', permission: CorePermission::RuleUpdate, permissionOnly: true),
+            new SettingDefinition('scheduling.quota_overbooking_pct', 'scheduling', 'Horarios', label: 'Sobrecupo permitido sobre la capacidad del grupo (HC-07)',
+                help: 'Cuánto por ciento pueden pasar los cupos por carrera (y lo que apartan las propuestas) la capacidad del grupo antes de que HC-07 lo marque. 0 es sin sobrecupo.',
+                type: SettingType::Integer, default: 0, rules: ['min:0', 'max:100'], unit: '%', permission: CorePermission::RuleUpdate, permissionOnly: true),
         ];
     }
 

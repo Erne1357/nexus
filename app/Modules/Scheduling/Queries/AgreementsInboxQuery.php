@@ -15,6 +15,7 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\TextSearch;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Agreements\CancelRoomLoan;
 use App\Modules\Scheduling\Actions\Agreements\RejectRoomLoan;
 use App\Modules\Scheduling\Models\Group;
@@ -121,8 +122,14 @@ final class AgreementsInboxQuery
         );
         $blocked = [];
 
+        $config = app(RuleConfig::class);
+
         foreach ($loans as $loan) {
-            $clash = $this->free->clash([...$loan, 'group_id' => $loan['group']['id'] ?? null], $busy);
+            // HC-11 (RC-01, S8): el bloqueo solo cuenta con Bloquea para los dos departamentos del acuerdo.
+            $slots = $config->blocks('HC-11', [$loan['to']['id'], $loan['from']['id']])
+                ? $busy
+                : array_values(array_filter($busy, fn (array $slot): bool => $slot['rule'] !== 'HC-11'));
+            $clash = $this->free->clash([...$loan, 'group_id' => $loan['group']['id'] ?? null], $slots);
 
             if ($clash !== null) {
                 $blocked[$loan['id']] = ['day' => $clash['day'], 'starts_at' => $clash['starts_at'], 'ends_at' => $clash['ends_at'], 'label' => $clash['label'], 'rule' => $clash['rule']];

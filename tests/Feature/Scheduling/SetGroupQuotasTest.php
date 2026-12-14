@@ -9,7 +9,10 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Agreements\RejectSharedGroup;
 use App\Modules\Scheduling\Actions\Quotas\AcceptSharedGroup;
 use App\Modules\Scheduling\Actions\Quotas\ProposeGroupQuota;
@@ -351,4 +354,25 @@ it('rechaza una carrera que no existe, sin escribir', function () {
 
     expect(setQuotasErrors([$this->owner->id => 20, $unknown => 5]))->toHaveKey('quotas.'.$unknown)
         ->and(seatsOf($this->group))->toBe([$this->owner->id => 20]);
+});
+
+it('HC-13, RC-01: con Apagado gana cupo una carrera que no se ofrece en el campus del grupo; la carrera borrada se sigue rechazando', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-13', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+    $notOffered = Career::factory()->create(['department_id' => $this->imparte->id]);
+    $deleted = Career::factory()->create(['department_id' => $this->imparte->id]);
+    $deleted->delete();
+
+    expect(setQuotasErrors([$this->owner->id => 20, $deleted->id => 5]))->toHaveKey('quotas.'.$deleted->id);
+
+    setQuotas([$this->owner->id => 20, $notOffered->id => 5]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 20, $notOffered->id => 5]);
+});
+
+it('HC-07, RC-01: con Bloquea sigue rechazando los cupos que pasan la capacidad', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(setQuotasErrors([$this->owner->id => 41]))->toHaveKey('quotas');
 });

@@ -6,6 +6,7 @@ use App\Modules\AcademicLoad\Actions\Agreements\AcceptAgreement;
 use App\Modules\AcademicLoad\Enums\AgreementKind;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Rules\RoomLoanFree;
@@ -58,7 +59,9 @@ final class AcceptRoomLoan
      */
     private function ensureFree(InterdepartmentalAgreement $agreement): void
     {
-        $clash = $this->free->clashFor($agreement, lock: true);
+        // HC-11 (RC-01, S8): el bloqueo del salón impide aceptar solo con Bloquea para los dos departamentos; HC-02 siempre.
+        $withBlocks = app(RuleConfig::class)->blocks('HC-11', [$agreement->to_department_id, $agreement->from_department_id]);
+        $clash = $this->free->clashFor($agreement, lock: true, withBlocks: $withBlocks);
 
         if ($clash === null) {
             return;

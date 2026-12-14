@@ -58,7 +58,7 @@ final class AcceptSharedGroup
                 $this->accept->handle($agreement, $actor);
 
                 $quotas = GroupQuota::query()->where('group_id', $group->id)->pluck('max_seats', 'career_id')->all();
-                $this->rules->ensureAgreementFits(array_sum($quotas), $agreement->max_seats, $group->capacity, $this->rules->heldSeats($group));
+                $this->rules->ensureAgreementFits($group, array_sum($quotas), $agreement->max_seats, $this->rules->heldSeats($group));
 
                 $quota = GroupQuota::query()->create([
                     'group_id' => $group->id,

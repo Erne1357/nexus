@@ -5,7 +5,12 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Actions\SetGroupCapacity;
@@ -91,4 +96,30 @@ it('sin cambios no escribe ni registra', function () {
 
     expect(Activity::query()->where('event', 'capacity_updated')->count())->toBe(0);
     Event::assertNotDispatched(GroupScheduleChanged::class);
+});
+
+it('HC-05, RC-01: en Avisa o Apagado deja subir la capacidad por encima del salón más chico', function (RuleState $state) {
+    RuleSetting::factory()->create(['rule' => 'HC-05', 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+
+    app(SetGroupCapacity::class)->handle($this->group, 60, $this->actor);
+
+    expect($this->group->fresh()->capacity)->toBe(60);
+})->with([RuleState::Warns, RuleState::Off]);
+
+it('HC-05, RC-01: con Bloquea sigue rechazando', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-05', 'state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(setCapacityErrors($this->group, 46, $this->actor)['capacity'][0])->toContain('HC-05: el salón A-102 tiene 45 lugares');
+});
+
+it('HC-05: el sobrecupo permitido del parámetro sube el límite del salón', function () {
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.room_capacity_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    app(SetGroupCapacity::class)->handle($this->group, 49, $this->actor); // 45 * 1.10 = 49.5 → 49
+
+    expect($this->group->fresh()->capacity)->toBe(49)
+        ->and(setCapacityErrors($this->group, 50, $this->actor)['capacity'][0])->toBe('HC-05: el salón A-102 tiene 45 lugares; la capacidad del grupo A no sube de 49.');
 });
