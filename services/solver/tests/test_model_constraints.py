@@ -175,14 +175,14 @@ def test_hc08_se_reporta_como_problema_de_la_entrada_en_cada_grupo_movible_del_d
         teachers=[teacher("t1", remaining_hours=3), teacher("t2", remaining_hours=2)],
         rooms=[room("r1")],
     )
-    problems = input_problems(model_data(data))
+    problems = input_problems(model_data(data)).hard
 
     assert [(problem.rule, problem.group_ids, problem.teacher_id) for problem in problems] == [
         ("HC-08", ["g1"], "t1"),
         ("HC-08", ["g2"], "t1"),
     ]
     assert problems[0].message == "El docente suma 6 h y su límite es 5 h: se pasa por 1 h."
-    assert input_problems(model_data({**data, "hard_rules": ["HC-01"]})) == []
+    assert input_problems(model_data({**data, "hard_rules": ["HC-01"]})).hard == []
 
 
 def test_cada_regla_dura_tiene_su_forma_en_el_modelo():

@@ -16,12 +16,14 @@ relajación (7.7), que lo cambia por «a lo más una» con una penalización por
 
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from ortools.sat.python import cp_model
 
-from app.contract.output import HardViolation
+from app.contract.input import GroupInput
+from app.contract.output import HardViolation, RuleWarning
+from app.contract.rules import RuleState
 
 from .data import HARD_RULES, ModelData
 from .rooms import NONE
@@ -43,6 +45,9 @@ class RuleModel:
 
     kind: RuleKind
     add: AddRule | None = None
+    #: La regla decide su estado por instancia (cohorte, grupo) dentro de `add`: Apagado no agrega nada y Avisa agrega
+    #: una violación con costo; `add_hard_constraints` la llama aunque no esté en Bloquea para toda la entrada.
+    per_instance: bool = False
 
 
 def add_assignment(model: cp_model.CpModel, variables: Variables, relaxed: bool = False) -> None:
@@ -132,8 +137,20 @@ def add_hc03(model: cp_model.CpModel, variables: Variables, data: ModelData) -> 
     materia, así que ahí dicen lo mismo; con `package:` el evaluador también revisa los pares (de la primera clave de
     paquete de cada grupo). Solo difieren en una entrada mal armada (dos grupos de la misma materia con la misma clave
     `plan:`), donde el modelo es más estricto.
+
+    El estado es el de la clave de cohorte (RC-02: el más estricto entre los grupos que la comparten). Bloquea: a lo
+    más uno por clique. Avisa: el exceso sobre uno es una variable que cuesta `warn_weights["HC-03"]` por unidad.
+    Apagado: nada. El cruce con la ocupación fija de la cohorte ya lo resuelve el dominio (`_check_window`).
     """
-    _no_overlap(model, variables.cohorts)
+    weight = data.warn_weight("HC-03")
+    for key, _, _, literals in variables.cohorts.cliques():
+        state = data.cohort_state(key)
+        if state is RuleState.BLOCKS:
+            model.add_at_most_one(literals)
+        elif state is RuleState.WARNS:
+            excess = model.new_int_var(0, len(literals) - 1, "")
+            model.add(cp_model.LinearExpr.sum(literals) <= 1 + excess)
+            variables.warns.add("HC-03", weight, excess, ub=len(literals) - 1)
 
 
 def add_hc06(model: cp_model.CpModel, variables: Variables, data: ModelData) -> None:
@@ -144,6 +161,7 @@ def add_hc06(model: cp_model.CpModel, variables: Variables, data: ModelData) -> 
     unidades son de práctica se decide al escribir la salida (`solution.py`); las de teoría pueden quedar en un
     laboratorio, que HC-06 permite. Que haya algún espacio de práctica libre en las ventanas ya lo filtró el dominio.
     """
+    weight = data.warn_weight("HC-06")
     for domain in variables.groups.values():
         if not domain.lab_practice:
             continue
@@ -154,16 +172,23 @@ def add_hc06(model: cp_model.CpModel, variables: Variables, data: ModelData) -> 
             if data.is_practice_space(room_id)
         ] + [window.units * window.lab for window in domain.windows.values() if window.lab is not None]
         practice = [option.practice * option.literal for option in domain.options]
-        model.add(cp_model.LinearExpr.sum(lab_units) >= cp_model.LinearExpr.sum(practice))
+        if data.active("HC-06", data.group_departments(domain.group)):
+            model.add(cp_model.LinearExpr.sum(lab_units) >= cp_model.LinearExpr.sum(practice))
+        else:
+            # Avisa: la práctica que no alcanza laboratorio es una violación de todo el grupo (una unidad de aviso).
+            short = model.new_bool_var("")
+            max_practice = max((option.practice for option in domain.options), default=0)
+            model.add(cp_model.LinearExpr.sum(lab_units) + max_practice * short >= cp_model.LinearExpr.sum(practice))
+            variables.warns.add("HC-06", weight, short, ub=1)
 
 
 RULES: dict[str, RuleModel] = {
     "HC-01": RuleModel(RuleKind.CONSTRAINT, add_hc01),
     "HC-02": RuleModel(RuleKind.CONSTRAINT, add_hc02),
-    "HC-03": RuleModel(RuleKind.CONSTRAINT, add_hc03),
+    "HC-03": RuleModel(RuleKind.CONSTRAINT, add_hc03, per_instance=True),
     "HC-04": RuleModel(RuleKind.DOMAIN),
     "HC-05": RuleModel(RuleKind.DOMAIN),
-    "HC-06": RuleModel(RuleKind.CONSTRAINT, add_hc06),
+    "HC-06": RuleModel(RuleKind.CONSTRAINT, add_hc06, per_instance=True),
     "HC-07": RuleModel(RuleKind.INPUT),
     "HC-08": RuleModel(RuleKind.INPUT),
     "HC-09": RuleModel(RuleKind.DOMAIN),
@@ -178,47 +203,64 @@ def add_hard_constraints(model: cp_model.CpModel, variables: Variables, data: Mo
     """La asignación (exacta, o a lo más una con `relaxed`) y las restricciones de las reglas activas de la entrada."""
     add_assignment(model, variables, relaxed)
     for rule in HARD_RULES:
-        add = RULES[rule].add
-        if add is not None and data.active(rule):
+        model_rule = RULES[rule]
+        add = model_rule.add
+        if add is None:
+            continue
+        # Las reglas por instancia (HC-03, HC-06) deciden su estado por cohorte o grupo: Apagado no agrega nada. Las
+        # físicas, solo en Bloquea.
+        if model_rule.per_instance or data.active(rule):
             add(model, variables, data)
 
 
-def input_problems(data: ModelData) -> list[HardViolation]:
+@dataclass
+class InputProblems:
+    """Los problemas de la entrada por su estado: Bloquea va a `hard`, Avisa a `warnings`, Apagado no se reporta."""
+
+    hard: list[HardViolation] = field(default_factory=list)
+    warnings: list[RuleWarning] = field(default_factory=list)
+
+
+def input_problems(data: ModelData) -> InputProblems:
     """Las reglas que no dependen del acomodo y la entrada ya rompe.
 
     - HC-08 (`TeacherHours`): con las horas de la entrada, a un docente le queda `remaining_hours` más las horas de sus
       grupos fijos y lleva las de todos sus grupos, así que se pasa si sus grupos movibles suman más que
       `remaining_hours`. Se reporta en cada uno de sus grupos movibles, como el evaluador; el grupo se programa igual
-      (PS-08).
+      (PS-08). El estado sale del departamento de cada grupo movible (RC-02): Bloquea es una violación dura, Avisa un
+      aviso y Apagado no reporta nada.
     - HC-07 (cupos) y HC-13 (materia, plan y carrera ofrecida): el contrato no trae cupos ni catálogos, así que, como
-      el evaluador, no se pueden revisar; los revisa Nexus al armar la entrada y el validador después de aplicar.
+      el evaluador, no se pueden revisar; sus estados viajan en el contrato solo para que PHP los aplique.
     """
-    if not data.active("HC-08"):
-        return []
-
     movable_hours: dict[str, int] = defaultdict(int)
     fixed_hours: dict[str, int] = defaultdict(int)
-    groups_of: dict[str, list[str]] = defaultdict(list)
+    groups_of: dict[str, list[GroupInput]] = defaultdict(list)
     for group in data.groups.values():
         if group.teacher_id is None:
             continue
         if group.movable:
             movable_hours[group.teacher_id] += group.weekly_hours
-            groups_of[group.teacher_id].append(group.id)
+            groups_of[group.teacher_id].append(group)
         else:
             fixed_hours[group.teacher_id] += group.weekly_hours
 
-    problems = []
+    problems = InputProblems()
     for teacher_id, teacher in data.teachers.items():
         if movable_hours[teacher_id] <= teacher.remaining_hours:
             continue
         limit = teacher.remaining_hours + fixed_hours[teacher_id]
         total = movable_hours[teacher_id] + fixed_hours[teacher_id]
         message = f"El docente suma {total} h y su límite es {limit} h: se pasa por {total - limit} h."
-        problems.extend(
-            HardViolation(rule="HC-08", group_ids=[group_id], teacher_id=teacher_id, message=message)
-            for group_id in groups_of[teacher_id]
-        )
+        for group in groups_of[teacher_id]:
+            state = data.state("HC-08", data.group_departments(group))
+            if state is RuleState.BLOCKS:
+                problems.hard.append(
+                    HardViolation(rule="HC-08", group_ids=[group.id], teacher_id=teacher_id, message=message)
+                )
+            elif state is RuleState.WARNS:
+                problems.warnings.append(
+                    RuleWarning(rule="HC-08", group_ids=[group.id], teacher_id=teacher_id, message=message)
+                )
 
     return problems
 
