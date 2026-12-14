@@ -29,7 +29,7 @@ def _drop_required(data: Data) -> None:
 
 
 BROKEN = {
-    "versión distinta de 1": (_set(["version"], 2), "version", "versión no soportada"),
+    "versión distinta de 1 y 2": (_set(["version"], 3), "version", "se soporta 1 o 2"),
     "campus desconocido en un grupo": (
         _set(["groups", 1, "campus_code"], "C9"),
         "groups[1].campus_code",

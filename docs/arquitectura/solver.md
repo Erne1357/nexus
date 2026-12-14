@@ -101,6 +101,7 @@ El motor no sabe de dónde viene cada cohorte: solo garantiza que los grupos con
 - `version` se incrementa solo cuando cambia la forma o el significado de un campo. Agregar un campo opcional no cambia la versión.
 - En v1 pueden aparecer prefijos de cohorte nuevos (`combination:` llegó el 18 de noviembre de 2026): todo motor trata cualquier clave de `cohorts[]` como «estos grupos no se empalman», sin mirar el prefijo, y un motor que puntúe SC-01 lo calcula sin `combination:`. Por eso un prefijo nuevo con esa semántica no sube la versión.
 - Cada motor declara qué versiones soporta; una entrada de versión no soportada devuelve `status = error` con mensaje claro.
+- Contrato v2 (fila 1.182, tarea 6a): el servicio Python acepta v1 y v2 (`contract_versions: [1, 2]`) y se despliega antes que PHP. v2 agrega `rule_states`, `department_rule_states`, `warn_weights`, `rule_params`, `outer_window` en la entrada y `warnings[]` en la salida. Sin ellos, v2 equivale a v1: el estado de cada choque se deriva de `hard_rules` (RC-01 a RC-03). HC-01 y HC-02 no admiten `warns`.
 - Las corridas guardadas conservan su versión; la pantalla de corridas sabe mostrar cualquier versión que haya existido.
 - Los fixtures se guardan por versión en `tests/Fixtures/solver/v1/`.
 

@@ -69,6 +69,16 @@ class HardViolation(ContractModel):
     message: NonEmptyStr
 
 
+class RuleWarning(ContractModel):
+    """Un choque cometido en estado Avisa; puede acompañar un `optimal` (RC-01)."""
+
+    rule: HardRule
+    group_ids: list[NonEmptyStr]
+    teacher_id: NonEmptyStr | None = None
+    room_id: NonEmptyStr | None = None
+    message: NonEmptyStr
+
+
 class RuleScores(StrictContractModel):
     """Penalización por regla blanda; solo van las reglas que el motor calculó."""
 
@@ -115,6 +125,7 @@ class SolverOutput(ContractModel):
     teacher_suggestions: list[TeacherSuggestion] = Field(default_factory=list)
     unscheduled: list[UnscheduledGroup]
     hard_violations: list[HardViolation]
+    warnings: list[RuleWarning] = Field(default_factory=list)
     soft_score: SoftScore
     relaxed_rules: list[RelaxedRule] = Field(default_factory=list)
     metrics: RunMetrics
@@ -136,6 +147,7 @@ __all__ = [
     "ProposedSession",
     "RelaxedRule",
     "RuleScores",
+    "RuleWarning",
     "RunMetrics",
     "RunStatus",
     "SessionKind",
