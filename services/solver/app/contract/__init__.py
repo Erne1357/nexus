@@ -5,8 +5,9 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from .errors import ContractError
-from .input import SOFT_RULES, VERSION, ScopeKind, SessionKind, SolverInput
+from .input import SOFT_RULES, SUPPORTED_VERSIONS, VERSION, ScopeKind, SessionKind, SolverInput
 from .output import RunStatus, SolverOutput
+from .rules import RuleParams, RuleState
 
 
 def parse_input(data: Any) -> SolverInput:
@@ -33,13 +34,22 @@ def to_dict(model: BaseModel) -> dict[str, Any]:
     data = model.model_dump(mode="json", exclude_none=True, by_alias=True)
     if data.get("hint_sessions") == []:
         del data["hint_sessions"]
+    if data.get("warnings") == []:
+        del data["warnings"]
+    for empty in ("rule_states", "department_rule_states", "warn_weights"):
+        if data.get(empty) == {}:
+            del data[empty]
+    if data.get("rule_params") == RuleParams().model_dump(mode="json"):
+        del data["rule_params"]
     return data
 
 
 __all__ = [
     "SOFT_RULES",
+    "SUPPORTED_VERSIONS",
     "VERSION",
     "ContractError",
+    "RuleState",
     "RunStatus",
     "ScopeKind",
     "SessionKind",

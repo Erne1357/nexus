@@ -27,7 +27,7 @@ def test_la_salud_responde_sin_token(client: TestClient):
         "contract_versions": CONTRACT_VERSIONS,
         "runs_in_progress": 0,
     }
-    assert CONTRACT_VERSIONS == [1]
+    assert CONTRACT_VERSIONS == [1, 2]
 
 
 def test_rechaza_las_peticiones_sin_token_o_con_token_malo(client: TestClient, tiny_input: Data):
