@@ -103,10 +103,18 @@ it('RC-01: rechaza una regla desconocida y una regla blanda (S11)', function () 
     expect($e->errors()['rule'][0])->toBe('Los pesos de las preferencias se cambian en Parámetros, no aquí (S11).');
 });
 
-it('RC-06: exige un motivo de al menos 5 caracteres', function () {
+it('RC-06: exige un motivo escrito', function () {
     $e = ruleStateError(fn () => $this->action->handle($this->admin, 'HC-09', null, RuleState::Warns, '  a '));
 
     expect($e->errors())->toHaveKey('reason')->and(RuleSetting::query()->count())->toBe(0);
+});
+
+it('RC-06: el motivo exige 10 caracteres: 9 fallan y 10 pasan', function () {
+    $e = ruleStateError(fn () => $this->action->handle($this->admin, 'HC-09', null, RuleState::Warns, str_repeat('a', 9)));
+    expect($e->errors())->toHaveKey('reason')->and(RuleSetting::query()->count())->toBe(0);
+
+    $this->action->handle($this->admin, 'HC-09', null, RuleState::Warns, str_repeat('a', 10));
+    expect(RuleSetting::query()->where('rule', 'HC-09')->first()->state)->toBe(RuleState::Warns);
 });
 
 it('rechaza una excepción hacia una unidad que no es departamento académico, o inactiva', function () {

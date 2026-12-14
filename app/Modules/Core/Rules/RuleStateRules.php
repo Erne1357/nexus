@@ -13,11 +13,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * Validación común de SetRuleState y ResetRuleState (RC-01, RC-02, RC-03, RC-06): la regla existe y no es una
  * preferencia, el estado lo admite (candados), la excepción apunta a un departamento académico activo y el motivo
- * trae al menos 5 caracteres (supuesto por confirmar, S2).
+ * trae al menos 10 caracteres (supuesto por confirmar, RC-06, R7).
  */
 final class RuleStateRules
 {
-    public const MIN_REASON = 5;
+    public const MIN_REASON = 10;
 
     /**
      * @param  ?RuleState  $state  nulo al volver a fábrica (solo se valida regla, departamento y motivo)
@@ -52,9 +52,7 @@ final class RuleStateRules
             }
         }
 
-        if (mb_strlen(trim($reason)) < self::MIN_REASON) {
-            throw ValidationException::withMessages(['reason' => 'Escribe el motivo del cambio (al menos '.self::MIN_REASON.' caracteres).']);
-        }
+        self::assertReason($reason);
     }
 
     /**
@@ -69,6 +67,14 @@ final class RuleStateRules
             throw ValidationException::withMessages(['rule' => "La regla «{$rule}» no existe."]);
         }
 
+        self::assertReason($reason);
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    public static function assertReason(string $reason): void
+    {
         if (mb_strlen(trim($reason)) < self::MIN_REASON) {
             throw ValidationException::withMessages(['reason' => 'Escribe el motivo del cambio (al menos '.self::MIN_REASON.' caracteres).']);
         }
