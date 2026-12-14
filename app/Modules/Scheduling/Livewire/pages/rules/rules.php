@@ -1,26 +1,39 @@
 <?php
 
+use App\Modules\Core\Actions\ResetRuleState;
+use App\Modules\Core\Actions\SetRuleParameters;
+use App\Modules\Core\Actions\SetRuleState;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Guidelines\GuidelineCatalog;
 use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Queries\ConflictRulesQuery;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Mary\Traits\Toast;
 
 /**
  * «Reglas de la carga»: los choques del motor con su estado (Bloquea, Avisa o Apagado), sus candados, parámetros y
  * excepciones por departamento (RC-01 a RC-03) y, en su otra pestaña, los lineamientos del TecNM. La ven quienes tienen
- * `core.rule.view` o `core.guideline.view` (RC-04; de fábrica, solo el admin). Esta entrega es de solo lectura: la
- * edición llega aparte. Cada método público vuelve a autorizar, porque la petición puede llegar con una pantalla
- * que abrió otra sesión.
+ * `core.rule.view` o `core.guideline.view` y solo `core.rule.update` cambia algo (RC-04; de fábrica, solo el admin).
+ * Los cambios se acumulan en `$pending` y se guardan juntos con un motivo de al menos 10 letras (RC-06). Cada método
+ * público vuelve a autorizar, porque la petición puede llegar con una pantalla que abrió otra sesión.
  */
 new #[Title('Reglas de la carga')] class extends Component
 {
+    use Toast;
+
     /** 'choques' o 'lineamientos'. */
     #[Url(as: 'tab', except: 'choques')]
     public string $tab = 'choques';
@@ -41,6 +54,25 @@ new #[Title('Reglas de la carga')] class extends Component
 
     /** El detalle como cajón, bajo 1024 px. */
     public bool $showDrawer = false;
+
+    /**
+     * Cambios sin guardar por regla: `state` global y `params` (llave con `__` en lugar de punto => valor).
+     *
+     * @var array<string, array{state?: string, params?: array<string, mixed>}>
+     */
+    public array $pending = [];
+
+    /** El motivo del pie (RC-06). */
+    public string $reason = '';
+
+    /** El modal que explica un candado (RC-03). */
+    public bool $showLockModal = false;
+
+    #[Locked]
+    public string $lockRule = '';
+
+    #[Locked]
+    public string $lockState = '';
 
     public function mount(Actor $context): void
     {
@@ -71,6 +103,9 @@ new #[Title('Reglas de la carga')] class extends Component
             'detail' => null,
             'parameters' => [],
             'history' => [],
+            'canUpdate' => $canRules && $context->allowsAny(CorePermission::RuleUpdate),
+            'changes' => [],
+            'lock' => null,
         ];
 
         if ($tab !== 'choques') {
@@ -83,6 +118,8 @@ new #[Title('Reglas de la carga')] class extends Component
 
         if ($data['detail'] !== null) {
             $data['history'] = $rules->history($this->rule);
+            $data['changes'] = $this->changes($data['detail']);
+            $data['lock'] = $this->lockRule === '' || ! ConflictRuleCatalog::has($this->lockRule) ? null : ConflictRuleCatalog::get($this->lockRule)->lock;
             $data['parameters'] = array_map(fn (array $parameter): array => [...$parameter, 'shown' => $this->present($parameter['type'], $parameter['value'], $parameter['unit'])], $data['detail']->parameters);
         }
 
@@ -95,6 +132,7 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->tab = $tab;
         $this->tab = $this->normalizedTab($context);
         $this->showDrawer = false;
+        $this->showLockModal = false;
     }
 
     public function pickRule(string $id): void
@@ -118,6 +156,225 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->search = '';
         $this->stateFilter = '';
         $this->onlyExceptions = false;
+    }
+
+    /**
+     * Cambia el estado global pendiente de la regla elegida. Si el candado no lo deja, abre su explicación y no cambia
+     * nada (RC-03). En una preferencia (SC) el estado es el peso: Apagado es 0 (S11).
+     */
+    public function pickState(string $state): void
+    {
+        $this->authorize('update', RuleSetting::class);
+        $target = RuleState::tryFrom($state);
+        abort_if($target === null || ! ConflictRuleCatalog::has($this->rule), 404);
+        $definition = ConflictRuleCatalog::get($this->rule);
+
+        if (! $definition->allows($target)) {
+            $this->openLockModal($this->rule, $state);
+
+            return;
+        }
+
+        if ($definition->kind === ConflictRuleKind::Soft) {
+            $weight = $target === RuleState::Off ? 0 : max(1, (int) ($this->defaultWeight($definition->id)));
+            $this->pending[$this->rule]['params']['weight'] = $weight;
+            $this->prune($this->rule);
+
+            return;
+        }
+
+        $this->pending[$this->rule]['state'] = $state;
+        $this->prune($this->rule);
+    }
+
+    public function openLockModal(string $rule, string $state): void
+    {
+        $this->authorize('viewAny', RuleSetting::class);
+
+        if (ConflictRuleCatalog::has($rule) && RuleState::tryFrom($state) !== null) {
+            $this->lockRule = $rule;
+            $this->lockState = $state;
+            $this->showLockModal = true;
+        }
+    }
+
+    /**
+     * Guarda en pendientes el valor de un parámetro de la regla elegida; el valor tal cual lo valida la Action al guardar.
+     */
+    public function setParameter(string $key, mixed $value, ConflictRulesQuery $rules): void
+    {
+        $this->authorize('update', RuleSetting::class);
+        $detail = $rules->detail($this->rule);
+        abort_if($detail === null, 404);
+
+        $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
+        abort_if($parameter === null || ($parameter['field'] === null && SettingType::from($parameter['type'])->isTable()), 404);
+
+        $this->pending[$this->rule]['params'][$key] = $this->cast($parameter['type'], $value);
+        $this->prune($this->rule);
+    }
+
+    public function discardRuleChanges(): void
+    {
+        $this->authorize('update', RuleSetting::class);
+        unset($this->pending[$this->rule]);
+        $this->reason = '';
+        $this->resetErrorBag();
+    }
+
+    /**
+     * Guarda de una vez lo pendiente de la regla elegida (RC-01, RC-06): el motivo es obligatorio, el servidor revalida
+     * los candados aunque el cliente los haya saltado (RC-03) y todo va en una transacción.
+     */
+    public function saveRuleChanges(SetRuleState $setState, ResetRuleState $reset, SetRuleParameters $setParameters, ConflictRulesQuery $rules): void
+    {
+        $this->authorize('update', RuleSetting::class);
+        $this->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']], [
+            'reason.required' => 'Escribe el motivo del cambio (mínimo 10 letras).',
+            'reason.min' => 'Escribe el motivo del cambio (mínimo 10 letras).',
+        ]);
+        abort_unless(ConflictRuleCatalog::has($this->rule), 404);
+
+        $rule = $this->rule;
+        $definition = ConflictRuleCatalog::get($rule);
+        $pending = $this->pending[$rule] ?? [];
+        $state = isset($pending['state']) ? RuleState::tryFrom($pending['state']) : null;
+
+        if (isset($pending['state']) && ($state === null || ! $definition->allows($state) || $definition->kind === ConflictRuleKind::Soft)) {
+            throw ValidationException::withMessages(['pending' => 'Esa regla no admite ese estado (RC-03).']);
+        }
+
+        $values = [];
+        foreach ($pending['params'] ?? [] as $key => $value) {
+            if ($key === 'weight') {
+                $values[RuleConfig::SOFT_WEIGHTS_KEY] = $this->weightsWith($definition->id, $value);
+            } else {
+                $values[str_replace('__', '.', $key)] = $value;
+            }
+        }
+
+        $actor = auth()->user();
+        assert($actor instanceof User);
+
+        try {
+            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $setState, $reset, $setParameters): void {
+                if ($state !== null) {
+                    $state === $definition->defaultState
+                        ? $reset->handle($actor, $rule, null, $this->reason)
+                        : $setState->handle($actor, $rule, null, $state, $this->reason);
+                }
+
+                if ($values !== []) {
+                    $setParameters->handle($actor, $rule, $values, $this->reason);
+                }
+            });
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages($this->remapErrors($rule, $e->errors()));
+        }
+
+        unset($this->pending[$rule]);
+        $this->reason = '';
+        $this->success('Cambios guardados', 'Aplican a las cargas no publicadas y a la siguiente corrida del motor.');
+    }
+
+    /**
+     * Lo pendiente de la regla en palabras, para el pie.
+     *
+     * @return list<string>
+     */
+    private function changes(object $detail): array
+    {
+        $pending = $this->pending[$detail->id] ?? [];
+        $lines = [];
+
+        if (isset($pending['state'])) {
+            $lines[] = 'Estado global: '.$detail->state->label().' → '.(RuleState::tryFrom($pending['state'])?->label() ?? '?');
+        }
+
+        foreach ($pending['params'] ?? [] as $key => $value) {
+            $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
+            $shown = is_bool($value) ? ($value ? 'Sí' : 'No') : (string) $value;
+            $lines[] = ($parameter['label'] ?? $key).': '.$this->present($parameter['type'] ?? 'int', $parameter['value'] ?? null, null).' → '.$shown;
+        }
+
+        return $lines;
+    }
+
+    /** Quita lo pendiente que ya coincide con lo vigente. */
+    private function prune(string $rule): void
+    {
+        $detail = app(ConflictRulesQuery::class)->detail($rule);
+        $pending = $this->pending[$rule] ?? [];
+
+        if ($detail !== null && ($pending['state'] ?? null) === $detail->state->value) {
+            unset($pending['state']);
+        }
+
+        foreach ($pending['params'] ?? [] as $key => $value) {
+            $parameter = collect($detail?->parameters ?? [])->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
+            if ($parameter !== null && $parameter['value'] === $value) {
+                unset($pending['params'][$key]);
+            }
+        }
+
+        if (($pending['params'] ?? null) === []) {
+            unset($pending['params']);
+        }
+
+        $pending === [] ? $this->pending = array_diff_key($this->pending, [$rule => 1]) : $this->pending[$rule] = $pending;
+    }
+
+    private function cast(string $type, mixed $value): mixed
+    {
+        return match (SettingType::from($type)) {
+            SettingType::Integer => is_numeric($value) && (string) (int) $value === trim((string) $value) ? (int) $value : $value,
+            SettingType::Decimal => is_numeric($value) ? (float) $value : $value,
+            SettingType::Boolean => filter_var($value, FILTER_VALIDATE_BOOLEAN),
+            default => $value,
+        };
+    }
+
+    private function defaultWeight(string $ruleId): int
+    {
+        $field = strtolower(str_replace('-', '_', $ruleId));
+
+        return (int) (app(SettingRegistry::class)->find(RuleConfig::SOFT_WEIGHTS_KEY)?->default[$field] ?? 1);
+    }
+
+    /**
+     * La tabla de pesos vigente con el de una preferencia cambiado.
+     *
+     * @return array<string, int>
+     */
+    private function weightsWith(string $ruleId, mixed $weight): array
+    {
+        $table = [];
+        foreach (app(RuleConfig::class)->snapshot()['soft_weights'] as $id => $value) {
+            $table[strtolower(str_replace('-', '_', (string) $id))] = (int) $value;
+        }
+        $table[strtolower(str_replace('-', '_', $ruleId))] = $weight;
+
+        return $table;
+    }
+
+    /**
+     * @param  array<string, list<string>>  $errors
+     * @return array<string, list<string>>
+     */
+    private function remapErrors(string $rule, array $errors): array
+    {
+        $mapped = [];
+        foreach ($errors as $key => $messages) {
+            $mapped[match (true) {
+                $key === 'reason' || $key === 'rule' => $key,
+                $key === 'state' => 'pending',
+                str_starts_with($key, 'solver__soft_weights') => "pending.{$rule}.params.weight",
+                $key === 'parameters' => 'pending',
+                default => "pending.{$rule}.params.{$key}",
+            }] = $messages;
+        }
+
+        return $mapped;
     }
 
     private function authorizeAccess(Actor $context): void

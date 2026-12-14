@@ -1,10 +1,12 @@
 {{--
-    El detalle de solo lectura de una regla (RC-01 a RC-03, RC-06): estado, efecto, parámetros, excepciones por
-    departamento, origen e historial. `$suffix` distingue los ids del panel y del cajón.
+    El detalle de una regla (RC-01 a RC-03, RC-06): estado (editable con `core.rule.update`), efecto, parámetros,
+    excepciones por departamento, origen e historial, con el pie de cambios sin guardar. `$suffix` distingue los ids del
+    panel y del cajón.
 --}}
 @php
     $stateTone = ['blocks' => 'error', 'warns' => 'warning', 'off' => 'neutral'];
     $stateIcon = ['blocks' => 'o-no-symbol', 'warns' => 'o-exclamation-triangle', 'off' => 'o-minus-circle'];
+    $pendingRule = $detail === null ? [] : ($pending[$detail->id] ?? []);
 @endphp
 @if ($detail === null)
     <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="rule-detail-empty">
@@ -26,10 +28,34 @@
 
         <section aria-labelledby="rule-state-{{ $suffix }}">
             <h3 id="rule-state-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Estado global</h3>
+            @php
+                $isSoft = $detail->kind === \App\Modules\Core\Enums\ConflictRuleKind::Soft;
+                $pendingState = $pendingRule['state'] ?? null;
+                $pendingWeight = $pendingRule['params']['weight'] ?? null;
+                $shownState = $isSoft
+                    ? ($pendingWeight !== null ? ($pendingWeight === 0 ? 'off' : 'warns') : $detail->state->value)
+                    : ($pendingState ?? $detail->state->value);
+            @endphp
             <div class="flex flex-wrap items-center gap-2">
-                <x-core::status-badge :tone="$stateTone[$detail->state->value]" :icon="$stateIcon[$detail->state->value]" :label="$detail->state->label()" />
+                @if ($canUpdate)
+                    <div role="group" aria-label="Estado global" class="join">
+                        @foreach (\App\Modules\Core\Enums\RuleState::cases() as $option)
+                            @continue($isSoft && $option === \App\Modules\Core\Enums\RuleState::Blocks)
+                            @php
+                                $locked = ! in_array($option, $detail->allowedStates, true);
+                            @endphp
+                            <button type="button" wire:click="pickState('{{ $option->value }}')" @class(['btn btn-sm join-item max-md:min-h-11', 'btn-active' => $shownState === $option->value, 'opacity-60' => $locked])
+                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) aria-disabled="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
+                                @if ($locked)<x-icon name="o-lock-closed" class="h-3.5 w-3.5" aria-hidden="true" />@endif{{ $option->label() }}
+                            </button>
+                        @endforeach
+                    </div>
+                @else
+                    <x-core::status-badge :tone="$stateTone[$detail->state->value]" :icon="$stateIcon[$detail->state->value]" :label="$detail->state->label()" />
+                @endif
                 <span class="text-xs text-neutral">De fábrica: {{ $detail->defaultState->label() }}</span>
             </div>
+            @error('pending')<p class="mt-1 text-sm text-error" role="alert">{{ $message }}</p>@enderror
             <p class="mt-1 text-sm text-neutral" data-testid="rule-effect">{{ $detail->effect }}</p>
             @if ($detail->lock?->guidelineArticle)
                 <p class="mt-1 text-sm">Candado por el lineamiento
@@ -43,9 +69,25 @@
                 <h3 id="rule-params-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Parámetros</h3>
                 <dl class="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100 text-sm">
                     @foreach ($parameters as $parameter)
-                        <div class="flex items-baseline justify-between gap-3 px-3 py-2">
-                            <dt>{{ $parameter['label'] }}</dt>
-                            <dd class="font-mono">{{ $parameter['shown'] }}</dd>
+                        @php
+                            $name = $parameter['field'] !== null ? 'weight' : str_replace('.', '__', $parameter['key']);
+                            $isTable = $parameter['field'] === null && \App\Modules\Core\Settings\SettingType::from($parameter['type'])->isTable();
+                            $current = array_key_exists($name, $pendingRule['params'] ?? []) ? $pendingRule['params'][$name] : $parameter['value'];
+                        @endphp
+                        <div class="flex flex-wrap items-baseline justify-between gap-3 px-3 py-2">
+                            <dt><label for="param-{{ $suffix }}-{{ $name }}">{{ $parameter['label'] }}</label></dt>
+                            <dd>
+                                @if ($canUpdate && ! $isTable)
+                                    @if ($parameter['type'] === 'bool')
+                                        <input id="param-{{ $suffix }}-{{ $name }}" type="checkbox" class="toggle toggle-sm" @checked($current) wire:change="setParameter('{{ $name }}', $event.target.checked)" />
+                                    @else
+                                        <input id="param-{{ $suffix }}-{{ $name }}" type="number" step="any" value="{{ $current }}" class="input input-sm w-28 font-mono" wire:change="setParameter('{{ $name }}', $event.target.value)" data-testid="param-{{ $name }}" />
+                                    @endif
+                                    @error('pending.'.$detail->id.'.params.'.$name)<span class="block text-xs text-error" role="alert">{{ $message }}</span>@enderror
+                                @else
+                                    <span class="font-mono">{{ $parameter['shown'] }}</span>
+                                @endif
+                            </dd>
                         </div>
                     @endforeach
                 </dl>
@@ -96,4 +138,7 @@
             @endif
         </section>
     </article>
+    @if ($canUpdate)
+        @include('scheduling::rules.choques-footer')
+    @endif
 @endif

@@ -38,6 +38,9 @@
                 </div>
             @endif
         </x-drawer>
+        @if ($canUpdate)
+            @include('scheduling::rules.lock-modal')
+        @endif
     @else
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="rules-guidelines">
             <x-icon name="o-book-open" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
