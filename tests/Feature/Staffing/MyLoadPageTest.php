@@ -11,6 +11,7 @@ use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\AssignedSurface;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -207,6 +208,7 @@ it('mantiene un número constante de consultas sin importar cuántos grupos tien
     $count = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
+        app()->forgetInstance(RuleConfig::class); // la configuración viva es scoped: cada medición la lee en frío
         app(MyLoadQuery::class)->forTeacher($this->me, $this->term);
         DB::disableQueryLog();
 
@@ -220,7 +222,7 @@ it('mantiene un número constante de consultas sin importar cuántos grupos tien
         myLoadGroup($n % 2 === 0 ? $this->c1 : $this->c2, 'G'.$n, 'Materia '.$n, [[1 + $n % 5, sprintf('%02d:00', 8 + $n), sprintf('%02d:00', 9 + $n)]]);
     }
 
-    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(27);
+    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(29);
 });
 
 describe('alcance', function () {

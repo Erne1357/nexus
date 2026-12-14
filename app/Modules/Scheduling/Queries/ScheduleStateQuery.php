@@ -17,7 +17,6 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
-use App\Modules\Core\Queries\RuleConfigQuery;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -277,7 +276,7 @@ final class ScheduleStateQuery
      */
     private function addRuleConfigs(ScheduleStateBuilder $builder, Term $term, $groups): void
     {
-        $builder->liveConfig(app(RuleConfigQuery::class)->current());
+        $builder->liveConfig(app(RuleConfig::class));
 
         $pairs = $groups->map(fn (Group $group): string => $group->modality_id.'|'.$group->teachingDepartmentId())->unique()->all();
 

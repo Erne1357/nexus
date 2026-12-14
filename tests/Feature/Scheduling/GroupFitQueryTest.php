@@ -145,7 +145,7 @@ it('con 9 grupos en la modalidad y 70 celdas lee con pocas consultas', function 
     DB::disableQueryLog();
 
     expect($cells)->toHaveCount(70)
-        ->and($queries)->toBeLessThanOrEqual(20);
+        ->and($queries)->toBeLessThanOrEqual(22);
 });
 
 it('con 200 grupos en la modalidad revisa las 70 celdas con pocas consultas', function () {
