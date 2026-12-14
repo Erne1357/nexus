@@ -21,7 +21,7 @@ from app.model.search import Search, _add_hints, lns
 from app.model.variables import DomainOptions, build_variables
 from app.model.verify import hard_violations
 from tests.conftest import fixtures_dir
-from tests.instances import group, instance, room, session
+from tests.instances import campus, group, instance, room, session
 
 
 def with_hint(data: SolverInput, sessions: list[Any]) -> SolverInput:
@@ -301,3 +301,35 @@ def test_en_la_carga_real_la_pista_de_la_heuristica_entra_completa_y_nunca_queda
     assert output.unscheduled == []
     assert output.hard_violations == []
     assert (tier_sum(data, output.sessions), output.soft_score.total) <= before
+
+
+def wide_outer_case(**rules: str) -> SolverInput:
+    """Campus de lunes a jueves de 07:00 a 10:00 con límite exterior de lunes a viernes de 06:00 a 11:00."""
+    return parse_input(
+        instance(
+            campuses=[campus(days=[1, 2, 3, 4])],
+            groups=[group("g1", 2)],
+            rooms=[room("r1")],
+            outer_window={"day_start": "06:00", "day_end": "11:00", "days": [1, 2, 3, 4, 5]},
+            version=2,
+            rule_states=rules,
+        )
+    )
+
+
+def test_la_pista_de_un_grupo_en_bloquea_usa_los_dias_y_bloques_de_su_ventana():
+    """Con HC-04 en Bloquea el dominio del grupo es la ventana del campus (lunes a jueves): su pista se numera con esos
+    días y una sesión fuera de la ventana (viernes o antes de las 07:00) no es una opción suya."""
+    data = wide_outer_case(**{"HC-04": "blocks"})
+    model_data = ModelData.of(data)
+    domain = build_variables(cp_model.CpModel(), model_data, DomainOptions(all_tiers=True)).groups["g1"]
+    tiers = {(option.spread, option.block): option.tier for option in domain.options}
+
+    for days in ([3, 4], [1, 4]):
+        hint = read_hint(ModelData.of(with_hint(data, hinted("g1", days, "07:00", "08:00", "r1"))))
+        assert hint.ignored == {}
+        entry = hint.groups["g1"]
+        assert tiers[entry.chosen] == entry.tier
+    for early in (hinted("g1", [1, 2], "06:00", "07:00", "r1"), hinted("g1", [4, 5], "07:00", "08:00", "r1")):
+        hint = read_hint(ModelData.of(with_hint(data, early)))
+        assert "no cae en la rejilla" in hint.ignored["g1"]

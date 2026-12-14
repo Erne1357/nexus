@@ -14,7 +14,7 @@ from app.model.pattern import Grid
 from app.model.room_model import _fitting, _Window
 from app.model.variables import DomainOptions, Variables, build_variables, unit_options
 from tests.conftest import fixtures_dir
-from tests.instances import campus, group, instance, model_data, room, slot, teacher
+from tests.instances import DEPARTMENT, campus, group, instance, model_data, room, slot, teacher
 
 EXACT = DomainOptions(pool_rooms=False, all_tiers=True)
 D1, D2 = "d001", "d002"
@@ -306,3 +306,38 @@ def test_hc05_en_avisa_el_grupo_no_usa_el_conjunto_de_salones():
     assert pooled.groups["g1"].pool is None
     _, plain = build(instance(groups=[group("g1", 1)], rooms=[room("r1")]), DomainOptions())
     assert plain.groups["g1"].pool is not None
+
+
+def shared_pool_case(**rules: str) -> dict:
+    return instance(
+        campuses=[campus(days=[1, 2], day_start="08:00", day_end="10:00")],
+        groups=[group("g1", 1), group("g3", 1), group("g2", 1, department_id=D2)],
+        rooms=[room("r1")],
+        outer_window={"day_start": "06:00", "day_end": "11:00", "days": [1, 2, 3]},
+        department_rule_states={D2: {"HC-04": "warns"}},
+        **states(**rules),
+    )
+
+
+def test_hc04_en_avisa_o_apagada_el_grupo_no_usa_el_conjunto_de_salones():
+    """Con rejilla ancha (otro departamento en Avisa) y HC-04 que no Bloquea, el grupo no comparte conjunto: sus
+    bloques no son los del campus."""
+    for state in ("warns", "off"):
+        data = shared_pool_case(HC04="blocks")
+        data["department_rule_states"] = {DEPARTMENT: {"HC-04": state}, D2: {"HC-04": "warns"}}
+        _, variables = build(data, DomainOptions())
+        assert variables.groups["g1"].pool is None
+
+
+def test_hc04_bloquea_en_campus_ancho_comparte_conjunto_y_queda_en_su_ventana():
+    parsed, variables = build(shared_pool_case(HC04="blocks"), DomainOptions())
+    options = variables.groups["g1"].options
+
+    assert parsed.grids["C1"].start == 6 * 60
+    assert variables.groups["g1"].pool is not None
+    assert options
+    assert all(
+        window.start >= 8 * 60 and window.start + 60 <= 10 * 60 and window.day in (1, 2)
+        for option in options
+        for window in option.windows
+    )

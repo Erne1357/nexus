@@ -219,10 +219,20 @@ def _current_options(data: ModelData) -> dict[str, OptionKey]:
         grid = data.grids[group.campus_code]
         if not group.current_sessions:
             continue
+        # Los mismos bloques y días que el dominio del grupo: lo que cae fuera no es una opción suya.
+        first_block, block_count, days = data.window_blocks(group)
+        low = grid.start + first_block * grid.block_minutes
+        high = low + block_count * grid.block_minutes
         by_day: dict[int, list[int]] = defaultdict(list)
         for slot in group.current_sessions:
             start, end = minutes(slot.starts_at), minutes(slot.ends_at)
-            if (start - grid.start) % grid.block_minutes or (end - start) % grid.unit_minutes:
+            if (
+                slot.day not in days
+                or start < low
+                or end > high
+                or (start - low) % grid.block_minutes
+                or (end - start) % grid.unit_minutes
+            ):
                 break
             by_day[slot.day].extend(range(start, end, grid.unit_minutes))
         else:
