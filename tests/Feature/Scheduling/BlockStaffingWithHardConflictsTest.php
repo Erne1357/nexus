@@ -6,9 +6,12 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\Group;
@@ -100,6 +103,8 @@ it('HC-15 (8 de diciembre de 2026): HC-03 y HC-12 no vetan pasar ni volver a asi
         ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBe(0);
 
     Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
+    RuleSetting::factory()->create(['rule' => $rule, 'state' => RuleState::Blocks]); // C7: de fábrica HC-03 y HC-12 solo avisan
+    app()->forgetInstance(RuleConfig::class);
 
     expect(staffingVeto($from)->reasons()[0])->toContain('choques duros')
         ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBeGreaterThan(0);

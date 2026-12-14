@@ -6,8 +6,11 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -32,6 +35,11 @@ use Tests\Support\Solver\Verdicts;
 */
 
 beforeEach(function () {
+    // C7: de fábrica HC-03 y HC-12 solo avisan; el evaluador del contrato aún los trata como duros (tarea 7d).
+    foreach (['HC-03', 'HC-12'] as $rule) {
+        RuleSetting::factory()->create(['rule' => $rule, 'state' => RuleState::Blocks]);
+    }
+    app()->forgetInstance(RuleConfig::class);
     DB::statement('set constraints group_sessions_teacher_no_overlap, group_sessions_room_no_overlap deferred');
 
     $this->term = Term::factory()->create(['starts_on' => '2027-01-18']);

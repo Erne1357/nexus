@@ -11,7 +11,7 @@ use App\Modules\Scheduling\Validation\Violation;
  * ofrecidas en el campus.
  * Cada razón que no se cumple da su propio choque.
  */
-final class OfferableGroup implements Constraint
+final class OfferableGroup implements Constraint, IndependentOfPlacement
 {
     public function rule(): string
     {

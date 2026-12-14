@@ -53,6 +53,14 @@ final readonly class Violation
     }
 
     /**
+     * La misma violación con otra gravedad (RC-01: el estado de la regla decide si bloquea o avisa).
+     */
+    public function withSeverity(ConflictSeverity $severity): self
+    {
+        return $severity === $this->severity ? $this : new self($this->rule, $severity, $this->message, $this->subjectType, $this->subjectId, $this->groupId, $this->related);
+    }
+
+    /**
      * Llave para no repetir la misma violación: regla, sujeto, grupo, mensaje y las sesiones que la causan (dos sesiones
      * contiguas del mismo grupo que chocan con la misma sesión de otro dan el mismo mensaje, pero son dos choques).
      */

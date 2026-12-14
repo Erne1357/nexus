@@ -803,7 +803,7 @@ final class SchedulingDemoSeeder extends Seeder
             $result = (new ValidationResult($validator->validate(
                 $state->withTeacher($group->id, $id),
                 new ValidationScope([$group->id], [$id]),
-                ScheduleValidator::TEACHER_RULES,
+                ScheduleValidator::teacherRules(),
             )->forGroup($group->id)))->asEngine();
 
             if ($deliberate ? $result->forRule('HC-01') !== [] || ! $result->hasHard() : $result->hasHard()) {

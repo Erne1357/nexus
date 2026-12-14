@@ -8,11 +8,14 @@ use App\Modules\AcademicLoad\Actions\Transitions\ReturnToStaffing;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -107,6 +110,8 @@ it('HC-15 (5 de diciembre de 2026): HC-12 no veta cerrar ni publicar mientras el
         ->and(app(ClosingBlockersQuery::class)->of($this->load)->conflicted)->toBe(0);
 
     Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]); // C7: de fábrica HC-12 solo avisa
+    app()->forgetInstance(RuleConfig::class);
 
     expect(closingVeto()->reasons())->toBe(['HC-15: 1 grupo tiene choques duros: corrígelo en el editor de horarios.']);
 });

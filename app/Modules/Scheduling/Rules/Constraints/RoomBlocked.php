@@ -52,6 +52,7 @@ final class RoomBlocked implements Constraint
                         $group->id,
                         [
                             'room_id' => $roomId,
+                            'owner_department_id' => $state->room($roomId)?->departmentId,
                             'session_id' => $session->id,
                             'day' => $block->day,
                             'starts_at' => Minutes::format($block->start),

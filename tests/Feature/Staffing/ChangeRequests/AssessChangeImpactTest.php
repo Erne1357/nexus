@@ -1,7 +1,10 @@
 <?php
 
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\Group;
@@ -216,6 +219,8 @@ it('con menos sesiones que el grupo, las de más se quitan y su choque desaparec
 });
 
 it('HC-12: cambiar el total de horas semanales del grupo cuenta como choque duro', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]); // C7: de fábrica HC-12 solo avisa
+    app()->forgetInstance(RuleConfig::class);
     $s = changeScenario();
     GroupSession::factory()->on(1, '07:00', '10:00')->create(['group_id' => $s['group']->id]);
     GroupSession::factory()->on(3, '07:00', '09:00')->create(['group_id' => $s['group']->id]);
