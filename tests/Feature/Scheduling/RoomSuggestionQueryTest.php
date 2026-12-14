@@ -147,15 +147,15 @@ it('HC-02, HC-05, HC-06, HC-10 y HC-11: da el estado de cada salón para esta se
         ->and($rooms['CC-03']['state'])->toMatchArray(['free' => false, 'busy' => 'Ocupado', 'busyDetail' => 'AED-1026 3A · mar 15:00–16:00', 'busyNote' => 'HC-02: no se puede elegir.'])
         ->and($rooms['CC-03']['selectable'])->toBeFalse()
         ->and($rooms['CC-04']['state']['blocked'])->toBe('Mantenimiento · mar 16:00–18:00')
-        ->and($rooms['CC-04']['conflicts'])->toBe([['rule' => 'HC-11', 'label' => 'Bloqueado', 'detail' => 'Mantenimiento · mar 16:00–18:00', 'message' => 'CC-04 está bloqueado el martes de 16:00 a 18:00: Mantenimiento.']])
+        ->and($rooms['CC-04']['conflicts'])->toBe([['rule' => 'HC-11', 'hard' => true, 'label' => 'Bloqueado', 'detail' => 'Mantenimiento · mar 16:00–18:00', 'message' => 'CC-04 está bloqueado el martes de 16:00 a 18:00: Mantenimiento.']])
         ->and($rooms['MM-L2']['state'])->toMatchArray(['free' => false, 'needsLoan' => true, 'covered' => false, 'pending' => false])
         ->and($rooms['MM-L2']['owner'])->toBe(['code' => 'MM', 'name' => 'Metal-Mecánica'])
-        ->and($rooms['MM-L2']['conflicts'])->toBe([['rule' => 'HC-10', 'label' => 'Pide préstamo', 'detail' => 'De Metal-Mecánica', 'message' => 'MM-L2 es de Metal-Mecánica: el préstamo del martes de 15:00 a 17:00 queda pendiente hasta que su jefe lo acepte.']])
+        ->and($rooms['MM-L2']['conflicts'])->toBe([['rule' => 'HC-10', 'hard' => true, 'label' => 'Pide préstamo', 'detail' => 'De Metal-Mecánica', 'message' => 'MM-L2 es de Metal-Mecánica: el préstamo del martes de 15:00 a 17:00 queda pendiente hasta que su jefe lo acepte.']])
         ->and($rooms['LF-01']['state']['tooSmall'])->toBeTrue()
         ->and($rooms['LF-01']['reasons'])->toContain('No cabe: 30 de 28')
-        ->and($rooms['LF-01']['conflicts'])->toBe([['rule' => 'HC-05', 'label' => 'No cabe', 'detail' => null, 'message' => 'AED-1026 3B es de 30 lugares y LF-01 tiene 28.']])
+        ->and($rooms['LF-01']['conflicts'])->toBe([['rule' => 'HC-05', 'hard' => true, 'label' => 'No cabe', 'detail' => null, 'message' => 'AED-1026 3B es de 30 lugares y LF-01 tiene 28.']])
         ->and($rooms['LC-106']['state']['wrongType'])->toBeTrue()
-        ->and($rooms['LC-106']['conflicts'])->toBe([['rule' => 'HC-06', 'label' => 'No sirve para práctica', 'detail' => null, 'message' => 'LC-106 es aula: las prácticas de AED-1026 piden laboratorio, taller o sala de cómputo.']]);
+        ->and($rooms['LC-106']['conflicts'])->toBe([['rule' => 'HC-06', 'hard' => true, 'label' => 'No sirve para práctica', 'detail' => null, 'message' => 'LC-106 es aula: las prácticas de AED-1026 piden laboratorio, taller o sala de cómputo.']]);
 });
 
 it('HC-10: un salón del mismo departamento no pide préstamo; uno cubierto por préstamos aceptados del grupo queda cubierto', function () {
@@ -277,5 +277,6 @@ it('lee con pocas consultas aunque el campus tenga muchos salones', function () 
     expect($result['rooms'])->toHaveCount(25)
         ->and($searched['results'])->not->toBe([])
         ->and($searchQueries)->toBeLessThanOrEqual(13)
-        ->and($queries)->toBeLessThanOrEqual(13);
+        // La primera lectura de la petición suma las 2 consultas de RuleConfig (scoped; las siguientes la reusan).
+        ->and($queries)->toBeLessThanOrEqual(15);
 });

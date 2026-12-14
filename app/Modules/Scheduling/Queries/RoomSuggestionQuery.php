@@ -10,6 +10,7 @@ use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Queries\RoomLoansQuery;
 use App\Modules\AcademicLoad\Rules\AgreementSettings;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -48,7 +49,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * Cada choque y cada «ocupado» trae una etiqueta corta para la insignia (`label`, `busy`) y el texto libre aparte
  * (`detail`, `busyDetail`), para que la pantalla lo parta en renglones y no desborde a 390 px.
  *
- * @phpstan-type Conflict array{rule: string, label: string, detail: ?string, message: string}
+ * @phpstan-type Conflict array{rule: string, hard: bool, label: string, detail: ?string, message: string}
  * @phpstan-type State array{free: bool, busy: ?string, busyDetail: ?string, busyNote: ?string, blocked: ?string, needsLoan: bool, covered: bool, pending: bool, tooSmall: bool, wrongType: bool}
  * @phpstan-type Row array{id: string, code: string, name: ?string, type: string, capacity: int, building: ?string, owner: array{code: string, name: string}|null, score: int, reasons: list<string>, state: State, conflicts: list<Conflict>, selectable: bool, current: bool}
  */
@@ -157,6 +158,10 @@ final class RoomSuggestionQuery
         $reasons = [];
         $conflicts = [];
         $score = 0;
+        // RC-01 y S8: el choque bloquea si lo hace en el departamento que da el grupo o en el dueño del salón.
+        $config = app(RuleConfig::class);
+        $departments = array_values(array_filter([$group->teachingDepartmentId(), $room->department_id]));
+        $hard = fn (string $rule): bool => $config->blocks($rule, $departments);
 
         if (isset($context['defaults'][$room->id])) {
             $priority = $context['defaults'][$room->id];
@@ -207,18 +212,18 @@ final class RoomSuggestionQuery
 
         if ($block !== null) {
             $score -= self::BLOCKED_PENALTY;
-            $conflicts[] = ['rule' => 'HC-11', 'label' => 'Bloqueado', 'detail' => "{$block['reason']} · {$block['short']}", 'message' => "{$room->code} está bloqueado el {$block['when']}: {$block['reason']}."];
+            $conflicts[] = ['rule' => 'HC-11', 'hard' => $hard('HC-11'), 'label' => 'Bloqueado', 'detail' => "{$block['reason']} · {$block['short']}", 'message' => "{$room->code} está bloqueado el {$block['when']}: {$block['reason']}."];
         }
 
         if ($wrongType) {
             $score -= self::WRONG_TYPE_PENALTY;
             $type = $room->type->label();
-            $conflicts[] = ['rule' => 'HC-06', 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden laboratorio, taller o sala de cómputo."];
+            $conflicts[] = ['rule' => 'HC-06', 'hard' => $hard('HC-06'), 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden laboratorio, taller o sala de cómputo."];
         }
 
         if ($tooSmall) {
             $score -= self::TOO_SMALL_PENALTY;
-            $conflicts[] = ['rule' => 'HC-05', 'label' => 'No cabe', 'detail' => null, 'message' => "{$subjectGroup} es de {$group->capacity} lugares y {$room->code} tiene {$room->capacity}."];
+            $conflicts[] = ['rule' => 'HC-05', 'hard' => $hard('HC-05'), 'label' => 'No cabe', 'detail' => null, 'message' => "{$subjectGroup} es de {$group->capacity} lugares y {$room->code} tiene {$room->capacity}."];
         }
 
         if ($needsLoan && ! $covered) {
@@ -226,6 +231,7 @@ final class RoomSuggestionQuery
             $owner = $room->department?->name;
             $conflicts[] = [
                 'rule' => 'HC-10',
+                'hard' => $hard('HC-10'),
                 'label' => $pending ? 'Préstamo pendiente' : 'Pide préstamo',
                 'detail' => "De {$owner}",
                 'message' => "{$room->code} es de {$owner}: el préstamo del ".SessionRules::describe($session).' '.($pending ? 'está' : 'queda').' pendiente hasta que su jefe lo acepte.',

@@ -8,7 +8,9 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Building;
@@ -97,6 +99,24 @@ it('HC-10: un salón de otro departamento cambia el botón a «Asignar y pedir p
         ->and($this->session->fresh()->room_id)->toBe($this->foreign->id)
         ->and(InterdepartmentalAgreement::query()->sole()->status)->toBe(AgreementStatus::Proposed)
         ->and(lastToastOf($component))->toMatchArray(['title' => 'Salón asignado', 'description' => 'MM-L2 · préstamo pedido a Metal-Mecánica']);
+});
+
+it('RC-01: el choque de tipo de salón (HC-06) sale en error con Bloquea y en tono de aviso con Avisa; el préstamo de HC-10 sigue en ámbar', function () {
+    sessionRoomOf('AU-01', RoomType::Aula, 40);
+    $badge = function (string $room): ?string {
+        app()->forgetScopedInstances();
+
+        return domOf(sessionRoomAs($this->jefe))->querySelector("[data-room=\"{$room}\"] .badge")?->getAttribute('class');
+    };
+
+    expect($badge('AU-01'))->toContain('badge-error')
+        ->and($badge('MM-L2'))->toContain('badge-warning');
+
+    RuleSetting::factory()->create(['rule' => 'HC-06', 'state' => RuleState::Warns]);
+    RuleSetting::factory()->create(['rule' => 'HC-10', 'state' => RuleState::Blocks]);
+
+    expect($badge('AU-01'))->toContain('badge-warning')
+        ->and($badge('MM-L2'))->toContain('badge-warning');
 });
 
 it('HC-02: un salón ocupado se ve deshabilitado con quién lo ocupa y, pedido directo, da el mensaje del validador', function () {

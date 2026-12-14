@@ -46,7 +46,7 @@
                         @if ($conflict['rule'] === 'HC-10')
                             <x-core::status-badge tone="warning" :label="$conflict['label']" :icon="$row['state']['pending'] ? 'o-clock' : 'o-arrows-right-left'" />
                         @else
-                            <x-core::status-badge tone="error" :label="$conflict['label']" />
+                            <x-core::status-badge :tone="$conflict['hard'] ? 'error' : 'warning'" :label="$conflict['label']" />
                         @endif
                     @endforeach
                 @endif
@@ -68,8 +68,8 @@
                 <span class="text-sm text-neutral">Si eliges {{ $row['code'] }}, la sesión se guarda y queda marcada:</span>
                 @foreach ($row['conflicts'] as $conflict)
                     @php($loan = $conflict['rule'] === 'HC-10')
-                    <span class="flex items-start gap-2 rounded-field border px-3 py-2 text-sm {{ $loan ? 'border-warning/40 bg-warning/10' : 'border-error/40 bg-error/10' }}">
-                        <x-icon :name="$loan ? 'o-arrows-right-left' : 'o-x-circle'" class="mt-0.5 h-4 w-4 shrink-0 {{ $loan ? 'text-warning' : 'text-error' }}" aria-hidden="true" />
+                    <span class="flex items-start gap-2 rounded-field border px-3 py-2 text-sm {{ $conflict['hard'] && ! $loan ? 'border-error/40 bg-error/10' : 'border-warning/40 bg-warning/10' }}">
+                        <x-icon :name="$loan ? 'o-arrows-right-left' : ($conflict['hard'] ? 'o-x-circle' : 'o-exclamation-triangle')" class="mt-0.5 h-4 w-4 shrink-0 {{ $conflict['hard'] && ! $loan ? 'text-error' : 'text-warning' }}" aria-hidden="true" />
                         <span class="min-w-0 break-words"><b class="font-mono">{{ $conflict['rule'] }}</b> {{ $conflict['message'] }}</span>
                     </span>
                 @endforeach
