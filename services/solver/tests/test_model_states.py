@@ -1,6 +1,7 @@
 """Estados por instancia en `ModelData` (RC-01, RC-02, S8): `active()` significa «Bloquea»."""
 
 import json
+from collections import Counter
 from math import ceil
 
 import pytest
@@ -13,7 +14,7 @@ from app.model.constraints import add_hard_constraints
 from app.model.data import ModelData
 from app.model.objective import add_objective
 from app.model.pattern import Grid
-from app.model.variables import build_variables
+from app.model.variables import _static_rooms, build_variables
 from tests.conftest import fixtures_dir
 from tests.instances import campus, group, instance, model_data, room, session, slot
 
@@ -196,3 +197,64 @@ def test_v1_no_cambia_el_modelo(name, variables, constraints):
     add_objective(model, built, data)
 
     assert (len(model.proto.variables), len(model.proto.constraints)) == (variables, constraints)
+
+
+def _variables(data: ModelData):
+    return build_variables(cp_model.CpModel(), data)
+
+
+def test_hc05_rc01_el_estado_es_del_departamento_del_grupo_en_dominio_y_salones():
+    """Un grupo de 33 y un salón de 30: bloquea en d1 (sin salón), no bloquea donde HC-05 está apagada o avisa."""
+    groups = [group("g1", 1, capacity=33, department_id=D1), group("g2", 1, capacity=33, department_id=D2)]
+    base = {"version": 2, "groups": groups, "rooms": [room("r1", capacity=30)]}
+    data = model_data(
+        instance(
+            **base,
+            rule_params={"capacity_overage_percent": 0},
+            department_rule_states={D1: {"HC-05": "blocks"}, D2: {"HC-05": "off"}},
+        )
+    )
+    variables = _variables(data)
+
+    assert _static_rooms(data, data.groups["g1"]) == ([], Counter({"HC-05": 1}))
+    assert _static_rooms(data, data.groups["g2"]) == (["r1"], Counter())
+    assert variables.groups["g1"].threshold == 33
+    assert variables.groups["g2"].threshold == 0
+
+    warns = model_data(instance(**base, rule_states={"HC-05": "warns"}))
+    assert _static_rooms(warns, warns.groups["g1"])[0] == ["r1"]
+    assert _variables(warns).groups["g1"].threshold == 0
+
+
+def test_hc03_rc02_la_ventana_se_rechaza_solo_si_la_cohorte_tiene_un_fijo_que_bloquea():
+    """HC-03 en Avisa para d1 y Bloquea para d2: el fijo de d1 no rechaza la ventana; el de d2 sí."""
+    cohort = "plan:p001:1:C1"
+    free = group("libre", 1, cohorts=[cohort], department_id=D1)
+
+    def windows(fixed_department: str) -> set:
+        fijo = group(
+            "fijo",
+            cohorts=[cohort],
+            department_id=fixed_department,
+            movable=False,
+            fixed_sessions=[session(1, "07:00", "08:00")],
+        )
+        data = model_data(
+            instance(
+                version=2,
+                groups=[fijo, free],
+                rooms=[room("r1")],
+                rule_states={"HC-03": "warns"},
+                department_rule_states={D2: {"HC-03": "blocks"}},
+            )
+        )
+        domain = _variables(data).groups["libre"]
+        return {key[:2] for key in domain.windows}, domain.rejected_options["HC-03"]
+
+    mixed_only_d1 = windows(D1)
+    assert (1, 0) in mixed_only_d1[0]
+    assert mixed_only_d1[1] == 0
+
+    blocked_by_d2 = windows(D2)
+    assert blocked_by_d2[1] > 0
+    assert (1, 0) not in blocked_by_d2[0]
