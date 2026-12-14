@@ -240,6 +240,7 @@ it('RC-05: no toca las filas de una carga publicada y sí recalcula las de una v
     loadOfGroup($published, LoadStatus::Published, RuleConfig::factory()->snapshot());
     $frozenRow = openHoursConflict($published);
     $related = $frozenRow->related;
+    $severity = $frozenRow->severity;
 
     RuleSetting::factory()->create(['rule' => 'HC-12', 'department_id' => null, 'state' => RuleState::Off]);
     app()->forgetInstance(RuleConfig::class);
@@ -251,8 +252,23 @@ it('RC-05: no toca las filas de una carga publicada y sí recalcula las de una v
 
     syncConflicts();
 
-    expect($frozenRow->fresh())->resolved_at->toBeNull()->related->toBe($related)
+    expect($frozenRow->fresh())->resolved_at->toBeNull()->related->toBe($related)->severity->toBe($severity)
+        ->and(ScheduleConflict::query()->where('group_id', $published->id)->count())->toBe(1)
         ->and(ScheduleConflict::query()->where('group_id', $live->id)->where('rule', 'HC-12')->whereNull('resolved_at')->count())->toBe(0);
+});
+
+it('RC-05: un grupo de una carga publicada sin fila previa no abre filas nuevas aunque la configuración viva difiera de la foto', function () {
+    $published = hoursGroup();
+    $snapshot = RuleConfig::factory()->snapshot();
+    $snapshot['base']['HC-12'] = RuleState::Blocks->value;
+    loadOfGroup($published, LoadStatus::Published, $snapshot);
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'department_id' => null, 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $counts = syncConflicts();
+
+    expect($counts['opened'])->toBe(0)
+        ->and(ScheduleConflict::query()->where('group_id', $published->id)->count())->toBe(0);
 });
 
 it('RC-05, C12: una carga publicada que se reabre se recalcula con la configuración viva', function () {
