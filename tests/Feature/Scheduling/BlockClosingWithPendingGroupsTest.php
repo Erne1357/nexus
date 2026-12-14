@@ -9,11 +9,9 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\RuleState;
-use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\RuleSetting;
-use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
@@ -23,7 +21,6 @@ use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\ClosingBlockersQuery;
-use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 
 /*
 | HC-15 (confirmado el 10 de noviembre de 2026): una carga se cierra (staffing → closed) y se publica (closed o
@@ -101,7 +98,7 @@ it('HC-15: veta cerrar con un grupo con choques duros, calculados en ese momento
     expect(closingVeto()->reasons())->toBe(['HC-15: 1 grupo tiene choques duros: corrígelo en el editor de horarios.']);
 });
 
-it('HC-15 (5 de diciembre de 2026): HC-12 no veta cerrar ni publicar mientras el parámetro esté encendido; apagado, sí', function () {
+it('RC-01 (C7): con HC-12 de fábrica en Avisa no veta cerrar ni publicar; en Bloquea, sí (HC-15)', function () {
     $group = closingGroup(scheduled: false);
     GroupSession::factory()->for($group)->on(1, '07:00', '10:00')->inRoom(closingRoom())->create();
 
@@ -109,7 +106,6 @@ it('HC-15 (5 de diciembre de 2026): HC-12 no veta cerrar ni publicar mientras el
         ->and(closingVeto(LoadStatus::Closed, LoadStatus::Published)->blocked())->toBeFalse()
         ->and(app(ClosingBlockersQuery::class)->of($this->load)->conflicted)->toBe(0);
 
-    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
     RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]); // C7: de fábrica HC-12 solo avisa
     app()->forgetInstance(RuleConfig::class);
 

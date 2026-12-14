@@ -7,16 +7,13 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\RuleState;
-use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\RuleSetting;
-use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
-use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use App\Modules\Staffing\Queries\StaffingBlockersQuery;
 
 /*
@@ -96,13 +93,12 @@ function hc03Groups(): void
     GroupSession::factory()->for(loadGroup([...$shared, 'subject_id' => $other->id]))->on(1, '08:00', '10:00')->create();
 }
 
-it('HC-15 (8 de diciembre de 2026): HC-03 y HC-12 no vetan pasar ni volver a asignación con el parámetro encendido; apagado, sí', function (string $rule, LoadStatus $from) {
+it('RC-01 (C7): con HC-03 y HC-12 de fábrica en Avisa no vetan pasar ni volver a asignación; en Bloquea, sí (HC-15)', function (string $rule, LoadStatus $from) {
     $rule === 'HC-03' ? hc03Groups() : hc12Group();
 
     expect(staffingVeto($from)->blocked())->toBeFalse()
         ->and(app(StaffingBlockersQuery::class)->of($this->load)['conflicted'])->toBe(0);
 
-    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
     RuleSetting::factory()->create(['rule' => $rule, 'state' => RuleState::Blocks]); // C7: de fábrica HC-03 y HC-12 solo avisan
     app()->forgetInstance(RuleConfig::class);
 

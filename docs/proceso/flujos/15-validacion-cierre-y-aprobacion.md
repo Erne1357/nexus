@@ -287,14 +287,14 @@ volver primero a Asignación. El código tiene tres vías:
 
 | Vía | Quién y dónde | Vetos |
 |---|---|---|
-| «Volver a asignación» (`ReturnToStaffing`) | El jefe del departamento en «Cierre de la carga» (`academic_load.load.start_staffing`). | Cualquier choque duro en los grupos de la carga, sin HC-03 (empalme del alumno tipo) ni HC-12 (horas semanales del grupo) mientras `scheduling.closing_waives_planned_conflicts` esté encendido; con bloques de tiempo, grupos sin horario (`BlockStaffingWithHardConflicts`); solicitudes de cambio aprobadas sin aplicar (`BlockReturnWithApprovedChangeRequests`). |
+| «Volver a asignación» (`ReturnToStaffing`) | El jefe del departamento en «Cierre de la carga» (`academic_load.load.start_staffing`). | Cualquier choque en Bloquea en los grupos de la carga (HC-03, empalme del alumno tipo, y HC-12, horas semanales del grupo, de fábrica están en Avisa y no vetan, RC-01); con bloques de tiempo, grupos sin horario (`BlockStaffingWithHardConflicts`); solicitudes de cambio aprobadas sin aplicar (`BlockReturnWithApprovedChangeRequests`). |
 | Al aplicar la última solicitud de cambio aprobada (`MarkChangeRequestApplied` → `ReturnToStaffing`; [flujo 14](14-solicitudes-de-cambio.md)) | Nexus, después de que quien aplica la escribe o la marca aplicada. | Los mismos. Si la vetan, la solicitud queda aplicada y la carga sigue en Ajustes. |
 | Abrir la carga a la selección (`OpenLoadForSelection`) | Al publicar una orden de selección que incluye la carga (`PublishSelection`, con `staffing.selection.manage`; de fábrica, el admin), o con el comando de servidor `academic-load:open-without-selection` (SEL-20). | Ninguno: no pasa por los vetos de Scheduling ni de Staffing. Deja la fila de `load_transitions` y la bitácora. |
 
 A Ajustes se llega con choques HC-03 o HC-12 cuando ya estaban con la carga en Asignación (aparecieron después de
 entrar, o la carga entró por la selección, que no revisa choques) y se aprueba una solicitud de cambio, que solo bloquea
 los choques que el cambio agrega; o cuando Subdirección reabre una carga cerrada, aprobada o publicada que los tenía.
-Esos choques no vetan el regreso a Asignación mientras `scheduling.closing_waives_planned_conflicts` esté encendido.
+Esos choques no vetan el regreso a Asignación mientras HC-03 y HC-12 sigan en Avisa, como de fábrica (RC-01); si el admin los pone en Bloquea, sí.
 
 ### Las marcas de la validación (sin enum)
 
@@ -355,10 +355,10 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
   - solicitudes de cambio pendientes y aprobadas sin aplicar del departamento (`P5`, `BlockClosingWithPendingChangeRequests`);
   - grupos compartidos que el departamento propuso y siguen sin respuesta (`P6`), y acuerdos, préstamos o compartidos,
     que esperan la respuesta del propio departamento (`AgreementsAnswered`).
-- `HC-03` y `HC-12` — con el parámetro `scheduling.closing_waives_planned_conflicts` encendido (de fábrica), no cuentan
-  como choque duro para pasar a asignación, cerrar ni publicar (`ClosingWaivedRules`). Tampoco en el regreso de Ajustes
+- `HC-03` y `HC-12` — de fábrica están en Avisa (C7): no cuentan
+  como choque duro para pasar a asignación, cerrar ni publicar (el veto cuenta solo los choques en Bloquea, RC-01). Tampoco en el regreso de Ajustes
   a Asignación («Volver a asignación» y el regreso automático al aplicar la última solicitud;
-  `BlockStaffingWithHardConflicts`), con la misma cuenta que la pantalla. Con el parámetro apagado, los cuenta el veto
+  `BlockStaffingWithHardConflicts`), con la misma cuenta que la pantalla. Si el admin los pone en Bloquea, los cuenta el veto
   y la carga solo vuelve cuando se corrigen en el editor de horarios (ver «Cómo sale la carga de Ajustes»).
 - `HC-08` — el docente que pasa su banda de horas se muestra como aviso en «Para cerrar» y en el tablero; no impide cerrar.
 - `P1` — al cerrar, los grupos activos pasan de `planned` a `confirmed`.
@@ -401,7 +401,7 @@ asignación («Vuelve a asignación la jefatura del departamento.»). El JPD y l
 - Veto y faltantes: `app/Modules/Scheduling/Listeners/BlockClosingWithPendingGroups.php`,
   `BlockStaffingWithHardConflicts.php`, `ConfirmGroupsOnLoadClosing.php`;
   `app/Modules/Scheduling/Queries/ClosingBlockersQuery.php`, `ClosingBlockers.php`, `GroupClosingFlags.php`;
-  `app/Modules/Scheduling/Rules/ClosingWaivedRules.php`; `app/Modules/Staffing/Listeners/BlockClosingWithPendingChangeRequests.php`,
+  `app/Modules/Staffing/Listeners/BlockClosingWithPendingChangeRequests.php`,
   `BlockReturnWithApprovedChangeRequests.php`.
 - Justificaciones: `app/Modules/Scheduling/Actions/JustifyGroup.php`, `JustifyGroups.php`;
   `app/Modules/Staffing/Livewire/components/closing-justifications/`, `closing-justify-drawer/`.
