@@ -346,7 +346,7 @@ new #[Title('Reglas de la carga')] class extends Component
             }
         }
 
-        $windows = $rule === self::WINDOW_RULE ? ($pending['window'] ?? []) : [];
+        $windows = $rule === self::WINDOW_RULE ? $this->sanitizedWindows($pending['window'] ?? []) : [];
         $models = [];
         foreach (array_keys($windows) as $modalityId) {
             $models[$modalityId] = $this->authorizeWindow((string) $modalityId);
@@ -381,7 +381,37 @@ new #[Title('Reglas de la carga')] class extends Component
 
         unset($this->pending[$rule]);
         $this->reason = '';
-        $this->success('Cambios guardados', 'Aplican a las cargas no publicadas y a la siguiente corrida del motor.');
+        $this->success('Cambios guardados', $windows === []
+            ? 'Aplican a las cargas no publicadas y a la siguiente corrida del motor.'
+            : 'La ventana es el perfil de la modalidad: aplica a toda la modalidad y a lo que se recalcule, no solo a las cargas no publicadas.');
+    }
+
+    /**
+     * Deja de lo pendiente de la ventana solo lo que la tabla edita (RC-07): un pendiente forjado no mezcla otras claves
+     * del perfil (uses_rooms, staffing_mode...) ni rompe UpdateModality con un tipo inesperado.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function sanitizedWindows(mixed $windows): array
+    {
+        $clean = [];
+        foreach (is_array($windows) ? $windows : [] as $modalityId => $fields) {
+            if (! is_array($fields)) {
+                throw ValidationException::withMessages(['pending' => 'La ventana pendiente no es válida (RC-07).']);
+            }
+
+            $fields = array_intersect_key($fields, array_flip(['day_start', 'day_end', 'days', 'block_minutes']));
+            $days = $fields['days'] ?? [];
+            if (isset($fields['days']) && (! is_array($days) || ! array_is_list($days) || array_filter($days, fn ($day): bool => ! is_int($day) || $day < 1 || $day > 6) !== [])) {
+                throw ValidationException::withMessages(['pending' => 'Los días de la ventana no son válidos (RC-07).']);
+            }
+
+            if ($fields !== []) {
+                $clean[(string) $modalityId] = $fields;
+            }
+        }
+
+        return $clean;
     }
 
     /**
@@ -400,7 +430,12 @@ new #[Title('Reglas de la carga')] class extends Component
 
         foreach ($pending['window'] ?? [] as $modalityId => $fields) {
             $row = collect(app(ConflictRulesQuery::class)->modalityWindows())->first(fn (array $window): bool => $window['id'] === (string) $modalityId);
-            foreach ($fields as $field => $value) {
+            // Un pendiente forjado no debe tumbar el pie: se muestra solo lo que la tabla edita (el guardado lo rechaza).
+            foreach (is_array($fields) ? array_intersect_key($fields, self::WINDOW_LABELS) : [] as $field => $value) {
+                if ($field === 'days' ? ! is_array($value) : ! is_scalar($value)) {
+                    continue;
+                }
+
                 $shown = $field === 'days' ? $this->dayNames($value) : (string) $value;
                 $before = $row === null ? '?' : ($field === 'days' ? $this->dayNames($row[$field]) : (string) $row[$field]);
                 $lines[] = ($row['name'] ?? 'Modalidad').': '.self::WINDOW_LABELS[$field].' '.$before.' → '.$shown;
@@ -423,7 +458,7 @@ new #[Title('Reglas de la carga')] class extends Component
     {
         $names = [1 => 'L', 2 => 'M', 3 => 'X', 4 => 'J', 5 => 'V', 6 => 'S'];
 
-        return implode(' ', array_map(fn (int $day): string => $names[$day] ?? '?', $days));
+        return implode(' ', array_map(fn (mixed $day): string => is_int($day) ? ($names[$day] ?? '?') : '?', $days));
     }
 
     /** Quita lo pendiente que ya coincide con lo vigente. */

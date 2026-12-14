@@ -252,4 +252,33 @@ describe('ventana de HC-04 por modalidad (R2)', function () {
 
         expect($this->modality->fresh()->valid_profile->dayEnd)->toBe('21:00');
     });
+
+    it('RC-07: un pendiente forjado con otras claves del perfil solo guarda los campos de la ventana', function () {
+        $id = $this->modality->getKey();
+        $before = $this->modality->fresh()->valid_profile;
+
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['window' => [$id => ['day_end' => '22:00', 'uses_rooms' => false, 'staffing_mode' => 'forjado']]]])
+            ->set('reason', 'Intento de colar otras claves.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        $after = $this->modality->fresh()->valid_profile;
+        expect($after->usesRooms)->toBe($before->usesRooms)
+            ->and($after->staffingMode)->toBe($before->staffingMode)
+            ->and($after->dayEnd)->toBe('22:00');
+    });
+
+    it('RC-07: un pendiente forjado que no es arreglo o con días inválidos responde con error de validación', function () {
+        $id = $this->modality->getKey();
+
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['window' => [$id => 'x']]])
+            ->set('reason', 'Intento con un tipo inesperado.')->call('saveRuleChanges')->assertHasErrors('pending');
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['window' => [$id => ['days' => [1, 9]]]]])
+            ->set('reason', 'Intento con un día inválido.')->call('saveRuleChanges')->assertHasErrors('pending');
+
+        expect($this->modality->fresh()->valid_profile->dayEnd)->toBe('21:00');
+    });
+
+    it('RC-07: guardar la ventana avisa que aplica a toda la modalidad', function () {
+        rulesPage($this->admin, 'HC-04')->call('setWindow', $this->modality->getKey(), 'day_end', '22:00')
+            ->set('reason', 'Ampliar la ventana de la tarde.')->call('saveRuleChanges')->assertHasNoErrors();
+    });
 });
