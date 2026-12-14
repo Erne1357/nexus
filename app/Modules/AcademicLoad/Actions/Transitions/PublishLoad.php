@@ -12,6 +12,7 @@ use App\Modules\AcademicLoad\Queries\ReanalysisCycleQuery;
 use App\Modules\AcademicLoad\Rules\SnapshotDiff;
 use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Faculty\Actions\SyncPublishedTeaching;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +78,7 @@ final class PublishLoad
                 'payload' => $payload,
                 'diff' => $diff,
                 'reason' => $reason,
+                'rule_config' => app(RuleConfig::class)->snapshot(),
                 'created_by' => $actor->getKey(),
             ]);
             // `created_at` no es asignable en masa: se pone aparte para que la versión y la publicación lleven el mismo instante.
