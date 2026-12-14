@@ -236,15 +236,14 @@ it('C5: con la carga de A apagada y la de B viva en Avisa, manda el más estrict
 
 it('S8: ruleStateForGroups cuenta el departamento extra', function () {
     $snapshot = RuleConfig::factory()->snapshot();
-    $snapshot['departments']['D9']['HC-10'] = 'off';
-    $relaxed = RuleConfig::fromSnapshot($snapshot);
+    $snapshot['base']['HC-10'] = 'off';
+    $snapshot['departments']['D2']['HC-10'] = 'blocks';
 
     $state = States::builder()
-        ->ruleConfig($relaxed)
+        ->ruleConfig(RuleConfig::fromSnapshot($snapshot))
         ->group(States::group('A', department: 'D1'))
         ->build();
 
-    expect($state->ruleStateForGroups('HC-10', ['A']))->toBe(RuleState::Blocks)
-        ->and($state->ruleStateForGroups('HC-10', ['A'], ['D9']))->toBe(RuleState::Blocks)
-        ->and($state->ruleStateForGroups('HC-10', [], ['D9']))->toBe(RuleState::Off);
+    expect($state->ruleStateForGroups('HC-10', ['A']))->toBe(RuleState::Off)
+        ->and($state->ruleStateForGroups('HC-10', ['A'], ['D2']))->toBe(RuleState::Blocks);
 });
