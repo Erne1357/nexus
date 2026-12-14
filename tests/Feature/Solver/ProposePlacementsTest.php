@@ -4,7 +4,9 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -373,6 +375,14 @@ it('rechaza un motor que no revisa reglas duras, varias alternativas sin HC-03 y
     };
 })->with(['motor', 'sin HC-03', 'fijar un fijo', 'fijar vacío', 'fijar otras horas'])->throws(InvalidArgumentException::class);
 
+it('HC-03 en Avisa rechaza pedir varias alternativas', function () {
+    $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
+    $warned = SolverInput::fromArray([...$base->toArray(), 'version' => 2, 'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'warns']]);
+
+    expect(fn () => placementsAction()->propose($warned, PhpHeuristicEngine::KEY, 2))
+        ->toThrow(InvalidArgumentException::class, 'Bloquea');
+});
+
 it('sin HC-03 se puede pedir una sola alternativa', function () {
     $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
 
@@ -381,6 +391,7 @@ it('sin HC-03 se puede pedir una sola alternativa', function () {
 });
 
 it('desde la base: arma la entrada de los grupos pedidos, propone para un grupo virtual y no escribe nada', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
     $term = Term::factory()->create(['starts_on' => '2027-01-18']);
     $campus = Campus::factory()->create(['code' => 'P1']);
     $department = Department::factory()->create();

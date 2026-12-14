@@ -2,6 +2,7 @@
 
 namespace App\Modules\Solver\Actions;
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Solver\Contract\GroupInput;
@@ -116,8 +117,10 @@ final class ProposePlacements
             throw new InvalidArgumentException("El motor «{$engine->label()}» no revisa las reglas duras: no sirve para proponer acomodos.");
         }
 
-        if ($alternatives > 1 && ! in_array('HC-03', $base->hardRules, true)) {
-            throw new InvalidArgumentException('Para pedir varias alternativas, HC-03 tiene que estar activa: las horas ya propuestas se apartan con cohortes.');
+        $departmentIds = array_values(array_unique(array_map(fn (GroupInput $group): string => $group->departmentId, array_filter($base->groups, fn (GroupInput $group): bool => $group->movable))));
+
+        if ($alternatives > 1 && $base->rules()->stateOf('HC-03', $departmentIds) !== RuleState::Blocks) {
+            throw new InvalidArgumentException('Para pedir varias alternativas, HC-03 tiene que estar en Bloquea: las horas ya propuestas se apartan con cohortes.');
         }
 
         if ($this->clock !== null && $engine instanceof AcceptsClock) {

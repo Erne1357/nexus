@@ -4,15 +4,20 @@ namespace App\Modules\Solver\Queries;
 
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Enums\ConflictRuleKind;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\AvailabilityKind;
 use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Rules\Cohorts;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
+use App\Modules\Scheduling\Rules\OuterWindow as SchedulingOuterWindow;
 use App\Modules\Scheduling\Rules\TeacherHourLimit;
 use App\Modules\Scheduling\Validation\Minutes;
 use App\Modules\Scheduling\Validation\ScheduleState;
@@ -20,8 +25,10 @@ use App\Modules\Scheduling\Validation\State\StateGroup;
 use App\Modules\Scheduling\Validation\State\StateSession;
 use App\Modules\Solver\Contract\CampusGrid;
 use App\Modules\Solver\Contract\GroupInput;
+use App\Modules\Solver\Contract\OuterWindow;
 use App\Modules\Solver\Contract\RoomAgreement;
 use App\Modules\Solver\Contract\RoomInput;
+use App\Modules\Solver\Contract\RuleSettings;
 use App\Modules\Solver\Contract\Scope;
 use App\Modules\Solver\Contract\ScopeKind;
 use App\Modules\Solver\Contract\SessionKind;
@@ -59,19 +66,22 @@ use InvalidArgumentException;
  *   fijo, igual que arriba.
  *
  * Los parámetros: traslado `staffing.min_campus_travel_minutes` (SC-09), tiempo máximo de SolverSettings, reglas duras
- * HC-01 a HC-13 y los pesos de `solver.soft_weights` (por omisión, los de la tabla SC de docs/dominio/reglas-de-negocio.md). Los bloques preferidos
+ * (RC-01: salen del catálogo y de la configuración viva de los choques, 7b) y los pesos de `solver.soft_weights` (por omisión, los de la tabla SC de docs/dominio/reglas-de-negocio.md). Los bloques preferidos
  * del docente (`preferred`) los lee de Faculty porque la foto no los trae, y los salones por defecto por materia
  * (`subject_room_defaults`) quedan vacíos mientras la foto no los traiga.
  */
 final class BuildSolverInput
 {
-    /** @var list<string> */
-    public const array HARD_RULES = ['HC-01', 'HC-02', 'HC-03', 'HC-04', 'HC-05', 'HC-06', 'HC-07', 'HC-08', 'HC-09', 'HC-10', 'HC-11', 'HC-12', 'HC-13'];
-
     /** El prefijo del id de un grupo virtual (`new:<materia>:<campus>:<carrera>`; acordado con la 8.3b): nunca se escribe en la base. */
     public const string VIRTUAL_PREFIX = 'new:';
 
-    public function __construct(private readonly ScheduleStateQuery $states) {}
+    /** Las reglas duras que el motor entiende en la base (HC-01 a HC-13); el resto las evalúa PHP. */
+    private const int ENGINE_RULES = 13;
+
+    /**
+     * `RuleConfig` es la configuración viva (C9): una corrida de departamento es de cargas no publicadas.
+     */
+    public function __construct(private readonly ScheduleStateQuery $states, private readonly RuleConfig $rules) {}
 
     /**
      * La carga del departamento en la modalidad: los grupos activos de sus materias, en todos los campus.
@@ -229,6 +239,10 @@ final class BuildSolverInput
 
         $settings = SolverSettings::fromSettings();
 
+        $groupInputs = [...array_map(fn (StateGroup $group): GroupInput => $this->groupInput($state, $group, isset($movable[$group->id]), $keys[$group->id] ?? [], $usesRooms), $included), ...$extras];
+        $roomInputs = $usesRooms ? $this->rooms($state, $campusIds, $roomIds, $includedIds) : [];
+        $departmentIds = $this->departmentIds($groupInputs, $roomInputs);
+
         $input = new SolverInput(
             SolverInput::VERSION,
             $runId,
@@ -239,17 +253,121 @@ final class BuildSolverInput
             new Scope(ScopeKind::from($scope->value), $scopeId),
             (int) $state->setting('staffing.min_campus_travel_minutes', CampusTravel::DEFAULT_MINUTES),
             max(0, $profile->weeklyHoursTolerance ?? (int) $state->setting('scheduling.weekly_hours_tolerance', 0)),
-            [...array_map(fn (StateGroup $group): GroupInput => $this->groupInput($state, $group, isset($movable[$group->id]), $keys[$group->id] ?? [], $usesRooms), $included), ...$extras],
+            $groupInputs,
             $this->teachers($state, $term, $included, $includedIds, $movable, $extraTeachers),
-            $usesRooms ? $this->rooms($state, $campusIds, $roomIds, $includedIds) : [],
+            $roomInputs,
             $agreements,
             [],
-            self::HARD_RULES,
+            $this->hardRules(),
             new SoftWeights($settings->softWeightsByRule()),
             new SolverOptions,
+            [],
+            $this->ruleSettings($departmentIds),
+            $this->outerWindow($groupInputs),
         );
 
         return new SolverInputBuild($input, $this->commonCoreWarnings($state, $active, $movable, $cohorts));
+    }
+
+    /**
+     * RC-01 y RC-03: las reglas duras que el motor entiende y que Bloquean en la base, más las que llevan candado (HC-08
+     * sigue limitando al motor con `remaining_hours` aunque esté en Avisa; el estado real viaja en `rule_states`). Sin
+     * lista literal: sale del catálogo.
+     *
+     * @return list<string>
+     */
+    private function hardRules(): array
+    {
+        $ids = [];
+
+        foreach (ConflictRuleCatalog::all() as $id => $definition) {
+            if ($definition->kind === ConflictRuleKind::Hard
+                && in_array('motor', $definition->appliesTo, true)
+                && ($definition->lock !== null || $this->rules->stateFor($id) === RuleState::Blocks)) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Los departamentos de la corrida: los de sus grupos y los dueños de sus salones (S8).
+     *
+     * @param  list<GroupInput>  $groups
+     * @param  list<RoomInput>  $rooms
+     * @return list<string>
+     */
+    private function departmentIds(array $groups, array $rooms): array
+    {
+        $ids = array_merge(
+            array_map(fn (GroupInput $group): string => $group->departmentId, $groups),
+            array_filter(array_map(fn (RoomInput $room): ?string => $room->ownerDepartmentId, $rooms)),
+        );
+
+        $ids = array_values(array_unique($ids));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * RC-01, RC-02 y C8: los estados de la base, el estado efectivo de cada departamento de la corrida solo si difiere de la
+     * base y los parámetros ya resueltos. Un parámetro que ningún módulo declaró vale lo de fábrica del contrato.
+     *
+     * @param  list<string>  $departmentIds
+     */
+    private function ruleSettings(array $departmentIds): RuleSettings
+    {
+        $base = [];
+        $departments = [];
+
+        for ($n = 1; $n <= self::ENGINE_RULES; $n++) {
+            $id = sprintf('HC-%02d', $n);
+            $base[$id] = $this->rules->stateFor($id);
+
+            foreach ($departmentIds as $departmentId) {
+                $state = $this->rules->stateFor($id, [$departmentId]);
+
+                if ($state !== $base[$id]) {
+                    $departments[$departmentId][$id] = $state;
+                }
+            }
+        }
+
+        $params = $this->rules->snapshot()['params'];
+
+        $weights = [];
+        foreach (is_array($params['scheduling.warn_weights'] ?? null) ? $params['scheduling.warn_weights'] : [] as $field => $weight) {
+            $weights[strtoupper(str_replace('_', '-', (string) $field))] = max(0, min(RuleSettings::MAX_WARN_WEIGHT, (int) $weight));
+        }
+
+        $types = $params['scheduling.lab_space_types'] ?? null;
+
+        return new RuleSettings(
+            $base,
+            $departments,
+            $weights,
+            max(0, min(100, (int) ($params['scheduling.room_capacity_overbooking_pct'] ?? 0))),
+            is_array($types) && $types !== [] ? array_values(array_map('strval', $types)) : RuleSettings::DEFAULT_PRACTICE_SPACE_TYPES,
+        );
+    }
+
+    /**
+     * C13: el límite exterior (art. 157) solo viaja si HC-04 deja de Bloquear en la base o en el departamento de algún grupo.
+     *
+     * @param  list<GroupInput>  $groups
+     */
+    private function outerWindow(array $groups): ?OuterWindow
+    {
+        $departments = array_values(array_unique(array_map(fn (GroupInput $group): string => $group->departmentId, $groups)));
+
+        if ($this->rules->stateFor('HC-04') === RuleState::Blocks
+            && array_filter($departments, fn (string $id): bool => $this->rules->stateFor('HC-04', [$id]) !== RuleState::Blocks) === []) {
+            return null;
+        }
+
+        return new OuterWindow(Minutes::format(SchedulingOuterWindow::START), Minutes::format(SchedulingOuterWindow::END), SchedulingOuterWindow::WEEKDAYS);
     }
 
     /**
