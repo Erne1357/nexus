@@ -365,7 +365,7 @@ it('SV-08: con el servicio configurado pero caído, falla de una vez sin gastar 
 })->with([
     'sin conexión' => ['connection-lost'],
     'error interno (500)' => [['status' => 500, 'body' => 'Internal Server Error']],
-    'otra versión del contrato' => [['status' => 200, 'body' => ['status' => 'ok', 'version' => '9.0.0', 'contract_versions' => [2], 'runs_in_progress' => 0]]],
+    'otra versión del contrato' => [['status' => 200, 'body' => ['status' => 'ok', 'version' => '9.0.0', 'contract_versions' => [3], 'runs_in_progress' => 0]]],
 ]);
 
 it('reintenta una consulta que perdió la conexión y sigue con la corrida', function () {
@@ -464,7 +464,7 @@ it('la salud dice si el servicio responde y entiende la versión del contrato', 
 
     Http::fake(['solver.test/health' => Http::sequence()
         ->push($health['body'])
-        ->push([...$health['body'], 'contract_versions' => [2]])
+        ->push([...$health['body'], 'contract_versions' => [3]])
         ->pushFailedConnection()]);
 
     expect($client->health())->toBeTrue()

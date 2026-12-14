@@ -40,7 +40,7 @@ final class FixedEngine implements SolverEngine
 
     public function supportedVersions(): array
     {
-        return [SolverInput::VERSION];
+        return SolverInput::SUPPORTED_VERSIONS;
     }
 
     public function checksHardRules(): bool
@@ -95,7 +95,7 @@ final class FixedEngine implements SolverEngine
         }
 
         return new SolverOutput(
-            version: SolverInput::VERSION,
+            version: $input->version,
             runId: $input->runId,
             status: RunStatus::Partial,
             sessions: $sessions,

@@ -4,10 +4,14 @@ namespace App\Modules\Solver\Contract;
 
 use App\Modules\Scheduling\Rules\Cohorts;
 
-/** La entrada del motor de horarios, versión 1 (docs/arquitectura/solver.md, «Contrato JSON»). */
+/** La entrada del motor de horarios, versiones 1 y 2 (docs/arquitectura/solver.md, «Contrato JSON»). */
 final readonly class SolverInput
 {
-    public const VERSION = 1;
+    /** La versión que PHP escribe. */
+    public const VERSION = 2;
+
+    /** Las que `fromArray` lee (corridas guardadas en `input_json` pueden ser v1). */
+    public const SUPPORTED_VERSIONS = [1, 2];
 
     /**
      * @param  list<CampusGrid>  $campuses
@@ -38,7 +42,15 @@ final readonly class SolverInput
         public SoftWeights $softWeights,
         public SolverOptions $options,
         public array $hintSessions = [],
+        public ?RuleSettings $ruleSettings = null,
+        public ?OuterWindow $outerWindow = null,
     ) {}
+
+    /** Los estados de los choques: los de v2 o, en una entrada v1, los derivados de `hard_rules`. */
+    public function rules(): RuleSettings
+    {
+        return $this->ruleSettings ?? RuleSettings::derivedFromHardRules($this->hardRules);
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -46,8 +58,8 @@ final readonly class SolverInput
     public static function fromArray(array $data, string $path = ''): self
     {
         $version = ContractFields::int($data, 'version', $path, 0);
-        if ($version !== self::VERSION) {
-            throw ContractException::at(ContractFields::path($path, 'version'), 'versión no soportada: '.$version.' (se soporta '.self::VERSION.')');
+        if (! in_array($version, self::SUPPORTED_VERSIONS, true)) {
+            throw ContractException::at(ContractFields::path($path, 'version'), 'versión no soportada: '.$version.' (se soporta 1 o 2)');
         }
 
         $input = new self(
@@ -69,6 +81,10 @@ final readonly class SolverInput
             SoftWeights::fromArray(ContractFields::object($data, 'soft_weights', $path), ContractFields::path($path, 'soft_weights')),
             SolverOptions::fromArray(is_array($data['options'] ?? null) ? $data['options'] : [], ContractFields::path($path, 'options')),
             ContractFields::objects($data, 'hint_sessions', $path, HintSession::class, false),
+            $version >= 2 ? RuleSettings::fromArray($data, $path) : null,
+            $version >= 2 && ContractFields::has($data, 'outer_window')
+                ? OuterWindow::fromArray(ContractFields::object($data, 'outer_window', $path), ContractFields::path($path, 'outer_window'))
+                : null,
         );
 
         $input->assertConsistent($path);
@@ -229,6 +245,13 @@ final readonly class SolverInput
 
         if ($this->hintSessions !== []) {
             $array['hint_sessions'] = $each($this->hintSessions);
+        }
+
+        if ($this->version >= 2) {
+            $array = [...$array, ...($this->ruleSettings?->toArray() ?? [])];
+            if ($this->outerWindow !== null) {
+                $array['outer_window'] = $this->outerWindow->toArray();
+            }
         }
 
         return $array;

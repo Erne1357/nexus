@@ -436,7 +436,7 @@ final class ProposePlacements
     private function output(SolverInput $base, SolverOutput $engineOutput, array $placement, SoftScore $score, array $tolerated): SolverOutput
     {
         return new SolverOutput(
-            version: SolverInput::VERSION,
+            version: $base->version,
             runId: $base->runId,
             status: $tolerated === [] ? RunStatus::Feasible : RunStatus::Partial,
             sessions: $placement,
