@@ -104,7 +104,19 @@ it('el art. 147 es citable como candado: documento oficial y no sustituido', fun
 it('los nueve documentos de frente están en el catálogo con artículos de ids únicos', function () {
     $documents = GuidelineCatalog::documents();
 
-    expect($documents)->toHaveCount(9);
+    $slugs = array_map(fn ($document) => $document->slug, $documents);
+
+    expect($slugs)->toContain(
+        'reglamento-docente-tecnm',
+        'manual-lineamientos-tecnm-2015',
+        'calendario-academico-2026-2027',
+        'circular-045-2024-regularizacion-modalidades',
+        'aviso-privacidad-tecnm-2026',
+        'lgpdppso-2025',
+        'lineamiento-edd-2026',
+        'criterios-compactacion-plazas-tecnm',
+        'reglamento-estudiantes-tecnm',
+    );
 
     foreach ($documents as $document) {
         $ids = array_map(fn ($article) => $article->id, $document->articles);
