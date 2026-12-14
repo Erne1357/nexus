@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from itertools import combinations
 
 from app.contract.input import CampusGrid
+from app.contract.rules import OuterWindow
 
 #: El sábado: un juego de días sin sábado va antes que uno con sábado.
 SATURDAY = 6
@@ -44,13 +45,23 @@ class Grid:
     uses_rooms: bool
 
     @classmethod
-    def of(cls, campus: CampusGrid) -> "Grid":
+    def of(cls, campus: CampusGrid, outer: OuterWindow | None = None) -> "Grid":
+        """La rejilla del campus; con `outer`, la ancha: la unión de la ventana del campus y la exterior de HC-04
+        (art. 157), con los bloques alineados a los del campus y los días de las dos."""
+        start, end = minutes(campus.day_start), minutes(campus.day_end)
+        days = set(campus.days)
+        if outer is not None:
+            size = campus.block_minutes
+            start -= (max(0, start - minutes(outer.day_start)) // size) * size
+            end += (max(0, minutes(outer.day_end) - end) // size) * size
+            days |= set(outer.days)
+
         return cls(
             code=campus.code,
             block_minutes=campus.block_minutes,
-            start=minutes(campus.day_start),
-            end=minutes(campus.day_end),
-            days=tuple(sorted(set(campus.days))),
+            start=start,
+            end=end,
+            days=tuple(sorted(days)),
             uses_rooms=campus.uses_rooms,
         )
 

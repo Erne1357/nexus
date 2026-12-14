@@ -364,7 +364,7 @@ def unit_counts(group: GroupInput, grid: Grid, data: ModelData) -> list[int]:
         return [required // unit]
 
     counts = [count for count in (required // unit, required // unit + 1) if count >= 1]
-    if data.active("HC-12"):
+    if data.active("HC-12", data.group_departments(group)):
         counts = [count for count in counts if abs(count * unit - required) <= data.tolerance]
 
     return sorted(counts, key=lambda count: (abs(count * unit - required), count))
@@ -390,12 +390,17 @@ def _domain(
     model: cp_model.CpModel, data: ModelData, group: GroupInput, variables: Variables, budget: BuildBudget, index: int
 ) -> GroupDomain:
     grid = data.grids[group.campus_code]
-    lab_practice = grid.uses_rooms and group.needs_lab and group.practice_hours > 0 and data.active("HC-06")
+    lab_practice = (
+        grid.uses_rooms
+        and group.needs_lab
+        and group.practice_hours > 0
+        and data.active("HC-06", data.group_departments(group))
+    )
     domain = GroupDomain(
         group=group,
         grid=grid,
         lab_practice=lab_practice,
-        threshold=group.capacity if data.active("HC-05") else 0,
+        threshold=data.min_capacity(group) if data.active("HC-05", data.group_departments(group)) else 0,
         pool=_pool_of(data, group, variables),
     )
     rooms, static_rejected = _static_rooms(data, group) if grid.uses_rooms else ([], Counter())
@@ -490,10 +495,10 @@ def _static_rooms(data: ModelData, group: GroupInput) -> tuple[list[str], Counte
     for room_id in data.rooms_by_campus.get(group.campus_code, []):
         if candidates and room_id not in candidates:
             continue
-        if data.active("HC-05") and data.rooms[room_id].capacity < group.capacity:
+        if data.active("HC-05", data.group_departments(group)) and not data.fits_capacity(room_id, group):
             rejected["HC-05"] += 1
         elif (
-            data.active("HC-10")
+            data.active("HC-10", data.room_departments(group, room_id))
             and data.needs_loan(room_id, group.department_id)
             and not data.has_loans(room_id, group.department_id, group.id)
         ):
@@ -521,12 +526,16 @@ def _check_window(
     teacher = group.teacher_id
 
     if teacher is not None:
-        if data.active("HC-09") and overlaps(data.teacher_unavailable.get(teacher, {}).get(day, []), start, end):
+        if data.active("HC-09", data.group_departments(group)) and overlaps(
+            data.teacher_unavailable.get(teacher, {}).get(day, []), start, end
+        ):
             return _WindowCheck("HC-09")
         if data.active("HC-01") and overlaps(data.teacher_fixed.get(teacher, {}).get(day, []), start, end):
             return _WindowCheck("HC-01")
-    if data.active("HC-03") and any(
-        overlaps(data.cohort_fixed.get(cohort, {}).get(day, []), start, end) for cohort in group.cohorts
+    if any(
+        data.active("HC-03", data.cohort_departments.get(cohort, ()))
+        and overlaps(data.cohort_fixed.get(cohort, {}).get(day, []), start, end)
+        for cohort in group.cohorts
     ):
         return _WindowCheck("HC-03")
     if not grid.uses_rooms:
@@ -540,7 +549,7 @@ def _check_window(
     eligible = []
     rejected: Counter[str] = Counter()
     for room_id in rooms:
-        reason = data.room_reason(room_id, group.department_id, day, start, end, group.id)
+        reason = data.room_check(room_id, group, day, start, end).blocked_by
         if reason is None:
             eligible.append(room_id)
         else:

@@ -342,9 +342,13 @@ def _fitting(data: ModelData, window: _Window) -> list[str]:
         return (
             room.campus_code == group.campus_code
             and (not allowed or room_id in allowed)
-            and (not data.active("HC-05") or room.capacity >= group.capacity)
-            and (not window.practice or not data.active("HC-06") or data.is_practice_space(room_id))
-            and data.room_reason(room_id, group.department_id, window.day, window.start, window.end, group.id) is None
+            and (not data.active("HC-05", data.group_departments(group)) or data.fits_capacity(room_id, group))
+            and (
+                not window.practice
+                or not data.active("HC-06", data.group_departments(group))
+                or data.is_practice_space(room_id)
+            )
+            and data.room_check(room_id, group, window.day, window.start, window.end).blocked_by is None
         )
 
     return sorted(

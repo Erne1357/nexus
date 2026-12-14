@@ -205,7 +205,8 @@ class _Builder:
                 if key not in touched:
                     continue
                 spans = self.variables.cohorts.spans(key, day)
-                self._gap("SC-01", f"{key}:{day}", spans, fixed.get((key, day), []), self.data.active("HC-03"))
+                exclusive = self.data.active("HC-03", self.data.cohort_departments.get(key, ()))
+                self._gap("SC-01", f"{key}:{day}", spans, fixed.get((key, day), []), exclusive)
                 self._check("SC-01")
 
     def _gap(self, rule: str, name: str, spans: list[Span], fixed: list[Fixed], exclusive: bool) -> None:
