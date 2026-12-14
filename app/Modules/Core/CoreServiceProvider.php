@@ -46,6 +46,7 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\Stage;
 use App\Modules\Core\Enums\StageStatus;
 use App\Modules\Core\Enums\UserAccess;
@@ -86,6 +87,7 @@ use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\PermissionSet;
 use App\Modules\Core\Models\PositionMailbox;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
@@ -375,6 +377,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
                 'validated_at' => 'Validado', 'validated_by' => 'Validado por', 'resolved_at' => 'Resuelto', 'resolved_by' => 'Resuelto por',
                 'resolution_note' => 'Nota de la resolución', 'follows_factory' => 'Sigue lo de fábrica',
             ],
+            RuleSetting::class => ['rule' => 'Regla', 'state' => ['Estado', RuleState::class]],
             Setting::class => ['key' => 'Parámetro', 'value' => 'Valor', 'scope' => 'Alcance', 'scope_id' => 'Alcance (registro)'],
             Term::class => ['code' => 'Clave', 'name' => 'Nombre', 'starts_on' => 'Inicio del periodo', 'ends_on' => 'Fin del periodo', 'is_current' => 'Periodo vigente'],
             TermStage::class => ['status' => ['Estado', StageStatus::class]],
