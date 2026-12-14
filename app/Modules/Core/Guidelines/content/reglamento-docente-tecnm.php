@@ -284,8 +284,15 @@ return [
         ],
         [
             'ref' => 'art. 154',
-            'title' => 'Jornada y franja diaria de actividades',
-            'quote' => '«La jornada de trabajo, podrá ser continua o discontinua» y «El inicio y terminación de las actividades docentes diarias ... será de las 7 a las 22 horas de lunes a viernes, excepto en aquellos Institutos en que así lo convengan las autoridades y el personal docente»',
+            'title' => 'Jornada continua o discontinua',
+            'quote' => '«La jornada de trabajo, podrá ser continua o discontinua de acuerdo a las necesidades del Instituto Tecnológico correspondiente.»',
+            'summary' => 'La jornada del docente puede ser continua o discontinua según las necesidades del Instituto; Nexus no la restringe.',
+            'applications' => [],
+        ],
+        [
+            'ref' => 'art. 157',
+            'title' => 'Horario diario de actividades',
+            'quote' => '«El inicio y terminación de las actividades docentes diarias de los Institutos Tecnológicos, será de las 7 a las 22 horas de lunes a viernes, excepto en aquellos Institutos en que así lo convengan las autoridades y el personal docente de que se trate»',
             'summary' => 'Rejilla de horarios: lunes a viernes, 7:00 a 22:00 por defecto; otra franja requiere convenio con el docente. Se puede configurar por campus.',
             'applications' => [
                 [
@@ -293,14 +300,6 @@ return [
                     'explanation' => 'Los horarios caben en una ventana configurable por modalidad. El reglamento permite de 7 a 22 h; Nexus viene con 7 a 21 y se puede cambiar.',
                     'verdict' => 'complies',
                 ],
-            ],
-        ],
-        [
-            'ref' => 'art. 157',
-            'title' => 'Jornada y franja diaria de actividades',
-            'quote' => '«La jornada de trabajo, podrá ser continua o discontinua» y «El inicio y terminación de las actividades docentes diarias ... será de las 7 a las 22 horas de lunes a viernes, excepto en aquellos Institutos en que así lo convengan las autoridades y el personal docente»',
-            'summary' => 'Rejilla de horarios: lunes a viernes, 7:00 a 22:00 por defecto; otra franja requiere convenio con el docente. Se puede configurar por campus.',
-            'applications' => [
                 [
                     'rules' => ['PS-01', 'PS-03', 'MS2', 'HC-04'],
                     'explanation' => 'El reglamento fija el horario de lunes a viernes. Por convenio institucional, Nexus usa el sábado en EAD y en los campus que lo traen en sus días.',
@@ -312,9 +311,9 @@ return [
         ],
         [
             'ref' => 'art. 155',
-            'title' => 'Máximo de tres materias diferentes',
-            'quote' => '«en ningún caso se les asignarán más de tres materias diferentes.»',
-            'summary' => 'Regla dura de asignación: ningún docente (asignatura o carrera) con más de 3 materias distintas en su carga. Se cuentan materias diferentes, no grupos.',
+            'title' => 'Plaza de asignatura: 1 a 19 horas y máximo de tres materias',
+            'quote' => '«laborarán según las horas consideradas en su nombramiento, entre 1 y 19 horas, y en ningún caso se les asignarán más de tres materias diferentes.»',
+            'summary' => 'Profesores y técnicos docentes de asignatura laboran de 1 a 19 horas según su nombramiento y no se les asignan más de tres materias diferentes.',
             'applications' => [
                 [
                     'rules' => ['PL-05'],
@@ -331,9 +330,9 @@ return [
         ],
         [
             'ref' => 'art. 156',
-            'title' => 'Máximo de tres materias diferentes',
-            'quote' => '«en ningún caso se les asignarán más de tres materias diferentes.»',
-            'summary' => 'Regla dura de asignación: ningún docente (asignatura o carrera) con más de 3 materias distintas en su carga. Se cuentan materias diferentes, no grupos.',
+            'title' => 'Jornada de carrera y máximo de tres materias',
+            'quote' => '«De tiempo completo, 40 horas a la semana; de tres cuartos de tiempo, 30 horas a la semana; de medio tiempo, 20 horas a la semana. En ningún caso se les asignará más de tres materias diferentes.»',
+            'summary' => 'Docentes de carrera laboran 40, 30 o 20 horas a la semana según su plaza y no se les asignan más de tres materias diferentes. Se cuentan materias diferentes, no grupos.',
             'applications' => [
                 [
                     'rules' => ['HC-24'],
