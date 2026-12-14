@@ -1,9 +1,11 @@
 <?php
 
+use App\Modules\Academic\Models\Career;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
@@ -56,6 +58,8 @@ describe('quién entra', function () {
         'jefe de departamento' => [Role::JefeDepartamento, fn () => ['department_id' => departmentKey(10)]],
         'subdirección' => [Role::Subdireccion, fn () => []],
         'docente' => [Role::Docente, fn () => []],
+        'coordinador de carrera' => [Role::Coordinador, fn () => ['campus_id' => Campus::factory()->create()->id, 'career_id' => Career::factory()->create()->id]],
+        'jefe de proyecto docente de otro campus' => [Role::JefeProyectoDocente, fn () => ['campus_id' => Campus::factory()->create()->id, 'department_id' => departmentKey(20)]],
     ]);
 
     it('quien solo tiene core.guideline.view entra directo a Lineamientos y no ve Choques', function () {
@@ -64,6 +68,26 @@ describe('quién entra', function () {
 
         Livewire::actingAs($user)->test('scheduling::pages.rules')
             ->assertSet('tab', 'lineamientos')->assertDontSee('HC-01')->assertDontSeeHtml('data-testid="tab-choques"');
+    });
+
+    it('quien solo tiene core.guideline.view no sale de Lineamientos ni con ?tab=choques ni con showTab', function () {
+        positionOnlyWith(Role::JefeDepartamento, [CorePermission::GuidelineView]);
+        $user = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+
+        Livewire::withQueryParams(['tab' => 'choques'])->actingAs($user)->test('scheduling::pages.rules')
+            ->assertSet('tab', 'lineamientos')->assertDontSee('HC-01');
+
+        Livewire::actingAs($user)->test('scheduling::pages.rules')
+            ->call('showTab', 'choques')->assertSet('tab', 'lineamientos')->assertDontSee('HC-01')
+            ->call('showTab', 'lineamientos')->assertSet('tab', 'lineamientos');
+    });
+
+    it('con ambos permisos cambia entre Choques y Lineamientos', function () {
+        Livewire::actingAs($this->admin)->test('scheduling::pages.rules')
+            ->assertSet('tab', 'choques')->assertSee('HC-01')
+            ->call('showTab', 'lineamientos')->assertSet('tab', 'lineamientos')->assertDontSee('HC-01')
+            ->call('showTab', 'choques')->assertSet('tab', 'choques')->assertSee('HC-01')
+            ->call('showTab', 'otra')->assertSet('tab', 'choques');
     });
 
     it('la entrada «Reglas de la carga» aparece en Carga académica para el admin', function () {
@@ -78,6 +102,15 @@ describe('la lista de choques', function () {
             ->set('search', 'salón')->assertSee('HC-02')->assertDontSee('HC-09')
             ->set('search', '')->set('stateFilter', 'warns')->assertSee('HC-03')->assertDontSee('HC-01')
             ->set('stateFilter', '')->set('onlyExceptions', true)->assertSeeHtml('data-testid="rules-empty"');
+    });
+
+    it('filtra por estado blocks y off, e ignora un ?estado= inválido', function () {
+        Livewire::actingAs($this->admin)->test('scheduling::pages.rules')
+            ->set('stateFilter', 'blocks')->assertSee('HC-01')->assertDontSee('HC-03')
+            ->set('stateFilter', 'off')->assertDontSee('HC-01')->assertDontSee('HC-03');
+
+        Livewire::withQueryParams(['estado' => 'nada'])->actingAs($this->admin)->test('scheduling::pages.rules')
+            ->assertSee('HC-01')->assertSee('HC-03');
     });
 
     it('«solo con excepciones» deja las reglas que tienen una excepción por departamento', function () {
