@@ -240,6 +240,7 @@ Convenciones de ids de parámetros: el catálogo cita llaves de `SettingDefiniti
   - `it('etiqueta los tres estados')`: «Bloquea», «Avisa», «Apagado».
 - [ ] **Step 2: pruebas del catálogo** (`tests/Unit/Core/ConflictRuleCatalogTest.php`)
   - `it('RC-01: lista todos los choques de la tabla 5.1 en orden')`: `array_keys(ConflictRuleCatalog::all())` es exactamente `['HC-01','HC-02','HC-03',…,'HC-13','HC-22','HC-23','HC-24','SC-01',…,'SC-09']` (HC-01..HC-13 consecutivos).
+  - `it('cada id del catálogo de choques figura en reglas-de-negocio.md')`: recorre `ConflictRuleCatalog::all()` y comprueba `| {id} |` en `docs/dominio/reglas-de-negocio.md` (en `tests/Feature/Core/RuleConfigDocsTest.php`; 1e no puede escribirla porque el catálogo llega con esta tarea).
   - `it('RC-03: HC-01 y HC-02 son físicos y solo admiten Bloquea')`: `lock->kind` `physical`, `allowedStates` `[Blocks]`.
   - `it('RC-03: HC-08 y HC-24 llevan candado de lineamiento y no admiten Apagado')`: `lock->kind` `guideline`, `guidelineArticle` `reglamento-docente-tecnm#art-147` / `#art-156`, `allows(Off)` falso, `allows(Warns)` verdadero.
   - `it('C7: HC-03 y HC-12 arrancan en Avisa; HC-08, HC-23 y HC-24 también; el resto, Bloquea')`: recorre y compara `defaultState` con la tabla.
