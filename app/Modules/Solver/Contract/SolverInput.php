@@ -46,6 +46,22 @@ final readonly class SolverInput
         public ?OuterWindow $outerWindow = null,
     ) {}
 
+    /**
+     * Una v2 sin ninguna llave de estados (la que arma BuildSolverInput) equivale a v1: los estados salen de `hard_rules`.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function hasV2Keys(array $data): bool
+    {
+        foreach (['rule_states', 'department_rule_states', 'warn_weights', 'rule_params'] as $key) {
+            if (array_key_exists($key, $data)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Los estados de los choques: los de v2 o, en una entrada v1, los derivados de `hard_rules`. */
     public function rules(): RuleSettings
     {
@@ -81,7 +97,7 @@ final readonly class SolverInput
             SoftWeights::fromArray(ContractFields::object($data, 'soft_weights', $path), ContractFields::path($path, 'soft_weights')),
             SolverOptions::fromArray(is_array($data['options'] ?? null) ? $data['options'] : [], ContractFields::path($path, 'options')),
             ContractFields::objects($data, 'hint_sessions', $path, HintSession::class, false),
-            $version >= 2 ? RuleSettings::fromArray($data, $path) : null,
+            $version >= 2 && self::hasV2Keys($data) ? RuleSettings::fromArray($data, $path) : null,
             $version >= 2 && ContractFields::has($data, 'outer_window')
                 ? OuterWindow::fromArray(ContractFields::object($data, 'outer_window', $path), ContractFields::path($path, 'outer_window'))
                 : null,

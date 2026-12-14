@@ -115,3 +115,18 @@ it('contrato v2: una copia del input no pierde los estados', function () {
     expect($only->ruleSettings)->toBe($input->ruleSettings)->and($only->outerWindow)->toBe($input->outerWindow)
         ->and($only->version)->toBe(2);
 });
+
+it('contrato v2: una v2 sin llaves de estados sobrevive al round trip y deriva de hard_rules', function () {
+    $data = contractV2Fixture('input');
+    foreach (['rule_states', 'department_rule_states', 'warn_weights', 'rule_params'] as $key) {
+        unset($data[$key]);
+    }
+    $data['hard_rules'] = ['HC-01', 'HC-05'];
+
+    $input = SolverInput::fromArray($data);
+    $again = SolverInput::fromArray($input->toArray());
+
+    expect($again->version)->toBe(2)
+        ->and($again->rules()->stateOf('HC-05'))->toBe(RuleState::Blocks)
+        ->and($again->rules()->stateOf('HC-03'))->toBe(RuleState::Off);
+});
