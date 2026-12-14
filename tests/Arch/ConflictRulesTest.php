@@ -11,3 +11,15 @@ arch('RuleState y las familias de choques son enums de string')
         'App\Modules\Core\Enums\ConflictRuleKind',
     ])
     ->toBeStringBackedEnums();
+
+arch('RuleConfig es inmutable')
+    ->expect('App\Modules\Core\Support\RuleConfig')
+    ->toBeFinal()
+    ->toBeReadonly();
+
+it('RuleConfig se registra scoped, no singleton', function () {
+    $provider = file_get_contents(dirname(__DIR__, 2).'/app/Modules/Core/CoreServiceProvider.php');
+
+    expect($provider)->toContain('scoped(RuleConfig::class')
+        ->and($provider)->not->toContain('singleton(RuleConfig::class');
+});

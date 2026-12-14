@@ -103,12 +103,14 @@ use App\Modules\Core\Policies\ActivityPolicy;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
+use App\Modules\Core\Queries\RuleConfigQuery;
 use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Core\View\Components\Drawer;
 use App\Modules\Core\View\Components\EntityLink;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
@@ -207,6 +209,10 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
+
+        // `scoped`, no singleton: RuleConfig es inmutable pero refleja la base, y debe releerse en cada petición y en cada
+        // trabajo del worker (RC-01).
+        $this->app->scoped(RuleConfig::class, fn (Application $app): RuleConfig => $app->make(RuleConfigQuery::class)->current());
 
         // `scoped` por lo mismo: lee una vez por petición qué perfiles inician sesión (AC-21).
         $this->app->scoped(RoleAccess::class);
