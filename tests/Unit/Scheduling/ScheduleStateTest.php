@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Validation\Minutes;
@@ -154,4 +156,95 @@ it('HC-03: la foto puede decir en qué semestres del alumno tipo cuenta un grupo
     expect($ids($state->groupsOfSemester('PRES', 'C2', 'P1', 1)))->toBe(['A'])
         ->and($ids($state->groupsOfSemester('PRES', 'C2', 'P2', 1)))->toBe(['A', 'C'])
         ->and($ids($state->withTeacher('A', 'T1')->withSession('C', new SessionCandidate(1, '07:00', '08:00'))->groupsOfSemester('PRES', 'C2', 'P2', 1)))->toBe(['A', 'C']);
+});
+
+function configWith(string $rule, RuleState $state): RuleConfig
+{
+    $snapshot = RuleConfig::factory()->snapshot();
+    $snapshot['base'][$rule] = $state->value;
+
+    return RuleConfig::fromSnapshot($snapshot);
+}
+
+it('RC-05: una carga publicada usa su foto congelada y la reabierta usa la viva', function () {
+    $state = States::builder()
+        ->ruleConfig(configWith('HC-03', RuleState::Blocks))
+        ->load('PRES', 'D1', 'L-pub', configWith('HC-03', RuleState::Off))
+        ->load('PRES', 'D2', 'L-viva')
+        ->build();
+
+    expect($state->ruleConfigFor('L-pub')->stateFor('HC-03'))->toBe(RuleState::Off)
+        ->and($state->ruleConfigFor('L-viva')->stateFor('HC-03'))->toBe(RuleState::Blocks)
+        ->and($state->ruleConfigFor(null)->stateFor('HC-03'))->toBe(RuleState::Blocks);
+});
+
+it('S9: una carga publicada antes de la función usa la configuración de fábrica', function () {
+    $state = States::builder()
+        ->ruleConfig(configWith('HC-03', RuleState::Blocks))
+        ->load('PRES', 'D1', 'L-vieja', RuleConfig::factory())
+        ->build();
+
+    expect($state->ruleConfigFor('L-vieja')->stateFor('HC-03'))->toBe(RuleState::Warns);
+});
+
+it('sin configuración viva en la foto, ruleConfigFor devuelve la de fábrica', function () {
+    expect(States::builder()->build()->ruleConfigFor(null)->stateFor('HC-03'))->toBe(RuleState::Warns);
+});
+
+it('loadIdOf e isFrozen salen del departamento que imparte y la modalidad del grupo', function () {
+    $state = States::builder()
+        ->group(States::group('A', department: 'D1'))
+        ->group(States::group('B', department: 'D2'))
+        ->group(States::group('C', department: 'D3'))
+        ->load('PRES', 'D1', 'L-pub', RuleConfig::factory())
+        ->load('PRES', 'D2', 'L-viva')
+        ->build();
+
+    expect($state->loadIdOf('A'))->toBe('L-pub')
+        ->and($state->isFrozen('A'))->toBeTrue()
+        ->and($state->loadIdOf('B'))->toBe('L-viva')
+        ->and($state->isFrozen('B'))->toBeFalse()
+        ->and($state->loadIdOf('C'))->toBeNull()
+        ->and($state->isFrozen('C'))->toBeFalse();
+});
+
+it('C5: ruleStateOf toma el más estricto entre las cargas y departamentos de los grupos', function () {
+    $state = States::builder()
+        ->ruleConfig(configWith('HC-03', RuleState::Blocks))
+        ->group(States::group('A', department: 'D1'))
+        ->group(States::group('B', department: 'D2'))
+        ->load('PRES', 'D1', 'L-pub', configWith('HC-03', RuleState::Off))
+        ->load('PRES', 'D2', 'L-viva')
+        ->build();
+
+    expect($state->ruleStateOf('HC-03', $state->groupOrFail('A')))->toBe(RuleState::Off)
+        ->and($state->ruleStateOf('HC-03', $state->groupOrFail('B')))->toBe(RuleState::Blocks)
+        ->and($state->ruleStateOf('HC-03', $state->groupOrFail('A'), $state->groupOrFail('B')))->toBe(RuleState::Blocks);
+});
+
+it('C5: con la carga de A apagada y la de B viva en Avisa, manda el más estricto', function () {
+    $state = States::builder()
+        ->group(States::group('A', department: 'D1'))
+        ->group(States::group('B', department: 'D2'))
+        ->load('PRES', 'D1', 'L-pub', configWith('HC-03', RuleState::Off))
+        ->load('PRES', 'D2', 'L-viva')
+        ->build();
+
+    expect($state->ruleStateForGroups('HC-03', ['A']))->toBe(RuleState::Off)
+        ->and($state->ruleStateForGroups('HC-03', ['A', 'B']))->toBe(RuleState::Warns);
+});
+
+it('S8: ruleStateForGroups cuenta el departamento extra', function () {
+    $snapshot = RuleConfig::factory()->snapshot();
+    $snapshot['departments']['D9']['HC-10'] = 'off';
+    $relaxed = RuleConfig::fromSnapshot($snapshot);
+
+    $state = States::builder()
+        ->ruleConfig($relaxed)
+        ->group(States::group('A', department: 'D1'))
+        ->build();
+
+    expect($state->ruleStateForGroups('HC-10', ['A']))->toBe(RuleState::Blocks)
+        ->and($state->ruleStateForGroups('HC-10', ['A'], ['D9']))->toBe(RuleState::Blocks)
+        ->and($state->ruleStateForGroups('HC-10', [], ['D9']))->toBe(RuleState::Off);
 });

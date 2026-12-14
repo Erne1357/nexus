@@ -6,7 +6,10 @@ use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\AcademicLoad\Queries\RoomLoansQuery;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
@@ -14,6 +17,8 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Queries\RuleConfigQuery;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Faculty\Enums\AvailabilityKind;
@@ -41,6 +46,7 @@ use App\Modules\Scheduling\Validation\State\StateSession;
 use App\Modules\Scheduling\Validation\State\StateSubject;
 use App\Modules\Scheduling\Validation\State\StateTeacher;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Lee de la base el ScheduleState de un periodo visto desde una modalidad (tarea 3.2; M1: la carga es por departamento
@@ -155,6 +161,8 @@ final class ScheduleStateQuery
             ->get(['key', 'value'])
             ->each(fn (Setting $setting) => $builder->setting($setting->key, $setting->value));
 
+        $this->addRuleConfigs($builder, $term, $groups);
+
         return $builder->build();
     }
 
@@ -259,6 +267,42 @@ final class ScheduleStateQuery
             ->get(['room_id', 'day', 'starts_at', 'ends_at', 'reason'])
             ->each(fn (RoomBlock $block) => $builder->block(new StateRoomBlock($block->room_id, $block->day,
                 Minutes::of($block->starts_at), Minutes::of($block->ends_at), (string) $block->reason)));
+    }
+
+    /**
+     * RC-05: la carga de cada grupo y su configuración de choques. Las publicadas traen la foto con que se publicaron (sin
+     * foto, la de fábrica: S9); las demás, y las reabiertas (C12), la viva. Una sola consulta de cargas y una de versiones.
+     *
+     * @param  Collection<int, Group>  $groups
+     */
+    private function addRuleConfigs(ScheduleStateBuilder $builder, Term $term, $groups): void
+    {
+        $builder->liveConfig(app(RuleConfigQuery::class)->current());
+
+        $pairs = $groups->map(fn (Group $group): string => $group->modality_id.'|'.$group->teachingDepartmentId())->unique()->all();
+
+        $loads = AcademicLoad::query()->where('term_id', $term->id)
+            ->whereIn('modality_id', $groups->pluck('modality_id')->unique()->all())
+            ->whereIn('department_id', $groups->map(fn (Group $group): string => $group->teachingDepartmentId())->unique()->all())
+            ->get(['id', 'modality_id', 'department_id', 'status', 'current_version'])
+            ->filter(fn (AcademicLoad $load): bool => in_array($load->modality_id.'|'.$load->department_id, $pairs, true));
+
+        $published = $loads->where('status', LoadStatus::Published);
+        $snapshots = $published->isEmpty() ? collect() : LoadSnapshot::query()
+            ->whereIn('academic_load_id', $published->pluck('id')->all())
+            ->get(['academic_load_id', 'version', 'rule_config'])
+            ->keyBy(fn (LoadSnapshot $snapshot): string => $snapshot->academic_load_id.'|'.$snapshot->version);
+
+        foreach ($loads as $load) {
+            $frozen = null;
+
+            if ($load->status === LoadStatus::Published) {
+                $photo = $snapshots->get($load->id.'|'.$load->current_version)?->rule_config;
+                $frozen = $photo === null ? RuleConfig::factory() : RuleConfig::fromSnapshot($photo);
+            }
+
+            $builder->load($load->modality_id, $load->department_id, $load->id, $frozen);
+        }
     }
 
     private static function stateGroup(Group $group): StateGroup

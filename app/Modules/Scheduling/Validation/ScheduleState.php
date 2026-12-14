@@ -2,7 +2,9 @@
 
 namespace App\Modules\Scheduling\Validation;
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Validation\State\StateGroup;
 use App\Modules\Scheduling\Validation\State\StateQuota;
 use App\Modules\Scheduling\Validation\State\StateRoom;
@@ -53,6 +55,9 @@ final class ScheduleState
      * @param  array<string, mixed>  $settings  parámetros (`staffing.extra_hours_tolerance`…)
      * @param  array<string, string>  $campusCodes  clave de cada campus, por id (para los mensajes)
      * @param  array<string, list<array{string, string, string, int}>>  $typicalStudentSemesters  por grupo, los [modalidad, campus, plan, semestre] del alumno tipo en que cuenta, si no es solo el suyo
+     * @param  array<string, string>  $loadIds  id de la carga por «modalidad|departamento que imparte» (M1)
+     * @param  array<string, RuleConfig>  $loadConfigs  configuración congelada de las cargas publicadas, por id de carga (RC-05)
+     * @param  RuleConfig|null  $liveConfig  la configuración viva; sin ella, la de fábrica
      */
     public function __construct(
         public readonly string $termId,
@@ -70,6 +75,9 @@ final class ScheduleState
         private readonly array $settings = [],
         private readonly array $campusCodes = [],
         private readonly array $typicalStudentSemesters = [],
+        private readonly array $loadIds = [],
+        private readonly array $loadConfigs = [],
+        private readonly ?RuleConfig $liveConfig = null,
     ) {
         foreach ($this->groups as $group) {
             if (! $group->isActive) {
@@ -269,6 +277,72 @@ final class ScheduleState
     public function setting(string $key, mixed $default = null): mixed
     {
         return $this->settings[$key] ?? $default;
+    }
+
+    /**
+     * RC-05: la configuración de choques de una carga. Una publicada con foto usa la congelada (si se publicó antes de
+     * la función, la foto es la de fábrica, S9); una reabierta, en re-análisis o sin publicar, y `null`, la viva (C12).
+     */
+    public function ruleConfigFor(?string $loadId): RuleConfig
+    {
+        if ($loadId !== null && isset($this->loadConfigs[$loadId])) {
+            return $this->loadConfigs[$loadId];
+        }
+
+        return $this->liveConfig ?? RuleConfig::factory();
+    }
+
+    /**
+     * La carga del grupo: la del departamento que lo imparte en su modalidad (M1); `null` si no hay carga.
+     */
+    public function loadIdOf(string $groupId): ?string
+    {
+        $group = $this->group($groupId);
+
+        return $group === null ? null : ($this->loadIds["{$group->modalityId}|{$group->departmentId}"] ?? null);
+    }
+
+    /**
+     * El grupo es de una carga publicada: usa la foto congelada de su configuración.
+     */
+    public function isFrozen(string $groupId): bool
+    {
+        $loadId = $this->loadIdOf($groupId);
+
+        return $loadId !== null && isset($this->loadConfigs[$loadId]);
+    }
+
+    public function configFor(string $groupId): RuleConfig
+    {
+        return $this->ruleConfigFor($this->loadIdOf($groupId));
+    }
+
+    /**
+     * RC-02 (C5 y S8): el estado de una regla para un conjunto de grupos. Toma el más estricto entre la configuración de
+     * la carga de cada grupo, vista con los departamentos que imparten todos los grupos más los extra (p. ej. el dueño
+     * del salón).
+     *
+     * @param  list<string>  $groupIds
+     * @param  list<string>  $extraDepartmentIds
+     */
+    public function ruleStateForGroups(string $rule, array $groupIds, array $extraDepartmentIds = []): RuleState
+    {
+        $groups = array_values(array_filter(array_map(fn (string $id): ?StateGroup => $this->group($id), $groupIds)));
+        $departments = array_values(array_unique([...array_map(fn (StateGroup $group): string => $group->departmentId, $groups), ...$extraDepartmentIds]));
+
+        if ($groups === []) {
+            return $this->ruleConfigFor(null)->stateFor($rule, $departments);
+        }
+
+        return RuleState::strictest(...array_map(
+            fn (StateGroup $group): RuleState => $this->configFor($group->id)->stateFor($rule, $departments),
+            $groups,
+        ));
+    }
+
+    public function ruleStateOf(string $rule, StateGroup ...$groups): RuleState
+    {
+        return $this->ruleStateForGroups($rule, array_map(fn (StateGroup $group): string => $group->id, $groups));
     }
 
     /**

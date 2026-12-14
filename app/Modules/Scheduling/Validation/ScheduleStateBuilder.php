@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Validation;
 
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Validation\State\StateGroup;
 use App\Modules\Scheduling\Validation\State\StateQuota;
 use App\Modules\Scheduling\Validation\State\StateRoom;
@@ -59,6 +60,14 @@ final class ScheduleStateBuilder
 
     /** @var array<string, list<array{string, string, string, int}>> */
     private array $typicalStudentSemesters = [];
+
+    /** @var array<string, string> */
+    private array $loadIds = [];
+
+    /** @var array<string, RuleConfig> */
+    private array $loadConfigs = [];
+
+    private ?RuleConfig $liveConfig = null;
 
     public function __construct(private readonly string $termId = 'term') {}
 
@@ -170,6 +179,33 @@ final class ScheduleStateBuilder
         return $this;
     }
 
+    /**
+     * La carga de un departamento en una modalidad (M1). Con `$frozen` es una carga publicada: usa esa foto de la
+     * configuración de choques (RC-05); sin ella, la viva.
+     */
+    public function load(string $modalityId, string $departmentId, string $loadId, ?RuleConfig $frozen = null): self
+    {
+        $this->loadIds["{$modalityId}|{$departmentId}"] = $loadId;
+
+        if ($frozen !== null) {
+            $this->loadConfigs[$loadId] = $frozen;
+        }
+
+        return $this;
+    }
+
+    public function liveConfig(RuleConfig $config): self
+    {
+        $this->liveConfig = $config;
+
+        return $this;
+    }
+
+    public function ruleConfig(RuleConfig $config): self
+    {
+        return $this->liveConfig($config);
+    }
+
     public function setting(string $key, mixed $value): self
     {
         $this->settings[$key] = $value;
@@ -195,6 +231,9 @@ final class ScheduleStateBuilder
             $this->settings,
             $this->campusCodes,
             $this->typicalStudentSemesters,
+            $this->loadIds,
+            $this->loadConfigs,
+            $this->liveConfig,
         );
     }
 }
