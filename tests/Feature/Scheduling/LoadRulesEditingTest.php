@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Actions\SetRuleParameters;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\RuleState;
@@ -114,6 +115,50 @@ describe('parámetros', function () {
 
         expect(RuleSetting::count())->toBe(0)
             ->and(app(RuleConfigQuery::class)->current()->snapshot()['soft_weights']['SC-01'])->toBe(0);
+    });
+
+    it('S11: pulsar Avisa en una SC que ya avisa con peso propio no deja cambio pendiente', function () {
+        rulesPage($this->admin, 'SC-01')->call('pickState', 'off')->set('reason', 'Apagamos esta preferencia.')->call('saveRuleChanges');
+        $weights = app(RuleConfigQuery::class)->current()->snapshot()['soft_weights'];
+        expect($weights['SC-01'])->toBe(0);
+
+        app(SetRuleParameters::class)->handle($this->admin, 'SC-01', ['solver.soft_weights' => [...array_combine(array_map(fn ($k) => strtolower(str_replace('-', '_', $k)), array_keys($weights)), $weights), 'sc_01' => 5]], 'Peso propio de prueba.');
+
+        rulesPage($this->admin, 'SC-01')->call('pickState', 'warns')->assertSet('pending', []);
+    });
+
+    it('RC-03: un estado forjado en una SC, o un peso forjado en una regla dura, se rechaza', function () {
+        rulesPage($this->admin, 'SC-01')->set('pending', ['SC-01' => ['state' => 'blocks']])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+
+        rulesPage($this->admin, 'HC-08')->set('pending', ['HC-08' => ['state' => 'off']])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['params' => ['weight' => 3]]])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors();
+
+        expect(RuleSetting::count())->toBe(0)
+            ->and(app(RuleConfigQuery::class)->current()->snapshot()['soft_weights']['SC-01'])->not->toBe(0);
+    });
+
+    it('estado válido con parámetro inválido: no queda nada guardado (transacción)', function () {
+        $field = str_replace('.', '__', ConflictRuleCatalog::get('HC-12')->parameters[0]);
+
+        rulesPage($this->admin, 'HC-12')->call('pickState', 'blocks')->call('setParameter', $field, '-1')
+            ->set('reason', 'Estado bueno y parámetro malo.')->call('saveRuleChanges')->assertHasErrors();
+
+        expect(RuleSetting::count())->toBe(0);
+    });
+
+    it('estado y parámetro válidos juntos se guardan en un solo envío', function () {
+        $key = ConflictRuleCatalog::get('HC-12')->parameters[0];
+        $field = str_replace('.', '__', $key);
+
+        rulesPage($this->admin, 'HC-12')->call('pickState', 'blocks')->call('setParameter', $field, '4')
+            ->set('reason', 'Estado y parámetro a la vez.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        expect(RuleSetting::where('rule', 'HC-12')->sole()->state)->toBe(RuleState::Blocks)
+            ->and(app(RuleConfigQuery::class)->current()->param($key))->toBe(4);
     });
 
     it('un parámetro que la regla no declara responde 404', function () {

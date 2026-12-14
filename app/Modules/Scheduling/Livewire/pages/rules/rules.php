@@ -176,7 +176,9 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         if ($definition->kind === ConflictRuleKind::Soft) {
-            $weight = $target === RuleState::Off ? 0 : max(1, (int) ($this->defaultWeight($definition->id)));
+            $current = collect(app(ConflictRulesQuery::class)->detail($definition->id)?->parameters ?? [])->first(fn (array $p): bool => $p['field'] !== null)['value'] ?? 0;
+            // Avisa conserva el peso vigente; el de fábrica solo se usa al salir de Apagado.
+            $weight = $target === RuleState::Off ? 0 : ((int) $current > 0 ? (int) $current : max(1, $this->defaultWeight($definition->id)));
             $this->pending[$this->rule]['params']['weight'] = $weight;
             $this->prune($this->rule);
 
