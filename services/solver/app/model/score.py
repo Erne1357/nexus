@@ -13,6 +13,9 @@ Como en PHP:
 - Una fracción de hora cuenta como hora (`Timeline::hours`), por hueco, por sesión o por par, según la regla.
 - Un peso cero no se calcula: su regla da cero.
 
+El puntaje es solo SC-01 a SC-09: los avisos cometidos de las HC en Avisa no entran en `Score` ni en `SoftScore` (su
+costo vive en el objetivo del modelo, `warns.py`, y su reporte en `verify.py`/`RuleWarning`).
+
 Es independiente del modelo, como `verify.py`: solo lee el contrato.
 """
 

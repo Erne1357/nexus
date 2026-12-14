@@ -86,11 +86,12 @@ El motor no sabe de dónde viene cada cohorte: solo garantiza que los grupos con
 |---|---|---|---|
 | `version` | entero | sí | Misma versión del contrato que la entrada. |
 | `run_id` | cadena | sí | Eco del identificador. |
-| `status` | cadena | sí | `optimal`, `feasible` (sin violaciones duras pero sin prueba de óptimo), `partial` (hay grupos sin programar o violaciones residuales), `infeasible`, `error`. |
+| `status` | cadena | sí | `optimal`, `feasible` (sin violaciones duras pero sin prueba de óptimo; los avisos cometidos no lo cambian), `partial` (hay grupos sin programar o violaciones residuales), `infeasible`, `error`. |
 | `sessions[]` | lista | sí | Por sesión propuesta: `group_id`, `day`, `starts_at`, `ends_at`, `room_id` (nulo si la modalidad no usa salones), `kind` (`teoria`, `practica`, `virtual`), `changed` (si difiere de lo que había en la entrada). |
 | `teacher_suggestions[]` | lista | no | `group_id`, `teacher_id`, `reason`. Solo si `options.suggest_teachers`. Es sugerencia; la asignación sigue el ranking de la fase 3. |
 | `unscheduled[]` | lista | sí | Grupos que no se pudieron colocar: `group_id`, `reasons[]` (identificadores HC y texto). |
-| `hard_violations[]` | lista | sí | Violaciones duras residuales en la solución devuelta: `rule`, `group_ids[]`, `teacher_id`, `room_id`, `message`. Debe estar vacía para `optimal` y `feasible`. |
+| `hard_violations[]` | lista | sí | Violaciones duras residuales en la solución devuelta: `rule`, `group_ids[]`, `teacher_id`, `room_id`, `message`. Debe estar vacía para `optimal` y `feasible`. Solo cuentan las reglas en Bloquea. |
+| `warnings[]` | lista | no | Choques cometidos en estado Avisa (RC-01), con la misma forma que `hard_violations[]`: `rule`, `group_ids[]`, `teacher_id`, `room_id`, `message`. Solo v2; sin avisos la llave se omite. Pueden acompañar a un `feasible` (C3). |
 | `soft_score` | objeto | sí | `total` y desglose por SC-01 a SC-09 (penalización por regla). Menor es mejor. |
 | `relaxed_rules[]` | lista | no | Reservada para reglas que un motor relaje. En v1 va vacía: ningún motor relaja una regla dura, y lo que no cabe sale en `unscheduled` con las reglas que lo impiden (ver «Resolución», «Relajación»). |
 | `metrics` | objeto | sí | `elapsed_seconds`, `engine`, `engine_version`, `variables`, `constraints`, `iterations` o `branches`, `intermediate_solutions`. |
@@ -182,6 +183,12 @@ El núcleo sin combinación de HC-03 (ningún par de grupos únicos se empalma, 
 | `withSession` y el puntaje blando de un grupo | ~115 µs |
 
 Lo caro de un grupo es lo que recorre todo: los pares de sesiones de su salón en la semana (`OverlappingPairs`, HC-02), todos los grupos para las horas del docente (`TeacherHourLimit`, HC-08) y todos los grupos con paquete (HC-03). Si la heurística (6.6) pregunta por cada bloque y salón candidato, esos tres son los primeros que conviene indexar.
+
+### Verificador y salida con estados (fila 1.182, tarea 6f)
+
+`app/model/verify.py` es la autoridad sobre lo que la salida comete: `rule_violations(data, sessions)` devuelve las duras (reglas en Bloquea) y los avisos (reglas en Avisa); las reglas en Apagado no reportan nada. `hard_violations()` queda como las duras de esa lista. El estado de cada instancia sale de `SolverInput.state_of` (RC-02): el grupo para HC-04, 05, 06, 08, 09 y 12; el grupo y el dueño del salón para HC-10 y HC-11; HC-01 y HC-02 son físicas y solo Bloquean. HC-03 toma el más estricto entre los departamentos de los **dos grupos del cruce** (el modelo CP-SAT lo toma por cohorte, así que el motor puede quedar más estricto que este verificador, nunca más laxo). HC-05 usa `rule_params.capacity_overage_percent` y HC-06 `rule_params.practice_space_types`. En HC-04, con `outer_window`, una sesión entre la ventana del campus y la exterior (la unión de las dos) sigue el estado de la regla, y una fuera de la exterior es siempre dura (C13, art. 157).
+
+`_output` pone `warnings` en la salida y un renglón de log «N avisos cometidos: HC-09 x2, HC-05 x1.». El estado de la corrida solo mira las duras: un aviso inevitable deja la corrida en `feasible` (C3). El `soft_score` sigue siendo SC-01 a SC-09; el costo de aviso del objetivo no se reporta como puntaje. Con una entrada v1 la salida no trae `warnings` ni el renglón.
 
 ## Heurística PHP: construcción
 

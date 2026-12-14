@@ -11,11 +11,12 @@ docs/arquitectura/solver.md, «Resolución»).
    `main_reason`); los que sí, se programan juntos (`_together`), primero con sus niveles por necesidad y los que
    sobran otra vez con todos sus niveles, y solo los que quedan se intentan uno por uno (`_alone`), siempre primero con
    el menor nivel del patrón (PS-10). Luego la fase B con objetivo ajusta los salones (`room_model.py`).
-4. La salida lleva el puntaje de `score.py` (el de PHP), las duras que revise `verify.py` (que ya trae HC-08 de la
-   entrada, PS-08) y el estado: `feasible` si todo quedó sin duras; `infeasible` si no quedó ningún grupo y a todos
-   los que faltan se lo impiden sus reglas; si no, `partial`, también cuando lo que faltó fue tiempo. Nunca `optimal`:
-   la búsqueda por vecindarios no da una cota, así que no prueba que la solución sea la mejor. Un `MODEL_INVALID` de
-   CP-SAT no se esconde: lanza `InvalidModel` y la corrida queda `failed` con su mensaje.
+4. La salida lleva el puntaje de `score.py` (el de PHP), las duras y los avisos cometidos que revise `verify.py` (que
+   ya trae HC-08 de la entrada, PS-08) y el estado (los avisos no lo cambian, C3): `feasible` si todo quedó sin duras;
+   `infeasible` si no quedó ningún grupo y a todos los que faltan se lo impiden sus reglas; si no, `partial`, también
+   cuando lo que faltó fue tiempo. Nunca `optimal`: la búsqueda por vecindarios no da una cota, así que no prueba que
+   la solución sea la mejor. Un `MODEL_INVALID` de CP-SAT no se esconde: lanza `InvalidModel` y la corrida queda
+   `failed` con su mensaje.
 
 El avance va de 0 a 40 al programar (los grupos programados entre los movibles, también en cada solución intermedia
 de la primera vuelta), de 40 a 95 al mejorar (el plazo transcurrido) y a 99 al terminar los salones; la corrida pone el
@@ -24,6 +25,7 @@ revisa al armar cada modelo, cada 0.2 s mientras CP-SAT resuelve y entre vecinda
 """
 
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -50,7 +52,7 @@ from .variables import (
     build_variables,
     unit_counts,
 )
-from .verify import hard_violations
+from .verify import rule_violations
 from .warns import Scales
 
 #: Hasta cuántos segundos tiene la primera vuelta de `lns`.
@@ -458,12 +460,13 @@ def _output(
     engine: str,
     version: str,
 ) -> SolverOutput:
-    # `verify.py` ya trae las duras de la entrada (HC-08, PS-08): una vez por grupo.
-    violations = hard_violations(data, sessions)
+    # `verify.py` ya trae las duras y los avisos de la entrada (HC-08, PS-08): una vez por grupo. Los avisos no hacen
+    # parcial la corrida (C3): solo las duras cuentan para el estado.
+    violations = rule_violations(data, sessions)
     missing = Unplaced(["No se alcanzó a programar en el plazo de la corrida."], by_rules=False)
     entries = {group_id: unplaced.get(group_id, missing) for group_id in search.unplaced}
     unscheduled = [UnscheduledGroup(group_id=group_id, reasons=entry.reasons) for group_id, entry in entries.items()]
-    status = run_status(bool(model_data.movable), bool(search.sessions), list(entries.values()), bool(violations))
+    status = run_status(bool(model_data.movable), bool(search.sessions), list(entries.values()), bool(violations.hard))
     placed = len(search.sessions)
     off_pattern = sum(tier > 0 for tier in search.tiers.values())
     largest = max(search.steps, key=lambda step: step.variables, default=None)
@@ -475,6 +478,10 @@ def _output(
         "No se probó el óptimo: la búsqueda por vecindarios no da una cota, así que la salida nunca es «optimal».",
         *hint.log(),
     ]
+    if violations.warnings:
+        counts = Counter(warning.rule for warning in violations.warnings)
+        committed = ", ".join(f"{rule} x{count}" for rule, count in sorted(counts.items()))
+        log.append(f"{len(violations.warnings)} avisos cometidos: {committed}.")
     if unscheduled:
         by_rules = sum(entry.by_rules for entry in entries.values())
         log.append(
@@ -488,7 +495,8 @@ def _output(
         status=status,
         sessions=sessions,
         unscheduled=unscheduled,
-        hard_violations=violations,
+        hard_violations=violations.hard,
+        warnings=violations.warnings,
         soft_score=score.to_contract(),
         metrics=RunMetrics(
             elapsed_seconds=round(time.perf_counter() - started, 3),

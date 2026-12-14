@@ -89,6 +89,10 @@ def main(argv: list[str] | None = None) -> str:
         indent = None if args.compact else 4
         Path(args.output).write_text(json.dumps(to_dict(resolution.output), indent=indent, ensure_ascii=False) + "\n")
     result = table(resolution.phases)
+    if resolution.output.warnings:
+        result += "\n\nAvisos cometidos: " + "; ".join(
+            f"{warning.rule} {warning.group_ids}" for warning in resolution.output.warnings
+        )
     print(result)
 
     return result
