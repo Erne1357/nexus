@@ -119,9 +119,9 @@ it('cada documento trae vigencia verificada el 14 de diciembre de 2026 y al meno
     }
 });
 
-it('los slugs del catálogo son los 58 documentos descargados (acumulado: 10b y 10c1)', function () {
-    // 10c2 y 10c3 suben el piso; al cerrar 10c3 pasa a toBe(58).
-    expect(count(GuidelineCatalog::documents()))->toBeGreaterThanOrEqual(21);
+it('los slugs del catálogo son los 58 documentos descargados (acumulado: 10b, 10c1 y 10c2)', function () {
+    // 10c3 sube el piso y al cerrarlo pasa a toBe(58).
+    expect(count(GuidelineCatalog::documents()))->toBeGreaterThanOrEqual(39);
 
     $slugs = array_map(fn ($d) => $d->slug, GuidelineCatalog::documents());
     expect(array_values(array_unique($slugs)))->toHaveCount(count($slugs));
@@ -133,9 +133,18 @@ it('ningún veredicto «cumple» trae una explicación que admite lo contrario',
             foreach ($article->applications as $application) {
                 if ($application->verdict === GuidelineVerdict::Complies) {
                     expect($application->explanation)
-                        ->not->toMatch('/todavía no|no se lleva|hacen falta lineamientos/iu', $document->slug.' / '.$article->ref);
+                        ->not->toMatch('/todavía no|aún no|no se lleva|no se modela|por ahora|no (la |lo )?valida|hacen falta lineamientos/iu', $document->slug.' / '.$article->ref);
                 }
             }
         }
     }
+});
+
+it('la copia no oficial del capítulo 16 de educación a distancia se marca como copia y el 2010 sustituido no trae candado', function () {
+    $copy = GuidelineCatalog::document('lineamiento-educacion-distancia-cap16');
+
+    expect($copy->official)->toBeFalse()
+        ->and($copy->isUnofficialCopy())->toBeTrue()
+        ->and(GuidelineCatalog::document('lineamiento-evaluacion-acreditacion-2010')->validity)->toBe(GuidelineValidity::Superseded)
+        ->and(GuidelineCatalog::document('lineamiento-evaluacion-acreditacion-2010')->supersededBy)->toBe('manual-lineamientos-tecnm-2015');
 });
