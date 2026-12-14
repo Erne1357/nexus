@@ -12,6 +12,7 @@ use App\Modules\AcademicLoad\Events\AgreementRejected;
 use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Events\LoadClosing;
 use App\Modules\AcademicLoad\Events\LoadSnapshotRequested;
+use App\Modules\AcademicLoad\Events\LoadTransitioned;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Events\ProposalReviewAccepted;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
@@ -30,6 +31,8 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Events\RuleSettingsChanged;
+use App\Modules\Core\Events\SettingsUpdated;
 use App\Modules\Core\Links\EntityLinks;
 use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Campus;
@@ -128,6 +131,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         TeachingHoursChanged::class,
         ModalityUpdated::class,
         SubjectUpdated::class,
+        RuleSettingsChanged::class,
+        SettingsUpdated::class,
+        LoadTransitioned::class,
     ];
 
     /**

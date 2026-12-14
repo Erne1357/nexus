@@ -92,6 +92,18 @@ final class ConflictRecomputeTargetsQuery
     }
 
     /**
+     * Todos los periodos que no han terminado y las modalidades con grupos no cancelados en ellos: cambió la
+     * configuración de los choques (RC-01), que lee el validador de toda carga viva.
+     *
+     * @return list<array{string, string}>
+     */
+    public function forOpenLoads(): array
+    {
+        return $this->pairs(Group::query()->where('status', '<>', GroupStatus::Cancelled->value)
+            ->tap(fn (Builder $query) => $this->openTerms($query)));
+    }
+
+    /**
      * Cambió si las horas de la materia cuentan en la carga del docente (PL-02, HC-08): los periodos y modalidades con
      * grupos no cancelados de los docentes que tienen grupos de la materia, en los periodos que no han terminado.
      *
