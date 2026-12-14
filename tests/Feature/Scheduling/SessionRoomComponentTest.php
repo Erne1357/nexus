@@ -119,6 +119,22 @@ it('RC-01: el choque de tipo de salón (HC-06) sale en error con Bloquea y en to
         ->and($badge('MM-L2'))->toContain('badge-warning');
 });
 
+it('RC-01: el salón actual con un choque HC-06 sale en error con Bloquea y en tono de aviso con Avisa', function () {
+    $aula = sessionRoomOf('AU-01', RoomType::Aula, 40);
+    $this->session->update(['room_id' => $aula->id]);
+    $badge = function (): ?string {
+        app()->forgetScopedInstances();
+
+        return domOf(sessionRoomAs($this->jefe))->querySelector('[data-testid=current-room] .badge')?->getAttribute('class');
+    };
+
+    expect($badge())->toContain('badge-error');
+
+    RuleSetting::factory()->create(['rule' => 'HC-06', 'state' => RuleState::Warns]);
+
+    expect($badge())->toContain('badge-warning')->not->toContain('badge-error');
+});
+
 it('HC-02: un salón ocupado se ve deshabilitado con quién lo ocupa y, pedido directo, da el mensaje del validador', function () {
     $busy = sessionRoomOf('CC-03', RoomType::SalaComputo, 30);
     $other = Group::factory()->create(['term_id' => $this->group->term_id, 'campus_id' => $this->group->campus_id, 'subject_id' => $this->subject->id, 'code' => '3A']);
