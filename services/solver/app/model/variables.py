@@ -41,6 +41,7 @@ from app.contract.input import GroupInput
 from .data import ModelData, overlaps
 from .pattern import DaySpread, Grid, tiers
 from .rooms import RoomPool
+from .warns import WarnLedger
 
 #: La llave de una ventana dentro de su grupo: (día, bloque de inicio, unidades).
 WindowKey = tuple[int, int, int]
@@ -91,6 +92,8 @@ class Window:
     pooled: bool = False
     #: En una ventana del conjunto de un grupo con laboratorio: verdadero si va en un espacio de práctica (HC-06).
     lab: cp_model.IntVar | None = None
+    #: El costo de aviso de cada salón de la ventana (salón -> unidades), si alguna regla en Avisa lo penaliza.
+    room_cost: dict[str, int] = field(default_factory=dict)
 
     @property
     def literals(self) -> list[cp_model.IntVar]:
@@ -111,6 +114,8 @@ class Option:
     practice: int
     windows: tuple[Window, ...]
     literal: cp_model.IntVar
+    #: Las unidades de aviso que comete la opción por sí sola (reglas en Avisa; 0 si no comete ninguna).
+    warn_cost: int = 0
 
 
 @dataclass
@@ -280,6 +285,8 @@ class Variables:
     pools: dict[str, RoomPool] = field(default_factory=dict)
     #: Las ventanas del conjunto en cada bloque.
     pooled: dict[BlockKey, list[Window]] = field(default_factory=dict)
+    #: Los términos de aviso de las reglas en Avisa (PS-10: entre los programados y el nivel del patrón).
+    warns: WarnLedger = field(default_factory=WarnLedger)
 
     @property
     def option_count(self) -> int:
