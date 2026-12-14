@@ -132,7 +132,7 @@ class GroupDomain:
 
     group: GroupInput
     grid: Grid
-    #: Si su práctica pide laboratorio, taller o sala de cómputo (HC-06 activa y el campus usa salones).
+    #: Si su práctica pide laboratorio, taller o sala de cómputo (HC-06 en Bloquea o Avisa y el campus usa salones).
     lab_practice: bool
     #: Los lugares que pide a su salón (HC-05; 0 si la regla no está activa).
     threshold: int = 0
@@ -438,8 +438,9 @@ def _domain(
         grid.uses_rooms
         and group.needs_lab
         and group.practice_hours > 0
-        and data.active("HC-06", data.group_departments(group))
+        and data.enabled("HC-06", data.group_departments(group))
     )
+    lab_blocks = data.active("HC-06", data.group_departments(group))
     domain = GroupDomain(
         group=group,
         grid=grid,
@@ -489,7 +490,7 @@ def _domain(
             for spread in spreads:
                 last = first_block + block_count - max(count for _, count in spread) * grid.blocks_per_unit
                 for block in range(first_block, last + 1):
-                    reason = _option_reason(spread, block, practice, check)
+                    reason = _option_reason(spread, block, practice, check, lab_blocks)
                     if reason is None:
                         warns = _option_warns(spread, block, unit_warn, check)
                         _add_option(model, grid, domain, spread, block, tier, practice, warns, data)
@@ -552,10 +553,14 @@ def _add_warn_terms(data: ModelData, domain: GroupDomain, ledger: WarnLedger) ->
 
 
 def _option_reason(
-    spread: DaySpread, block: int, practice: int, check: Callable[[WindowKey], _WindowCheck]
+    spread: DaySpread,
+    block: int,
+    practice: int,
+    check: Callable[[WindowKey], _WindowCheck],
+    lab_blocks: bool = True,
 ) -> str | None:
     """La regla que impide la opción: la de su primera ventana que no cabe, o HC-06 si sus ventanas con laboratorio no
-    alcanzan para sus unidades de práctica."""
+    alcanzan para sus unidades de práctica (solo con HC-06 en Bloquea; en Avisa lo cubre la variable de violación)."""
     lab_units = 0
     for day, count in spread:
         window = check((day, block, count))
@@ -563,7 +568,7 @@ def _option_reason(
             return window.reason
         lab_units += count if window.has_lab else 0
 
-    return "HC-06" if lab_units < practice else None
+    return "HC-06" if lab_blocks and lab_units < practice else None
 
 
 def _static_rooms(data: ModelData, group: GroupInput) -> tuple[list[str], Counter[str]]:
@@ -619,12 +624,14 @@ def _check_window(
                 warns["HC-09"] = 1
         if data.active("HC-01") and overlaps(data.teacher_fixed.get(teacher, {}).get(day, []), start, end):
             return _WindowCheck("HC-01")
-    if any(
-        data.active("HC-03", data.cohort_departments.get(cohort, ()))
-        and overlaps(data.cohort_fixed.get(cohort, {}).get(day, []), start, end)
-        for cohort in group.cohorts
-    ):
-        return _WindowCheck("HC-03")
+    for cohort in group.cohorts:
+        if not overlaps(data.cohort_fixed.get(cohort, {}).get(day, []), start, end):
+            continue
+        state = data.cohort_state(cohort)
+        if state is RuleState.BLOCKS:
+            return _WindowCheck("HC-03")
+        if state is RuleState.WARNS:
+            warns["HC-03"] = warns.get("HC-03", 0) + 1
     if not grid.uses_rooms:
         return _WindowCheck(None, warns=warns)
 
