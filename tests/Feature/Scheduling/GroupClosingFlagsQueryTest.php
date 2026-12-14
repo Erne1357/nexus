@@ -86,11 +86,21 @@ it('de todo el periodo da los grupos activos de cada campus y departamento', fun
 it('RC-01 (C7): un choque guardado en Avisa (soft) no cuenta para el cierre; uno en Bloquea (hard) sí (HC-15)', function () {
     [$warned, $blocked] = [$this->world->group(), $this->world->group()];
     foreach (['soft' => $warned, 'hard' => $blocked] as $severity => $group) {
-        ScheduleConflict::factory()->create(['rule' => 'HC-03', 'severity' => $severity, 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
+        ScheduleConflict::factory()->create(['rule' => 'HC-01', 'severity' => $severity, 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
     }
 
     expect($this->flags->ofLoad($this->world->load)->map(fn (GroupClosingFlags $flags): bool => $flags->storedHardConflict)->all())
         ->toEqual([$warned->id => false, $blocked->id => true]);
+});
+
+it('C7: una fila HC-03 guardada como dura antes del cambio no cuenta mientras HC-03 esté en Avisa; una HC-01 dura sí', function () {
+    [$legacy, $real] = [$this->world->group(), $this->world->group()];
+    foreach (['HC-03' => $legacy, 'HC-01' => $real] as $rule => $group) {
+        ScheduleConflict::factory()->create(['rule' => $rule, 'severity' => 'hard', 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
+    }
+
+    expect($this->flags->ofLoad($this->world->load)->map(fn (GroupClosingFlags $flags): bool => $flags->storedHardConflict)->all())
+        ->toEqual([$legacy->id => false, $real->id => true]);
 });
 
 it('C7: el parámetro scheduling.closing_waives_planned_conflicts ya no existe', function () {

@@ -263,6 +263,6 @@ it('lee todo el Tec en pocas consultas, sin importar cuántas cargas haya', func
     DB::enableQueryLog();
     closingBoardOf();
 
-    // Ocho: una más desde la tarea 1.50 por los avisos de HC-08 de todas las cargas, constante.
-    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(8);
+    // Diez: una más desde la tarea 1.50 por los avisos de HC-08 de todas las cargas y dos de la configuración de reglas (RuleConfig, una vez por petición), todas constantes.
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(10);
 });

@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Queries;
 
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SessionKind;
@@ -56,14 +57,20 @@ final class GroupClosingFlagsQuery
             ->selectRaw('(select count(*) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is null and s.kind <> ?) as roomless_sessions', [SessionKind::Virtual->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')
             ->selectRaw("coalesce(btrim(groups.close_justification), '') <> '' as justified")
-            ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as stored_hard_conflict', [ConflictSeverity::Hard->value]);
+            ->selectRaw("(select array_agg(distinct c.rule || '|' || coalesce(c.department_id::text, '')) from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as stored_hard_rules", [ConflictSeverity::Hard->value]);
     }
 
     /**
+     * Un choque duro guardado cuenta solo si su regla hoy está en Bloquea para su departamento (RC-01, RC-02): las filas
+     * que quedaron guardadas como duras de una regla que ahora está en Avisa (HC-03 y HC-12, C7) no cuentan, aunque
+     * todavía no se recalcule, y así el tablero coincide con el veto, que usa el validador.
+     *
      * @return Collection<int, GroupClosingFlags>
      */
     private function read(Builder $query): Collection
     {
+        $config = app(RuleConfig::class);
+
         return $query->get()->map(fn (object $row): GroupClosingFlags => new GroupClosingFlags(
             id: $row->id,
             campusId: $row->campus_id,
@@ -74,7 +81,27 @@ final class GroupClosingFlagsQuery
             roomlessSessions: (int) $row->roomless_sessions,
             inactiveTeacher: (bool) $row->inactive_teacher,
             justified: (bool) $row->justified,
-            storedHardConflict: (bool) $row->stored_hard_conflict,
+            storedHardConflict: $this->blocksNow($config, $row->stored_hard_rules),
         ));
+    }
+
+    /**
+     * @param  string|null  $stored  literal de arreglo de Postgres con `regla|departamento`
+     */
+    private function blocksNow(RuleConfig $config, ?string $stored): bool
+    {
+        foreach (str_getcsv(trim((string) $stored, '{}')) as $pair) {
+            if ($pair === null || $pair === '') {
+                continue;
+            }
+
+            [$rule, $department] = explode('|', $pair, 2) + [1 => ''];
+
+            if ($config->blocks($rule, $department === '' ? [] : [$department])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
