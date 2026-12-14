@@ -119,9 +119,8 @@ it('cada documento trae vigencia verificada el 14 de diciembre de 2026 y al meno
     }
 });
 
-it('los slugs del catálogo son los 58 documentos descargados (acumulado: 10b, 10c1 y 10c2)', function () {
-    // 10c3 sube el piso y al cerrarlo pasa a toBe(58).
-    expect(count(GuidelineCatalog::documents()))->toBeGreaterThanOrEqual(39);
+it('los slugs del catálogo son los 58 documentos descargados', function () {
+    expect(count(GuidelineCatalog::documents()))->toBe(58);
 
     $slugs = array_map(fn ($d) => $d->slug, GuidelineCatalog::documents());
     expect(array_values(array_unique($slugs)))->toHaveCount(count($slugs));
