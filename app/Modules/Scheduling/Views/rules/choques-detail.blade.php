@@ -163,9 +163,29 @@
             @endif
         </section>
 
+        @php
+            $originKind = match (true) {
+                str_starts_with($detail->origin, 'Lineamiento') => ['label' => 'Lineamiento', 'tone' => 'info', 'icon' => 'o-scale'],
+                str_starts_with($detail->origin, 'Decisión') => ['label' => 'Decisión del ITCJ', 'tone' => 'neutral', 'icon' => 'o-building-library'],
+                default => ['label' => 'Supuesto', 'tone' => 'draft', 'icon' => 'o-question-mark-circle'],
+            };
+        @endphp
         <section aria-labelledby="rule-origin-{{ $suffix }}">
-            <h3 id="rule-origin-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Origen</h3>
+            <h3 id="rule-origin-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Por qué existe</h3>
+            <p class="mb-1"><x-core::status-badge :tone="$originKind['tone']" :icon="$originKind['icon']" :label="$originKind['label']" data-testid="rule-origin-badge" /></p>
             <p class="text-sm">{{ $detail->origin }}</p>
+            @if ($detail->articles !== [])
+                <p class="mt-2 flex flex-wrap items-center gap-1.5">
+                    @foreach ($detail->articles as $article)
+                        @if ($canGuidelines)
+                            <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" wire:click="goToArticle('{{ $article['articleId'] }}')" data-testid="rule-source-chip">{{ $article['label'] }}</button>
+                        @else
+                            <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" disabled aria-disabled="true" title="Solo la administración ve los lineamientos." data-testid="rule-source-chip-disabled">{{ $article['label'] }}</button>
+                        @endif
+                    @endforeach
+                    @if (! $canGuidelines)<span class="text-xs text-neutral">Solo la administración ve los lineamientos.</span>@endif
+                </p>
+            @endif
         </section>
 
         <section aria-labelledby="rule-history-{{ $suffix }}">

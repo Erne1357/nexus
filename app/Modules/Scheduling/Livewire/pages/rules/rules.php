@@ -21,6 +21,7 @@ use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Queries\ConflictRulesQuery;
 use App\Modules\Scheduling\Queries\GuidelinesTabQuery;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -174,6 +175,49 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->tab = $this->normalizedTab($context);
         $this->showDrawer = false;
         $this->showLockModal = false;
+    }
+
+    /**
+     * Salta de una regla (o de su candado) al artículo de Lineamientos que la explica (RC-03, L2). Pide
+     * `core.guideline.view`; un id que no existe en el catálogo no hace nada.
+     */
+    public function goToArticle(string $articleId, Actor $context): void
+    {
+        abort_unless($context->allowsAny(CorePermission::GuidelineView), 403);
+
+        $document = GuidelineCatalog::article($articleId) === null ? null : GuidelineCatalog::documentOf($articleId);
+
+        if ($document === null) {
+            return;
+        }
+
+        $this->tab = 'lineamientos';
+        $this->document = $document->slug;
+        $this->article = Str::after($articleId, '#');
+        $this->validityFilter = '';
+        $this->guidelineSearch = '';
+        $this->showDrawer = false;
+        $this->showLockModal = false;
+    }
+
+    /**
+     * Salta de un artículo a la regla de Choques que cita, sin dejar filtros que la escondan. Pide `core.rule.view`; un
+     * id que no existe en el catálogo no hace nada.
+     */
+    public function goToRule(string $ruleId, Actor $context): void
+    {
+        abort_unless($context->allowsAny(CorePermission::RuleView), 403);
+
+        if (! ConflictRuleCatalog::has($ruleId)) {
+            return;
+        }
+
+        $this->tab = 'choques';
+        $this->rule = $ruleId;
+        $this->search = '';
+        $this->stateFilter = '';
+        $this->onlyExceptions = false;
+        $this->showDrawer = false;
     }
 
     /** Elige un documento de Lineamientos; cambiar de documento cierra el artículo abierto. */
