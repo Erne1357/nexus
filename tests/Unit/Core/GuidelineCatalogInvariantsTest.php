@@ -133,7 +133,7 @@ it('ningún veredicto «cumple» trae una explicación que admite lo contrario',
             foreach ($article->applications as $application) {
                 if ($application->verdict === GuidelineVerdict::Complies) {
                     expect($application->explanation)
-                        ->not->toMatch('/todavía no|no se lleva|hacen falta lineamientos/iu', $document->slug.' / '.$article->ref);
+                        ->not->toMatch('/todavía no|aún no|no se lleva|no se modela|por ahora|no (la |lo )?valida|hacen falta lineamientos/iu', $document->slug.' / '.$article->ref);
                 }
             }
         }

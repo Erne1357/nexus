@@ -49,7 +49,7 @@ return [
             'applications' => [
                 [
                     'rules' => [],
-                    'explanation' => 'Servicio social y residencia forman parte del plan, así que Nexus los registra como materias especiales que no abren grupos de clase y que piden cierto avance de créditos. El seguimiento detallado de cada trámite aún no está en Nexus.',
+                    'explanation' => 'Servicio social y residencia forman parte del plan, así que Nexus los registra como materias especiales que no abren grupos de clase y que piden cierto avance de créditos.',
                     'verdict' => 'complies',
                 ],
             ],
