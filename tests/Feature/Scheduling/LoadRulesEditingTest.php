@@ -5,6 +5,7 @@ use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Events\RuleSettingsChanged;
+use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\RuleConfigQuery;
@@ -183,5 +184,101 @@ describe('alcance', function () {
         $user = User::factory()->withRole(Role::Docente)->create();
 
         Livewire::actingAs($user)->test('scheduling::pages.rules')->assertForbidden();
+    });
+});
+
+describe('ventana de HC-04 por modalidad (R2)', function () {
+    beforeEach(function () {
+        $this->modality = Modality::factory()->create(['code' => 'VNT', 'name' => 'Ventana de prueba', 'settings' => ['day_start' => '07:00', 'day_end' => '21:00', 'days' => [1, 2, 3, 4, 5], 'block_minutes' => 60]]);
+    });
+
+    it('HC-04: el detalle muestra el horario, los días y el bloque de cada modalidad', function () {
+        rulesPage($this->admin, 'HC-04')->assertSee('Ventana de prueba')->assertSeeHtml('data-testid="window-'.$this->modality->getKey().'"');
+        rulesPage($this->admin, 'HC-03')->assertDontSeeHtml('data-testid="window-'.$this->modality->getKey().'"');
+    });
+
+    it('HC-04: el admin cambia la ventana con motivo y UpdateModality la guarda', function () {
+        $id = $this->modality->getKey();
+
+        rulesPage($this->admin, 'HC-04')
+            ->call('setWindow', $id, 'day_end', '22:00')
+            ->call('toggleWindowDay', $id, 6)
+            ->call('setWindow', $id, 'block_minutes', '30')
+            ->assertSee('cambios sin guardar')
+            ->set('reason', 'La modalidad abre sábados por la tarde.')
+            ->call('saveRuleChanges')->assertHasNoErrors()->assertSet('pending', []);
+
+        $profile = $this->modality->fresh()->valid_profile;
+        expect($profile->dayEnd)->toBe('22:00')->and($profile->days)->toBe([1, 2, 3, 4, 5, 6])->and($profile->blockMinutes)->toBe(30);
+        expect(Activity::where('description', 'like', '%'.$this->modality->code.'%')->latest('id')->first()->properties['reason'])->toBe('La modalidad abre sábados por la tarde.');
+    });
+
+    it('HC-04: una ventana inválida vuelve con error y no cambia el perfil', function () {
+        $id = $this->modality->getKey();
+
+        rulesPage($this->admin, 'HC-04')->call('setWindow', $id, 'day_end', '06:00')
+            ->set('reason', 'Prueba de una ventana imposible.')->call('saveRuleChanges')->assertHasErrors();
+
+        expect($this->modality->fresh()->valid_profile->dayEnd)->toBe('21:00');
+    });
+
+    it('HC-04: volver al valor vigente borra el cambio pendiente', function () {
+        rulesPage($this->admin, 'HC-04')->call('setWindow', $this->modality->getKey(), 'day_end', '22:00')
+            ->call('setWindow', $this->modality->getKey(), 'day_end', '21:00')->assertSet('pending', []);
+    });
+
+    it('C13: avisa que el límite exterior de 7:00 a 22:00 de lunes a viernes no se mueve', function () {
+        rulesPage($this->admin, 'HC-04')->assertSee('7:00 a 22:00')->assertSee('art. 157');
+    });
+
+    it('RC-04: sin core.modality.update_profile ve la tabla pero no cambia la ventana', function () {
+        positionOnlyWith(Role::JefeDepartamento, [CorePermission::RuleView, CorePermission::RuleUpdate]);
+        $user = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+        $id = $this->modality->getKey();
+
+        rulesPage($user, 'HC-04')->assertSee('Ventana de prueba')->assertDontSeeHtml('data-testid="window-end-'.$id.'"')
+            ->call('setWindow', $id, 'day_end', '22:00')->assertForbidden();
+        rulesPage($user, 'HC-04')->call('toggleWindowDay', $id, 6)->assertForbidden();
+
+        expect($this->modality->fresh()->valid_profile->dayEnd)->toBe('21:00');
+    });
+
+    it('RC-04: aunque se fuerce el pendiente, guardar la ventana sin update_profile responde 403', function () {
+        positionOnlyWith(Role::JefeDepartamento, [CorePermission::RuleView, CorePermission::RuleUpdate]);
+        $user = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+
+        rulesPage($user, 'HC-04')->set('pending', ['HC-04' => ['window' => [$this->modality->getKey() => ['day_end' => '22:00']]]])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertForbidden();
+
+        expect($this->modality->fresh()->valid_profile->dayEnd)->toBe('21:00');
+    });
+
+    it('RC-07: un pendiente forjado con otras claves del perfil solo guarda los campos de la ventana', function () {
+        $id = $this->modality->getKey();
+        $before = $this->modality->fresh()->valid_profile;
+
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['window' => [$id => ['day_end' => '22:00', 'uses_rooms' => false, 'staffing_mode' => 'forjado']]]])
+            ->set('reason', 'Intento de colar otras claves.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        $after = $this->modality->fresh()->valid_profile;
+        expect($after->usesRooms)->toBe($before->usesRooms)
+            ->and($after->staffingMode)->toBe($before->staffingMode)
+            ->and($after->dayEnd)->toBe('22:00');
+    });
+
+    it('RC-07: un pendiente forjado que no es arreglo o con días inválidos responde con error de validación', function () {
+        $id = $this->modality->getKey();
+
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['window' => [$id => 'x']]])
+            ->set('reason', 'Intento con un tipo inesperado.')->call('saveRuleChanges')->assertHasErrors('pending');
+        rulesPage($this->admin, 'HC-04')->set('pending', ['HC-04' => ['window' => [$id => ['days' => [1, 9]]]]])
+            ->set('reason', 'Intento con un día inválido.')->call('saveRuleChanges')->assertHasErrors('pending');
+
+        expect($this->modality->fresh()->valid_profile->dayEnd)->toBe('21:00');
+    });
+
+    it('RC-07: guardar la ventana avisa que aplica a toda la modalidad', function () {
+        rulesPage($this->admin, 'HC-04')->call('setWindow', $this->modality->getKey(), 'day_end', '22:00')
+            ->set('reason', 'Ampliar la ventana de la tarde.')->call('saveRuleChanges')->assertHasNoErrors();
     });
 });

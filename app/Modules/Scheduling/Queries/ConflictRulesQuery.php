@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Enums\ConflictRuleFamily;
 use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\RuleConfigQuery;
@@ -124,6 +125,27 @@ final class ConflictRulesQuery
             $definition->defaultState, $definition->allowedStates, $definition->lock, $this->effect($definition, $state),
             $this->parameters($definition, $config), $exceptions, $definition->origin, $definition->appliesTo, $articles,
         );
+    }
+
+    /**
+     * La ventana de cada modalidad activa con perfil válido (R2, HC-04): lo que la tabla del detalle de HC-04 edita con
+     * UpdateModality.
+     *
+     * @return list<array{id: string, code: string, name: string, day_start: string, day_end: string, days: list<int>, block_minutes: int}>
+     */
+    public function modalityWindows(): array
+    {
+        return Modality::query()->where('is_active', true)->orderBy('name')->get()
+            ->filter(fn (Modality $modality): bool => $modality->valid_profile !== null)
+            ->map(fn (Modality $modality): array => [
+                'id' => (string) $modality->getKey(),
+                'code' => $modality->code,
+                'name' => $modality->name,
+                'day_start' => $modality->valid_profile->dayStart,
+                'day_end' => $modality->valid_profile->dayEnd,
+                'days' => $modality->valid_profile->days,
+                'block_minutes' => $modality->valid_profile->blockMinutes,
+            ])->values()->all();
     }
 
     /**
