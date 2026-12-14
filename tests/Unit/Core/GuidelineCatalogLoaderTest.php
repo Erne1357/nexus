@@ -86,12 +86,36 @@ it('mapea la vigencia de la investigación a GuidelineValidity y solo la confirm
         ->and(GuidelineValidity::Doubtful->isCitable())->toBeFalse();
 });
 
-it('articlesForRule devuelve los artículos que citan la regla', function () {
-    $dir = dirname(__DIR__, 3).'/tests/Fixtures/guidelines/ok';
-    $found = collect(GuidelineCatalog::load($dir))->flatMap->articles
-        ->filter(fn (GuidelineArticle $a) => collect($a->applications)->contains(fn ($app) => in_array('HC-08', $app->rules, true)));
+it('rechaza un veredicto desconocido con el slug y la referencia', function () {
+    $dir = guidelineDocWith(['articles' => [guidelineArticle(['applications' => [
+        ['rules' => ['HC-24'], 'explanation' => 'x', 'verdict' => 'inventado'],
+    ]])]]);
 
-    expect($found)->toHaveCount(1)->and($found->first()->id)->toBe('demo-doc#art-147');
+    expect(fn () => GuidelineCatalog::load($dir))->toThrow(InvalidArgumentException::class, 'demo-doc art. 1: veredicto desconocido');
+});
+
+it('rechaza una vigencia desconocida con el slug', function () {
+    $dir = guidelineDocWith(['validity' => 'inventada']);
+
+    expect(fn () => GuidelineCatalog::load($dir))->toThrow(InvalidArgumentException::class, 'demo-doc: vigencia desconocida');
+});
+
+it('consulta el catálogo sobre el fixture: articlesForRule, article, document y documentOf', function () {
+    GuidelineCatalog::useDirectory(dirname(__DIR__, 3).'/tests/Fixtures/guidelines/ok');
+
+    try {
+        $found = GuidelineCatalog::articlesForRule('HC-08');
+
+        expect($found)->toHaveCount(1)
+            ->and($found[0]->id)->toBe('demo-doc#art-147')
+            ->and(GuidelineCatalog::articlesForRule('HC-99'))->toBe([])
+            ->and(GuidelineCatalog::article('demo-doc#art-147')?->ref)->toBe('art. 147')
+            ->and(GuidelineCatalog::document('demo-doc')?->slug)->toBe('demo-doc')
+            ->and(GuidelineCatalog::documentOf('demo-doc#art-147')?->slug)->toBe('demo-doc')
+            ->and(GuidelineCatalog::documentOf('demo-doc#nope'))->toBeNull();
+    } finally {
+        GuidelineCatalog::flush();
+    }
 });
 
 it('GuidelineCatalog::article devuelve null para un id que no existe', function () {

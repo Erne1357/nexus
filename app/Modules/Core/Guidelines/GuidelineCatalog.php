@@ -13,10 +13,12 @@ final class GuidelineCatalog
     /** @var list<GuidelineDocument>|null */
     private static ?array $documents = null;
 
+    private static ?string $directory = null;
+
     /** @return list<GuidelineDocument> ordenados por departamento y título */
     public static function documents(): array
     {
-        return self::$documents ??= self::load(__DIR__.'/content');
+        return self::$documents ??= self::load(self::$directory ?? __DIR__.'/content');
     }
 
     public static function document(string $slug): ?GuidelineDocument
@@ -87,9 +89,17 @@ final class GuidelineCatalog
         return $documents;
     }
 
+    /** Solo para pruebas: sustituye el directorio de contenido; llamar a flush() lo restaura. */
+    public static function useDirectory(string $dir): void
+    {
+        self::$directory = $dir;
+        self::$documents = null;
+    }
+
     public static function flush(): void
     {
         self::$documents = null;
+        self::$directory = null;
     }
 
     private static function areaOrder(GuidelineDocument $document): int
@@ -110,7 +120,8 @@ final class GuidelineCatalog
             }
         }
 
-        $validity = GuidelineValidity::from($data['validity']);
+        $validity = GuidelineValidity::tryFrom((string) $data['validity'])
+            ?? throw new InvalidArgumentException("{$slug}: vigencia desconocida «{$data['validity']}».");
         $supersededBy = $data['superseded_by'] ?? null;
 
         foreach ($data['departments'] as $department) {
@@ -171,7 +182,8 @@ final class GuidelineCatalog
         $applications = [];
 
         foreach ($row['applications'] ?? [] as $app) {
-            $verdict = GuidelineVerdict::from($app['verdict'] ?? '');
+            $verdict = GuidelineVerdict::tryFrom((string) ($app['verdict'] ?? ''))
+                ?? throw new InvalidArgumentException("{$slug} {$ref}: veredicto desconocido «".($app['verdict'] ?? '').'».');
 
             if ($verdict === GuidelineVerdict::ApprovedException && (empty($app['decided_on']) || empty($app['decision']))) {
                 throw new InvalidArgumentException("{$slug} {$ref}: una excepción aprobada necesita «decided_on» y «decision».");
