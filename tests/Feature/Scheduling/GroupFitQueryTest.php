@@ -105,6 +105,34 @@ it('HC-09: marca las celdas donde el docente no está disponible en el periodo',
         ->and($cells['3|12:00']['fits'])->toBeTrue();
 });
 
+it('RC-01: HC-12 en Bloquea sigue sin marcar celdas del «dónde cabe»: una celda sola no cumple los totales', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]);
+
+    $cells = app(GroupFitQuery::class)->for($this->group);
+
+    expect($cells['1|10:00']['fits'])->toBeTrue()->and($cells['1|10:00']['rules'])->toBe([]);
+});
+
+it('RC-01: con HC-09 apagado o en Avisa la celda sin docente disponible cabe, y con Bloquea no', function () {
+    TeacherAvailability::factory()->unavailable()->create(['teacher_id' => $this->teacher->id, 'term_id' => $this->term->id, 'day' => 3, 'starts_at' => '10:00', 'ends_at' => '12:00']);
+
+    expect(app(GroupFitQuery::class)->for($this->group)['3|10:00']['fits'])->toBeFalse();
+
+    foreach ([RuleState::Off, RuleState::Warns] as $state) {
+        RuleSetting::query()->delete();
+        RuleSetting::factory()->create(['rule' => 'HC-09', 'state' => $state]);
+        app()->forgetScopedInstances();
+
+        expect(app(GroupFitQuery::class)->for($this->group)['3|10:00']['fits'])->toBeTrue();
+    }
+
+    RuleSetting::query()->delete();
+    RuleSetting::factory()->create(['rule' => 'HC-09', 'state' => RuleState::Blocks]);
+    app()->forgetScopedInstances();
+
+    expect(app(GroupFitQuery::class)->for($this->group)['3|10:00']['rules'])->toBe(['HC-09']);
+});
+
 it('HC-08: las horas del docente, que no dependen de la hora de la sesión, no deciden dónde cabe', function () {
     fitGroup(['teacher_id' => $this->teacher->id]);
 

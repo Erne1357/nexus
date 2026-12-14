@@ -8,10 +8,12 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
@@ -493,6 +495,18 @@ describe('coordinador de la carrera dueña', function () {
             ->and(textOf($box->querySelector('[data-entity="teacher"]')))->toBe('Ana Ruiz')
             ->and($dom->querySelector('[data-testid="group-drawer"] [data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
             ->and($dom->querySelector('[data-testid="group-drawer"] h2 [data-entity="subject"]'))->not->toBeNull();
+    });
+
+    it('RC-01: HC-12 de fábrica sale como aviso en el editor y con Bloquea sale como choque duro', function () {
+        GroupSession::factory()->for($this->calcGroup)->on(2, '09:00', '10:00')->create();
+        $sessionOf = fn () => domOf(editorAs($this->coordinator))->querySelector('[data-testid=conflicts] [data-conflict="HC-12"]');
+
+        expect($sessionOf()?->getAttribute('class'))->toContain('border-warning/40')->not->toContain('border-error/40');
+
+        RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]);
+        app()->forgetScopedInstances();
+
+        expect($sessionOf()?->getAttribute('class'))->toContain('border-error/40')->not->toContain('border-warning/40');
     });
 
     it('marca la sesión con choque duro con su regla y la lista en «Choques del semestre» con «Ver»', function () {
