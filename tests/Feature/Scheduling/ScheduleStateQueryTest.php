@@ -2,13 +2,19 @@
 
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\AcademicLoad\Models\LoadSnapshot;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -217,4 +223,80 @@ it('trae los préstamos de salón vivos de los campus de la modalidad, aceptados
     expect($loans)->toHaveCount(2)
         ->and(collect($loans)->firstWhere('day', 2))->roomId->toBe($accepted->room_id)->start->toBe(540)->end->toBe(660)->isAccepted->toBeTrue()
         ->and(collect($loans)->firstWhere('day', 3)->isAccepted)->toBeFalse();
+});
+
+/** Un grupo del periodo con su carga en el estado dado; devuelve [carga, grupo]. */
+function loadWithGroup(LoadStatus $status, ?array $ruleConfig = null, int $version = 1): array
+{
+    $group = Group::factory()->create(['term_id' => test()->term->id, 'campus_id' => test()->campus->id, 'modality_id' => test()->modality->id]);
+    $load = AcademicLoad::factory()->create([
+        'term_id' => test()->term->id, 'modality_id' => test()->modality->id, 'department_id' => $group->teachingDepartmentId(),
+        'status' => $status, 'current_version' => $version,
+    ]);
+
+    if ($ruleConfig !== null) {
+        LoadSnapshot::factory()->create(['academic_load_id' => $load->id, 'version' => $version, 'rule_config' => $ruleConfig]);
+    }
+
+    return [$load, $group];
+}
+
+function offSnapshot(string $rule): array
+{
+    $snapshot = RuleConfig::factory()->snapshot();
+    $snapshot['base'][$rule] = 'off';
+
+    return $snapshot;
+}
+
+it('RC-05: la foto trae la configuración congelada de las cargas publicadas y la viva de las demás', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
+    [$published] = loadWithGroup(LoadStatus::Published, offSnapshot('HC-03'));
+    [$staffing] = loadWithGroup(LoadStatus::Staffing);
+
+    $state = app(ScheduleStateQuery::class)->forModality($this->term, $this->modality->id);
+
+    expect($state->ruleConfigFor($published->id)->stateFor('HC-03'))->toBe(RuleState::Off)
+        ->and($state->ruleConfigFor($staffing->id)->stateFor('HC-03'))->toBe(RuleState::Blocks);
+});
+
+it('C12: una carga publicada que se reabre toma la configuración viva', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
+    [$load, $group] = loadWithGroup(LoadStatus::Published, offSnapshot('HC-03'));
+    $query = app(ScheduleStateQuery::class);
+
+    expect($query->forModality($this->term, $this->modality->id)->isFrozen($group->id))->toBeTrue();
+
+    $load->update(['status' => LoadStatus::Adjusting]);
+    $state = $query->forModality($this->term, $this->modality->id);
+
+    expect($state->isFrozen($group->id))->toBeFalse()
+        ->and($state->ruleConfigFor($load->id)->stateFor('HC-03'))->toBe(RuleState::Blocks)
+        ->and($state->loadIdOf($group->id))->toBe($load->id);
+});
+
+it('S9: publicada con rule_config nulo usa la de fábrica', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
+    [$load] = loadWithGroup(LoadStatus::Published);
+    LoadSnapshot::factory()->create(['academic_load_id' => $load->id, 'version' => 1, 'rule_config' => null]);
+
+    $state = app(ScheduleStateQuery::class)->forModality($this->term, $this->modality->id);
+
+    expect($state->ruleConfigFor($load->id)->stateFor('HC-03'))->toBe(RuleState::Warns);
+});
+
+it('RC-05: lee las cargas y sus fotos en pocas consultas, sin una por grupo', function () {
+    foreach (range(1, 3) as $ignored) {
+        loadWithGroup(LoadStatus::Published, offSnapshot('HC-03'));
+    }
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    app(ScheduleStateQuery::class)->forModality($this->term, $this->modality->id);
+    $queries = collect(DB::getQueryLog())->pluck('query');
+    DB::disableQueryLog();
+
+    expect($queries->filter(fn (string $sql): bool => str_contains($sql, '"academic_loads"')))->toHaveCount(1)
+        ->and($queries->filter(fn (string $sql): bool => str_contains($sql, '"load_snapshots"')))->toHaveCount(1)
+        ->and($queries->filter(fn (string $sql): bool => str_contains($sql, '"rule_settings"')))->toHaveCount(1);
 });
