@@ -78,10 +78,11 @@ final class TeacherHourLimit
         $limit = $teacher->engineLimit ?? max($bandLimit, $teacher->allowanceHours ?? $bandLimit);
         $overBand = $total > $bandLimit;
         // A2: solo la plaza de asignatura (y quien no tiene plaza docente) pasa a honorarios, y lo hace tras `$over` horas
-        // sobre su nombramiento; quien tiene plaza de carrera y pasa su banda requiere oficio de conformidad, sin horas extra.
+        // sobre su nombramiento (nunca antes de pasar su banda de ±2: un parámetro menor que 2 se trata como 2, para que haya
+        // horas de honorarios solo con aviso de banda, supuesto por confirmar); quien tiene plaza de carrera y pasa su banda requiere oficio de conformidad, sin horas extra.
         $over = max(0, (int) $state->setting('staffing.hours_over_appointment_before_honorarios', 2));
         $eligible = $teacher->honorariosEligible;
-        $extra = $teacher->engineLimit !== null ? 0 : ($noPlaza ? $total : ($eligible ? max(0, $total - ($teaching + $over + $tolerance)) : 0));
+        $extra = $teacher->engineLimit !== null ? 0 : ($noPlaza ? $total : ($eligible ? max(0, $total - ($teaching + max($over, TeachingHours::MARGIN) + $tolerance)) : 0));
         $honorariosExcess = $teacher->engineLimit !== null || $noPlaza || ! $eligible ? 0 : max(0, $plaza + $extra - $withHonorarios);
 
         return [
@@ -270,6 +271,11 @@ final class TeacherHourLimit
         }
 
         $extra = $hours['extra_hours'] ?? null;
+
+        // Elegible a honorarios que pasa su banda pero aún no llega al umbral de honorarios (parámetro mayor que 2): sin horas extra.
+        if ($extra !== null && $extra <= 0 && $hours['honorarios_cap'] === null && ($hours['honorarios_eligible'] ?? null) === true) {
+            return "{$band}: lleva {$total} h. Pasa su banda, requiere oficio de conformidad.";
+        }
 
         return $extra === null || $extra <= 0
             ? "{$band}: lleva {$total} h. Sus horas extra quedan como honorarios por autorizar (jefe de depto)."

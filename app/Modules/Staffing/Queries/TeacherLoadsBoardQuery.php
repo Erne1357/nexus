@@ -109,6 +109,7 @@ final class TeacherLoadsBoardQuery
                 $load->administrative_hours,
                 $load->administrative_cap_hours,
                 $extra[$teacher->id] ?? null,
+                $load->honorarios_eligible,
             );
         }
 

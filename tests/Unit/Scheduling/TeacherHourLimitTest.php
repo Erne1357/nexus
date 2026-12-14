@@ -220,8 +220,23 @@ it('A2, PL-04: el parámetro de horas sobre el nombramiento mueve el umbral de h
         ->group(States::group('A', teacher: 'T1', subject: 'S-A'))
         ->build();
 
-    expect(TeacherHourLimit::of($state, 'T1'))->extra_hours->toBe(0)->over_band->toBeTrue();
+    $hours = TeacherHourLimit::of($state, 'T1');
+
+    // Pasa su banda pero aún no llega al umbral de honorarios: el aviso no promete honorarios.
+    expect($hours)->extra_hours->toBe(0)->over_band->toBeTrue()
+        ->and(TeacherHourLimit::notice($hours))->toContain('requiere oficio de conformidad')->not->toContain('honorarios');
 });
+
+it('A2, PL-04: un parámetro menor que 2 se trata como 2, así que las horas de honorarios siempre van con aviso de banda (supuesto por confirmar)', function (int $param) {
+    $state = States::builder()
+        ->setting('staffing.hours_over_appointment_before_honorarios', $param)
+        ->teacher(States::teacher('T1', base: 10, teaching: 10))
+        ->subject(States::subject('S-A', theory: 13, practice: 0))
+        ->group(States::group('A', teacher: 'T1', subject: 'S-A'))
+        ->build();
+
+    expect(TeacherHourLimit::of($state, 'T1'))->extra_hours->toBe(1)->over_band->toBeTrue();
+})->with([0, 1]);
 
 it('A2, HC-08: un docente de carrera que pasa su banda no tiene horas de honorarios y su aviso pide oficio de conformidad', function () {
     $state = States::builder()

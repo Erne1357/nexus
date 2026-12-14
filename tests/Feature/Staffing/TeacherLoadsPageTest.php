@@ -416,6 +416,16 @@ describe('horas extra y honorarios (PL-04, tarea 1.81)', function () {
             ->assertForbidden();
     });
 
+    it('A2, HC-08: el drawer de un docente de carrera que pasa su banda pide oficio de conformidad y no habla de honorarios', function () {
+        $carrera = boardTeacher('Carla Carrera', 'tiempoCompleto');
+        teacherLoadsGroup($carrera, test()->c2, 26, 'K1');
+        app(RefreshTeacherTermLoads::class)->handle(test()->term);
+
+        loadsPage()->call('open', $carrera->id)
+            ->assertSeeText('Pasa su banda, requiere oficio de conformidad')
+            ->assertDontSeeText('quedan como honorarios');
+    });
+
     it('PL-04: quien tiene jefatura aparece sin honorarios y sin botones de autorizar', function () {
         $seed = boardSeed();
         $seed['over']->update(['user_id' => User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->c2->id, 'department_id' => $this->cb->id])->create()->id]);
