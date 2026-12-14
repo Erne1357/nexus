@@ -33,9 +33,20 @@ it('L2: sin core.guideline.view no ve la pestaña ni puede abrir documentos', fu
     guidelinesPage($user)->assertSet('tab', 'choques')->assertDontSeeHtml('data-testid="tab-lineamientos"')
         ->assertDontSee('Reglamento Interior de Trabajo del Personal Docente')
         ->call('pickDocument', 'reglamento-docente-tecnm')->assertForbidden();
+    guidelinesPage($user)->call('toggleArticle', 'art-147')->assertForbidden();
+    guidelinesPage($user)->call('showTab', 'lineamientos')->assertSet('tab', 'choques');
 
     $nobody = User::factory()->withRole(Role::Docente, [])->create();
     guidelinesPage($nobody)->assertForbidden();
+});
+
+it('L2: con solo core.guideline.view ve Lineamientos y no la pestaña Choques; pickRule responde 403', function () {
+    positionOnlyWith(Role::JefeDepartamento, [CorePermission::GuidelineView]);
+    $user = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+
+    guidelinesPage($user)->assertSet('tab', 'lineamientos')->assertDontSeeHtml('data-testid="tab-choques"')
+        ->call('showTab', 'choques')->assertSet('tab', 'lineamientos')
+        ->call('pickRule', 'HC-08')->assertForbidden();
 });
 
 it('L1: una copia no oficial lleva «Copia no oficial · vigencia por confirmar»', function () {
@@ -80,8 +91,14 @@ it('abre un artículo y muestra «¿Por qué Nexus…?» con sus reglas; abrir o
         ->call('pickDocument', 'reglamento-docente-tecnm')->assertSet('document', 'reglamento-docente-tecnm')
         ->call('toggleArticle', 'art. 147')->assertSet('article', 'art-147')
         ->assertSee('Así lo aplica Nexus')->assertSee('HC-08')->assertSee('Excepción aprobada')
-        ->call('toggleArticle', 'art-13')->assertSet('article', 'art-13')->assertDontSee('Excepción aprobada de tolerancia')
-        ->call('toggleArticle', 'art-13')->assertSet('article', '');
+        ->tap(fn ($t) => expect(substr_count($t->html(), 'data-testid="article-open"'))->toBe(1))
+        ->call('toggleArticle', 'art-13')->assertSet('article', 'art-13')
+        ->tap(function ($t) {
+            expect(substr_count($t->html(), 'data-testid="article-open"'))->toBe(1)
+                ->and(substr_count($t->html(), 'aria-expanded="true"'))->toBe(1);
+        })
+        ->call('toggleArticle', 'art-13')->assertSet('article', '')
+        ->assertDontSeeHtml('data-testid="article-open"');
 });
 
 it('un id de documento o de artículo inexistente se limpia', function () {
