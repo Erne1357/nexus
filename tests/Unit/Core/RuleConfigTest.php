@@ -105,3 +105,17 @@ it('una regla desconocida lanza', function () {
 it('un parámetro que la configuración no trae lanza', function () {
     RuleConfig::factory()->param('no.existe');
 })->throws(OutOfBoundsException::class);
+
+it('RC-03: fromSnapshot ignora excepciones de departamento prohibidas por el candado o de reglas SC', function () {
+    $config = RuleConfig::fromSnapshot([
+        'version' => 1,
+        'base' => [],
+        'departments' => ['A' => ['HC-01' => 'off', 'HC-08' => 'off', 'SC-01' => 'warns']],
+        'params' => [],
+        'soft_weights' => [],
+    ]);
+
+    expect($config->stateFor('HC-01', ['A']))->not->toBe(RuleState::Off)
+        ->and($config->stateFor('HC-08', ['A']))->not->toBe(RuleState::Off)
+        ->and($config->snapshot()['departments'])->toBe([]);
+});

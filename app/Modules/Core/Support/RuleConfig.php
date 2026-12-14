@@ -159,7 +159,10 @@ final readonly class RuleConfig
         foreach ((array) ($snapshot['departments'] ?? []) as $department => $states) {
             foreach ((array) $states as $id => $value) {
                 $state = RuleState::tryFrom((string) $value);
-                if ($state !== null && ConflictRuleCatalog::has($id)) {
+                $definition = ConflictRuleCatalog::has($id) ? ConflictRuleCatalog::get($id) : null;
+                if ($state !== null && $definition !== null
+                    && $definition->kind === ConflictRuleKind::Hard
+                    && in_array($state, $definition->allowedStates, true)) {
                     $departments[(string) $department][$id] = $state;
                 }
             }
