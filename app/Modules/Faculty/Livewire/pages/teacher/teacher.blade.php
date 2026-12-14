@@ -175,7 +175,11 @@
                     @php($status = $record->positionStatus[$position->id])
                     <div wire:key="position-{{ $position->id }}" @class(['grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-base-300 px-5 py-3 md:grid-cols-[minmax(0,1fr)_5rem_8rem_8rem_9rem_auto]', 'text-neutral' => $status === 'vencida'])>
                         <span @class(['font-semibold', 'font-normal' => $status === 'vencida'])>{{ $position->kind->label() }}</span>
-                        <span class="font-mono tabular-nums md:text-right"><span class="font-semibold">{{ $position->base_hours }}</span> h</span>
+                        <span class="font-mono tabular-nums md:text-right"><span class="font-semibold">{{ $position->base_hours }}</span> h
+                            @isset($positionNotices[$position->id])
+                                <x-badge value="Pasa de 19 h" class="badge-warning badge-sm font-sans" title="{{ $positionNotices[$position->id] }}" data-testid="position-over-19" />
+                            @endisset
+                        </span>
                         <span class="max-md:col-span-2"><span class="text-neutral md:hidden">Desde </span>{{ $position->valid_from?->format('d/m/Y') ?? 'Sin fecha' }}</span>
                         <span class="max-md:col-span-2"><span class="text-neutral md:hidden">Hasta </span>{{ $position->valid_to?->format('d/m/Y') ?? 'Sin fecha' }}</span>
                         <span class="max-md:col-span-2">
@@ -556,7 +560,7 @@
                 <x-input
                     label="Horas base"
                     name="base_hours"
-                    wire:model="base_hours"
+                    wire:model.live.debounce.400ms="base_hours"
                     type="number"
                     inputmode="numeric"
                     min="1"
@@ -573,6 +577,13 @@
                 <x-input label="Desde" name="valid_from" wire:model.live="valid_from" type="date" hint="Vacío es sin fecha de inicio." />
                 <x-input label="Hasta (si tiene)" name="valid_to" wire:model.live="valid_to" type="date" hint="Vacío es sin fecha de fin." />
             </div>
+
+            @if ($positionNotice !== null)
+                <p class="flex items-start gap-1.5 text-sm text-warning" data-testid="position-over-19-form">
+                    <x-icon name="o-exclamation-triangle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ $positionNotice }}
+                </p>
+            @endif
 
             @if ($positionCounts !== false && $positionCounts !== null && $record->term)
                 <p @class(['flex items-center gap-1.5 text-sm', 'text-success' => $positionCounts, 'text-neutral' => ! $positionCounts]) data-testid="position-counts">

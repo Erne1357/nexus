@@ -986,3 +986,21 @@ describe('categoría de la plaza (PL-01, 1.76)', function () {
         expect($plaza->fresh()->category)->toBeNull();
     });
 });
+
+describe('PL-05 aviso de más de 19 h', function () {
+    it('PL-05: la ficha del docente avisa de una plaza de asignatura de más de 19 h y deja guardarla', function () {
+        $page = teacherRecord($this->jefe, $this->ana)->set('tab', 'plazas')->call('createPosition')
+            ->set('kind', 'asignatura')->set('base_hours', '30')
+            ->assertSeeHtml('data-testid="position-over-19-form"')
+            ->call('savePosition')->assertHasNoErrors();
+
+        expect($this->ana->positions()->where('kind', 'asignatura')->value('base_hours'))->toBe(30);
+        $page->assertSeeHtml('data-testid="position-over-19"');
+    });
+
+    it('PL-05: una plaza de asignatura de 19 h no trae aviso', function () {
+        teacherRecord($this->jefe, $this->ana)->set('tab', 'plazas')->call('createPosition')
+            ->set('kind', 'asignatura')->set('base_hours', '19')
+            ->assertDontSeeHtml('data-testid="position-over-19-form"');
+    });
+});

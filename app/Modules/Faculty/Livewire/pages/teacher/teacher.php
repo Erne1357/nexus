@@ -55,6 +55,7 @@ use App\Modules\Faculty\Queries\TeacherRecordQuery;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
 use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use App\Modules\Faculty\Rules\PositionCategories;
+use App\Modules\Faculty\Rules\PositionRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -319,6 +320,8 @@ new #[Title('Ficha del docente')] class extends Component
             'removing' => $removing,
             'removingWarning' => $removing === null ? '' : $this->removalWarning($record, $removing),
             'removingPosition' => $this->removingPositionId === null ? null : $record->positions->firstWhere('id', $this->removingPositionId),
+            'positionNotice' => $this->showPositionModal ? $this->positionNotice($this->kind, $this->base_hours) : null,
+            'positionNotices' => $this->positionNotices($record),
             'positionCounts' => $this->showPositionModal ? $this->positionCountsInTerm($record->term) : false,
             ...$this->accessActions($teacher, $record, $access),
             'canOpenPerson' => $record->user !== null && Gate::allows('reactivate', $record->user),
@@ -1128,6 +1131,35 @@ new #[Title('Ficha del docente')] class extends Component
         $consequence = app(TeacherQuery::class)->removalConsequence($adscription, $record->adscriptions);
 
         return "¿Desasignar al docente {$record->teacher->rfc} de {$adscription->department?->name}? {$consequence} Queda en la bitácora.";
+    }
+
+    /**
+     * PL-05: el aviso de una plaza de asignatura de más de 19 h, o null si no pasa (solo avisa, no bloquea).
+     */
+    private function positionNotice(string $kind, int|string|null $hours): ?string
+    {
+        $kind = PositionKind::tryFrom($kind);
+        $hours = is_numeric($hours) ? (int) $hours : 0;
+
+        return $kind !== null && PositionRules::exceedsAssignmentLimit($kind, $hours) ? PositionRules::assignmentLimitNotice($hours) : null;
+    }
+
+    /**
+     * @return array<string, string> el aviso de cada plaza del docente que lo tiene, por id de plaza
+     */
+    private function positionNotices(TeacherRecord $record): array
+    {
+        $notices = [];
+
+        foreach ($record->positions as $position) {
+            $notice = $this->positionNotice($position->kind->value, $position->base_hours);
+
+            if ($notice !== null) {
+                $notices[$position->id] = $notice;
+            }
+        }
+
+        return $notices;
     }
 
     /**
