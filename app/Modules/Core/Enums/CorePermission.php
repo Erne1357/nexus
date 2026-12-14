@@ -67,6 +67,9 @@ enum CorePermission: string implements Permission
     case UnitStaffAppoint = 'core.unit_staff.appoint';
     case SettingView = 'core.setting.view';
     case SettingUpdate = 'core.setting.update';
+    case RuleView = 'core.rule.view';
+    case RuleUpdate = 'core.rule.update';
+    case GuidelineView = 'core.guideline.view';
     case MailView = 'core.mail.view';
     case MailConnect = 'core.mail.connect';
     case MailViewMailboxes = 'core.mail.view_mailboxes';
@@ -121,6 +124,9 @@ enum CorePermission: string implements Permission
             self::UnitStaffAppoint => 'Nombrar y terminar al personal de área de su unidad',
             self::SettingView => 'Ver los parámetros',
             self::SettingUpdate => 'Cambiar los parámetros',
+            self::RuleView => 'Ver la configuración de los choques',
+            self::RuleUpdate => 'Cambiar el estado y los parámetros de los choques',
+            self::GuidelineView => 'Ver los lineamientos del TecNM y su auditoría',
             self::MailView => 'Ver el registro de correos y las invitaciones pendientes',
             self::MailConnect => 'Conectar, desconectar y probar la cuenta de envío del correo',
             self::MailViewMailboxes => 'Ver los buzones de puesto y los correos en espera (CE-02)',
