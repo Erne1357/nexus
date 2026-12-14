@@ -15,7 +15,7 @@
     <x-slot:actions>
         @if ($lock !== null && ! $isPhysical)
             @if ($canGuidelines)
-                <x-button label="Ver el artículo" class="btn-outline" wire:click="goToArticle('{{ $lock->guidelineArticle }}')" data-testid="lock-article" />
+                <x-button label="Ver el artículo" class="btn-outline" wire:click="goToArticle('{{ $lock->guidelineArticle }}')" x-on:click="$wire.showDrawer = window.innerWidth < 1024" data-testid="lock-article" />
             @else
                 <x-button label="Ver el artículo" class="btn-outline" disabled title="Solo la administración ve los lineamientos." />
             @endif

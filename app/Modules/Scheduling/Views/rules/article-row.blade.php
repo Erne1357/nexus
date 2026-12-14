@@ -31,7 +31,7 @@
                                 @if (! \App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog::has($chip['id']))
                                     <span class="badge badge-sm badge-ghost font-mono" data-testid="article-rule-text-{{ $chip['id'] }}">{{ $chip['id'] }}</span>
                                 @elseif ($canRules)
-                                    <button type="button" class="badge badge-sm badge-ghost font-mono cursor-pointer hover:badge-outline max-md:min-h-11" wire:click="goToRule('{{ $chip['id'] }}')" data-testid="article-rule-chip-{{ $chip['id'] }}">{{ $chip['id'] }}</button>
+                                    <button type="button" class="badge badge-sm badge-ghost font-mono cursor-pointer hover:badge-outline max-md:min-h-11" wire:click="goToRule('{{ $chip['id'] }}')" x-on:click="$wire.showDrawer = window.innerWidth < 1024" data-testid="article-rule-chip-{{ $chip['id'] }}">{{ $chip['id'] }}</button>
                                 @else
                                     <button type="button" class="badge badge-sm badge-ghost font-mono opacity-60" disabled aria-disabled="true" title="Solo la administración ve los choques." data-testid="article-rule-chip-{{ $chip['id'] }}">{{ $chip['id'] }}</button>
                                 @endif

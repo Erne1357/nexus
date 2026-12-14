@@ -45,3 +45,15 @@ it('L1: un documento sustituido se ve «Sustituido» y no deja filtrar como vige
         ->assertScript("(() => { const rows = [...document.querySelectorAll('[data-testid^=guideline-row-]')]; return rows.length > 0 && rows.every(row => ! row.textContent.includes('Vigente')); })()", true)
         ->assertNoJavaScriptErrors();
 });
+
+it('RC-03: en un móvil el salto de la regla al artículo y de vuelta deja el detalle a la vista', function () {
+    $page = adminOnRules('/scheduling/rules')
+        ->resize(390, 844)
+        ->click('@rule-row-HC-08');
+
+    $page->script("document.querySelector('[data-testid=rule-drawer] [data-testid=rule-source-chip]').click()");
+    $page->assertSee('Así lo aplica Nexus');
+
+    $page->script("document.querySelector('[data-testid=guideline-drawer] [data-testid=article-rule-chip-HC-08]').click()");
+    $page->assertSee('Bloquea')->assertNoJavaScriptErrors();
+});

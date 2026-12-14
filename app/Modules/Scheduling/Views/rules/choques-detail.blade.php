@@ -178,7 +178,7 @@
                 <p class="mt-2 flex flex-wrap items-center gap-1.5">
                     @foreach ($detail->articles as $article)
                         @if ($canGuidelines)
-                            <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" wire:click="goToArticle('{{ $article['articleId'] }}')" data-testid="rule-source-chip">{{ $article['label'] }}</button>
+                            <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" wire:click="goToArticle('{{ $article['articleId'] }}')" x-on:click="$wire.showDrawer = window.innerWidth < 1024" data-testid="rule-source-chip">{{ $article['label'] }}</button>
                         @else
                             <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" disabled aria-disabled="true" title="Solo la administración ve los lineamientos." data-testid="rule-source-chip-disabled">{{ $article['label'] }}</button>
                         @endif

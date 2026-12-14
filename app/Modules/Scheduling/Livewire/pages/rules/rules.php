@@ -196,7 +196,6 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->article = Str::after($articleId, '#');
         $this->validityFilter = '';
         $this->guidelineSearch = '';
-        $this->showDrawer = false;
         $this->showLockModal = false;
     }
 
@@ -217,7 +216,6 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->search = '';
         $this->stateFilter = '';
         $this->onlyExceptions = false;
-        $this->showDrawer = false;
     }
 
     /** Elige un documento de Lineamientos; cambiar de documento cierra el artículo abierto. */
