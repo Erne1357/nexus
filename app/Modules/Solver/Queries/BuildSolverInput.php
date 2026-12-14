@@ -10,6 +10,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\AvailabilityKind;
@@ -74,9 +75,6 @@ final class BuildSolverInput
 {
     /** El prefijo del id de un grupo virtual (`new:<materia>:<campus>:<carrera>`; acordado con la 8.3b): nunca se escribe en la base. */
     public const string VIRTUAL_PREFIX = 'new:';
-
-    /** Las reglas duras que el motor entiende en la base (HC-01 a HC-13); el resto las evalúa PHP. */
-    private const int ENGINE_RULES = 13;
 
     /**
      * `RuleConfig` es la configuración viva (C9): una corrida de departamento es de cargas no publicadas.
@@ -278,17 +276,24 @@ final class BuildSolverInput
      */
     private function hardRules(): array
     {
-        $ids = [];
+        return array_keys(array_filter(
+            $this->engineRules(),
+            fn (ConflictRuleDefinition $definition, string $id): bool => $definition->lock !== null || $this->rules->stateFor($id) === RuleState::Blocks,
+            ARRAY_FILTER_USE_BOTH,
+        ));
+    }
 
-        foreach (ConflictRuleCatalog::all() as $id => $definition) {
-            if ($definition->kind === ConflictRuleKind::Hard
-                && in_array('motor', $definition->appliesTo, true)
-                && ($definition->lock !== null || $this->rules->stateFor($id) === RuleState::Blocks)) {
-                $ids[] = $id;
-            }
-        }
-
-        return $ids;
+    /**
+     * Las reglas duras que el motor entiende, en el orden del catálogo: la única fuente de hardRules() y de ruleSettings().
+     *
+     * @return array<string, ConflictRuleDefinition>
+     */
+    private function engineRules(): array
+    {
+        return array_filter(
+            ConflictRuleCatalog::all(),
+            fn (ConflictRuleDefinition $definition): bool => $definition->kind === ConflictRuleKind::Hard && in_array('motor', $definition->appliesTo, true),
+        );
     }
 
     /**
@@ -322,8 +327,7 @@ final class BuildSolverInput
         $base = [];
         $departments = [];
 
-        for ($n = 1; $n <= self::ENGINE_RULES; $n++) {
-            $id = sprintf('HC-%02d', $n);
+        foreach (array_keys($this->engineRules()) as $id) {
             $base[$id] = $this->rules->stateFor($id);
 
             foreach ($departmentIds as $departmentId) {

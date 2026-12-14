@@ -383,6 +383,32 @@ it('HC-03 en Avisa rechaza pedir varias alternativas', function () {
         ->toThrow(InvalidArgumentException::class, 'Bloquea');
 });
 
+it('HC-03 en Bloquea acepta pedir varias alternativas', function () {
+    $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
+    $blocks = SolverInput::fromArray([...$base->toArray(), 'version' => 2, 'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'blocks']]);
+
+    expect(placementsAction()->propose($blocks, PhpHeuristicEngine::KEY, 2)->alternatives)->not->toBeEmpty();
+});
+
+it('HC-03 en Avisa en la base pero en Bloquea en el departamento del grupo movible permite varias alternativas', function () {
+    $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
+    $input = SolverInput::fromArray([...$base->toArray(), 'version' => 2,
+        'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'warns'],
+        'department_rule_states' => ['d001' => ['HC-03' => 'blocks']]]);
+
+    expect(placementsAction()->propose($input, PhpHeuristicEngine::KEY, 2)->alternatives)->not->toBeEmpty();
+});
+
+it('HC-03 en Bloquea en la base pero en Avisa o Apagado en el departamento del grupo movible rechaza varias alternativas', function (string $state) {
+    $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
+    $input = SolverInput::fromArray([...$base->toArray(), 'version' => 2,
+        'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'blocks'],
+        'department_rule_states' => ['d001' => ['HC-03' => $state]]]);
+
+    expect(fn () => placementsAction()->propose($input, PhpHeuristicEngine::KEY, 2))
+        ->toThrow(InvalidArgumentException::class, 'Bloquea');
+})->with(['warns', 'off']);
+
 it('sin HC-03 se puede pedir una sola alternativa', function () {
     $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
 

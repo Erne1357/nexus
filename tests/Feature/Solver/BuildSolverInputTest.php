@@ -13,6 +13,7 @@ use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -383,6 +384,24 @@ it('manda los parámetros nuevos ya resueltos y, sin declarar, los de fábrica d
 
     expect($rules->capacityOveragePercent)->toBe(0)
         ->and($rules->practiceSpaceTypes)->toBe(['laboratorio', 'taller', 'sala_computo']);
+});
+
+it('manda los parámetros no predeterminados: pesos de aviso recortados, sobrecupo y tipos de práctica', function () {
+    app()->forgetScopedInstances();
+    app()->instance(RuleConfig::class, RuleConfig::fromSnapshot([
+        'version' => RuleConfig::SNAPSHOT_VERSION,
+        'params' => [
+            'scheduling.warn_weights' => ['hc_03' => 250, 'hc_07' => 40, 'hc_09' => -5],
+            'scheduling.room_capacity_overbooking_pct' => 130,
+            'scheduling.lab_space_types' => ['laboratorio', 'taller'],
+        ],
+    ]));
+
+    $rules = buildInputForDepartment()->input->rules();
+
+    expect($rules->warnWeights)->toBe(['HC-03' => 100, 'HC-07' => 40, 'HC-09' => 0])
+        ->and($rules->capacityOveragePercent)->toBe(100)
+        ->and($rules->practiceSpaceTypes)->toBe(['laboratorio', 'taller']);
 });
 
 it('la tolerancia de HC-12 sale del perfil de la modalidad y, sin ella, de la configuración global', function () {
