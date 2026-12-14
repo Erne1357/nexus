@@ -492,6 +492,12 @@ def improve(
     vecindario primero busca bajar los niveles (`_improve_step`), así que regresa al que ya cabe. Un vecindario se
     acepta si los niveles no suben y el puntaje baja, o si los niveles bajan.
 
+    Pendiente para 6d (supuesto por confirmar): dentro de un vecindario el orden de PS-10 (avisos, nivel, puntaje) se
+    cumple, pero la aceptación de arriba todavía no compara los avisos, y `keep_tiers` no deja que un grupo suba de
+    nivel para quitar un aviso. Mientras ninguna regla agregue términos de aviso (`variables.warns` vacío) nada de esto
+    cambia el resultado; 6d, que los agrega, lleva los avisos de la solución a `_Step` y a `Improvement` y decide si
+    `keep_tiers` se levanta cuando hay avisos.
+
     Cada vecindario tiene `IMPROVE_STEP_SECONDS` de CP-SAT; después de una vuelta sin mejora, el doble (hasta
     `IMPROVE_MAX_STEP_SECONDS`). Para cuando se acaba el plazo o cuando, en una vuelta sin mejora, CP-SAT probó que cada
     vecindario ya era lo mejor. `report(mejora, avance)` se llama después de cada vecindario, con el avance del plazo
