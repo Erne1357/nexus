@@ -35,9 +35,9 @@ return [
             'summary' => 'Identifica quién emite la normativa estudiantil: el Director General del TecNM con opinión del Consejo Académico. Sirve para saber qué documentos son oficiales (lineamientos académicos del TecNM) y buscar su versión vigente.',
             'applications' => [
                 [
-                    'rules' => ['AC-23'],
-                    'explanation' => 'La normativa estudiantil la emite la Dirección General del TecNM. Por eso Nexus busca siempre la versión oficial vigente antes de fijar una regla.',
-                    'verdict' => 'complies',
+                    'rules' => [],
+                    'explanation' => 'La normativa estudiantil la emite la Dirección General del TecNM. Nexus no tiene una función que lo vigile; es un criterio de trabajo: buscar la versión oficial vigente antes de fijar una regla.',
+                    'verdict' => 'not_covered',
                 ],
             ],
         ],

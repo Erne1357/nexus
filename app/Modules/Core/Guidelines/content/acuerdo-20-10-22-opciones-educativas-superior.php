@@ -35,7 +35,7 @@ return [
             'summary' => 'En opciones con mediación docente obligatoria, todo grupo debe tener docente asignado con preparación adecuada; la carga académica no debe publicarse con grupos sin docente cuando la modalidad lo exige. El perfil de flujo por modalidad (modalities.settings) puede registrar si la mediación docente es obligatoria u opcional.',
             'applications' => [
                 [
-                    'rules' => ['HC-08', 'PL-01'],
+                    'rules' => ['HC-15'],
                     'explanation' => 'En la carga presencial todo grupo debe tener docente antes de cerrar, porque la mediación docente es obligatoria. Si un grupo se queda sin docente, el sistema lo marca y exige una justificación.',
                     'verdict' => 'complies',
                 ],

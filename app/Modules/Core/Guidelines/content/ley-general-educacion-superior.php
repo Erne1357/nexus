@@ -100,9 +100,9 @@ return [
             'summary' => 'Los resultados de evaluación y acreditación de programas se tratan como diagnósticos y consultables; Nexus no debe usarlos como sanción automática. La ley no regula evaluación del aprendizaje del alumno ni calificaciones.',
             'applications' => [
                 [
-                    'rules' => ['HC-08', 'SC-09'],
-                    'explanation' => 'Nexus prefiere avisar y pedir justificación antes que bloquear de forma punitiva.',
-                    'verdict' => 'complies',
+                    'rules' => [],
+                    'explanation' => 'Nexus no evalúa ni acredita programas; este artículo no le pide ninguna función.',
+                    'verdict' => 'not_covered',
                 ],
             ],
         ],

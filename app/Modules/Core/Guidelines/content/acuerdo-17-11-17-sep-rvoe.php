@@ -35,8 +35,8 @@ return [
             'summary' => 'Cada espacio tiene capacidad máxima de alumnos y tipo (aula, laboratorio, taller); el equipamiento debe corresponder a las actividades de la asignatura. Nexus debe respetar capacidad al asignar salón a grupo.',
             'applications' => [
                 [
-                    'rules' => ['HC-05', 'HC-07'],
-                    'explanation' => 'Nexus no deja poner un grupo en un salón donde no cabe ni una materia de laboratorio en un aula común, para cuidar las condiciones del espacio.',
+                    'rules' => ['HC-05', 'HC-06'],
+                    'explanation' => 'Nexus avisa cuando un grupo no cabe en su salón o cuando una materia de laboratorio queda en un aula común. Marca la sesión, pero no la bloquea.',
                     'verdict' => 'complies',
                 ],
             ],
