@@ -19,6 +19,7 @@ use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Queries\ConflictRulesQuery;
+use App\Modules\Scheduling\Queries\GuidelinesTabQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -56,6 +57,21 @@ new #[Title('Reglas de la carga')] class extends Component
     #[Url(as: 'excepciones', except: false)]
     public bool $onlyExceptions = false;
 
+    /** El documento elegido de Lineamientos (su slug); vacío, ninguno. */
+    #[Url(as: 'doc', except: '')]
+    public string $document = '';
+
+    /** El artículo abierto del documento (su ancla, `art-147`); vacío, ninguno. */
+    #[Url(as: 'art', except: '')]
+    public string $article = '';
+
+    /** 'current', 'to_confirm', 'superseded' o vacío (todos). */
+    #[Url(as: 'vigencia', except: '')]
+    public string $validityFilter = '';
+
+    #[Url(as: 'qd', except: '')]
+    public string $guidelineSearch = '';
+
     /** El detalle como cajón, bajo 1024 px. */
     public bool $showDrawer = false;
 
@@ -92,12 +108,14 @@ new #[Title('Reglas de la carga')] class extends Component
         if ($this->rule !== '' && ! ConflictRuleCatalog::has($this->rule)) {
             $this->rule = '';
         }
+
+        $this->cleanGuidelineSelection(app(GuidelinesTabQuery::class));
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function with(ConflictRulesQuery $rules, Actor $context): array
+    public function with(ConflictRulesQuery $rules, GuidelinesTabQuery $guidelines, Actor $context): array
     {
         $this->authorizeAccess($context);
         $tab = $this->normalizedTab($context);
@@ -117,7 +135,15 @@ new #[Title('Reglas de la carga')] class extends Component
             'changes' => [],
             'windows' => [],
             'lock' => null,
+            'guidelineList' => null,
+            'guidelineDetail' => null,
         ];
+
+        if ($tab === 'lineamientos') {
+            $this->cleanGuidelineSelection($guidelines);
+            $data['guidelineList'] = $guidelines->list($this->guidelineSearch, $this->validityFilter);
+            $data['guidelineDetail'] = $this->document === '' ? null : $guidelines->detail($this->document, $this->article);
+        }
 
         if ($tab !== 'choques') {
             return $data;
@@ -148,6 +174,29 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->tab = $this->normalizedTab($context);
         $this->showDrawer = false;
         $this->showLockModal = false;
+    }
+
+    /** Elige un documento de Lineamientos; cambiar de documento cierra el artículo abierto. */
+    public function pickDocument(string $id, Actor $context): void
+    {
+        abort_unless($context->allowsAny(CorePermission::GuidelineView), 403);
+
+        if (GuidelineCatalog::document($id) !== null) {
+            $this->document = $id;
+            $this->article = '';
+        }
+    }
+
+    /** Abre un artículo del documento elegido (uno a la vez); si ya estaba abierto, lo cierra. */
+    public function toggleArticle(string $ref, Actor $context, GuidelinesTabQuery $guidelines): void
+    {
+        abort_unless($context->allowsAny(CorePermission::GuidelineView), 403);
+
+        $anchor = $guidelines->articleAnchor($this->document, $ref);
+
+        if ($anchor !== null) {
+            $this->article = $this->article === $anchor ? '' : $anchor;
+        }
     }
 
     public function pickRule(string $id): void
@@ -537,6 +586,22 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         return $mapped;
+    }
+
+    /** Un documento, un artículo o una vigencia que no existen se limpian de la URL. */
+    private function cleanGuidelineSelection(GuidelinesTabQuery $guidelines): void
+    {
+        if ($this->document !== '' && GuidelineCatalog::document($this->document) === null) {
+            $this->document = '';
+        }
+
+        if ($this->document === '' || ($this->article !== '' && $guidelines->articleAnchor($this->document, $this->article) === null)) {
+            $this->article = '';
+        }
+
+        if ($this->validityFilter !== '' && ! in_array($this->validityFilter, GuidelinesTabQuery::VALIDITY_FILTERS, true)) {
+            $this->validityFilter = '';
+        }
     }
 
     private function authorizeAccess(Actor $context): void

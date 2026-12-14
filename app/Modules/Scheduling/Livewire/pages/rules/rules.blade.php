@@ -42,10 +42,22 @@
             @include('scheduling::rules.lock-modal')
         @endif
     @else
-        <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="rules-guidelines">
-            <x-icon name="o-book-open" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
-            <p class="font-semibold">Lineamientos del TecNM</p>
-            <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">{{ $guidelineCount }} documentos en el catálogo. La lectura por documento y artículo llega en la siguiente entrega.</p>
+        <div class="lg:grid lg:grid-cols-[minmax(320px,2fr)_3fr] lg:items-start lg:gap-6" data-testid="rules-guidelines">
+            @include('scheduling::rules.lineamientos-list')
+
+            <aside class="hidden lg:block" aria-label="Detalle del documento" data-testid="guideline-detail-pane">
+                @include('scheduling::rules.lineamientos-detail', ['suffix' => 'pane'])
+            </aside>
         </div>
+
+        <x-drawer wire:model.live="showDrawer" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="guideline-drawer-title" data-testid="guideline-drawer">
+            @if ($showDrawer)
+                <div class="flex h-full flex-col">
+                    <div class="flex-1 overflow-y-auto px-5 pt-5">
+                        @include('scheduling::rules.lineamientos-detail', ['suffix' => 'drawer'])
+                    </div>
+                </div>
+            @endif
+        </x-drawer>
     @endif
 </div>
