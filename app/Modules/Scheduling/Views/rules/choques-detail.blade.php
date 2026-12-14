@@ -45,7 +45,7 @@
                                 $locked = ! in_array($option, $detail->allowedStates, true);
                             @endphp
                             <button type="button" wire:click="pickState('{{ $option->value }}')" @class(['btn btn-sm join-item max-md:min-h-11', 'btn-active' => $shownState === $option->value, 'opacity-60' => $locked])
-                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) aria-disabled="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
+                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
                                 @if ($locked)<x-icon name="o-lock-closed" class="h-3.5 w-3.5" aria-hidden="true" />@endif{{ $option->label() }}
                             </button>
                         @endforeach
@@ -96,23 +96,53 @@
 
         <section aria-labelledby="rule-exceptions-{{ $suffix }}">
             <h3 id="rule-exceptions-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Excepciones por departamento</h3>
-            @if ($detail->exceptions === [])
+            @php
+                $removed = $pendingRule['remove'] ?? [];
+                $added = $pendingRule['add'] ?? [];
+                $addedNames = $added === [] ? collect() : \App\Modules\Core\Models\OrgUnit::query()->whereIn('id', array_keys($added))->pluck('name', 'id');
+            @endphp
+            @if ($detail->exceptions === [] && $added === [])
                 <p class="text-sm text-neutral">Ningún departamento la cambia: todos siguen el estado global.</p>
             @else
                 <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
                     <table class="table table-sm">
-                        <thead><tr><th>Departamento</th><th>Estado</th><th>Motivo</th></tr></thead>
+                        <thead><tr><th>Departamento</th><th>Estado</th><th>Motivo</th>@if ($canUpdate)<th><span class="sr-only">Acciones</span></th>@endif</tr></thead>
                         <tbody>
                             @foreach ($detail->exceptions as $exception)
-                                <tr>
+                                @php
+                                    $willRemove = in_array($exception['departmentId'], $removed, true);
+                                @endphp
+                                <tr @class(['opacity-50 line-through' => $willRemove]) data-testid="exception-{{ $exception['departmentId'] }}">
                                     <td>{{ $exception['departmentName'] }}</td>
                                     <td><x-core::status-badge :tone="$stateTone[$exception['state']->value]" :icon="$stateIcon[$exception['state']->value]" :label="$exception['state']->label()" /></td>
                                     <td class="text-neutral">{{ $exception['reason'] }}</td>
+                                    @if ($canUpdate)
+                                        <td class="text-end">
+                                            @unless ($willRemove)
+                                                <button type="button" class="btn btn-ghost btn-xs max-md:min-h-11" wire:click="removeException('{{ $exception['departmentId'] }}')" aria-label="Quitar la excepción de {{ $exception['departmentName'] }}">Quitar</button>
+                                            @endunless
+                                        </td>
+                                    @endif
+                                </tr>
+                            @endforeach
+                            @foreach ($added as $departmentId => $exceptionState)
+                                <tr data-testid="exception-new-{{ $departmentId }}">
+                                    <td>{{ $addedNames[$departmentId] ?? 'Departamento' }}</td>
+                                    <td><x-core::status-badge :tone="$stateTone[$exceptionState]" :icon="$stateIcon[$exceptionState]" :label="\App\Modules\Core\Enums\RuleState::from($exceptionState)->label()" /></td>
+                                    <td class="text-neutral">Sin guardar</td>
+                                    @if ($canUpdate)<td class="text-end"><button type="button" class="btn btn-ghost btn-xs max-md:min-h-11" wire:click="removeException('{{ $departmentId }}')">Quitar</button></td>@endif
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
+            @endif
+            @if ($canUpdate && $detail->kind === \App\Modules\Core\Enums\ConflictRuleKind::Hard)
+                @if ($addingException)
+                    @include('scheduling::rules.exception-form')
+                @else
+                    <button type="button" class="btn btn-sm btn-outline mt-2 max-md:min-h-11" wire:click="startException" data-testid="add-exception">Agregar excepción</button>
+                @endif
             @endif
         </section>
 

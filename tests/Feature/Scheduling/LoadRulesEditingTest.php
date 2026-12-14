@@ -140,3 +140,63 @@ describe('alcance', function () {
         Livewire::actingAs($user)->test('scheduling::pages.rules')->assertForbidden();
     });
 });
+
+describe('excepciones por departamento', function () {
+    it('RC-02: agrega y quita una excepción por departamento', function () {
+        $page = rulesPage($this->admin, 'HC-03')->call('startException')->assertSet('addingException', true)
+            ->set('exceptionDepartment', departmentKey(10))->set('exceptionState', 'off')->call('queueException')
+            ->assertHasNoErrors()->assertSet('pending.HC-03.add', [departmentKey(10) => 'off'])
+            ->set('reason', 'Ciencias Básicas lo pidió por escrito.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        expect(RuleSetting::where('rule', 'HC-03')->where('department_id', departmentKey(10))->sole()->state)->toBe(RuleState::Off);
+
+        $page->call('removeException', departmentKey(10))->assertSet('pending.HC-03.remove', [departmentKey(10)])
+            ->assertSee('Excepción quitada')
+            ->set('reason', 'Ya no la necesitan.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        expect(RuleSetting::where('rule', 'HC-03')->count())->toBe(0);
+    });
+
+    it('RC-02: no ofrece un departamento que ya tiene excepción', function () {
+        RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => departmentKey(10), 'state' => 'blocks']);
+
+        rulesPage($this->admin, 'HC-03')->call('startException')
+            ->set('exceptionDepartment', departmentKey(10))->set('exceptionState', 'off')->call('queueException')
+            ->assertHasErrors(['exceptionDepartment']);
+    });
+
+    it('RC-03: la excepción de HC-08 no admite Apagado', function () {
+        rulesPage($this->admin, 'HC-08')->call('startException')
+            ->set('exceptionDepartment', departmentKey(10))->set('exceptionState', 'off')->call('queueException')
+            ->assertHasErrors(['exceptionState']);
+    });
+
+    it('S11: una regla SC no admite excepciones', function () {
+        rulesPage($this->admin, 'SC-01')->call('startException')->assertForbidden();
+    });
+
+    it('RC-04: sin core.rule.update no agrega ni quita excepciones', function () {
+        positionOnlyWith(Role::JefeDepartamento, [CorePermission::RuleView]);
+        $viewer = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+
+        rulesPage($viewer, 'HC-03')->call('startException')->assertForbidden();
+        rulesPage($viewer, 'HC-03')->call('queueException')->assertForbidden();
+        rulesPage($viewer, 'HC-03')->call('removeException', departmentKey(10))->assertForbidden();
+    });
+});
+
+describe('historial', function () {
+    it('RC-06: el cajón lista los cambios de todas las reglas con quién y el motivo', function () {
+        rulesPage($this->admin, 'HC-04')->call('pickState', 'warns')
+            ->set('reason', 'Cierra por semestre, lo pidió el departamento.')->call('saveRuleChanges')
+            ->call('openHistory')->assertSet('showHistory', true)
+            ->assertSee('Cierra por semestre, lo pidió el departamento.')->assertSee($this->admin->name);
+    });
+
+    it('RC-04: sin permisos de reglas no abre el historial', function () {
+        positionOnlyWith(Role::JefeDepartamento, [CorePermission::GuidelineView]);
+        $user = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => departmentKey(10)])->create();
+
+        Livewire::actingAs($user)->test('scheduling::pages.rules')->call('openHistory')->assertForbidden();
+    });
+});
