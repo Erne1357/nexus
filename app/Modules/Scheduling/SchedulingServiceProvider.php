@@ -23,6 +23,7 @@ use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
@@ -202,6 +203,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Re-análisis de la carga', 'scheduling.reanalysis', 'o-arrow-path', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 1,
                 whyUnavailable: ReanalysisLoadsQuery::menuCondition(),
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView) || $context->allowsAny(AcademicLoadPermission::ProposalView)),
+            // Es de configuración: no depende de la etapa de la carga (RC-04).
+            new NavigationItem('Reglas de la carga', 'scheduling.rules', 'o-adjustments-horizontal', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, order: 3,
+                visible: static fn (Actor $context): bool => $context->allowsAny(CorePermission::RuleView) || $context->allowsAny(CorePermission::GuidelineView)),
         ];
     }
 
