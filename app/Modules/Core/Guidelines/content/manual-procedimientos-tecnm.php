@@ -23,8 +23,13 @@ return [
             'applications' => [
                 [
                     'rules' => [],
-                    'explanation' => 'Nexus separa el plan de estudios de las materias y guarda créditos y retícula. Hoy el personal autorizado puede corregir un plan con bitácora; todavía no se exige adjuntar la autorización del TecNM para cada cambio.',
+                    'explanation' => 'Nexus separa el plan de estudios de las materias y guarda créditos y retícula. Hoy el personal autorizado puede corregir un plan con bitácora.',
                     'verdict' => 'complies',
+                ],
+                [
+                    'rules' => [],
+                    'explanation' => 'Todavía no se exige adjuntar la autorización del TecNM para cada cambio al plan.',
+                    'verdict' => 'not_covered',
                 ],
             ],
         ],

@@ -126,3 +126,16 @@ it('los slugs del catálogo son los 58 documentos descargados (acumulado: 10b y 
     $slugs = array_map(fn ($d) => $d->slug, GuidelineCatalog::documents());
     expect(array_values(array_unique($slugs)))->toHaveCount(count($slugs));
 });
+
+it('ningún veredicto «cumple» trae una explicación que admite lo contrario', function () {
+    foreach (GuidelineCatalog::documents() as $document) {
+        foreach ($document->articles as $article) {
+            foreach ($article->applications as $application) {
+                if ($application->verdict === GuidelineVerdict::Complies) {
+                    expect($application->explanation)
+                        ->not->toMatch('/todavía no|no se lleva|hacen falta lineamientos/iu', $document->slug.' / '.$article->ref);
+                }
+            }
+        }
+    }
+});

@@ -50,7 +50,7 @@ return [
                 [
                     'rules' => ['AZ-S1'],
                     'explanation' => 'La División de Estudios Profesionales aparece en el organigrama de Nexus, pero todavía no tiene funciones propias en el sistema. Hacen falta lineamientos que digan qué le toca autorizar antes de darle permisos.',
-                    'verdict' => 'complies',
+                    'verdict' => 'not_covered',
                 ],
             ],
         ],

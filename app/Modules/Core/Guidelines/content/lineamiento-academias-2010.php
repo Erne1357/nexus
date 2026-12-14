@@ -37,7 +37,7 @@ return [
                 [
                     'rules' => [],
                     'explanation' => 'La liberación de actividades por inasistencias es administrativa y Nexus todavía no la lleva.',
-                    'verdict' => 'complies',
+                    'verdict' => 'not_covered',
                 ],
             ],
         ],
@@ -49,8 +49,13 @@ return [
             'applications' => [
                 [
                     'rules' => ['PL-02', 'SEL-05'],
-                    'explanation' => 'Como el lineamiento dice «preferentemente», Nexus usa la experiencia del docente para sugerir y ordenar, pero no impide asignar otra materia. La formación docente no se lleva en Nexus.',
+                    'explanation' => 'Como el lineamiento dice «preferentemente», Nexus usa la experiencia del docente para sugerir y ordenar, pero no impide asignar otra materia.',
                     'verdict' => 'complies',
+                ],
+                [
+                    'rules' => [],
+                    'explanation' => 'La formación docente y actualización profesional por periodo no se lleva en Nexus.',
+                    'verdict' => 'not_covered',
                 ],
             ],
         ],
