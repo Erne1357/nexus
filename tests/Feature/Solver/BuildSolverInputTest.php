@@ -311,7 +311,7 @@ it('trae el contrato: versión, corrida, periodo, modalidad, alcance, traslado, 
     $input = buildInputForDepartment()->input;
 
     expect($input)
-        ->version->toBe(1)
+        ->version->toBe(SolverInput::VERSION)
         ->runId->toBe('run-1')
         ->termCode->toBe($this->term->code)
         ->modalityCode->toBe('PRES')
