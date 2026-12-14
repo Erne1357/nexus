@@ -240,7 +240,7 @@ def _room_problem(
     practice = practice_units(group, grid, total) if group.practice_hours > 0 else 0
     if practice_count != practice:
         return f"lleva {practice_count} horas de práctica y el grupo tiene {practice}"
-    if group.needs_lab and practice and data.active("HC-06"):
+    if group.needs_lab and practice and data.active("HC-06", data.group_departments(group)):
         in_labs = sum(count for day, count in spread if data.is_practice_space(rooms[day]))
         if in_labs < practice:
             return "HC-06: sus días en laboratorio, taller o sala de cómputo no alcanzan sus horas de práctica"

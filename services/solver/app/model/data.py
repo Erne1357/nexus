@@ -13,17 +13,16 @@ Traduce el contrato como lo hace PHP (`Evaluation/ContractState` y `Engines/PhpH
 """
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from app.contract.input import GroupInput, RoomInput, SolverInput, TeacherInput, TimeSlot
+from app.contract.rules import RuleState
 
 from .pattern import Grid, minutes
 
 #: Las reglas duras del contrato, en orden.
 HARD_RULES = tuple(f"HC-{number:02d}" for number in range(1, 14))
-
-#: Los tipos de salón que son espacio de práctica (HC-06), como `RoomType::isPracticeSpace`; uno desconocido es aula.
-PRACTICE_SPACES = frozenset({"laboratorio", "taller", "sala_computo"})
 
 #: Un rango ocupado en un día: [inicio, fin) en minutos.
 Span = tuple[int, int]
@@ -45,12 +44,22 @@ def covered(ranges: list[Span], start: int, end: int) -> bool:
     return reached >= end
 
 
+@dataclass(frozen=True)
+class RoomCheck:
+    """Lo que dice cada regla de salón sobre una ventana: la primera que bloquea (HC-11, HC-02, HC-10) y las que solo
+    avisan."""
+
+    blocked_by: str | None
+    warns: tuple[str, ...] = ()
+
+
 @dataclass
 class ModelData:
-    """La entrada lista para armar el modelo; `rules` son las reglas duras activas (`hard_rules`)."""
+    """La entrada lista para armar el modelo. El estado de cada regla sale de `source` (RC-01, RC-02): `active` es
+    «Bloquea», `enabled` es «Bloquea o Avisa»."""
 
     source: SolverInput
-    rules: frozenset[str]
+    practice_types: frozenset[str]
     grids: dict[str, Grid]
     groups: dict[str, GroupInput]
     movable: list[GroupInput]
@@ -67,6 +76,10 @@ class ModelData:
     room_blocks: dict[str, dict[int, list[Span]]] = field(default_factory=dict)
     #: cohorte -> día -> rangos ocupados por grupos fijos (HC-03).
     cohort_fixed: dict[str, dict[int, list[Span]]] = field(default_factory=dict)
+    #: cohorte -> día -> (inicio, fin, departamento del grupo fijo) (HC-03 por instancia).
+    cohort_fixed_dept: dict[str, dict[int, list[tuple[int, int, str]]]] = field(default_factory=dict)
+    #: cohorte -> departamentos de todos sus grupos, movibles y fijos (RC-02: HC-03 es por clave de cohorte).
+    cohort_departments: dict[str, frozenset[str]] = field(default_factory=dict)
     #: (salón, departamento) -> día -> rangos prestados a todo el departamento (HC-10).
     loans: dict[tuple[str, str], dict[int, list[Span]]] = field(default_factory=dict)
     #: (salón, grupo) -> día -> rangos prestados a un solo grupo (`agreements[].group_id`).
@@ -81,7 +94,7 @@ class ModelData:
 
         model = cls(
             source=data,
-            rules=frozenset(data.hard_rules),
+            practice_types=frozenset(data.rule_params.practice_space_types),
             grids={campus.code: Grid.of(campus) for campus in data.campuses},
             groups=groups,
             movable=[group for group in data.groups if group.movable],
@@ -107,6 +120,12 @@ class ModelData:
                     _add(model.room_fixed, session.room_id, session.day, span)
                 for key in sorted(set(group.cohorts)):
                     _add(model.cohort_fixed, key, session.day, span)
+                    _add(model.cohort_fixed_dept, key, session.day, (*span, group.department_id))
+        cohort_departments: dict[str, set[str]] = defaultdict(set)
+        for group in data.groups:
+            for key in group.cohorts:
+                cohort_departments[key].add(group.department_id)
+        model.cohort_departments = {key: frozenset(found) for key, found in cohort_departments.items()}
         for agreement in data.agreements:
             span = (minutes(agreement.starts_at), minutes(agreement.ends_at))
             if agreement.group_id is None:
@@ -116,8 +135,37 @@ class ModelData:
 
         return model
 
-    def active(self, rule: str) -> bool:
-        return rule in self.rules
+    def state(self, rule: str, departments: Iterable[str] = ()) -> RuleState:
+        """El estado de la regla para una instancia: el más estricto entre sus departamentos (RC-02)."""
+        return self.source.state_of(rule, departments)
+
+    def active(self, rule: str, departments: Iterable[str] = ()) -> bool:
+        """Si la regla Bloquea. En v1 coincide con estar en `hard_rules`."""
+        return self.state(rule, departments) is RuleState.BLOCKS
+
+    def enabled(self, rule: str, departments: Iterable[str] = ()) -> bool:
+        """Si la regla se evalúa: Bloquea o Avisa."""
+        return self.state(rule, departments) is not RuleState.OFF
+
+    def warns(self, rule: str, departments: Iterable[str] = ()) -> bool:
+        return self.state(rule, departments) is RuleState.WARNS
+
+    def warn_weight(self, rule: str) -> int:
+        return self.source.warn_weight(rule)
+
+    @staticmethod
+    def group_departments(group: GroupInput) -> tuple[str, ...]:
+        return (group.department_id,)
+
+    def room_departments(self, group: GroupInput, room_id: str) -> tuple[str, ...]:
+        """El departamento del grupo y, si el salón tiene dueño, el dueño (S8)."""
+        owner = self.rooms[room_id].owner_department_id
+
+        return (group.department_id,) if owner is None else (group.department_id, owner)
+
+    def cohort_state(self, key: str) -> RuleState:
+        """El estado de HC-03 de la clave de cohorte: el más estricto entre los grupos que la comparten."""
+        return self.state("HC-03", self.cohort_departments.get(key, ()))
 
     @property
     def tolerance(self) -> int:
@@ -125,7 +173,17 @@ class ModelData:
         return self.source.weekly_hours_tolerance
 
     def is_practice_space(self, room_id: str) -> bool:
-        return self.rooms[room_id].type in PRACTICE_SPACES
+        return self.rooms[room_id].type in self.practice_types
+
+    def min_capacity(self, group: GroupInput) -> int:
+        """La capacidad mínima de un salón para el grupo con el sobrecupo de HC-05: el techo de `cupo / (1 + %)`."""
+        percent = self.source.rule_params.capacity_overage_percent
+
+        return -(-group.capacity * 100 // (100 + percent))
+
+    def fits_capacity(self, room_id: str, group: GroupInput) -> bool:
+        """`capacidad * (100 + %) >= cupo * 100` (HC-05 con sobrecupo)."""
+        return self.rooms[room_id].capacity >= self.min_capacity(group)
 
     def needs_loan(self, room_id: str, department_id: str) -> bool:
         """Si el salón es de otro departamento (HC-10)."""
@@ -149,24 +207,45 @@ class ModelData:
 
         return covered(ranges, start, end)
 
+    def room_check(self, room_id: str, group: GroupInput, day: int, start: int, end: int) -> RoomCheck:
+        """Lo que HC-11, HC-02 y HC-10 dicen de usar el salón en [start, end) para el grupo, cada una con el estado de
+        su instancia: el grupo y el dueño del salón (S8). HC-02 es física: solo cuenta la base. La primera que
+        Bloquea (en ese orden) es `blocked_by`; las que Avisan van en `warns`."""
+        return self._room_check(room_id, group.department_id, group.id, day, start, end)
+
     def room_reason(
         self, room_id: str, department_id: str, day: int, start: int, end: int, group_id: str | None = None
     ) -> str | None:
-        """La regla activa que impide usar el salón en [start, end) a un grupo del departamento (o al grupo, para sus
-        préstamos propios), o `None`: bloqueo (HC-11), ocupación fija (HC-02) o salón ajeno sin préstamo que lo cubra
-        (HC-10)."""
-        if self.active("HC-11") and overlaps(self.room_blocks.get(room_id, {}).get(day, []), start, end):
-            return "HC-11"
-        if self.active("HC-02") and overlaps(self.room_fixed.get(room_id, {}).get(day, []), start, end):
-            return "HC-02"
-        if (
-            self.active("HC-10")
-            and self.needs_loan(room_id, department_id)
-            and not self.loan_covers(room_id, department_id, day, start, end, group_id)
-        ):
-            return "HC-10"
+        """La regla que Bloquea y que impide usar el salón en [start, end) a un grupo del departamento (o al grupo,
+        para sus préstamos propios), o `None`: bloqueo (HC-11), ocupación fija (HC-02) o salón ajeno sin préstamo que
+        lo cubra (HC-10)."""
+        return self._room_check(room_id, department_id, group_id, day, start, end).blocked_by
 
-        return None
+    def _room_check(
+        self, room_id: str, department_id: str, group_id: str | None, day: int, start: int, end: int
+    ) -> RoomCheck:
+        owner = self.rooms[room_id].owner_department_id
+        departments = (department_id,) if owner is None else (department_id, owner)
+        blocked: str | None = None
+        warns: list[str] = []
+
+        def judge(rule: str, state: RuleState) -> None:
+            nonlocal blocked
+            if state is RuleState.BLOCKS and blocked is None:
+                blocked = rule
+            elif state is RuleState.WARNS:
+                warns.append(rule)
+
+        if overlaps(self.room_blocks.get(room_id, {}).get(day, []), start, end):
+            judge("HC-11", self.state("HC-11", departments))
+        if self.active("HC-02") and overlaps(self.room_fixed.get(room_id, {}).get(day, []), start, end):
+            judge("HC-02", RuleState.BLOCKS)
+        if self.needs_loan(room_id, department_id) and not self.loan_covers(
+            room_id, department_id, day, start, end, group_id
+        ):
+            judge("HC-10", self.state("HC-10", departments))
+
+        return RoomCheck(blocked, tuple(warns))
 
 
 def _add(index: dict, key: object, day: int, span: Span) -> None:
