@@ -283,13 +283,16 @@ class _Builder:
 
     def _used(self, literals: list, exclusive: bool) -> cp_model.LinearExprT | int:
         """Si alguna de las ventanas se usa: 0 sin ventanas; su suma, si una regla dura ya impide que se usen dos (o
-        es una sola); si no, una booleana."""
+        es una sola); si no, una booleana igual a su «o»."""
         if not literals:
             return 0
         if exclusive or len(literals) == 1:
             return cp_model.LinearExpr.sum(literals)
         used = self.model.new_bool_var("")
         self.model.add(cp_model.LinearExpr.sum(literals) <= len(literals) * used)
+        # Exacta en los dos sentidos: sin esta cota, con HC-03 en Avisa el modelo puede dar por ocupado un tramo vacío
+        # y subestimar el hueco de SC-01.
+        self.model.add(used <= cp_model.LinearExpr.sum(literals))
 
         return used
 

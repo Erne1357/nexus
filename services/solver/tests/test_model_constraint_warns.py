@@ -2,7 +2,13 @@
 
 from ortools.sat.python import cp_model
 
+from app.contract import SOFT_RULES, parse_input
+from app.contract.input import SessionKind
 from app.model.constraints import add_hard_constraints, input_problems
+from app.model.data import ModelData
+from app.model.objective import add_objective
+from app.model.score import SoftScorer
+from app.model.solution import sessions_of
 from app.model.variables import DomainOptions, build_variables
 from tests.instances import campus, group, instance, model_data, room, session, teacher
 
@@ -76,12 +82,54 @@ def test_hc03_el_departamento_mas_estricto_gana_en_la_cohorte():
 
 
 def test_hc03_en_avisa_el_hueco_de_sc01_deja_de_ser_exclusivo():
-
-    data = cohort_pair(rule_states={"HC-03": "warns"})
-    model_input = model_data(data)
-
+    """Con HC-03 en Avisa dos grupos de la cohorte pueden empalmarse y el hueco de SC-01 ya no los trata como
+    exclusivos: el objetivo coincide con `SoftScorer` sobre la salida (g1 y g2 empalmados a las 09:00, f a las
+    07:00: una hora de hueco, 10 con peso 10)."""
+    fijo = group("f", 1, cohorts=[COHORT], movable=False, fixed_sessions=[session(1, "07:00", "08:00")])
+    data = instance(
+        campuses=[campus(days=[1], day_end="11:00")],
+        groups=[fijo, group("g1", 1, cohorts=[COHORT]), group("g2", 1, cohorts=[COHORT])],
+        rooms=[room("r1"), room("r2")],
+        version=2,
+        rule_states={"HC-03": "warns"},
+        soft_weights={rule: 10 if rule == "SC-01" else 0 for rule in SOFT_RULES},
+    )
+    source = parse_input(data)
+    model_input = ModelData.of(source)
     assert not model_input.active("HC-03", model_input.cohort_departments.get(COHORT, ()))
-    assert solve(data)[1] == {"HC-03": 1}
+
+    model = cp_model.CpModel()
+    variables = build_variables(model, model_input, EXACT)
+    add_hard_constraints(model, variables, model_input)
+    objective = add_objective(model, variables, model_input, scope={"f", "g1", "g2"})
+    for group_id in ("g1", "g2"):
+        domain = variables.groups[group_id]
+        wanted = [o for o in domain.options if {(w.day, w.start) for w in o.windows} == {(1, 9 * 60)}]
+        assert len(wanted) == 1
+        model.add(wanted[0].literal == 1)
+    model.minimize(objective.expression())
+    solver = cp_model.CpSolver()
+    solver.parameters.num_workers = 1
+    assert solver.solve(model) == cp_model.OPTIMAL
+
+    sessions = sessions_of(solver, variables, model_input)
+    expected = SoftScorer(source).score(sessions).by_rule["SC-01"]
+    assert expected == objective.by_rule(solver)["SC-01"] == 10
+
+
+def test_hc06_en_avisa_conserva_las_horas_de_practica_en_la_salida():
+    data = lab_instance("warns")
+    model_input = model_data(data)
+    model = cp_model.CpModel()
+    variables = build_variables(model, model_input, EXACT)
+    add_hard_constraints(model, variables, model_input, relaxed=True)
+    placed = sum(option.literal for domain in variables.groups.values() for option in domain.options)
+    model.maximize(1000 * placed - variables.warns.expression())
+    solver = cp_model.CpSolver()
+    assert solver.solve(model) in (cp_model.OPTIMAL, cp_model.FEASIBLE)
+
+    sessions = sessions_of(solver, variables, model_input)
+    assert sum(1 for s in sessions if s.kind == SessionKind.PRACTICE) == 1
 
 
 def test_hc03_en_avisa_un_fijo_de_la_cohorte_cuesta_en_vez_de_rechazar():

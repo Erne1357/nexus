@@ -45,6 +45,9 @@ class RuleModel:
 
     kind: RuleKind
     add: AddRule | None = None
+    #: La regla decide su estado por instancia (cohorte, grupo) dentro de `add`: Apagado no agrega nada y Avisa agrega
+    #: una violación con costo; `add_hard_constraints` la llama aunque no esté en Bloquea para toda la entrada.
+    per_instance: bool = False
 
 
 def add_assignment(model: cp_model.CpModel, variables: Variables, relaxed: bool = False) -> None:
@@ -182,10 +185,10 @@ def add_hc06(model: cp_model.CpModel, variables: Variables, data: ModelData) -> 
 RULES: dict[str, RuleModel] = {
     "HC-01": RuleModel(RuleKind.CONSTRAINT, add_hc01),
     "HC-02": RuleModel(RuleKind.CONSTRAINT, add_hc02),
-    "HC-03": RuleModel(RuleKind.CONSTRAINT, add_hc03),
+    "HC-03": RuleModel(RuleKind.CONSTRAINT, add_hc03, per_instance=True),
     "HC-04": RuleModel(RuleKind.DOMAIN),
     "HC-05": RuleModel(RuleKind.DOMAIN),
-    "HC-06": RuleModel(RuleKind.CONSTRAINT, add_hc06),
+    "HC-06": RuleModel(RuleKind.CONSTRAINT, add_hc06, per_instance=True),
     "HC-07": RuleModel(RuleKind.INPUT),
     "HC-08": RuleModel(RuleKind.INPUT),
     "HC-09": RuleModel(RuleKind.DOMAIN),
@@ -196,20 +199,17 @@ RULES: dict[str, RuleModel] = {
 }
 
 
-#: Las reglas de restricción cuyo estado se resuelve dentro de `add` (por cohorte o por grupo).
-PER_INSTANCE = frozenset({"HC-03", "HC-06"})
-
-
 def add_hard_constraints(model: cp_model.CpModel, variables: Variables, data: ModelData, relaxed: bool = False) -> None:
     """La asignación (exacta, o a lo más una con `relaxed`) y las restricciones de las reglas activas de la entrada."""
     add_assignment(model, variables, relaxed)
     for rule in HARD_RULES:
-        add = RULES[rule].add
+        model_rule = RULES[rule]
+        add = model_rule.add
         if add is None:
             continue
-        # HC-03 y HC-06 deciden su estado por instancia (cohorte, grupo): Apagado no agrega nada. Las físicas, solo
-        # en Bloquea.
-        if rule in PER_INSTANCE or data.active(rule):
+        # Las reglas por instancia (HC-03, HC-06) deciden su estado por cohorte o grupo: Apagado no agrega nada. Las
+        # físicas, solo en Bloquea.
+        if model_rule.per_instance or data.active(rule):
             add(model, variables, data)
 
 
