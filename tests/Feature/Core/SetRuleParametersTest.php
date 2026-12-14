@@ -54,6 +54,14 @@ it('RC-06: exige un motivo escrito', function () {
     Event::assertNotDispatched(RuleSettingsChanged::class);
 });
 
+it('RC-06: el motivo exige 10 caracteres: 9 fallan y 10 pasan', function () {
+    $e = ruleParametersError(fn () => $this->action->handle($this->admin, 'HC-08', ['staffing.extra_hours_tolerance' => 3], str_repeat('a', 9)));
+    expect($e->errors())->toHaveKey('reason');
+
+    $this->action->handle($this->admin, 'HC-08', ['staffing.extra_hours_tolerance' => 3], str_repeat('a', 10));
+    expect(Setting::query()->where('key', 'staffing.extra_hours_tolerance')->value('value'))->toBe(3);
+});
+
 it('rechaza una llave que no pertenece a la regla o una regla desconocida', function () {
     $e = ruleParametersError(fn () => $this->action->handle($this->admin, 'HC-08', ['scheduling.weekly_hours_tolerance' => 1], 'Motivo suficiente'));
     expect($e->errors())->toHaveKey('parameters');
