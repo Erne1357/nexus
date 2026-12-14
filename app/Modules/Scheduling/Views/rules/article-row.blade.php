@@ -28,7 +28,13 @@
                         <p class="mt-2 flex flex-wrap items-center gap-1.5">
                             <x-core::status-badge :tone="$verdictTone[$application['verdict']->value]" :label="$application['verdict']->label()" />
                             @foreach ($application['rules'] as $chip)
-                                <span class="badge badge-sm badge-ghost font-mono" data-testid="article-rule-chip-{{ $chip['id'] }}">{{ $chip['id'] }}</span>
+                                @if (! \App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog::has($chip['id']))
+                                    <span class="badge badge-sm badge-ghost font-mono" data-testid="article-rule-text-{{ $chip['id'] }}">{{ $chip['id'] }}</span>
+                                @elseif ($canRules)
+                                    <button type="button" class="badge badge-sm badge-ghost font-mono cursor-pointer hover:badge-outline max-md:min-h-11" wire:click="goToRule('{{ $chip['id'] }}')" x-on:click="$wire.showDrawer = window.innerWidth < 1024" data-testid="article-rule-chip-{{ $chip['id'] }}">{{ $chip['id'] }}</button>
+                                @else
+                                    <button type="button" class="badge badge-sm badge-ghost font-mono opacity-60" disabled aria-disabled="true" title="Solo la administración ve los choques." data-testid="article-rule-chip-{{ $chip['id'] }}">{{ $chip['id'] }}</button>
+                                @endif
                             @endforeach
                         </p>
                     </div>

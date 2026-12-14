@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Enums\ConflictRuleFamily;
 use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Guidelines\GuidelineCatalog;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
@@ -117,7 +118,15 @@ final class ConflictRulesQuery
 
         $articles = [];
         if ($definition->lock?->guidelineArticle !== null) {
-            $articles[] = ['articleId' => $definition->lock->guidelineArticle, 'label' => $this->articleLabel($definition->lock->guidelineArticle)];
+            $lockId = $definition->lock->guidelineArticle;
+            $articles[] = ['articleId' => $lockId, 'label' => $this->articleLabel($lockId)];
+
+            // Los demás artículos del mismo documento que citan la regla (HC-24: arts. 155 y 156).
+            foreach (GuidelineCatalog::articlesForRule($ruleId) as $article) {
+                if ($article->id !== $lockId && Str::before($article->id, '#') === Str::before($lockId, '#')) {
+                    $articles[] = ['articleId' => $article->id, 'label' => $this->articleLabel($article->id)];
+                }
+            }
         }
 
         return new ConflictRuleDetail(
