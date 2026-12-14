@@ -111,3 +111,8 @@ it('processRules lista HC-14 a HC-21 y los umbrales que viven en el código', fu
         expect($rule['label'])->not->toBe('')->and($rule['summary'])->not->toBe('');
     }
 });
+
+it('reutiliza las mismas definiciones entre llamadas (memoizado)', function () {
+    expect(ConflictRuleCatalog::get('HC-01'))->toBe(ConflictRuleCatalog::get('HC-01'))
+        ->and(ConflictRuleCatalog::all()['HC-01'])->toBe(ConflictRuleCatalog::get('HC-01'));
+});

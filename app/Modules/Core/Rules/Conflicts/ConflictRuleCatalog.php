@@ -9,7 +9,7 @@ use OutOfBoundsException;
 
 /**
  * Catálogo en código de los choques configurables (RC-01 a RC-03): HC-01 a HC-13, HC-22 a HC-24 y SC-01 a SC-09.
- * Inmutable y sin estado: se arma en cada llamada (Octane).
+ * Inmutable y sin estado mutable: build() memoiza en una variable estática local (objetos readonly, segura en Octane).
  */
 final class ConflictRuleCatalog
 {
@@ -53,6 +53,14 @@ final class ConflictRuleCatalog
 
     /** @return array<string, ConflictRuleDefinition> */
     private static function build(): array
+    {
+        static $cache = null;
+
+        return $cache ??= self::assemble();
+    }
+
+    /** @return array<string, ConflictRuleDefinition> */
+    private static function assemble(): array
     {
         $blocks = [State::Blocks, State::Warns, State::Off];
         $soft = [State::Warns, State::Off];
