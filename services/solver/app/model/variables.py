@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from ortools.sat.python import cp_model
 
 from app.contract.input import GroupInput
+from app.contract.rules import RuleState
 
 from .data import ModelData, overlaps
 from .pattern import DaySpread, Grid, tiers
@@ -48,6 +49,9 @@ WindowKey = tuple[int, int, int]
 
 #: Un bloque de la rejilla de un campus: (campus, día, bloque).
 BlockKey = tuple[str, int, int]
+
+#: Las reglas de salón: con alguna en Avisa el grupo no usa el conjunto de salones (cada salón lleva su costo).
+ROOM_RULES = ("HC-05", "HC-06", "HC-10", "HC-11")
 
 
 @dataclass(frozen=True)
@@ -92,8 +96,10 @@ class Window:
     pooled: bool = False
     #: En una ventana del conjunto de un grupo con laboratorio: verdadero si va en un espacio de práctica (HC-06).
     lab: cp_model.IntVar | None = None
-    #: El costo de aviso de cada salón de la ventana (salón -> unidades), si alguna regla en Avisa lo penaliza.
+    #: El costo de aviso de cada salón de la ventana (salón -> peso por unidades), si alguna regla en Avisa lo penaliza.
     room_cost: dict[str, int] = field(default_factory=dict)
+    #: Las unidades de aviso de cada salón por regla (salón -> regla -> unidades): lo que dice `room_cost` por regla.
+    room_warns: dict[str, dict[str, int]] = field(default_factory=dict)
 
     @property
     def literals(self) -> list[cp_model.IntVar]:
@@ -114,8 +120,10 @@ class Option:
     practice: int
     windows: tuple[Window, ...]
     literal: cp_model.IntVar
-    #: Las unidades de aviso que comete la opción por sí sola (reglas en Avisa; 0 si no comete ninguna).
+    #: El costo de aviso de la opción por sí sola: la suma de `peso * unidades` de `warn_units` (0 si no comete).
     warn_cost: int = 0
+    #: Las unidades de aviso que comete por regla (HC-04, HC-09 por ventana y HC-12 por grupo; reglas en Avisa).
+    warn_units: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -352,29 +360,54 @@ def _pool_of(data: ModelData, group: GroupInput, variables: Variables) -> RoomPo
     pool = variables.pools.get(group.campus_code)
     if pool is None or group.candidate_room_ids or data.has_own_loans(group.id):
         return None
-    if data.active("HC-10") and pool.department_id != group.department_id:
+    # El conjunto abstrae por umbral de capacidad y no por salón, y sus bloques son los de la rejilla del campus: sin
+    # costo por salón ni por ventana, así que un grupo con alguna regla de salón en Avisa o con HC-04 que no Bloquea
+    # (otra ventana) no lo usa.
+    if data.grids[group.campus_code] != data.windows[group.campus_code] and not data.active(
+        "HC-04", data.group_departments(group)
+    ):
+        return None
+    for department in (group.department_id, pool.department_id):
+        if any(data.warns(rule, (department,)) for rule in ROOM_RULES):
+            return None
+    if data.state("HC-10", (group.department_id, pool.department_id)) is not RuleState.OFF and (
+        pool.department_id != group.department_id
+    ):
         return None
 
     return pool
 
 
 def unit_counts(group: GroupInput, grid: Grid, data: ModelData) -> list[int]:
+    """Las unidades semanales que puede llevar el grupo (HC-12, PS-06); ver `unit_options`."""
+    return [count for count, _ in unit_options(group, grid, data)]
+
+
+def unit_options(group: GroupInput, grid: Grid, data: ModelData) -> list[tuple[int, int]]:
     """Las unidades semanales que puede llevar el grupo (HC-12, PS-06).
 
     Si la rejilla da sus horas exactas, esas. Si no (bloques de 50 o 90 min), las dos cantidades enteras más cercanas:
     con HC-12 activa, solo las que quedan dentro de la tolerancia de la entrada, así que con tolerancia 0 el grupo no
     tiene opciones, como en la heurística (supuesto por confirmar: la heurística no usa la tolerancia).
+
+    Con HC-12 en Avisa no se filtra: quedan las dos cantidades más cercanas y cada una lleva una unidad de aviso si pasa
+    de la tolerancia. Apagada, las mismas sin aviso. Devuelve `(unidades, unidades de aviso)`; en una rejilla exacta hay
+    una sola cantidad y no hay aviso posible.
     """
     required = group.weekly_hours * 60
     unit = grid.unit_minutes
     if required % unit == 0:
-        return [required // unit]
+        return [(required // unit, 0)]
 
     counts = [count for count in (required // unit, required // unit + 1) if count >= 1]
-    if data.active("HC-12", data.group_departments(group)):
+    state = data.state("HC-12", data.group_departments(group))
+    if state is RuleState.BLOCKS:
         counts = [count for count in counts if abs(count * unit - required) <= data.tolerance]
 
-    return sorted(counts, key=lambda count: (abs(count * unit - required), count))
+    return [
+        (count, int(state is RuleState.WARNS and abs(count * unit - required) > data.tolerance))
+        for count in sorted(counts, key=lambda count: (abs(count * unit - required), count))
+    ]
 
 
 def practice_units(group: GroupInput, grid: Grid, units: int) -> int:
@@ -391,6 +424,10 @@ class _WindowCheck:
     has_lab: bool = False
     #: Si es una ventana de un bloque de un grupo con conjunto de salones: sin `z`.
     pooled: bool = False
+    #: Las unidades de aviso de la ventana por regla (HC-04 fuera de la ventana del campus, HC-09).
+    warns: dict[str, int] = field(default_factory=dict)
+    #: Salón -> regla -> unidades de aviso al usarlo en la ventana (HC-05, HC-10, HC-11).
+    room_warns: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 def _domain(
@@ -426,9 +463,11 @@ def _domain(
     first_with_options: int | None = None
     extra = variables.options.extra_tiers.get(group.id, 0)
     keep = variables.options.keep_tiers.get(group.id)
-    for units in unit_counts(group, grid, data):
+    # HC-04: en Bloquea solo la ventana del campus; en Avisa o Apagado, toda la rejilla ancha (C13).
+    first_block, block_count, days = data.window_blocks(group)
+    for units, unit_warn in unit_options(group, grid, data):
         practice = practice_units(group, grid, units) if lab_practice else 0
-        unit_tiers = tiers(units, grid.days)
+        unit_tiers = tiers(units, days)
         for tier, spreads in enumerate(unit_tiers, start=first_tier):
             if first_with_options is None and domain.options:
                 first_with_options = tier - 1
@@ -448,11 +487,12 @@ def _domain(
                 domain.truncated = True
                 break
             for spread in spreads:
-                last = grid.blocks - max(count for _, count in spread) * grid.blocks_per_unit
-                for block in range(last + 1):
+                last = first_block + block_count - max(count for _, count in spread) * grid.blocks_per_unit
+                for block in range(first_block, last + 1):
                     reason = _option_reason(spread, block, practice, check)
                     if reason is None:
-                        _add_option(model, grid, domain, spread, block, tier, practice)
+                        warns = _option_warns(spread, block, unit_warn, check)
+                        _add_option(model, grid, domain, spread, block, tier, practice, warns, data)
                     else:
                         domain.rejected_options[reason] += 1
         if domain.truncated:
@@ -472,10 +512,43 @@ def _domain(
             continue
         for room_id in window_check.rooms:
             window.rooms[room_id] = model.new_bool_var("")
+        window.room_warns = {room_id: dict(warns) for room_id, warns in window_check.room_warns.items()}
+        window.room_cost = {
+            room_id: sum(data.warn_weight(rule) * units for rule, units in warns.items())
+            for room_id, warns in window.room_warns.items()
+        }
         if grid.uses_rooms:
             model.add(cp_model.LinearExpr.sum(list(window.rooms.values())) == cp_model.LinearExpr.sum(window.literals))
 
+    _add_warn_terms(data, domain, variables.warns)
+
     return domain
+
+
+def _option_warns(
+    spread: DaySpread, block: int, unit_warn: int, check: Callable[[WindowKey], _WindowCheck]
+) -> Counter[str]:
+    """Las unidades de aviso de la opción por regla: las de sus ventanas y la de HC-12 si su cantidad de unidades pasa
+    de la tolerancia."""
+    warns: Counter[str] = Counter()
+    for day, count in spread:
+        warns.update(check((day, block, count)).warns)
+    if unit_warn:
+        warns["HC-12"] += unit_warn
+
+    return warns
+
+
+def _add_warn_terms(data: ModelData, domain: GroupDomain, ledger: WarnLedger) -> None:
+    """Los términos de aviso del grupo: por opción (HC-04, HC-09, HC-12) y por salón de cada ventana (HC-05, HC-10,
+    HC-11). Cada uno es `peso * unidades * literal`; el reporte por regla sale de `WarnLedger.by_rule`."""
+    for option in domain.options:
+        for rule, units in option.warn_units.items():
+            ledger.add(rule, data.warn_weight(rule), option.literal, ub=1, coefficient=units)
+    for window in domain.windows.values():
+        for room_id, warns in window.room_warns.items():
+            for rule, units in warns.items():
+                ledger.add(rule, data.warn_weight(rule), window.rooms[room_id], ub=1, coefficient=units)
 
 
 def _option_reason(
@@ -532,11 +605,18 @@ def _check_window(
     end = start + units * grid.unit_minutes
     teacher = group.teacher_id
 
+    warns: dict[str, int] = {}
+    if data.state("HC-04", data.group_departments(group)) is RuleState.WARNS and not data.in_window(
+        group.campus_code, day, start, end
+    ):
+        warns["HC-04"] = 1
     if teacher is not None:
-        if data.active("HC-09", data.group_departments(group)) and overlaps(
-            data.teacher_unavailable.get(teacher, {}).get(day, []), start, end
-        ):
-            return _WindowCheck("HC-09")
+        if overlaps(data.teacher_unavailable.get(teacher, {}).get(day, []), start, end):
+            state = data.state("HC-09", data.group_departments(group))
+            if state is RuleState.BLOCKS:
+                return _WindowCheck("HC-09")
+            if state is RuleState.WARNS:
+                warns["HC-09"] = 1
         if data.active("HC-01") and overlaps(data.teacher_fixed.get(teacher, {}).get(day, []), start, end):
             return _WindowCheck("HC-01")
     if any(
@@ -546,19 +626,27 @@ def _check_window(
     ):
         return _WindowCheck("HC-03")
     if not grid.uses_rooms:
-        return _WindowCheck(None)
+        return _WindowCheck(None, warns=warns)
 
     pool = domain.pool
     if pool is not None and units * grid.blocks_per_unit == 1 and pool.has_room(day, block, domain.threshold, False):
         has_lab = domain.lab_practice and pool.has_room(day, block, domain.threshold, True)
-        return _WindowCheck(None, has_lab=has_lab, pooled=True)
+        return _WindowCheck(None, has_lab=has_lab, pooled=True, warns=warns)
 
     eligible = []
+    room_warns: dict[str, dict[str, int]] = {}
     rejected: Counter[str] = Counter()
+    capacity_warns = data.warns("HC-05", data.group_departments(group))
     for room_id in rooms:
-        reason = data.room_check(room_id, group, day, start, end).blocked_by
+        room_check = data.room_check(room_id, group, day, start, end)
+        reason = room_check.blocked_by
         if reason is None:
             eligible.append(room_id)
+            found = dict.fromkeys(room_check.warns, 1)
+            if capacity_warns and not data.fits_capacity(room_id, group):
+                found["HC-05"] = 1
+            if found:
+                room_warns[room_id] = found
         else:
             rejected[reason] += 1
     domain.rejected_rooms.update(rejected)
@@ -568,7 +656,13 @@ def _check_window(
         labs = [room_id for room_id in by_fit if data.is_practice_space(room_id)] if domain.lab_practice else []
         eligible = list(dict.fromkeys(by_fit[:limit] + labs[:limit]))
     if eligible:
-        return _WindowCheck(None, tuple(eligible), any(data.is_practice_space(room_id) for room_id in eligible))
+        return _WindowCheck(
+            None,
+            tuple(eligible),
+            any(data.is_practice_space(room_id) for room_id in eligible),
+            warns=warns,
+            room_warns={room_id: found for room_id, found in room_warns.items() if room_id in eligible},
+        )
 
     # Sin salón: la regla que más salones le quitó a la ventana, contando los que se quitaron sin ver la hora. Si no se
     # quitó ninguno, el campus no tiene salones que el grupo pueda usar (o ninguno de sus candidatos es del campus):
@@ -579,7 +673,15 @@ def _check_window(
 
 
 def _add_option(
-    model: cp_model.CpModel, grid: Grid, domain: GroupDomain, spread: DaySpread, block: int, tier: int, practice: int
+    model: cp_model.CpModel,
+    grid: Grid,
+    domain: GroupDomain,
+    spread: DaySpread,
+    block: int,
+    tier: int,
+    practice: int,
+    warns: Counter[str],
+    data: ModelData,
 ) -> None:
     windows = []
     for day, count in spread:
@@ -591,7 +693,17 @@ def _add_option(
             domain.windows[key] = window
         windows.append(window)
 
-    option = Option(domain.id, spread, block, tier, practice, tuple(windows), model.new_bool_var(""))
+    option = Option(
+        domain.id,
+        spread,
+        block,
+        tier,
+        practice,
+        tuple(windows),
+        model.new_bool_var(""),
+        warn_cost=sum(data.warn_weight(rule) * units for rule, units in warns.items()),
+        warn_units=dict(warns),
+    )
     for window in windows:
         window.options.append(option)
     domain.options.append(option)
