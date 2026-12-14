@@ -3,13 +3,17 @@
 use App\Modules\Core\Actions\ResetRuleState;
 use App\Modules\Core\Actions\SetRuleParameters;
 use App\Modules\Core\Actions\SetRuleState;
+use App\Modules\Core\Actions\UpdateModality;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Guidelines\GuidelineCatalog;
+use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
@@ -56,9 +60,10 @@ new #[Title('Reglas de la carga')] class extends Component
     public bool $showDrawer = false;
 
     /**
-     * Cambios sin guardar por regla: `state` global y `params` (llave con `__` en lugar de punto => valor).
+     * Cambios sin guardar por regla: `state` global, `params` (llave con `__` en lugar de punto => valor) y, en HC-04,
+     * `window` (id de modalidad => campos del perfil: day_start, day_end, days, block_minutes; R2).
      *
-     * @var array<string, array{state?: string, params?: array<string, mixed>}>
+     * @var array<string, array{state?: string, params?: array<string, mixed>, window?: array<string, array<string, mixed>>}>
      */
     public array $pending = [];
 
@@ -73,6 +78,11 @@ new #[Title('Reglas de la carga')] class extends Component
 
     #[Locked]
     public string $lockState = '';
+
+    /** La regla cuya ventana por modalidad se edita en su detalle (R2). */
+    private const string WINDOW_RULE = 'HC-04';
+
+    private const array WINDOW_LABELS = ['day_start' => 'inicio', 'day_end' => 'fin', 'days' => 'días', 'block_minutes' => 'bloque'];
 
     public function mount(Actor $context): void
     {
@@ -105,6 +115,7 @@ new #[Title('Reglas de la carga')] class extends Component
             'history' => [],
             'canUpdate' => $canRules && $context->allowsAny(CorePermission::RuleUpdate),
             'changes' => [],
+            'windows' => [],
             'lock' => null,
         ];
 
@@ -118,6 +129,10 @@ new #[Title('Reglas de la carga')] class extends Component
 
         if ($data['detail'] !== null) {
             $data['history'] = $rules->history($this->rule);
+
+            if ($this->rule === self::WINDOW_RULE) {
+                $data['windows'] = array_map(fn (array $row): array => [...$row, 'editable' => $data['canUpdate'] && $context->allows(CorePermission::ModalityUpdateProfile, Target::of(modality: $row['id']))], $rules->modalityWindows());
+            }
             $data['changes'] = $this->changes($data['detail']);
             $data['lock'] = $this->lockRule === '' || ! ConflictRuleCatalog::has($this->lockRule) ? null : ConflictRuleCatalog::get($this->lockRule)->lock;
             $data['parameters'] = array_map(fn (array $parameter): array => [...$parameter, 'shown' => $this->present($parameter['type'], $parameter['value'], $parameter['unit'])], $data['detail']->parameters);
@@ -216,6 +231,82 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->prune($this->rule);
     }
 
+    /**
+     * Guarda en pendientes un campo de la ventana de una modalidad (R2): `day_start`, `day_end` o `block_minutes`. Cada
+     * modalidad se autoriza con su propio alcance (`core.modality.update_profile`); el valor lo valida UpdateModality.
+     */
+    public function setWindow(string $modality, string $field, mixed $value, ConflictRulesQuery $rules): void
+    {
+        $this->authorizeWindow($modality);
+        abort_unless(in_array($field, ['day_start', 'day_end', 'block_minutes'], true), 404);
+
+        $this->pending[self::WINDOW_RULE]['window'][$modality][$field] = $field === 'block_minutes' && is_numeric($value) ? (int) $value : (string) $value;
+        $this->pruneWindow($modality, $rules);
+    }
+
+    /** Marca o desmarca un día (1 = lunes a 6 = sábado) de la ventana de una modalidad. */
+    public function toggleWindowDay(string $modality, int $day, ConflictRulesQuery $rules): void
+    {
+        $this->authorizeWindow($modality);
+        abort_unless($day >= 1 && $day <= 6, 404);
+
+        $row = $this->windowRow($modality, $rules);
+        $days = $this->pending[self::WINDOW_RULE]['window'][$modality]['days'] ?? $row['days'];
+        $days = in_array($day, $days, true) ? array_values(array_diff($days, [$day])) : [...$days, $day];
+        sort($days);
+
+        $this->pending[self::WINDOW_RULE]['window'][$modality]['days'] = $days;
+        $this->pruneWindow($modality, $rules);
+    }
+
+    private function authorizeWindow(string $modality): Modality
+    {
+        $this->authorize('update', RuleSetting::class);
+        abort_unless($this->rule === self::WINDOW_RULE, 404);
+        $model = KeyLookup::findOrFail(Modality::query(), $modality);
+        $this->authorize('updateProfile', $model);
+
+        return $model;
+    }
+
+    /**
+     * @return array{id: string, code: string, name: string, day_start: string, day_end: string, days: list<int>, block_minutes: int}
+     */
+    private function windowRow(string $modality, ConflictRulesQuery $rules): array
+    {
+        $row = collect($rules->modalityWindows())->first(fn (array $window): bool => $window['id'] === $modality);
+        abort_if($row === null, 404);
+
+        return $row;
+    }
+
+    /** Quita de lo pendiente los campos de ventana que ya coinciden con el perfil vigente. */
+    private function pruneWindow(string $modality, ConflictRulesQuery $rules): void
+    {
+        $row = $this->windowRow($modality, $rules);
+        $fields = $this->pending[self::WINDOW_RULE]['window'][$modality] ?? [];
+
+        foreach ($fields as $field => $value) {
+            if ($row[$field] === $value) {
+                unset($fields[$field]);
+            }
+        }
+
+        if ($fields === []) {
+            unset($this->pending[self::WINDOW_RULE]['window'][$modality]);
+        } else {
+            $this->pending[self::WINDOW_RULE]['window'][$modality] = $fields;
+        }
+
+        if (($this->pending[self::WINDOW_RULE]['window'] ?? null) === []) {
+            unset($this->pending[self::WINDOW_RULE]['window']);
+        }
+
+        if (($this->pending[self::WINDOW_RULE] ?? null) === []) {
+            unset($this->pending[self::WINDOW_RULE]);
+        }
+    }
+
     public function discardRuleChanges(): void
     {
         $this->authorize('update', RuleSetting::class);
@@ -255,11 +346,25 @@ new #[Title('Reglas de la carga')] class extends Component
             }
         }
 
+        $windows = $rule === self::WINDOW_RULE ? ($pending['window'] ?? []) : [];
+        $models = [];
+        foreach (array_keys($windows) as $modalityId) {
+            $models[$modalityId] = $this->authorizeWindow((string) $modalityId);
+        }
+
         $actor = auth()->user();
         assert($actor instanceof User);
 
         try {
-            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $setState, $reset, $setParameters): void {
+            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $setState, $reset, $setParameters, $windows, $models): void {
+                foreach ($windows as $modalityId => $fields) {
+                    $modality = $models[$modalityId];
+                    app(UpdateModality::class)->handle($modality, ['settings' => $fields]);
+                    activity()->performedOn($modality)->causedBy($actor)
+                        ->withProperties(['rule' => $rule, 'reason' => $this->reason, 'window' => $fields])
+                        ->log("Cambió la ventana de {$modality->code} desde {$rule}");
+                }
+
                 if ($state !== null) {
                     $state === $definition->defaultState
                         ? $reset->handle($actor, $rule, null, $this->reason)
@@ -293,6 +398,15 @@ new #[Title('Reglas de la carga')] class extends Component
             $lines[] = 'Estado global: '.$detail->state->label().' → '.(RuleState::tryFrom($pending['state'])?->label() ?? '?');
         }
 
+        foreach ($pending['window'] ?? [] as $modalityId => $fields) {
+            $row = collect(app(ConflictRulesQuery::class)->modalityWindows())->first(fn (array $window): bool => $window['id'] === (string) $modalityId);
+            foreach ($fields as $field => $value) {
+                $shown = $field === 'days' ? $this->dayNames($value) : (string) $value;
+                $before = $row === null ? '?' : ($field === 'days' ? $this->dayNames($row[$field]) : (string) $row[$field]);
+                $lines[] = ($row['name'] ?? 'Modalidad').': '.self::WINDOW_LABELS[$field].' '.$before.' → '.$shown;
+            }
+        }
+
         foreach ($pending['params'] ?? [] as $key => $value) {
             $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
             $shown = is_bool($value) ? ($value ? 'Sí' : 'No') : (string) $value;
@@ -300,6 +414,16 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  list<int>  $days
+     */
+    private function dayNames(array $days): string
+    {
+        $names = [1 => 'L', 2 => 'M', 3 => 'X', 4 => 'J', 5 => 'V', 6 => 'S'];
+
+        return implode(' ', array_map(fn (int $day): string => $names[$day] ?? '?', $days));
     }
 
     /** Quita lo pendiente que ya coincide con lo vigente. */
@@ -372,6 +496,7 @@ new #[Title('Reglas de la carga')] class extends Component
                 $key === 'state' => 'pending',
                 str_starts_with($key, 'solver__soft_weights') => "pending.{$rule}.params.weight",
                 $key === 'parameters' => 'pending',
+                $rule === self::WINDOW_RULE && (str_starts_with($key, 'settings') || in_array($key, ['day_start', 'day_end', 'days', 'block_minutes'], true)) => "pending.{$rule}.window",
                 default => "pending.{$rule}.params.{$key}",
             }] = $messages;
         }
