@@ -65,7 +65,8 @@ it('CF-S7: todo archivo que lee la tabla settings con Setting::query() trae al m
         $code = file_get_contents($path);
 
         // ScheduleStateQuery lee por prefijo todo lo de `staffing.` y `scheduling.`; sus llaves son las de los `->setting()`.
-        if (str_contains($code, 'Setting::query()') && ! str_contains($code, 'SETTING_PREFIXES') && ! in_array($relative, $known, true)) {
+        // `(?<![A-Za-z])` evita confundir `RuleSetting::query()` (otra tabla) con `Setting::query()`.
+        if (preg_match('/(?<![A-Za-z])Setting::query\(\)/', $code) === 1 && ! str_contains($code, 'SETTING_PREFIXES') && ! in_array($relative, $known, true)) {
             $unknown[] = $relative;
         }
     }
