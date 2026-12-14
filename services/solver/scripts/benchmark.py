@@ -25,7 +25,7 @@ from app.contract import parse_input
 from app.model.data import ModelData
 from app.model.phases import SearchLimits, solve_hard
 from app.model.search import lns
-from app.model.verify import hard_violations
+from app.model.verify import rule_violations
 
 FORMS = ("lns", "two-phase", "exact")
 
@@ -56,6 +56,7 @@ def measure(form: str, fixture: Path, time_limit: float, threads: int, seed: int
         placed = len({session.group_id for session in sessions})
         first_feasible = time.perf_counter() - started if run.feasible else None
     largest = max(steps, key=lambda step: step.variables, default=None)
+    violations = rule_violations(source, sessions)
 
     return {
         "form": form,
@@ -66,7 +67,8 @@ def measure(form: str, fixture: Path, time_limit: float, threads: int, seed: int
         "first_feasible_seconds": round(first_feasible, 1) if first_feasible is not None else None,
         "placed": placed,
         "groups": len(data.movable),
-        "hard_violations": len(hard_violations(source, sessions)),
+        "hard_violations": len(violations.hard),
+        "warnings": len(violations.warnings),
         "seconds": round(time.perf_counter() - started, 1),
     }
 
@@ -95,8 +97,8 @@ def run_form(
 def table(rows: list[dict[str, Any]]) -> str:
     lines = [
         "| Forma | Variables (vuelta mayor) | Restricciones | Armado | Memoria máx. "
-        "| Todos sin duras | Programados | Duras |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Todos sin duras | Programados | Duras | Avisos |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in rows:
         if "error" in row:
@@ -105,7 +107,8 @@ def table(rows: list[dict[str, Any]]) -> str:
         feasible = f"{row['first_feasible_seconds']} s" if row["first_feasible_seconds"] is not None else "no llega"
         lines.append(
             f"| {row['form']} | {row['variables']:,} | {row['constraints']:,} | {row['build_seconds']} s | "
-            f"{row['memory_mb']} MB | {feasible} | {row['placed']} de {row['groups']} | {row['hard_violations']} |"
+            f"{row['memory_mb']} MB | {feasible} | {row['placed']} de {row['groups']} | {row['hard_violations']} | "
+            f"{row['warnings']} |"
         )
 
     return "\n".join(lines)
