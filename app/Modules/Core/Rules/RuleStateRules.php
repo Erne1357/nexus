@@ -57,6 +57,23 @@ final class RuleStateRules
         }
     }
 
+    /**
+     * Al volver a fábrica solo se valida regla y motivo: la excepción de un departamento dado de baja después
+     * debe poder quitarse (RC-06).
+     *
+     * @throws ValidationException
+     */
+    public static function assertForReset(string $rule, string $reason): void
+    {
+        if (! ConflictRuleCatalog::has($rule)) {
+            throw ValidationException::withMessages(['rule' => "La regla «{$rule}» no existe."]);
+        }
+
+        if (mb_strlen(trim($reason)) < self::MIN_REASON) {
+            throw ValidationException::withMessages(['reason' => 'Escribe el motivo del cambio (al menos '.self::MIN_REASON.' caracteres).']);
+        }
+    }
+
     private static function refusal(ConflictRuleDefinition $definition, RuleState $state): string
     {
         $lock = $definition->lock;

@@ -65,3 +65,13 @@ it('volver a lo de fábrica de una excepción deja vigente la base', function ()
         ->and($activity->attribute_changes['old']['state'])->toBe('off')
         ->and($activity->attribute_changes['attributes']['state'])->toBe('warns');
 });
+
+it('se puede quitar la excepción de un departamento desactivado', function () {
+    $dept = OrgUnit::factory()->create(['kind' => OrgUnitKind::DepartamentoAcademico]);
+    app(SetRuleState::class)->handle($this->admin, 'HC-05', $dept->id, RuleState::Off, 'Excepción apagada');
+    $dept->update(['is_active' => false]);
+
+    app(ResetRuleState::class)->handle($this->admin, 'HC-05', $dept->id, 'Se quita la excepción');
+
+    expect(RuleSetting::query()->where('rule', 'HC-05')->where('department_id', $dept->id)->exists())->toBeFalse();
+});

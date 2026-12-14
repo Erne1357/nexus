@@ -23,7 +23,7 @@ final class ResetRuleState
      */
     public function handle(User $actor, string $rule, ?string $departmentId, string $reason): void
     {
-        RuleStateRules::assert($rule, $departmentId, null, $reason);
+        RuleStateRules::assertForReset($rule, $reason);
         $reason = trim($reason);
 
         $changed = DB::transaction(function () use ($actor, $rule, $departmentId, $reason): bool {
