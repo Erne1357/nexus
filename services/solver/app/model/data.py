@@ -60,6 +60,8 @@ class ModelData:
 
     source: SolverInput
     practice_types: frozenset[str]
+    #: Las rejillas de los campus: la ancha (con el límite exterior de HC-04, C13) solo en un campus con algún grupo
+    #: movible con HC-04 en Avisa o Apagado; en los demás, la del campus. Todo índice de bloque es de esta rejilla.
     grids: dict[str, Grid]
     groups: dict[str, GroupInput]
     movable: list[GroupInput]
@@ -76,6 +78,8 @@ class ModelData:
     room_blocks: dict[str, dict[int, list[Span]]] = field(default_factory=dict)
     #: cohorte -> día -> rangos ocupados por grupos fijos (HC-03).
     cohort_fixed: dict[str, dict[int, list[Span]]] = field(default_factory=dict)
+    #: La ventana propia de cada campus (la rejilla estrecha, la de HC-04 en Bloquea).
+    windows: dict[str, Grid] = field(default_factory=dict)
     #: cohorte -> día -> (inicio, fin, departamento del grupo fijo) (HC-03 por instancia).
     cohort_fixed_dept: dict[str, dict[int, list[tuple[int, int, str]]]] = field(default_factory=dict)
     #: cohorte -> departamentos de todos sus grupos, movibles y fijos (RC-02: HC-03 es por clave de cohorte).
@@ -92,10 +96,20 @@ class ModelData:
         for room in data.rooms:
             rooms_by_campus[room.campus_code].append(room.id)
 
+        windows = {campus.code: Grid.of(campus) for campus in data.campuses}
+        wide = {
+            group.campus_code
+            for group in data.groups
+            if group.movable and data.state_of("HC-04", (group.department_id,)) is not RuleState.BLOCKS
+        }
         model = cls(
             source=data,
             practice_types=frozenset(data.rule_params.practice_space_types),
-            grids={campus.code: Grid.of(campus) for campus in data.campuses},
+            grids={
+                campus.code: Grid.of(campus, data.outer_window if campus.code in wide else None)
+                for campus in data.campuses
+            },
+            windows=windows,
             groups=groups,
             movable=[group for group in data.groups if group.movable],
             teachers={teacher.id: teacher for teacher in data.teachers},
@@ -152,6 +166,24 @@ class ModelData:
 
     def warn_weight(self, rule: str) -> int:
         return self.source.warn_weight(rule)
+
+    def in_window(self, campus_code: str, day: int, start: int, end: int) -> bool:
+        """Si la sesión [start, end) cae en la ventana propia del campus (HC-04): día, jornada y bloques completos."""
+        window = self.windows[campus_code]
+
+        return (
+            day in window.days and window.start <= start and end <= window.start + window.blocks * window.block_minutes
+        )
+
+    def window_blocks(self, group: GroupInput) -> tuple[int, int, tuple[int, ...]]:
+        """Los bloques y días que el grupo puede usar en su rejilla: primer bloque, cuántos y días.
+
+        Con HC-04 en Bloquea, los de la ventana del campus; si no, todos los de la rejilla ancha."""
+        grid, window = self.grids[group.campus_code], self.windows[group.campus_code]
+        if self.active("HC-04", self.group_departments(group)):
+            return (window.start - grid.start) // grid.block_minutes, window.blocks, window.days
+
+        return 0, grid.blocks, grid.days
 
     @staticmethod
     def group_departments(group: GroupInput) -> tuple[str, ...]:
