@@ -38,6 +38,7 @@ from .rooms import RoomAssignmentError
 from .score import Score, SoftScorer
 from .solution import chosen_option, sessions_of
 from .variables import BuildTimeout, DomainOptions, ModelTooLarge, Occupancy, Variables, build_variables
+from .warns import Scales
 
 #: Salones con `z` de un día de 2 horas en un vecindario: los más ajustados (`DomainOptions.long_window_rooms`).
 LONG_WINDOW_ROOMS = 12
@@ -265,19 +266,22 @@ def _place_most(
         literals.extend(option.literal for option in domain.options)
         tiers.extend(option.tier for option in domain.options)
     _add_hints(model, variables, search, data, only_in_domain=True)
-    # PS-10: primero los grupos programados y después el patrón. Cada grupo vale más que la suma de los niveles de
-    # todos, así que el nivel solo decide entre soluciones con los mismos programados.
-    per_group = 1 + sum(
-        max((option.tier for option in domain.options), default=0) for domain in variables.groups.values()
-    )
-    model.maximize(per_group * cp_model.LinearExpr.sum(literals) - cp_model.LinearExpr.weighted_sum(literals, tiers))
+    # PS-10: primero los grupos programados, luego los avisos y después el patrón. Cada grupo vale más que todos los
+    # avisos y niveles juntos, y cada aviso más que todos los niveles, así que cada criterio solo decide entre
+    # soluciones iguales en los anteriores.
+    scales = Scales.of(variables)
+    per_group = scales.per_group
+    cost = cp_model.LinearExpr.weighted_sum(literals, tiers)
+    if variables.warns.terms:
+        cost = scales.per_warn * variables.warns.expression() + cost
+    model.maximize(per_group * cp_model.LinearExpr.sum(literals) - cost)
     solve_at = time.perf_counter()
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = max(0.1, deadline - solve_at)
     solver.parameters.random_seed = seed
     # Los programados salen del valor del objetivo, sin recorrer las opciones en el hilo de CP-SAT: los niveles suman
-    # menos que `per_group`, así que es el techo de objetivo / per_group.
+    # menos que `per_group` (también con avisos), así que es el techo de objetivo / per_group.
     on_solution = None if report is None else lambda callback: report(-(-round(callback.objective_value) // per_group))
     status = run_solver(solver, model, limits, on_solution)
     feasible = status in FEASIBLE
@@ -643,8 +647,10 @@ def _improve_step(
     _add_hints(model, variables, search, sub)
     first: cp_model.CpSolver | None = None
     leveled = True
-    # Solo hace falta bajar niveles si algún grupo tiene en su dominio una opción de un nivel menor que el suyo.
-    if any(
+    # Solo hace falta bajar niveles si algún grupo tiene en su dominio una opción de un nivel menor que el suyo, o si
+    # hay avisos que bajar (PS-10: los avisos van antes que el nivel).
+    has_warns = bool(variables.warns.terms)
+    if has_warns or any(
         option.tier < search.tiers.get(domain.id, 0)
         for domain in variables.groups.values()
         for option in domain.options
@@ -652,20 +658,27 @@ def _improve_step(
         options_of = [option for domain in variables.groups.values() for option in domain.options]
         tiers = cp_model.LinearExpr.weighted_sum([o.literal for o in options_of], [o.tier for o in options_of])
         current = sum(search.tiers.get(group, 0) for group in variables.groups)
-        model.minimize(tiers)
+        if has_warns:
+            warn = variables.warns.expression()
+            model.minimize(Scales.of(variables).per_warn * warn + tiers)
+        else:
+            model.minimize(tiers)
         now = time.perf_counter()
         level, status = solve_until(model, now + (step_deadline - now) * LEVEL_SHARE, limits, seed)
         leveled = status == cp_model.OPTIMAL
-        if status in FEASIBLE and round(level.value(tiers)) < current:
-            # Bajó el nivel: la pista de las reglas es esa solución solo en los grupos que bajaron; los demás siguen
-            # con lo que tenían, que tiene su mismo nivel y mejor puntaje que una solución que solo ve los niveles.
+        if status in FEASIBLE and (has_warns or round(level.value(tiers)) < current):
+            # Bajó el nivel (o hay avisos): la pista de las reglas es esa solución solo en los grupos que bajaron; los
+            # demás siguen con lo que tenían, que tiene su mismo nivel y mejor puntaje que una solución que solo ve
+            # los niveles. Con avisos, la solución de la primera resolución es la pista de todos.
             first = level
             model.add(tiers <= round(level.value(tiers)))
+            if has_warns:
+                model.add(warn <= round(level.value(warn)))
             model.clear_hints()
             hints: dict[str, OptionKey | None] = {}
             for domain in variables.groups.values():
                 lowered = chosen_option(first, domain)
-                keep = lowered is None or lowered.tier >= search.tiers.get(domain.id, 0)
+                keep = lowered is None or (not has_warns and lowered.tier >= search.tiers.get(domain.id, 0))
                 hints[domain.id] = search.chosen.get(domain.id) if keep else (lowered.spread, lowered.block)
             _add_hints(model, variables, search, sub, chosen=hints)
         # Si no bajó, o si no alcanzó el tiempo (UNKNOWN), sigue con las reglas: el tope de cada grupo

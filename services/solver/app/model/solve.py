@@ -51,6 +51,7 @@ from .variables import (
     unit_counts,
 )
 from .verify import hard_violations
+from .warns import Scales
 
 #: Hasta cuántos segundos tiene la primera vuelta de `lns`.
 FIRST_ROUND_SECONDS = 15.0
@@ -315,8 +316,10 @@ def _together(
     literals = [option.literal for option in options]
     placed = cp_model.LinearExpr.sum(literals)
     tiers = cp_model.LinearExpr.weighted_sum(literals, [option.tier for option in options])
-    per_group = 1 + sum(max((o.tier for o in d.options), default=0) for d in variables.groups.values())
-    model.maximize(per_group * placed - tiers)
+    scales = Scales.of(variables)
+    warns = variables.warns
+    warn = warns.expression() if warns.terms else None
+    model.maximize(scales.per_group * placed - (tiers if warn is None else scales.per_warn * warn + tiers))
     now = time.perf_counter()
     first, status = solve_until(model, now + (deadline - now) * TOGETHER_SHARE, limits, seed)
     if status not in FEASIBLE:
@@ -332,6 +335,8 @@ def _together(
             model.add_hint(literal, first.boolean_value(literal))
         model.add(placed >= round(first.value(placed)))
         model.add(tiers <= round(first.value(tiers)))
+        if warn is not None:
+            model.add(warn <= round(first.value(warn)))
         model.minimize(objective.expression())
         now = time.perf_counter()
         second, status = solve_until(model, now + (deadline - now) * TOGETHER_SHARE, limits, seed)
@@ -374,7 +379,8 @@ def _alone(
     solve_deadline = min(deadline, time.perf_counter() + solve_seconds)
     literals = [option.literal for option in domain.options]
     tiers = cp_model.LinearExpr.weighted_sum(literals, [option.tier for option in domain.options])
-    model.minimize(tiers)
+    warn = variables.warns.expression() if variables.warns.terms else None
+    model.minimize(tiers if warn is None else Scales.of(variables).per_warn * warn + tiers)
     first, status = solve_until(model, (time.perf_counter() + solve_deadline) / 2, limits, seed)
     if status == cp_model.INFEASIBLE:
         rules = _reasons(data, search, group_id, domain.rejected_options, available=len(domain.options))
@@ -384,6 +390,8 @@ def _alone(
     for literal in literals:
         model.add_hint(literal, first.boolean_value(literal))
     model.add(tiers <= int(first.value(tiers)))
+    if warn is not None:
+        model.add(warn <= int(first.value(warn)))
     model.minimize(objective.expression())
     second, status = solve_until(model, solve_deadline, limits, seed)
     solver = second if status in FEASIBLE else first
