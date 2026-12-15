@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Cada una rechaza solo con su estado en Bloquea (RC-01, con el departamento que imparte el grupo); en Avisa o Apagado
  * la capacidad se escribe y el validador deja el aviso (o nada). El sobrecupo permitido sube el límite de cada una
- * (`scheduling.room_capacity_overbooking_pct`; en HC-07 lo lee QuotaRules, Task 3c).
+ * (`scheduling.room_capacity_overbooking_pct`; en HC-07 lo lee QuotaRules).
  *
  * - **HC-07:** no baja de lo repartido entre carreras más lo que apartan sus propuestas de grupo compartido
  *   (QuotaRules::heldSeats); el trigger de la base revisa otra vez los cupos y su rechazo se traduce.
@@ -56,6 +56,8 @@ final class SetGroupCapacity
                 } catch (ValidationException $exception) {
                     throw ValidationException::withMessages(['capacity' => $exception->validator->errors()->first()]);
                 }
+
+                $this->rules->relaxDatabaseCheck($group);
 
                 $old = $group->capacity;
 

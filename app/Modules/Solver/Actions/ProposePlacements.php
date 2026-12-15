@@ -2,6 +2,7 @@
 
 namespace App\Modules\Solver\Actions;
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Solver\Contract\GroupInput;
@@ -116,8 +117,10 @@ final class ProposePlacements
             throw new InvalidArgumentException("El motor «{$engine->label()}» no revisa las reglas duras: no sirve para proponer acomodos.");
         }
 
-        if ($alternatives > 1 && ! in_array('HC-03', $base->hardRules, true)) {
-            throw new InvalidArgumentException('Para pedir varias alternativas, HC-03 tiene que estar activa: las horas ya propuestas se apartan con cohortes.');
+        $departmentIds = array_values(array_unique(array_map(fn (GroupInput $group): string => $group->departmentId, array_filter($base->groups, fn (GroupInput $group): bool => $group->movable))));
+
+        if ($alternatives > 1 && $base->rules()->stateOf('HC-03', $departmentIds) === RuleState::Off) {
+            throw new InvalidArgumentException('Para pedir varias alternativas, HC-03 tiene que estar activa (Bloquea o Avisa): las horas ya propuestas se apartan con cohortes.');
         }
 
         if ($this->clock !== null && $engine instanceof AcceptsClock) {
@@ -170,7 +173,7 @@ final class ProposePlacements
                 break;
             }
 
-            $output = $engine->solve($this->engineInput($base, $pinned, $avoid, $seconds));
+            $output = $engine->solve($this->engineInput($base, $pinned, $avoid, $seconds, $alternatives > 1));
             $placement = $this->placement($output, $movable, $pinned, $pinnedProposals);
 
             if ($placement === null) {
@@ -272,11 +275,24 @@ final class ProposePlacements
      *
      * @param  array<string, list<SessionSlot>>  $pinned
      * @param  array<string, list<list<ProposedSession>>>  $avoid
+     * @param  bool  $cohortsBlock  con varias alternativas, las cohortes que apartan las horas ya propuestas tienen que Bloquear aunque HC-03 esté en Avisa en la base (si no, el motor las ignora)
      */
-    private function engineInput(SolverInput $base, array $pinned, array $avoid, int $seconds): SolverInput
+    private function engineInput(SolverInput $base, array $pinned, array $avoid, int $seconds, bool $cohortsBlock = false): SolverInput
     {
         $data = $base->toArray();
         $data['time_limit_seconds'] = $seconds;
+
+        if ($cohortsBlock) {
+            $data['hard_rules'] = array_values(array_unique([...$data['hard_rules'], 'HC-03']));
+
+            if (isset($data['rule_states'])) {
+                $data['rule_states']['HC-03'] = RuleState::Blocks->value;
+            }
+
+            foreach (array_keys($data['department_rule_states'] ?? []) as $department) {
+                unset($data['department_rule_states'][$department]['HC-03']);
+            }
+        }
         $phantoms = [];
 
         foreach ($data['groups'] as $i => $group) {

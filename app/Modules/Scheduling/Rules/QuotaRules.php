@@ -12,6 +12,7 @@ use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Models\Group;
 use Closure;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use OutOfBoundsException;
 
@@ -66,6 +67,20 @@ final class QuotaRules
             return max(0, (int) app(RuleConfig::class)->param($key));
         } catch (OutOfBoundsException) {
             return 0;
+        }
+    }
+
+    /**
+     * Relaja en esta transacción el trigger de HC-07 de la base (`nexus.hc07_enforce = off`, local a la transacción)
+     * cuando PHP ya es quien decide: HC-07 no está en Bloquea para el departamento que imparte, o hay sobrecupo
+     * permitido (PHP validó el tope con `capacityLimit()`). Con Bloquea y 0 % el trigger queda activo como red de
+     * seguridad contra carreras. Se llama dentro de la transacción de la Action, con el grupo ya bloqueado. El cupo
+     * dueño nunca se relaja. Es la fase expand de ADR-0033; el trigger se retira en un contract posterior.
+     */
+    public function relaxDatabaseCheck(Group $group): void
+    {
+        if (! $this->blocksQuotas($group) || $this->overbookingPct('scheduling.quota_overbooking_pct') > 0) {
+            DB::select("select set_config('nexus.hc07_enforce', 'off', true)");
         }
     }
 
