@@ -3,6 +3,7 @@
 use App\Modules\AcademicLoad\Http\Controllers\DownloadPublishedPdf;
 use App\Modules\AcademicLoad\Http\Controllers\DownloadStaffExport;
 use App\Modules\AcademicLoad\Http\Middleware\RedirectCampusToModality;
+use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,12 +19,12 @@ use Illuminate\Support\Facades\Route;
 | (RedirectCampusToModality).
 */
 
-Route::middleware('auth')->prefix('academic-load')->name('academic-load.')->group(function () {
-    Route::livewire('/proposal', 'academic-load::pages.proposal')->name('proposal');
-    Route::livewire('/inbox', 'academic-load::pages.inbox')->name('inbox');
-    Route::livewire('/demand', 'academic-load::pages.demand')->name('demand');
-    Route::livewire('/forecast-accuracy', 'academic-load::pages.forecast-accuracy')->name('forecast-accuracy');
-    Route::livewire('/versions', 'academic-load::pages.versions')->name('versions');
+Route::middleware('auth')->name('academic-load.')->group(function () {
+    Route::livewire('/propuesta-de-carrera', 'academic-load::pages.proposal')->name('proposal');
+    Route::livewire('/bandeja', 'academic-load::pages.inbox')->name('inbox');
+    Route::livewire('/demanda-por-materia', 'academic-load::pages.demand')->name('demand');
+    Route::livewire('/precision-de-la-proyeccion', 'academic-load::pages.forecast-accuracy')->name('forecast-accuracy');
+    Route::livewire('/versiones-publicadas', 'academic-load::pages.versions')->name('versions');
 });
 
 Route::middleware('throttle:published-schedule')->prefix('horarios')->name('published.')->group(function () {
@@ -51,3 +52,10 @@ Route::middleware(['throttle:published-schedule', RedirectCampusToModality::clas
 | permiso de cada uno lo revisa PublishedExportPolicy antes de encolar.
 */
 Route::middleware(['auth', 'throttle:published-schedule', RedirectCampusToModality::class])->get('horarios/{periodo}/{modalidad}/exportes/{tipo}', DownloadStaffExport::class)->name('published.export');
+
+// Las URL de antes de pasarlas al español (ADR-0044).
+LegacyUrlRedirect::from('/academic-load/proposal', 'academic-load.proposal');
+LegacyUrlRedirect::from('/academic-load/inbox', 'academic-load.inbox');
+LegacyUrlRedirect::from('/academic-load/demand', 'academic-load.demand');
+LegacyUrlRedirect::from('/academic-load/forecast-accuracy', 'academic-load.forecast-accuracy');
+LegacyUrlRedirect::from('/academic-load/versions', 'academic-load.versions');

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -8,6 +9,9 @@ use Illuminate\Support\Facades\Route;
 | `?corrida=`.
 */
 
-Route::middleware('auth')->prefix('solver')->name('solver.')->group(function () {
-    Route::livewire('/runs', 'solver::pages.runs')->name('runs');
+Route::middleware('auth')->name('solver.')->group(function () {
+    Route::livewire('/corridas-del-motor', 'solver::pages.runs')->name('runs');
 });
+
+// Las URL de antes de pasarlas al español (ADR-0044).
+LegacyUrlRedirect::from('/solver/runs', 'solver.runs');

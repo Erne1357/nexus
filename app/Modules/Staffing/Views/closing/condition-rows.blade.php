@@ -2,7 +2,7 @@
     «Para cerrar» en renglones, para el detalle de «Avance del cierre» (maqueta E): cada cosa que falta con su icono, su
     nombre y detalle, su cifra y «Ir a …»; lo que ya no falta, con `o-check-circle` y un guion. `$closing`.
 --}}
-@php($screens = ['conflicts' => 'Choques y avance', 'editor' => 'Horarios', 'assign' => 'Asignación docente', 'change-requests' => 'Solicitudes de cambio', 'agreements' => 'Acuerdos'])
+@php($screens = ['conflicts' => 'Choques y avance', 'editor' => 'Editor de horarios', 'assign' => 'Asignación docente', 'change-requests' => 'Solicitudes de cambio', 'agreements' => 'Acuerdos'])
 <ul class="divide-y divide-base-300" data-testid="condition-rows">
     @foreach ($closing->conditions() as $row)
         @php($pending = $row['count'] > 0)

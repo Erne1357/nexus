@@ -136,7 +136,7 @@ describe('coordinador de la carrera dueña', function () {
     it('ve la carrera, la retícula vigente y el semestre con sus grupos por materia, y la retícula vieja como prioridad', function () {
         $page = editorAs($this->coordinator)
             ->assertOk()
-            ->assertSee('Horarios')
+            ->assertSee('Editor de horarios')
             ->assertSee('Ene-Jun 2027')
             ->assertSee('Campus II')
             ->assertSee('ISIC-2010-224')
@@ -902,10 +902,10 @@ describe('contexto', function () {
             ->assertRedirect(route('scheduling.editor', ['modalidad' => 'PRES', 'campus' => $this->campus->code]));
     });
 
-    it('el menú lleva a «Horarios» en Carga académica a quien ve los horarios', function () {
-        $this->actingAs($this->coordinator)->get(route('scheduling.editor'))->assertOk()->assertSee('Horarios');
+    it('el menú lleva a «Editor de horarios» en Carga académica a quien ve los horarios', function () {
+        $this->actingAs($this->coordinator)->get(route('scheduling.editor'))->assertOk()->assertSee('Editor de horarios');
 
-        expect(textOf(domOf($this->get('/'))->getElementById('nexus-menu')))->toContain('Horarios');
+        expect(textOf(domOf($this->get('/'))->getElementById('nexus-menu')))->toContain('Editor de horarios');
     });
 });
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -7,8 +8,13 @@ use Illuminate\Support\Facades\Route;
 | (CatalogReviewPolicy) en mount() y en cada método, no la ruta.
 */
 
-Route::middleware('auth')->prefix('catalog-validation')->name('catalog-validation.')->group(function () {
+Route::middleware('auth')->prefix('validacion/catalogos')->name('catalog-validation.')->group(function () {
     Route::livewire('/', 'catalog-validation::pages.review')->name('review');
-    Route::livewire('/plans/{plan}', 'catalog-validation::pages.review-plan')->name('review.plan');
-    Route::livewire('/progress', 'catalog-validation::pages.progress')->name('progress');
+    Route::livewire('/planes/{plan}', 'catalog-validation::pages.review-plan')->name('review.plan');
+    Route::livewire('/avance', 'catalog-validation::pages.progress')->name('progress');
 });
+
+// Las URL de antes de pasarlas al español (ADR-0044).
+LegacyUrlRedirect::from('/catalog-validation', 'catalog-validation.review');
+LegacyUrlRedirect::from('/catalog-validation/plans/{plan}', 'catalog-validation.review.plan');
+LegacyUrlRedirect::from('/catalog-validation/progress', 'catalog-validation.progress');

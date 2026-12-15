@@ -4,6 +4,7 @@ use App\Modules\Core\Http\Controllers\AcceptPrivacyNoticePage;
 use App\Modules\Core\Http\Controllers\AccessInvitationPage;
 use App\Modules\Core\Http\Controllers\ChangePasswordPage;
 use App\Modules\Core\Http\Controllers\ForgotPasswordPage;
+use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
 use App\Modules\Core\Http\Controllers\MicrosoftMailCallback;
 use App\Modules\Core\Http\Controllers\ResetPasswordPage;
 use App\Modules\Core\Http\Controllers\SessionStatus;
@@ -25,8 +26,8 @@ use Illuminate\Support\Facades\Route;
 | salen juntas al validar.
 */
 Route::middleware('throttle:60,1')->group(function () {
-    Route::get('/access/{user}/{hash}', [AccessInvitationPage::class, 'show'])->name('access.accept');
-    Route::post('/access/{user}/{hash}', [AccessInvitationPage::class, 'accept'])->name('access.accept.store');
+    Route::get('/acceso/{user}/{hash}', [AccessInvitationPage::class, 'show'])->name('access.accept');
+    Route::post('/acceso/{user}/{hash}', [AccessInvitationPage::class, 'accept'])->name('access.accept.store');
 });
 
 /*
@@ -35,12 +36,12 @@ Route::middleware('throttle:60,1')->group(function () {
 | sirve con o sin sesión y no inicia ninguna. Pedir el enlace tiene su límite por usuario y por IP
 | (`password-reset-link`, FortifyServiceProvider); lo demás, el mismo límite holgado por IP.
 */
-Route::post('/forgot-password', [ForgotPasswordPage::class, 'send'])->middleware('throttle:password-reset-link')->name('password.email');
+Route::post('/recuperar-contrasena', [ForgotPasswordPage::class, 'send'])->middleware('throttle:password-reset-link')->name('password.email');
 
 Route::middleware('throttle:60,1')->group(function () {
-    Route::get('/forgot-password', [ForgotPasswordPage::class, 'show'])->name('password.request');
-    Route::get('/reset-password', [ResetPasswordPage::class, 'show'])->name('password.reset');
-    Route::post('/reset-password', [ResetPasswordPage::class, 'update'])->name('password.update');
+    Route::get('/recuperar-contrasena', [ForgotPasswordPage::class, 'show'])->name('password.request');
+    Route::get('/restablecer-contrasena', [ResetPasswordPage::class, 'show'])->name('password.reset');
+    Route::post('/restablecer-contrasena', [ResetPasswordPage::class, 'update'])->name('password.update');
 });
 
 /*
@@ -57,7 +58,7 @@ Route::middleware('auth')->group(function () {
     // El Inicio (`/`, nombre `home`) es el mapa del campus y lo registra Scheduling (tarea 1.24.1); lo que era el Inicio
     // —saludo, bloque del puesto, calendario y tarjetas— queda como «Resumen» en Mi espacio.
     Route::livewire('/resumen', 'core::pages.home')->name('core.summary');
-    Route::get('/user/password', ChangePasswordPage::class)->name('user-password.edit');
+    Route::get('/cambiar-contrasena', ChangePasswordPage::class)->name('user-password.edit');
     // AC-25: cuánto le queda a la sesión antes de cerrarse por inactividad; lo pregunta el navegador (resources/js/app.js).
     Route::get('/sesion/estado', SessionStatus::class)->name('core.session.status');
     // AC-22: la pantalla «Aviso de privacidad» del alumno que no ha aceptado la versión vigente (EnsurePrivacyNoticeAccepted).
@@ -65,12 +66,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/aviso-de-privacidad/aceptar', [AcceptPrivacyNoticePage::class, 'accept'])->name('privacy-notice.accept.store');
     Route::livewire('/campus', 'core::pages.campuses')->name('core.campuses');
     Route::livewire('/modalidades', 'core::pages.modalities')->name('core.modalities');
-    Route::livewire('/notifications', 'core::pages.notifications')->name('core.notifications');
-    Route::livewire('/terms', 'core::pages.terms')->name('core.terms');
-    Route::livewire('/terms/{term}', 'core::pages.term')->name('core.terms.show');
-    Route::livewire('/people', 'core::pages.people')->name('core.people');
-    Route::livewire('/people/{user}', 'core::pages.person')->name('core.people.show');
-    Route::livewire('/org-chart', 'core::pages.org-chart')->name('core.org-chart');
+    Route::livewire('/notificaciones', 'core::pages.notifications')->name('core.notifications');
+    Route::livewire('/periodos', 'core::pages.terms')->name('core.terms');
+    Route::livewire('/periodos/{term}', 'core::pages.term')->name('core.terms.show');
+    Route::livewire('/personas', 'core::pages.people')->name('core.people');
+    Route::livewire('/personas/{user}', 'core::pages.person')->name('core.people.show');
+    Route::livewire('/organigrama', 'core::pages.org-chart')->name('core.org-chart');
     // Panel de configuración (1.22): cada paquete agrega sus rutas debajo de su marca, con el prefijo /configuracion.
     // 1.22-B Puestos y permisos
     Route::livewire('/configuracion/puestos-y-permisos', 'core::pages.permissions')->name('core.permissions');
@@ -88,6 +89,21 @@ Route::middleware('auth')->group(function () {
     // 1.29 El regreso de Microsoft al conectar la cuenta de envío (Redirect URI de la app de Azure; ADR-0032).
     Route::get('/configuracion/correo/microsoft/callback', MicrosoftMailCallback::class)->name('core.mail-connection.callback');
 });
+
+/*
+| Las URL de antes de pasarlas al español (ADR-0044). Solo GET: los formularios se arman con route(). La invitación vieja
+| con firma válida lleva a la nueva firmada otra vez; con la firma rota, a la nueva sin firmar, que muestra el enlace cerrado.
+*/
+LegacyUrlRedirect::from('/access/{user}/{hash}', 'access.accept');
+LegacyUrlRedirect::from('/forgot-password', 'password.request');
+LegacyUrlRedirect::from('/reset-password', 'password.reset');
+LegacyUrlRedirect::from('/user/password', 'user-password.edit');
+LegacyUrlRedirect::from('/notifications', 'core.notifications');
+LegacyUrlRedirect::from('/terms', 'core.terms');
+LegacyUrlRedirect::from('/terms/{term}', 'core.terms.show');
+LegacyUrlRedirect::from('/people', 'core.people');
+LegacyUrlRedirect::from('/people/{user}', 'core.people.show');
+LegacyUrlRedirect::from('/org-chart', 'core.org-chart');
 
 /*
 | Reemplaza la ruta con la que MaryUI guarda en la sesión si la barra lateral está colapsada: la

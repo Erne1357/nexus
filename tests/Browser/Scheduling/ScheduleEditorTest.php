@@ -169,7 +169,7 @@ it('AZ-02: quien trabaja en varios campus elige el campus en la página y la URL
         ->press('Entrar')
         ->assertPathIs('/')
         ->navigate('/scheduling/editor')
-        ->waitForText('Horarios')
+        ->waitForText('Editor de horarios')
         ->assertPresent('@campus-filter-C2')
         ->click('@campus-filter-C3')
         ->wait(1)

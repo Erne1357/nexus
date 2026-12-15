@@ -74,7 +74,7 @@
 	}
 
 	# El registro de peticiones no guarda el parámetro `token` de la consulta: el enlace para restablecer la
-	# contraseña lo lleva (`/reset-password?token=…`, AC-17) y sirve 60 minutos.
+	# contraseña lo lleva (`/restablecer-contrasena?token=…`, AC-17) y sirve 60 minutos.
 	log {
 		output stdout
 		format filter {

@@ -203,7 +203,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         $loadInProgress = LoadProgressQuery::menuCondition();
 
         return [
-            new NavigationItem('Horarios', 'scheduling.editor', 'o-calendar', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
+            new NavigationItem('Editor de horarios', 'scheduling.editor', 'o-calendar', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),
             new NavigationItem('Choques y avance', 'scheduling.conflicts', 'o-exclamation-triangle', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),

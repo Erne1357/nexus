@@ -53,7 +53,7 @@ use Mary\Traits\Toast;
  * falta escribir: la alternativa del motor elegida en una solicitud de cambio (PendingPlacements, que liga Staffing). Es
  * informativa: no precoloca nada; quien la abre coloca a mano con el editor de siempre.
  */
-new #[Title('Horarios')] class extends Component
+new #[Title('Editor de horarios')] class extends Component
 {
     use Toast;
     use WithModalityCampusFilter;

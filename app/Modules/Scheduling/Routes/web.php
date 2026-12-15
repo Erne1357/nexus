@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,11 +19,19 @@ Route::middleware('auth')->group(function () {
     Route::livewire('/', 'scheduling::pages.map')->name('home');
 });
 
-Route::middleware('auth')->prefix('scheduling')->name('scheduling.')->group(function () {
-    Route::livewire('/editor', 'scheduling::pages.schedule-editor')->name('editor');
-    Route::livewire('/conflicts', 'scheduling::pages.conflicts')->name('conflicts');
-    Route::livewire('/agreements', 'scheduling::pages.agreements')->name('agreements');
-    Route::livewire('/parallels', 'scheduling::pages.parallels')->name('parallels');
-    Route::livewire('/reanalysis', 'scheduling::pages.reanalysis')->name('reanalysis');
-    Route::livewire('/rules', 'scheduling::pages.rules')->name('rules');
+Route::middleware('auth')->name('scheduling.')->group(function () {
+    Route::livewire('/editor-de-horarios', 'scheduling::pages.schedule-editor')->name('editor');
+    Route::livewire('/choques', 'scheduling::pages.conflicts')->name('conflicts');
+    Route::livewire('/acuerdos', 'scheduling::pages.agreements')->name('agreements');
+    Route::livewire('/paralelos', 'scheduling::pages.parallels')->name('parallels');
+    Route::livewire('/reanalisis', 'scheduling::pages.reanalysis')->name('reanalysis');
+    Route::livewire('/reglas-de-la-carga', 'scheduling::pages.rules')->name('rules');
 });
+
+// Las URL de antes de pasarlas al español (ADR-0044).
+LegacyUrlRedirect::from('/scheduling/editor', 'scheduling.editor');
+LegacyUrlRedirect::from('/scheduling/conflicts', 'scheduling.conflicts');
+LegacyUrlRedirect::from('/scheduling/agreements', 'scheduling.agreements');
+LegacyUrlRedirect::from('/scheduling/parallels', 'scheduling.parallels');
+LegacyUrlRedirect::from('/scheduling/reanalysis', 'scheduling.reanalysis');
+LegacyUrlRedirect::from('/scheduling/rules', 'scheduling.rules');
