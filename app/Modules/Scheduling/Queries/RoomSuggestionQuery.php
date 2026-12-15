@@ -183,9 +183,10 @@ final class RoomSuggestionQuery
         }
 
         $practiceSpace = $session->kind === SessionKind::Practica && $context['subject']->needs_lab;
-        $wrongType = $practiceSpace && ! $room->type->isPracticeSpace();
+        $isPracticeType = ConflictParameters::isPracticeSpace($config, $room->type);
+        $wrongType = $practiceSpace && ! $isPracticeType;
 
-        if (($practiceSpace && $room->type->isPracticeSpace()) || ($session->kind === SessionKind::Teoria && $room->type === RoomType::Aula)) {
+        if (($practiceSpace && $isPracticeType) || ($session->kind === SessionKind::Teoria && $room->type === RoomType::Aula)) {
             $score += self::TYPE_POINTS;
             $reasons[] = $room->type->label();
         }
@@ -226,7 +227,7 @@ final class RoomSuggestionQuery
         if ($wrongType && $on('HC-06')) {
             $score -= self::WRONG_TYPE_PENALTY;
             $type = $room->type->label();
-            $conflicts[] = ['rule' => 'HC-06', 'hard' => $hard('HC-06'), 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden laboratorio, taller o sala de cómputo."];
+            $conflicts[] = ['rule' => 'HC-06', 'hard' => $hard('HC-06'), 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden ".ConflictParameters::practiceTypesPhrase($config).'.'];
         }
 
         if ($tooSmall && $on('HC-05')) {
