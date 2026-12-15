@@ -5,8 +5,10 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
@@ -282,6 +284,19 @@ it('lee con pocas consultas aunque el campus tenga muchos salones', function () 
         ->and($searchQueries)->toBeLessThanOrEqual(13)
         // La primera lectura de la petición suma las 2 consultas de RuleConfig (scoped; las siguientes la reusan).
         ->and($queries)->toBeLessThanOrEqual(15);
+});
+
+it('HC-05: con sobrecupo de 10 %, un salón de 28 deja de marcarse «No cabe» para un grupo de 30', function () {
+    suggestedRoom('LF-01', RoomType::Laboratorio, 28);
+    suggestedRoom('LF-02', RoomType::Laboratorio, 27);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.room_capacity_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $rooms = suggestionsByCode();
+
+    expect($rooms['LF-01']['state']['tooSmall'])->toBeFalse()
+        ->and($rooms['LF-01']['conflicts'])->toBe([])
+        ->and($rooms['LF-02']['state']['tooSmall'])->toBeTrue(); // 27 * 1.10 = 29.7 → 29 < 30
 });
 
 function suggestionRuleState(string $rule, RuleState $state, ?Department $department = null): void

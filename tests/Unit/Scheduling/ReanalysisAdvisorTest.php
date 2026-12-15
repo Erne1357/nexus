@@ -327,5 +327,14 @@ describe('estados de las reglas (RC-01)', function () {
 
         expect($default['expand_quota:group-A:ISIC']->seats)->toBe(10)
             ->and($factory['expand_quota:group-A:ISIC']->seats)->toBe(10);
+
+        it('HC-05: con 10 % de sobrecupo, el grupo sube hasta lo que admite su salón con el sobrecupo', function () {
+            $group = new AdvisorGroup('group-A', 'A', 40, ['ISIC' => 40], [advisorSession('s-A', advisorRoom('R-A', 50))], 0, null, null, roomOverbookingPct: 10);
+
+            $expand = adviseBlock([advisorRow('ISIC', 60)], [$group])['expand_quota:group-A:ISIC'];
+
+            expect($expand->seats)->toBe(15) // 50 * 1.10 = 55
+                ->and($expand->raisesCapacity)->toBeTrue();
+        });
     });
 });

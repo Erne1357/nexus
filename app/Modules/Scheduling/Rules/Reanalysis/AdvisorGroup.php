@@ -23,7 +23,16 @@ final readonly class AdvisorGroup
         public ?string $teacherName = null,
         public ?string $teacherId = null,
         public ?string $departmentId = null,
+        public int $roomOverbookingPct = 0,
     ) {}
+
+    /**
+     * HC-05: lo que admite un salón de `$roomCapacity` lugares con el sobrecupo permitido (`roomOverbookingPct`, RC-01).
+     */
+    public function limitOf(int $roomCapacity): int
+    {
+        return intdiv($roomCapacity * (100 + $this->roomOverbookingPct), 100);
+    }
 
     /**
      * Los lugares repartidos entre carreras.
@@ -51,7 +60,7 @@ final readonly class AdvisorGroup
             return null;
         }
 
-        return min(array_map(fn (AdvisorSession $session): int => $session->room->capacity, $this->sessions));
+        return $this->limitOf(min(array_map(fn (AdvisorSession $session): int => $session->room->capacity, $this->sessions)));
     }
 
     /**
