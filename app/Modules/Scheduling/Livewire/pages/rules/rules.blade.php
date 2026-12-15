@@ -7,6 +7,11 @@
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             Cada choque del motor puede bloquear, avisar o estar apagado, y cada uno cita el lineamiento del TecNM que lo explica.
         </x-slot:subtitle>
+        @if ($canRules && $tab === 'choques')
+            <x-slot:actions>
+                <x-button label="Historial de cambios" icon="o-clock" class="btn-sm btn-outline max-md:min-h-11" wire:click="openHistory" data-testid="open-history" />
+            </x-slot:actions>
+        @endif
     </x-header>
 
     @if ($canRules && $canGuidelines)
@@ -41,6 +46,7 @@
         @if ($canUpdate)
             @include('scheduling::rules.lock-modal')
         @endif
+        @include('scheduling::rules.history-drawer')
     @else
         <div class="lg:grid lg:grid-cols-[minmax(320px,2fr)_3fr] lg:items-start lg:gap-6" data-testid="rules-guidelines">
             @include('scheduling::rules.lineamientos-list')

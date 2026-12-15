@@ -15,6 +15,7 @@ use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\RuleConfig;
@@ -77,10 +78,11 @@ new #[Title('Reglas de la carga')] class extends Component
     public bool $showDrawer = false;
 
     /**
-     * Cambios sin guardar por regla: `state` global, `params` (llave con `__` en lugar de punto => valor) y, en HC-04,
+     * Cambios sin guardar por regla: `state` global, `params` (llave con `__` en lugar de punto => valor), `add`
+     * (departamento => estado de la excepción nueva), `remove` (departamentos cuyas excepciones se quitan) y, en HC-04,
      * `window` (id de modalidad => campos del perfil: day_start, day_end, days, block_minutes; R2).
      *
-     * @var array<string, array{state?: string, params?: array<string, mixed>, window?: array<string, array<string, mixed>>}>
+     * @var array<string, array{state?: string, params?: array<string, mixed>, add?: array<string, string>, remove?: list<string>, window?: array<string, array<string, mixed>>}>
      */
     public array $pending = [];
 
@@ -89,6 +91,15 @@ new #[Title('Reglas de la carga')] class extends Component
 
     /** El modal que explica un candado (RC-03). */
     public bool $showLockModal = false;
+
+    /** El cajón «Historial de cambios» de todas las reglas. */
+    public bool $showHistory = false;
+
+    public bool $addingException = false;
+
+    public string $exceptionDepartment = '';
+
+    public string $exceptionState = '';
 
     #[Locked]
     public string $lockRule = '';
@@ -134,8 +145,11 @@ new #[Title('Reglas de la carga')] class extends Component
             'history' => [],
             'canUpdate' => $canRules && $context->allowsAny(CorePermission::RuleUpdate),
             'changes' => [],
-            'windows' => [],
             'lock' => null,
+            'departments' => [],
+            'historyAll' => [],
+            'pendingNames' => [],
+            'windows' => [],
             'guidelineList' => null,
             'guidelineDetail' => null,
         ];
@@ -156,13 +170,20 @@ new #[Title('Reglas de la carga')] class extends Component
 
         if ($data['detail'] !== null) {
             $data['history'] = $rules->history($this->rule);
+            $names = $rules->departmentNames([...array_keys((array) ($this->pending[$this->rule]['add'] ?? [])), ...(array) ($this->pending[$this->rule]['remove'] ?? [])]);
+            $data['pendingNames'] = $names;
+            $data['changes'] = $this->changes($data['detail'], $names);
+            $data['departments'] = $this->addingException ? array_values(array_filter($rules->departmentsFor($this->rule), fn (array $d): bool => ! isset($this->pending[$this->rule]['add'][$d['id']]))) : [];
 
             if ($this->rule === self::WINDOW_RULE) {
                 $data['windows'] = array_map(fn (array $row): array => [...$row, 'editable' => $data['canUpdate'] && $context->allows(CorePermission::ModalityUpdateProfile, Target::of(modality: $row['id']))], $rules->modalityWindows());
             }
-            $data['changes'] = $this->changes($data['detail']);
             $data['lock'] = $this->lockRule === '' || ! ConflictRuleCatalog::has($this->lockRule) ? null : ConflictRuleCatalog::get($this->lockRule)->lock;
             $data['parameters'] = array_map(fn (array $parameter): array => [...$parameter, 'shown' => $this->present($parameter['type'], $parameter['value'], $parameter['unit'])], $data['detail']->parameters);
+        }
+
+        if ($this->showHistory && $canRules) {
+            $data['historyAll'] = $rules->historyAll();
         }
 
         return $data;
@@ -175,6 +196,7 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->tab = $this->normalizedTab($context);
         $this->showDrawer = false;
         $this->showLockModal = false;
+        $this->showHistory = false;
     }
 
     /**
@@ -282,9 +304,12 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         if ($definition->kind === ConflictRuleKind::Soft) {
-            $current = collect(app(ConflictRulesQuery::class)->detail($definition->id)?->parameters ?? [])->first(fn (array $p): bool => $p['field'] !== null)['value'] ?? 0;
-            // Avisa conserva el peso vigente; el de fábrica solo se usa al salir de Apagado.
-            $weight = $target === RuleState::Off ? 0 : ((int) $current > 0 ? (int) $current : max(1, $this->defaultWeight($definition->id)));
+            $current = (int) (app(RuleConfig::class)->snapshot()['soft_weights'][$definition->id] ?? 0);
+            $weight = match (true) {
+                $target === RuleState::Off => 0,
+                $current > 0 => $current,
+                default => max(1, $this->defaultWeight($definition->id)),
+            };
             $this->pending[$this->rule]['params']['weight'] = $weight;
             $this->prune($this->rule);
 
@@ -320,6 +345,75 @@ new #[Title('Reglas de la carga')] class extends Component
 
         $this->pending[$this->rule]['params'][$key] = $this->cast($parameter['type'], $value);
         $this->prune($this->rule);
+    }
+
+    public function openHistory(): void
+    {
+        $this->authorize('viewAny', RuleSetting::class);
+        $this->showHistory = true;
+    }
+
+    /** Las preferencias (SC) no tienen excepción por departamento (S11). */
+    public function startException(): void
+    {
+        $this->authorizeException();
+        $this->addingException = true;
+        $this->exceptionDepartment = '';
+        $this->exceptionState = '';
+    }
+
+    public function cancelException(): void
+    {
+        $this->authorize('update', RuleSetting::class);
+        $this->addingException = false;
+        $this->resetErrorBag(['exceptionDepartment', 'exceptionState']);
+    }
+
+    /**
+     * Valida el departamento y el estado de la excepción y la deja pendiente (RC-02, RC-03).
+     */
+    public function queueException(ConflictRulesQuery $rules): void
+    {
+        $definition = $this->authorizeException();
+        $free = array_column($rules->departmentsFor($this->rule), 'id');
+        $taken = array_keys($this->pending[$this->rule]['add'] ?? []);
+
+        $this->validate([
+            'exceptionDepartment' => ['required', 'in:'.implode(',', array_diff($free, $taken))],
+            'exceptionState' => ['required', 'in:'.implode(',', array_map(fn (RuleState $s): string => $s->value, $definition->allowedStates))],
+        ], [
+            'exceptionDepartment.required' => 'Elige el departamento.',
+            'exceptionDepartment.in' => 'Ese departamento ya tiene excepción en esta regla.',
+            'exceptionState.required' => 'Elige el estado de la excepción.',
+            'exceptionState.in' => 'Esa regla no admite ese estado (RC-03).',
+        ]);
+
+        $this->pending[$this->rule]['add'][$this->exceptionDepartment] = $this->exceptionState;
+        $this->addingException = false;
+    }
+
+    /** Quita una excepción: si aún estaba pendiente, solo la olvida; si ya existía, queda pendiente de borrar. */
+    public function removeException(string $departmentId): void
+    {
+        $this->authorizeException();
+
+        if (isset($this->pending[$this->rule]['add'][$departmentId])) {
+            unset($this->pending[$this->rule]['add'][$departmentId]);
+        } elseif (RuleSetting::query()->where('rule', $this->rule)->where('department_id', $departmentId)->exists()) {
+            $this->pending[$this->rule]['remove'] = array_values(array_unique([...($this->pending[$this->rule]['remove'] ?? []), $departmentId]));
+        }
+
+        $this->prune($this->rule);
+    }
+
+    private function authorizeException(): ConflictRuleDefinition
+    {
+        $this->authorize('update', RuleSetting::class);
+        abort_unless(ConflictRuleCatalog::has($this->rule), 404);
+        $definition = ConflictRuleCatalog::get($this->rule);
+        abort_if($definition->kind === ConflictRuleKind::Soft, 403);
+
+        return $definition;
     }
 
     /**
@@ -403,6 +497,7 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->authorize('update', RuleSetting::class);
         unset($this->pending[$this->rule]);
         $this->reason = '';
+        $this->addingException = false;
         $this->resetErrorBag();
     }
 
@@ -428,6 +523,15 @@ new #[Title('Reglas de la carga')] class extends Component
             throw ValidationException::withMessages(['pending' => 'Esa regla no admite ese estado (RC-03).']);
         }
 
+        $add = $pending['add'] ?? [];
+        $remove = $pending['remove'] ?? [];
+        $allowed = array_map(fn (RuleState $s): string => $s->value, array_filter(RuleState::cases(), fn (RuleState $s): bool => $definition->allows($s)));
+        if (! is_array($add) || ! is_array($remove)
+            || array_filter($add, fn (mixed $v, mixed $k): bool => ! is_string($k) || ! is_string($v) || ! in_array($v, $allowed, true), ARRAY_FILTER_USE_BOTH) !== []
+            || ! array_is_list($remove) || array_filter($remove, fn (mixed $v): bool => ! is_string($v)) !== []) {
+            throw ValidationException::withMessages(['pending' => 'Las excepciones pendientes no son válidas (RC-03).']);
+        }
+
         $values = [];
         foreach ($pending['params'] ?? [] as $key => $value) {
             if ($key === 'weight') {
@@ -447,7 +551,7 @@ new #[Title('Reglas de la carga')] class extends Component
         assert($actor instanceof User);
 
         try {
-            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $setState, $reset, $setParameters, $windows, $models): void {
+            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $add, $remove, $setState, $reset, $setParameters, $windows, $models): void {
                 foreach ($windows as $modalityId => $fields) {
                     $modality = $models[$modalityId];
                     app(UpdateModality::class)->handle($modality, ['settings' => $fields]);
@@ -462,6 +566,14 @@ new #[Title('Reglas de la carga')] class extends Component
                         : $setState->handle($actor, $rule, null, $state, $this->reason);
                 }
 
+                foreach ($remove as $departmentId) {
+                    $reset->handle($actor, $rule, $departmentId, $this->reason);
+                }
+
+                foreach ($add as $departmentId => $exception) {
+                    $setState->handle($actor, $rule, (string) $departmentId, RuleState::from($exception), $this->reason);
+                }
+
                 if ($values !== []) {
                     $setParameters->handle($actor, $rule, $values, $this->reason);
                 }
@@ -472,6 +584,7 @@ new #[Title('Reglas de la carga')] class extends Component
 
         unset($this->pending[$rule]);
         $this->reason = '';
+        $this->addingException = false;
         $this->success('Cambios guardados', $windows === []
             ? 'Aplican a las cargas no publicadas y a la siguiente corrida del motor.'
             : 'La ventana es el perfil de la modalidad: aplica a toda la modalidad y a lo que se recalcule, no solo a las cargas no publicadas.');
@@ -508,15 +621,23 @@ new #[Title('Reglas de la carga')] class extends Component
     /**
      * Lo pendiente de la regla en palabras, para el pie.
      *
+     * @param  array<string, string>  $names
      * @return list<string>
      */
-    private function changes(object $detail): array
+    private function changes(object $detail, array $names): array
     {
         $pending = $this->pending[$detail->id] ?? [];
         $lines = [];
 
         if (isset($pending['state'])) {
             $lines[] = 'Estado global: '.$detail->state->label().' → '.(RuleState::tryFrom($pending['state'])?->label() ?? '?');
+        }
+
+        foreach ((array) ($pending['add'] ?? []) as $departmentId => $exception) {
+            $lines[] = 'Excepción: '.($names[$departmentId] ?? 'Departamento').' → '.(is_string($exception) ? RuleState::tryFrom($exception)?->label() : null ?? '?');
+        }
+        foreach ((array) ($pending['remove'] ?? []) as $departmentId) {
+            $lines[] = 'Excepción quitada: '.(is_string($departmentId) ? ($names[$departmentId] ?? 'Departamento') : '?');
         }
 
         foreach ($pending['window'] ?? [] as $modalityId => $fields) {
@@ -569,8 +690,10 @@ new #[Title('Reglas de la carga')] class extends Component
             }
         }
 
-        if (($pending['params'] ?? null) === []) {
-            unset($pending['params']);
+        foreach (['params', 'add', 'remove'] as $part) {
+            if (($pending[$part] ?? null) === []) {
+                unset($pending[$part]);
+            }
         }
 
         $pending === [] ? $this->pending = array_diff_key($this->pending, [$rule => 1]) : $this->pending[$rule] = $pending;
@@ -618,8 +741,9 @@ new #[Title('Reglas de la carga')] class extends Component
         $mapped = [];
         foreach ($errors as $key => $messages) {
             $mapped[match (true) {
-                $key === 'reason' || $key === 'rule' => $key,
-                $key === 'state' => 'pending',
+                $key === 'reason' => $key,
+                $key === 'rule' => 'pending',
+                $key === 'state', $key === 'department_id' => 'pending',
                 str_starts_with($key, 'solver__soft_weights') => "pending.{$rule}.params.weight",
                 $key === 'parameters' => 'pending',
                 $rule === self::WINDOW_RULE && (str_starts_with($key, 'settings') || in_array($key, ['day_start', 'day_end', 'days', 'block_minutes'], true)) => "pending.{$rule}.window",
