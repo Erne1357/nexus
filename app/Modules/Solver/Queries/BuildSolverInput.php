@@ -12,11 +12,13 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
 use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\AvailabilityKind;
 use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Rules\Cohorts;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
 use App\Modules\Scheduling\Rules\OuterWindow as SchedulingOuterWindow;
 use App\Modules\Scheduling\Rules\TeacherHourLimit;
@@ -346,14 +348,14 @@ final class BuildSolverInput
             $weights[strtoupper(str_replace('_', '-', (string) $field))] = max(0, min(RuleSettings::MAX_WARN_WEIGHT, (int) $weight));
         }
 
-        $types = $params['scheduling.lab_space_types'] ?? null;
+        $types = array_map(fn (RoomType $type): string => $type->value, ConflictParameters::practiceTypes($this->rules));
 
         return new RuleSettings(
             $base,
             $departments,
             $weights,
             max(0, min(100, (int) ($params['scheduling.room_capacity_overbooking_pct'] ?? 0))),
-            is_array($types) && $types !== [] ? array_values(array_map('strval', $types)) : RuleSettings::DEFAULT_PRACTICE_SPACE_TYPES,
+            $types !== [] ? $types : RuleSettings::DEFAULT_PRACTICE_SPACE_TYPES,
         );
     }
 

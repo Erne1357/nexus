@@ -393,7 +393,7 @@ it('manda los parámetros no predeterminados: pesos de aviso recortados, sobrecu
         'params' => [
             'scheduling.warn_weights' => ['hc_03' => 250, 'hc_07' => 40, 'hc_09' => -5],
             'scheduling.room_capacity_overbooking_pct' => 130,
-            'scheduling.lab_space_types' => ['laboratorio', 'taller'],
+            'scheduling.lab_space_types' => ['laboratorio' => true, 'taller' => true, 'sala_computo' => false],
         ],
     ]));
 
