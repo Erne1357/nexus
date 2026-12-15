@@ -1,7 +1,10 @@
 <?php
 
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Enums\GroupStatus;
@@ -118,6 +121,25 @@ it('HC-23: marca «Salones distintos» al grupo con más de un salón entre sus 
         ->and($rows['W']->mixedRooms)->toBeTrue()
         ->and($rows['X']->mixedRooms)->toBeFalse()
         ->and($rows['D']->mixedRooms)->toBeFalse();
+});
+
+it('HC-23: «Carga actual» usa el mismo límite de salones distintos que el tablero', function () {
+    $building = Building::factory()->create(['campus_id' => $this->world->campus->id]);
+    $rooms = collect(['704', '705', '706'])->map(fn (string $code) => Room::factory()->for($building)->create(['code' => $code]));
+    $two = $this->world->group($this->redes, $this->isc, 'U', 3, []);
+    $three = $this->world->group($this->redes, $this->isc, 'W', 3, []);
+    foreach ([[$two, 2, 8], [$three, 3, 9]] as [$group, $count, $hour]) {
+        foreach ($rooms->take($count)->values() as $day => $room) {
+            GroupSession::factory()->for($group)->on($day + 1, sprintf('%02d:00', $hour), sprintf('%02d:50', $hour))->inRoom($room)->create();
+        }
+    }
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.distinct_rooms_allowed', 'value' => 2]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $rows = collect(($this->board)()->subjects)->flatMap(fn ($subject) => $subject->groups)->keyBy(fn ($row) => $row->group->code);
+
+    expect($rows['U']->mixedRooms)->toBeFalse()
+        ->and($rows['W']->mixedRooms)->toBeTrue();
 });
 
 it('HC-23: una modalidad que no usa salones no avisa de salones distintos', function () {

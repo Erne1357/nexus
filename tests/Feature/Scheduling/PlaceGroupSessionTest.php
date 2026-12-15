@@ -4,10 +4,13 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -168,6 +171,19 @@ it('HC-04: rechaza lo que cae fuera de los días, la ventana o los bloques de la
     'fin antes del inicio' => [1, '09:00', '08:00', 'La sesión debe terminar después de empezar.'],
     'hora mal escrita' => [1, '7am', '08:00', 'La hora «7am» no es válida: se escribe como 07:00.'],
 ]);
+
+it('HC-04: con la regla en Avisa, el editor deja pasar lo que sale de la ventana de la modalidad pero no del límite de 7:00 a 22:00', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+
+    placeSession($this->group, 1, '21:00', '22:00');
+
+    expect(placedSessionsOf($this->group))->toBe(['1 21:00-22:00 teoria'])
+        ->and(fn () => placeSession($this->group, 2, '06:00', '07:00'))
+        ->toThrow(ValidationException::class, 'HC-04: la sesión debe quedar entre las 7:00 y las 22:00, de lunes a viernes (art. 157).')
+        ->and(fn () => placeSession($this->group, 6, '08:00', '09:00'))
+        ->toThrow(ValidationException::class, 'art. 157');
+});
 
 it('HC-04: sigue el perfil de la modalidad del grupo, no un horario fijo (el campus no tiene perfil, MS3)', function () {
     $this->group->modality->update(['settings' => [...ModalityProfile::DEFAULTS, 'days' => [5, 6], 'block_minutes' => 30, 'day_start' => '08:00']]);

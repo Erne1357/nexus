@@ -3,9 +3,11 @@
 namespace App\Modules\Scheduling\Rules;
 
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
@@ -84,6 +86,15 @@ final class SessionRules
 
         $modality = $this->modalityOf($group);
         $profile = $modality->profile;
+
+        // HC-04 (C13): con la regla en Avisa o Apagado, el editor solo rechaza lo que sale del límite exterior (art. 157).
+        if (app(RuleConfig::class)->stateFor('HC-04', [$group->teachingDepartmentId()]) !== RuleState::Blocks) {
+            if ($profile->usesTimeBlocks && ! OuterWindow::of($profile)->contains($day, $start, $end)) {
+                throw self::invalid('HC-04: la sesión debe quedar entre las 7:00 y las 22:00, de lunes a viernes (art. 157).');
+            }
+
+            return;
+        }
 
         if (! in_array($day, $profile->days, true)) {
             throw self::invalid("HC-04: {$modality->name} no da clases el ".Minutes::dayName($day)." ({$profile->schedule()}).");
