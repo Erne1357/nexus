@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Staffing\Rules\RoomEligibility;
 
@@ -116,3 +117,45 @@ it('SEL-04: basta una hora sin reserva para apartar las salas', function () {
 
     expect($result['eligible'])->toBe([]);
 });
+
+it('SEL-03, RC-01: con HC-05 apagado, un salón al que no le cabe el grupo se ofrece', function () {
+    $result = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 33, systemsRooms(), [], ['HC-05' => RuleState::Off]);
+
+    expect($result['eligible'])->toBe(['702', '707'])
+        ->and($result['rejected'])->toBe([])
+        ->and($result['notices'])->toBe([]);
+});
+
+it('RC-01: con HC-05 en Avisa se ofrece al final y con aviso', function () {
+    $result = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 33, systemsRooms(), [], ['HC-05' => RuleState::Warns]);
+
+    expect($result['eligible'])->toBe(['707', '702'])
+        ->and($result['rejected'])->toBe([])
+        ->and($result['notices'])->toBe(['702' => 'No le cabe el grupo (aviso)']);
+});
+
+it('RC-01: HC-11 apagado deja de rechazar «Bloqueado»; en Avisa ofrece con aviso; con Bloquea rechaza como hoy', function () {
+    $rooms = systemsRooms();
+    $rooms[1]['blocked'] = true;
+
+    $off = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 28, $rooms, [], ['HC-11' => RuleState::Off]);
+    $warns = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 28, $rooms, [], ['HC-11' => RuleState::Warns]);
+    $blocks = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 28, $rooms, [], ['HC-11' => RuleState::Blocks]);
+
+    expect($off['eligible'])->toBe(['702', '707'])
+        ->and($off['notices'])->toBe([])
+        ->and($warns['eligible'])->toBe(['707', '702'])
+        ->and($warns['notices'])->toBe(['702' => 'Bloqueado (aviso)'])
+        ->and($blocks['eligible'])->toBe(['707'])
+        ->and($blocks['rejected']['702'])->toBe('Bloqueado');
+});
+
+it('HC-02: un salón ocupado sigue rechazándose siempre', function (RuleState $state) {
+    $rooms = systemsRooms();
+    $rooms[1]['free'] = false;
+
+    $result = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 28, $rooms, [], ['HC-05' => $state, 'HC-11' => $state]);
+
+    expect($result['rejected']['702'])->toBe('Ocupado a esa hora')
+        ->and($result['eligible'])->toBe(['707']);
+})->with([RuleState::Off, RuleState::Warns, RuleState::Blocks]);

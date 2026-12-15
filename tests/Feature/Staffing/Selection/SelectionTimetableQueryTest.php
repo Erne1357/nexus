@@ -2,8 +2,13 @@
 
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectEquivalence;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Faculty\Models\TeacherSubjectHistory;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
+use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use Carbon\CarbonImmutable;
@@ -132,4 +137,29 @@ it('dice si es su turno, hasta cuándo y su hora; a otro docente le dice quién 
     expect($mine)->toMatchArray(['is_mine' => true, 'current' => 'Docente Uno', 'ends_at' => $entry->slot_ends_at->toIso8601String(), 'my_slot' => $entry->slot_starts_at->toIso8601String(), 'my_extra_slot' => null])
         ->and($other)->toMatchArray(['is_mine' => false, 'current' => 'Docente Uno', 'ends_at' => $entry->slot_ends_at->toIso8601String(), 'position' => 2, 'total' => 2])
         ->and($manager)->toMatchArray(['is_mine' => false, 'current' => 'Docente Uno', 'my_slot' => null]);
+});
+
+it('roomWarnings() da los avisos de salón (HC-05 cupo, HC-11 bloqueo) y respeta el estado de la regla', function () {
+    $group = $this->world->group('W', [[1, '09:00', '10:00']]);
+    $small = $this->world->room('W-CH', capacity: 20);
+    GroupSession::query()->where('group_id', $group->id)->update(['room_id' => $small->id]);
+    RoomBlock::factory()->create(['room_id' => $small->id, 'day' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00', 'reason' => 'Mantenimiento']);
+
+    $warnings = $this->query->roomWarnings($group);
+
+    expect($warnings)->toHaveCount(2)
+        ->and(implode(' ', $warnings))->toContain('tiene 20')->toContain('bloqueado');
+
+    RuleSetting::factory()->create(['rule' => 'HC-11', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect($this->query->roomWarnings($group))->toHaveCount(1)
+        ->and(implode(' ', $this->query->roomWarnings($group)))->not->toContain('bloqueado');
+});
+
+it('roomWarnings() no da avisos de un salón que cabe y está libre', function () {
+    $group = $this->world->group('W', [[1, '09:00', '10:00']]);
+    GroupSession::query()->where('group_id', $group->id)->update(['room_id' => $this->world->room('W-OK')->id]);
+
+    expect($this->query->roomWarnings($group))->toBe([]);
 });
