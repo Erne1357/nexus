@@ -20,12 +20,14 @@ use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Rules\Cohorts;
 use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
+use App\Modules\Scheduling\Rules\Constraints\DistinctSubjects;
 use App\Modules\Scheduling\Rules\OuterWindow as SchedulingOuterWindow;
 use App\Modules\Scheduling\Rules\TeacherHourLimit;
 use App\Modules\Scheduling\Validation\Minutes;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\State\StateGroup;
 use App\Modules\Scheduling\Validation\State\StateSession;
+use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Solver\Contract\CampusGrid;
 use App\Modules\Solver\Contract\GroupInput;
 use App\Modules\Solver\Contract\OuterWindow;
@@ -266,7 +268,28 @@ final class BuildSolverInput
             $this->outerWindow($groupInputs),
         );
 
-        return new SolverInputBuild($input, $this->commonCoreWarnings($state, $active, $movable, $cohorts));
+        return new SolverInputBuild($input, [...$this->commonCoreWarnings($state, $active, $movable, $cohorts), ...$this->subjectCapWarnings($state, array_keys($includedIds))]);
+    }
+
+    /**
+     * HC-24 como aviso de entrada: un aviso por docente de los grupos de la corrida que pasa de 3 materias distintas
+     * (arts. 155 y 156), si su estado no es Apagado. El motor no cambia docentes y el contrato no trae las materias por
+     * docente, así que solo avisa: nunca cambia la entrada (supuesto por confirmar, D6).
+     *
+     * @param  list<string>  $groupIds
+     * @return list<string>
+     */
+    private function subjectCapWarnings(ScheduleState $state, array $groupIds): array
+    {
+        $teachers = [];
+
+        foreach ((new DistinctSubjects)->check($state, ValidationScope::groups(...$groupIds)) as $violation) {
+            $teachers[$violation->subjectId] = "HC-24: {$state->teacher($violation->subjectId)?->name} tiene {$violation->related['distinct_subjects']} materias distintas en el periodo y el Reglamento docente fija {$violation->related['max']} (arts. 155 y 156). El motor no cambia docentes: corrígelo en la asignación.";
+        }
+
+        sort($teachers);
+
+        return $teachers;
     }
 
     /**

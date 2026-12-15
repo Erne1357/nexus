@@ -13,6 +13,7 @@ use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Actions\SyncScheduleConflicts;
 use App\Modules\Scheduling\Events\ScheduleConflictsSynced;
 use App\Modules\Scheduling\Models\Group;
@@ -285,4 +286,23 @@ it('RC-05, C12: una carga publicada que se reabre se recalcula con la configurac
     syncConflicts();
 
     expect(ScheduleConflict::query()->where('rule', 'HC-12')->sole()->resolved_at)->not->toBeNull();
+});
+
+it('HC-24: SyncScheduleConflicts guarda el aviso de las cuatro materias distintas como aviso y, con la regla en Bloquea, como choque duro', function () {
+    $teacher = Teacher::factory()->create();
+    TeacherPosition::factory()->for($teacher)->tiempoCompleto()->create();
+    collect(range(1, 4))->each(fn () => syncGroup(['teacher_id' => $teacher->id]));
+
+    syncConflicts();
+    $warned = ScheduleConflict::query()->where('rule', 'HC-24')->whereNull('resolved_at')->get();
+
+    RuleSetting::factory()->create(['rule' => 'HC-24', 'state' => RuleState::Blocks, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+    syncConflicts();
+    $blocked = ScheduleConflict::query()->where('rule', 'HC-24')->whereNull('resolved_at')->get();
+
+    expect($warned)->toHaveCount(4)
+        ->and($warned->pluck('severity.value')->unique()->all())->toBe(['soft'])
+        ->and($blocked)->toHaveCount(4)
+        ->and($blocked->pluck('severity.value')->unique()->all())->toBe(['hard']);
 });

@@ -197,6 +197,19 @@ it('SV-06: un grupo con solo HC-08 se escribe y la violación queda en los probl
         ->and($plan->inputProblems)->toBe([['rule' => 'HC-08', 'group_ids' => ['g-0001', 'g-0002'], 'message' => 'El docente no tiene horas libres.']]);
 });
 
+it('HC-24: una violación HC-24 del motor sale como problema de entrada y no retiene al grupo', function () {
+    $input = planInput([planGroup('g-0001')]);
+
+    $plan = ApplyPlan::of($input, planOutput([
+        'g-0001' => [planSlot(1, '07:00', '09:00')],
+    ], ['hard_violations' => [['rule' => 'HC-24', 'group_ids' => ['g-0001'], 'message' => 'Más de 3 materias distintas.']]]));
+
+    expect(ApplyPlan::inputRules())->toContain('HC-24')
+        ->and(array_keys($plan->writes()))->toBe(['g-0001'])
+        ->and($plan->kept())->toBe([])
+        ->and($plan->inputProblems)->toBe([['rule' => 'HC-24', 'group_ids' => ['g-0001'], 'message' => 'Más de 3 materias distintas.']]);
+});
+
 it('SV-06: un grupo con HC-01 se retiene', function () {
     $plan = ApplyPlan::of(planInput([planGroup('g-0001')]), planOutput(
         ['g-0001' => [planSlot(1, '07:00', '09:00')]],
@@ -228,8 +241,8 @@ it('SV-06: una violación dura de una regla desconocida (HC-99) retiene el grupo
     expect($plan->kept())->toBe(['g-0001' => ['HC-99: Regla nueva.']])->and($plan->inputProblems)->toBe([]);
 });
 
-it('las reglas de entrada de ApplyPlan salen de las clases independientes del acomodo: HC-07, HC-08 y HC-13', function () {
-    expect(ApplyPlan::inputRules())->toEqualCanonicalizing(['HC-07', 'HC-08', 'HC-13']);
+it('las reglas de entrada de ApplyPlan salen de las clases independientes del acomodo: HC-07, HC-08, HC-13 y HC-24', function () {
+    expect(ApplyPlan::inputRules())->toEqualCanonicalizing(['HC-07', 'HC-08', 'HC-13', 'HC-24']);
 });
 
 /**

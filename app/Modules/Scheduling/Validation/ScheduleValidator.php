@@ -114,7 +114,7 @@ final class ScheduleValidator
     }
 
     /**
-     * Las reglas que no dependen de dónde quedan las sesiones (HC-07, HC-08, HC-13).
+     * Las reglas que no dependen de dónde quedan las sesiones (HC-07, HC-08, HC-13, HC-24).
      *
      * @return list<string>
      */
