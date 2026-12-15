@@ -98,7 +98,13 @@ final readonly class CpSatEngine implements SolverEngine
 
     public function solve(SolverInput $input, ?Closure $progress = null): SolverOutput
     {
-        if (! $this->client->health()) {
+        $problem = $this->client->healthProblem();
+
+        if ($problem === 'contract') {
+            throw SolverServiceUnavailable::contractVersion();
+        }
+
+        if ($problem !== null) {
             throw SolverServiceUnavailable::unreachable();
         }
 
