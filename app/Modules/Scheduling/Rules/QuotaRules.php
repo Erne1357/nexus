@@ -38,7 +38,15 @@ final class QuotaRules
      */
     public function blocksQuotas(Group $group): bool
     {
-        return app(RuleConfig::class)->blocks('HC-07', [$group->teachingDepartmentId()]);
+        return $this->blocksQuotasIn($group->teachingDepartmentId());
+    }
+
+    /**
+     * Lo mismo para el departamento que imparte, cuando el grupo todavía no existe (armar paralelos).
+     */
+    public function blocksQuotasIn(string $departmentId): bool
+    {
+        return app(RuleConfig::class)->blocks('HC-07', [$departmentId]);
     }
 
     /**
@@ -47,7 +55,15 @@ final class QuotaRules
      */
     public function capacityLimit(Group $group): int
     {
-        return intdiv($group->capacity * (100 + $this->overbookingPct('scheduling.quota_overbooking_pct')), 100);
+        return $this->limitOf($group->capacity);
+    }
+
+    /**
+     * Lo mismo para una capacidad que todavía no es de un grupo (el grupo nuevo de un arreglo de paralelos).
+     */
+    public function limitOf(int $capacity): int
+    {
+        return intdiv($capacity * (100 + $this->overbookingPct('scheduling.quota_overbooking_pct')), 100);
     }
 
     /**
@@ -79,7 +95,15 @@ final class QuotaRules
      */
     public function relaxDatabaseCheck(Group $group): void
     {
-        if (! $this->blocksQuotas($group) || $this->overbookingPct('scheduling.quota_overbooking_pct') > 0) {
+        $this->relaxDatabaseCheckIn($group->teachingDepartmentId());
+    }
+
+    /**
+     * Lo mismo con el departamento que imparte, para quien arma grupos nuevos dentro de su transacción.
+     */
+    public function relaxDatabaseCheckIn(string $departmentId): void
+    {
+        if (! $this->blocksQuotasIn($departmentId) || $this->overbookingPct('scheduling.quota_overbooking_pct') > 0) {
             DB::select("select set_config('nexus.hc07_enforce', 'off', true)");
         }
     }
