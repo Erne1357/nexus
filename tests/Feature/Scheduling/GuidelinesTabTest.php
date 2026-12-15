@@ -3,6 +3,9 @@
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Guidelines\GuidelineCatalog;
+use App\Modules\Core\Guidelines\GuidelineValidity;
+use App\Modules\Scheduling\Queries\GuidelinesTabQuery;
 use Livewire\Livewire;
 
 /*
@@ -66,14 +69,15 @@ it('L5: filtra por vigencia: sustituidos solo muestra documentos sustituidos con
         ->assertDontSeeHtml('data-testid="articles"');
 });
 
-it('el filtro «Por confirmar» incluye la vigencia probable y toda copia no oficial', function () {
+it('R14: el filtro «Por confirmar» trae solo la vigencia dudosa y toda copia no oficial; la probable va en «Vigentes»', function () {
     guidelinesPage($this->admin)
         ->set('validityFilter', 'to_confirm')
-        ->assertSee('Reglamento Interior de Trabajo del Personal Docente')
+        ->assertDontSeeHtml('data-testid="guideline-row-reglamento-docente-tecnm"')
         ->assertSeeHtml('data-testid="guideline-row-titulo-cedula-tecnm"')
         ->assertSee('Copia no oficial · vigencia por confirmar')
         ->set('validityFilter', 'current')
         ->assertSeeHtml('data-testid="guideline-row-reglamento-docente-tecnm"')
+        ->assertSee('Vigencia probable')
         ->assertDontSeeHtml('data-testid="guideline-row-titulo-cedula-tecnm"')
         ->set('validityFilter', 'inexistente')->assertSet('validityFilter', '')->assertSee('Todos');
 });
@@ -110,4 +114,14 @@ it('un id de documento o de artículo inexistente se limpia', function () {
 
     guidelinesPage($this->admin)->call('pickDocument', 'no-existe')->assertSet('document', '')
         ->call('pickDocument', 'reglamento-docente-tecnm')->call('toggleArticle', 'art-9999')->assertSet('article', '');
+});
+
+it('R14: el contador de «Por confirmar» cuenta solo dudosas y copias no oficiales, no las oficiales de vigencia probable', function () {
+    $counts = app(GuidelinesTabQuery::class)->list()['counts'];
+    $documents = collect(GuidelineCatalog::documents());
+    $expected = $documents->filter(fn ($d): bool => $d->validity === GuidelineValidity::Doubtful || ! $d->official)->count();
+
+    expect($counts['toConfirm'])->toBe($expected)
+        ->and($counts['toConfirm'])->toBeLessThan($documents->filter(fn ($d): bool => $d->validity === GuidelineValidity::Probable)->count() + $expected)
+        ->and($counts['current'])->toBe($documents->filter(fn ($d): bool => in_array($d->validity, [GuidelineValidity::Confirmed, GuidelineValidity::Probable], true))->count());
 });
