@@ -85,6 +85,16 @@ final class QuotaRules
     }
 
     /**
+     * Relaja en esta transacción el trigger de HC-07 de la base porque la suma de los cupos no sube: un grupo que quedó
+     * sobre su capacidad (HC-07 estuvo en Avisa o con sobrecupo) puede bajar o mover lugares sin empeorar, y el trigger,
+     * que rechaza toda suma mayor a la capacidad, no lo dejaría (supuesto por confirmar, el mismo de SetGroupQuotas).
+     */
+    public function relaxDatabaseCheckNotGrowing(): void
+    {
+        DB::select("select set_config('nexus.hc07_enforce', 'off', true)");
+    }
+
+    /**
      * Los cupos (`$total`) y lo que apartan las propuestas (`$held`) caben en el límite del grupo (HC-07, RC-01: solo
      * con Bloquea).
      *
