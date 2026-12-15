@@ -2,9 +2,9 @@
 
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
-use App\Modules\Core\Models\User;
 use App\Modules\Core\Guidelines\GuidelineCatalog;
 use App\Modules\Core\Guidelines\GuidelineValidity;
+use App\Modules\Core\Models\User;
 use App\Modules\Scheduling\Queries\GuidelinesTabQuery;
 use Livewire\Livewire;
 
@@ -124,4 +124,9 @@ it('R14: el contador de «Por confirmar» cuenta solo dudosas y copias no oficia
     expect($counts['toConfirm'])->toBe($expected)
         ->and($counts['toConfirm'])->toBeLessThan($documents->filter(fn ($d): bool => $d->validity === GuidelineValidity::Probable)->count() + $expected)
         ->and($counts['current'])->toBe($documents->filter(fn ($d): bool => in_array($d->validity, [GuidelineValidity::Confirmed, GuidelineValidity::Probable], true))->count());
+});
+
+it('V3: la verificación de un documento se lee como «14 dic. 2026», no en ISO', function () {
+    guidelinesPage($this->admin, ['doc' => 'reglamento-docente-tecnm'])
+        ->assertSee('Verificado el')->assertSee('14 dic. 2026')->assertDontSee('2026-12-14');
 });

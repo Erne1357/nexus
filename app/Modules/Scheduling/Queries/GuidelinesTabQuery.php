@@ -8,6 +8,7 @@ use App\Modules\Core\Guidelines\GuidelineDocument;
 use App\Modules\Core\Guidelines\GuidelineValidity;
 use App\Modules\Core\Guidelines\GuidelineVerdict;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
@@ -86,6 +87,7 @@ final class GuidelinesTabQuery
         return [
             ...$this->row($document),
             'verifiedOn' => $document->verifiedOn,
+            'verifiedLabel' => CarbonImmutable::parse($document->verifiedOn)->locale('es')->translatedFormat('j M Y'),
             'evidence' => $document->evidence,
             'url' => $document->url,
             'version' => $document->version,

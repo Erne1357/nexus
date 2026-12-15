@@ -102,6 +102,24 @@ describe('parámetros', function () {
             ->and(Activity::query()->where('properties->rule', 'HC-12')->where('properties->reason', 'Aceptamos algo de diferencia.')->exists())->toBeTrue();
     });
 
+    it('V1, RC-06: HC-03 muestra su peso en Avisa como número de 0 a 100, no «Tabla», y al guardarlo cambia solo su campo', function () {
+        $before = app(RuleConfigQuery::class)->current()->param('scheduling.warn_weights');
+
+        rulesPage($this->admin, 'HC-03')->assertDontSee('Tabla')->assertSee('Peso en Avisa')
+            ->assertSeeHtml('data-testid="param-warn_weight"')->assertSeeHtml('max="100"')
+            ->call('setParameter', 'warn_weight', '70')->assertSet('pending.HC-03.params.warn_weight', 70)
+            ->set('reason', 'Que pese más en el motor.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        $after = app(RuleConfigQuery::class)->current()->param('scheduling.warn_weights');
+        expect($after['hc_03'])->toBe(70)->and(array_diff_assoc($after, ['hc_03' => 70]))->toEqual(array_diff_assoc($before, ['hc_03' => 50]));
+    });
+
+    it('V1: un peso fuera de 0 a 100 vuelve con el error en el campo', function () {
+        rulesPage($this->admin, 'HC-03')->call('setParameter', 'warn_weight', '150')
+            ->set('reason', 'Valor inválido a propósito.')->call('saveRuleChanges')
+            ->assertHasErrors();
+    });
+
     it('un valor inválido vuelve con el error en el campo del parámetro', function () {
         $key = ConflictRuleCatalog::get('HC-12')->parameters[0];
         $field = str_replace('.', '__', $key);
@@ -315,6 +333,25 @@ describe('ventana de HC-04 por modalidad (R2)', function () {
     it('HC-04: volver al valor vigente borra el cambio pendiente', function () {
         rulesPage($this->admin, 'HC-04')->call('setWindow', $this->modality->getKey(), 'day_end', '22:00')
             ->call('setWindow', $this->modality->getKey(), 'day_end', '21:00')->assertSet('pending', []);
+    });
+
+    it('V4: las horas de la ventana se eligen en 24 h sin cero a la izquierda, no con el control de hora del navegador', function () {
+        $id = $this->modality->getKey();
+
+        rulesPage($this->admin, 'HC-04')->assertDontSeeHtml('type="time"')
+            ->assertSeeHtml('data-testid="window-start-'.$id.'"')
+            ->assertSeeHtml('<option value="07:00" selected>7:00</option>')
+            ->assertSeeHtml('<option value="21:00" selected>21:00</option>')
+            ->assertDontSee('7:00 AM')->assertDontSee('09:00 PM');
+    });
+
+    it('V3: el origen de la regla no trae fechas ISO ni ids internos de decisión', function () {
+        foreach (['HC-03', 'HC-24', 'HC-08', 'HC-23'] as $rule) {
+            rulesPage($this->admin, $rule)->assertDontSee('2026-12-14')->assertDontSee('(C7)')->assertDontSee('Lineamiento: reglamento-docente-tecnm')->assertDontSee('(C6)');
+        }
+
+        rulesPage($this->admin, 'HC-03')->assertSee('Decisión del ITCJ (14 dic. 2026)');
+        rulesPage($this->admin, 'HC-24')->assertSee('art. 156 del Reglamento docente');
     });
 
     it('C13: avisa que el límite exterior de 7:00 a 22:00 de lunes a viernes no se mueve', function () {

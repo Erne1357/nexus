@@ -17,6 +17,7 @@ use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
@@ -132,7 +133,7 @@ final class ConflictRulesQuery
         return new ConflictRuleDetail(
             $ruleId, $definition->label, $definition->summary, $definition->kind, $definition->family, $state,
             $definition->defaultState, $definition->allowedStates, $definition->lock, $this->effect($definition, $state),
-            $this->parameters($definition, $config), $exceptions, $definition->origin, $definition->appliesTo, $articles,
+            $this->parameters($definition, $config), $exceptions, self::plainOrigin($definition->origin), $definition->appliesTo, $articles,
         );
     }
 
@@ -264,6 +265,22 @@ final class ConflictRulesQuery
                 continue;
             }
 
+            if ($key === ConflictParameters::WARN_WEIGHTS_SETTING) {
+                // V1: del peso de los choques en Avisa solo se muestra el campo de esta regla, como número de 0 a 100.
+                $field = strtolower(str_replace('-', '_', $definition->id));
+
+                if (array_key_exists($field, ConflictParameters::DEFAULT_WARN_WEIGHTS)) {
+                    $table = is_array($config->param($key)) ? $config->param($key) : [];
+                    $parameters[] = [
+                        'key' => $key, 'label' => 'Peso en Avisa', 'type' => SettingType::Integer->value, 'unit' => $setting->unit,
+                        'value' => $table[$field] ?? ConflictParameters::DEFAULT_WARN_WEIGHTS[$field],
+                        'default' => ConflictParameters::DEFAULT_WARN_WEIGHTS[$field], 'help' => $setting->help, 'readOnly' => false, 'field' => $field,
+                    ];
+                }
+
+                continue;
+            }
+
             $parameters[] = [
                 'key' => $key, 'label' => $setting->label, 'type' => $setting->type->value, 'unit' => $setting->unit,
                 'value' => $config->param($key), 'default' => $setting->default, 'help' => $setting->help,
@@ -280,7 +297,7 @@ final class ConflictRulesQuery
 
         foreach ($this->parameters($definition, $config) as $parameter) {
             if ($parameter['field'] !== null) {
-                $parts[] = "Peso {$parameter['value']}";
+                $parts[] = ($parameter['key'] === ConflictParameters::WARN_WEIGHTS_SETTING ? 'Peso en Avisa' : 'Peso')." {$parameter['value']}";
             } elseif (! SettingType::from($parameter['type'])->isTable()) {
                 $parts[] = $this->plain($this->settings->get($parameter['key']), $parameter['value']);
             }
@@ -311,5 +328,19 @@ final class ConflictRulesQuery
     private function normalize(string $text): string
     {
         return mb_strtolower(Str::ascii($text));
+    }
+
+    /**
+     * El origen de una regla para quien lee la pantalla (V3): las fechas como «14 dic. 2026», sin los ids internos de
+     * decisión (C7, L1, A5) y con el artículo en lugar de la clave del catálogo (`reglamento-docente-tecnm#art-156`).
+     */
+    public static function plainOrigin(string $origin): string
+    {
+        $origin = preg_replace_callback('/\b(\d{4}-\d{2}-\d{2})\b/', fn (array $m): string => CarbonImmutable::parse($m[1])->locale('es')->translatedFormat('j M Y'), $origin) ?? $origin;
+        $origin = preg_replace('/,\s*[CLAM]\d+(?=\))/', '', $origin) ?? $origin;
+        $origin = preg_replace('/\s*\([CLAM]\d+\)/', '', $origin) ?? $origin;
+        $origin = preg_replace_callback('/\b([a-z0-9-]+)#art-(\d+)\b/', fn (array $m): string => 'art. '.$m[2].($m[1] === 'reglamento-docente-tecnm' ? ' del Reglamento docente' : ''), $origin) ?? $origin;
+
+        return $origin;
     }
 }

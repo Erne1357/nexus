@@ -1,7 +1,10 @@
 <?php
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Scheduling\Queries\GroupClosingFlags;
@@ -98,8 +101,8 @@ it('RC-01: una fila dura cuenta tal cual aunque su regla hoy esté en Avisa para
     // candado): HC-04 fuera del límite exterior queda dura y `locked` aunque la regla esté en Avisa.
     $group = $this->world->group();
     ScheduleConflict::factory()->create(['rule' => 'HC-04', 'severity' => 'hard', 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
-    \App\Modules\Core\Models\RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => \App\Modules\Core\Enums\RuleState::Warns, 'department_id' => null]);
-    app()->forgetInstance(\App\Modules\Core\Support\RuleConfig::class);
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
 
     expect($this->flags->ofLoad($this->world->load)->first()->storedHardConflict)->toBeTrue();
 });

@@ -147,3 +147,16 @@ it('la copia no oficial del capítulo 16 de educación a distancia se marca como
         ->and(GuidelineCatalog::document('lineamiento-evaluacion-acreditacion-2010')->validity)->toBe(GuidelineValidity::Superseded)
         ->and(GuidelineCatalog::document('lineamiento-evaluacion-acreditacion-2010')->supersededBy)->toBe('manual-lineamientos-tecnm-2015');
 });
+
+it('V2: la evidencia de vigencia está en lenguaje para usuarios, sin notas internas de la investigación', function () {
+    $internal = '/\b(curl|403|cloudflare|user-?agent|pdftotext|ocr|agentes?|scripts?|referer|webfetch|sha-?256|exif|memoria del proyecto)\b/i';
+    $offenders = [];
+
+    foreach (GuidelineCatalog::documents() as $document) {
+        if (preg_match($internal, $document->evidence, $found) === 1) {
+            $offenders[$document->slug] = $found[1];
+        }
+    }
+
+    expect($offenders)->toBe([]);
+});

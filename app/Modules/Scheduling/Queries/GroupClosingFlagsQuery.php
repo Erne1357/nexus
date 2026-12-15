@@ -56,7 +56,7 @@ final class GroupClosingFlagsQuery
             ->selectRaw('(select count(*) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is null and s.kind <> ?) as roomless_sessions', [SessionKind::Virtual->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')
             ->selectRaw("coalesce(btrim(groups.close_justification), '') <> '' as justified")
-            ->selectRaw("(select count(*) > 0 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as stored_hard_conflict", [ConflictSeverity::Hard->value]);
+            ->selectRaw('(select count(*) > 0 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as stored_hard_conflict', [ConflictSeverity::Hard->value]);
     }
 
     /**

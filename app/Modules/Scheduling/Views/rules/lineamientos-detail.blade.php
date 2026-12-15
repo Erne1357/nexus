@@ -23,7 +23,7 @@
                 <dt class="text-neutral">Fecha o versión</dt><dd>{{ $doc['date'] }}@if ($doc['version']) <span class="font-mono">· {{ $doc['version'] }}</span>@endif</dd>
                 <dt class="text-neutral">Fuente</dt>
                 <dd><a href="{{ $doc['url'] }}" target="_blank" rel="noopener noreferrer" class="link">Abrir el documento<span class="sr-only"> (se abre en otra pestaña)</span></a></dd>
-                <dt class="text-neutral">Vigencia</dt><dd>{{ $doc['evidence'] }} <span class="text-neutral">Verificado el <span class="font-mono">{{ $doc['verifiedOn'] }}</span>.</span></dd>
+                <dt class="text-neutral">Vigencia</dt><dd>{{ $doc['evidence'] }} <span class="text-neutral">Verificado el <span class="font-mono">{{ $doc['verifiedLabel'] }}</span>.</span></dd>
             </dl>
         </header>
 
