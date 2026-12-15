@@ -54,19 +54,22 @@ final class ConflictBoardQuery
     {
         $profile = $modality->profile;
         $shared = $this->sharedPlacements($term, $modality, $campus);
-        $config = app(RuleConfig::class);
-        $maxRooms = ConflictParameters::maxDistinctRooms($config); // HC-23 (RC-01): salones distintos permitidos.
 
-        return $this->scoped($actor, $term, $modality, $campus)
+        $rows = $this->scoped($actor, $term, $modality, $campus)
             ->select(['groups.id', 'groups.code', 'groups.subject_id', 'groups.owner_career_id', 'groups.study_plan_id', 'groups.semester', 'groups.teacher_id'])
             ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.is_active) as has_sessions')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.room_id is null and s.kind <> ?) as missing_room', [SessionKind::Virtual->value])
-            ->selectRaw('(select count(distinct s.room_id) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is not null) > ? as multi_room', [$maxRooms])
+            ->selectRaw('(select count(distinct s.room_id) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is not null) as room_count')
             ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as has_hard', [ConflictSeverity::Hard->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')
             ->orderBy('groups.semester')->orderBy('groups.code')
-            ->toBase()->get()
+            ->toBase()->get();
+
+        // HC-23 (RC-01, C9): el estado y los salones distintos permitidos salen de la foto de una carga publicada.
+        $configs = app(LoadRuleConfigs::class)->forDepartments($term->id, $modality->id, $rows->pluck('department_id')->unique()->values()->all());
+
+        return $rows
             ->map(fn (object $row): GroupBoardStatus => new GroupBoardStatus(
                 id: $row->id,
                 code: $row->code,
@@ -84,7 +87,7 @@ final class ConflictBoardQuery
                     ...$shared[$row->id] ?? [],
                 ],
                 inactiveTeacher: (bool) $row->inactive_teacher,
-                mixedRooms: $profile->usesRooms && (bool) $row->multi_room && $config->stateFor('HC-23', [$row->department_id]) !== RuleState::Off,
+                mixedRooms: $profile->usesRooms && (int) $row->room_count > ConflictParameters::maxDistinctRooms($configs[$row->department_id]) && $configs[$row->department_id]->stateFor('HC-23', [$row->department_id]) !== RuleState::Off,
             ));
     }
 

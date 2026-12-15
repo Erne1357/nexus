@@ -1,6 +1,9 @@
 <?php
 
 use App\Modules\Academic\Models\Career;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
@@ -305,6 +308,27 @@ it('HC-23: con «salones distintos permitidos» en 2, un grupo con dos salones d
     expect($statuses->firstWhere('id', $two->id)->mixedRooms)->toBeFalse()
         ->and($statuses->firstWhere('id', $three->id)->mixedRooms)->toBeTrue()
         ->and(app(ConflictBoardQuery::class)->detail($statuses)['maxRooms'])->toBe(2);
+});
+
+it('HC-23 (RC-05, C9): una carga publicada se lee con su foto congelada, no con la configuración viva; una abierta, con la viva', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    $group = roomsGroup([$this->room, $other]);
+    $load = AcademicLoad::factory()->create([
+        'term_id' => $this->term->id, 'modality_id' => $this->modality->id, 'department_id' => $group->teachingDepartmentId(),
+        'status' => LoadStatus::Published, 'current_version' => 1,
+    ]);
+    LoadSnapshot::factory()->create(['academic_load_id' => $load->id, 'version' => 1, 'rule_config' => RuleConfig::factory()->snapshot()]);
+    // Después de publicar, el admin apaga HC-23 y sube el máximo de salones.
+    RuleSetting::factory()->create(['rule' => 'HC-23', 'state' => RuleState::Off, 'department_id' => null]);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.distinct_rooms_allowed', 'value' => 3]);
+    app()->forgetInstance(RuleConfig::class);
+    $admin = User::factory()->admin()->create();
+
+    expect(boardStatuses($admin)->firstWhere('id', $group->id)->mixedRooms)->toBeTrue();
+
+    $load->update(['status' => LoadStatus::Reanalysis]);
+
+    expect(boardStatuses($admin)->firstWhere('id', $group->id)->mixedRooms)->toBeFalse();
 });
 
 it('HC-23: Apagada para el departamento del grupo, no avisa', function () {

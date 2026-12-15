@@ -13,7 +13,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Queries\KeyLookup;
-use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Queries\LoadRuleConfigs;
 use App\Modules\Core\Support\WeekGrid;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\SessionKind;
@@ -79,7 +79,8 @@ final class CurrentLoadQuery
             ->get(['group_id', 'rule', 'message'])
             ->groupBy('group_id');
 
-        $config = app(RuleConfig::class);
+        // HC-23 (RC-05, C9): una carga publicada se lee con la foto de su versión vigente, no con la configuración viva.
+        $config = app(LoadRuleConfigs::class)->forDepartments($termId, $modalityId, [$departmentId])[$departmentId];
         $maxRooms = ConflictParameters::maxDistinctRooms($config); // HC-23 (RC-01), el mismo límite que el tablero.
         $mixedOn = $config->stateFor('HC-23', [$departmentId]) !== RuleState::Off;
 

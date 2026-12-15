@@ -93,14 +93,15 @@ it('RC-01 (C7): un choque guardado en Avisa (soft) no cuenta para el cierre; uno
         ->toEqual([$warned->id => false, $blocked->id => true]);
 });
 
-it('C7: una fila HC-03 guardada como dura antes del cambio no cuenta mientras HC-03 esté en Avisa; una HC-01 dura sí', function () {
-    [$legacy, $real] = [$this->world->group(), $this->world->group()];
-    foreach (['HC-03' => $legacy, 'HC-01' => $real] as $rule => $group) {
-        ScheduleConflict::factory()->create(['rule' => $rule, 'severity' => 'hard', 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
-    }
+it('RC-01: una fila dura cuenta tal cual aunque su regla hoy esté en Avisa para el departamento del grupo (C5, S8, locked)', function () {
+    // El validador ya resolvió la severidad al guardar (el más estricto entre departamentos, el dueño del salón, o un
+    // candado): HC-04 fuera del límite exterior queda dura y `locked` aunque la regla esté en Avisa.
+    $group = $this->world->group();
+    ScheduleConflict::factory()->create(['rule' => 'HC-04', 'severity' => 'hard', 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
+    \App\Modules\Core\Models\RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => \App\Modules\Core\Enums\RuleState::Warns, 'department_id' => null]);
+    app()->forgetInstance(\App\Modules\Core\Support\RuleConfig::class);
 
-    expect($this->flags->ofLoad($this->world->load)->map(fn (GroupClosingFlags $flags): bool => $flags->storedHardConflict)->all())
-        ->toEqual([$legacy->id => false, $real->id => true]);
+    expect($this->flags->ofLoad($this->world->load)->first()->storedHardConflict)->toBeTrue();
 });
 
 it('C7: el parámetro scheduling.closing_waives_planned_conflicts ya no existe', function () {
