@@ -205,6 +205,16 @@ final class ExportSolverFixture extends Command
             return $default;
         }, $data['subject_room_defaults']);
 
+        if (isset($data['department_rule_states'])) {
+            $byDepartment = [];
+
+            foreach ($data['department_rule_states'] as $department => $states) {
+                $byDepartment[$this->token('department', (string) $department)] = $states;
+            }
+
+            $data['department_rule_states'] = $byDepartment;
+        }
+
         return $data;
     }
 
