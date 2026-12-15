@@ -7,7 +7,12 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Quotas\AcceptSharedGroup;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Events\GroupQuotasChanged;
@@ -169,4 +174,33 @@ it('no acepta en un grupo cancelado ni con la carga fuera de proposed, staffing 
     $this->load->update(['status' => LoadStatus::Closed]);
 
     expect(fn () => app(AcceptSharedGroup::class)->handle($agreement, $this->actor))->toThrow(ValidationException::class, 'no se editan cupos.');
+});
+
+it('RC-01, HC-07: con HC-07 en Apagado acepta un cupo que deja la suma sobre la capacidad sin tropezar con el trigger', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $quota = app(AcceptSharedGroup::class)->handle(proposedFor(15), $this->actor);
+
+    expect($quota->max_seats)->toBe(15)
+        ->and(GroupQuota::query()->where('group_id', $this->group->id)->sum('max_seats'))->toBe(45);
+});
+
+it('RC-01, HC-07: con Bloquea y sobrecupo de 10 % acepta hasta el límite (44 de 40) y rechaza lo que lo pasa', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Blocks]);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.quota_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    app(AcceptSharedGroup::class)->handle(proposedFor(14), $this->actor);
+
+    expect(GroupQuota::query()->where('group_id', $this->group->id)->sum('max_seats'))->toBe(44);
+
+    $otra = InterdepartmentalAgreement::factory()->sharedGroup(1)->create([
+        'term_id' => $this->group->term_id, 'group_id' => $this->group->id,
+        'from_department_id' => $this->imparte->id, 'to_department_id' => $this->otro->id,
+        'career_id' => Career::factory()->create(['department_id' => $this->otro->id])->id,
+    ]);
+
+    expect(fn () => app(AcceptSharedGroup::class)->handle($otra, $this->actor))->toThrow(ValidationException::class, 'HC-07')
+        ->and($otra->fresh()->status)->toBe(AgreementStatus::Proposed);
 });

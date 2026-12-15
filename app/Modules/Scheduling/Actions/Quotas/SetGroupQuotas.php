@@ -66,6 +66,7 @@ final class SetGroupQuotas
                 $this->rules->lockLoad($group);
                 $group = Group::query()->lockForUpdate()->findOrFail($group->getKey());
                 $this->rules->ensureEditable($group);
+                $this->rules->relaxDatabaseCheck($group);
 
                 $quotas = GroupQuota::query()->where('group_id', $group->id)->get()->keyBy('career_id');
                 $accepted = InterdepartmentalAgreement::query()
