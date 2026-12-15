@@ -50,6 +50,7 @@ final class AcceptSharedGroup
                 $group = Group::query()->lockForUpdate()->findOrFail($group->id);
 
                 $this->rules->ensureEditable($group);
+                $this->rules->relaxDatabaseCheck($group);
 
                 if (GroupQuota::query()->where('group_id', $group->id)->where('career_id', $agreement->career_id)->exists()) {
                     throw ValidationException::withMessages(['career_id' => 'La carrera ya tiene cupo en este grupo.']);
