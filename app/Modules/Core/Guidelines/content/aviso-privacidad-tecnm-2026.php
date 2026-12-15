@@ -9,7 +9,7 @@ return [
     'date' => '2026-03-03',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Versión 2026 publicada en la página oficial de Protección de Datos Personales; fundamentada en la LGPDPPSO 2025. Cubre solo oficinas centrales; el ITCJ solo enlaza a gob.mx/privacidadintegral, sin aviso propio localizable.',
+    'evidence' => 'Es la versión 2026 publicada en la página oficial de Protección de Datos Personales del TecNM y se funda en la Ley General de 2025. Cubre solo las oficinas centrales; el ITCJ solo enlaza al aviso integral de gob.mx, sin un aviso propio localizable.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Transparencia'],

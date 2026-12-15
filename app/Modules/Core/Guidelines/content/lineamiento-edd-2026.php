@@ -9,7 +9,7 @@ return [
     'date' => 'junio 2026',
     'version' => '2026',
     'validity' => 'confirmed',
-    'evidence' => 'El portal edd.tecnm.mx solo publica los formatos 2026. El art. 46 dice que sustituye a los documentos anteriores y permanece vigente mientras no se emita otra normativa. No hay versión 2027. Art. 06: exige cumplir la carga horaria reglamentaria (arts. 143-156 del Reglamento docente). Art. 07: carga mínima de 12 h frente a grupo para responsables de proyecto de investigación. También hay una convocatoria de 2 páginas (CONVOCATORIA_PROGRAMA_EDD_2026.pdf).',
+    'evidence' => 'El portal del programa solo publica los formatos 2026. Su art. 46 dice que sustituye a los documentos anteriores y que sigue vigente mientras no se emita otra normativa; no hay versión 2027. El art. 6 exige cumplir la carga horaria del Reglamento docente (arts. 143 a 156) y el art. 7 pide 12 horas mínimas frente a grupo a quien responde un proyecto de investigación. También existe una convocatoria de 2 páginas.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Desarrollo Académico', 'Recursos Humanos'],

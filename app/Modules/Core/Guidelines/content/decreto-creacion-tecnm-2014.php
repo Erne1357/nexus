@@ -9,7 +9,7 @@ return [
     'date' => '2014-07-23',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Publicado por tecnm.mx en su sección Jurídico. No se encontró decreto de reforma en DOF/web. El Aviso de Privacidad TecNM 2026 y el Manual de Organización DOF 2018 lo citan como fundamento vigente (arts. 1-3).',
+    'evidence' => 'El TecNM lo publica en su sección Jurídico. No se halló un decreto de reforma. El Aviso de Privacidad 2026 y el Manual de Organización de 2018 lo citan como fundamento vigente (arts. 1 a 3).',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Dirección'],

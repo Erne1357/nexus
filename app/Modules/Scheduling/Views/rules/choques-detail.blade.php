@@ -70,7 +70,10 @@
                 <dl class="divide-y divide-base-300 rounded-box border border-base-300 bg-base-100 text-sm">
                     @foreach ($parameters as $parameter)
                         @php
-                            $name = $parameter['field'] !== null ? 'weight' : str_replace('.', '__', $parameter['key']);
+                            $name = $parameter['field'] !== null
+                                ? ($parameter['key'] === \App\Modules\Scheduling\Rules\ConflictParameters::WARN_WEIGHTS_SETTING ? 'warn_weight' : 'weight')
+                                : str_replace('.', '__', $parameter['key']);
+                            $isWarnWeight = $name === 'warn_weight';
                             $isTable = $parameter['field'] === null && \App\Modules\Core\Settings\SettingType::from($parameter['type'])->isTable();
                             $current = array_key_exists($name, $pendingRule['params'] ?? []) ? $pendingRule['params'][$name] : $parameter['value'];
                         @endphp
@@ -81,7 +84,7 @@
                                     @if ($parameter['type'] === 'bool')
                                         <input id="param-{{ $suffix }}-{{ $name }}" type="checkbox" class="toggle toggle-sm" @checked($current) wire:change="setParameter('{{ $name }}', $event.target.checked)" />
                                     @else
-                                        <input id="param-{{ $suffix }}-{{ $name }}" type="number" step="any" value="{{ $current }}" class="input input-sm w-28 font-mono" wire:change="setParameter('{{ $name }}', $event.target.value)" data-testid="param-{{ $name }}" />
+                                        <input id="param-{{ $suffix }}-{{ $name }}" type="number" step="{{ $isWarnWeight ? '1' : 'any' }}" @if ($isWarnWeight) min="0" max="100" @endif value="{{ $current }}" class="input input-sm w-28 font-mono" wire:change="setParameter('{{ $name }}', $event.target.value)" data-testid="param-{{ $name }}" />
                                     @endif
                                     @error('pending.'.$detail->id.'.params.'.$name)<span class="block text-xs text-error" role="alert">{{ $message }}</span>@enderror
                                 @else
@@ -97,6 +100,12 @@
         @if ($detail->id === 'HC-04')
             @php
                 $dayNames = [1 => 'L', 2 => 'M', 3 => 'X', 4 => 'J', 5 => 'V', 6 => 'S'];
+                // V4: las horas en 24 h sin cero a la izquierda (DESIGN.md, Horas), cada media hora, más la que ya tenga la ventana.
+                $hourOptions = function (string $current): array {
+                    $options = array_map(fn (int $half): string => sprintf('%02d:%02d', intdiv($half, 2), ($half % 2) * 30), range(0, 47));
+
+                    return in_array($current, $options, true) ? $options : collect([...$options, $current])->sort()->values()->all();
+                };
                 $dayFull = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado'];
             @endphp
             <section aria-labelledby="rule-window-{{ $suffix }}">
@@ -116,8 +125,20 @@
                                 <tr data-testid="window-{{ $id }}">
                                     <td class="font-medium">{{ $window['name'] }} <span class="font-mono text-xs text-neutral">{{ $window['code'] }}</span></td>
                                     @if ($window['editable'])
-                                        <td><input type="time" aria-label="Inicio de {{ $window['name'] }}" value="{{ $value('day_start') }}" class="input input-sm font-mono" wire:change="setWindow('{{ $id }}', 'day_start', $event.target.value)" data-testid="window-start-{{ $id }}" /></td>
-                                        <td><input type="time" aria-label="Fin de {{ $window['name'] }}" value="{{ $value('day_end') }}" class="input input-sm font-mono" wire:change="setWindow('{{ $id }}', 'day_end', $event.target.value)" data-testid="window-end-{{ $id }}" /></td>
+                                        <td>
+                                            <select aria-label="Inicio de {{ $window['name'] }}" class="select select-sm font-mono" wire:change="setWindow('{{ $id }}', 'day_start', $event.target.value)" data-testid="window-start-{{ $id }}">
+                                                @foreach ($hourOptions($value('day_start')) as $option)
+                                                    <option value="{{ $option }}" @selected($option === $value('day_start'))>{{ \App\Modules\Core\Support\WeekTime::clock($option) }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select aria-label="Fin de {{ $window['name'] }}" class="select select-sm font-mono" wire:change="setWindow('{{ $id }}', 'day_end', $event.target.value)" data-testid="window-end-{{ $id }}">
+                                                @foreach ($hourOptions($value('day_end')) as $option)
+                                                    <option value="{{ $option }}" @selected($option === $value('day_end'))>{{ \App\Modules\Core\Support\WeekTime::clock($option) }}</option>
+                                                @endforeach
+                                            </select>
+                                        </td>
                                         <td>
                                             <div class="flex gap-1" role="group" aria-label="Días de {{ $window['name'] }}">
                                                 @foreach ($dayNames as $number => $letter)
@@ -127,8 +148,8 @@
                                         </td>
                                         <td><input type="number" min="5" step="5" aria-label="Bloque de {{ $window['name'] }}" value="{{ $value('block_minutes') }}" class="input input-sm w-20 font-mono" wire:change="setWindow('{{ $id }}', 'block_minutes', $event.target.value)" data-testid="window-block-{{ $id }}" /></td>
                                     @else
-                                        <td class="font-mono">{{ $window['day_start'] }}</td>
-                                        <td class="font-mono">{{ $window['day_end'] }}</td>
+                                        <td class="font-mono">{{ \App\Modules\Core\Support\WeekTime::clock($window['day_start']) }}</td>
+                                        <td class="font-mono">{{ \App\Modules\Core\Support\WeekTime::clock($window['day_end']) }}</td>
                                         <td>{{ implode(' ', array_map(fn (int $day): string => $dayNames[$day], $window['days'])) }}</td>
                                         <td class="font-mono">{{ $window['block_minutes'] }}</td>
                                     @endif

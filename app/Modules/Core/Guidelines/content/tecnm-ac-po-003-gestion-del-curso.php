@@ -9,7 +9,7 @@ return [
     'date' => '2016-08 (PDF 2017-03)',
     'version' => 'Rev. O',
     'validity' => 'probable',
-    'evidence' => 'Es el único procedimiento de gestión del curso en la lista del SGC de TecNM (https://www.tecnm.mx/?vista=Sistema_Gestion_Calidad, consultada 2026-12-14) y no hay revisión posterior. Es de 2016 y se refiere al Manual 2015. Regla clave: el horario oficial se entrega 10 días antes del inicio, la instrumentación didáctica 3 días antes, el seguimiento es cada 4 semanas sobre 16 semanas efectivas, y la liberación es con el reporte final y las actas.',
+    'evidence' => 'Es el único procedimiento de gestión del curso en la lista del Sistema de Gestión de la Calidad del TecNM (consultada el 14 de diciembre de 2026) y no hay una revisión posterior. Es de 2016 y se refiere al Manual 2015. Regla clave: el horario oficial se entrega 10 días antes del inicio, la instrumentación didáctica 3 días antes, el seguimiento es cada 4 semanas sobre 16 semanas efectivas, y la liberación es con el reporte final y las actas.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Departamentos Académicos', 'Subdirección Académica'],

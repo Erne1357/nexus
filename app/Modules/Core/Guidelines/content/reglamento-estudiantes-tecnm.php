@@ -9,7 +9,7 @@ return [
     'date' => 'sin fecha en el texto; PDF generado 2023-02-17',
     'version' => 'vigente (única publicada)',
     'validity' => 'confirmed',
-    'evidence' => 'Es el único reglamento de estudiantes en la normateca oficial del TecNM (área Asuntos Escolares; el sitio marca última actualización 04/12/2026). No se halló versión posterior. Nota: el PDF sí tiene texto extraíble (no está escaneado). Cubre derechos, obligaciones, sanciones y recurso de revisión; no regula inscripción ni créditos.',
+    'evidence' => 'Es el único reglamento de estudiantes de la Normateca oficial del TecNM (área de Asuntos Escolares, actualizada el 4 de diciembre de 2026). No se halló una versión posterior. Cubre derechos, obligaciones, sanciones y recurso de revisión; no regula la inscripción ni los créditos.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares', 'Desarrollo Académico'],

@@ -9,7 +9,7 @@ return [
     'date' => 'PDF generado 2025-07-10',
     'version' => 'M00-PR-038',
     'validity' => 'probable',
-    'evidence' => 'Publicado en normateca oficial; escaneado, sin texto.',
+    'evidence' => 'Está publicado en la Normateca oficial. Es un documento escaneado y su texto no se pudo leer.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares'],

@@ -81,6 +81,8 @@ final class SetGroupQuotas
 
                 if (array_sum($seatsByCareer) > $quotas->sum('max_seats')) {
                     $this->rules->ensureWithinCapacity($group, array_sum($seatsByCareer), $this->rules->heldSeats($group));
+                } else {
+                    $this->rules->relaxDatabaseCheckNotGrowing(); // HC-07: no empeora, el trigger no debe rechazarlo.
                 }
 
                 $before = $quotas->map(fn (GroupQuota $quota): int => $quota->max_seats)->all();

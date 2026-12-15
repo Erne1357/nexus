@@ -9,7 +9,7 @@ return [
     'date' => 'desconocida',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Publicado en sección Jurídico de tecnm.mx y enlazado desde cdjuarez.tecnm.mx/personal; sin versión posterior hallada.',
+    'evidence' => 'Está publicado en la sección Jurídico del TecNM y lo enlaza la sección de personal del sitio del ITCJ. No se halló una versión posterior.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Recursos Humanos'],

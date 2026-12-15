@@ -9,7 +9,7 @@ return [
     'date' => '2011-08',
     'version' => 'v1 2010/2011',
     'validity' => 'superseded',
-    'evidence' => 'Sustituido por el capítulo de cursos de verano del Manual 2015. Archivos extraídos en la misma carpeta junto al ZIP.',
+    'evidence' => 'Lo sustituye el capítulo de cursos de verano del Manual 2015.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Servicios Escolares'],

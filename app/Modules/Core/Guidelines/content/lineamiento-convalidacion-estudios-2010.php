@@ -9,7 +9,7 @@ return [
     'date' => '2010-09',
     'version' => 'v1 2010',
     'validity' => 'superseded',
-    'evidence' => 'Sustituido por el capítulo de convalidación del Manual 2015.',
+    'evidence' => 'Lo sustituye el capítulo de convalidación del Manual 2015.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Servicios Escolares'],

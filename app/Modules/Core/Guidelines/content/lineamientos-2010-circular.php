@@ -9,7 +9,7 @@ return [
     'date' => '2010-09',
     'version' => 'v1 2010',
     'validity' => 'superseded',
-    'evidence' => 'Circular de la versión 2010; escaneada, sin texto.',
+    'evidence' => 'Es la circular de la versión 2010 de los lineamientos. Está escaneada y no se pudo leer su texto.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Subdirección Académica'],

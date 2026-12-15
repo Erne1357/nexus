@@ -9,7 +9,7 @@ return [
     'date' => '2010',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Listado en normateca de planes registrados 2009-2024; no se verificó si ISIC tiene plan más nuevo.',
+    'evidence' => 'Aparece en el listado de planes registrados 2009-2024 de la Normateca. No se verificó si ISIC tiene un plan más nuevo.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Sistemas y Computación'],

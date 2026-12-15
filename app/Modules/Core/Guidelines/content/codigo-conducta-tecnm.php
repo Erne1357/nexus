@@ -9,7 +9,7 @@ return [
     'date' => 'desconocida',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Enlazado como vigente desde cdjuarez.tecnm.mx/personal.',
+    'evidence' => 'El sitio del ITCJ, en la sección de personal, lo enlaza como vigente.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Dirección'],

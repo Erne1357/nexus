@@ -9,7 +9,7 @@ return [
     'date' => '2010',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Publicado en normateca; planes 2009-2010.',
+    'evidence' => 'Está publicado en la Normateca del TecNM y aplica a los planes 2009-2010.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],

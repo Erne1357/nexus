@@ -9,7 +9,7 @@ return [
     'date' => 'Rev. 0',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Listado en página SGC 2026-12-14.',
+    'evidence' => 'Aparece en la página del Sistema de Gestión de la Calidad del TecNM el 14 de diciembre de 2026.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Actividades Extraescolares'],

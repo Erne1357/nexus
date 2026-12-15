@@ -9,7 +9,7 @@ return [
     'date' => '2010-08',
     'version' => 'v1 2010',
     'validity' => 'superseded',
-    'evidence' => 'Sustituido por el capítulo 5 del Manual 2015. Archivo con nombre de bytes no UTF-8 (ver carpeta; el ZIP original también está).',
+    'evidence' => 'Lo sustituye el capítulo 5 del Manual 2015.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Servicios Escolares', 'Subdirección Académica'],

@@ -9,7 +9,7 @@ return [
     'date' => 'Rev. 0',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Listado en página SGC 2026-12-14; escaneado, leído a vista (solo página 1).',
+    'evidence' => 'Aparece en la página del Sistema de Gestión de la Calidad el 14 de diciembre de 2026. Es un documento escaneado y solo se revisó la primera página.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares'],

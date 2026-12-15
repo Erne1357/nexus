@@ -9,7 +9,7 @@ return [
     'date' => '2023-10-26',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Publicado en normateca Personal 2025 y enlazado desde el ITCJ. Escaneado, solo se leyó la carátula; no se verificó contenido ni sustitución.',
+    'evidence' => 'Está publicado en la Normateca de Personal 2025 y el ITCJ lo enlaza. Es un documento escaneado: solo se leyó la carátula, así que no se verificó su contenido ni si lo sustituye otro.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Recursos Humanos', 'Subdirección Académica'],

@@ -21,6 +21,7 @@ use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Queries\ConflictRulesQuery;
 use App\Modules\Scheduling\Queries\GuidelinesTabQuery;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -340,7 +341,7 @@ new #[Title('Reglas de la carga')] class extends Component
         $detail = $rules->detail($this->rule);
         abort_if($detail === null, 404);
 
-        $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
+        $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === self::fieldParam($p) : str_replace('.', '__', $p['key']) === $key);
         abort_if($parameter === null || ($parameter['field'] === null && SettingType::from($parameter['type'])->isTable()), 404);
 
         $this->pending[$this->rule]['params'][$key] = $this->cast($parameter['type'], $value);
@@ -536,6 +537,8 @@ new #[Title('Reglas de la carga')] class extends Component
         foreach ($pending['params'] ?? [] as $key => $value) {
             if ($key === 'weight') {
                 $values[RuleConfig::SOFT_WEIGHTS_KEY] = $this->weightsWith($definition->id, $value);
+            } elseif ($key === 'warn_weight') {
+                $values[ConflictParameters::WARN_WEIGHTS_SETTING] = $this->warnWeightsWith($definition->id, $value);
             } else {
                 $values[str_replace('__', '.', $key)] = $value;
             }
@@ -655,7 +658,7 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         foreach ($pending['params'] ?? [] as $key => $value) {
-            $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
+            $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === self::fieldParam($p) : str_replace('.', '__', $p['key']) === $key);
             $shown = is_bool($value) ? ($value ? 'Sí' : 'No') : (string) $value;
             $lines[] = ($parameter['label'] ?? $key).': '.$this->present($parameter['type'] ?? 'int', $parameter['value'] ?? null, null).' → '.$shown;
         }
@@ -684,7 +687,7 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         foreach ($pending['params'] ?? [] as $key => $value) {
-            $parameter = collect($detail?->parameters ?? [])->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
+            $parameter = collect($detail?->parameters ?? [])->first(fn (array $p): bool => $p['field'] !== null ? $key === self::fieldParam($p) : str_replace('.', '__', $p['key']) === $key);
             if ($parameter !== null && $parameter['value'] === $value) {
                 unset($pending['params'][$key]);
             }
@@ -714,6 +717,27 @@ new #[Title('Reglas de la carga')] class extends Component
         $field = strtolower(str_replace('-', '_', $ruleId));
 
         return (int) (app(SettingRegistry::class)->find(RuleConfig::SOFT_WEIGHTS_KEY)?->default[$field] ?? 1);
+    }
+
+    /** El nombre del pendiente de un parámetro que es un campo de una tabla: `weight` (preferencias) o `warn_weight` (choques en Avisa). */
+    /** @param  array<string, mixed>  $parameter */
+    private static function fieldParam(array $parameter): string
+    {
+        return $parameter['key'] === ConflictParameters::WARN_WEIGHTS_SETTING ? 'warn_weight' : 'weight';
+    }
+
+    /**
+     * La tabla de pesos de los choques en Avisa vigente con el de una regla cambiado.
+     *
+     * @return array<string, int>
+     */
+    private function warnWeightsWith(string $ruleId, mixed $weight): array
+    {
+        $current = app(RuleConfig::class)->param(ConflictParameters::WARN_WEIGHTS_SETTING);
+        $table = (is_array($current) ? $current : []) + ConflictParameters::DEFAULT_WARN_WEIGHTS;
+        $table[strtolower(str_replace('-', '_', $ruleId))] = $weight;
+
+        return $table;
     }
 
     /**

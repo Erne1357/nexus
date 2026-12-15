@@ -9,7 +9,7 @@ return [
     'date' => '2017-03',
     'version' => 'Rev. O',
     'validity' => 'probable',
-    'evidence' => 'URL vigente en el sitio de gestión de calidad del TecNM; no se halló revisión posterior. Especialidad 25-35 créditos SATCA, 1 a 3 por programa, se elige con 60% de créditos, evaluación cada 2 años, formatos -01/-02/-03. curl da 403 Cloudflare; se obtuvo vía WebFetch.',
+    'evidence' => 'Sigue publicado en el sitio de gestión de calidad del TecNM y no se halló una revisión posterior. La especialidad va de 25 a 35 créditos, de 1 a 3 por programa, se elige con 60 % de créditos, se evalúa cada 2 años y usa los formatos -01, -02 y -03.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['División de Estudios Profesionales', 'Departamentos Académicos'],

@@ -9,7 +9,7 @@ return [
     'date' => '2015-10 (PDF 2017)',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Copia no oficial de otro tecnológico, pero es la que enlaza la página oficial TecNM Virtual (virtual.tecnm.mx, documentos de consulta). No encontré versión posterior. El original oficial es el capítulo 16 del Manual 2015 en tecnm.mx (slug manual-lineamientos-tecnm-2015). PDF escaneado de 2017.',
+    'evidence' => 'Es una copia no oficial alojada en otro tecnológico, pero es la que enlaza la página oficial de TecNM Virtual. No se halló una versión posterior. El original es el capítulo 16 del Manual de lineamientos 2015, publicado en tecnm.mx. El PDF es un escaneo de 2017.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica', 'Desarrollo Académico'],

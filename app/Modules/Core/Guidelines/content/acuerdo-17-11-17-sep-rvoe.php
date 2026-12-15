@@ -9,7 +9,7 @@ return [
     'date' => '2017-11-13',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Abroga el Acuerdo 279. Modificado por el Acuerdo 02/02/24 (DOF 28-02-2024), cuyo PDF no se obtuvo. Aplica sobre todo a RVOE de particulares.',
+    'evidence' => 'Abroga el Acuerdo 279. Fue modificado por el Acuerdo 02/02/24 (Diario Oficial del 28 de febrero de 2024), cuyo documento no se consultó. Aplica sobre todo a los RVOE de escuelas particulares.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],

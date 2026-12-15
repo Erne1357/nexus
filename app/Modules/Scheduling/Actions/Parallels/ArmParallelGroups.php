@@ -143,8 +143,9 @@ final class ArmParallelGroups
         $placement = ParallelPlacement::place($arrangement, $existing->map(fn (ParallelExisting $group): array => $group->forPlacement())->values()->all());
 
         $this->ensureNothingLockedCancelled($placement, $existing, $careers);
+        $this->quotas->relaxDatabaseCheckIn($subject->department_id); // RC-01: PHP decide HC-07; el trigger solo con Bloquea y 0 %.
         $newCapacity = GroupCapacity::for($subject, $campus->getKey(), SuggestedGroups::fromSettings());
-        $this->ensureWithinCapacity($arrangement, $placement, $groups, $newCapacity);
+        $this->ensureWithinCapacity($arrangement, $placement, $groups, $newCapacity, $subject->department_id);
 
         $before = $groups->map(fn (Group $group): array => $group->quotas->pluck('max_seats', 'career_id')->all())->all();
         $proposed = $this->proposedSeats($groups->keys()->all());
@@ -312,24 +313,30 @@ final class ArmParallelGroups
     }
 
     /**
-     * HC-07 antes de escribir: los cupos de cada grupo del arreglo caben en la capacidad del grupo que se queda o del nuevo.
+     * HC-07 antes de escribir: los cupos de cada grupo del arreglo caben en la capacidad del grupo que se queda o del
+     * nuevo, más el sobrecupo permitido, y solo con HC-07 en Bloquea (RC-01); en Avisa o Apagado el validador deja el aviso.
      *
      * @param  list<array<string, int>>  $arrangement
      * @param  Collection<string, Group>  $groups
      *
      * @throws ValidationException
      */
-    private function ensureWithinCapacity(array $arrangement, ParallelPlacement $placement, Collection $groups, int $newCapacity): void
+    private function ensureWithinCapacity(array $arrangement, ParallelPlacement $placement, Collection $groups, int $newCapacity, string $departmentId): void
     {
+        if (! $this->quotas->blocksQuotasIn($departmentId)) {
+            return;
+        }
+
         foreach ($arrangement as $index => $seats) {
             $group = isset($placement->kept[$index]) ? $groups[$placement->kept[$index]] : null;
             $capacity = $group?->capacity ?? $newCapacity;
             $total = array_sum($seats);
+            $limit = $this->quotas->limitOf($capacity);
 
-            if ($total > $capacity) {
+            if ($total > $limit) {
                 $name = $group === null ? 'del grupo nuevo '.($index + 1) : "del grupo {$group->code}";
 
-                throw ValidationException::withMessages(["groups.{$index}" => "HC-07: los cupos {$name} suman {$total} y es de {$capacity} lugares."]);
+                throw ValidationException::withMessages(["groups.{$index}" => "HC-07: los cupos {$name} suman {$total} y es de {$limit} lugares."]);
             }
         }
     }

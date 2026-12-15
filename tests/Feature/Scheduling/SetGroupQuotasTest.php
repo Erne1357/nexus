@@ -376,3 +376,17 @@ it('HC-07, RC-01: con Bloquea sigue rechazando los cupos que pasan la capacidad'
 
     expect(setQuotasErrors([$this->owner->id => 41]))->toHaveKey('quotas');
 });
+
+it('HC-07, RC-01: con Bloquea, un grupo que quedó sobre su capacidad (estuvo en Avisa) puede bajar un cupo sin llegar al límite, sin error de la base', function () {
+    $setting = RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Warns]);
+    app()->forgetInstance(RuleConfig::class);
+    setQuotas([$this->owner->id => 25, $this->sameDept->id => 20]);
+    $setting->update(['state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+    DB::select("select set_config('nexus.hc07_enforce', 'on', true)"); // en producción cada escritura es su propia transacción.
+
+    setQuotas([$this->owner->id => 24, $this->sameDept->id => 20]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 24, $this->sameDept->id => 20])
+        ->and(setQuotasErrors([$this->owner->id => 24, $this->sameDept->id => 21]))->toHaveKey('quotas');
+});

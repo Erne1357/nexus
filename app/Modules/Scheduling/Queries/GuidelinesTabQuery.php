@@ -8,6 +8,7 @@ use App\Modules\Core\Guidelines\GuidelineDocument;
 use App\Modules\Core\Guidelines\GuidelineValidity;
 use App\Modules\Core\Guidelines\GuidelineVerdict;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
  * departamento del ITCJ y el detalle de uno con sus artículos. Las vistas no tocan el catálogo.
  *
  * Filtro de vigencia (supuesto por confirmar, decisión de interfaz; R14): «Vigentes» = confirmada + probable;
- * «Por confirmar» = probable + dudosa + toda copia no oficial; «Sustituidos» = sustituido. Un documento puede caer en
+ * «Por confirmar» = dudosa + toda copia no oficial (la vigencia probable va en «Vigentes», con su insignia); «Sustituidos» = sustituido. Un documento puede caer en
  * dos filtros, así que las cifras cuentan documentos por filtro y no suman al total.
  */
 final class GuidelinesTabQuery
@@ -86,6 +87,7 @@ final class GuidelinesTabQuery
         return [
             ...$this->row($document),
             'verifiedOn' => $document->verifiedOn,
+            'verifiedLabel' => CarbonImmutable::parse($document->verifiedOn)->locale('es')->translatedFormat('j M Y'),
             'evidence' => $document->evidence,
             'url' => $document->url,
             'version' => $document->version,
@@ -169,7 +171,7 @@ final class GuidelinesTabQuery
     {
         return match ($filter) {
             'current' => $document->validity === GuidelineValidity::Confirmed || $document->validity === GuidelineValidity::Probable,
-            'to_confirm' => $document->validity === GuidelineValidity::Probable || $document->validity === GuidelineValidity::Doubtful || ! $document->official,
+            'to_confirm' => $document->validity === GuidelineValidity::Doubtful || ! $document->official,
             'superseded' => $document->validity === GuidelineValidity::Superseded,
             default => true,
         };

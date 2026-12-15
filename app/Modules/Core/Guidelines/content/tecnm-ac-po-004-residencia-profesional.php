@@ -9,7 +9,7 @@ return [
     'date' => 'Rev. 0',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Listado en la página SGC de tecnm.mx el 2026-12-14; sin revisión posterior. Residencia: 10 créditos, una sola vez.',
+    'evidence' => 'Aparece en la página del Sistema de Gestión de la Calidad del TecNM el 14 de diciembre de 2026, sin revisión posterior. La residencia vale 10 créditos y se cursa una sola vez.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Vinculación', 'Departamentos Académicos'],

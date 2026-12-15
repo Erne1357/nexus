@@ -9,7 +9,7 @@ return [
     'date' => '2007',
     'version' => '2007',
     'validity' => 'superseded',
-    'evidence' => 'Histórico para planes anteriores; sustituido por lineamientos 2010 y manual 2015. Extraído en la misma carpeta.',
+    'evidence' => 'Es un histórico para planes anteriores; lo sustituyen los lineamientos 2010 y el Manual 2015.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Servicios Escolares'],

@@ -9,7 +9,7 @@ return [
     'date' => '1981-03-30',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Sin reglamento sustituto ni reforma hallados. Nota: el 70% de créditos no está aquí sino en TecNM-VI-PO-002 y Manual 2015 cap. 11.',
+    'evidence' => 'No se halló un reglamento que lo sustituya ni reformas. El 70 % de créditos no está aquí sino en el procedimiento TecNM-VI-PO-002 y en el capítulo 11 del Manual 2015.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Vinculación'],

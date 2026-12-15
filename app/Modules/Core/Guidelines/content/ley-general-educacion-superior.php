@@ -9,7 +9,7 @@ return [
     'date' => '2021-04-20',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Página LeyesBiblio/ref/lges.htm lista solo DOF 20-04-2021, sin reformas; el texto vigente es el original.',
+    'evidence' => 'La página de la Cámara de Diputados lista solo la publicación del 20 de abril de 2021, sin reformas, así que el texto vigente es el original.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Dirección', 'Subdirección Académica'],

@@ -9,7 +9,7 @@ return [
     'date' => '14 febrero 2008 (PDF modificado en 2019)',
     'version' => '2008',
     'validity' => 'probable',
-    'evidence' => 'Sigue enlazado en el menú jurídico y la Normateca de tecnm.mx (2026). El Lineamiento EDD 2026 y el proceso de promoción 2026 lo citan (arts. 143-156 y art. 5). No se halló versión más nueva ni abrogación. La portada dice Tecnológico Nacional de México. Es el mismo archivo que ya conocían. La descarga con curl necesita cabecera de navegador y Referer; si no, tecnm.mx responde 403.',
+    'evidence' => 'Sigue enlazado en el menú jurídico y en la Normateca del TecNM (2026). El Lineamiento EDD 2026 y el proceso de promoción 2026 lo citan (arts. 143 a 156 y art. 5). No se halló una versión más nueva ni una abrogación. La portada ya dice Tecnológico Nacional de México.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Recursos Humanos', 'Subdirección Académica'],

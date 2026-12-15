@@ -9,7 +9,7 @@ return [
     'date' => '2025-03-20 (reforma 2025-11-14)',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Texto vigente en LeyesBiblio con última reforma 14-11-2025; abrogó la ley de 2017. El Aviso de Privacidad TecNM 2026 la cita como fundamento.',
+    'evidence' => 'Es el texto vigente que publica la Cámara de Diputados, con última reforma del 14 de noviembre de 2025. Abrogó la ley de 2017 y el Aviso de Privacidad del TecNM 2026 la cita como fundamento.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Transparencia', 'Servicios Escolares', 'Sistemas y Computación'],

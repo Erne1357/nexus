@@ -9,7 +9,7 @@ return [
     'date' => '2010',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Aplica a planes 2009-2010; Manual 2015 cap. 10 para planes 2015+.',
+    'evidence' => 'Aplica a los planes 2009-2010. Para los planes 2015 en adelante rige el capítulo 10 del Manual 2015.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Actividades Extraescolares'],

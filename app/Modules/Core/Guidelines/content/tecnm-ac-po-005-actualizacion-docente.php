@@ -9,7 +9,7 @@ return [
     'date' => 'Rev. 1',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Listado en página SGC 2026-12-14; escaneado, leído a vista.',
+    'evidence' => 'Aparece en la página del Sistema de Gestión de la Calidad el 14 de diciembre de 2026. Es un documento escaneado, revisado a la vista.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Desarrollo Académico'],

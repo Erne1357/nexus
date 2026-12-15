@@ -9,7 +9,7 @@ return [
     'date' => '2011-10',
     'version' => 'v1 2009-2010',
     'validity' => 'superseded',
-    'evidence' => 'Sustituido en general por el cap. 11 del Manual 2015, pero es la única fuente oficial TecNM hallada que escribe el 70% de créditos para iniciar servicio social; el Manual 2015 remite a \'normativa vigente\' sin cifra. Usar solo como respaldo del 70%.',
+    'evidence' => 'En general lo sustituye el capítulo 11 del Manual 2015, pero es la única fuente oficial del TecNM hallada que escribe el 70 % de créditos para iniciar el servicio social; el Manual 2015 remite a la «normativa vigente» sin dar la cifra. Se usa solo como respaldo de ese 70 %.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Gestión Tecnológica y Vinculación'],
