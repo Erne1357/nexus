@@ -88,11 +88,16 @@ final class LocalScore
     /** @var array<string, int> el valor guardado de cada término, por su llave */
     private array $terms = [];
 
+    /** RC-01: el costo de aviso de lo colocado; aparte del puntaje blando, que sigue siendo el del evaluador. */
+    private int $warn;
+
     /**
      * @param  array<string, list<ProposedSession>>  $sessions  las sesiones de los grupos movibles colocados
+     * @param  int  $warnCost  el costo de aviso de lo colocado (RC-01); 0 sin choques en Avisa
      */
-    public function __construct(SolverInput $input, array $sessions)
+    public function __construct(SolverInput $input, array $sessions, int $warnCost = 0)
     {
+        $this->warn = $warnCost;
         $this->weights = $input->softWeights->weights;
         $this->travel = $input->travelMinutes;
         $members = [];
@@ -183,6 +188,22 @@ final class LocalScore
         foreach ($sessions as $groupId => $proposed) {
             $this->put((string) $groupId, self::states($proposed));
         }
+    }
+
+    /**
+     * RC-01: el costo de aviso de lo colocado, que la búsqueda local compara antes que el puntaje blando.
+     */
+    public function warnTotal(): int
+    {
+        return $this->warn;
+    }
+
+    /**
+     * Cambia el costo de aviso tras aceptar un movimiento (`$delta` negativo: quitó avisos).
+     */
+    public function addWarn(int $delta): void
+    {
+        $this->warn += $delta;
     }
 
     /**

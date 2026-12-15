@@ -40,7 +40,7 @@ final class FixedEngine implements SolverEngine
 
     public function supportedVersions(): array
     {
-        return [SolverInput::VERSION];
+        return SolverInput::SUPPORTED_VERSIONS;
     }
 
     public function checksHardRules(): bool
@@ -95,14 +95,14 @@ final class FixedEngine implements SolverEngine
         }
 
         return new SolverOutput(
-            version: SolverInput::VERSION,
+            version: $input->version,
             runId: $input->runId,
             status: RunStatus::Partial,
             sessions: $sessions,
             teacherSuggestions: [],
             unscheduled: $unscheduled,
             hardViolations: [],
-            softScore: new SoftScore(0, array_fill_keys(SoftWeights::RULES, 0)),
+            softScore: new SoftScore(0, array_fill_keys(SoftWeights::rules(), 0)),
             relaxedRules: [],
             metrics: new RunMetrics(
                 elapsedSeconds: round((hrtime(true) - $started) / 1e9, 3),

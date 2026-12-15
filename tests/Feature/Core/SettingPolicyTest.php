@@ -8,7 +8,9 @@ use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Settings\SettingDefinition;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use Tests\Fixtures\Authorization\FakePermission;
 
 /*
@@ -103,4 +105,13 @@ it('niega todo a un admin desactivado', function () {
 
     expect($admin->can('viewAny', Setting::class))->toBeFalse()
         ->and($admin->can('update', Setting::class))->toBeFalse();
+});
+
+it('R11: los parámetros de los choques los cambia solo core.rule.update, no core.setting.update', function () {
+    $definition = app(SettingRegistry::class)->get(ConflictParameters::ROOM_OVERBOOKING_SETTING);
+    grantSettings(Role::Subdireccion, [CorePermission::SettingView, CorePermission::SettingUpdate]);
+    $user = User::factory()->withRole(Role::Subdireccion, ['campus_id' => Campus::factory()->create()->id])->create();
+
+    expect($user->can('update', Setting::class))->toBeTrue()
+        ->and($user->can('update', [Setting::class, $definition]))->toBeFalse();
 });

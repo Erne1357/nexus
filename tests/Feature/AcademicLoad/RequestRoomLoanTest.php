@@ -6,9 +6,12 @@ use App\Modules\AcademicLoad\Enums\AgreementKind;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use Illuminate\Support\Facades\DB;
@@ -247,4 +250,11 @@ it('con el parámetro encendido pide el préstamo como siempre', function () {
     roomLoans(true);
 
     expect(requestLoan()->status)->toBe(AgreementStatus::Proposed);
+});
+
+it('HC-10, RC-01: con Apagado, pedir el préstamo de un salón propio sigue rechazado (regla estructural)', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-10', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(requestLoanErrors(['from' => $this->owner]))->toBe(['room_id' => ['El salón es de tu departamento o no tiene dueño: no necesita préstamo.']]);
 });

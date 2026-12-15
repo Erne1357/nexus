@@ -58,7 +58,7 @@ Detalles en `docs/dominio/glosario.md` y `docs/dominio/reglas-de-negocio.md`.
 | Paralelos | Se reemplazan por cupos por carrera dentro del grupo | Elimina el sobrecupo y simplifica la inscripción |
 | Desempate docente | Base de horas, luego historial y perfil en la materia, luego evaluación docente; ranking visible y asignación fuera de ranking con motivo | Lo acordado como aceptable institucionalmente |
 | Aprobación final | Jefe de departamento; visto bueno de Subdirección configurable por modalidad | No está confirmado si Subdirección participa |
-| Git | `feature/*` → `develop` por PR; `develop` → `main` por PR cuando la integración está probada | Regla del equipo |
+| Git | `feature/*` → `riel/<riel>` por PR (squash); `riel/<riel>` → `develop` por PR (merge commit), uno a la vez; `develop` → `main` por PR, y cada mezcla a `main` se despliega a producción | Regla del equipo (rieles desde el 10 de noviembre de 2026; despliegue continuo desde el 1 de diciembre de 2026) |
 
 El registro completo está en `docs/decisiones/`.
 
@@ -68,7 +68,7 @@ El registro completo está en `docs/decisiones/`.
 2. Los usernames de Nexus son los mismos que en el SII (número de empleado o número de control). Las contraseñas se generan al crear el usuario y se cambian en el primer acceso.
 3. El proceso de carga de Ene-Jun 2027 ya está en marcha en Excel para ambos campus. El piloto de Campus II capturará en Nexus lo que ya se decidió y terminará el proceso dentro de Nexus; si R1 no llega a tiempo, Nexus al menos conserva los catálogos validados y la carga capturada, y la publicación se hace exportando a Excel.
 4. El bloque horario presencial es de 1 hora, de 7:00 a 21:00, lunes a viernes, igual en ambos campus.
-5. Hay un servidor donde desplegar con Docker antes del piloto: on-premise del ITCJ, con dominio público y salida a internet ([ADR-0013](docs/decisiones/0013-despliegue-on-premise-itcj.md)). El dominio es **nexus.cdjuarez.tecnm.mx** (confirmado por el usuario el 20 de noviembre de 2026). Falta confirmar con el ITCJ el DNS, los puertos 80 y 443, las características del servidor y quién tiene acceso.
+5. Hay un servidor donde desplegar con Docker antes del piloto: on-premise del ITCJ, con dominio público y salida a internet ([ADR-0013](docs/decisiones/0013-despliegue-on-premise-itcj.md)). El dominio es **nexus.cdjuarez.tecnm.mx** (confirmado por el usuario el 20 de noviembre de 2026). Cumplido: desde el 1 de diciembre de 2026 el servidor del ITCJ atiende producción en ese dominio, y cada mezcla a `main` se despliega sola ([ADR-0033](docs/decisiones/0033-despliegue-continuo.md), guía en [despliegue.md](docs/operacion/despliegue.md)).
 
 ## Riesgos
 
@@ -100,3 +100,4 @@ Tres desarrolladores. En GitHub están `Erne1357` (owner) y `Deig0l`; falta agre
 | `docs/plan/` | Una fase por archivo y el plan de trabajo en equipo |
 | `docs/herramientas/` | Skills, MCP y plugins para trabajar con IA |
 | `docs/decisiones/` | Registro de decisiones |
+| `docs/operacion/` | Despliegue, entornos locales, paquetes de datos de producción y el motor |

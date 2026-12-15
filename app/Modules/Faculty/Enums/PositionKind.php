@@ -20,6 +20,9 @@ enum PositionKind: string
     /** Horas base máximas de una plaza (modelo de datos). */
     public const int MAX_HOURS = 40;
 
+    /** Lo más que el Reglamento docente deja a una plaza de asignatura (arts. 13 y 155; PL-05): más se acepta, con aviso. */
+    public const int ASSIGNMENT_NOTICE_HOURS = 19;
+
     public function label(): string
     {
         return match ($this) {
@@ -45,6 +48,12 @@ enum PositionKind: string
             self::Honorarios => 0,
             self::Apoyo => null,
         };
+    }
+
+    /** Plaza de carrera (TC, tres cuartos, medio tiempo): no pasa a honorarios por pasar su banda (A2). */
+    public function isCareer(): bool
+    {
+        return in_array($this, [self::TiempoCompleto, self::TresCuartos, self::MedioTiempo], true);
     }
 
     public function allows(int $hours): bool

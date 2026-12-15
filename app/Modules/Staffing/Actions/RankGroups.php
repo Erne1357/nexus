@@ -132,6 +132,8 @@ final class RankGroups
                     tightTravel: in_array('traslado_justo', $marks, true),
                     bandAccepted: in_array(CandidateMarks::BAND_ACCEPTED, $marks, true),
                     noRoom: in_array('sin_cupo', $marks, true),
+                    tooManySubjects: in_array('materias_distintas', $marks, true),
+                    subjectCap: in_array(CandidateMarks::SUBJECT_CAP, $marks, true),
                 );
             }
 

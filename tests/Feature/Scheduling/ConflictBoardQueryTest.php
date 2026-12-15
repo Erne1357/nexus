@@ -4,15 +4,24 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Actions\SyncScheduleConflicts;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
@@ -287,6 +296,53 @@ it('HC-23: un grupo con sesiones en más de un salón distinto sale en «Salones
         ->and($detail['mixedRooms'][0])->toMatchArray(['id' => $mixed->id, 'code' => 'B', 'rooms' => 'Lun 704 · Mar 705 · Mié 704']);
 });
 
+it('HC-23: con «salones distintos permitidos» en 2, un grupo con dos salones deja de avisar y uno con tres sigue avisando', function () {
+    [$b, $c] = [Room::factory()->create(['building_id' => $this->room->building_id, 'code' => '705']), Room::factory()->create(['building_id' => $this->room->building_id, 'code' => '706'])];
+    $two = roomsGroup([$this->room, $b], ['code' => 'A']);
+    $three = roomsGroup([$this->room, $b, $c], ['code' => 'B']);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.distinct_rooms_allowed', 'value' => 2]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+
+    expect($statuses->firstWhere('id', $two->id)->mixedRooms)->toBeFalse()
+        ->and($statuses->firstWhere('id', $three->id)->mixedRooms)->toBeTrue()
+        ->and(app(ConflictBoardQuery::class)->detail($statuses)['maxRooms'])->toBe(2);
+});
+
+it('HC-23 (RC-05, C9): una carga publicada se lee con su foto congelada, no con la configuración viva; una abierta, con la viva', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    $group = roomsGroup([$this->room, $other]);
+    $load = AcademicLoad::factory()->create([
+        'term_id' => $this->term->id, 'modality_id' => $this->modality->id, 'department_id' => $group->teachingDepartmentId(),
+        'status' => LoadStatus::Published, 'current_version' => 1,
+    ]);
+    LoadSnapshot::factory()->create(['academic_load_id' => $load->id, 'version' => 1, 'rule_config' => RuleConfig::factory()->snapshot()]);
+    // Después de publicar, el admin apaga HC-23 y sube el máximo de salones.
+    RuleSetting::factory()->create(['rule' => 'HC-23', 'state' => RuleState::Off, 'department_id' => null]);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.distinct_rooms_allowed', 'value' => 3]);
+    app()->forgetInstance(RuleConfig::class);
+    $admin = User::factory()->admin()->create();
+
+    expect(boardStatuses($admin)->firstWhere('id', $group->id)->mixedRooms)->toBeTrue();
+
+    $load->update(['status' => LoadStatus::Reanalysis]);
+
+    expect(boardStatuses($admin)->firstWhere('id', $group->id)->mixedRooms)->toBeFalse();
+});
+
+it('HC-23: Apagada para el departamento del grupo, no avisa', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    $group = roomsGroup([$this->room, $other]);
+    RuleSetting::factory()->create(['rule' => 'HC-23', 'state' => RuleState::Off, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+
+    expect($statuses->firstWhere('id', $group->id)->mixedRooms)->toBeFalse()
+        ->and(app(ConflictBoardQuery::class)->summary($statuses)->mixedRooms)->toBe(0);
+});
+
 it('HC-23: es un aviso, no un pendiente: el grupo con salones distintos sigue listo para cerrar', function () {
     $other = Room::factory()->create(['building_id' => $this->room->building_id]);
     roomsGroup([$this->room, $other]);
@@ -332,4 +388,43 @@ it('HC-23: cada quien ve el aviso solo en su alcance (otro departamento u otra c
         ->and($count($otherDepartment))->toBe(0)
         ->and($count($otherCampus))->toBe(0)
         ->and($count(User::factory()->withRole(Role::Docente)->create()))->toBe(0);
+});
+
+/** Un docente de carrera con cuatro materias distintas, ya sincronizadas en el tablero. */
+function subjectCapBoard(): void
+{
+    // Se apagan las reglas que el armado de la prueba rompe sin querer, para que solo cuente HC-24.
+    foreach (['HC-05', 'HC-13'] as $rule) {
+        RuleSetting::factory()->create(['rule' => $rule, 'state' => RuleState::Off, 'department_id' => null]);
+    }
+
+    app()->forgetInstance(RuleConfig::class);
+    $teacher = Teacher::factory()->create();
+    TeacherPosition::factory()->for($teacher)->tiempoCompleto()->create();
+
+    foreach (range(1, 4) as $ignored) {
+        $group = boardGroup(['teacher_id' => $teacher->id, 'subject_id' => Subject::factory()->create(['department_id' => departmentKey(10)])->id]);
+        GroupSession::factory()->for($group)->inRoom(test()->room)->on(1 + Group::query()->count() % 5, '07:00', '09:00')->create();
+    }
+
+    app(SyncScheduleConflicts::class)->handle(test()->term, test()->modality);
+}
+
+it('HC-24: el aviso no cuenta como pendiente para cerrar (hard = false)', function () {
+    subjectCapBoard();
+
+    $summary = app(ConflictBoardQuery::class)->summary(boardStatuses(User::factory()->admin()->create()));
+
+    expect($summary)->hard->toBe(0)->missing->toBe(0)
+        ->and(ScheduleConflict::query()->where('rule', 'HC-24')->count())->toBe(4);
+});
+
+it('HC-24: con la regla en Bloquea el grupo cuenta con choque duro', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-24', 'state' => RuleState::Blocks, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+    subjectCapBoard();
+
+    $summary = app(ConflictBoardQuery::class)->summary(boardStatuses(User::factory()->admin()->create()));
+
+    expect($summary->hard)->toBe(4);
 });

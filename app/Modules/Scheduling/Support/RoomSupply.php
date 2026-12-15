@@ -2,6 +2,8 @@
 
 namespace App\Modules\Scheduling\Support;
 
+use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Validation\Minutes;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\State\StateRoom;
@@ -25,6 +27,9 @@ use App\Modules\Scheduling\Validation\State\StateRoomBlock;
  */
 final class RoomSupply
 {
+    /** RC-01: los parámetros de HC-05 (sobrecupo) y HC-06 (tipos de práctica) */
+    private readonly RuleConfig $config;
+
     /** @var array<string, StateRoom> los salones activos, por id */
     private array $rooms = [];
 
@@ -40,9 +45,12 @@ final class RoomSupply
     /**
      * @param  iterable<StateRoom>  $rooms  los salones del campus; los inactivos no se ofrecen
      * @param  iterable<StateRoomBlock>  $blocks  los bloqueos vigentes del periodo
+     * @param  RuleConfig|null  $config  la configuración de choques; sin ella, la de fábrica
      */
-    public function __construct(iterable $rooms, iterable $blocks = [])
+    public function __construct(iterable $rooms, iterable $blocks = [], ?RuleConfig $config = null)
     {
+        $this->config = $config ?? RuleConfig::factory();
+
         foreach ($rooms as $room) {
             if ($room->isActive) {
                 $this->rooms[$room->id] = $room;
@@ -65,7 +73,7 @@ final class RoomSupply
     public static function fromState(ScheduleState $state, string $campusId): self
     {
         $rooms = array_values(array_filter($state->rooms(), fn (StateRoom $room): bool => $room->campusId === $campusId));
-        $supply = new self($rooms, array_merge([], ...array_map(fn (StateRoom $room): array => $state->blocksOf($room->id), $rooms)));
+        $supply = new self($rooms, array_merge([], ...array_map(fn (StateRoom $room): array => $state->blocksOf($room->id), $rooms)), $state->ruleConfigFor(null));
 
         foreach ($rooms as $room) {
             foreach ($state->roomSessions($room->id) as $session) {
@@ -103,7 +111,7 @@ final class RoomSupply
             }
 
             $rank = [
-                ! $practiceSpace && $room->type->isPracticeSpace() ? 1 : 0,
+                ! $practiceSpace && ConflictParameters::isPracticeSpace($this->config, $room->type) ? 1 : 0,
                 $departmentId !== null && $room->departmentId !== null && $room->departmentId !== $departmentId ? 1 : 0,
             ];
 
@@ -167,7 +175,7 @@ final class RoomSupply
 
     private function serves(StateRoom $room, int $day, int $start, int $end, int $capacity, bool $practiceSpace): bool
     {
-        if ($room->capacity < $capacity || ($practiceSpace && ! $room->type->isPracticeSpace())) {
+        if (ConflictParameters::roomLimit($this->config, $room->capacity) < $capacity || ($practiceSpace && ! ConflictParameters::isPracticeSpace($this->config, $room->type))) {
             return false;
         }
 

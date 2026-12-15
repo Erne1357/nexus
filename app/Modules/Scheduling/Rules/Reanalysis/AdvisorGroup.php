@@ -5,7 +5,7 @@ namespace App\Modules\Scheduling\Rules\Reanalysis;
 /**
  * Un grupo vivo (sin cancelar) de una materia en un campus para ReanalysisAdvisor: su capacidad, sus cupos por carrera
  * (`quotas`, id de la carrera => lugares), lo que apartan sus propuestas de grupo compartido (`held`, HC-07), su docente y
- * sus sesiones con su salón.
+ * sus sesiones con su salón y el departamento que lo imparte (RC-02, para el estado de sus reglas).
  */
 final readonly class AdvisorGroup
 {
@@ -22,7 +22,17 @@ final readonly class AdvisorGroup
         public int $held = 0,
         public ?string $teacherName = null,
         public ?string $teacherId = null,
+        public ?string $departmentId = null,
+        public int $roomOverbookingPct = 0,
     ) {}
+
+    /**
+     * HC-05: lo que admite un salón de `$roomCapacity` lugares con el sobrecupo permitido (`roomOverbookingPct`, RC-01).
+     */
+    public function limitOf(int $roomCapacity): int
+    {
+        return intdiv($roomCapacity * (100 + $this->roomOverbookingPct), 100);
+    }
 
     /**
      * Los lugares repartidos entre carreras.
@@ -50,7 +60,7 @@ final readonly class AdvisorGroup
             return null;
         }
 
-        return min(array_map(fn (AdvisorSession $session): int => $session->room->capacity, $this->sessions));
+        return $this->limitOf(min(array_map(fn (AdvisorSession $session): int => $session->room->capacity, $this->sessions)));
     }
 
     /**

@@ -969,7 +969,7 @@ final class StaffingDemoSeeder extends Seeder
             return null;
         }
 
-        $result = $this->validator->validate($state->withTeacher($groupId, $teacherId), new ValidationScope([$groupId], [$teacherId]), ScheduleValidator::TEACHER_RULES);
+        $result = $this->validator->validate($state->withTeacher($groupId, $teacherId), new ValidationScope([$groupId], [$teacherId]), ScheduleValidator::teacherRules());
 
         // La demo no sobrecarga a nadie sin oficio, como el motor: el aviso de HC-08 cuenta como duro (tarea 1.50).
         return (new ValidationResult($result->forGroup($groupId)))->asEngine();

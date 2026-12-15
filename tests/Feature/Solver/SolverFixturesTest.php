@@ -16,12 +16,16 @@ use App\Modules\Solver\Engines\SolverEngine;
 | grandes llevan el grupo `solver-slow` para poder saltarlas en el CI de PR.
 */
 
-/** Las instancias rápidas, que corren en cada PR. */
+/**
+ * Las instancias rápidas, que corren en cada PR: las de v1 por su nombre y las de v2 como `v2/<nombre>` (contrato v2,
+ * con estados de choques).
+ */
 function solverFixtureNames(): array
 {
     $names = array_map('basename', glob(__DIR__.'/../../Fixtures/solver/v1/*', GLOB_ONLYDIR));
+    $v2 = array_map(fn (string $dir): string => 'v2/'.basename($dir), glob(__DIR__.'/../../Fixtures/solver/v2/*', GLOB_ONLYDIR));
 
-    return array_values(array_diff($names, ['department-multicampus']));
+    return [...array_values(array_diff($names, ['department-multicampus'])), ...$v2];
 }
 
 /**
@@ -29,7 +33,9 @@ function solverFixtureNames(): array
  */
 function solverFixtureJson(string $fixture, string $file): array
 {
-    return json_decode(file_get_contents(__DIR__.'/../../Fixtures/solver/v1/'.$fixture.'/'.$file), true, flags: JSON_THROW_ON_ERROR);
+    $path = str_contains($fixture, '/') ? $fixture : "v1/{$fixture}";
+
+    return json_decode(file_get_contents(__DIR__.'/../../Fixtures/solver/'.$path.'/'.$file), true, flags: JSON_THROW_ON_ERROR);
 }
 
 function solverMinutes(string $clock): int
@@ -130,6 +136,10 @@ function solverFixtureProblems(SolverEngine $engine, string $fixture): array
 
             if ($unscheduled !== [] || $output->hardViolations !== []) {
                 $problems[] = 'la instancia es factible y dejó grupos sin programar o violaciones duras';
+            }
+
+            if (count($output->warnings) < ($expected['min_warnings'] ?? 0)) {
+                $problems[] = 'la instancia solo cabe cometiendo avisos (RC-01) y no los reportó en `warnings`';
             }
         } else {
             if (! in_array($output->status, [RunStatus::Partial, RunStatus::Infeasible], true)) {

@@ -216,8 +216,8 @@ it('lo exportado se vuelve a importar completo, en orden, con el motor real', fu
     }
 
     expect($results)->toBe(collect(DEMO_TEMPLATES)->mapWithKeys(fn (string $t): array => [$t => ['applied', 0, $t === 'teachers' ? $exported[$t]->pluck(0)->unique()->count() : $exported[$t]->count()]])->all())
-        // Avisos esperados del demo: los planes 2004 inactivos y las materias con el mismo nombre y otra clave.
-        ->and($warned)->toBe(['departments' => [], 'careers' => [], 'study_plans' => [], 'subjects' => ['name', 'plan'], 'prerequisites' => ['plan'], 'students' => [], 'kardex' => [], 'teachers' => [], 'positions' => []])
+        // Avisos esperados del demo: los planes 2004 inactivos, las materias con el mismo nombre y otra clave y las plazas de asignatura de más de 19 horas.
+        ->and($warned)->toBe(['departments' => [], 'careers' => [], 'study_plans' => [], 'subjects' => ['name', 'plan'], 'prerequisites' => ['plan'], 'students' => [], 'kardex' => [], 'teachers' => [], 'positions' => ['base_hours']])
         ->and(DB::table('departments')->count())->toBe($exported['departments']->count())
         ->and(DB::table('career_campus')->count())->toBe($exported['careers']->count())
         ->and(DB::table('careers')->count())->toBe($exported['careers']->pluck(0)->unique()->count())

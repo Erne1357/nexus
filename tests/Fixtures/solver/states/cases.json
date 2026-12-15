@@ -1,0 +1,60 @@
+[
+  {
+    "name": "base en Avisa sin excepciones",
+    "rule_states": {"HC-04": "off", "HC-03": "warns", "HC-05": "warns", "HC-09": "warns", "HC-10": "warns", "HC-11": "blocks"},
+    "department_rule_states": {},
+    "groups": [{"id": "g1", "department_id": "d001", "cohorts": ["plan:p001:1:C1"]}],
+    "rooms": [{"id": "r1", "owner": "d002"}, {"id": "r2", "owner": null}],
+    "queries": [
+      {"kind": "group", "group": "g1", "rule": "HC-09", "expect": "warns"},
+      {"kind": "group", "group": "g1", "rule": "HC-05", "expect": "warns"},
+      {"kind": "group", "group": "g1", "rule": "HC-04", "expect": "off"},
+      {"kind": "cohort", "key": "plan:p001:1:C1", "expect": "warns"},
+      {"kind": "room", "group": "g1", "room": "r1", "rule": "HC-10", "expect": "warns"},
+      {"kind": "room", "group": "g1", "room": "r2", "rule": "HC-11", "expect": "blocks"}
+    ]
+  },
+  {
+    "name": "la excepción de un departamento relaja su grupo",
+    "rule_states": {"HC-09": "blocks", "HC-03": "blocks"},
+    "department_rule_states": {"d001": {"HC-09": "warns", "HC-03": "off"}},
+    "groups": [
+      {"id": "g1", "department_id": "d001", "cohorts": ["plan:p001:1:C1"]},
+      {"id": "g2", "department_id": "d002", "cohorts": []}
+    ],
+    "rooms": [],
+    "queries": [
+      {"kind": "group", "group": "g1", "rule": "HC-09", "expect": "warns"},
+      {"kind": "group", "group": "g2", "rule": "HC-09", "expect": "blocks"},
+      {"kind": "cohort", "key": "plan:p001:1:C1", "expect": "off"}
+    ]
+  },
+  {
+    "name": "RC-02 una cohorte con dos departamentos: el más estricto",
+    "rule_states": {"HC-03": "warns"},
+    "department_rule_states": {"d002": {"HC-03": "blocks"}},
+    "groups": [
+      {"id": "g1", "department_id": "d001", "cohorts": ["plan:p001:1:C1"]},
+      {"id": "g2", "department_id": "d002", "cohorts": ["plan:p001:1:C1"]},
+      {"id": "g3", "department_id": "d001", "cohorts": ["plan:p001:2:C1"]}
+    ],
+    "rooms": [],
+    "queries": [
+      {"kind": "cohort", "key": "plan:p001:1:C1", "expect": "blocks"},
+      {"kind": "cohort", "key": "plan:p001:2:C1", "expect": "warns"}
+    ]
+  },
+  {
+    "name": "S8 el dueño del salón suma su estado",
+    "rule_states": {"HC-10": "off", "HC-11": "warns"},
+    "department_rule_states": {"d002": {"HC-10": "blocks", "HC-11": "off"}},
+    "groups": [{"id": "g1", "department_id": "d001", "cohorts": []}],
+    "rooms": [{"id": "r1", "owner": "d002"}, {"id": "r2", "owner": null}],
+    "queries": [
+      {"kind": "room", "group": "g1", "room": "r1", "rule": "HC-10", "expect": "blocks"},
+      {"kind": "room", "group": "g1", "room": "r1", "rule": "HC-11", "expect": "warns"},
+      {"kind": "room", "group": "g1", "room": "r2", "rule": "HC-10", "expect": "off"},
+      {"kind": "room", "group": "g1", "room": "r2", "rule": "HC-11", "expect": "warns"}
+    ]
+  }
+]

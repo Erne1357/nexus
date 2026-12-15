@@ -3,7 +3,10 @@
 namespace App\Modules\Scheduling\Rules;
 
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
@@ -83,6 +86,15 @@ final class SessionRules
         $modality = $this->modalityOf($group);
         $profile = $modality->profile;
 
+        // HC-04 (C13): con la regla en Avisa o Apagado, el editor solo rechaza lo que sale del límite exterior (art. 157).
+        if (app(RuleConfig::class)->stateFor('HC-04', [$group->teachingDepartmentId()]) !== RuleState::Blocks) {
+            if (! OuterWindow::of($profile)->contains($day, $start, $end)) {
+                throw self::invalid('HC-04: la sesión debe quedar entre las 7:00 y las 22:00, de lunes a viernes (art. 157).');
+            }
+
+            return;
+        }
+
         if (! in_array($day, $profile->days, true)) {
             throw self::invalid("HC-04: {$modality->name} no da clases el ".Minutes::dayName($day)." ({$profile->schedule()}).");
         }
@@ -137,12 +149,22 @@ final class SessionRules
     }
 
     /**
+     * Los ids de las reglas con candado físico del catálogo (RC-03): la base no deja guardarlas, así que la celda
+     * que las rompe no coloca aunque otra regla esté en Avisa o apagada.
+     *
+     * @return list<string>
+     */
+    public static function physicalRules(): array
+    {
+        return ConflictRuleCatalog::physicalIds();
+    }
+
+    /**
      * Las violaciones duras de `$rules` que causa la candidata (`$sessionId`: la que se mueve, o null si es nueva).
      *
-     * @param  list<string>  $rules
      * @return list<Violation>
      */
-    public function overlapsOf(ValidationResult $result, ?string $sessionId, array $rules): array
+    public function overlapsOf(ValidationResult $result, ?string $sessionId, string ...$rules): array
     {
         return array_values(array_filter($result->violations(), fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard
             && in_array($violation->rule, $rules, true)
@@ -150,15 +172,16 @@ final class SessionRules
     }
 
     /**
-     * HC-01 o HC-02 de la candidata: no se guarda, con el mensaje del validador.
+     * Un candado físico de la candidata (RC-03: HC-01 y HC-02 del catálogo; `$rules` = null) o las reglas indicadas:
+     * no se guarda, con el mensaje del validador.
      *
-     * @param  list<string>  $rules
+     * @param  list<string>|null  $rules
      *
      * @throws ValidationException
      */
-    public function ensureNoOverlaps(ValidationResult $result, ?string $sessionId, array $rules = ['HC-01', 'HC-02']): void
+    public function ensureNoOverlaps(ValidationResult $result, ?string $sessionId, array|string|null $rules = null): void
     {
-        $overlaps = $this->overlapsOf($result, $sessionId, $rules);
+        $overlaps = $this->overlapsOf($result, $sessionId, ...($rules === null ? self::physicalRules() : (array) $rules));
 
         if ($overlaps !== []) {
             throw ValidationException::withMessages(['session' => array_map(fn (Violation $violation): string => $violation->message, $overlaps)]);

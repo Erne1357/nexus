@@ -2,6 +2,7 @@
 
 namespace App\Modules\Solver\Actions;
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Solver\Contract\GroupInput;
@@ -36,7 +37,7 @@ use InvalidArgumentException;
  *   solo cuenta si todos los grupos quedan programados, sin violaciones duras **nuevas** (las que la base ya tenía con
  *   las sesiones actuales no cuentan) y si cambia algo respecto de las sesiones actuales, comparadas unidas (partir una
  *   sesión en horas sueltas a las mismas horas y en el mismo salón no es un cambio). HC-07, HC-08 y HC-13 no
- *   dependen del acomodo (ApplyPlan::INPUT_RULES): no la descartan y salen en `hard_violations` como problemas de la
+ *   dependen del acomodo (ApplyPlan::inputRules()): no la descartan y salen en `hard_violations` como problemas de la
  *   entrada, igual que las previas (entonces la salida es `partial`). Su puntaje blando es el de esa evaluación.
  * - Diversificar: la heurística es determinista (la misma entrada da siempre la misma salida; `options.seed` no se usa),
  *   así que la siguiente vuelta aparta las horas ya propuestas sin cambiar el contrato ni el motor. Por cada grupo
@@ -116,8 +117,10 @@ final class ProposePlacements
             throw new InvalidArgumentException("El motor «{$engine->label()}» no revisa las reglas duras: no sirve para proponer acomodos.");
         }
 
-        if ($alternatives > 1 && ! in_array('HC-03', $base->hardRules, true)) {
-            throw new InvalidArgumentException('Para pedir varias alternativas, HC-03 tiene que estar activa: las horas ya propuestas se apartan con cohortes.');
+        $departmentIds = array_values(array_unique(array_map(fn (GroupInput $group): string => $group->departmentId, array_filter($base->groups, fn (GroupInput $group): bool => $group->movable))));
+
+        if ($alternatives > 1 && $base->rules()->stateOf('HC-03', $departmentIds) === RuleState::Off) {
+            throw new InvalidArgumentException('Para pedir varias alternativas, HC-03 tiene que estar activa (Bloquea o Avisa): las horas ya propuestas se apartan con cohortes.');
         }
 
         if ($this->clock !== null && $engine instanceof AcceptsClock) {
@@ -170,7 +173,7 @@ final class ProposePlacements
                 break;
             }
 
-            $output = $engine->solve($this->engineInput($base, $pinned, $avoid, $seconds));
+            $output = $engine->solve($this->engineInput($base, $pinned, $avoid, $seconds, $alternatives > 1));
             $placement = $this->placement($output, $movable, $pinned, $pinnedProposals);
 
             if ($placement === null) {
@@ -181,7 +184,7 @@ final class ProposePlacements
 
             $verdict = $this->evaluator->evaluate($base, $placement);
             $tolerated = array_values(array_filter($verdict->hardViolations,
-                fn (HardViolation $violation): bool => in_array($violation->rule, ApplyPlan::INPUT_RULES, true) || isset($previous[self::violationKey($violation)])));
+                fn (HardViolation $violation): bool => in_array($violation->rule, ApplyPlan::inputRules(), true) || isset($previous[self::violationKey($violation)])));
             $key = self::key($placement);
 
             if (count($tolerated) !== count($verdict->hardViolations) || isset($seen[$key])) {
@@ -272,11 +275,26 @@ final class ProposePlacements
      *
      * @param  array<string, list<SessionSlot>>  $pinned
      * @param  array<string, list<list<ProposedSession>>>  $avoid
+     * @param  bool  $cohortsBlock  con varias alternativas, las cohortes que apartan las horas ya propuestas tienen que Bloquear aunque HC-03 esté en Avisa en la base (si no, el motor las ignora)
      */
-    private function engineInput(SolverInput $base, array $pinned, array $avoid, int $seconds): SolverInput
+    private function engineInput(SolverInput $base, array $pinned, array $avoid, int $seconds, bool $cohortsBlock = false): SolverInput
     {
         $data = $base->toArray();
         $data['time_limit_seconds'] = $seconds;
+
+        if ($cohortsBlock) {
+            $hardRules = $data['hard_rules'];
+            $hardRules[] = 'HC-03';
+            $data['hard_rules'] = array_values(array_unique($hardRules));
+
+            if (isset($data['rule_states'])) {
+                $data['rule_states']['HC-03'] = RuleState::Blocks->value;
+            }
+
+            foreach (array_keys($data['department_rule_states'] ?? []) as $department) {
+                unset($data['department_rule_states'][$department]['HC-03']);
+            }
+        }
         $phantoms = [];
 
         foreach ($data['groups'] as $i => $group) {
@@ -436,7 +454,7 @@ final class ProposePlacements
     private function output(SolverInput $base, SolverOutput $engineOutput, array $placement, SoftScore $score, array $tolerated): SolverOutput
     {
         return new SolverOutput(
-            version: SolverInput::VERSION,
+            version: $base->version,
             runId: $base->runId,
             status: $tolerated === [] ? RunStatus::Feasible : RunStatus::Partial,
             sessions: $placement,

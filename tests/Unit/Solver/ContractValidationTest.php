@@ -13,7 +13,7 @@ function contractBaseInput(): array
 }
 
 dataset('contractBrokenInputs', [
-    'versión distinta de 1' => [fn (array $d) => array_replace($d, ['version' => 2]), 'version', 'versión no soportada'],
+    'versión distinta de 1 y 2' => [fn (array $d) => array_replace($d, ['version' => 3]), 'version', 'versión no soportada'],
     'campus desconocido en un grupo' => [function (array $d) {
         $d['groups'][1]['campus_code'] = 'C9';
 

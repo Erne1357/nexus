@@ -17,8 +17,11 @@ use App\Modules\Solver\Contract\SolverInput;
  * - los salones con tipo, capacidad, edificio, dueño, bloqueos y ocupación; los préstamos aceptados;
  * - la rejilla de cada campus, las reglas duras activas, el periodo, la modalidad y el alcance.
  *
+ * Sí entran los estados de los choques (`rule_states`, `department_rule_states`), sus parámetros (`rule_params`), la ventana
+ * exterior y `hard_rules`: cambiar una regla vence las corridas previas (SV-02).
+ *
  * No entra lo que solo ajusta cómo busca el motor o cómo puntúa, porque no cambia lo que hay en la carga: el
- * identificador de la corrida (`run_id`), el límite de tiempo, las opciones del motor, los pesos de las reglas blandas
+ * identificador de la corrida (`run_id`), el límite de tiempo, las opciones del motor, los pesos de las reglas blandas y de los avisos
  * (los fija Subdirección para todo el Tec) los minutos de traslado de SC-09 (supuesto por confirmar) y la solución inicial sugerida (`hint_sessions`, una pista que no cambia el problema). Los cupos por
  * carrera (`group_quotas`) no entran al contrato y tampoco a la huella: el motor no los usa.
  *
@@ -29,7 +32,7 @@ use App\Modules\Solver\Contract\SolverInput;
 final class InputFingerprint
 {
     /** @var list<string> Lo que no cuenta para la vigencia. */
-    public const array IGNORED = ['run_id', 'time_limit_seconds', 'options', 'soft_weights', 'travel_minutes', 'hint_sessions'];
+    public const array IGNORED = ['run_id', 'time_limit_seconds', 'options', 'soft_weights', 'warn_weights', 'travel_minutes', 'hint_sessions'];
 
     public static function of(SolverInput $input): string
     {

@@ -65,7 +65,7 @@
                 $extraState = $row->extraHours->state;
             @endphp
             <section class="space-y-3 rounded-box border border-base-300 p-4" aria-labelledby="extra-title" data-testid="drawer-extra">
-                <h3 id="extra-title" class="font-semibold">Horas extra · honorarios</h3>
+                <h3 id="extra-title" class="font-semibold">{{ $extraState->value === 'oficio' ? 'Horas de más · oficio de conformidad' : 'Horas extra · honorarios' }}</h3>
                 <p class="flex items-start gap-2 text-sm" data-testid="drawer-extra-label">
                     <x-icon :name="$extraState->value === 'authorized' ? 'o-check-circle' : 'o-document-text'" :class="'mt-0.5 h-4 w-4 shrink-0 '.match ($extraState->value) { 'pending' => 'text-warning', 'authorized' => 'text-success', default => 'text-neutral' }" aria-hidden="true" />
                     <span>{{ $row->extraLabel() }}</span>

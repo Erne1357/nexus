@@ -137,15 +137,28 @@ final readonly class CpSatClient
      */
     public function health(): bool
     {
+        return $this->healthProblem() === null;
+    }
+
+    /**
+     * Por qué la salud no está bien: `unreachable` (no responde o responde mal) o `contract` (responde, pero no anuncia
+     * la versión del contrato que manda Nexus: el servicio se despliega antes que PHP, SV-08); null si está bien.
+     *
+     * @return 'unreachable'|'contract'|null
+     */
+    public function healthProblem(): ?string
+    {
         try {
             $response = $this->send(fn (PendingRequest $request): Response => $request->get('health'), $this->pollTimeoutSeconds);
         } catch (SolverServiceUnavailable) {
-            return false;
+            return 'unreachable';
         }
 
-        return $response->successful()
-            && $response->json('status') === 'ok'
-            && in_array(SolverInput::VERSION, (array) $response->json('contract_versions'), true);
+        if (! $response->successful() || $response->json('status') !== 'ok') {
+            return 'unreachable';
+        }
+
+        return in_array(SolverInput::VERSION, (array) $response->json('contract_versions'), true) ? null : 'contract';
     }
 
     /**

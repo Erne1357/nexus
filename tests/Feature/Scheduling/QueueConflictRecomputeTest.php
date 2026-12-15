@@ -1,6 +1,11 @@
 <?php
 
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Events\LoadTransitioned;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Actions\UpdateModality;
+use App\Modules\Core\Events\RuleSettingsChanged;
+use App\Modules\Core\Events\SettingsUpdated;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Term;
@@ -146,4 +151,32 @@ it('el tiempo límite del recálculo deja margen sobre el más grande y vence an
         ->toBeLessThan((int) config('queue.connections.redis.retry_after'))
         ->and($job->failOnTimeout)->toBeTrue()
         ->and($overlap->expiresAfter)->toBe($job->timeout);
+});
+
+it('RC-01: RuleSettingsChanged encola el recálculo de cada periodo abierto y modalidad con grupos', function () {
+    event(new RuleSettingsChanged('HC-03', null));
+
+    expect(queuedRecomputes())->toEqualCanonicalizing([pairOf($this->group), pairOf($this->elsewhere)]);
+});
+
+it('RC-01: SettingsUpdated de una llave de regla encola y de otra llave no', function () {
+    event(new SettingsUpdated(['demand.min_group_size']));
+
+    expect(queuedRecomputes())->toBe([]);
+
+    event(new SettingsUpdated(['scheduling.room_capacity_overbooking_pct']));
+
+    expect(queuedRecomputes())->toEqualCanonicalizing([pairOf($this->group), pairOf($this->elsewhere)]);
+});
+
+it('RC-05, C12: LoadTransitioned desde Publicada encola el recálculo de esa carga y desde otro estado no', function () {
+    $load = AcademicLoad::factory()->create(['term_id' => $this->term->id, 'modality_id' => $this->group->modality_id]);
+
+    event(new LoadTransitioned($load, LoadStatus::Staffing, LoadStatus::Closed));
+
+    expect(queuedRecomputes())->toBe([]);
+
+    event(new LoadTransitioned($load, LoadStatus::Published, LoadStatus::Adjusting));
+
+    expect(queuedRecomputes())->toBe([pairOf($this->group)]);
 });

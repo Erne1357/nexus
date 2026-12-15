@@ -4,6 +4,7 @@ namespace App\Modules\Solver\Engines\PhpHeuristic;
 
 use App\Modules\Solver\Contract\HardViolation;
 use App\Modules\Solver\Contract\ProposedSession;
+use App\Modules\Solver\Contract\RuleWarning;
 use App\Modules\Solver\Contract\RunMetrics;
 use App\Modules\Solver\Contract\RunStatus;
 use App\Modules\Solver\Contract\SoftScore;
@@ -82,7 +83,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
 
     public function supportedVersions(): array
     {
-        return [SolverInput::VERSION];
+        return SolverInput::SUPPORTED_VERSIONS;
     }
 
     public function checksHardRules(): bool
@@ -96,8 +97,8 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         $started = $clock();
 
         if (! in_array($input->version, $this->supportedVersions(), true)) {
-            return $this->output($input, RunStatus::Error, [], [], [], new SoftScore(0, array_fill_keys(SoftWeights::RULES, 0)), $clock() - $started, 0, 0,
-                ["La heurística no entiende la versión {$input->version} del contrato; entiende la ".SolverInput::VERSION.'.']);
+            return $this->output($input, RunStatus::Error, [], [], [], new SoftScore(0, array_fill_keys(SoftWeights::rules(), 0)), $clock() - $started, 0, 0,
+                ["La heurística no entiende la versión {$input->version} del contrato; entiende la 1 y la 2."]);
         }
 
         $reserve = min($input->timeLimitSeconds / 2, 0.25 + 0.0002 * count($input->groups));
@@ -132,7 +133,8 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         return $this->output($input, $status, $sessions, $unscheduled, $evaluation->hardViolations, $evaluation->softScore, $clock() - $started,
             $search === null ? $build->candidates : $search['result']->iterations,
             $search === null ? $evaluations : 1 + ($search['reverted'] ? 0 : $search['result']->acceptedMoves()),
-            $this->log($input, $build, $sessions, $unscheduled, $evaluation->hardViolations, $evaluations, $search, $evaluation->softScore->total, $skipped));
+            $this->log($input, $build, $sessions, $unscheduled, $evaluation->hardViolations, $evaluations, $search, $evaluation->softScore->total, $skipped),
+            $evaluation->warnings);
     }
 
     /**
@@ -163,9 +165,19 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         }
 
         [$searched, $lost, $after, $more] = (new FinalValidation)->clean($input, $result->sessions, $build->placementOrder, $clock, $end - $pass, $progress);
-        $search['reverted'] = $lost !== [] || $after->softScore->total > $evaluation->softScore->total;
+        $search['reverted'] = $lost !== [] || self::worse($after, $evaluation);
 
         return $search['reverted'] ? [$sessions, $evaluation, $evaluations + $more, $search] : [$searched, $after, $evaluations + $more, $search];
+    }
+
+    /**
+     * Si lo buscado es peor que lo construido con el mismo orden de la búsqueda (RC-01): primero los avisos (cuántos; la
+     * salida no trae el peso de cada uno) y, si empatan, el puntaje blando. Quitar un aviso subiendo un poco el puntaje
+     * no es peor (supuesto por confirmar).
+     */
+    public static function worse(ContractEvaluation $after, ContractEvaluation $before): bool
+    {
+        return [count($after->warnings), $after->softScore->total] > [count($before->warnings), $before->softScore->total];
     }
 
     /**
@@ -235,9 +247,10 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
      * @param  array<string, list<string>>  $unscheduled
      * @param  list<HardViolation>  $violations
      * @param  list<string>  $log
+     * @param  list<RuleWarning>  $warnings  RC-01: los choques en Avisa que dejó la evaluación final (el evaluador es la autoridad)
      */
     private function output(SolverInput $input, RunStatus $status, array $sessions, array $unscheduled, array $violations, SoftScore $score,
-        float $elapsed, int $candidates, int $evaluations, array $log): SolverOutput
+        float $elapsed, int $candidates, int $evaluations, array $log, array $warnings = []): SolverOutput
     {
         $ordered = [];
         $pending = [];
@@ -253,7 +266,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         }
 
         return new SolverOutput(
-            version: SolverInput::VERSION,
+            version: $input->version,
             runId: $input->runId,
             status: $status,
             sessions: $ordered,
@@ -270,6 +283,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
                 intermediateSolutions: $evaluations,
             ),
             log: $log,
+            warnings: $warnings,
         );
     }
 }

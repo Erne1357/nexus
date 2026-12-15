@@ -13,7 +13,10 @@ use App\Modules\AcademicLoad\Models\LoadTransition;
 use App\Modules\AcademicLoad\Notifications\LoadRepublished;
 use App\Modules\AcademicLoad\Queries\LoadVersionsQuery;
 use App\Modules\AcademicLoad\Rules\SnapshotDiff;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -287,3 +290,17 @@ it('la base no deja diff en la versión 1 ni un motivo que no existe', function 
     'diff en la versión 1' => [1, ['diff' => '{}'], 'load_snapshots_diff_check'],
     'motivo desconocido' => [2, ['reason' => 'initial'], 'load_snapshots_reason_check'],
 ]);
+
+it('RC-05: republicar congela la configuración nueva y la versión anterior conserva la suya', function () {
+    $setting = RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+    $first = republish();
+
+    $setting->update(['state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+    republishCycle(LoadStatus::Reanalysis);
+    $second = republish();
+
+    expect($first->fresh()->rule_config['base']['HC-03'])->toBe('blocks')
+        ->and($second->fresh()->rule_config['base']['HC-03'])->toBe('off');
+});

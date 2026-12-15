@@ -25,7 +25,8 @@ enum RoomType: string
     }
 
     /**
-     * Si es un espacio de práctica (HC-06): laboratorio, taller o sala de cómputo.
+     * Si es un espacio de práctica (HC-06): laboratorio, taller o sala de cómputo. Es el valor de fábrica del parámetro
+     * `scheduling.lab_space_types`; las reglas y consultas leen el parámetro con `ConflictParameters::isPracticeSpace()`.
      */
     public function isPracticeSpace(): bool
     {

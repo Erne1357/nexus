@@ -3,13 +3,14 @@
 namespace App\Modules\Scheduling\Rules\Constraints;
 
 use App\Modules\Scheduling\Enums\SessionKind;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Scheduling\Validation\Violation;
 
 /**
- * HC-06: una materia con `needs_lab` solo puede tener sesiones prácticas en salones de tipo laboratorio, taller o
- * sala de cómputo. Las sesiones sin salón no violan: todavía no hay dónde fallar.
+ * HC-06: una materia con `needs_lab` solo puede tener sesiones prácticas en salones de los tipos que cuentan como
+ * espacio de práctica (laboratorio, taller y sala de cómputo de fábrica; `scheduling.lab_space_types`, RC-01). Las sesiones sin salón no violan: todavía no hay dónde fallar.
  */
 final class LabRoom implements Constraint
 {
@@ -23,7 +24,7 @@ final class LabRoom implements Constraint
         foreach ($scope->roomIds($state) as $roomId) {
             $room = $state->room($roomId);
 
-            if ($room === null || $room->type->isPracticeSpace()) {
+            if ($room === null) {
                 continue;
             }
 
@@ -38,9 +39,15 @@ final class LabRoom implements Constraint
                     continue;
                 }
 
+                $config = $state->configFor($group->id);
+
+                if (ConflictParameters::isPracticeSpace($config, $room->type)) {
+                    continue;
+                }
+
                 yield Violation::hard(
                     $this->rule(),
-                    "{$state->labelOf($group->id)} necesita laboratorio, taller o sala de cómputo para su práctica del {$session->describe()}, y el salón {$room->code} es de tipo ".mb_strtolower($room->type->label()).'.',
+                    "{$state->labelOf($group->id)} necesita ".ConflictParameters::practiceTypesPhrase($config)." para su práctica del {$session->describe()}, y el salón {$room->code} es de tipo ".mb_strtolower($room->type->label()).'.',
                     'room',
                     $roomId,
                     $group->id,

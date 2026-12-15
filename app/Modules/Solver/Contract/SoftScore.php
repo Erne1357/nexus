@@ -19,7 +19,7 @@ final readonly class SoftScore
         $byRulePath = ContractFields::path($path, 'by_rule');
         $byRule = [];
         foreach (ContractFields::object($data, 'by_rule', $path) as $rule => $value) {
-            if (! in_array($rule, SoftWeights::RULES, true)) {
+            if (! in_array($rule, SoftWeights::rules(), true)) {
                 throw ContractException::at(ContractFields::path($byRulePath, (string) $rule), 'regla blanda desconocida');
             }
             $byRule[$rule] = ContractFields::int([$rule => $value], $rule, $byRulePath, 0);

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Solver\Engines\CpSat;
 
+use App\Modules\Solver\Contract\SolverInput;
 use RuntimeException;
 use Throwable;
 
@@ -15,6 +16,12 @@ final class SolverServiceUnavailable extends RuntimeException
     public static function unreachable(?Throwable $previous = null): self
     {
         return new self('El servicio del motor no está disponible.', 0, $previous);
+    }
+
+    /** SV-08: el servicio no anuncia la versión del contrato que manda Nexus; se despliega primero. */
+    public static function contractVersion(): self
+    {
+        return new self('El servicio del motor no entiende la versión '.SolverInput::VERSION.' del contrato: despliega primero el servicio.');
     }
 
     public static function busy(): self

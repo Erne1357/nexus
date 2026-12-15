@@ -252,7 +252,7 @@ stateDiagram-v2
     sin_acceso --> invitado : Se manda la invitación de acceso
     invitado --> invitado : Se reenvía la invitación y el enlace anterior deja de servir
     invitado --> con_acceso : La persona abre el enlace y elige su contraseña
-    invitado --> sin_acceso : Cambia o se borra el correo, se revoca el acceso o se da de baja
+    invitado --> sin_acceso : Cambia o se borra el correo, se revoca el acceso, se da de baja o un paquete deja sin efecto la invitación
     sin_acceso --> con_acceso : La migración del SII le pone su NIP (alumno)
     sin_acceso --> debe_cambiar : El comando de aprovisionamiento pone la contraseña por defecto
     invitado --> debe_cambiar : El comando de aprovisionamiento pone la contraseña por defecto
@@ -263,8 +263,8 @@ stateDiagram-v2
     invitado --> debe_cambiar : El admin manda credenciales temporales
     con_acceso --> debe_cambiar : El admin manda credenciales temporales
     debe_cambiar --> con_acceso : Cambia su contraseña o la restablece con el enlace
-    con_acceso --> sin_acceso : Baja de la cuenta o acceso revocado
-    debe_cambiar --> sin_acceso : Baja de la cuenta o acceso revocado
+    con_acceso --> sin_acceso : Baja de la cuenta o acceso revocado (también por paquete)
+    debe_cambiar --> sin_acceso : Baja de la cuenta o acceso revocado (también por paquete)
 ```
 
 | Estado (valor en el código) | Cómo lo ve el usuario | Qué significa |
@@ -324,8 +324,8 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
-| 11 | Persona invitada | «Activar mi acceso» (GET `/access/{user}/{hash}`, `access.accept`) | — (solo muestra el formulario) | Firma válida y no vencida; huella de la invitación vigente (mismo correo, misma hora y mismo admin); cuenta activa, sin contraseña y con correo; si la invitación fue automática, sin puesto del personal vigente o por empezar. Si algo falla: «Este enlace ya no sirve» (403), sin decir qué; la página dice «Puede que haya vencido, que ya se haya usado o que te hayan mandado uno más nuevo. Pide a tu jefe de departamento que te reenvíe la invitación.» y ofrece «Ir a iniciar sesión» | Nada: abrir el enlace no escribe | — |
-| 12 | Persona invitada | El mismo enlace (POST, `access.accept.store`), 60 por minuto por IP | `AcceptAccessInvitation` | Las de la fila 11. Contraseña confirmada, de 8 o más caracteres con letras y números, distinta de la por defecto; si no cumple, regresa al formulario del mismo enlace | Contraseña propia (`password_origin = user`), sin cambio obligatorio, correo confirmado, «Recordarme» anterior inválido. Cierra la sesión que hubiera en ese equipo, inicia la suya y va a Inicio. Bitácora `access-accepted` | — |
+| 11 | Persona invitada | «Activa tu acceso» (GET `/access/{user}/{hash}`, `access.accept`; el botón del correo dice «Activar mi acceso»), con la credencial de las pantallas de contraseña (1.145) | — (solo muestra el formulario) | Firma válida y no vencida; huella de la invitación vigente (mismo correo, misma hora y mismo admin); cuenta activa, sin contraseña y con correo; si la invitación fue automática, sin puesto del personal vigente o por empezar. Si algo falla: «Este enlace ya no sirve» (403), sin decir qué; la página dice «Puede que haya vencido, que ya se haya usado o que te hayan mandado uno más nuevo. Pide a tu jefe de departamento que te reenvíe la invitación.» y ofrece «Ir a iniciar sesión» | Nada: abrir el enlace no escribe | — |
+| 12 | Persona invitada | El mismo enlace (POST, `access.accept.store`), 60 por minuto por IP | `AcceptAccessInvitation` | Las de la fila 11. Contraseña confirmada, de 8 o más caracteres con letras y números, distinta de la por defecto; el botón «Activar mi acceso» sigue apagado hasta que la contraseña cumple, y si aun así el servidor la rechaza, regresa al formulario del mismo enlace. El formulario lleva el usuario en un campo que los gestores de contraseñas reconocen, y los campos de contraseña no ponen mayúsculas ni corrigen solos | Contraseña propia (`password_origin = user`), sin cambio obligatorio, correo confirmado, «Recordarme» anterior inválido. Cierra la sesión que hubiera en ese equipo, inicia la suya y va a Inicio. Bitácora `access-accepted` | — |
 
 **Entrar**
 
@@ -371,6 +371,7 @@ distinto del correo institucional y del personal de la ficha del docente (`teach
 | 28 | Jefe o admin, en Docentes | Desactivar a un docente | `SetTeacherActive` → `SyncTeacherAccess` | Si le queda otro puesto del personal vigente, o es admin vigente o hace falta para que ningún día quede sin admin, la cuenta sigue activa | Terminan sus jefaturas académicas. Si no le queda otro puesto: cuenta inactiva (conserva su contraseña) y, si no tenía contraseña, su invitación queda sin efecto. Ver [Captura docente](07-captura-docente.md) | — |
 | 29 | Admin | «Parámetros» › «Módulos» › «Quién inicia sesión» (`/configuracion/parametros`) | `UpdateSettings` (parámetro `core.role_access`) | `core.access.manage`; el admin nunca se apaga | Un perfil apagado deja de contar; quien se queda sin perfiles no entra, y con la sesión abierta sale en su siguiente petición con «Tu acceso a Nexus todavía no está habilitado.» | — |
 | 30 | Operador del servidor | `php artisan core:provision-staff <csv> [--dry-run]` | `UpdateUserProfile`, `SetStaffPhoto`, `GrantDefaultAccess` | CSV `usuario,nombre,foto` en el servidor; la cuenta debe existir, ser del personal y estar activa; requiere `NEXUS_DEFAULT_PASSWORD` | Corrige el nombre, pone la foto y, a quien no eligió su contraseña ni tiene una temporal de CF-11, le pone la por defecto con cambio obligatorio (`password_origin = default`) | — |
+| 31 | Operador del servidor | Paquete de datos con `core.access_invitation` (`php artisan data:apply`, en el servidor `nexus datos aplicar`; ver [datos-produccion.md](../../operacion/datos-produccion.md)) | `CancelAccessInvitation`; con `estado: sin_acceso`, `RevokeUserAccess` | Usuario existente. Con `estado: sin_efecto` no toca a quien ya activó su cuenta (la línea dice «ya tiene contraseña») y sin invitación vigente no cambia nada | `sin_efecto`: el enlace de la invitación deja de servir y la persona queda sin acceso. `sin_acceso`: quita contraseña, invitación y credenciales temporales aunque ya la haya activado, sin dar de baja la cuenta; en la orden de selección vuelve a salir con «Enviar invitación». Bitácora del paquete | — |
 
 ## Reglas que aplican
 

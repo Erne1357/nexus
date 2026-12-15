@@ -5,7 +5,6 @@ namespace App\Modules\Scheduling\Queries;
 use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
-use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\Violation;
 use Illuminate\Support\Collection;
@@ -19,8 +18,8 @@ use Illuminate\Support\Collection;
  * (ClosingBlockers::tally), la misma del tablero, con el perfil de la modalidad de la carga. El choque duro lo calcula el
  * validador en ese momento, una vez con la foto de la modalidad de la carga en el periodo (con los grupos de todos sus
  * campus; HC-01 cruza departamentos, campus y modalidades), no `schedule_conflicts`, que el job pudo no recalcular
- * todavía; solo cuentan los grupos de la carga y no cuentan los choques que de momento no vetan (ClosingWaivedRules:
- * HC-03 y HC-12).
+ * todavía; solo cuentan los grupos de la carga y los choques en Bloquea (severidad dura, RC-01;
+ * HC-03 y HC-12 de fábrica están en Avisa y no vetan).
  * Olvida la foto antes, porque el validador es `scoped` y en el mismo request pudo haber leído una vieja (por ejemplo,
  * justo después de asignar el último salón).
  *
@@ -64,8 +63,7 @@ final class ClosingBlockersQuery
         $this->validator->forget();
         $violations = $this->validator->validateLoad($load->term, $load->modality, $department)->violations();
         $ofLoad = array_flip($flags->keys()->all());
-        $waived = ClosingWaivedRules::rules();
-        $hard = array_filter($violations, fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, $waived, true));
+        $hard = array_filter($violations, fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard);
         $notices = [];
 
         foreach ($violations as $violation) {

@@ -18,6 +18,7 @@ use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Authorization\SessionTimeout;
 use App\Modules\Core\Authorization\UnitTabs;
 use App\Modules\Core\Console\ApplyDataPackageCommand;
+use App\Modules\Core\Console\ApplyOfficialTermDates;
 use App\Modules\Core\Console\ListDataOperationsCommand;
 use App\Modules\Core\Console\MigrationPlanCommand;
 use App\Modules\Core\Console\ProvisionStaffCommand;
@@ -46,6 +47,7 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\Stage;
 use App\Modules\Core\Enums\StageStatus;
 use App\Modules\Core\Enums\UserAccess;
@@ -86,6 +88,7 @@ use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\PermissionSet;
 use App\Modules\Core\Models\PositionMailbox;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
@@ -100,12 +103,14 @@ use App\Modules\Core\Policies\ActivityPolicy;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
+use App\Modules\Core\Queries\RuleConfigQuery;
 use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Core\View\Components\Drawer;
 use App\Modules\Core\View\Components\EntityLink;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
@@ -205,6 +210,10 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
 
+        // `scoped`, no singleton: RuleConfig es inmutable pero refleja la base, y debe releerse en cada petición y en cada
+        // trabajo del worker (RC-01).
+        $this->app->scoped(RuleConfig::class, fn (Application $app): RuleConfig => $app->make(RuleConfigQuery::class)->current());
+
         // `scoped` por lo mismo: lee una vez por petición qué perfiles inician sesión (AC-21).
         $this->app->scoped(RoleAccess::class);
 
@@ -280,7 +289,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Blade::component('core::entity-link', EntityLink::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedDemo::class, SyncTermsFromData::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);
+            $this->commands([SeedDemo::class, SyncTermsFromData::class, ApplyOfficialTermDates::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);
         }
 
         // `/health` (tarea 1.31) fuera del grupo `web`: sin sesión, cookies ni throttle, para que un Valkey caído dé 503 y no 500.
@@ -375,6 +384,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
                 'validated_at' => 'Validado', 'validated_by' => 'Validado por', 'resolved_at' => 'Resuelto', 'resolved_by' => 'Resuelto por',
                 'resolution_note' => 'Nota de la resolución', 'follows_factory' => 'Sigue lo de fábrica',
             ],
+            RuleSetting::class => ['rule' => 'Regla', 'state' => ['Estado', RuleState::class]],
             Setting::class => ['key' => 'Parámetro', 'value' => 'Valor', 'scope' => 'Alcance', 'scope_id' => 'Alcance (registro)'],
             Term::class => ['code' => 'Clave', 'name' => 'Nombre', 'starts_on' => 'Inicio del periodo', 'ends_on' => 'Fin del periodo', 'is_current' => 'Periodo vigente'],
             TermStage::class => ['status' => ['Estado', StageStatus::class]],

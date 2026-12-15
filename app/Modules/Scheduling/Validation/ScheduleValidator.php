@@ -3,8 +3,10 @@
 namespace App\Modules\Scheduling\Validation;
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Enums\ConflictRuleFamily;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\Group;
@@ -13,6 +15,10 @@ use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Rules\Constraints\AdministrativeHours;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
 use App\Modules\Scheduling\Rules\Constraints\Constraint;
+use App\Modules\Scheduling\Rules\Constraints\DistinctSubjects;
+use App\Modules\Scheduling\Rules\Constraints\GroupTotalRule;
+use App\Modules\Scheduling\Rules\Constraints\IndependentOfPlacement;
+use App\Modules\Scheduling\Rules\Constraints\KeepsOuterLimit;
 use App\Modules\Scheduling\Rules\Constraints\LabRoom;
 use App\Modules\Scheduling\Rules\Constraints\ModalityWindow;
 use App\Modules\Scheduling\Rules\Constraints\OfferableGroup;
@@ -58,6 +64,7 @@ final class ScheduleValidator
         LabRoom::class,
         QuotasWithinCapacity::class,
         TeacherHours::class,
+        DistinctSubjects::class,
         AdministrativeHours::class,
         TeacherAvailability::class,
         RoomLoan::class,
@@ -66,12 +73,6 @@ final class ScheduleValidator
         OfferableGroup::class,
         CampusTravel::class,
     ];
-
-    /**
-     * Lo que checkTeacher() responde: choque (HC-01), horas (HC-08) y disponibilidad (HC-09) del docente, y el aviso de
-     * traslado justo entre campus (SC-09).
-     */
-    public const array TEACHER_RULES = ['HC-01', 'HC-08', 'HC-09', 'HC-22', 'SC-09'];
 
     /** @var array<string, ScheduleState> */
     private array $states = [];
@@ -83,6 +84,54 @@ final class ScheduleValidator
         private readonly ScheduleStateQuery $query,
         private readonly Container $container,
     ) {}
+
+    /**
+     * Lo que checkTeacher() responde: las reglas de la familia Docentes del catálogo que tienen Constraint (choque,
+     * horas, disponibilidad, tope de plaza y el aviso de traslado entre campus).
+     *
+     * @return list<string>
+     */
+    public static function teacherRules(): array
+    {
+        return array_values(array_filter(
+            array_map(fn (string $constraint): string => (new $constraint)->rule(), self::CONSTRAINTS),
+            fn (string $rule): bool => ConflictRuleCatalog::has($rule) && ConflictRuleCatalog::get($rule)->family === ConflictRuleFamily::Teachers,
+        ));
+    }
+
+    /**
+     * Los ids de las reglas cuya clase implementa el marcador.
+     *
+     * @param  class-string  $marker
+     * @return list<string>
+     */
+    public static function ruleIdsImplementing(string $marker): array
+    {
+        return array_values(array_map(
+            fn (string $constraint): string => (new $constraint)->rule(),
+            array_filter(self::CONSTRAINTS, fn (string $constraint): bool => is_subclass_of($constraint, $marker)),
+        ));
+    }
+
+    /**
+     * Las reglas que no dependen de dónde quedan las sesiones (HC-07, HC-08, HC-13, HC-24).
+     *
+     * @return list<string>
+     */
+    public static function inputRules(): array
+    {
+        return self::ruleIdsImplementing(IndependentOfPlacement::class);
+    }
+
+    /**
+     * Las reglas que se leen como total del grupo (HC-12).
+     *
+     * @return list<string>
+     */
+    public static function totalRules(): array
+    {
+        return self::ruleIdsImplementing(GroupTotalRule::class);
+    }
 
     /**
      * @return list<Constraint>
@@ -101,8 +150,10 @@ final class ScheduleValidator
     {
         return new ValidationResult((function () use ($state, $scope, $rules): iterable {
             foreach ($this->constraints() as $constraint) {
-                if ($rules === null || in_array($constraint->rule(), $rules, true)) {
-                    yield from $constraint->check($state, $scope);
+                // RC-01: una regla Apagada en toda configuración de la foto ni se calcula.
+                if (($rules === null || in_array($constraint->rule(), $rules, true))
+                    && (! ConflictRuleCatalog::has($constraint->rule()) || $constraint instanceof KeepsOuterLimit || $state->anyOn($constraint->rule()))) {
+                    yield from RuleGate::apply($state, $constraint->check($state, $scope));
                 }
             }
         })());
@@ -237,7 +288,7 @@ final class ScheduleValidator
         $results = [];
 
         foreach ($ids as $id) {
-            $result = $this->validate($state->withTeacher($group->id, $id), new ValidationScope([$group->id], [$id]), self::TEACHER_RULES);
+            $result = $this->validate($state->withTeacher($group->id, $id), new ValidationScope([$group->id], [$id]), self::teacherRules());
 
             $results[$id] = new ValidationResult($result->forGroup($group->id));
         }

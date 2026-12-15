@@ -76,6 +76,19 @@ final class PositionRules
     }
 
     /**
+     * PL-05: si una plaza de asignatura pasa de las 19 h del Reglamento docente (arts. 13 y 155). Solo avisa: no bloquea.
+     */
+    public static function exceedsAssignmentLimit(PositionKind $kind, int $hours): bool
+    {
+        return $kind === PositionKind::Asignatura && $hours > PositionKind::ASSIGNMENT_NOTICE_HOURS;
+    }
+
+    public static function assignmentLimitNotice(int $hours): string
+    {
+        return "Una plaza de asignatura es de 1 a 19 horas (Reglamento docente, arts. 13 y 155); esta trae {$hours} h. Se guarda, pero conviene confirmarla con Recursos Humanos.";
+    }
+
+    /**
      * Los valores de `$fields` como van a la bitácora: el tipo por su valor y las fechas como `Y-m-d`.
      *
      * @param  list<string>  $fields

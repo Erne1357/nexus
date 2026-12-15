@@ -22,6 +22,7 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Rules\LoadEditability;
+use App\Modules\Scheduling\Rules\SessionRules;
 use App\Modules\Scheduling\Validation\Clock;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\Violation;
@@ -45,12 +46,6 @@ use Illuminate\Support\Facades\Gate;
  */
 final class ScheduleEditorQuery
 {
-    /** Reglas que la base no deja guardar: la celda que las rompe no coloca. */
-    public const array UNSAVEABLE = ['HC-01', 'HC-02'];
-
-    /** Reglas de totales del grupo: se leen como aviso («faltan horas») aunque el validador las dé duras. */
-    public const array TOTALS = ['HC-12'];
-
     /** @var array<string, Term|Campus|Modality> */
     private array $models = [];
 
@@ -238,7 +233,7 @@ final class ScheduleEditorQuery
 
         $grid = WeekGrid::of($this->profileOf($term, $board['groups'], $selected, $modality))->covering([...$items, ...array_merge(...array_values($bands))]);
         $laid = $grid->lay($items);
-        $cells = $grid->cells($selected === null ? null : $this->fit($term, $campus, $selected['id']), self::UNSAVEABLE);
+        $cells = $grid->cells($selected === null ? null : $this->fit($term, $campus, $selected['id']), SessionRules::physicalRules());
         $canPlace = $selected !== null && $selected['can']['editSessions'];
         $conflicts = $this->conflicts($board, $groups, $grid);
         $days = array_column($grid->days, 'day');
@@ -744,7 +739,7 @@ final class ScheduleEditorQuery
                 $session = is_string($sessionId) ? ($sessions[$sessionId] ?? null) : null;
                 $found[$pair === null ? $violation->key() : $violation->rule.'|'.implode('|', $pair)] ??= [
                     'rule' => $violation->rule,
-                    'hard' => $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, self::TOTALS, true),
+                    'hard' => $violation->severity === ConflictSeverity::Hard,
                     'message' => $violation->message,
                     'session' => $session === null ? null : $session['id'],
                     'group' => (string) $groupId,
@@ -876,7 +871,7 @@ final class ScheduleEditorQuery
 
     private static function isHard(Violation $violation): bool
     {
-        return $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, self::TOTALS, true);
+        return $violation->severity === ConflictSeverity::Hard;
     }
 
     /**
@@ -902,7 +897,7 @@ final class ScheduleEditorQuery
     {
         return array_values(array_unique(array_map(
             fn (Violation $violation): string => $violation->rule,
-            array_filter($violations, fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, self::TOTALS, true)),
+            array_filter($violations, fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard),
         )));
     }
 }

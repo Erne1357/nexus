@@ -252,6 +252,7 @@ final class NewGroupSlotQuery
             $input->version, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, $input->timeLimitSeconds,
             $input->scope, $input->travelMinutes, $input->weeklyHoursTolerance, $input->groups, $input->teachers, $rooms,
             $input->agreements, $input->subjectRoomDefaults, $input->hardRules, $input->softWeights, $input->options,
+            $input->hintSessions, $input->ruleSettings, $input->outerWindow,
         );
     }
 
@@ -273,6 +274,7 @@ final class NewGroupSlotQuery
             $input->version, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, self::TIME_LIMIT_SECONDS,
             $input->scope, $input->travelMinutes, $input->weeklyHoursTolerance, [...$fixed, ...$mates, $virtual], $input->teachers, $input->rooms,
             $input->agreements, $input->subjectRoomDefaults, $input->hardRules, $input->softWeights, $input->options,
+            $input->hintSessions, $input->ruleSettings, $input->outerWindow,
         );
     }
 

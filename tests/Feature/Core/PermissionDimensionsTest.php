@@ -66,6 +66,8 @@ function dimensionTables(): array
         // ni modalidad (RoleAssignmentRules los rechaza), así que no se acota por ellos.
         'core.unit_staff' => 'org_units',
         'core.setting' => 'settings',
+        'core.rule' => 'rule_settings',
+        'core.guideline' => 'rule_settings',
         'demand.setting' => 'settings',
         'solver.setting' => 'settings',
         // La bitácora (1.22-D) es de toda la instalación: no lleva campus.

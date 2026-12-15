@@ -19,6 +19,17 @@ Servicio `solver` (Python 3.12, FastAPI y OR-Tools; ADR-0027) que resuelve el co
 - `GET /health` (sin token): estado, versión del servicio, versiones del contrato que entiende y corridas en curso (`runs_in_progress`). Lo usa el healthcheck de Docker.
 - Logs en JSON a stdout, una línea por evento de corrida: `run_id`, motor, grupos, segundos y estado. Se ven con `docker compose logs -f solver`.
 
+## Orden de despliegue del contrato v2
+
+El servicio Python entiende los contratos v1 y v2 (`contract_versions: [1, 2]` en `GET /health`); PHP manda v2. Por eso **el servicio se despliega antes que PHP** (RC-01, SV-08):
+
+1. Publica y arranca la imagen del servicio. Comprueba `GET /health`: `contract_versions` debe traer 1 y 2.
+2. Despliega PHP (`app` y `queue`).
+
+Si PHP llega primero, `CpSatEngine` pregunta la salud antes de cada corrida y, al no ver la versión 2, la deja fallida con «El servicio del motor no entiende la versión 2 del contrato: despliega primero el servicio.» en lugar de mandar una entrada que el servicio viejo rechazaría. La heurística en PHP no depende del servicio.
+
+Volver atrás de PHP no exige volver atrás del servicio: el servicio nuevo sigue aceptando v1.
+
 ## Límites y recursos
 
 - En `compose.yaml`: 2 CPU y 2 GB por omisión. Con CP-SAT conviene darle CPU dedicada durante las corridas (decisión de infraestructura de la fase 7, pendiente del servidor del ITCJ).
