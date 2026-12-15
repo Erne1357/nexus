@@ -8,10 +8,12 @@ use App\Modules\AcademicLoad\Enums\AgreementKind;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Rules\AgreementRules;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Models\Group;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
+use OutOfBoundsException;
 
 /**
  * HC-07 (reglas-de-negocio.md, "Cupos por carrera"): la suma de los cupos de un grupo más los lugares que apartan sus
@@ -30,14 +32,53 @@ final class QuotaRules
     public function __construct(private readonly LoadEditability $editability) {}
 
     /**
-     * Los cupos (`$total`) y lo que apartan las propuestas (`$held`) caben en la capacidad.
+     * RC-01: HC-07 rechaza solo en Bloquea, con el departamento que imparte el grupo. En Avisa o Apagado la escritura
+     * pasa y el validador deja el aviso (o nada). Se lee la configuración en cada llamada (RuleConfig es scoped).
+     */
+    public function blocksQuotas(Group $group): bool
+    {
+        return app(RuleConfig::class)->blocks('HC-07', [$group->teachingDepartmentId()]);
+    }
+
+    /**
+     * HC-07: los lugares que caben en el grupo: su capacidad más el sobrecupo permitido
+     * (`scheduling.quota_overbooking_pct`, 0 de fábrica).
+     */
+    public function capacityLimit(Group $group): int
+    {
+        return intdiv($group->capacity * (100 + $this->overbookingPct('scheduling.quota_overbooking_pct')), 100);
+    }
+
+    /**
+     * HC-13 (RC-01): la ausencia de oferta rechaza solo en Bloquea, con el departamento que imparte el grupo.
+     */
+    public function blocksOffering(Group $group): bool
+    {
+        return app(RuleConfig::class)->blocks('HC-13', [$group->teachingDepartmentId()]);
+    }
+
+    /**
+     * El sobrecupo permitido, en porcentaje; 0 si el parámetro no está declarado.
+     */
+    public function overbookingPct(string $key): int
+    {
+        try {
+            return max(0, (int) app(RuleConfig::class)->param($key));
+        } catch (OutOfBoundsException) {
+            return 0;
+        }
+    }
+
+    /**
+     * Los cupos (`$total`) y lo que apartan las propuestas (`$held`) caben en el límite del grupo (HC-07, RC-01: solo
+     * con Bloquea).
      *
      * @throws ValidationException
      */
-    public function ensureWithinCapacity(int $total, int $capacity, int $held = 0): void
+    public function ensureWithinCapacity(Group $group, int $total, int $held = 0): void
     {
-        if ($total + $held > $capacity) {
-            throw $this->overCapacity($total, $capacity, held: $held);
+        if ($this->blocksQuotas($group) && $total + $held > $this->capacityLimit($group)) {
+            throw $this->overCapacity($total, $this->capacityLimit($group), held: $held);
         }
     }
 
@@ -60,9 +101,11 @@ final class QuotaRules
      *
      * @throws ValidationException
      */
-    public function ensureProposalFits(int $taken, int $seats, int $capacity): void
+    public function ensureProposalFits(Group $group, int $taken, int $seats): void
     {
-        if ($taken + $seats > $capacity) {
+        $capacity = $this->capacityLimit($group);
+
+        if ($this->blocksQuotas($group) && $taken + $seats > $capacity) {
             throw ValidationException::withMessages([
                 'max_seats' => 'HC-07: el grupo ya tiene '.$taken.' de '.$capacity.' lugares repartidos o apartados; caben '.max(0, $capacity - $taken).'.',
             ]);
@@ -105,16 +148,16 @@ final class QuotaRules
 
     /**
      * La carrera, para ganar un cupo nuevo, está sin borrar y se ofrece activa en el campus del grupo (HC-13; que la carrera
-     * esté inactiva no cuenta, CV20: solo cierra el nuevo ingreso).
+     * esté inactiva no cuenta, CV20: solo cierra el nuevo ingreso). Una carrera borrada rechaza siempre; la falta de
+     * oferta solo con HC-13 en Bloquea (RC-01).
      *
      * @throws ValidationException
      */
     public function ensureOffered(Career $career, Group $group): void
     {
-        $offered = ! $career->trashed()
-            && CareerCampus::query()->where('career_id', $career->getKey())->where('campus_id', $group->campus_id)->where('is_active', true)->exists();
+        $offered = CareerCampus::query()->where('career_id', $career->getKey())->where('campus_id', $group->campus_id)->where('is_active', true)->exists();
 
-        if (! $offered) {
+        if ($career->trashed() || (! $offered && $this->blocksOffering($group))) {
             throw ValidationException::withMessages(["quotas.{$career->getKey()}" => 'La carrera no se ofrece en el campus del grupo.']);
         }
     }
@@ -127,8 +170,13 @@ final class QuotaRules
      *
      * @throws ValidationException
      */
-    public function ensureAgreementFits(int $current, int $seats, int $capacity, int $held = 0): void
+    public function ensureAgreementFits(Group $group, int $current, int $seats, int $held = 0): void
     {
+        if (! $this->blocksQuotas($group)) {
+            return;
+        }
+
+        $capacity = $this->capacityLimit($group);
         $taken = $current + $held;
         $missing = $taken + $seats - $capacity;
 

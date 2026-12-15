@@ -9,7 +9,12 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Quotas\ProposeGroupQuota;
 use App\Modules\Scheduling\Actions\Quotas\WithdrawGroupQuotaProposal;
 use App\Modules\Scheduling\Enums\GroupStatus;
@@ -169,4 +174,34 @@ it('HC-07: bloquea el grupo antes de sumar lo apartado, para que dos propuestas 
     expect($lock)->toBeInt()
         ->and($held)->toBeInt()
         ->and($lock)->toBeLessThan($held);
+});
+
+it('HC-07, RC-01: en Avisa o Apagado propone más lugares de los que caben; con Bloquea los rechaza', function (RuleState $state, bool $passes) {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $call = fn () => app(ProposeGroupQuota::class)->handle($this->group, $this->foreign, 25, $this->actor);
+
+    if ($passes) {
+        expect($call()->max_seats)->toBe(25);
+    } else {
+        expect(errorsOf($call))->toHaveKey('max_seats');
+    }
+})->with([[RuleState::Off, true], [RuleState::Warns, true], [RuleState::Blocks, false]]);
+
+it('HC-07: el sobrecupo permitido del parámetro deja proponer hasta el límite con Bloquea', function () {
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.quota_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(errorsOf(fn () => app(ProposeGroupQuota::class)->handle($this->group, $this->foreign, 25, $this->actor)))->toHaveKey('max_seats');
+
+    expect(app(ProposeGroupQuota::class)->handle($this->group, $this->foreign, 24, $this->actor)->max_seats)->toBe(24); // 20 + 24 = 44 = 40 * 1.10
+});
+
+it('HC-13, RC-01: con Apagado propone el cupo de una carrera que no se ofrece en el campus del grupo', function () {
+    CareerCampus::query()->delete();
+    RuleSetting::factory()->create(['rule' => 'HC-13', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(app(ProposeGroupQuota::class)->handle($this->group, $this->foreign, 5, $this->actor)->max_seats)->toBe(5);
 });
