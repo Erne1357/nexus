@@ -5,6 +5,7 @@ use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Rules\Constraints\DistinctSubjects;
+use App\Modules\Scheduling\Validation\RuleGate;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ScheduleStateBuilder;
 use App\Modules\Scheduling\Validation\ValidationScope;
@@ -135,4 +136,27 @@ it('HC-24: de fábrica es Avisa y el catálogo la deja con candado del art. 155 
 
     expect($definition->defaultState)->toBe(RuleState::Warns)
         ->and($definition->lock?->guidelineArticle)->toStartWith('reglamento-docente-tecnm#art-15');
+});
+
+it('HC-24: con grupos de dos departamentos, Avisa en uno y Bloquea en otro, todos sus grupos son choque duro y el RuleGate no los relaja (C5)', function () {
+    $builder = States::builder()->teacher(States::teacher('T1', 'Ana Pérez', limitsSubjects: true))
+        ->ruleConfig(RuleConfig::fromSnapshot([
+            'version' => RuleConfig::SNAPSHOT_VERSION,
+            'base' => ['HC-24' => 'warns'],
+            'departments' => ['D1' => ['HC-24' => 'warns'], 'D2' => ['HC-24' => 'blocks']],
+        ]));
+
+    foreach (['D1', 'D1', 'D2', 'D2'] as $index => $department) {
+        $builder->subject(States::subject("S{$index}", code: "K-{$index}"))
+            ->group(States::group("G{$index}", teacher: 'T1', subject: "S{$index}", department: $department));
+    }
+
+    $state = $builder->build();
+    $violations = distinctSubjectsIn($state, ValidationScope::teacher('T1'));
+    $gated = [...RuleGate::apply($state, $violations)];
+
+    expect($violations)->toHaveCount(4)
+        ->and(array_map(fn (Violation $violation): ConflictSeverity => $violation->severity, $violations))->each->toBe(ConflictSeverity::Hard)
+        ->and($gated)->toHaveCount(4)
+        ->and(array_map(fn (Violation $violation): ConflictSeverity => $violation->severity, $gated))->each->toBe(ConflictSeverity::Hard);
 });

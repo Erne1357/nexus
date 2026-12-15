@@ -4,11 +4,14 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Actions\SetRuleState;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
@@ -305,4 +308,24 @@ it('HC-24: un docente que con este grupo llegaría a 4 materias distintas se mar
     expect(($this->ranking)($group))->toBe(['Ana', 'Beatriz'])
         ->and($flags)->toContain('materias_distintas')
         ->and($flags)->not->toContain('tope_materias');
+});
+
+it('HC-24 en Bloquea: el docente que llegaría a 4 materias distintas baja al bloque final con la marca tope_materias', function () {
+    app(SetRuleState::class)->handle(User::factory()->create(), 'HC-24', null, RuleState::Blocks, 'Tope de materias');
+
+    $group = ($this->group)();
+    $ana = ($this->teacher)('Ana', 20);
+    ($this->teacher)('Beatriz', 10);
+
+    foreach (range(1, 3) as $ignored) {
+        Group::factory()->withTeacher($ana)->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id]);
+    }
+
+    ($this->rank)();
+
+    $flags = StaffingRanking::query()->where('group_id', $group->id)->where('teacher_id', $ana->id)->sole()->breakdown['flags'];
+
+    expect(($this->ranking)($group))->toBe(['Beatriz', 'Ana'])
+        ->and($flags)->toContain('tope_materias')
+        ->and($flags)->not->toContain('materias_distintas');
 });
