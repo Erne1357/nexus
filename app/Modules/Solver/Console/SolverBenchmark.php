@@ -102,7 +102,7 @@ final class SolverBenchmark extends Command
                     ...($breakdown ? [
                         'limit' => $input->timeLimitSeconds,
                         'evaluated' => count((new ContractEvaluator)->evaluate($input, $output->sessions)->hardViolations),
-                        'by_rule' => array_map(fn (string $rule): int => (int) ($output->softScore->byRule[$rule] ?? 0), SoftWeights::RULES),
+                        'by_rule' => array_map(fn (string $rule): int => (int) ($output->softScore->byRule[$rule] ?? 0), SoftWeights::rules()),
                     ] : []),
                 ];
             }
@@ -117,7 +117,7 @@ final class SolverBenchmark extends Command
         $headers = ['Motor', 'Fixture', 'Grupos', 'Sesiones', 'Sin programar', 'Violaciones duras', 'Puntaje blando', 'Estado', 'Segundos', 'Cumple'];
 
         $this->table(
-            $breakdown ? [...$headers, 'Límite', 'Duras (evaluador PHP)', ...SoftWeights::RULES] : $headers,
+            $breakdown ? [...$headers, 'Límite', 'Duras (evaluador PHP)', ...SoftWeights::rules()] : $headers,
             array_map(fn (array $row): array => $breakdown
                 ? [...array_values(array_slice($row, 0, 10)), $row['limit'], $row['evaluated'], ...$row['by_rule']]
                 : array_values($row), $rows),
@@ -203,8 +203,8 @@ final class SolverBenchmark extends Command
      */
     private function breakdownMarkdown(array $rows): void
     {
-        $this->line('| Instancia | Motor | Límite | Tiempo | Estado | Duras | Duras (evaluador PHP) | Sin programar | Puntaje blando | '.implode(' | ', SoftWeights::RULES).' |');
-        $this->line('|'.str_repeat('---|', 9 + count(SoftWeights::RULES)));
+        $this->line('| Instancia | Motor | Límite | Tiempo | Estado | Duras | Duras (evaluador PHP) | Sin programar | Puntaje blando | '.implode(' | ', SoftWeights::rules()).' |');
+        $this->line('|'.str_repeat('---|', 9 + count(SoftWeights::rules())));
 
         foreach ($rows as $row) {
             $this->line(sprintf(

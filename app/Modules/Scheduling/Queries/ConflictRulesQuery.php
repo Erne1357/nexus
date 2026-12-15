@@ -37,7 +37,7 @@ final class ConflictRulesQuery
     public const string EFFECT_SOFT_WARNS = 'El motor la pesa al ordenar el horario.';
 
     /** Reglas que la maqueta marca con la insignia «Nuevo». */
-    private const array NEW_RULES = ['HC-24'];
+    private const string NEW_RULE = 'HC-24';
 
     public function __construct(
         private readonly RuleConfigQuery $config,
@@ -73,7 +73,7 @@ final class ConflictRulesQuery
 
             $byFamily[$definition->family->value][] = new ConflictRuleRow(
                 $id, $definition->label, $definition->kind, $definition->family, $current, $definition->lock,
-                $count, $this->parameterSummary($definition, $config), in_array($id, self::NEW_RULES, true),
+                $count, $this->parameterSummary($definition, $config), $id === self::NEW_RULE,
             );
         }
 

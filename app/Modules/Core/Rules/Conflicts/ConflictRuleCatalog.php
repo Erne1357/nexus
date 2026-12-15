@@ -31,6 +31,58 @@ final class ConflictRuleCatalog
     }
 
     /**
+     * Los ids de una familia (y, si se pide, solo de las reglas de ese tipo o de ese estado de fábrica), en el orden del
+     * catálogo. Quien necesite «las reglas de salón» las pide aquí en vez de copiar una lista de ids.
+     *
+     * @return list<string>
+     */
+    public static function idsOf(Family $family, ?Kind $kind = null, ?State $defaultState = null): array
+    {
+        return array_values(array_map(
+            fn (ConflictRuleDefinition $rule): string => $rule->id,
+            array_filter(self::build(), fn (ConflictRuleDefinition $rule): bool => $rule->family === $family
+                && ($kind === null || $rule->kind === $kind)
+                && ($defaultState === null || $rule->defaultState === $defaultState)),
+        ));
+    }
+
+    /**
+     * Las reglas blandas (SC-xx), en el orden del catálogo.
+     *
+     * @return list<string>
+     */
+    public static function softIds(): array
+    {
+        return array_values(array_map(
+            fn (ConflictRuleDefinition $rule): string => $rule->id,
+            array_filter(self::build(), fn (ConflictRuleDefinition $rule): bool => $rule->kind === Kind::Soft),
+        ));
+    }
+
+    /**
+     * Las reglas con candado físico (RC-03): solo admiten Bloquea.
+     *
+     * @return list<string>
+     */
+    public static function physicalIds(): array
+    {
+        return array_values(array_map(
+            fn (ConflictRuleDefinition $rule): string => $rule->id,
+            array_filter(self::build(), fn (ConflictRuleDefinition $rule): bool => $rule->lock?->isPhysical() === true),
+        ));
+    }
+
+    /**
+     * Las reglas que se deciden por el departamento que imparte el grupo (RC-02): HC-04, HC-05, HC-06, HC-09 y HC-12.
+     *
+     * @return list<string>
+     */
+    public static function groupScopedIds(): array
+    {
+        return ['HC-04', 'HC-05', 'HC-06', 'HC-09', 'HC-12'];
+    }
+
+    /**
      * Reglas de proceso (HC-14 a HC-21) y umbrales que viven en el código: solo lectura, no configurables.
      *
      * @return list<array{id: string, label: string, summary: string}>

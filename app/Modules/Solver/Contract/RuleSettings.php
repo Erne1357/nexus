@@ -17,9 +17,6 @@ final readonly class RuleSettings
 
     public const int MAX_WARN_WEIGHT = 100;
 
-    /** Choques físicos (RC-03): solo Bloquea. */
-    public const PHYSICAL_RULES = ['HC-01', 'HC-02'];
-
     public const DEFAULT_PRACTICE_SPACE_TYPES = ['laboratorio', 'taller', 'sala_computo'];
 
     /**
@@ -118,7 +115,7 @@ final readonly class RuleSettings
             if ($state === null) {
                 throw ContractException::at($at, 'debe ser uno de: blocks, warns, off');
             }
-            if ($state === RuleState::Warns && in_array((string) $rule, self::PHYSICAL_RULES, true)) {
+            if ($state === RuleState::Warns && in_array((string) $rule, ConflictRuleCatalog::physicalIds(), true)) {
                 throw ContractException::at($at, 'es un choque físico: solo admite blocks');
             }
             $states[(string) $rule] = $state;

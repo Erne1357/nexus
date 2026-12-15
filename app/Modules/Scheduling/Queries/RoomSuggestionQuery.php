@@ -165,7 +165,10 @@ final class RoomSuggestionQuery
         $config = app(RuleConfig::class);
         $teaching = array_values(array_filter([$group->teachingDepartmentId()]));
         $withOwner = array_values(array_filter([$group->teachingDepartmentId(), $room->department_id]));
-        $state = fn (string $rule): RuleState => $config->stateFor($rule, in_array($rule, ['HC-10', 'HC-11'], true) ? $withOwner : $teaching);
+        $state = fn (string $rule): RuleState => $config->stateFor($rule, match ($rule) {
+            'HC-10', 'HC-11' => $withOwner,
+            default => $teaching,
+        });
         // Apagado: ni la entrada ni la penalización; Avisa: entra con hard=false; Bloquea: hard=true.
         $on = fn (string $rule): bool => $state($rule) !== RuleState::Off;
         $hard = fn (string $rule): bool => $state($rule) === RuleState::Blocks;
