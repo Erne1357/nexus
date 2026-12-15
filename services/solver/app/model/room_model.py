@@ -333,18 +333,24 @@ def _key(window: _Window) -> tuple[str, int, int]:
 def _fitting(data: ModelData, window: _Window) -> list[str]:
     """Los salones que le sirven a la ventana, sin contar lo que ocupan las demás ventanas: su campus y sus
     candidatos, la capacidad (HC-05), la práctica (HC-06), sin bloqueo, sin ocupación fija y propio o prestado
-    (`room_reason`); del más chico al más grande. Se calcula una vez por ventana y día."""
+    (`room_reason`); del más chico al más grande. Se calcula una vez por ventana y día.
+
+    Una regla en Avisa también deja fuera al salón que la viola: la fase B nunca introduce un aviso nuevo, porque el
+    costo de la fase A ya midió los que el grupo comete con su salón actual (que `_candidates` siempre conserva)."""
     group = data.groups[window.group_id]
     allowed = set(group.candidate_room_ids)
+    departments = data.group_departments(group)
 
     def fits(room_id: str) -> bool:
         room = data.rooms[room_id]
+        check = data.room_check(room_id, group, window.day, window.start, window.end)
         return (
             room.campus_code == group.campus_code
             and (not allowed or room_id in allowed)
-            and (not data.active("HC-05") or room.capacity >= group.capacity)
-            and (not window.practice or not data.active("HC-06") or data.is_practice_space(room_id))
-            and data.room_reason(room_id, group.department_id, window.day, window.start, window.end, group.id) is None
+            and (not data.enabled("HC-05", departments) or data.fits_capacity(room_id, group))
+            and (not window.practice or not data.enabled("HC-06", departments) or data.is_practice_space(room_id))
+            and check.blocked_by is None
+            and not check.warns
         )
 
     return sorted(

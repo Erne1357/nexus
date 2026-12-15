@@ -4,7 +4,10 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Scheduling\Actions\Agreements\AcceptRoomLoan;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
@@ -71,3 +74,22 @@ it('HC-11: no acepta si el salón tiene un bloqueo vigente en esas horas; uno de
 
     expect(fn () => app(AcceptRoomLoan::class)->handle($blocked, $this->actor))->toThrow(ValidationException::class);
 });
+
+it('HC-11, RC-01: en Avisa o Apagado un bloqueo del salón no impide aceptar el préstamo; HC-02 sí', function (RuleState $state) {
+    RuleSetting::factory()->create(['rule' => 'HC-11', 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+    RoomBlock::factory()->create(['room_id' => $this->loan->room_id, 'term_id' => null, 'day' => $this->loan->day, 'starts_at' => '00:00', 'ends_at' => '23:00']);
+
+    app(AcceptRoomLoan::class)->handle($this->loan, $this->actor);
+
+    expect($this->loan->fresh()->status)->toBe(AgreementStatus::Accepted);
+
+    $other = Group::factory()->create(['term_id' => $this->group->term_id, 'campus_id' => $this->group->campus_id]);
+    $second = InterdepartmentalAgreement::factory()->create([
+        'term_id' => $this->group->term_id, 'campus_id' => $this->group->campus_id, 'group_id' => $this->group->id, 'room_id' => $this->loan->room_id,
+        'day' => 2, 'starts_at' => '10:00', 'ends_at' => '12:00', 'from_department_id' => $this->from->id, 'to_department_id' => $this->to->id,
+    ]);
+    GroupSession::factory()->for($other)->on(2, '10:00', '12:00')->inRoom($second->room)->create();
+
+    expect(fn () => app(AcceptRoomLoan::class)->handle($second, $this->actor))->toThrow(ValidationException::class);
+})->with([RuleState::Warns, RuleState::Off]);

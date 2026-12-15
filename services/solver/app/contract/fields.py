@@ -104,6 +104,7 @@ Time = Annotated[str, BeforeValidator(_time)]
 Flag = Annotated[bool, BeforeValidator(_flag)]
 HardRule = Annotated[str, BeforeValidator(_hard_rule)]
 NonNegativeNumber = Annotated[float, BeforeValidator(_number)]
+WarnWeight = bounded_int(0, 100)
 
 
 def check_ends_after(start: str | None, end: str) -> str:

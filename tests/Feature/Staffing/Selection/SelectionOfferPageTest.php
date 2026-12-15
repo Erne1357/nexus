@@ -778,6 +778,18 @@ it('terminar mi carga fuera del margen pide la casilla y avisa del grupo sin sal
     expect($this->world->entryOf($this->uno)->fresh()->status)->toBe(SelectionEntryStatus::Done);
 });
 
+it('A2, SEL-05: al terminar fuera de la banda un docente de carrera lee «requiere oficio de conformidad», no «honorarios»', function () {
+    TeacherPosition::query()->where('teacher_id', $this->uno->id)->delete();
+    TeacherPosition::factory()->for($this->uno)->medioTiempo()->create(); // 12 h frente a grupo, banda de 10 a 14
+    $long = $this->world->group('L', [[2, '09:00', '10:00']], theory: 17, practice: 0);
+    selectionDrawer($this->uno->user)->call('open', $long->id)->call('take')->assertHasNoErrors();
+
+    Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')
+        ->set('showFinish', true)
+        ->assertSee('Pasas tu banda por 3 h: requiere oficio de conformidad')
+        ->assertDontSee('como honorarios');
+});
+
 it('el jefe asigna a mano fuera de turno', function () {
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
 

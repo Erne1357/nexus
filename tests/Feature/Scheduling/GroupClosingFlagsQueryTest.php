@@ -1,13 +1,14 @@
 <?php
 
-use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
-use App\Modules\Core\Models\Setting;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Scheduling\Queries\GroupClosingFlags;
 use App\Modules\Scheduling\Queries\GroupClosingFlagsQuery;
-use App\Modules\Scheduling\Rules\ClosingWaivedRules;
 use Tests\Support\Staffing\ClosingWorld;
 
 /*
@@ -85,16 +86,27 @@ it('de todo el periodo da los grupos activos de cada campus y departamento', fun
     ])->sortKeys()->all());
 });
 
-it('HC-15 (5 de diciembre de 2026): un HC-03 o un HC-12 guardado no detiene el cierre mientras el parámetro esté encendido', function () {
-    [$typical, $hours, $room] = [$this->world->group(), $this->world->group(), $this->world->group()];
-    foreach (['HC-03' => $typical, 'HC-12' => $hours, 'HC-02' => $room] as $rule => $group) {
-        ScheduleConflict::factory()->create(['rule' => $rule, 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
+it('RC-01 (C7): un choque guardado en Avisa (soft) no cuenta para el cierre; uno en Bloquea (hard) sí (HC-15)', function () {
+    [$warned, $blocked] = [$this->world->group(), $this->world->group()];
+    foreach (['soft' => $warned, 'hard' => $blocked] as $severity => $group) {
+        ScheduleConflict::factory()->create(['rule' => 'HC-01', 'severity' => $severity, 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
     }
-    $stored = fn (): array => $this->flags->ofLoad($this->world->load)->map(fn (GroupClosingFlags $flags): bool => $flags->storedHardConflict)->all();
 
-    expect($stored())->toEqual([$typical->id => false, $hours->id => false, $room->id => true]);
+    expect($this->flags->ofLoad($this->world->load)->map(fn (GroupClosingFlags $flags): bool => $flags->storedHardConflict)->all())
+        ->toEqual([$warned->id => false, $blocked->id => true]);
+});
 
-    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => ClosingWaivedRules::SETTING, 'value' => false]);
+it('RC-01: una fila dura cuenta tal cual aunque su regla hoy esté en Avisa para el departamento del grupo (C5, S8, locked)', function () {
+    // El validador ya resolvió la severidad al guardar (el más estricto entre departamentos, el dueño del salón, o un
+    // candado): HC-04 fuera del límite exterior queda dura y `locked` aunque la regla esté en Avisa.
+    $group = $this->world->group();
+    ScheduleConflict::factory()->create(['rule' => 'HC-04', 'severity' => 'hard', 'group_id' => $group->id, 'term_id' => $group->term_id, 'campus_id' => $group->campus_id, 'department_id' => $group->department_id]);
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
 
-    expect($stored())->toEqual([$typical->id => true, $hours->id => true, $room->id => true]);
+    expect($this->flags->ofLoad($this->world->load)->first()->storedHardConflict)->toBeTrue();
+});
+
+it('C7: el parámetro scheduling.closing_waives_planned_conflicts ya no existe', function () {
+    expect(app(SettingRegistry::class)->find('scheduling.closing_waives_planned_conflicts'))->toBeNull();
 });

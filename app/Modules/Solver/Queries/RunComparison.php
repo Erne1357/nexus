@@ -149,6 +149,25 @@ final readonly class RunComparison
     }
 
     /**
+     * Los avisos cometidos al aceptar (RC-01, reglas en Avisa): se escriben igual, con los títulos de sus grupos.
+     *
+     * @return list<array{rule: string, message: string, groups: list<string>}>
+     */
+    public function warnings(): array
+    {
+        $movable = $this->movable();
+        $rows = [];
+
+        foreach ($this->plan->warnings as $warning) {
+            $titles = array_values(array_map(fn (string $id): string => $movable[$id]['title'], array_filter($warning['group_ids'], fn (string $id): bool => isset($movable[$id]))));
+            sort($titles);
+            $rows[] = ['rule' => $warning['rule'], 'message' => $warning['message'], 'groups' => $titles];
+        }
+
+        return $rows;
+    }
+
+    /**
      * Los avisos de horas (HC-08) que trae la salida, como inputProblems(): solo los de corridas de antes de la tarea
      * 1.50 o de una entrada armada a mano, porque con una entrada de la base el motor ya no los da. Son informativos.
      *

@@ -61,7 +61,7 @@ final readonly class LocalSearch
      */
     public function run(SolverInput $input, Builder $builder, float $deadline, Closure $clock, ?Closure $progress = null): SearchResult
     {
-        $score = new LocalScore($input, $builder->sessions());
+        $score = new LocalScore($input, $builder->sessions(), $builder->warnTotal());
         $initial = $score->total();
         $current = $initial;
         $order = array_map('strval', array_keys($builder->placements()));
@@ -111,6 +111,7 @@ final readonly class LocalSearch
                 } else {
                     $accepted[$move[0]]++;
                     $current += $move[1];
+                    $score->addWarn($move[2]);
                     $idle = 0;
                 }
 
@@ -132,7 +133,7 @@ final readonly class LocalSearch
      * son los bucles largos, miran el reloj en cada paso: si vence el plazo, se queda con lo mejor que encontró.
      *
      * @param  list<string>  $team  si el grupo es el primero de su docente, todos los de ese docente (para desplazarlos)
-     * @return array{'move'|'swap'|'room'|'shift', int}|null
+     * @return array{'move'|'swap'|'room'|'shift', int, int}|null el tipo, el delta del puntaje blando y el del costo de aviso
      */
     private function improve(Builder $builder, LocalScore $score, string $groupId, array $team, int &$evaluated, float $deadline, Closure $clock): ?array
     {
@@ -141,18 +142,27 @@ final readonly class LocalSearch
         [$moves, $blocked] = $builder->alternatives($groupId);
         $best = null;
         $bestDelta = 0;
+        $bestWarn = 0;
+        $track = $builder->hasWarns();
+        $oldWarn = $track ? $builder->warnCostOf($groupId, $current) : 0;
 
         foreach ([...$moves, ...$builder->roomAlternatives($groupId, $current)] as $placement) {
             if ([$placement['option'], $placement['start'], $placement['rooms']] === [$current['option'], $current['start'], $current['rooms']]) {
                 continue;
             }
 
+            $warn = $track ? $builder->warnCostOf($groupId, $placement) - $oldWarn : 0;
+
+            if ($warn > 0) {
+                continue;
+            }
+
             $evaluated++;
             $delta = $score->delta([$groupId => $builder->sessionsFor($groupId, $placement)]);
 
-            if ($delta < $bestDelta) {
+            if ([$warn, $delta] < [$bestWarn, $bestDelta]) {
                 $kind = [$placement['option'], $placement['start']] === [$current['option'], $current['start']] ? 'room' : 'move';
-                [$best, $bestDelta] = [[$kind, [$groupId => $placement]], $delta];
+                [$best, $bestDelta, $bestWarn] = [[$kind, [$groupId => $placement]], $delta, $warn];
             }
         }
 
@@ -170,10 +180,20 @@ final readonly class LocalSearch
             $builder->release($other);
             $mine = $builder->placementAt($groupId, $current['option'], $theirs['start'], $current['tier']);
             $swapped = null;
+            $swapWarn = 0;
+
+            if ($track) {
+                $swapWarn -= $builder->warnCostOf($groupId, $current);
+                $builder->assign($groupId, $current);
+                $swapWarn -= $builder->warnCostOf($other, $theirs);
+                $builder->release($groupId);
+            }
 
             if ($mine !== null) {
+                $swapWarn += $track ? $builder->warnCostOf($groupId, $mine) : 0;
                 $builder->assign($groupId, $mine);
                 $swapped = $builder->placementAt($other, $theirs['option'], $current['start'], $theirs['tier']);
+                $swapWarn += $track && $swapped !== null ? $builder->warnCostOf($other, $swapped) : 0;
                 $builder->release($groupId);
             }
 
@@ -183,16 +203,20 @@ final readonly class LocalSearch
                 continue;
             }
 
+            if ($swapWarn > 0) {
+                continue;
+            }
+
             $evaluated++;
             $delta = $score->delta([$groupId => $builder->sessionsFor($groupId, $mine), $other => $builder->sessionsFor($other, $swapped)]);
 
-            if ($delta < $bestDelta) {
-                [$best, $bestDelta] = [['swap', [$groupId => $mine, $other => $swapped]], $delta];
+            if ([$swapWarn, $delta] < [$bestWarn, $bestDelta]) {
+                [$best, $bestDelta, $bestWarn] = [['swap', [$groupId => $mine, $other => $swapped]], $delta, $swapWarn];
             }
         }
 
         if ($team !== []) {
-            [$best, $bestDelta] = $this->shiftTeam($builder, $score, $team, $current, $best, $bestDelta, $evaluated, $deadline, $clock);
+            [$best, $bestDelta, $bestWarn] = $this->shiftTeam($builder, $score, $team, $current, $best, $bestDelta, $bestWarn, $evaluated, $deadline, $clock);
         }
 
         if ($best === null) {
@@ -217,7 +241,7 @@ final readonly class LocalSearch
 
         $score->apply($changes);
 
-        return [$kind, $bestDelta];
+        return [$kind, $bestDelta, $bestWarn];
     }
 
     /**
@@ -228,9 +252,9 @@ final readonly class LocalSearch
      * @param  list<string>  $team
      * @param  array{option: array<int, int>, start: int, rooms: array<int, string|null>, practice: array<int, int>, tier: int}  $first
      * @param  array{string, array<string, array<string, mixed>>}|null  $best
-     * @return array{array{string, array<string, array<string, mixed>>}|null, int}
+     * @return array{array{string, array<string, array<string, mixed>>}|null, int, int}
      */
-    private function shiftTeam(Builder $builder, LocalScore $score, array $team, array $first, ?array $best, int $bestDelta, int &$evaluated,
+    private function shiftTeam(Builder $builder, LocalScore $score, array $team, array $first, ?array $best, int $bestDelta, int $bestWarn, int &$evaluated,
         float $deadline, Closure $clock): array
     {
         $originals = [$team[0] => $first];
@@ -243,10 +267,25 @@ final readonly class LocalSearch
             $builder->release($id);
         }
 
+        $track = $builder->hasWarns();
+        $oldWarn = 0;
+
+        if ($track) {
+            foreach ($team as $id) {
+                $oldWarn += $builder->warnCostOf($id, $originals[$id]);
+                $builder->assign($id, $originals[$id]);
+            }
+
+            foreach ($team as $id) {
+                $builder->release($id);
+            }
+        }
+
         $reach = $builder->dayUnits($team[0]);
 
         for ($units = -$reach; $units <= $reach && $clock() < $deadline; $units++) {
             $placed = [];
+            $newWarn = 0;
 
             foreach ($units === 0 ? [] : $team as $id) {
                 $placement = $builder->shifted($id, $originals[$id], $units);
@@ -255,6 +294,7 @@ final readonly class LocalSearch
                     break;
                 }
 
+                $newWarn += $track ? $builder->warnCostOf($id, $placement) : 0;
                 $builder->assign($id, $placement);
                 $placed[$id] = $placement;
             }
@@ -269,8 +309,8 @@ final readonly class LocalSearch
 
                 $delta = $score->delta($changes);
 
-                if ($delta < $bestDelta) {
-                    [$best, $bestDelta] = [['shift', $placed], $delta];
+                if ($newWarn - $oldWarn <= 0 && [$newWarn - $oldWarn, $delta] < [$bestWarn, $bestDelta]) {
+                    [$best, $bestDelta, $bestWarn] = [['shift', $placed], $delta, $newWarn - $oldWarn];
                 }
             }
 
@@ -283,6 +323,6 @@ final readonly class LocalSearch
             $builder->assign($id, $originals[$id]);
         }
 
-        return [$best, $bestDelta];
+        return [$best, $bestDelta, $bestWarn];
     }
 }

@@ -13,7 +13,7 @@ use App\Modules\Scheduling\Validation\Violation;
  * `scheduling.weekly_hours_tolerance` (0 sin configurar). Un grupo sin sesiones no se revisa (el tablero lo cuenta como
  * «sin horario»), ni el de una modalidad sin bloques de tiempo.
  */
-final class WeeklyHours implements Constraint
+final class WeeklyHours implements Constraint, GroupTotalRule
 {
     public function rule(): string
     {

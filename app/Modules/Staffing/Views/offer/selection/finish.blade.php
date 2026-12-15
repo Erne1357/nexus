@@ -53,7 +53,11 @@
                 <div>
                     <p class="font-semibold">{{ $band === 'under' ? 'Te faltan '.($low - $hours).' h para tu margen' : 'Pasas tu margen por '.($hours - $high).' h' }}</p>
                     @if ($band === 'over')
-                        <p data-testid="selection-finish-extra">Te pasas de tus horas de nombramiento: {{ $hours - $high }} h extra quedan a consideración de tu jefe de departamento como honorarios.</p>
+                        @if ($data['career_plaza'] ?? false)
+                            <p data-testid="selection-finish-extra">Pasas tu banda por {{ $hours - $high }} h: requiere oficio de conformidad.</p>
+                        @else
+                            <p data-testid="selection-finish-extra">Te pasas de tus horas de nombramiento: {{ $hours - $high }} h extra quedan a consideración de tu jefe de departamento como honorarios.</p>
+                        @endif
                     @else
                         <p>Es responsabilidad del docente cubrir sus horas frente a grupo de acuerdo con su plaza.</p>
                     @endif

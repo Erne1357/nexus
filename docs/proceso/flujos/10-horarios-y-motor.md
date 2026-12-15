@@ -357,7 +357,7 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 
 - `HC-01` — un docente no da dos sesiones a la vez en ningún campus: la base lo rechaza, el editor no guarda la sesión y el motor no escribe nada si queda.
 - `HC-02` — un salón no tiene dos sesiones a la vez: la base lo rechaza; al mover una sesión a una hora donde su salón está ocupado, la sesión pierde el salón.
-- `HC-03` — el alumno tipo (plan, semestre y campus) y cada paquete de primer semestre necesitan una combinación sin empalmes: choque duro que se guarda marcado. Con `scheduling.closing_waives_planned_conflicts` encendido no veta el cierre ni la publicación, ni pasar la carga a asignación.
+- `HC-03` — el alumno tipo (plan, semestre y campus) y cada paquete de primer semestre necesitan una combinación sin empalmes: choque duro que se guarda marcado. De fábrica está en Avisa (C7): no veta el cierre ni la publicación, ni pasar la carga a asignación; en Bloquea sí.
 - `HC-04` — día del perfil de la modalidad, dentro de su ventana y alineado a sus bloques: se revisa antes de validar y rechaza la sesión.
 - `HC-05` — la capacidad no pasa la del salón: se guarda marcado; `SetGroupCapacity` no sube la capacidad más que el salón más chico.
 - `HC-06`, `HC-10`, `HC-11` — tipo de salón, préstamo aceptado y bloqueos: se guardan marcados. «Otro departamento» en HC-10 es cualquiera distinto del que imparte el grupo (GD-01).
@@ -366,9 +366,9 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 - `HC-07` — los cupos más lo apartado no pasan la capacidad: `SetGroupCapacity` no baja de ahí y el validador lo marca.
 - `HC-08` — horas del docente contra su banda: aviso, no choque, para lo que deciden las personas; duro solo en la entrada del motor.
 - `HC-09` — disponibilidad del docente: choque duro marcado; la celda del editor «choca».
-- `HC-12` — horas semanales de las sesiones igual a las de la materia, con tolerancia: no revisa grupos sin sesiones, no marca celdas y, mientras el parámetro de HC-15 esté encendido, no veta el cierre ni el paso o el regreso a Asignación.
+- `HC-12` — horas semanales de las sesiones igual a las de la materia, con tolerancia: no revisa grupos sin sesiones, no marca celdas y, mientras esté en Avisa (de fábrica, C7), no veta el cierre ni el paso o el regreso a Asignación.
 - `HC-13` — materia activa, plan en uso (activo o con alumnos activos, CV20) y carrera ofrecida en el campus: choque duro; `MoveGroupToCampus` lo exige.
-- `HC-15` — para cerrar y publicar: cero choques duros (sin contar HC-03 ni HC-12 mientras `scheduling.closing_waives_planned_conflicts` esté encendido, su valor por omisión) y grupos con horario, docente y salón (o justificados). «Choques y avance» cuenta los pendientes por grupo sin esa exención y sin las justificaciones.
+- `HC-15` — para cerrar y publicar: cero choques en Bloquea (HC-03 y HC-12 de fábrica están en Avisa y no cuentan) y grupos con horario, docente y salón (o justificados). «Choques y avance» cuenta los pendientes por grupo con ese mismo criterio y sin las justificaciones.
 - `HC-22` — tope de la plaza administrativa y con honorarios: choque duro.
 - `SC-09` — traslado justo entre campus: aviso en los dos grupos. Las demás `SC` solo las puntúa el motor (pesos en `solver.soft_weights`).
 - `GN-01` — nombre propio de un grupo, solo por consola; la clave ya no sigue a la hora.
@@ -389,9 +389,9 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 - **Ranking:** Staffing escucha `GroupsCreated`, `GroupScheduleChanged`, `GroupCancelled` y `GroupTeacherChanged`
   ([flujo 12](12-asignacion-docente.md)).
 - **Vetos de la carga:** `BlockStaffingWithHardConflicts` valida en el momento y veta pasar a asignación (desde
-  propuesta o ajustes) con choques duros (sin HC-03 ni HC-12 mientras el parámetro de HC-15 esté encendido) y, en una modalidad con bloques de tiempo, con grupos sin
+  propuesta o ajustes) con choques duros (sin HC-03 ni HC-12 mientras estén en Avisa, de fábrica, C7; el veto cuenta solo los choques en Bloquea, RC-01) y, en una modalidad con bloques de tiempo, con grupos sin
   sesiones; `BlockClosingWithPendingGroups` y `ClosingBlockersQuery` vetan el cierre (desde asignación o re-análisis) y
-  la publicación (desde cerrada o aprobada), sin contar HC-03 ni HC-12 mientras el parámetro de HC-15 esté encendido; `ConfirmGroupsOnLoadClosing` confirma los grupos al cerrar ([flujo 09](09-estados-de-la-carga.md) y
+  la publicación (desde cerrada o aprobada), sin contar HC-03 ni HC-12 mientras estén en Avisa (de fábrica, C7; el veto cuenta solo los choques en Bloquea, RC-01); `ConfirmGroupsOnLoadClosing` confirma los grupos al cerrar ([flujo 09](09-estados-de-la-carga.md) y
   [flujo 15](15-validacion-cierre-y-aprobacion.md)).
 - **Motor:** `RunSolver` y `ApplySolverRunJob` en cola, con avisos `SolverRunFinished` y `SolverRunApplied` (campana)
   a quien lanzó o aceptó; al jefe y al jefe de proyecto docente, con su perfil activo, la campana no les muestra avisos
@@ -404,7 +404,7 @@ compartidos y los préstamos se reconstruyen en [Cupos, acuerdos y salones](11-c
 
 - Actions de grupos: `app/Modules/Scheduling/Actions/TeachingDepartment/SetGroupTeachingDepartment.php` (GD-01; regla de salón propio en `Rules/RoomOwnership.php`), `app/Modules/Scheduling/Actions/CreateGroupsFromProposal.php`, `AssignGroupCode.php`, `SetGroupCode.php`, `SetGroupCapacity.php`, `MoveGroupToCampus.php`, `CancelGroup.php`, `JustifyGroup.php`, `JustifyGroups.php`, `ImportLoadProjection.php`.
 - Actions de sesiones: `app/Modules/Scheduling/Actions/Sessions/PlaceGroupSession.php`, `UpdateGroupSession.php`, `RemoveGroupSession.php`, `ReplaceGroupSessions.php`; reglas comunes en `app/Modules/Scheduling/Rules/SessionRules.php` y `Rules/LoadEditability.php`.
-- Validador: `app/Modules/Scheduling/Validation/ScheduleValidator.php`, `Rules/Constraints/*`, `Actions/SyncScheduleConflicts.php`, `Jobs/RecomputeScheduleConflicts.php`, `Listeners/QueueConflictRecompute.php`, `Rules/ClosingWaivedRules.php`.
+- Validador: `app/Modules/Scheduling/Validation/ScheduleValidator.php`, `Rules/Constraints/*`, `Actions/SyncScheduleConflicts.php`, `Jobs/RecomputeScheduleConflicts.php`, `Listeners/QueueConflictRecompute.php`.
 - Pantallas: `app/Modules/Scheduling/Livewire/pages/schedule-editor/`, `Livewire/components/session-drawer/`, `Livewire/components/group-drawer/`, `Livewire/pages/conflicts/`; consultas `Queries/ScheduleEditorQuery.php`, `GroupFitQuery.php`, `ConflictBoardQuery.php`.
 - Enums y policy: `app/Modules/Scheduling/Enums/GroupStatus.php`, `SessionKind.php`, `ConflictSeverity.php`, `SchedulingPermission.php`; `Policies/GroupPolicy.php`; permisos y menú en `SchedulingServiceProvider.php`.
 - Consola: `app/Modules/Scheduling/Console/ImportLoadProjectionCommand.php`, `SetGroupCodeCommand.php`, `RecomputeConflicts.php`; `app/Modules/Solver/Console/PruneSolverRunFilesCommand.php`.

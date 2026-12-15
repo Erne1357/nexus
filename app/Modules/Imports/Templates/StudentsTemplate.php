@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
  * carrera, plan y campus una vez por corrida. Al terminar el lote despacha el recálculo del progreso.
  *
  * `modality` (presencial, a distancia, «EAD» o mixta) es del alumno y se guarda como la modalidad del catálogo: presencial
- * es `PRES`; a distancia, «EAD» y mixta, `EAD`; sin ella, `PRES` (MS7, supuesto por confirmar). Es del alumno y `status_reason` es el motivo del
+ * es `PRES`; a distancia, «EAD» y mixta, `EAD`; sin ella, `PRES` (MS7, confirmado el 14 de diciembre de 2026, A5). Es del alumno y `status_reason` es el motivo del
  * SII (BD1, BT1, TIT…), que se guarda junto al estatus de Nexus y se escribe en mayúsculas (D12 y D15, confirmados
  * el 5 de noviembre de 2026; lo de «EAD» y las mayúsculas, supuesto por confirmar). Como los demás campos, un
  * cambio no los pisa con vacío. `active` (el SII lo da por estatus: inscritos y bajas temporales cuentan como activos)
@@ -58,7 +58,7 @@ class StudentsTemplate extends ImportTemplate
     /** @var array<string, string|null> id de modalidad por clave, en esta corrida */
     private array $modalities = [];
 
-    /** Texto de la modalidad (sin acentos, en minúsculas y con guion bajo) → clave del catálogo (MS7, supuesto por confirmar). */
+    /** Texto de la modalidad (sin acentos, en minúsculas y con guion bajo) → clave del catálogo (MS7, confirmado el 14 de diciembre de 2026, A5). */
     private const array MODALITY_CODES = [
         'presencial' => 'PRES',
         'distancia' => 'EAD',

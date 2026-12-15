@@ -106,6 +106,7 @@ describe('lista', function () {
             return count(DB::getQueryLog());
         })->call($this);
 
+        $count(); // calienta RuleConfig (HC-23), que carga sus reglas una sola vez por solicitud
         $small = $count();
 
         foreach (range(1, 40) as $n) {

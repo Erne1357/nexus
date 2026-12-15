@@ -39,9 +39,9 @@ def fixtures_dir() -> Path:
     return path
 
 
-def fixture_files(name: str) -> list[Path]:
-    """Los `input.json` o `output.json` de cada instancia de la versión 1."""
-    return sorted((fixtures_dir() / "v1").glob(f"*/{name}.json"))
+def fixture_files(name: str, version: str = "v1") -> list[Path]:
+    """Los `input.json` o `output.json` de cada instancia de la versión de contrato indicada."""
+    return sorted((fixtures_dir() / version).glob(f"*/{name}.json"))
 
 
 def load(path: Path) -> dict[str, Any]:

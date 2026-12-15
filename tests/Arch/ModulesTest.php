@@ -251,3 +251,13 @@ test('module queries and components look up keys through KeyLookup', function (s
 arch('nobody uses spatie/permission')
     ->expect('Spatie\\Permission')
     ->not->toBeUsed();
+
+arch('Core guidelines depend only on Core guidelines and Laravel')
+    ->expect('App\\Modules\\Core\\Guidelines')
+    ->not->toUse([
+        'App\\Modules\\Core\\Models',
+        'App\\Modules\\Core\\Actions',
+        'App\\Modules\\Core\\Queries',
+        'App\\Modules\\Core\\Livewire',
+        'Illuminate\\Support\\Facades\\DB',
+    ]);

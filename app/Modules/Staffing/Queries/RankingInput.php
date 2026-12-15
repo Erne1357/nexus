@@ -23,7 +23,7 @@ final readonly class RankingInput
         public bool $fromOtherDepartment,
     ) {}
 
-    public function toCandidate(bool $noHours, bool $clash, bool $unavailable, ?int $remainingHours, bool $tightTravel = false, bool $bandAccepted = false, bool $noRoom = false): RankingCandidate
+    public function toCandidate(bool $noHours, bool $clash, bool $unavailable, ?int $remainingHours, bool $tightTravel = false, bool $bandAccepted = false, bool $noRoom = false, bool $tooManySubjects = false, bool $subjectCap = false): RankingCandidate
     {
         return new RankingCandidate(
             $this->teacherId,
@@ -40,6 +40,8 @@ final readonly class RankingInput
             $tightTravel,
             $bandAccepted,
             $noRoom,
+            $tooManySubjects,
+            $subjectCap,
         );
     }
 }

@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * horas administrativas y el tope de 42 h vigente; con plaza docente (PL-04, tarea 1.81) sus horas extra y el tope con
  * honorarios vigente (44 h). Tabla derivada para tableros y HC-08.
  */
-#[Fillable(['teacher_id', 'term_id', 'base_hours', 'teaching_hours', 'band_limit_hours', 'honorarios_cap_hours', 'administrative_hours', 'administrative_cap_hours', 'extra_hours', 'with_honorarios_max_hours', 'external_hours', 'assigned_hours', 'limit_hours', 'remaining_hours', 'groups_count', 'computed_at'])]
+#[Fillable(['teacher_id', 'term_id', 'base_hours', 'teaching_hours', 'band_limit_hours', 'honorarios_cap_hours', 'administrative_hours', 'administrative_cap_hours', 'extra_hours', 'with_honorarios_max_hours', 'honorarios_eligible', 'external_hours', 'assigned_hours', 'limit_hours', 'remaining_hours', 'groups_count', 'computed_at'])]
 #[UseFactory(TeacherTermLoadFactory::class)]
 class TeacherTermLoad extends Model
 {
@@ -40,6 +40,7 @@ class TeacherTermLoad extends Model
             'administrative_cap_hours' => 'integer',
             'extra_hours' => 'integer',
             'with_honorarios_max_hours' => 'integer',
+            'honorarios_eligible' => 'boolean',
             'external_hours' => 'integer',
             'assigned_hours' => 'integer',
             'limit_hours' => 'integer',

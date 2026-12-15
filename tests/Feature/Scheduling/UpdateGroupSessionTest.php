@@ -6,9 +6,12 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -70,6 +73,19 @@ it('mueve la sesión de día y hora, le cambia el tipo y conserva el salón si s
         ->ends_at->toBe('12:00:00')
         ->kind->toBe(SessionKind::Practica)
         ->room_id->toBe($this->room->id);
+});
+
+it('HC-04: con la regla relajada, mover una sesión respeta el límite exterior de 7:00 a 22:00', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+
+    moveSession($this->session, 2, '21:00', '22:00');
+
+    expect($this->session->fresh()->starts_at)->toBe('21:00:00')
+        ->and(fn () => moveSession($this->session, 2, '06:00', '07:00'))
+        ->toThrow(ValidationException::class, 'art. 157')
+        ->and(fn () => moveSession($this->session, 2, '21:00', '23:00'))
+        ->toThrow(ValidationException::class, 'art. 157');
 });
 
 it('HC-02: si a la nueva hora otro grupo ocupa el salón, mueve la sesión sin salón y lo dice en el resultado', function () {

@@ -88,6 +88,7 @@ final class TeacherWeeklyLoadQuery implements TeacherWeeklyLoad
                 'teaching_hours' => $hours['teaching'], 'band_from' => $hours['band_from'], 'band_to' => $hours['band_to'],
                 'honorarios_cap' => $hours['honorarios_cap'], 'assigned_hours' => $hours['assigned'], 'external_hours' => $hours['external'],
                 'over_band' => $hours['over_band'], 'accepted' => $hours['accepted'],
+                'extra_hours' => $hours['extra'], 'honorarios_eligible' => $hours['honorarios_eligible'],
             ]) : TeacherHourLimit::administrativeNotice($administrative)),
         ];
     }

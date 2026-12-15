@@ -2,7 +2,7 @@
 
 namespace App\Modules\Solver\Contract;
 
-/** La salida del motor de horarios, versión 1 (docs/arquitectura/solver.md, «Contrato JSON»). */
+/** La salida del motor de horarios, versiones 1 y 2 (docs/arquitectura/solver.md, «Contrato JSON»). */
 final readonly class SolverOutput
 {
     /**
@@ -12,6 +12,7 @@ final readonly class SolverOutput
      * @param  list<HardViolation>  $hardViolations  Vacía para `optimal` y `feasible`.
      * @param  list<RelaxedRule>  $relaxedRules
      * @param  list<string>  $log
+     * @param  list<RuleWarning>  $warnings  Choques cometidos en Avisa (v2); puede acompañar un `optimal`.
      */
     public function __construct(
         public int $version,
@@ -25,6 +26,7 @@ final readonly class SolverOutput
         public array $relaxedRules,
         public RunMetrics $metrics,
         public array $log,
+        public array $warnings = [],
     ) {}
 
     /**
@@ -33,8 +35,8 @@ final readonly class SolverOutput
     public static function fromArray(array $data, string $path = ''): self
     {
         $version = ContractFields::int($data, 'version', $path, 0);
-        if ($version !== SolverInput::VERSION) {
-            throw ContractException::at(ContractFields::path($path, 'version'), 'versión no soportada: '.$version.' (se soporta '.SolverInput::VERSION.')');
+        if (! in_array($version, SolverInput::SUPPORTED_VERSIONS, true)) {
+            throw ContractException::at(ContractFields::path($path, 'version'), 'versión no soportada: '.$version.' (se soporta 1 o 2)');
         }
 
         $status = ContractFields::enum($data, 'status', $path, RunStatus::class);
@@ -55,6 +57,7 @@ final readonly class SolverOutput
             ContractFields::objects($data, 'relaxed_rules', $path, RelaxedRule::class, false),
             RunMetrics::fromArray(ContractFields::object($data, 'metrics', $path), ContractFields::path($path, 'metrics')),
             ContractFields::strings($data, 'log', $path, false),
+            ContractFields::objects($data, 'warnings', $path, RuleWarning::class, false),
         );
     }
 
@@ -65,7 +68,7 @@ final readonly class SolverOutput
     {
         $each = fn (array $list): array => array_map(fn (object $o): array => $o->toArray(), $list);
 
-        return [
+        $array = [
             'version' => $this->version,
             'run_id' => $this->runId,
             'status' => $this->status->value,
@@ -78,5 +81,11 @@ final readonly class SolverOutput
             'metrics' => $this->metrics->toArray(),
             'log' => $this->log,
         ];
+
+        if ($this->warnings !== []) {
+            $array = [...array_slice($array, 0, 7, true), 'warnings' => $each($this->warnings), ...array_slice($array, 7, null, true)];
+        }
+
+        return $array;
     }
 }

@@ -95,7 +95,20 @@ describe('vista por materia', function () {
             ->and(lastToastOf($page))->type->toBe('warning')->title->toBe('Asignaste a Ana Ruiz')
             ->and(lastToastOf($page)['description'])->toContain('Lugar 1 de 4')
             ->toContain('Ana Ruiz pasa su banda de horas frente a grupo (22 h, de 20 a 24): lleva ')
-            ->toContain('h extra · honorarios por autorizar (jefe de depto).');
+            ->toContain('Pasa su banda, requiere oficio de conformidad.')
+            ->not->toContain('honorarios por autorizar');
+    });
+
+    it('A2, HC-08: el docente de asignatura que pasa su banda conserva «honorarios por autorizar» en el aviso', function () {
+        $subject = $this->world->teacher('Eva Mora', [10]);
+        $group = $this->world->group($this->poo, $this->isc, 'K', 2, [[1, '10:00', '11:00']]);
+        $this->world->rank($group, [$subject]);
+        TeacherExternalLoad::query()->create(['teacher_id' => $subject->id, 'term_id' => $group->term_id, 'source' => 'UACJ', 'hours' => 22]);
+
+        $page = assignPage($this->jefe)->call('assign', $group->id, $subject->id, 'tarjetas');
+
+        expect(lastToastOf($page)['description'])->toContain('Eva Mora pasa su ')->toContain('honorarios por autorizar (jefe de depto)')
+            ->not->toContain('requiere oficio de conformidad');
     });
 
     it('HC-16: fuera del primer lugar pide el motivo con su lugar y no asigna sin él', function () {

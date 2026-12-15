@@ -63,7 +63,7 @@
 
     @if ($detail['mixedRooms'] !== [])
         <section class="py-3" aria-labelledby="{{ $prefix }}-mixedRooms" data-testid="notice-mixedRooms">
-            <h3 id="{{ $prefix }}-mixedRooms" class="mb-1 flex items-center gap-2 font-semibold"><x-icon name="o-building-office-2" class="h-5 w-5 text-info" aria-hidden="true" />Salones distintos <x-core::status-badge tone="info" icon="" :label="(string) count($detail['mixedRooms'])" class="font-mono" /><span class="text-sm font-normal text-neutral">aviso, no impide cerrar</span></h3>
+            <h3 id="{{ $prefix }}-mixedRooms" class="mb-1 flex items-center gap-2 font-semibold"><x-icon name="o-building-office-2" class="h-5 w-5 text-info" aria-hidden="true" />Salones distintos{{ ($detail['maxRooms'] ?? 1) > 1 ? ' (más de '.$detail['maxRooms'].')' : '' }} <x-core::status-badge tone="info" icon="" :label="(string) count($detail['mixedRooms'])" class="font-mono" /><span class="text-sm font-normal text-neutral">aviso, no impide cerrar</span></h3>
             <ul class="grid {{ $wide ?? false ? '@2xl:grid-cols-2 @5xl:grid-cols-3' : '' }}">
                 @foreach ($detail['mixedRooms'] as $g)
                     <li wire:key="{{ $prefix }}-mixedRooms-{{ $g['id'] }}" @class(['flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-base-300/60 py-1.5 pe-2 last:border-b-0', 'ps-2' => $g['teacher_id'] === null, 'ps-4 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $g['teacher_id'] !== null])>

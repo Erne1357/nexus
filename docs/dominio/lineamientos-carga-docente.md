@@ -55,4 +55,17 @@ La categoría de cada plaza se guarda en `teacher_positions.category` (la import
 
 ## Horas extra y honorarios (tarea 1.81, PL-04)
 
-Lo que pasa de las horas frente a grupo más 2 (art. 147) son **horas extra**. Se pagan como honorarios solo si el jefe de departamento las autoriza en Nexus (decisión del usuario, 27 de noviembre de 2026); sin autorización el docente firma el oficio de conformidad y no se le pagan. Las horas de la plaza más las extra no pueden pasar de **44 h** (TC de 40 h con hasta 4 h de honorarios), parámetro `staffing.max_hours_with_honorarios`; la plaza administrativa sigue con 42 h (PL-03). Quien tiene un nombramiento de jefe de departamento, subdirección o dirección no puede tener honorarios. El oficio de conformidad todavía no se construye. Reglas: PL-04 y HC-22 en `reglas-de-negocio.md`.
+Lo que pasa de las horas frente a grupo más 2 (art. 147) son **horas extra**. Por la resolución A2 (confirmado el 14 de diciembre de 2026; ver al pie), las horas extra y los honorarios aplican **solo a quien no tiene plaza de carrera**: se pagan como honorarios si el jefe de departamento las autoriza en Nexus (decisión del usuario, 27 de noviembre de 2026); sin autorización el docente firma el oficio de conformidad y no se le pagan. Al docente de carrera que pasa su banda se le pide oficio de conformidad y no se le aplica el tope de 44 h ni se le pagan honorarios. Para quien sí aplica, las horas de la plaza más las extra no pueden pasar de **44 h** (TC de 40 h con hasta 4 h de honorarios), parámetro `staffing.max_hours_with_honorarios`; la plaza administrativa sigue con 42 h (PL-03). Quien tiene un nombramiento de jefe de departamento, subdirección o dirección no puede tener honorarios. El oficio de conformidad todavía no se construye. Reglas: PL-04 y HC-22 en `reglas-de-negocio.md`.
+
+## Resoluciones de la auditoría del 14 de diciembre de 2026
+
+Decisiones del usuario sobre los lineamientos del TecNM frente a Nexus (confirmado el 14 de diciembre de 2026). El detalle vive en las reglas que cita cada línea, en `reglas-de-negocio.md`.
+
+- **A1** (`reglamento-docente-tecnm#art-147`): la banda de ±2 h frente a grupo es una excepción aprobada por el ITCJ; Nexus avisa y deja pasar con oficio de conformidad. El registro del oficio en Nexus es tarea futura. Regla: HC-08.
+- **A2** (`reglamento-docente-tecnm#art-147`): las horas de honorarios existen solo para quien no tiene plaza de carrera; a un docente de carrera que pasa su banda se le pide oficio de conformidad. Reglas: HC-08, HC-22, PL-04, SEL-05.
+- **A3** (`reglamento-docente-tecnm#art-13` y `#art-155`): una plaza de asignatura de más de 19 h se acepta, pero se avisa. Regla: PL-05.
+- **A4** (`reglamento-docente-tecnm#art-157`): el horario de lunes a viernes de 7:00 a 22:00 admite otro por convenio institucional; el sábado de EAD y de los campus que lo traen se documenta así. Reglas: PS-01, MS2.
+- **A5** (Circular M00/045/2024 del TecNM): el alumno mixto se registra como EAD; excepción documentada, a revisar en la fase 10. Regla: MS7.
+- **A6** (Calendario Académico TecNM 2026-2027): `20263` va del 24 de agosto al 11 de diciembre de 2026 y `20271`, del 25 de enero al 28 de mayo de 2027. Regla: TP-01.
+- **A7** (aviso de privacidad del TecNM): la foto del personal y del alumno se queda en la ficha y en el organigrama como parte de la finalidad de identificación. Reglas: AC-22, CO-03, CO-06, CO-10.
+- **C6** (`reglamento-docente-tecnm#art-155` y `#art-156`): HC-24 (hasta 3 materias distintas por docente) lleva candado por esos artículos. Regla: HC-24.

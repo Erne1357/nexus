@@ -109,7 +109,8 @@ final class AssignTeacher
                 throw ValidationException::withMessages(['teacher' => array_values(array_map(fn (Violation $violation): string => $violation->message, array_filter($result->violations(), fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard)))]);
             }
 
-            $notice = $result->forRule('HC-08')[0]->message ?? null;
+            // Avisos blandos que se muestran al asignar: HC-08 (oficio pendiente) y HC-24 (más de 3 materias distintas).
+            $notice = implode(' ', array_filter([$result->forRule('HC-08')[0]->message ?? null, $result->forRule('HC-24')[0]->message ?? null])) ?: null;
 
             $assignment = $this->record->handle($group, $teacher, $actor, $reason, $position, $size);
 

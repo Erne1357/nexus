@@ -164,6 +164,20 @@ it('SV-05: escribe solo lo diferente, con bitácora por grupo, deja la corrida a
         ->and(Cache::get(SyncScheduleConflicts::stampKey($this->term->id, $this->pres->id)))->not->toBeNull();
 });
 
+it('RC-01: aceptar una corrida con avisos escribe los horarios y guarda los avisos en la bitácora', function () {
+    $run = doneSolverRun([$this->placing->id => [[3, '10:00', '12:00']]], [
+        'version' => 2,
+        'warnings' => [['rule' => 'HC-09', 'group_ids' => [$this->placing->id], 'message' => 'Aviso del motor.']],
+    ]);
+
+    $summary = applySolverRun($run);
+
+    expect(appliedSessionsOf($this->placing))->toBe(['3 10:00-12:00'])
+        ->and($summary['warnings'])->toHaveCount(1)
+        ->and($summary['warnings'][0]['rule'])->toBe('HC-09')
+        ->and(Activity::query()->where('subject_id', $run->id)->where('event', 'applied')->sole()->properties['summary']['warnings'])->toHaveCount(1);
+});
+
 it('SV-06: los grupos sin acomodar y los de una violación dura se quedan como estaban, con su motivo', function () {
     $summary = applySolverRun(standardRun());
 

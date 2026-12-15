@@ -65,9 +65,9 @@ final class UpdateGroupSession
 
             $this->validator->forget();
             $check = $this->validator->checkSession($group, new SessionCandidate($day, $startsAt, $endsAt, $session->room_id, $kind, $session->id));
-            $this->rules->ensureNoOverlaps($check, $session->id, ['HC-01']);
+            $this->rules->ensureNoOverlaps($check, $session->id, 'HC-01');
 
-            $roomDropped = $session->room_id !== null && $this->rules->overlapsOf($check, $session->id, ['HC-02']) !== [];
+            $roomDropped = $session->room_id !== null && $this->rules->overlapsOf($check, $session->id, 'HC-02') !== [];
             $roomId = $roomDropped ? null : $session->room_id;
 
             if (! $roomDropped && $old === [...$old, 'day' => $day, 'starts_at' => $startsAt, 'ends_at' => $endsAt, 'kind' => $kind->value]) {

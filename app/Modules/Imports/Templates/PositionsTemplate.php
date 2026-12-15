@@ -5,6 +5,7 @@ namespace App\Modules\Imports\Templates;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherPosition;
+use App\Modules\Faculty\Rules\PositionRules;
 use App\Modules\Faculty\Rules\TeacherRules;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -114,6 +115,10 @@ class PositionsTemplate extends ImportTemplate
         if (! $kind->allows($row['base_hours'])) {
             $expected = $kind->fixedHours() === null ? 'de 1 a '.PositionKind::MAX_HOURS : (string) $kind->fixedHours();
             $issues = $issues->withError('base_hours', "Una plaza de {$kind->label()} tiene {$expected} horas base, no {$row['base_hours']}.");
+        }
+
+        if ($kind->allows($row['base_hours']) && PositionRules::exceedsAssignmentLimit($kind, $row['base_hours'])) {
+            $issues = $issues->withWarning('base_hours', PositionRules::assignmentLimitNotice($row['base_hours']));
         }
 
         if ($row['valid_from'] !== null && $row['valid_to'] !== null && $row['valid_to'] < $row['valid_from']) {

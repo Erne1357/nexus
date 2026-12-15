@@ -170,3 +170,10 @@ it('PL-01: la categoría se guarda, va en mayúsculas y vacía no pisa la que ya
     expect(TeacherPosition::query()->where('teacher_id', $this->teacher->id)->sole()->category)->toBe('E3817')
         ->and($this->template->validate(positionRow(['category' => 'xx']), $this->context)->errors)->toHaveKey('category');
 });
+
+it('PL-05: importar una plaza de asignatura de 30 h da un aviso en base_hours y no un error', function () {
+    $issues = $this->template->validate(positionRow(['kind' => 'ASIGNATURA', 'base_hours' => '30']), $this->context);
+
+    expect($issues->hasWarnings())->toBeTrue()
+        ->and($issues->hasErrors())->toBeFalse();
+});

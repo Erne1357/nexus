@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\AcademicLoad\Queries\ReanalysisRow;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Demand\Enums\DemandBalance;
 use App\Modules\Demand\Rules\DemandSettings;
 use App\Modules\Scheduling\Enums\ReanalysisSuggestionKind;
@@ -68,9 +69,9 @@ function advisorOpening(array $careers = ['ISIC', 'IIND'], int $capacity = 35): 
  * @param  list<AdvisorGroup>  $groups
  * @return array<string, ReanalysisSuggestion>
  */
-function adviseBlock(array $rows, array $groups, ?NewGroupBase $opening = null): array
+function adviseBlock(array $rows, array $groups, ?NewGroupBase $opening = null, ?RuleConfig $rules = null): array
 {
-    $suggestions = (new ReanalysisAdvisor)->advise($rows, $groups, [], DemandSettings::fromValues([]), $opening);
+    $suggestions = (new ReanalysisAdvisor)->advise($rows, $groups, [], DemandSettings::fromValues([]), $opening, $rules);
 
     return array_column(array_map(fn (ReanalysisSuggestion $suggestion): array => [$suggestion->key, $suggestion], $suggestions), 1, 0);
 }
@@ -281,4 +282,59 @@ it('deja de sugerir en cuanto la carrera queda dentro del umbral (RA-04)', funct
 
 it('una carrera ajustada no da sugerencias', function () {
     expect(adviseBlock([advisorRow('ISIC', 44)], [advisorGroup('A', 40, ['ISIC' => 40])]))->toBe([]);
+});
+
+describe('estados de las reglas (RC-01)', function () {
+    function advisorRules(array $base): RuleConfig
+    {
+        $snapshot = RuleConfig::factory()->snapshot();
+        $snapshot['base'] = [...$snapshot['base'], ...$base];
+
+        return RuleConfig::fromSnapshot($snapshot);
+    }
+
+    it('RC-01: con HC-05 apagado la ampliación de cupo no se limita al salón más chico', function () {
+        $group = fn () => [advisorGroup('A', 40, ['ISIC' => 40])];
+
+        $blocks = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: advisorRules(['HC-05' => 'blocks']))['expand_quota:group-A:ISIC'];
+        $off = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: advisorRules(['HC-05' => 'off']))['expand_quota:group-A:ISIC'];
+
+        expect($blocks->seats)->toBe(10)
+            ->and($blocks->effect)->toContain('La capacidad del grupo A sube de 40 a 50, dentro de su salón (HC-05, HC-07).')
+            ->and($off->seats)->toBe(20)
+            ->and($off->raisesCapacity)->toBeTrue()
+            ->and($off->effect)->toContain('La capacidad del grupo A sube de 40 a 60.')
+            ->and($off->evidence)->not->toContain('Grupo A: 40 de 40 lugares repartidos · salón R-A de 50 (HC-05)');
+    });
+
+    it('HC-07 apagado: con HC-05 bloqueando el cupo no pasa del salón y se marca la subida de capacidad que Apply hace', function () {
+        $group = fn () => [advisorGroup('A', 40, ['ISIC' => 40])];
+
+        $blocks = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: advisorRules(['HC-07' => 'off', 'HC-05' => 'blocks']))['expand_quota:group-A:ISIC'];
+        $off = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: advisorRules(['HC-07' => 'off', 'HC-05' => 'off']))['expand_quota:group-A:ISIC'];
+
+        expect($blocks->seats)->toBe(10)
+            ->and($blocks->raisesCapacity)->toBeTrue()
+            ->and($off->seats)->toBe(20)
+            ->and($off->raisesCapacity)->toBeTrue();
+    });
+
+    it('de fábrica (null) conserva el comportamiento de hoy', function () {
+        $group = fn () => [advisorGroup('A', 40, ['ISIC' => 40])];
+
+        $default = adviseBlock([advisorRow('ISIC', 60)], $group());
+        $factory = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: RuleConfig::factory());
+
+        expect($default['expand_quota:group-A:ISIC']->seats)->toBe(10)
+            ->and($factory['expand_quota:group-A:ISIC']->seats)->toBe(10);
+
+        it('HC-05: con 10 % de sobrecupo, el grupo sube hasta lo que admite su salón con el sobrecupo', function () {
+            $group = new AdvisorGroup('group-A', 'A', 40, ['ISIC' => 40], [advisorSession('s-A', advisorRoom('R-A', 50))], 0, null, null, roomOverbookingPct: 10);
+
+            $expand = adviseBlock([advisorRow('ISIC', 60)], [$group])['expand_quota:group-A:ISIC'];
+
+            expect($expand->seats)->toBe(15) // 50 * 1.10 = 55
+                ->and($expand->raisesCapacity)->toBeTrue();
+        });
+    });
 });

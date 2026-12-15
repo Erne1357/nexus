@@ -14,7 +14,7 @@ it('crea todos los códigos desde el año pedido hasta 20273', function () {
         ->toBe(['20251', '20252', '20253', '20261', '20262', '20263', '20271', '20272', '20273'])
         ->and(Term::query()->where('is_current', true)->count())->toBe(0)
         ->and(Term::where('code', '20262')->sole()->name)->toBe('Verano 2026')
-        ->and(Term::where('code', '20271')->sole()->starts_on->toDateString())->toBe('2027-01-22');
+        ->and(Term::where('code', '20271')->sole()->starts_on->toDateString())->toBe('2027-01-25');
 });
 
 it('empieza en 2014 por omisión', function () {

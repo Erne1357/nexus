@@ -4,7 +4,9 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Demand\Models\DemandForecast;
 use App\Modules\Facilities\Models\Building;
@@ -83,6 +85,20 @@ it('«Ampliar cupo»: HC-05 y HC-07, sube la capacidad dentro del salón y el cu
         ->and(reanalysisQuotasOf($a))->toBe([$this->isc => 50])
         ->and(Activity::query()->where('event', 'capacity_updated')->sole()->causer_id)->toBe($this->jefe->id)
         ->and(Activity::query()->where('event', 'quotas_updated')->sole()->causer_id)->toBe($this->jefe->id);
+});
+
+it('HC-07 apagado con HC-05 bloqueando: la sugerencia no pasa del salón y Apply la aplica sin que HC-05 la rechace', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Off]);
+    $a = $this->world->groups['A'];
+    $suggestion = reanalysisSuggestionIn($this->world, $this->world->integral, $this->world->c2, "expand_quota:{$a->id}:{$this->isc}");
+
+    expect($suggestion->seats)->toBe(10)
+        ->and($suggestion->raisesCapacity)->toBeTrue();
+
+    app(ApplyReanalysisSuggestion::class)->handle($this->world->load, $suggestion, $this->jefe);
+
+    expect($a->fresh()->capacity)->toBe(50)
+        ->and(reanalysisQuotasOf($a))->toBe([$this->isc => 50]);
 });
 
 it('la misma sugerencia aplicada dos veces seguidas (dos pestañas) no suma dos veces', function () {

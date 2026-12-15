@@ -204,3 +204,14 @@ it('sin el paso de docentes pide correrlo antes', function () {
 
     expect(fn () => [...(new PositionsStep)->batches($migration)])->toThrow(SiiStepOutOfOrder::class, 'teacher_roster');
 });
+
+it('PL-05: una línea de docentes2 con asignatura de 30 h migra la plaza con un aviso', function () {
+    SiiFixtures::writeStaff($this->dir, [positionsStaffRow('PRUE800101AB1')], [
+        positionsStaff2Row('PRUE800101AB1', '1403 E352530.0100001', '30'),
+    ]);
+
+    $run = positionsStepRun($this->dir);
+
+    expect($run['rows'])->toHaveCount(1)
+        ->and(collect($run['incidents'])->contains(fn (array $i): bool => $i['level'] === 'warning' && str_contains($i['message'], '19')))->toBeTrue();
+});

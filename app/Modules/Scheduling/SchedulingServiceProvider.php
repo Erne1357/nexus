@@ -12,6 +12,7 @@ use App\Modules\AcademicLoad\Events\AgreementRejected;
 use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Events\LoadClosing;
 use App\Modules\AcademicLoad\Events\LoadSnapshotRequested;
+use App\Modules\AcademicLoad\Events\LoadTransitioned;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Events\ProposalReviewAccepted;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
@@ -23,12 +24,18 @@ use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Enums\ConflictRuleFamily;
+use App\Modules\Core\Enums\ConflictRuleKind;
+use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Events\RuleSettingsChanged;
+use App\Modules\Core\Events\SettingsUpdated;
 use App\Modules\Core\Links\EntityLinks;
 use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Campus;
@@ -36,6 +43,7 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Facilities\Events\RoomBlockAdded;
@@ -88,7 +96,7 @@ use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ReanalysisLoadsQuery;
 use App\Modules\Scheduling\Queries\RoomLinksQuery;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
-use App\Modules\Scheduling\Rules\ClosingWaivedRules;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Event;
@@ -127,6 +135,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         TeachingHoursChanged::class,
         ModalityUpdated::class,
         SubjectUpdated::class,
+        RuleSettingsChanged::class,
+        SettingsUpdated::class,
+        LoadTransitioned::class,
     ];
 
     /**
@@ -202,6 +213,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Re-análisis de la carga', 'scheduling.reanalysis', 'o-arrow-path', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 1,
                 whyUnavailable: ReanalysisLoadsQuery::menuCondition(),
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView) || $context->allowsAny(AcademicLoadPermission::ProposalView)),
+            // Es de configuración: no depende de la etapa de la carga (RC-04).
+            new NavigationItem('Reglas de la carga', 'scheduling.rules', 'o-adjustments-horizontal', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, order: 3,
+                visible: static fn (Actor $context): bool => $context->allowsAny(CorePermission::RuleView) || $context->allowsAny(CorePermission::GuidelineView)),
         ];
     }
 
@@ -230,7 +244,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
      */
     /**
      * Los parámetros de `settings` que lee Horarios (CF-S7): la tolerancia de las horas semanales de un grupo (HC-12), que usan
-     * las modalidades que no tienen la suya en su perfil, y si HC-03 y HC-12 dejan cerrar la carga (ClosingWaivedRules).
+     * las modalidades que no tienen la suya en su perfil.
      *
      * @return list<SettingDefinition>
      */
@@ -240,7 +254,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('scheduling.weekly_hours_tolerance', 'scheduling', 'Horarios', label: 'Tolerancia de las horas semanales de un grupo',
                 help: 'Cuántos minutos de diferencia se aceptan entre las horas semanales que suman las sesiones de un grupo y las de su materia. La modalidad puede traer la suya en su perfil.',
                 type: SettingType::Integer, default: 0, rules: ['min:0'], unit: 'minutos'),
-            ClosingWaivedRules::definition(),
+            ...ConflictParameters::definitions(),
         ];
     }
 
@@ -387,7 +401,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
                 $roomless = GroupSession::query()->whereIn('group_id', $groups($demo)->where('status', '!=', GroupStatus::Cancelled->value)->select('id'))
                     ->whereNull('room_id')->where('kind', '!=', SessionKind::Virtual->value)->count();
                 $conflicts = ScheduleConflict::query()->whereIn('group_id', $groups($demo)->select('id'))
-                    ->whereIn('rule', ['HC-02', 'HC-05', 'HC-06', 'HC-10', 'HC-11'])->whereNull('resolved_at')->count();
+                    ->whereIn('rule', ConflictRuleCatalog::idsOf(ConflictRuleFamily::Rooms, ConflictRuleKind::Hard, RuleState::Blocks))->whereNull('resolved_at')->count();
 
                 return match (true) {
                     $roomless > 0 => "{$roomless} sesiones presenciales sin salón.",

@@ -390,7 +390,7 @@ it('MN-01: el admin ve Académico con la validación, Carga académica por etapa
         'experiencia' => ['Equivalencias de materias'],
     ])->and(navigationGroupsFor($admin, NavigationArea::CargaAcademica))->toBe([
         'propuesta' => ['Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección'],
-        'horarios' => ['Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor'],
+        'horarios' => ['Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Reglas de la carga'],
         'asignacion' => ['Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio'],
         'cierre_publicacion' => ['Cierre de la carga', 'Avance del cierre', 'Re-análisis de la carga', 'Versiones publicadas', 'Horarios publicados'],
     ])
@@ -637,7 +637,7 @@ describe('menú', function () {
         expect(menuRowsIn($page, 'academico'))->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga', 'Equivalencias de materias'])
             ->and(menuRowsIn($page, 'carga_academica'))->toBe([
                 'Propuesta', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección',
-                'Horarios', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor',
+                'Horarios', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Reglas de la carga',
                 'Asignación', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio',
                 'Cierre y publicación', 'Cierre de la carga', 'Avance del cierre', 'Re-análisis de la carga', 'Versiones publicadas', 'Horarios publicados',
             ])

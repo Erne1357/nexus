@@ -3,6 +3,7 @@
 Espejo de los DTOs de `app/Modules/Solver/Contract/` en PHP: mismos nombres de campo, mismas reglas.
 """
 
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Annotated, Any
 
@@ -18,13 +19,16 @@ from .fields import (
     PositiveInt,
     StrictContractModel,
     Time,
+    WarnWeight,
     Weekday,
     check_ends_after,
     enum_of,
     int_checker,
 )
+from .rules import DEFAULT_WARN_WEIGHT, PHYSICAL_RULES, OuterWindow, RuleParams, RuleState, RuleStateField
 
-VERSION = 1
+VERSION = 2
+SUPPORTED_VERSIONS = (1, 2)
 
 SOFT_RULES = ["SC-01", "SC-02", "SC-03", "SC-04", "SC-05", "SC-06", "SC-07", "SC-08", "SC-09"]
 
@@ -42,8 +46,8 @@ class ScopeKind(StrEnum):
 
 def _version(value: Any) -> int:
     number = int_checker(0)(value)
-    if number != VERSION:
-        raise ValueError(f"versión no soportada: {number} (se soporta {VERSION})")
+    if number not in SUPPORTED_VERSIONS:
+        raise ValueError(f"versión no soportada: {number} (se soporta 1 o 2)")
 
     return number
 
@@ -260,10 +264,45 @@ class SolverInput(ContractModel):
     soft_weights: SoftWeights
     options: SolverOptions = Field(default_factory=SolverOptions)
     hint_sessions: list[HintSession] = Field(default_factory=list)
+    # Contrato v2 (opcionales: una entrada v1 no los trae y valen los de fábrica).
+    rule_states: dict[HardRule, RuleStateField] = Field(default_factory=dict)
+    department_rule_states: dict[NonEmptyStr, dict[HardRule, RuleStateField]] = Field(default_factory=dict)
+    warn_weights: dict[HardRule, WarnWeight] = Field(default_factory=dict)
+    rule_params: RuleParams = Field(default_factory=RuleParams)
+    outer_window: OuterWindow | None = None
+
+    def base_state(self, rule: str) -> RuleState:
+        """RC-01: el estado base; en v1 se deriva de `hard_rules`."""
+        if rule in self.rule_states:
+            return self.rule_states[rule]
+
+        return RuleState.BLOCKS if rule in self.hard_rules else RuleState.OFF
+
+    def state_of(self, rule: str, departments: Iterable[str] = ()) -> RuleState:
+        """RC-02: el más estricto entre el estado efectivo de cada departamento; sin departamentos, la base."""
+        base = self.base_state(rule)
+        involved = list(departments)
+        if not involved:
+            return base
+
+        return RuleState.strictest(*(self.department_rule_states.get(d, {}).get(rule, base) for d in involved))
+
+    def warn_weight(self, rule: str) -> int:
+        return self.warn_weights.get(rule, DEFAULT_WARN_WEIGHT)
 
     def assert_consistent(self) -> None:
         """Las referencias cruzadas que PHP revisa en `SolverInput::assertConsistent`."""
         problems: list[tuple[str, str]] = []
+
+        # RC-03: HC-01 y HC-02 son físicos, no admiten Avisa.
+        for rule in PHYSICAL_RULES:
+            if self.rule_states.get(rule) is RuleState.WARNS:
+                problems.append((f"rule_states.{rule}", "es un choque físico: solo admite blocks"))
+            for department, states in self.department_rule_states.items():
+                if states.get(rule) is RuleState.WARNS:
+                    problems.append(
+                        (f"department_rule_states.{department}.{rule}", "es un choque físico: solo admite blocks")
+                    )
 
         campus_codes: set[str] = set()
         for i, campus in enumerate(self.campuses):

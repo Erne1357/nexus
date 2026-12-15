@@ -88,7 +88,7 @@ final readonly class CpSatEngine implements SolverEngine
 
     public function supportedVersions(): array
     {
-        return [SolverInput::VERSION];
+        return SolverInput::SUPPORTED_VERSIONS;
     }
 
     public function checksHardRules(): bool
@@ -98,7 +98,13 @@ final readonly class CpSatEngine implements SolverEngine
 
     public function solve(SolverInput $input, ?Closure $progress = null): SolverOutput
     {
-        if (! $this->client->health()) {
+        $problem = $this->client->healthProblem();
+
+        if ($problem === 'contract') {
+            throw SolverServiceUnavailable::contractVersion();
+        }
+
+        if ($problem !== null) {
             throw SolverServiceUnavailable::unreachable();
         }
 
@@ -203,7 +209,7 @@ final readonly class CpSatEngine implements SolverEngine
     {
         return new SolverInput($input->version, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, $timeLimitSeconds,
             $input->scope, $input->travelMinutes, $input->weeklyHoursTolerance, $input->groups, $input->teachers, $input->rooms,
-            $input->agreements, $input->subjectRoomDefaults, $input->hardRules, $input->softWeights, $input->options, $hints);
+            $input->agreements, $input->subjectRoomDefaults, $input->hardRules, $input->softWeights, $input->options, $hints, $input->ruleSettings, $input->outerWindow);
     }
 
     /**

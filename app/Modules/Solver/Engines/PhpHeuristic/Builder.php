@@ -2,6 +2,7 @@
 
 namespace App\Modules\Solver\Engines\PhpHeuristic;
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Scheduling\Rules\Cohorts;
 use App\Modules\Scheduling\Validation\Minutes;
@@ -58,8 +59,13 @@ final class Builder
     /** @var array<string, Grid> por campus */
     private array $grids = [];
 
-    /** @var array<string, true> */
-    private array $checks;
+    private InstanceRules $rules;
+
+    /** @var array<string, int> el costo de aviso de cada grupo al colocarlo (los avisos con lo ya colocado) */
+    private array $warnPlaced = [];
+
+    /** @var array<string, array<string, RuleState>> HC-10 y HC-11 por «departamento|dueño» (S8) */
+    private array $roomStates = [];
 
     /** @var array<string, int> */
     private array $weights;
@@ -134,11 +140,19 @@ final class Builder
 
     public function __construct(private readonly SolverInput $input, private readonly GroupOrder $order = new GroupOrder)
     {
-        $this->checks = array_fill_keys($input->hardRules, true);
+        $this->rules = new InstanceRules($input->rules(), $input->hardRules, $input->groups);
         $this->weights = $input->softWeights->weights;
 
+        $wide = [];
+
+        foreach ($input->groups as $group) {
+            if ($group->movable && ! $this->rules->blocks('HC-04', [$group->departmentId])) {
+                $wide[$group->campusCode] = true;
+            }
+        }
+
         foreach ($input->campuses as $campus) {
-            $this->grids[$campus->code] = Grid::of($campus);
+            $this->grids[$campus->code] = Grid::of($campus, isset($wide[$campus->code]) ? $input->outerWindow : null);
         }
 
         $this->indexRooms();
@@ -190,6 +204,7 @@ final class Builder
                     $unscheduled[$group['id']] = $this->reasons($group, $failures);
                 } else {
                     $this->placements[$group['id']] = self::placement($best, $tier);
+                    $this->warnPlaced[$group['id']] = $best['warn'];
                     $sessions[$group['id']] = $this->place($group, $this->placements[$group['id']]);
                     $placementOrder[$group['id']] = count($placementOrder);
                     $patternDays = count($group['tiers'][0][0]);
@@ -282,9 +297,9 @@ final class Builder
      */
     public function dayUnits(string $groupId): int
     {
-        $grid = $this->entries[$groupId]['grid'];
+        $entry = $this->entries[$groupId];
 
-        return intdiv($grid->blocks, max(1, $grid->blocksPerUnit));
+        return intdiv($entry['span'], max(1, $entry['grid']->blocksPerUnit));
     }
 
     /**
@@ -376,7 +391,48 @@ final class Builder
     public function remove(string $groupId): void
     {
         $this->release($groupId);
-        unset($this->placements[$groupId]);
+        unset($this->placements[$groupId], $this->warnPlaced[$groupId]);
+    }
+
+    /**
+     * RC-01: si alguna regla puede Avisar. Sin eso la búsqueda local no calcula costos de aviso.
+     */
+    public function hasWarns(): bool
+    {
+        return $this->rules->anyWarns();
+    }
+
+    /**
+     * El costo de aviso de lo colocado: la suma, por grupo, de lo que costó al colocarse (cada choque se cuenta una vez,
+     * en el grupo que se colocó después).
+     */
+    public function warnTotal(): int
+    {
+        return array_sum($this->warnPlaced);
+    }
+
+    /**
+     * El costo de aviso de una colocación del grupo liberado con lo que está colocado: los choques en Avisa que cometería
+     * (HC-03, HC-04, HC-05, HC-06, HC-09, HC-10 y HC-11), con el peso de cada regla.
+     *
+     * @param  array{option: array<int, int>, start: int, rooms: array<int, string|null>, practice: array<int, int>, tier: int}  $placement
+     */
+    public function warnCostOf(string $groupId, array $placement): int
+    {
+        $group = $this->entries[$groupId];
+        $cost = 0;
+
+        foreach ($placement['option'] as $day => $units) {
+            $cell = $this->cell($group, $day, $placement['start'], $units);
+
+            if (isset($cell['fail'])) {
+                return PHP_INT_MAX;
+            }
+
+            $cost += $cell['warn'];
+        }
+
+        return $cost + $this->weighed($this->placementWarns($group, $placement['option'], $placement['start'], $placement['rooms'], $placement['practice']));
     }
 
     /**
@@ -400,9 +456,9 @@ final class Builder
 
         foreach (array_slice($group['tiers'], 0, $current['tier'] + 1) as $tierIndex => $tier) {
             foreach ($tier as $option) {
-                $last = $grid->blocks - max($option) * $grid->blocksPerUnit;
+                $last = $this->lastStart($group, $option);
 
-                for ($start = 0; $start <= $last; $start++) {
+                for ($start = $group['first']; $start <= $last; $start++) {
                     $candidate = $this->candidate($group, $option, $start, $cells, $failures);
 
                     if ($candidate !== null) {
@@ -426,9 +482,9 @@ final class Builder
      */
     public function placementAt(string $groupId, array $option, int $start, int $tier): ?array
     {
-        $grid = $this->entries[$groupId]['grid'];
+        $entry = $this->entries[$groupId];
 
-        if ($start < 0 || $start > $grid->blocks - max($option) * $grid->blocksPerUnit) {
+        if ($start < $entry['first'] || $start > $this->lastStart($entry, $option)) {
             return null;
         }
 
@@ -514,11 +570,11 @@ final class Builder
 
         foreach ($option as $day => $units) {
             for ($block = $start, $end = $start + $units * $group['grid']->blocksPerUnit; $block < $end; $block++) {
-                if ($group['teacher'] !== null && isset($this->checks['HC-01'])) {
+                if ($group['teacher'] !== null && $this->rules->enabled('HC-01')) {
                     $owners[] = $this->teacherAt[$group['teacher']][$campus][$day][$block] ?? null;
                 }
 
-                foreach (isset($this->checks['HC-03']) ? $group['cohorts'] : [] as $key) {
+                foreach (array_filter($group['cohorts'], fn (string $key): bool => $this->rules->forCohort($key) === RuleState::Blocks) as $key) {
                     $owners[] = $this->cohortAt[$key][$campus][$day][$block] ?? null;
                 }
             }
@@ -690,7 +746,7 @@ final class Builder
             }
         }
 
-        foreach (isset($this->checks['HC-08']) ? $this->input->teachers : [] as $teacher) {
+        foreach ($this->rules->blocks('HC-08') ? $this->input->teachers : [] as $teacher) {
             if (($teacherHours[$teacher->id] ?? 0) > $teacher->remainingHours) {
                 $this->overloaded[] = $teacher->id;
             }
@@ -705,10 +761,15 @@ final class Builder
             }
 
             $grid = $this->grids[$group->campusCode];
+            $states = $this->rules->forGroup($group);
+            $strictWindow = $states['HC-04'] === RuleState::Blocks;
+            $first = $strictWindow ? $grid->windowFirst : $grid->outerFirst;
+            $span = $strictWindow ? $grid->windowBlocks : $grid->outerBlocks;
+            $days = $strictWindow ? $grid->windowDays : $grid->outerDays;
             $cohorts = $this->cohortsOf($group);
             $units = $grid->units($group->weeklyHours);
-            $tiers = $units === null ? [] : SessionPattern::tiers($units, $grid->days);
-            $labPractice = $grid->usesRooms && $group->needsLab && $group->practiceHours > 0 && isset($this->checks['HC-06']);
+            $tiers = $units === null ? [] : SessionPattern::tiers($units, $days);
+            $labPractice = $grid->usesRooms && $group->needsLab && $group->practiceHours > 0 && $states['HC-06'] !== RuleState::Off;
             $theory = $grid->usesRooms ? $this->rank($group, self::THEORY) : [];
             $labs = $labPractice ? $this->rank($group, self::LAB) : [];
 
@@ -731,15 +792,20 @@ final class Builder
                 'rank' => [self::THEORY => array_flip($theory), self::LAB => array_flip($labs)],
                 'defaults' => $this->roomDefaults["{$group->subjectCode}|{$group->campusCode}"] ?? [],
                 'tiers' => $tiers,
-                'failure' => $this->staticFailure($group, $grid, $units, $tiers, $theory, $labs, $labPractice),
+                'states' => $states,
+                'first' => $first,
+                'span' => $span,
+                'roomWarns' => $this->rules->anyWarns(),
+                'failure' => $this->staticFailure($group, $grid, $span, $units, $tiers, $theory, $labs, $labPractice && $states['HC-06'] === RuleState::Blocks),
             ];
             $entry += $this->currentOf($group, $grid);
 
             $teacherLoad = 0.0;
 
             if ($group->teacherId !== null) {
-                $freeHours[$group->teacherId][$group->campusCode] ??= $this->freeHours($group->teacherId, $grid);
-                $teacherLoad = ($teacherHours[$group->teacherId] ?? 0) / max(1.0, $freeHours[$group->teacherId][$group->campusCode]);
+                $freeKey = $group->campusCode.'|'.$first.'|'.$span.'|'.($states['HC-09'] === RuleState::Blocks ? 1 : 0);
+                $freeHours[$group->teacherId][$freeKey] ??= $this->freeHours($group->teacherId, $grid, $first, $span, $days, $states['HC-09'] === RuleState::Blocks);
+                $teacherLoad = ($teacherHours[$group->teacherId] ?? 0) / max(1.0, $freeHours[$group->teacherId][$freeKey]);
             }
 
             $cohortLoad = 0.0;
@@ -777,19 +843,19 @@ final class Builder
      * @param  list<string>  $theory
      * @param  list<string>  $labs
      */
-    private function staticFailure(GroupInput $group, Grid $grid, ?int $units, array $tiers, array $theory, array $labs, bool $labPractice): ?string
+    private function staticFailure(GroupInput $group, Grid $grid, int $span, ?int $units, array $tiers, array $theory, array $labs, bool $labPractice): ?string
     {
         if ($units === null) {
             return "HC-12: la rejilla de {$grid->code} (bloques de {$grid->blockMinutes} min) no da sus {$group->weeklyHours} h exactas.";
         }
 
-        if ($tiers === [] || $grid->blocks < $grid->blocksPerUnit) {
+        if ($tiers === [] || $span < $grid->blocksPerUnit) {
             return "HC-04: sus horas no caben en la jornada de {$grid->code}.";
         }
 
         if ($grid->usesRooms && $theory === []) {
             $inCampus = array_filter($this->roomsByCampus[$group->campusCode] ?? [], fn (string $id): bool => $group->candidateRoomIds === [] || in_array($id, $group->candidateRoomIds, true));
-            $roomy = array_filter($inCampus, fn (string $id): bool => $this->rooms[$id]['capacity'] >= $group->capacity);
+            $roomy = array_filter($inCampus, fn (string $id): bool => $this->rooms[$id]['capacity'] >= $this->rules->minCapacity($group->capacity));
 
             return match (true) {
                 $inCampus === [] => "HC-02: no hay salones de {$grid->code} que pueda usar.",
@@ -879,19 +945,20 @@ final class Builder
 
         $grid = $group['grid'];
         $option = $group['tiers'][0][0];
-        $total = max(1, $grid->blocks - max($option) * $grid->blocksPerUnit + 1);
+        $total = max(1, $group['span'] - max($option) * $grid->blocksPerUnit + 1);
 
         if ($group['teacher'] === null) {
             return [$total, $total];
         }
 
         $free = 0;
+        $off = $group['states']['HC-09'] === RuleState::Blocks;
 
-        for ($start = 0; $start < $total; $start++) {
+        for ($start = $group['first']; $start < $group['first'] + $total; $start++) {
             $fits = true;
 
             foreach ($option as $day => $units) {
-                if (! $this->teacherFree($group['teacher'], $group['campus'], $day, $start, $start + $units * $grid->blocksPerUnit)) {
+                if (! $this->teacherFree($group['teacher'], $group['campus'], $day, $start, $start + $units * $grid->blocksPerUnit, $off)) {
                     $fits = false;
 
                     break;
@@ -904,22 +971,41 @@ final class Builder
         return [$free, $total];
     }
 
-    private function freeHours(string $teacherId, Grid $grid): float
+    /**
+     * @param  list<int>  $days
+     */
+    private function freeHours(string $teacherId, Grid $grid, int $first, int $span, array $days, bool $off): float
     {
         $free = 0;
 
-        foreach ($grid->days as $day) {
-            for ($block = 0; $block < $grid->blocks; $block++) {
-                $free += $this->teacherFree($teacherId, $grid->code, $day, $block, $block + 1) ? 1 : 0;
+        foreach ($days as $day) {
+            for ($block = $first; $block < $first + $span; $block++) {
+                $free += $this->teacherFree($teacherId, $grid->code, $day, $block, $block + 1, $off) ? 1 : 0;
             }
         }
 
         return $free * $grid->blockMinutes / 60;
     }
 
-    private function teacherFree(string $teacherId, string $campus, int $day, int $from, int $to): bool
+    private function teacherFree(string $teacherId, string $campus, int $day, int $from, int $to, bool $off): bool
     {
-        return $this->teacherClash($teacherId, $campus, $day, $from, $to) === null;
+        return $this->teacherClash($teacherId, $campus, $day, $from, $to, $off) === null;
+    }
+
+    /**
+     * Si el docente no está disponible (HC-09) en alguno de esos bloques.
+     */
+    private function teacherOff(string $teacherId, string $campus, int $day, int $from, int $to): bool
+    {
+        $off = $this->teacherOff[$teacherId][$campus][$day] ?? [];
+
+        for ($block = $from; $block < $to; $block++) {
+            if (isset($off[$block])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -928,10 +1014,10 @@ final class Builder
      *
      * @return array{fail: string, detail?: string}|null
      */
-    private function teacherClash(string $teacherId, string $campus, int $day, int $from, int $to): ?array
+    private function teacherClash(string $teacherId, string $campus, int $day, int $from, int $to, bool $offBlocks): ?array
     {
-        $off = isset($this->checks['HC-09']) ? $this->teacherOff[$teacherId][$campus][$day] ?? null : null;
-        $at = isset($this->checks['HC-01']) ? $this->teacherAt[$teacherId][$campus][$day] ?? null : null;
+        $off = $offBlocks ? $this->teacherOff[$teacherId][$campus][$day] ?? null : null;
+        $at = $this->rules->enabled('HC-01') ? $this->teacherAt[$teacherId][$campus][$day] ?? null : null;
 
         for ($block = $from; $block < $to; $block++) {
             if (isset($off[$block])) {
@@ -973,20 +1059,34 @@ final class Builder
                 continue;
             }
 
-            if (isset($this->checks['HC-05']) && $room['capacity'] < $group->capacity) {
-                continue;
+            $warn = 0;
+
+            if ($room['capacity'] < $this->rules->minCapacity($group->capacity)) {
+                $state = $this->rules->state('HC-05', [$group->departmentId]);
+
+                if ($state === RuleState::Blocks) {
+                    continue;
+                }
+
+                $warn += $state === RuleState::Warns ? 1 : 0;
             }
 
-            if (isset($this->checks['HC-10']) && $room['owner'] !== null && $room['owner'] !== $group->departmentId && ! isset($this->loans[$roomId][$holder])) {
-                continue;
+            if ($room['owner'] !== null && $room['owner'] !== $group->departmentId && ! isset($this->loans[$roomId][$holder])) {
+                $state = $this->roomStatesOf($group->departmentId, $room['owner'])['HC-10'];
+
+                if ($state === RuleState::Blocks) {
+                    continue;
+                }
+
+                $warn += $state === RuleState::Warns ? 1 : 0;
             }
 
-            if ($kind === self::LAB && ! $room['type']->isPracticeSpace()) {
+            if ($kind === self::LAB && ! $this->rules->isPracticeSpace($room['type'])) {
                 continue;
             }
 
             $slack = $room['capacity'] - $group->capacity;
-            $sortKeys[$roomId] = [$defaults[$roomId] ?? PHP_INT_MAX, $this->typeRank($kind, $roomId), $slack < 0 ? PHP_INT_MAX : $slack, $roomId];
+            $sortKeys[$roomId] = [$warn, $defaults[$roomId] ?? PHP_INT_MAX, $this->typeRank($kind, $roomId), $slack < 0 ? PHP_INT_MAX : $slack, $roomId];
         }
 
         uasort($sortKeys, fn (array $a, array $b): int => $a <=> $b);
@@ -1010,8 +1110,8 @@ final class Builder
     }
 
     /**
-     * El mejor candidato del primer nivel de días donde alguno cabe, y el nivel; o nada, con los motivos de cada candidato
-     * que no cupo en `$failures`.
+     * El mejor candidato por avisos, nivel de días y puntaje (RC-01), y su nivel; sin aviso en el primer nivel donde cabe no
+     * mira los siguientes. O nada, con los motivos de cada candidato que no cupo en `$failures`.
      *
      * @param  array<string, mixed>  $group
      * @param  array<string, array{count: int, details: array<string, true>}>  $failures
@@ -1019,32 +1119,33 @@ final class Builder
      */
     private function search(array $group, array &$failures): array
     {
-        $grid = $group['grid'];
         $cells = [];
         $this->roomCache = [];
 
+        $best = null;
+        $bestTier = -1;
+
         foreach ($group['tiers'] as $tierIndex => $tier) {
-            $best = null;
-
             foreach ($tier as $option) {
-                $last = $grid->blocks - max($option) * $grid->blocksPerUnit;
+                $last = $this->lastStart($group, $option);
 
-                for ($start = 0; $start <= $last; $start++) {
+                for ($start = $group['first']; $start <= $last; $start++) {
                     $this->candidates++;
                     $candidate = $this->candidate($group, $option, $start, $cells, $failures);
 
-                    if ($candidate !== null && ($best === null || [$candidate['score'], -$candidate['match']] < [$best['score'], -$best['match']])) {
+                    if ($candidate !== null && ($best === null || [$candidate['warn'], $tierIndex, $candidate['score'], -$candidate['match']] < [$best['warn'], $bestTier, $best['score'], -$best['match']])) {
                         $best = $candidate;
+                        $bestTier = $tierIndex;
                     }
                 }
             }
 
-            if ($best !== null) {
-                return [$best, $tierIndex];
+            if ($best !== null && $best['warn'] === 0) {
+                break;
             }
         }
 
-        return [null, -1];
+        return $best === null ? [null, -1] : [$best, $bestTier];
     }
 
     /**
@@ -1061,6 +1162,7 @@ final class Builder
     {
         $score = 0.0;
         $match = 0;
+        $warn = 0;
         $dayCells = [];
 
         foreach ($option as $day => $units) {
@@ -1074,6 +1176,7 @@ final class Builder
             }
 
             $score += $cell['soft'];
+            $warn += $cell['warn'];
             $match += isset($group['currentWindows'][$key]) ? 1 : 0;
             $dayCells[$day] = $cell;
         }
@@ -1092,9 +1195,10 @@ final class Builder
 
             [$rooms, $practice] = $chosen;
             $score += $this->roomScore($group, $option, $rooms, $dayCells);
+            $warn += $this->weighed($this->placementWarns($group, $option, $start, $rooms, $practice));
         }
 
-        return ['score' => $score, 'match' => $match, 'option' => $option, 'start' => $start, 'rooms' => $rooms, 'practice' => $practice];
+        return ['score' => $score, 'warn' => $warn, 'match' => $match, 'option' => $option, 'start' => $start, 'rooms' => $rooms, 'practice' => $practice];
     }
 
     /**
@@ -1111,20 +1215,41 @@ final class Builder
         $end = $start + $units * $grid->blocksPerUnit;
         $teacherId = $group['teacher'];
 
-        $clash = $teacherId === null ? null : $this->teacherClash($teacherId, $campus, $day, $start, $end);
+        $states = $group['states'];
+        $warn = 0;
+
+        $clash = $teacherId === null ? null : $this->teacherClash($teacherId, $campus, $day, $start, $end, $states['HC-09'] === RuleState::Blocks);
 
         if ($clash !== null) {
             return $clash;
         }
 
-        if (isset($this->checks['HC-03'])) {
-            foreach ($group['cohorts'] as $key) {
-                $at = $this->cohortAt[$key][$campus][$day] ?? null;
+        if ($teacherId !== null && $states['HC-09'] === RuleState::Warns && $this->teacherOff($teacherId, $campus, $day, $start, $end)) {
+            $warn += $this->rules->weight('HC-09');
+        }
 
-                for ($block = $start; $block < $end; $block++) {
-                    if (isset($at[$block])) {
+        if ($states['HC-04'] === RuleState::Warns && ! ($start >= $grid->windowFirst && $end <= $grid->windowFirst + $grid->windowBlocks && in_array($day, $grid->windowDays, true))) {
+            $warn += $this->rules->weight('HC-04');
+        }
+
+        foreach ($group['cohorts'] as $key) {
+            $state = $this->rules->forCohort($key);
+
+            if ($state === RuleState::Off) {
+                continue;
+            }
+
+            $at = $this->cohortAt[$key][$campus][$day] ?? null;
+
+            for ($block = $start; $block < $end; $block++) {
+                if (isset($at[$block])) {
+                    if ($state === RuleState::Blocks) {
                         return ['fail' => 'HC-03', 'detail' => "{$key}|{$at[$block]}"];
                     }
+
+                    $warn += $this->rules->weight('HC-03');
+
+                    break;
                 }
             }
         }
@@ -1174,6 +1299,7 @@ final class Builder
 
         return [
             'soft' => $soft,
+            'warn' => $warn,
             'before' => $previous !== null && $previous[1] === $grid->minuteOf($start) ? $previous[3] : null,
             'after' => $next !== null && $next[0] === $grid->minuteOf($end) ? $next[3] : null,
         ];
@@ -1296,6 +1422,15 @@ final class Builder
             $left -= $practice[$day];
         }
 
+        if ($left > 0 && $group['states']['HC-06'] === RuleState::Warns) {
+            foreach (array_keys($option) as $day) {
+                if ($left > 0 && $practice[$day] === 0 && $theory[$day] !== null) {
+                    $practice[$day] = min($option[$day], $left);
+                    $left -= $practice[$day];
+                }
+            }
+        }
+
         if ($left > 0) {
             return 'HC-06';
         }
@@ -1305,7 +1440,7 @@ final class Builder
         $theoryDays = [];
 
         foreach ($option as $day => $units) {
-            if ($practice[$day] > 0) {
+            if ($practice[$day] > 0 && $labs[$day] !== null) {
                 $rooms[$day] = $labs[$day];
                 $labDays[] = $day;
             } elseif ($theory[$day] !== null) {
@@ -1367,7 +1502,8 @@ final class Builder
             return $first;
         }
 
-        return $this->sameTier($group, $kind, $current, $first) && $this->roomFree($group, $current, $day, $start, $end) ? $current : $first;
+        return $this->sameTier($group, $kind, $current, $first) && $this->roomFree($group, $current, $day, $start, $end)
+            && $this->roomCost($group, $current, $day, $start, $end) <= $this->roomCost($group, $first, $day, $start, $end) ? $current : $first;
     }
 
     /**
@@ -1375,9 +1511,12 @@ final class Builder
      */
     private function firstFree(array $group, string $kind, int $day, int $start, int $end, ?string $building): ?string
     {
-        foreach ($group['rooms'][$kind] as $roomId) {
-            if (($building === null || $this->rooms[$roomId]['building'] === $building) && $this->roomFree($group, $roomId, $day, $start, $end)) {
-                return $roomId;
+        foreach ($group['roomWarns'] ? [true, false] : [false] as $clean) {
+            foreach ($group['rooms'][$kind] as $roomId) {
+                if (($building === null || $this->rooms[$roomId]['building'] === $building) && $this->roomFree($group, $roomId, $day, $start, $end)
+                    && (! $clean || $this->roomRules($group, $roomId, $day, $start, $end) === [])) {
+                    return $roomId;
+                }
             }
         }
 
@@ -1431,7 +1570,10 @@ final class Builder
             $everyDay = true;
 
             foreach ($days as $day) {
-                if ($rooms[$day] !== $roomId && ! $this->roomFree($group, $roomId, $day, $start, $start + $option[$day] * $bpu)) {
+                $end = $start + $option[$day] * $bpu;
+
+                if ($rooms[$day] !== $roomId && (! $this->roomFree($group, $roomId, $day, $start, $end)
+                    || $this->roomCost($group, $roomId, $day, $start, $end) > $this->roomCost($group, $rooms[$day], $day, $start, $end))) {
                     $everyDay = false;
 
                     break;
@@ -1455,7 +1597,9 @@ final class Builder
             }
 
             $nearby = $this->firstFree($group, $kind, $day, $start, $start + $option[$day] * $bpu, $building);
-            $rooms[$day] = $nearby !== null && $this->sameTier($group, $kind, $nearby, $rooms[$day]) ? $nearby : $rooms[$day];
+            $end = $start + $option[$day] * $bpu;
+            $rooms[$day] = $nearby !== null && $this->sameTier($group, $kind, $nearby, $rooms[$day])
+                && $this->roomCost($group, $nearby, $day, $start, $end) <= $this->roomCost($group, $rooms[$day], $day, $start, $end) ? $nearby : $rooms[$day];
         }
     }
 
@@ -1479,10 +1623,11 @@ final class Builder
      */
     private function roomFree(array $group, string $roomId, int $day, int $start, int $end): bool
     {
-        $at = isset($this->checks['HC-02']) ? $this->roomAt[$roomId][$day] ?? null : null;
-        $blocked = isset($this->checks['HC-11']) ? $this->roomBlocked[$roomId][$day] ?? null : null;
+        $at = $this->rules->enabled('HC-02') ? $this->roomAt[$roomId][$day] ?? null : null;
         $owner = $this->rooms[$roomId]['owner'];
-        $loan = isset($this->checks['HC-10']) && $owner !== null && $owner !== $group['department'] ? $this->loans[$roomId][$group['loanHolder']][$day] ?? [] : null;
+        $states = $this->roomStatesOf($group['department'], $owner);
+        $blocked = $states['HC-11'] === RuleState::Blocks ? $this->roomBlocked[$roomId][$day] ?? null : null;
+        $loan = $states['HC-10'] === RuleState::Blocks && $owner !== null && $owner !== $group['department'] ? $this->loans[$roomId][$group['loanHolder']][$day] ?? [] : null;
 
         for ($block = $start; $block < $end; $block++) {
             if (isset($at[$block]) || isset($blocked[$block]) || ($loan !== null && ! isset($loan[$block]))) {
@@ -1491,6 +1636,133 @@ final class Builder
         }
 
         return true;
+    }
+
+    /**
+     * RC-01 y S8: HC-10 y HC-11 del grupo con el dueño del salón, el más estricto.
+     *
+     * @return array<string, RuleState>
+     */
+    private function roomStatesOf(string $department, ?string $owner): array
+    {
+        $key = $department.'|'.($owner ?? '');
+
+        return $this->roomStates[$key] ??= $this->forRoomStates($department, $owner);
+    }
+
+    /**
+     * @return array<string, RuleState>
+     */
+    private function forRoomStates(string $department, ?string $owner): array
+    {
+        $departments = $owner === null ? [$department] : [$department, $owner];
+
+        return ['HC-10' => $this->rules->state('HC-10', $departments), 'HC-11' => $this->rules->state('HC-11', $departments)];
+    }
+
+    /**
+     * Las reglas en Avisa que cometería el grupo al usar el salón en esos bloques: HC-05, HC-10 (sin préstamo que cubra
+     * cada bloque) y HC-11 (con bloqueo).
+     *
+     * @param  array<string, mixed>  $group
+     * @return list<string>
+     */
+    private function roomRules(array $group, string $roomId, int $day, int $start, int $end): array
+    {
+        $room = $this->rooms[$roomId];
+        $states = $this->roomStatesOf($group['department'], $room['owner']);
+        $rules = [];
+
+        if ($group['states']['HC-05'] === RuleState::Warns && $room['capacity'] < $this->rules->minCapacity($group['group']->capacity)) {
+            $rules[] = 'HC-05';
+        }
+
+        if ($states['HC-10'] === RuleState::Warns && $room['owner'] !== null && $room['owner'] !== $group['department']) {
+            $loan = $this->loans[$roomId][$group['loanHolder']][$day] ?? [];
+
+            for ($block = $start; $block < $end; $block++) {
+                if (! isset($loan[$block])) {
+                    $rules[] = 'HC-10';
+
+                    break;
+                }
+            }
+        }
+
+        if ($states['HC-11'] === RuleState::Warns) {
+            for ($block = $start; $block < $end; $block++) {
+                if (isset($this->roomBlocked[$roomId][$day][$block])) {
+                    $rules[] = 'HC-11';
+
+                    break;
+                }
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, mixed>  $group
+     */
+    private function roomCost(array $group, string $roomId, int $day, int $start, int $end): int
+    {
+        return $group['roomWarns'] ? $this->weighed($this->roomRules($group, $roomId, $day, $start, $end)) : 0;
+    }
+
+    /**
+     * Los avisos que comete una colocación por sus salones y su práctica: HC-05, HC-10 y HC-11 por salón y día, y HC-06
+     * por cada día con práctica fuera de un laboratorio, taller o sala de cómputo.
+     *
+     * @param  array<string, mixed>  $group
+     * @param  array<int, int>  $option
+     * @param  array<int, string|null>  $rooms
+     * @param  array<int, int>  $practice
+     * @return list<string>
+     */
+    private function placementWarns(array $group, array $option, int $start, array $rooms, array $practice): array
+    {
+        if (! $group['roomWarns'] || ! $group['usesRooms']) {
+            return [];
+        }
+
+        $rules = [];
+
+        foreach ($option as $day => $units) {
+            $roomId = $rooms[$day] ?? null;
+
+            if ($roomId === null) {
+                continue;
+            }
+
+            $rules = [...$rules, ...$this->roomRules($group, $roomId, $day, $start, $start + $units * $group['grid']->blocksPerUnit)];
+
+            if ($group['labPractice'] && ($practice[$day] ?? 0) > 0 && $group['states']['HC-06'] === RuleState::Warns && ! $this->rules->isPracticeSpace($this->rooms[$roomId]['type'])) {
+                $rules[] = 'HC-06';
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  list<string>  $rules
+     */
+    private function weighed(array $rules): int
+    {
+        return array_sum(array_map(fn (string $rule): int => $this->rules->weight($rule), $rules));
+    }
+
+    /**
+     * La última hora de inicio (en bloques) de unos días: la jornada del grupo (la ventana del campus con HC-04 en
+     * Bloquea; con Avisa o Apagado, la ancha, que llega al límite exterior).
+     *
+     * @param  array<string, mixed>  $group
+     * @param  array<int, int>  $option
+     */
+    private function lastStart(array $group, array $option): int
+    {
+        return $group['first'] + $group['span'] - max($option) * $group['grid']->blocksPerUnit;
     }
 
     /**

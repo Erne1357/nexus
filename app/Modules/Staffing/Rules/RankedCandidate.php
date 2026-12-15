@@ -26,8 +26,10 @@ final readonly class RankedCandidate
             'choque' => $candidate->clash,
             'no_disponible' => $candidate->unavailable,
             'sin_cupo' => $candidate->noRoom,
+            'tope_materias' => $candidate->subjectCap,
             'sin_evaluacion' => $candidate->evaluation === null,
             'traslado_justo' => $candidate->tightTravel,
+            'materias_distintas' => $candidate->tooManySubjects,
         ]));
 
         return [

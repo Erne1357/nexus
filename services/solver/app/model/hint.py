@@ -126,14 +126,18 @@ def read_hint(data: ModelData) -> Hint:
 def _shape(data: ModelData, group: GroupInput, sessions: list[HintSession]) -> HintedGroup | str:
     """La pista de un grupo como opción del modelo, o el motivo por el que no es una."""
     grid = data.grids[group.campus_code]
+    # Los mismos bloques y días que el dominio del grupo (`ModelData.window_blocks`): con HC-04 en Bloquea, la ventana.
+    first_block, block_count, days = data.window_blocks(group)
+    low = grid.start + first_block * grid.block_minutes
+    high = low + block_count * grid.block_minutes
     kinds: dict[tuple[int, int], SessionKind] = {}
     rooms_by_day: dict[int, set[str | None]] = defaultdict(set)
     for session in sessions:
         start, end = minutes(session.starts_at), minutes(session.ends_at)
         if (
-            session.day not in grid.days
-            or start < grid.start
-            or end > grid.end
+            session.day not in days
+            or start < low
+            or end > high
             or (start - grid.start) % grid.block_minutes
             or (end - start) % grid.unit_minutes
         ):
@@ -144,7 +148,7 @@ def _shape(data: ModelData, group: GroupInput, sessions: list[HintSession]) -> H
             kinds[(session.day, unit_start)] = session.kind
         rooms_by_day[session.day].add(session.room_id)
 
-    option = _option(data, group, grid, sorted(kinds))
+    option = _option(data, group, grid, days, sorted(kinds))
     if option is None:
         return "sus días y horas no son una opción del patrón de sesiones"
     spread, block, tier = option
@@ -175,11 +179,12 @@ def _shape(data: ModelData, group: GroupInput, sessions: list[HintSession]) -> H
 
 
 def _option(
-    data: ModelData, group: GroupInput, grid: Grid, units: list[tuple[int, int]]
+    data: ModelData, group: GroupInput, grid: Grid, days: tuple[int, ...], units: list[tuple[int, int]]
 ) -> tuple[DaySpread, int, int] | None:
     """El reparto de días, el bloque de inicio y el nivel del patrón de unas unidades (día, minuto de inicio) en orden:
-    seguidas en cada día y desde el mismo bloque todos los días. Los niveles se numeran como en `variables._domain`:
-    siguen de una cantidad de unidades a la otra (las horas exactas, o las dos más cercanas que da la rejilla)."""
+    seguidas en cada día y desde el mismo bloque todos los días. `days` son los del dominio del grupo. Los niveles se
+    numeran como en `variables._domain`: siguen de una cantidad de unidades a la otra (las horas exactas, o las dos
+    más cercanas que da la rejilla)."""
     by_day: dict[int, list[int]] = defaultdict(list)
     for day, start in units:
         by_day[day].append(start)
@@ -194,7 +199,7 @@ def _option(
     block = (first - grid.start) // grid.block_minutes
     first_tier = 0
     for count in unit_counts(group, grid, data):
-        unit_tiers = tiers(count, grid.days)
+        unit_tiers = tiers(count, days)
         if count == len(units):
             for tier, spreads in enumerate(unit_tiers, start=first_tier):
                 if spread in spreads:
@@ -240,7 +245,7 @@ def _room_problem(
     practice = practice_units(group, grid, total) if group.practice_hours > 0 else 0
     if practice_count != practice:
         return f"lleva {practice_count} horas de práctica y el grupo tiene {practice}"
-    if group.needs_lab and practice and data.active("HC-06"):
+    if group.needs_lab and practice and data.active("HC-06", data.group_departments(group)):
         in_labs = sum(count for day, count in spread if data.is_practice_space(rooms[day]))
         if in_labs < practice:
             return "HC-06: sus días en laboratorio, taller o sala de cómputo no alcanzan sus horas de práctica"

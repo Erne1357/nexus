@@ -15,11 +15,14 @@ use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Enums\ConflictRuleFamily;
+use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\Campus;
@@ -27,6 +30,7 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Queries\HomeDestination;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\HomePanels;
@@ -304,8 +308,11 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 help: 'Cuántos semestres hacia atrás promedia el ranking la evaluación docente.',
                 type: SettingType::Integer, default: RankingWindowSizes::DEFAULT_EVALUATION, rules: ['min:1', 'max:20'], unit: 'semestres'),
             new SettingDefinition('staffing.extra_hours_tolerance', ...$module, label: 'Horas de más que se toleran',
-                help: 'Cuántas horas semanales, además de las 2 de la banda del reglamento, puede tener un docente por encima de sus horas frente a grupo antes de que Nexus avise que se pasó.',
+                help: 'Aplica a la banda de los docentes de carrera. Cuántas horas semanales, además de las 2 de la banda del reglamento, puede tener un docente por encima de sus horas frente a grupo antes de que Nexus avise que se pasó.',
                 type: SettingType::Integer, default: 0, rules: ['min:0', 'max:40'], unit: 'horas'),
+            new SettingDefinition('staffing.hours_over_appointment_before_honorarios', ...$module, label: 'Horas sobre el nombramiento antes de honorarios',
+                help: 'Solo para docentes de plaza de asignatura: pasadas estas horas sobre su nombramiento, el exceso va a honorarios por aprobar. Un docente de carrera que se pasa de su banda no pasa a honorarios: requiere oficio de conformidad.',
+                type: SettingType::Integer, default: 2, rules: ['min:0', 'max:10'], unit: 'horas'),
             new SettingDefinition('staffing.honorarios_max_hours', ...$module, label: 'Tope de horas de un docente por honorarios',
                 help: 'Las horas semanales máximas de quien da clases por honorarios. Sin valor, se usa su banda de horas frente a grupo más la tolerancia.',
                 type: SettingType::Integer, default: null, rules: ['min:1', 'max:40'], unit: 'horas', nullable: true),
@@ -474,10 +481,10 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 return $teachers === $loads ? true : "{$teachers} docentes con grupos y {$loads} cargas por docente con grupos.";
             }),
             // HC-08 es aviso desde la tarea 1.50: cuenta el que pasa también lo autorizado (oficio pendiente), que la demo no deja.
-            new DemoCheck(DemoCheckpoint::since(DemoCheckpoint::Rooms), 'Cero choques duros de docente (HC-01, HC-09) ni horas de más sin oficio (HC-08)', fn (DemoContext $demo): true|string => ($hard = DB::table('schedule_conflicts')
+            new DemoCheck(DemoCheckpoint::since(DemoCheckpoint::Rooms), 'Cero choques duros de docente (HC-01, HC-09, HC-22) ni horas de más sin oficio (HC-08)', fn (DemoContext $demo): true|string => ($hard = DB::table('schedule_conflicts')
                 ->where('term_id', $demo->term()->getKey())->whereIn('campus_id', Campus::query()->whereIn('code', $demo->campuses)->select('id'))
                 ->whereIn('group_id', Group::query()->whereIn('modality_id', Modality::query()->whereIn('code', $demo->volume->modalities())->select('id'))->select('id'))
-                ->where(fn ($query) => $query->where(fn ($hard) => $hard->where('severity', 'hard')->whereIn('rule', ['HC-01', 'HC-09']))
+                ->where(fn ($query) => $query->where(fn ($hard) => $hard->where('severity', 'hard')->whereIn('rule', ConflictRuleCatalog::idsOf(ConflictRuleFamily::Teachers, ConflictRuleKind::Hard, RuleState::Blocks)))
                     ->orWhere(fn ($hours) => $hours->where('rule', 'HC-08')->whereRaw("(related->>'remaining_hours')::int < 0")))
                 ->whereNull('resolved_at')->count()) === 0
                 ? true

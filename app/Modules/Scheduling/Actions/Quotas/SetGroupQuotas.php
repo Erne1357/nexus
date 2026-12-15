@@ -66,6 +66,7 @@ final class SetGroupQuotas
                 $this->rules->lockLoad($group);
                 $group = Group::query()->lockForUpdate()->findOrFail($group->getKey());
                 $this->rules->ensureEditable($group);
+                $this->rules->relaxDatabaseCheck($group);
 
                 $quotas = GroupQuota::query()->where('group_id', $group->id)->get()->keyBy('career_id');
                 $accepted = InterdepartmentalAgreement::query()
@@ -79,7 +80,9 @@ final class SetGroupQuotas
                 $this->ensureReachable($group, $seatsByCareer, $careers, $quotas);
 
                 if (array_sum($seatsByCareer) > $quotas->sum('max_seats')) {
-                    $this->rules->ensureWithinCapacity(array_sum($seatsByCareer), $group->capacity, $this->rules->heldSeats($group));
+                    $this->rules->ensureWithinCapacity($group, array_sum($seatsByCareer), $this->rules->heldSeats($group));
+                } else {
+                    $this->rules->relaxDatabaseCheckNotGrowing(); // HC-07: no empeora, el trigger no debe rechazarlo.
                 }
 
                 $before = $quotas->map(fn (GroupQuota $quota): int => $quota->max_seats)->all();

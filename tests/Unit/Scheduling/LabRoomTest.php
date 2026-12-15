@@ -1,7 +1,9 @@
 <?php
 
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Scheduling\Enums\SessionKind;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Constraints\LabRoom;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\State\StateSession;
@@ -78,4 +80,37 @@ it('HC-06: un grupo cancelado o fuera del alcance no se reporta', function () {
 
     expect(labRoomViolationsIn($state, ValidationScope::groups('B')))->toBe([])
         ->and(labRoomViolationsIn($state, ValidationScope::room('A-1')))->toHaveCount(1);
+});
+
+function labTypesConfig(array $types): RuleConfig
+{
+    return RuleConfig::fromSnapshot(['version' => RuleConfig::SNAPSHOT_VERSION, 'params' => [ConflictParameters::PRACTICE_ROOM_TYPES_SETTING => $types]]);
+}
+
+it('HC-06: con «aula» como tipo que cuenta, la práctica de una materia con laboratorio en un aula ya no da choque', function () {
+    $state = States::builder()
+        ->ruleConfig(labTypesConfig(['laboratorio' => true, 'taller' => true, 'sala_computo' => true, 'aula' => true, 'auditorio' => false]))
+        ->room(States::room('A-1', type: RoomType::Aula))
+        ->subject(States::subject('S-A', 'Química', lab: true))
+        ->group(States::group('A'))
+        ->session(labSession('A', 'A-1', SessionKind::Practica))
+        ->build();
+
+    expect(labRoomViolationsIn($state, ValidationScope::groups('A')))->toBe([]);
+});
+
+it('HC-06: con solo «laboratorio», un taller da choque y el mensaje lista los tipos configurados', function () {
+    $state = States::builder()
+        ->ruleConfig(labTypesConfig(['laboratorio' => true, 'taller' => false, 'sala_computo' => false, 'aula' => false, 'auditorio' => false]))
+        ->room(States::room('T-1', type: RoomType::Taller))
+        ->subject(States::subject('S-A', 'Química', lab: true))
+        ->group(States::group('A'))
+        ->session(labSession('A', 'T-1', SessionKind::Practica))
+        ->build();
+
+    $violations = labRoomViolationsIn($state, ValidationScope::groups('A'));
+
+    expect($violations)->toHaveCount(1)
+        ->and($violations[0]->message)->toBe('Química, grupo A necesita laboratorio para su práctica del miércoles de 9:00 a 11:00, y el salón T-1 es de tipo taller.')
+        ->and($violations[0]->related)->toMatchArray(['room_type' => RoomType::Taller->value]);
 });
