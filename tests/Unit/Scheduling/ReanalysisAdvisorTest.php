@@ -307,11 +307,16 @@ describe('estados de las reglas (RC-01)', function () {
             ->and($off->evidence)->not->toContain('Grupo A: 40 de 40 lugares repartidos · salón R-A de 50 (HC-05)');
     });
 
-    it('HC-07: con la regla apagada se amplía el cupo sin subir la capacidad', function () {
-        $expand = adviseBlock([advisorRow('ISIC', 60)], [advisorGroup('A', 40, ['ISIC' => 40])], rules: advisorRules(['HC-07' => 'off']))['expand_quota:group-A:ISIC'];
+    it('HC-07 apagado: con HC-05 bloqueando el cupo no pasa del salón y se marca la subida de capacidad que Apply hace', function () {
+        $group = fn () => [advisorGroup('A', 40, ['ISIC' => 40])];
 
-        expect($expand->seats)->toBe(20)
-            ->and($expand->raisesCapacity)->toBeFalse();
+        $blocks = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: advisorRules(['HC-07' => 'off', 'HC-05' => 'blocks']))['expand_quota:group-A:ISIC'];
+        $off = adviseBlock([advisorRow('ISIC', 60)], $group(), rules: advisorRules(['HC-07' => 'off', 'HC-05' => 'off']))['expand_quota:group-A:ISIC'];
+
+        expect($blocks->seats)->toBe(10)
+            ->and($blocks->raisesCapacity)->toBeTrue()
+            ->and($off->seats)->toBe(20)
+            ->and($off->raisesCapacity)->toBeTrue();
     });
 
     it('de fábrica (null) conserva el comportamiento de hoy', function () {

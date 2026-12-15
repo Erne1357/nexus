@@ -167,7 +167,8 @@ final class ReanalysisAdvisor
         $limit = $this->roomLimitOf($group);
         // RC-01: con HC-05 sin bloquear, el salón no limita la capacidad; con HC-07 sin bloquear, lo libre tampoco.
         $headroom = $this->blocks('HC-05', $group) ? ($limit === null ? 0 : max(0, $limit - $capacity)) : $gap;
-        $room = $this->blocks('HC-07', $group) ? $free + $headroom : $gap;
+        // Apply sube la capacidad hasta cupos + apartados; con HC-05 bloqueando, el tope del salón sigue valiendo sin HC-07.
+        $room = $this->blocks('HC-07', $group) ? $free + $headroom : ($this->blocks('HC-05', $group) ? min($gap, $free + $headroom) : $gap);
 
         if ($room <= 0) {
             return null;
@@ -175,7 +176,7 @@ final class ReanalysisAdvisor
 
         $add = min($gap, $room);
         $from = $this->quotas[$group->id][$context['career']];
-        $newCapacity = $this->blocks('HC-07', $group) ? max($capacity, $used + $group->held + $add) : $capacity;
+        $newCapacity = max($capacity, $used + $group->held + $add);
         $smallest = $limit === null ? null : $this->smallestRoom($group);
 
         $evidence = [
