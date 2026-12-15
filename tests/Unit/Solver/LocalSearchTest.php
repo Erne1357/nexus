@@ -188,7 +188,7 @@ function localSearchSwapInstance(): SolverInput
 
 it('el puntaje incremental es el que da el evaluador, regla por regla', function (string $fixture, string $rule) {
     $sessions = (new PhpHeuristicEngine(search: null))->solve(localSearchFixture($fixture))->sessions;
-    $weights = array_fill_keys(SoftWeights::RULES, 0);
+    $weights = array_fill_keys(SoftWeights::rules(), 0);
     $weights[$rule] = 3;
     $input = localSearchFixture($fixture, ['soft_weights' => $weights]);
     $byGroup = [];
@@ -198,11 +198,11 @@ it('el puntaje incremental es el que da el evaluador, regla por regla', function
     }
 
     expect((new LocalScore($input, $byGroup))->total())->toBe((new ContractEvaluator)->evaluate($input, $sessions)->softScore->total);
-})->with(['tiny', 'small', 'medium', 'infeasible'])->with(SoftWeights::RULES);
+})->with(['tiny', 'small', 'medium', 'infeasible'])->with(SoftWeights::rules());
 
 it('SC-01: el puntaje incremental no cuenta la clave `combination:`, igual que el evaluador', function () {
     $sessions = (new PhpHeuristicEngine(search: null))->solve(localSearchFixture('small'))->sessions;
-    $weights = array_fill_keys(SoftWeights::RULES, 0);
+    $weights = array_fill_keys(SoftWeights::rules(), 0);
     $weights['SC-01'] = 3;
     $plain = localSearchFixture('small', ['soft_weights' => $weights]);
     $data = $plain->toArray();
@@ -626,7 +626,7 @@ function localSearchRandomData(int $seed, int $groupCount): array
 
     $weights = [];
 
-    foreach (SoftWeights::RULES as $rule) {
+    foreach (SoftWeights::rules() as $rule) {
         $weights[$rule] = $int(0, 3) === 0 ? 0 : $int(1, 10);
     }
 

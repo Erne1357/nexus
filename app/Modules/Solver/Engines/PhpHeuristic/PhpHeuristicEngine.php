@@ -97,7 +97,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         $started = $clock();
 
         if (! in_array($input->version, $this->supportedVersions(), true)) {
-            return $this->output($input, RunStatus::Error, [], [], [], new SoftScore(0, array_fill_keys(SoftWeights::RULES, 0)), $clock() - $started, 0, 0,
+            return $this->output($input, RunStatus::Error, [], [], [], new SoftScore(0, array_fill_keys(SoftWeights::rules(), 0)), $clock() - $started, 0, 0,
                 ["La heurística no entiende la versión {$input->version} del contrato; entiende la 1 y la 2."]);
         }
 

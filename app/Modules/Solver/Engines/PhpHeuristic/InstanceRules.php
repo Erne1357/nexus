@@ -3,6 +3,7 @@
 namespace App\Modules\Solver\Engines\PhpHeuristic;
 
 use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Solver\Contract\GroupInput;
 use App\Modules\Solver\Contract\RuleSettings;
@@ -23,9 +24,6 @@ use App\Modules\Solver\Contract\RuleSettings;
  */
 final class InstanceRules
 {
-    /** Las reglas que se deciden por el departamento del grupo. */
-    public const array GROUP_RULES = ['HC-04', 'HC-05', 'HC-06', 'HC-09', 'HC-12'];
-
     /** @var array<string, list<string>> clave de cohorte => departamentos de los grupos que la comparten */
     private array $cohortDepartments = [];
 
@@ -45,10 +43,8 @@ final class InstanceRules
     {
         $this->hardRules = $hardRules;
 
-        foreach (['HC-08'] as $rule) {
-            if (in_array($rule, $hardRules, true)) {
-                $this->locked[$rule] = RuleState::Blocks;
-            }
+        if (in_array('HC-08', $hardRules, true)) {
+            $this->locked['HC-08'] = RuleState::Blocks;
         }
 
         foreach ($groups as $group) {
@@ -130,7 +126,7 @@ final class InstanceRules
     {
         $states = [];
 
-        foreach (self::GROUP_RULES as $rule) {
+        foreach (ConflictRuleCatalog::groupScopedIds() as $rule) {
             $states[$rule] = $this->state($rule, [$group->departmentId]);
         }
 

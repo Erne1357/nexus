@@ -102,7 +102,7 @@ final class FixedEngine implements SolverEngine
             teacherSuggestions: [],
             unscheduled: $unscheduled,
             hardViolations: [],
-            softScore: new SoftScore(0, array_fill_keys(SoftWeights::RULES, 0)),
+            softScore: new SoftScore(0, array_fill_keys(SoftWeights::rules(), 0)),
             relaxedRules: [],
             metrics: new RunMetrics(
                 elapsedSeconds: round((hrtime(true) - $started) / 1e9, 3),

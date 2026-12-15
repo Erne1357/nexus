@@ -283,7 +283,9 @@ final class ProposePlacements
         $data['time_limit_seconds'] = $seconds;
 
         if ($cohortsBlock) {
-            $data['hard_rules'] = array_values(array_unique([...$data['hard_rules'], 'HC-03']));
+            $hardRules = $data['hard_rules'];
+            $hardRules[] = 'HC-03';
+            $data['hard_rules'] = array_values(array_unique($hardRules));
 
             if (isset($data['rule_states'])) {
                 $data['rule_states']['HC-03'] = RuleState::Blocks->value;

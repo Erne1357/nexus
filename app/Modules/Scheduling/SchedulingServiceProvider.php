@@ -24,12 +24,15 @@ use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Enums\ConflictRuleFamily;
+use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Events\ModalityUpdated;
 use App\Modules\Core\Events\RuleSettingsChanged;
 use App\Modules\Core\Events\SettingsUpdated;
@@ -40,6 +43,7 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Facilities\Events\RoomBlockAdded;
@@ -397,7 +401,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
                 $roomless = GroupSession::query()->whereIn('group_id', $groups($demo)->where('status', '!=', GroupStatus::Cancelled->value)->select('id'))
                     ->whereNull('room_id')->where('kind', '!=', SessionKind::Virtual->value)->count();
                 $conflicts = ScheduleConflict::query()->whereIn('group_id', $groups($demo)->select('id'))
-                    ->whereIn('rule', ['HC-02', 'HC-05', 'HC-06', 'HC-10', 'HC-11'])->whereNull('resolved_at')->count();
+                    ->whereIn('rule', ConflictRuleCatalog::idsOf(ConflictRuleFamily::Rooms, ConflictRuleKind::Hard, RuleState::Blocks))->whereNull('resolved_at')->count();
 
                 return match (true) {
                     $roomless > 0 => "{$roomless} sesiones presenciales sin salón.",

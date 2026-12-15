@@ -116,3 +116,25 @@ it('reutiliza las mismas definiciones entre llamadas (memoizado)', function () {
     expect(ConflictRuleCatalog::get('HC-01'))->toBe(ConflictRuleCatalog::get('HC-01'))
         ->and(ConflictRuleCatalog::all()['HC-01'])->toBe(ConflictRuleCatalog::get('HC-01'));
 });
+
+it('RC-01: los helpers de ids salen del catálogo', function () {
+    expect(ConflictRuleCatalog::softIds())->toBe(array_map(fn (int $n) => sprintf('SC-%02d', $n), range(1, 9)))
+        ->and(ConflictRuleCatalog::idsOf(ConflictRuleFamily::Rooms, ConflictRuleKind::Hard, RuleState::Blocks))
+        ->toBe(['HC-02', 'HC-05', 'HC-06', 'HC-10', 'HC-11'])
+        ->and(ConflictRuleCatalog::idsOf(ConflictRuleFamily::Teachers, ConflictRuleKind::Hard, RuleState::Blocks))
+        ->toBe(['HC-01', 'HC-09', 'HC-22']);
+});
+
+it('RC-03: physicalIds son HC-01 y HC-02', function () {
+    expect(ConflictRuleCatalog::physicalIds())->toBe(['HC-01', 'HC-02']);
+});
+
+it('RC-02: groupScopedIds son reglas duras que existen en el catálogo', function () {
+    $ids = ConflictRuleCatalog::groupScopedIds();
+
+    expect($ids)->not->toBeEmpty();
+    foreach ($ids as $id) {
+        expect(ConflictRuleCatalog::has($id))->toBeTrue()
+            ->and(ConflictRuleCatalog::get($id)->kind)->toBe(ConflictRuleKind::Hard);
+    }
+});

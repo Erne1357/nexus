@@ -6,7 +6,6 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
-use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -157,10 +156,7 @@ final class SessionRules
      */
     public static function physicalRules(): array
     {
-        return array_values(array_map(
-            fn (ConflictRuleDefinition $rule): string => $rule->id,
-            array_filter(ConflictRuleCatalog::all(), fn (ConflictRuleDefinition $rule): bool => $rule->lock?->isPhysical() === true),
-        ));
+        return ConflictRuleCatalog::physicalIds();
     }
 
     /**
@@ -183,9 +179,9 @@ final class SessionRules
      *
      * @throws ValidationException
      */
-    public function ensureNoOverlaps(ValidationResult $result, ?string $sessionId, ?array $rules = null): void
+    public function ensureNoOverlaps(ValidationResult $result, ?string $sessionId, array|string|null $rules = null): void
     {
-        $overlaps = $this->overlapsOf($result, $sessionId, ...($rules ?? self::physicalRules()));
+        $overlaps = $this->overlapsOf($result, $sessionId, ...($rules === null ? self::physicalRules() : (array) $rules));
 
         if ($overlaps !== []) {
             throw ValidationException::withMessages(['session' => array_map(fn (Violation $violation): string => $violation->message, $overlaps)]);

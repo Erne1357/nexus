@@ -158,7 +158,7 @@ final class AssignSessionRoom
             $this->ensureNotLoanedToOthers($group, $session, $room);
             $this->rules->ensureNoOverlaps($this->validator->checkSession($group, new SessionCandidate(
                 $session->day, $old['starts_at'], $old['ends_at'], $room->id, $session->kind, $session->id,
-            )), $session->id, ['HC-02']);
+            )), $session->id, 'HC-02');
         }
 
         $previous = $session->room_id === null ? null : Room::withTrashed()->findOrFail($session->room_id);
