@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Constraints\QuotasWithinCapacity;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\State\StateQuota;
@@ -63,4 +65,20 @@ it('HC-07: ignora grupos cancelados y grupos fuera del alcance', function () {
 
     expect(quotasWithinCapacityIn($state, ValidationScope::groups('A')))->toBe([])
         ->and(quotasWithinCapacityIn($state, ValidationScope::groups('A', 'B')))->toHaveCount(1);
+});
+
+it('HC-07: con 20 % de sobrecupo, cupos que suman 42 en un grupo de 35 no dan choque y 43 sí', function () {
+    $config = RuleConfig::fromSnapshot(['version' => RuleConfig::SNAPSHOT_VERSION, 'params' => [ConflictParameters::QUOTA_OVERBOOKING_SETTING => 20]]);
+    $build = fn (int $second) => States::builder()
+        ->ruleConfig($config)
+        ->group(States::group('A', capacity: 35))
+        ->quota(new StateQuota('A', 'ISC', 30, true))
+        ->quota(new StateQuota('A', 'IIND', $second))
+        ->build();
+
+    $fits = $build(12);
+    $over = $build(13);
+
+    expect(quotasWithinCapacityIn($fits, ValidationScope::groups('A')))->toBe([])
+        ->and(quotasWithinCapacityIn($over, ValidationScope::groups('A')))->toHaveCount(1);
 });
