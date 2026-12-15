@@ -165,9 +165,19 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         }
 
         [$searched, $lost, $after, $more] = (new FinalValidation)->clean($input, $result->sessions, $build->placementOrder, $clock, $end - $pass, $progress);
-        $search['reverted'] = $lost !== [] || $after->softScore->total > $evaluation->softScore->total;
+        $search['reverted'] = $lost !== [] || self::worse($after, $evaluation);
 
         return $search['reverted'] ? [$sessions, $evaluation, $evaluations + $more, $search] : [$searched, $after, $evaluations + $more, $search];
+    }
+
+    /**
+     * Si lo buscado es peor que lo construido con el mismo orden de la búsqueda (RC-01): primero los avisos (cuántos; la
+     * salida no trae el peso de cada uno) y, si empatan, el puntaje blando. Quitar un aviso subiendo un poco el puntaje
+     * no es peor (supuesto por confirmar).
+     */
+    public static function worse(ContractEvaluation $after, ContractEvaluation $before): bool
+    {
+        return [count($after->warnings), $after->softScore->total] > [count($before->warnings), $before->softScore->total];
     }
 
     /**

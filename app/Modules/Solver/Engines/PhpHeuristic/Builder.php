@@ -1110,8 +1110,8 @@ final class Builder
     }
 
     /**
-     * El mejor candidato del primer nivel de días donde alguno cabe, y el nivel; o nada, con los motivos de cada candidato
-     * que no cupo en `$failures`.
+     * El mejor candidato por avisos, nivel de días y puntaje (RC-01), y su nivel; sin aviso en el primer nivel donde cabe no
+     * mira los siguientes. O nada, con los motivos de cada candidato que no cupo en `$failures`.
      *
      * @param  array<string, mixed>  $group
      * @param  array<string, array{count: int, details: array<string, true>}>  $failures
@@ -1122,9 +1122,10 @@ final class Builder
         $cells = [];
         $this->roomCache = [];
 
-        foreach ($group['tiers'] as $tierIndex => $tier) {
-            $best = null;
+        $best = null;
+        $bestTier = -1;
 
+        foreach ($group['tiers'] as $tierIndex => $tier) {
             foreach ($tier as $option) {
                 $last = $this->lastStart($group, $option);
 
@@ -1132,18 +1133,19 @@ final class Builder
                     $this->candidates++;
                     $candidate = $this->candidate($group, $option, $start, $cells, $failures);
 
-                    if ($candidate !== null && ($best === null || [$candidate['warn'], $candidate['score'], -$candidate['match']] < [$best['warn'], $best['score'], -$best['match']])) {
+                    if ($candidate !== null && ($best === null || [$candidate['warn'], $tierIndex, $candidate['score'], -$candidate['match']] < [$best['warn'], $bestTier, $best['score'], -$best['match']])) {
                         $best = $candidate;
+                        $bestTier = $tierIndex;
                     }
                 }
             }
 
-            if ($best !== null) {
-                return [$best, $tierIndex];
+            if ($best !== null && $best['warn'] === 0) {
+                break;
             }
         }
 
-        return [null, -1];
+        return $best === null ? [null, -1] : [$best, $bestTier];
     }
 
     /**

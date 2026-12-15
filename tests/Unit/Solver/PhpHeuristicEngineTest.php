@@ -551,6 +551,22 @@ it('RC-01: la heurística evita el aviso si hay otra hora', function () {
         ->and(heuristicPatternOf($output, 'g1')[1])->not->toContain('07:00', '08:00', '09:00');
 });
 
+it('RC-01: un nivel peor sin aviso le gana a un nivel mejor con aviso (avisos, nivel, SC)', function () {
+    $monday = [['day' => 1, 'starts_at' => '07:00', 'ends_at' => '14:00']];
+    $input = heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1'])],
+        [heuristicTeacher('t1', ['unavailable' => $monday])],
+        [heuristicRoom('r1')],
+        ['HC-09' => 'warns'],
+    );
+    $output = (new PhpHeuristicEngine(search: null))->solve($input);
+    $byDay = heuristicSessionsByDay($output, 'g1');
+
+    expect($output->status)->toBe(RunStatus::Feasible)
+        ->and($output->warnings)->toBe([])
+        ->and(array_keys($byDay))->not->toContain(1);
+});
+
 it('RC-02: dos departamentos, el más estricto manda en HC-03', function () {
     $narrow = ['campuses' => [['code' => 'C1', 'block_minutes' => 60, 'day_start' => '07:00', 'day_end' => '08:00', 'days' => [1, 2, 3, 4, 5], 'uses_rooms' => true]]];
     $cohort = ['plan:p001:1:C1'];

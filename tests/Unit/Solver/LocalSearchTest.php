@@ -880,6 +880,21 @@ it('RC-01: la búsqueda local acepta quitar un aviso aunque suba SC-04 un poco',
         ->and(localSearchPatternOf(localSearchFlat($result->sessions), 'g1')[1])->toBe(['09:00']);
 });
 
+it('RC-01: la búsqueda local se queda con quitar un aviso aunque suba el puntaje (orden avisos, SC)', function () {
+    $input = localSearchWarnInput();
+    $builder = localSearchBuilt($input);
+    $builder->release('g1');
+    $builder->assign('g1', $builder->placementAt('g1', [1 => 1, 2 => 1, 3 => 1, 4 => 1], 0, 0));
+    $evaluator = new ContractEvaluator;
+    $before = $evaluator->evaluate($input, localSearchFlat($builder->sessions()));
+    $result = (new LocalSearch)->run($input, $builder, INF, fn (): float => 0.0);
+    $after = $evaluator->evaluate($input, localSearchFlat($result->sessions));
+
+    expect($after->softScore->total)->toBeGreaterThan($before->softScore->total)
+        ->and(PhpHeuristicEngine::worse($after, $before))->toBeFalse()
+        ->and(PhpHeuristicEngine::worse($before, $after))->toBeTrue();
+});
+
 it('LocalScore::total() sigue igual al puntaje blando del evaluador con avisos', function () {
     $input = localSearchWarnInput();
     $builder = localSearchBuilt($input);
