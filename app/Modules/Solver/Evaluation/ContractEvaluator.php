@@ -56,7 +56,14 @@ final class ContractEvaluator
      */
     public function evaluateState(ContractState $state, ?ValidationScope $scope = null): ContractEvaluation
     {
-        return new ContractEvaluation($this->hardViolations($state, $scope), $this->softScore($state, $scope), $state, $this->warnings($state, $scope));
+        [$hard, $soft] = $this->hard->evaluateAll($state->state, $scope ?? $state->scope, self::rulesOfTheContract());
+
+        return new ContractEvaluation(
+            self::toContract($state, $hard, ConflictSeverity::Hard, HardViolation::class),
+            $this->softScore($state, $scope),
+            $state,
+            self::toContract($state, $soft, ConflictSeverity::Soft, RuleWarning::class),
+        );
     }
 
     /**

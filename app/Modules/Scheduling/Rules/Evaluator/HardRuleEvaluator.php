@@ -66,6 +66,34 @@ final class HardRuleEvaluator
     }
 
     /**
+     * RC-01: los duros y los avisos en una sola pasada por las reglas (cada regla se corre una vez).
+     *
+     * @param  list<string>|null  $rules
+     * @return array{ValidationResult, ValidationResult} [Bloquea, Avisa]
+     */
+    public function evaluateAll(ScheduleState $state, ValidationScope $scope, ?array $rules = null): array
+    {
+        $hard = [];
+        $soft = [];
+
+        foreach ($this->constraints as $constraint) {
+            if ($rules !== null && ! in_array($constraint->rule(), $rules, true)) {
+                continue;
+            }
+
+            foreach (RuleGate::apply($state, $constraint->check($state, $scope)) as $violation) {
+                if ($violation->severity === ConflictSeverity::Hard) {
+                    $hard[] = $violation;
+                } elseif ($violation->severity === ConflictSeverity::Soft) {
+                    $soft[] = $violation;
+                }
+            }
+        }
+
+        return [new ValidationResult($hard), new ValidationResult($soft)];
+    }
+
+    /**
      * @param  list<string>|null  $rules
      */
     private function resolved(ScheduleState $state, ValidationScope $scope, ?array $rules, ConflictSeverity $severity): ValidationResult

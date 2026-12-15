@@ -1,10 +1,12 @@
 <?php
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Scheduling\Validation\SessionCandidate;
 use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Solver\Contract\ContractException;
 use App\Modules\Solver\Contract\HardViolation;
 use App\Modules\Solver\Contract\ProposedSession;
+use App\Modules\Solver\Contract\RuleSettings;
 use App\Modules\Solver\Contract\SessionKind;
 use App\Modules\Solver\Contract\SolverInput;
 use App\Modules\Solver\Evaluation\ContractEvaluator;
@@ -420,4 +422,45 @@ it('RC-01: HC-08 en Avisa en el contrato sigue limitando al motor (tope de horas
     $evaluation = (new ContractEvaluator)->evaluate(SolverInput::fromArray($tight($data)), []);
 
     expect($evaluation->rulesByGroup())->toEqualCanonicalizing(['g007' => ['HC-08'], 'g008' => ['HC-08']]);
+});
+
+it('RC-01: una entrada v1 sin HC-08 en hard_rules deja HC-08 en Avisa y sale en warnings (supuesto por confirmar)', function () {
+    $without = function (array $data): array {
+        $data['hard_rules'] = array_values(array_diff($data['hard_rules'], ['HC-08']));
+        $data['teachers'][4]['remaining_hours'] = 5;
+
+        return $data;
+    };
+    $input = evaluatorMediumInput($without);
+    $evaluation = (new ContractEvaluator)->evaluate($input, []);
+
+    expect($input->version)->toBe(1)
+        ->and($input->rules()->toRuleConfig($input->hardRules)->stateFor('HC-08'))->toBe(RuleState::Warns)
+        ->and($evaluation->hardViolations)->toBe([])
+        ->and(array_unique(array_map(fn ($warning) => $warning->rule, $evaluation->warnings)))->toBe(['HC-08']);
+});
+
+it('RC-01: una excepción de departamento sobre HC-08 no tumba el candado cuando HC-08 está en hard_rules', function () {
+    $input = evaluatorStatesInput(['HC-08' => 'blocks'], ['d001' => ['HC-08' => 'warns']]);
+    $config = $input->rules()->toRuleConfig($input->hardRules);
+
+    expect($config->stateFor('HC-08', ['d001']))->toBe(RuleState::Blocks)
+        ->and($config->stateFor('HC-08'))->toBe(RuleState::Blocks);
+});
+
+it('RC-01: toRuleConfig mapea los estados, las excepciones sin candado, los pesos y los parámetros', function () {
+    $settings = new RuleSettings(
+        ['HC-09' => RuleState::Warns, 'HC-05' => RuleState::Blocks],
+        ['d001' => ['HC-09' => RuleState::Blocks, 'HC-08' => RuleState::Warns]],
+        ['HC-09' => 70],
+        10,
+        ['laboratorio', 'aula'],
+    );
+    $config = $settings->toRuleConfig();
+
+    expect($config->stateFor('HC-09'))->toBe(RuleState::Warns)
+        ->and($config->stateFor('HC-09', ['d001']))->toBe(RuleState::Blocks)
+        ->and($config->param('scheduling.room_capacity_overbooking_pct'))->toBe(10)
+        ->and($config->param('scheduling.warn_weights'))->toMatchArray(['hc_09' => 70])
+        ->and($config->param('scheduling.lab_space_types'))->toMatchArray(['laboratorio' => true, 'aula' => true, 'taller' => false, 'sala_computo' => false, 'auditorio' => false]);
 });
