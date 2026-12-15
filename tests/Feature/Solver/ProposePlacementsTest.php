@@ -375,12 +375,11 @@ it('rechaza un motor que no revisa reglas duras, varias alternativas sin HC-03 y
     };
 })->with(['motor', 'sin HC-03', 'fijar un fijo', 'fijar vacío', 'fijar otras horas'])->throws(InvalidArgumentException::class);
 
-it('HC-03 en Avisa rechaza pedir varias alternativas', function () {
+it('HC-03 en Avisa acepta pedir varias alternativas: las cohortes que apartan lo ya propuesto Bloquean en el motor', function () {
     $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
     $warned = SolverInput::fromArray([...$base->toArray(), 'version' => 2, 'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'warns']]);
 
-    expect(fn () => placementsAction()->propose($warned, PhpHeuristicEngine::KEY, 2))
-        ->toThrow(InvalidArgumentException::class, 'Bloquea');
+    expect(placementsAction()->propose($warned, PhpHeuristicEngine::KEY, 2)->alternatives)->not->toBeEmpty();
 });
 
 it('HC-03 en Bloquea acepta pedir varias alternativas', function () {
@@ -399,15 +398,25 @@ it('HC-03 en Avisa en la base pero en Bloquea en el departamento del grupo movib
     expect(placementsAction()->propose($input, PhpHeuristicEngine::KEY, 2)->alternatives)->not->toBeEmpty();
 });
 
-it('HC-03 en Bloquea en la base pero en Avisa o Apagado en el departamento del grupo movible rechaza varias alternativas', function (string $state) {
+it('HC-03 en Bloquea en la base pero Apagado en el departamento del grupo movible rechaza varias alternativas', function () {
+    $state = 'off';
     $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
     $input = SolverInput::fromArray([...$base->toArray(), 'version' => 2,
         'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'blocks'],
         'department_rule_states' => ['d001' => ['HC-03' => $state]]]);
 
     expect(fn () => placementsAction()->propose($input, PhpHeuristicEngine::KEY, 2))
-        ->toThrow(InvalidArgumentException::class, 'Bloquea');
-})->with(['warns', 'off']);
+        ->toThrow(InvalidArgumentException::class, 'HC-03');
+});
+
+it('HC-03 en Bloquea en la base pero en Avisa en el departamento del grupo movible acepta varias alternativas', function () {
+    $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
+    $input = SolverInput::fromArray([...$base->toArray(), 'version' => 2,
+        'rule_states' => ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-03' => 'blocks'],
+        'department_rule_states' => ['d001' => ['HC-03' => 'warns']]]);
+
+    expect(placementsAction()->propose($input, PhpHeuristicEngine::KEY, 2)->alternatives)->not->toBeEmpty();
+});
 
 it('sin HC-03 se puede pedir una sola alternativa', function () {
     $base = placementsInput([placementsGroup('g1', ['teacher_id' => 't1', 'current_sessions' => placementsWeek('07:00')])]);
