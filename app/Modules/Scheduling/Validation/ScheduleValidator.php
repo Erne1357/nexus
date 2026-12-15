@@ -15,6 +15,7 @@ use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Rules\Constraints\AdministrativeHours;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
 use App\Modules\Scheduling\Rules\Constraints\Constraint;
+use App\Modules\Scheduling\Rules\Constraints\DistinctSubjects;
 use App\Modules\Scheduling\Rules\Constraints\GroupTotalRule;
 use App\Modules\Scheduling\Rules\Constraints\IndependentOfPlacement;
 use App\Modules\Scheduling\Rules\Constraints\KeepsOuterLimit;
@@ -63,6 +64,7 @@ final class ScheduleValidator
         LabRoom::class,
         QuotasWithinCapacity::class,
         TeacherHours::class,
+        DistinctSubjects::class,
         AdministrativeHours::class,
         TeacherAvailability::class,
         RoomLoan::class,

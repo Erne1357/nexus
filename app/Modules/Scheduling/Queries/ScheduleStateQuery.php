@@ -192,6 +192,8 @@ final class ScheduleStateQuery
         $honorarios = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind === PositionKind::Honorarios));
         // A2: elegible a honorarios quien no tiene ninguna plaza vigente de carrera (supuesto por confirmar).
         $career = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind->isCareer()));
+        // HC-24 (C10): el tope de materias distintas aplica con plaza de carrera o de asignatura vigente al inicio del periodo.
+        $limits = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind->isCareer() || $position->kind === PositionKind::Asignatura));
         $csv = $this->csvHours->forTerm($term, $teacherIds);
 
         $external = TeacherExternalLoad::query()->where('term_id', $term->id)->whereIn('teacher_id', $teacherIds)
@@ -229,6 +231,7 @@ final class ScheduleStateQuery
                 null,
                 $administrative[$teacher->id] ?? null,
                 ! $career->has($teacher->id),
+                $limits->has($teacher->id),
             ))
             ->all();
     }
