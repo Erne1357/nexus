@@ -48,8 +48,9 @@ final class TypicalStudentSchedule implements Constraint
                 continue;
             }
 
-            // RC-01: la configuración de la carga del primer grupo del semestre (los parámetros son de la carga).
-            $uniqueOnly = ConflictParameters::typicalStudentUniqueOnly($state->configFor($groups[0]->id));
+            // RC-01: un semestre mezcla grupos de varias cargas; manda la configuración más estricta, sin importar el
+            // orden: «solo grupos únicos» queda en sí solo si todas las cargas del semestre lo tienen en sí.
+            $uniqueOnly = array_all($groups, fn (StateGroup $group): bool => ConflictParameters::typicalStudentUniqueOnly($state->configFor($group->id)));
             $bySubject = $this->bySubject($state, $groups);
 
             if ($uniqueOnly && TypicalStudentCombination::exists($this->options($state, $bySubject))) {
@@ -78,9 +79,14 @@ final class TypicalStudentSchedule implements Constraint
         yield from $this->packageOverlaps($state, $scope, $reported);
     }
 
-    private function includesPackages(ScheduleState $state, StateGroup $group): bool
+    /**
+     * Una cohorte de paquete se revisa si la carga de alguno de sus grupos incluye los paquetes (el más estricto).
+     *
+     * @param  list<StateGroup>  $members
+     */
+    private function includesPackages(ScheduleState $state, array $members): bool
     {
-        return ConflictParameters::typicalStudentPackages($state->configFor($group->id));
+        return array_any($members, fn (StateGroup $group): bool => ConflictParameters::typicalStudentPackages($state->configFor($group->id)));
     }
 
     /**
@@ -124,12 +130,16 @@ final class TypicalStudentSchedule implements Constraint
         $byKey = [];
 
         foreach ($state->groups() as $group) {
-            if ($group->isActive && $group->packageId !== null && $group->packageNumber !== null && $this->includesPackages($state, $group)) {
+            if ($group->isActive && $group->packageId !== null && $group->packageNumber !== null) {
                 $byKey[Cohorts::packageKey($state, $group)][] = $group;
             }
         }
 
         foreach ($byKey as $members) {
+            if (! $this->includesPackages($state, $members)) {
+                continue;
+            }
+
             $count = count($members);
 
             for ($i = 0; $i < $count; $i++) {

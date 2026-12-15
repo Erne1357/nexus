@@ -5,8 +5,10 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Demand\Models\DemandForecast;
 use App\Modules\Facilities\Models\Building;
@@ -230,4 +232,18 @@ it('lee en un número fijo de consultas, sin importar cuántos grupos y salones 
     $this->world->addSubjects(4);
 
     expect($count())->toBe($few)->toBeLessThanOrEqual(40);
+});
+
+it('HC-05: con sobrecupo de 10 %, un salón de 32 es candidato para un grupo nuevo de 35', function () {
+    $room = Room::factory()->capacity(32)->create(['building_id' => Building::factory()->create(['campus_id' => $this->world->c2->id])->id, 'code' => 'L-32']);
+    $placement = $this->world->newGroupPlacement();
+    $spec = $this->world->openGroupSuggestion()->newGroup;
+    $codes = fn (): array => array_map(fn ($candidate) => $candidate->code, app(NewGroupPlacementQuery::class)->freeRooms($this->world->load->fresh(), $spec, $placement));
+
+    expect($codes())->not->toContain('L-32');
+
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.room_capacity_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect($codes())->toContain('L-32'); // 32 * 1.10 = 35.2 → 35 >= 35
 });
