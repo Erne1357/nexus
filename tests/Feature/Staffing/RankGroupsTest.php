@@ -288,3 +288,21 @@ it('Ranking docente: un departamento de 40 grupos y 30 candidatos se rankea con 
         ->and(StaffingRanking::query()->count())->toBe(40 * 30 + 10)
         ->and($queries)->toBeLessThanOrEqual(60);
 });
+
+it('HC-24: un docente que con este grupo llegaría a 4 materias distintas se marca y se puede asignar sin bajar de lugar', function () {
+    $group = ($this->group)();
+    $ana = ($this->teacher)('Ana', 20);
+    ($this->teacher)('Beatriz', 10);
+
+    foreach (range(1, 3) as $ignored) {
+        Group::factory()->withTeacher($ana)->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id]);
+    }
+
+    ($this->rank)();
+
+    $flags = StaffingRanking::query()->where('group_id', $group->id)->where('teacher_id', $ana->id)->sole()->breakdown['flags'];
+
+    expect(($this->ranking)($group))->toBe(['Ana', 'Beatriz'])
+        ->and($flags)->toContain('materias_distintas')
+        ->and($flags)->not->toContain('tope_materias');
+});
