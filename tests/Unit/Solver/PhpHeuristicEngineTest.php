@@ -151,7 +151,7 @@ it('responde una salida válida del contrato y la registra como heurística que 
     expect($engine->key())->toBe('heuristic')
         ->and($engine->label())->toBe('Heurística (PHP)')
         ->and($engine->checksHardRules())->toBeTrue()
-        ->and($engine->supportedVersions())->toBe([1])
+        ->and($engine->supportedVersions())->toBe([1, 2])
         ->and(SolverOutput::fromArray($output->toArray())->toArray())->toBe($output->toArray())
         ->and($output->runId)->toBe('corrida-1')
         ->and($output->status)->toBe(RunStatus::Feasible)
@@ -479,12 +479,12 @@ it('en un campus sin salones las sesiones son virtuales y sin salón', function 
 
 it('responde con error a una versión del contrato que no entiende', function () {
     $input = heuristicInput([heuristicGroup('g1')], [], [heuristicRoom('r1')]);
-    $other = new SolverInput(2, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, $input->timeLimitSeconds, $input->scope,
+    $other = new SolverInput(3, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, $input->timeLimitSeconds, $input->scope,
         $input->travelMinutes, $input->weeklyHoursTolerance, $input->groups, $input->teachers, $input->rooms, $input->agreements, $input->subjectRoomDefaults, $input->hardRules,
         $input->softWeights, $input->options);
     $output = (new PhpHeuristicEngine)->solve($other);
 
     expect($output->status)->toBe(RunStatus::Error)
         ->and($output->sessions)->toBe([])
-        ->and($output->log[0])->toContain('versión 2');
+        ->and($output->log[0])->toContain('versión 3');
 });

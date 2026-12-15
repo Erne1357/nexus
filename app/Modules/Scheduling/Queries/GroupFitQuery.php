@@ -27,9 +27,6 @@ use App\Modules\Scheduling\Validation\Violation;
  */
 final class GroupFitQuery
 {
-    /** Reglas sobre los totales del grupo, que no dicen si una celda cabe. */
-    private const array TOTAL_RULES = ['HC-12'];
-
     public function __construct(
         private readonly ScheduleValidator $validator,
         private readonly LoadEditability $editability,
@@ -77,7 +74,7 @@ final class GroupFitQuery
         foreach ($this->validator->checkSessions($group, $candidates) as $key => $result) {
             $new = array_values(array_filter($result->violations(), fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard
                 && ! isset($before[$violation->key()])
-                && ! in_array($violation->rule, self::TOTAL_RULES, true)));
+                && ! in_array($violation->rule, ScheduleValidator::totalRules(), true)));
             $candidate = $candidates[$key];
 
             $cells[$key] = [

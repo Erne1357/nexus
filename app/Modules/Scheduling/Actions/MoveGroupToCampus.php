@@ -5,6 +5,7 @@ namespace App\Modules\Scheduling\Actions;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Events\GroupMovedToCampus;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
@@ -111,7 +112,7 @@ final class MoveGroupToCampus
 
         $offered = CareerCampus::query()->where('career_id', $group->owner_career_id)->where('campus_id', $campus->getKey())->where('is_active', true)->exists();
 
-        if (! $offered) {
+        if (! $offered && app(RuleConfig::class)->blocks('HC-13', [$group->teachingDepartmentId()])) {
             $career = Career::query()->withTrashed()->whereKey($group->owner_career_id)->value('code') ?? 'la carrera del grupo';
 
             throw ValidationException::withMessages(['campus' => "{$campus->name} no ofrece {$career}: el grupo no se cambia ahí (HC-13)."]);
@@ -119,7 +120,7 @@ final class MoveGroupToCampus
 
         $careers = $this->quotas->careersNotOfferedIn($group, $campus->getKey());
 
-        if ($careers !== []) {
+        if ($careers !== [] && app(RuleConfig::class)->blocks('HC-13', [$group->teachingDepartmentId()])) {
             throw ValidationException::withMessages(['campus' => GroupQuotasQuery::notOfferedReason($careers, $campus->name).' (M15).']);
         }
     }

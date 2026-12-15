@@ -47,7 +47,7 @@ function planInput(array $groups, array $teacherBusy = []): SolverInput
         'time_limit_seconds' => 10, 'scope' => ['kind' => 'department', 'id' => 'd1'], 'travel_minutes' => 60, 'groups' => $groups,
         'teachers' => [['id' => PLAN_TEACHER, 'remaining_hours' => 20, 'honorarios' => false, 'unavailable' => [], 'preferred' => [], 'busy' => $teacherBusy]],
         'rooms' => [['id' => PLAN_ROOM, 'campus_code' => 'C1', 'type' => 'aula', 'capacity' => 40, 'building_id' => 'b1', 'blocks' => [], 'busy' => []]],
-        'hard_rules' => ['HC-01'], 'soft_weights' => [],
+        'hard_rules' => ['HC-01', 'HC-03'], 'soft_weights' => [],
     ]);
 }
 
@@ -226,4 +226,80 @@ it('SV-06: una violación dura de una regla desconocida (HC-99) retiene el grupo
     ));
 
     expect($plan->kept())->toBe(['g-0001' => ['HC-99: Regla nueva.']])->and($plan->inputProblems)->toBe([]);
+});
+
+it('las reglas de entrada de ApplyPlan salen de las clases independientes del acomodo: HC-07, HC-08 y HC-13', function () {
+    expect(ApplyPlan::inputRules())->toEqualCanonicalizing(['HC-07', 'HC-08', 'HC-13']);
+});
+
+/**
+ * @param  array<string, mixed>  $rules
+ * @return array<string, mixed>
+ */
+function planCohortInput(array $rules): SolverInput
+{
+    $slot = fn (int $day, string $from, string $to): array => [...planSlot($day, $from, $to), 'room_id' => null];
+    $cohort = ['teacher_id' => null, 'cohorts' => ['plan:p1:4:C1']];
+    $base = planInput([
+        planGroup('g-0001', [...$cohort, 'current_sessions' => [$slot(1, '07:00', '09:00')]]),
+        planGroup('g-0003', [...$cohort, 'movable' => false, 'fixed_sessions' => [$slot(2, '07:00', '09:00')]]),
+    ])->toArray();
+
+    return SolverInput::fromArray([...$base, 'version' => 2, 'hard_rules' => ['HC-01'], ...$rules]);
+}
+
+it('RC-01: un aviso del motor no retiene al grupo al aceptar', function () {
+    $input = planInput([planGroup('g-0001', ['current_sessions' => [planSlot(1, '07:00', '09:00')]])]);
+    $output = SolverOutput::fromArray([...planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]])->toArray(), 'version' => 2, 'warnings' => [['rule' => 'HC-09', 'group_ids' => ['g-0001'], 'message' => 'Aviso del motor.']]]);
+
+    $plan = ApplyPlan::of($input, $output);
+
+    expect($plan->status('g-0001'))->toBe(ApplyPlan::WRITE)
+        ->and($plan->warnings)->toHaveCount(1)
+        ->and($plan->warnings[0]['rule'])->toBe('HC-09');
+});
+
+it('RC-01: el aviso de un grupo que termina retenido no se reporta, el de uno que se escribe sí, sin repetirse', function () {
+    $input = planInput([
+        planGroup('g-0001', ['current_sessions' => [planSlot(1, '07:00', '09:00')]]),
+        planGroup('g-0002', ['current_sessions' => [planSlot(1, '10:00', '12:00')]]),
+    ]);
+    $warn = fn (string $id): array => ['rule' => 'HC-09', 'group_ids' => [$id], 'message' => "Aviso de {$id}."];
+    $output = SolverOutput::fromArray([
+        ...planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]])->toArray(),
+        'version' => 2,
+        'unscheduled' => [['group_id' => 'g-0002', 'reasons' => ['Sin salón.']]],
+        'warnings' => [$warn('g-0001'), $warn('g-0001'), $warn('g-0002')],
+    ]);
+
+    $plan = ApplyPlan::of($input, $output);
+
+    expect($plan->status('g-0001'))->toBe(ApplyPlan::WRITE)
+        ->and($plan->status('g-0002'))->toBe(ApplyPlan::KEPT)
+        ->and($plan->warnings)->toBe([$warn('g-0001')]);
+});
+
+it('HC-03 en Avisa: el empalme con una cohorte que se queda se escribe y se reporta', function () {
+    $input = planCohortInput(['rule_states' => ['HC-01' => 'blocks', 'HC-03' => 'warns']]);
+    $plan = ApplyPlan::of($input, planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]]));
+
+    expect($plan->status('g-0001'))->toBe(ApplyPlan::WRITE)
+        ->and(array_column($plan->warnings, 'rule'))->toBe(['HC-03']);
+});
+
+it('HC-03 en Bloquea: el empalme sigue reteniendo al grupo (18 de noviembre)', function () {
+    $input = planCohortInput(['rule_states' => ['HC-01' => 'blocks', 'HC-03' => 'blocks']]);
+    $plan = ApplyPlan::of($input, planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]]));
+
+    expect($plan->status('g-0001'))->toBe(ApplyPlan::KEPT)
+        ->and($plan->warnings)->toBe([]);
+});
+
+it('RC-02: el departamento más estricto de la cohorte manda en HC-03', function () {
+    $input = planCohortInput(['rule_states' => ['HC-01' => 'blocks', 'HC-03' => 'warns'], 'department_rule_states' => ['d2' => ['HC-03' => 'blocks']]]);
+    $data = $input->toArray();
+    $data['groups'][1]['department_id'] = 'd2';
+    $plan = ApplyPlan::of(SolverInput::fromArray($data), planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]]));
+
+    expect($plan->status('g-0001'))->toBe(ApplyPlan::KEPT);
 });

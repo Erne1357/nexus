@@ -6,9 +6,11 @@ use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Queries\EquivalentSubjectsQuery;
 use App\Modules\Academic\Rules\SubjectTeacherHours;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Enums\ConflictRuleFamily;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
@@ -209,8 +211,18 @@ final class SelectionTimetableQuery
 
         return array_values(array_unique(array_map(
             fn (Violation $violation): string => $violation->message,
-            array_filter($validator->validateGroup($group->fresh())->violations(), fn (Violation $violation): bool => in_array($violation->rule, ['HC-05', 'HC-06', 'HC-11'], true)),
+            array_filter($validator->validateGroup($group->fresh())->violations(), fn (Violation $violation): bool => self::isRoomWarning($violation->rule)),
         )));
+    }
+
+    /**
+     * Una regla de salón del catálogo sin candado físico (HC-02 es duro y no un aviso): sale de la familia, no de una lista.
+     */
+    private static function isRoomWarning(string $rule): bool
+    {
+        return ConflictRuleCatalog::has($rule)
+            && ConflictRuleCatalog::get($rule)->family === ConflictRuleFamily::Rooms
+            && ConflictRuleCatalog::get($rule)->lock?->kind !== 'physical';
     }
 
     /**

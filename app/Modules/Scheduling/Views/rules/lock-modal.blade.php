@@ -13,6 +13,13 @@
         <p class="text-sm">La respalda un artículo oficial ({{ \Illuminate\Support\Str::after($lock->guidelineArticle, '#') }}) y no se puede apagar. Puedes elegir entre Bloquea y Avisa.</p>
     @endif
     <x-slot:actions>
+        @if ($lock !== null && ! $isPhysical)
+            @if ($canGuidelines)
+                <x-button label="Ver el artículo" class="btn-outline" wire:click="goToArticle('{{ $lock->guidelineArticle }}')" x-on:click="$wire.showDrawer = window.innerWidth < 1024" data-testid="lock-article" />
+            @else
+                <x-button label="Ver el artículo" class="btn-outline" disabled title="Solo la administración ve los lineamientos." />
+            @endif
+        @endif
         <x-button label="Entendido" class="btn-primary" wire:click="$set('showLockModal', false)" data-testid="lock-ok" />
     </x-slot:actions>
 </x-modal>

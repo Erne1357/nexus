@@ -4,8 +4,13 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -147,15 +152,15 @@ it('HC-02, HC-05, HC-06, HC-10 y HC-11: da el estado de cada salón para esta se
         ->and($rooms['CC-03']['state'])->toMatchArray(['free' => false, 'busy' => 'Ocupado', 'busyDetail' => 'AED-1026 3A · mar 15:00–16:00', 'busyNote' => 'HC-02: no se puede elegir.'])
         ->and($rooms['CC-03']['selectable'])->toBeFalse()
         ->and($rooms['CC-04']['state']['blocked'])->toBe('Mantenimiento · mar 16:00–18:00')
-        ->and($rooms['CC-04']['conflicts'])->toBe([['rule' => 'HC-11', 'label' => 'Bloqueado', 'detail' => 'Mantenimiento · mar 16:00–18:00', 'message' => 'CC-04 está bloqueado el martes de 16:00 a 18:00: Mantenimiento.']])
+        ->and($rooms['CC-04']['conflicts'])->toBe([['rule' => 'HC-11', 'hard' => true, 'label' => 'Bloqueado', 'detail' => 'Mantenimiento · mar 16:00–18:00', 'message' => 'CC-04 está bloqueado el martes de 16:00 a 18:00: Mantenimiento.']])
         ->and($rooms['MM-L2']['state'])->toMatchArray(['free' => false, 'needsLoan' => true, 'covered' => false, 'pending' => false])
         ->and($rooms['MM-L2']['owner'])->toBe(['code' => 'MM', 'name' => 'Metal-Mecánica'])
-        ->and($rooms['MM-L2']['conflicts'])->toBe([['rule' => 'HC-10', 'label' => 'Pide préstamo', 'detail' => 'De Metal-Mecánica', 'message' => 'MM-L2 es de Metal-Mecánica: el préstamo del martes de 15:00 a 17:00 queda pendiente hasta que su jefe lo acepte.']])
+        ->and($rooms['MM-L2']['conflicts'])->toBe([['rule' => 'HC-10', 'hard' => true, 'label' => 'Pide préstamo', 'detail' => 'De Metal-Mecánica', 'message' => 'MM-L2 es de Metal-Mecánica: el préstamo del martes de 15:00 a 17:00 queda pendiente hasta que su jefe lo acepte.']])
         ->and($rooms['LF-01']['state']['tooSmall'])->toBeTrue()
         ->and($rooms['LF-01']['reasons'])->toContain('No cabe: 30 de 28')
-        ->and($rooms['LF-01']['conflicts'])->toBe([['rule' => 'HC-05', 'label' => 'No cabe', 'detail' => null, 'message' => 'AED-1026 3B es de 30 lugares y LF-01 tiene 28.']])
+        ->and($rooms['LF-01']['conflicts'])->toBe([['rule' => 'HC-05', 'hard' => true, 'label' => 'No cabe', 'detail' => null, 'message' => 'AED-1026 3B es de 30 lugares y LF-01 tiene 28.']])
         ->and($rooms['LC-106']['state']['wrongType'])->toBeTrue()
-        ->and($rooms['LC-106']['conflicts'])->toBe([['rule' => 'HC-06', 'label' => 'No sirve para práctica', 'detail' => null, 'message' => 'LC-106 es aula: las prácticas de AED-1026 piden laboratorio, taller o sala de cómputo.']]);
+        ->and($rooms['LC-106']['conflicts'])->toBe([['rule' => 'HC-06', 'hard' => true, 'label' => 'No sirve para práctica', 'detail' => null, 'message' => 'LC-106 es aula: las prácticas de AED-1026 piden laboratorio, taller o sala de cómputo.']]);
 });
 
 it('HC-10: un salón del mismo departamento no pide préstamo; uno cubierto por préstamos aceptados del grupo queda cubierto', function () {
@@ -277,5 +282,84 @@ it('lee con pocas consultas aunque el campus tenga muchos salones', function () 
     expect($result['rooms'])->toHaveCount(25)
         ->and($searched['results'])->not->toBe([])
         ->and($searchQueries)->toBeLessThanOrEqual(13)
-        ->and($queries)->toBeLessThanOrEqual(13);
+        // La primera lectura de la petición suma las 2 consultas de RuleConfig (scoped; las siguientes la reusan).
+        ->and($queries)->toBeLessThanOrEqual(15);
+});
+
+it('HC-05: con sobrecupo de 10 %, un salón de 28 deja de marcarse «No cabe» para un grupo de 30', function () {
+    suggestedRoom('LF-01', RoomType::Laboratorio, 28);
+    suggestedRoom('LF-02', RoomType::Laboratorio, 27);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.room_capacity_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $rooms = suggestionsByCode();
+
+    expect($rooms['LF-01']['state']['tooSmall'])->toBeFalse()
+        ->and($rooms['LF-01']['conflicts'])->toBe([])
+        ->and($rooms['LF-02']['state']['tooSmall'])->toBeTrue(); // 27 * 1.10 = 29.7 → 29 < 30
+});
+
+function suggestionRuleState(string $rule, RuleState $state, ?Department $department = null): void
+{
+    RuleSetting::factory()->create(['rule' => $rule, 'state' => $state, 'department_id' => $department?->id]);
+    app()->forgetInstance(RuleConfig::class);
+}
+
+it('RC-01: con HC-05 apagado un salón chico no lleva el choque «No cabe» ni la penalización', function () {
+    suggestedRoom('LF-01', RoomType::Laboratorio, 28);
+    $before = suggestionsByCode()['LF-01'];
+
+    suggestionRuleState('HC-05', RuleState::Off);
+    $after = suggestionsByCode()['LF-01'];
+
+    expect($before['conflicts'])->toHaveCount(1)
+        ->and($after['conflicts'])->toBe([])
+        ->and($after['score'])->toBe($before['score'] + 30)
+        ->and($after['selectable'])->toBeTrue();
+});
+
+it('RC-01: con HC-05 en Avisa lleva el choque con hard=false; con Bloquea, hard=true', function () {
+    suggestedRoom('LF-01', RoomType::Laboratorio, 28);
+
+    suggestionRuleState('HC-05', RuleState::Warns);
+    $warns = suggestionsByCode()['LF-01']['conflicts'];
+    app()->forgetInstance(RuleConfig::class);
+    RuleSetting::query()->delete();
+    suggestionRuleState('HC-05', RuleState::Blocks);
+
+    expect($warns)->toHaveCount(1)->and($warns[0])->toMatchArray(['rule' => 'HC-05', 'hard' => false])
+        ->and(suggestionsByCode()['LF-01']['conflicts'][0])->toMatchArray(['rule' => 'HC-05', 'hard' => true]);
+});
+
+it('HC-10, RC-01: en Apagado un salón de otro departamento no pide préstamo (queda informativo)', function () {
+    suggestedRoom('MM-L2', RoomType::Laboratorio, 30, ['department_id' => $this->metal->id]);
+    suggestionRuleState('HC-10', RuleState::Off);
+
+    $room = suggestionsByCode()['MM-L2'];
+
+    expect($room['conflicts'])->toBe([])
+        ->and($room['state']['needsLoan'])->toBeTrue();
+});
+
+it('S8, HC-11: el estado también cuenta al departamento dueño del salón', function () {
+    $blocked = suggestedRoom('MM-L2', RoomType::Laboratorio, 30, ['department_id' => $this->metal->id]);
+    RoomBlock::factory()->create(['room_id' => $blocked->id, 'day' => 2, 'starts_at' => '16:00', 'ends_at' => '18:00', 'reason' => 'Mantenimiento']);
+    // Sistemas (da el grupo) lo apaga; Metal-Mecánica (dueño) conserva Bloquea de fábrica: manda el más estricto.
+    $this->group->update(['department_id' => $this->mine->id, 'teaching_department_id' => null]);
+    suggestionRuleState('HC-11', RuleState::Off, $this->mine);
+
+    $conflict = collect(suggestionsByCode()['MM-L2']['conflicts'])->firstWhere('rule', 'HC-11');
+
+    expect($conflict)->not->toBeNull()->and($conflict['hard'])->toBeTrue();
+});
+
+it('S8, HC-05: el estado de HC-05 solo cuenta al departamento del grupo, no al dueño del salón', function () {
+    suggestedRoom('MM-L2', RoomType::Laboratorio, 28, ['department_id' => $this->metal->id]);
+    $this->group->update(['department_id' => $this->mine->id, 'teaching_department_id' => null]);
+    // Sistemas (da el grupo) apaga HC-05; el dueño conserva Bloquea de fábrica y no debe anular la excepción.
+    suggestionRuleState('HC-05', RuleState::Off, $this->mine);
+
+    $room = suggestionsByCode()['MM-L2'];
+
+    expect(collect($room['conflicts'])->firstWhere('rule', 'HC-05'))->toBeNull();
 });

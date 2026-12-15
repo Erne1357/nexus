@@ -82,7 +82,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
 
     public function supportedVersions(): array
     {
-        return [SolverInput::VERSION];
+        return SolverInput::SUPPORTED_VERSIONS;
     }
 
     public function checksHardRules(): bool
@@ -97,7 +97,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
 
         if (! in_array($input->version, $this->supportedVersions(), true)) {
             return $this->output($input, RunStatus::Error, [], [], [], new SoftScore(0, array_fill_keys(SoftWeights::RULES, 0)), $clock() - $started, 0, 0,
-                ["La heurística no entiende la versión {$input->version} del contrato; entiende la ".SolverInput::VERSION.'.']);
+                ["La heurística no entiende la versión {$input->version} del contrato; entiende la 1 y la 2."]);
         }
 
         $reserve = min($input->timeLimitSeconds / 2, 0.25 + 0.0002 * count($input->groups));
@@ -253,7 +253,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         }
 
         return new SolverOutput(
-            version: SolverInput::VERSION,
+            version: $input->version,
             runId: $input->runId,
             status: $status,
             sessions: $ordered,

@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Actions;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
@@ -15,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 /**
  * Cambia la capacidad de un grupo (tarea 8.3a, para ampliar un cupo en el re-análisis; el permiso es GroupPolicy::manage,
  * «corregir su capacidad», y lo revisa quien llama). Va de 1 a 999 lugares, como un cupo.
+ *
+ * Cada una rechaza solo con su estado en Bloquea (RC-01, con el departamento que imparte el grupo); en Avisa o Apagado
+ * la capacidad se escribe y el validador deja el aviso (o nada). El sobrecupo permitido sube el límite de cada una
+ * (`scheduling.room_capacity_overbooking_pct`; en HC-07 lo lee QuotaRules).
  *
  * - **HC-07:** no baja de lo repartido entre carreras más lo que apartan sus propuestas de grupo compartido
  *   (QuotaRules::heldSeats); el trigger de la base revisa otra vez los cupos y su rechazo se traduce.
@@ -52,15 +57,19 @@ final class SetGroupCapacity
                     throw ValidationException::withMessages(['capacity' => $exception->validator->errors()->first()]);
                 }
 
+                $this->rules->relaxDatabaseCheck($group);
+
                 $old = $group->capacity;
 
                 if ($old === $capacity) {
                     return $group;
                 }
 
-                $this->ensureFitsQuotas($group, $capacity);
+                if ($this->rules->blocksQuotas($group)) {
+                    $this->ensureFitsQuotas($group, $capacity);
+                }
 
-                if ($capacity > $old) {
+                if ($capacity > $old && app(RuleConfig::class)->blocks('HC-05', [$group->teachingDepartmentId()])) {
                     $this->ensureFitsRooms($group, $capacity);
                 }
 
@@ -92,9 +101,17 @@ final class SetGroupCapacity
         $used = (int) GroupQuota::query()->where('group_id', $group->getKey())->sum('max_seats');
         $held = $this->rules->heldSeats($group);
 
-        if ($used + $held > $capacity) {
+        $pct = $this->rules->overbookingPct('scheduling.quota_overbooking_pct');
+
+        if ($used + $held > intdiv($capacity * (100 + $pct), 100)) {
+            $floor = (int) ceil(($used + $held) * 100 / (100 + $pct));
+
+            while (intdiv($floor * (100 + $pct), 100) < $used + $held) {
+                $floor++;
+            }
+
             throw ValidationException::withMessages(['capacity' => "HC-07: el grupo {$group->code} tiene {$used} lugares repartidos"
-                .($held > 0 ? " y {$held} apartados" : '').'; la capacidad no baja de '.($used + $held).'.']);
+                .($held > 0 ? " y {$held} apartados" : '').'; la capacidad no baja de '.$floor.'.']);
         }
     }
 
@@ -111,8 +128,10 @@ final class SetGroupCapacity
             ->orderBy('code')
             ->first(['code', 'capacity']);
 
-        if ($room !== null && $room->capacity < $capacity) {
-            throw ValidationException::withMessages(['capacity' => "HC-05: el salón {$room->code} tiene {$room->capacity} lugares; la capacidad del grupo {$group->code} no sube de ahí."]);
+        $limit = $room === null ? 0 : intdiv($room->capacity * (100 + $this->rules->overbookingPct('scheduling.room_capacity_overbooking_pct')), 100);
+
+        if ($room !== null && $limit < $capacity) {
+            throw ValidationException::withMessages(['capacity' => "HC-05: el salón {$room->code} tiene {$room->capacity} lugares; la capacidad del grupo {$group->code} no sube de ".($limit === $room->capacity ? 'ahí' : $limit).'.']);
         }
     }
 }

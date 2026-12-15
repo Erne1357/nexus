@@ -46,7 +46,7 @@ final class ProposeGroupQuota
             $this->rules->ensureOffered($career, $group);
 
             $taken = (int) GroupQuota::query()->where('group_id', $group->id)->sum('max_seats') + $this->rules->heldSeats($group);
-            $this->rules->ensureProposalFits($taken, $seats, $group->capacity);
+            $this->rules->ensureProposalFits($group, $taken, $seats);
 
             return $this->propose->handle(
                 Term::query()->findOrFail($group->term_id),

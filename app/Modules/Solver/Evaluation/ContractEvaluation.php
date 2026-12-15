@@ -3,6 +3,7 @@
 namespace App\Modules\Solver\Evaluation;
 
 use App\Modules\Solver\Contract\HardViolation;
+use App\Modules\Solver\Contract\RuleWarning;
 use App\Modules\Solver\Contract\SoftScore;
 
 /**
@@ -14,11 +15,13 @@ final readonly class ContractEvaluation
 {
     /**
      * @param  list<HardViolation>  $hardViolations
+     * @param  list<RuleWarning>  $warnings  RC-01: los choques en Avisa
      */
     public function __construct(
         public array $hardViolations,
         public SoftScore $softScore,
         public ContractState $state,
+        public array $warnings = [],
     ) {}
 
     /**

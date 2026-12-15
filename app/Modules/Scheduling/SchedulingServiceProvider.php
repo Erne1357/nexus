@@ -12,6 +12,7 @@ use App\Modules\AcademicLoad\Events\AgreementRejected;
 use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Events\LoadClosing;
 use App\Modules\AcademicLoad\Events\LoadSnapshotRequested;
+use App\Modules\AcademicLoad\Events\LoadTransitioned;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Events\ProposalReviewAccepted;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
@@ -30,6 +31,8 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Events\RuleSettingsChanged;
+use App\Modules\Core\Events\SettingsUpdated;
 use App\Modules\Core\Links\EntityLinks;
 use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Campus;
@@ -89,7 +92,7 @@ use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ReanalysisLoadsQuery;
 use App\Modules\Scheduling\Queries\RoomLinksQuery;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
-use App\Modules\Scheduling\Rules\ClosingWaivedRules;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Event;
@@ -128,6 +131,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         TeachingHoursChanged::class,
         ModalityUpdated::class,
         SubjectUpdated::class,
+        RuleSettingsChanged::class,
+        SettingsUpdated::class,
+        LoadTransitioned::class,
     ];
 
     /**
@@ -234,7 +240,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
      */
     /**
      * Los parámetros de `settings` que lee Horarios (CF-S7): la tolerancia de las horas semanales de un grupo (HC-12), que usan
-     * las modalidades que no tienen la suya en su perfil, y si HC-03 y HC-12 dejan cerrar la carga (ClosingWaivedRules).
+     * las modalidades que no tienen la suya en su perfil.
      *
      * @return list<SettingDefinition>
      */
@@ -244,7 +250,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('scheduling.weekly_hours_tolerance', 'scheduling', 'Horarios', label: 'Tolerancia de las horas semanales de un grupo',
                 help: 'Cuántos minutos de diferencia se aceptan entre las horas semanales que suman las sesiones de un grupo y las de su materia. La modalidad puede traer la suya en su perfil.',
                 type: SettingType::Integer, default: 0, rules: ['min:0'], unit: 'minutos'),
-            ClosingWaivedRules::definition(),
+            ...ConflictParameters::definitions(),
         ];
     }
 

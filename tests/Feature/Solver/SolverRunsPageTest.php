@@ -158,6 +158,19 @@ it('SV-06: una violación HC-07 no retiene: el modal de aceptar y el aviso de la
     $page->assertSeeHtml('data-testid="applied-input-problems"')->assertSee('Problemas de entrada por corregir');
 });
 
+it('RC-01: un aviso del motor sale en el modal de aceptar y en el resumen de la corrida aplicada', function () {
+    $page = launchFromRunsPage($this->jefe);
+    $run = SolverRun::query()->sole();
+    $run->update(['output' => [...$run->output, 'version' => 2, 'warnings' => [['rule' => 'HC-09', 'group_ids' => [$this->second->id], 'message' => 'Aviso de prueba del motor.']]]]);
+
+    $page->call('openAccept')
+        ->assertSeeHtml('data-testid="accept-warnings"')
+        ->assertSee('Aviso de prueba del motor.')
+        ->call('apply');
+
+    $page->assertSeeHtml('data-testid="applied-warnings"')->assertSee('Aviso de prueba del motor.');
+});
+
 it('HC-08: las horas de más de una corrida no son «Problemas de entrada por corregir»: salen como aviso con el oficio pendiente (tarea 1.50)', function () {
     $page = launchFromRunsPage($this->jefe);
     $run = SolverRun::query()->sole();

@@ -70,7 +70,8 @@ final class AgreementRules
     }
 
     /**
-     * HC-10: el salón es del campus, tiene dueño y el dueño no es quien lo pide.
+     * HC-10: el salón es del campus, tiene dueño y el dueño no es quien lo pide. Es una regla estructural, no un choque
+     * configurable (RC-01): rechaza siempre, sea cual sea el estado de HC-10.
      *
      * @throws ValidationException
      */
@@ -141,7 +142,8 @@ final class AgreementRules
     }
 
     /**
-     * HC-07: la carrera es de otro departamento; la de quien propone no necesita acuerdo.
+     * HC-07: la carrera es de otro departamento; la de quien propone no necesita acuerdo. Es una regla estructural, no
+     * un choque configurable (RC-01): rechaza siempre, sea cual sea el estado de HC-07.
      *
      * @throws ValidationException
      */

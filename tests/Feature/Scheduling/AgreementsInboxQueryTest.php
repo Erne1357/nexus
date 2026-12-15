@@ -11,9 +11,12 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -203,6 +206,7 @@ it('HC-02 y HC-11: marca en dos consultas los préstamos que no se pueden acepta
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
     $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
 
+    app(RuleConfig::class); // su lectura (2 consultas, una por petición) no es del préstamo
     DB::flushQueryLog();
     DB::enableQueryLog();
     $blocked = app(AgreementsInboxQuery::class)->blocked($rows);
@@ -348,4 +352,19 @@ it('HC-02: el detalle marca el choque con una sesión de otro grupo', function (
     GroupSession::factory()->for($other)->on(2, '10:00', '12:00')->inRoom($loan->room)->create();
 
     expect(app(AgreementsInboxQuery::class)->detail($loan)['clash'])->toMatchArray(['day' => 2, 'label' => 'ACF-0901 1B', 'rule' => 'HC-02']);
+});
+
+it('HC-11, RC-01: con HC-11 en Avisa la lista ya no marca como imposible el préstamo que choca con un bloqueo; HC-02 sí', function () {
+    $taken = loanOf($this->ii, $this->sc, ['day' => 2, 'starts_at' => '09:00', 'ends_at' => '11:00']);
+    $other = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id]);
+    GroupSession::factory()->for($other)->on(2, '10:00', '12:00')->inRoom($taken->room)->create();
+    $locked = loanOf($this->ii, $this->sc, ['day' => 3, 'starts_at' => '07:00', 'ends_at' => '08:00']);
+    RoomBlock::factory()->create(['room_id' => $locked->room_id, 'term_id' => $this->term->id, 'day' => 3, 'starts_at' => '07:00', 'ends_at' => '09:00']);
+    RuleSetting::factory()->create(['rule' => 'HC-11', 'state' => RuleState::Warns]);
+    app()->forgetInstance(RuleConfig::class);
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $blocked = app(AgreementsInboxQuery::class)->blocked(agreementsInboxOf($jefe, $this->term, $this->campus)['decide']);
+
+    expect(array_keys($blocked))->toBe([$taken->id]);
 });

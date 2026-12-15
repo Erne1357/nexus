@@ -23,7 +23,7 @@ use App\Modules\Scheduling\Validation\Violation;
  * Las horas de un grupo son las de su materia, teoría más práctica (supuesto por confirmar); la misma definición que
  * TeacherAssignedHoursQuery. Se reporta una vez por grupo activo del docente que toca el alcance.
  */
-final class TeacherHours implements Constraint
+final class TeacherHours implements Constraint, IndependentOfPlacement
 {
     public function rule(): string
     {

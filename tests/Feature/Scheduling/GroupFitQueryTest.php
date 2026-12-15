@@ -3,8 +3,10 @@
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -79,6 +81,7 @@ it('no cuenta contra una celda lo que el grupo ya rompía antes', function () {
 });
 
 it('HC-03: marca las celdas que empalman al grupo con la única opción de otra materia de su plan y semestre', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'state' => RuleState::Blocks]); // C7: de fábrica HC-03 solo avisa
     $mate = fitGroup(['code' => 'E', 'owner_career_id' => $this->group->owner_career_id, 'study_plan_id' => $this->group->study_plan_id,
         'subject_id' => Subject::factory()->create(['name' => 'Física'])->id]);
     GroupSession::factory()->for($mate)->on(4, '08:00', '10:00')->create();
@@ -100,6 +103,34 @@ it('HC-09: marca las celdas donde el docente no está disponible en el periodo',
     expect($cells['3|10:00']['rules'])->toBe(['HC-09'])
         ->and($cells['3|11:00']['rules'])->toBe(['HC-09'])
         ->and($cells['3|12:00']['fits'])->toBeTrue();
+});
+
+it('RC-01: HC-12 en Bloquea sigue sin marcar celdas del «dónde cabe»: una celda sola no cumple los totales', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]);
+
+    $cells = app(GroupFitQuery::class)->for($this->group);
+
+    expect($cells['1|10:00']['fits'])->toBeTrue()->and($cells['1|10:00']['rules'])->toBe([]);
+});
+
+it('RC-01: con HC-09 apagado o en Avisa la celda sin docente disponible cabe, y con Bloquea no', function () {
+    TeacherAvailability::factory()->unavailable()->create(['teacher_id' => $this->teacher->id, 'term_id' => $this->term->id, 'day' => 3, 'starts_at' => '10:00', 'ends_at' => '12:00']);
+
+    expect(app(GroupFitQuery::class)->for($this->group)['3|10:00']['fits'])->toBeFalse();
+
+    foreach ([RuleState::Off, RuleState::Warns] as $state) {
+        RuleSetting::query()->delete();
+        RuleSetting::factory()->create(['rule' => 'HC-09', 'state' => $state]);
+        app()->forgetScopedInstances();
+
+        expect(app(GroupFitQuery::class)->for($this->group)['3|10:00']['fits'])->toBeTrue();
+    }
+
+    RuleSetting::query()->delete();
+    RuleSetting::factory()->create(['rule' => 'HC-09', 'state' => RuleState::Blocks]);
+    app()->forgetScopedInstances();
+
+    expect(app(GroupFitQuery::class)->for($this->group)['3|10:00']['rules'])->toBe(['HC-09']);
 });
 
 it('HC-08: las horas del docente, que no dependen de la hora de la sesión, no deciden dónde cabe', function () {

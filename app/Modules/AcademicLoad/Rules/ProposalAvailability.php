@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
+use App\Modules\Core\Support\RuleConfig;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -19,6 +20,7 @@ use Illuminate\Validation\ValidationException;
  *   (StartCareerProposal) y otra vez al enviarla (SubmitCareerProposal) (supuestos por confirmar).
  * - columns(): en una modalidad con salones, los campus activos donde se ofrece la carrera, por clave; en una sin
  *   salones, una sola columna sin campus (MS5, supuesto por confirmar).
+ * - HC-13 solo rechaza con el estado en Bloquea (RC-01, departamento de la carrera).
  * - ensureRequestedColumns(): al enviar, cada campus donde se piden grupos sigue activo y ofrece la carrera (HC-13 por
  *   columna): un grupo es de un campus (M8) y solo nace en una carrera ofrecida en él.
  */
@@ -44,7 +46,7 @@ final class ProposalAvailability
             throw ValidationException::withMessages(['term' => "El periodo {$term->code} no está abierto en {$modality->name}."]);
         }
 
-        if ($this->offeredCampuses($career, lock: true)->isEmpty()) {
+        if ($this->offeredCampuses($career, lock: true)->isEmpty() && $this->blocksOffering($career)) {
             throw ValidationException::withMessages(['career' => "{$career->code} no se ofrece en ningún campus."]);
         }
     }
@@ -76,10 +78,19 @@ final class ProposalAvailability
                 throw ValidationException::withMessages(['career' => "{$campus->code} está inactivo: deja en cero sus grupos de {$campus->code} para enviar."]);
             }
 
-            if (! in_array($campus->getKey(), $offered, true)) {
+            if (! in_array($campus->getKey(), $offered, true) && $this->blocksOffering($career)) {
                 throw ValidationException::withMessages(['career' => "{$career->code} ya no se ofrece en {$campus->code}: deja en cero sus grupos de {$campus->code} para enviar."]);
             }
         }
+    }
+
+    /**
+     * HC-13 (RC-01): la falta de oferta rechaza solo con Bloquea, con el departamento de la carrera (la propuesta aún no
+     * tiene grupo; supuesto por confirmar). Modalidad inactiva, periodo sin abrir y campus inactivo rechazan siempre.
+     */
+    private function blocksOffering(Career $career): bool
+    {
+        return app(RuleConfig::class)->blocks('HC-13', [$career->department_id]);
     }
 
     /**

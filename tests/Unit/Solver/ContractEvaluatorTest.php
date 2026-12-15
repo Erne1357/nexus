@@ -1,10 +1,12 @@
 <?php
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Scheduling\Validation\SessionCandidate;
 use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Solver\Contract\ContractException;
 use App\Modules\Solver\Contract\HardViolation;
 use App\Modules\Solver\Contract\ProposedSession;
+use App\Modules\Solver\Contract\RuleSettings;
 use App\Modules\Solver\Contract\SessionKind;
 use App\Modules\Solver\Contract\SolverInput;
 use App\Modules\Solver\Evaluation\ContractEvaluator;
@@ -153,11 +155,11 @@ it('cada choque entre dos grupos de la entrada sale una vez, con los dos grupos,
 
 it('solo corre las reglas duras activas de la entrada', function () {
     $withoutRooms = evaluatorMediumInput(function (array $data): array {
-        $data['hard_rules'] = array_values(array_diff($data['hard_rules'], ['HC-02']));
+        $data['hard_rules'] = array_values(array_diff($data['hard_rules'], ['HC-09']));
 
         return $data;
     });
-    $sessions = evaluatorSessions('g005', [[2, '07:00', '08:00', 'r002'], [4, '07:00', '08:00', 'r002'], [5, '07:00', '08:00', 'r002'], [2, '10:00', '12:00', 'r003', 'practica']]);
+    $sessions = evaluatorSessions('g012', [[5, '07:00', '08:00', 'r002'], [2, '12:00', '13:00', 'r002'], [3, '12:00', '13:00', 'r002']]);
 
     expect((new ContractEvaluator)->evaluate($withoutRooms, $sessions)->hardViolations)->toBe([]);
 });
@@ -353,4 +355,112 @@ it('HC-10: un préstamo con `group_id` solo le sirve a ese grupo; sin él, a tod
     expect($hc10($input(null)))->toBe([])
         ->and($hc10($input('g002')))->toBe(['g005'])
         ->and($hc10($input('g005')))->toBe(['g002']);
+});
+
+/**
+ * La entrada `medium` en v2, con todo en Bloquea salvo lo que se indique.
+ *
+ * @param  array<string, string>  $states  `HC-nn` => blocks|warns|off
+ * @param  array<string, array<string, string>>  $departments  departamento => `HC-nn` => estado
+ */
+function evaluatorStatesInput(array $states = [], array $departments = []): SolverInput
+{
+    return evaluatorMediumInput(function (array $data) use ($states, $departments): array {
+        $data['version'] = 2;
+        $data['rule_states'] = $states + array_fill_keys($data['hard_rules'], 'blocks');
+        $data['department_rule_states'] = $departments;
+
+        return $data;
+    });
+}
+
+it('RC-01: una regla en Avisa sale en warnings y no en hardViolations', function () {
+    $sessions = evaluatorSessions('g012', [[5, '07:00', '08:00', 'r002'], [2, '12:00', '13:00', 'r002'], [3, '12:00', '13:00', 'r002']]);
+    $blocking = (new ContractEvaluator)->evaluate(evaluatorStatesInput(), $sessions);
+    $warning = (new ContractEvaluator)->evaluate(evaluatorStatesInput(['HC-09' => 'warns']), $sessions);
+
+    expect($blocking->rulesByGroup())->toBe(['g012' => ['HC-09']])
+        ->and($blocking->warnings)->toBe([])
+        ->and($warning->hardViolations)->toBe([])
+        ->and($warning->warnings)->toHaveCount(1)
+        ->and($warning->warnings[0]->rule)->toBe('HC-09')
+        ->and($warning->warnings[0]->groupIds)->toBe(['g012']);
+});
+
+it('RC-01: una regla Apagada no se evalúa', function () {
+    $sessions = evaluatorSessions('g012', [[5, '07:00', '08:00', 'r002'], [2, '12:00', '13:00', 'r002'], [3, '12:00', '13:00', 'r002']]);
+    $off = (new ContractEvaluator)->evaluate(evaluatorStatesInput(['HC-09' => 'off']), $sessions);
+
+    expect($off->hardViolations)->toBe([])->and($off->warnings)->toBe([]);
+});
+
+it('RC-03: HC-01 y HC-02 siguen duras aunque el contrato las apague', function () {
+    $sessions = evaluatorSessions('g009', [[1, '08:00', '09:00', 'r004'], [2, '08:00', '09:00', 'r004'], [3, '08:00', '09:00', 'r004']]);
+    $evaluation = (new ContractEvaluator)->evaluate(evaluatorStatesInput(['HC-01' => 'off']), $sessions);
+
+    expect($evaluation->rulesByGroup())->toBe(['g009' => ['HC-01']])->and($evaluation->warnings)->toBe([]);
+});
+
+it('RC-02 y S8: el estado de la excepción del departamento dueño del salón no relaja a quien lo usa sin él', function () {
+    $sessions = evaluatorSessions('g006', [[2, '07:00', '09:00', 'r006']]);
+    $owner = (new ContractEvaluator)->evaluate(evaluatorStatesInput(['HC-10' => 'warns'], ['d001' => ['HC-10' => 'warns'], 'd003' => ['HC-10' => 'blocks']]), $sessions);
+    $relaxed = (new ContractEvaluator)->evaluate(evaluatorStatesInput(['HC-10' => 'blocks'], ['d001' => ['HC-10' => 'warns'], 'd003' => ['HC-10' => 'warns']]), $sessions);
+
+    expect($owner->rulesByGroup())->toBe(['g006' => ['HC-10']])
+        ->and($relaxed->hardViolations)->toBe([])
+        ->and($relaxed->warnings)->toHaveCount(1);
+});
+
+it('RC-01: HC-08 en Avisa en el contrato sigue limitando al motor (tope de horas)', function () {
+    $tight = function (array $data): array {
+        $data['teachers'][4]['remaining_hours'] = 5;
+
+        return $data;
+    };
+    $input = evaluatorStatesInput(['HC-08' => 'warns']);
+    $data = json_decode(json_encode($input->toArray()), true);
+    $evaluation = (new ContractEvaluator)->evaluate(SolverInput::fromArray($tight($data)), []);
+
+    expect($evaluation->rulesByGroup())->toEqualCanonicalizing(['g007' => ['HC-08'], 'g008' => ['HC-08']]);
+});
+
+it('RC-01: una entrada v1 sin HC-08 en hard_rules deja HC-08 en Avisa y sale en warnings (supuesto por confirmar)', function () {
+    $without = function (array $data): array {
+        $data['hard_rules'] = array_values(array_diff($data['hard_rules'], ['HC-08']));
+        $data['teachers'][4]['remaining_hours'] = 5;
+
+        return $data;
+    };
+    $input = evaluatorMediumInput($without);
+    $evaluation = (new ContractEvaluator)->evaluate($input, []);
+
+    expect($input->version)->toBe(1)
+        ->and($input->rules()->toRuleConfig($input->hardRules)->stateFor('HC-08'))->toBe(RuleState::Warns)
+        ->and($evaluation->hardViolations)->toBe([])
+        ->and(array_unique(array_map(fn ($warning) => $warning->rule, $evaluation->warnings)))->toBe(['HC-08']);
+});
+
+it('RC-01: una excepción de departamento sobre HC-08 no tumba el candado cuando HC-08 está en hard_rules', function () {
+    $input = evaluatorStatesInput(['HC-08' => 'blocks'], ['d001' => ['HC-08' => 'warns']]);
+    $config = $input->rules()->toRuleConfig($input->hardRules);
+
+    expect($config->stateFor('HC-08', ['d001']))->toBe(RuleState::Blocks)
+        ->and($config->stateFor('HC-08'))->toBe(RuleState::Blocks);
+});
+
+it('RC-01: toRuleConfig mapea los estados, las excepciones sin candado, los pesos y los parámetros', function () {
+    $settings = new RuleSettings(
+        ['HC-09' => RuleState::Warns, 'HC-05' => RuleState::Blocks],
+        ['d001' => ['HC-09' => RuleState::Blocks, 'HC-08' => RuleState::Warns]],
+        ['HC-09' => 70],
+        10,
+        ['laboratorio', 'aula'],
+    );
+    $config = $settings->toRuleConfig();
+
+    expect($config->stateFor('HC-09'))->toBe(RuleState::Warns)
+        ->and($config->stateFor('HC-09', ['d001']))->toBe(RuleState::Blocks)
+        ->and($config->param('scheduling.room_capacity_overbooking_pct'))->toBe(10)
+        ->and($config->param('scheduling.warn_weights'))->toMatchArray(['hc_09' => 70])
+        ->and($config->param('scheduling.lab_space_types'))->toMatchArray(['laboratorio' => true, 'aula' => true, 'taller' => false, 'sala_computo' => false, 'auditorio' => false]);
 });

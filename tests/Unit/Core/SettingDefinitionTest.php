@@ -137,11 +137,12 @@ it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21
     expect(array_map(fn (SettingDefinition $d): string => $d->key, app(SettingRegistry::class)->all()))->toEqualCanonicalizing([
         'core.academic_load_visible', 'core.academic_load_heads_by_stage', 'core.department_heads_focused', 'core.role_access',
         'staffing.weights', 'staffing.history_terms', 'staffing.evaluation_terms', 'staffing.extra_hours_tolerance', 'staffing.administrative_max_hours', 'staffing.max_hours_with_honorarios',
-        'staffing.honorarios_max_hours', 'staffing.hours_over_appointment_before_honorarios', 'staffing.min_campus_travel_minutes', 'staffing.offer_shows_ranking', 'staffing.selection_order_shows_peers', 'staffing.selection_slot_minutes', 'scheduling.weekly_hours_tolerance', 'scheduling.closing_waives_planned_conflicts',
+        'staffing.honorarios_max_hours', 'staffing.hours_over_appointment_before_honorarios', 'staffing.min_campus_travel_minutes', 'staffing.offer_shows_ranking', 'staffing.selection_order_shows_peers', 'staffing.selection_slot_minutes', 'scheduling.weekly_hours_tolerance', 'scheduling.quota_overbooking_pct', 'scheduling.room_capacity_overbooking_pct',
         'demand.history_terms', 'demand.target_group_size', 'demand.min_group_size', 'demand.highlight_threshold', 'solver.time_limits', 'solver.soft_weights',
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
         'faculty.head_loads_by_position',
         'core.session_idle_minutes', 'core.session_idle_by_profile', 'core.session_idle_by_role',
+        'scheduling.typical_student_unique_only', 'scheduling.typical_student_first_semester_packages', 'scheduling.lab_space_types', 'scheduling.distinct_rooms_allowed', 'scheduling.warn_weights',
     ]);
 });
 

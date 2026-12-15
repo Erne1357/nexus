@@ -45,7 +45,7 @@
                                 $locked = ! in_array($option, $detail->allowedStates, true);
                             @endphp
                             <button type="button" wire:click="pickState('{{ $option->value }}')" @class(['btn btn-sm join-item max-md:min-h-11', 'btn-active' => $shownState === $option->value, 'opacity-60' => $locked])
-                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
+                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" aria-disabled="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
                                 @if ($locked)<x-icon name="o-lock-closed" class="h-3.5 w-3.5" aria-hidden="true" />@endif{{ $option->label() }}
                             </button>
                         @endforeach
@@ -94,6 +94,53 @@
             </section>
         @endif
 
+        @if ($detail->id === 'HC-04')
+            @php
+                $dayNames = [1 => 'L', 2 => 'M', 3 => 'X', 4 => 'J', 5 => 'V', 6 => 'S'];
+                $dayFull = [1 => 'lunes', 2 => 'martes', 3 => 'miércoles', 4 => 'jueves', 5 => 'viernes', 6 => 'sábado'];
+            @endphp
+            <section aria-labelledby="rule-window-{{ $suffix }}">
+                <h3 id="rule-window-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Ventana por modalidad</h3>
+                <p class="mb-2 text-sm text-neutral">La ventana de cada modalidad es su perfil. Aun con HC-04 en Avisa o Apagado, nunca se sale de 7:00 a 22:00 de lunes a viernes (art. 157 del Reglamento docente); una ventana propia que trae sábado se conserva completa.</p>
+                @error('pending.HC-04.window')<p class="mb-2 text-sm text-error" role="alert">{{ $message }}</p>@enderror
+                <div class="overflow-x-auto rounded-box border border-base-300 bg-base-100">
+                    <table class="table table-sm">
+                        <thead><tr><th>Modalidad</th><th>Inicio</th><th>Fin</th><th>Días</th><th>Bloque (min)</th></tr></thead>
+                        <tbody>
+                            @foreach ($windows as $window)
+                                @php
+                                    $fields = $pendingRule['window'][$window['id']] ?? [];
+                                    $value = fn (string $field) => $fields[$field] ?? $window[$field];
+                                    $id = $window['id'];
+                                @endphp
+                                <tr data-testid="window-{{ $id }}">
+                                    <td class="font-medium">{{ $window['name'] }} <span class="font-mono text-xs text-neutral">{{ $window['code'] }}</span></td>
+                                    @if ($window['editable'])
+                                        <td><input type="time" aria-label="Inicio de {{ $window['name'] }}" value="{{ $value('day_start') }}" class="input input-sm font-mono" wire:change="setWindow('{{ $id }}', 'day_start', $event.target.value)" data-testid="window-start-{{ $id }}" /></td>
+                                        <td><input type="time" aria-label="Fin de {{ $window['name'] }}" value="{{ $value('day_end') }}" class="input input-sm font-mono" wire:change="setWindow('{{ $id }}', 'day_end', $event.target.value)" data-testid="window-end-{{ $id }}" /></td>
+                                        <td>
+                                            <div class="flex gap-1" role="group" aria-label="Días de {{ $window['name'] }}">
+                                                @foreach ($dayNames as $number => $letter)
+                                                    <button type="button" wire:click="toggleWindowDay('{{ $id }}', {{ $number }})" @class(['btn btn-xs join-item max-md:min-h-11', 'btn-active' => in_array($number, $value('days'), true)]) aria-pressed="{{ in_array($number, $value('days'), true) ? 'true' : 'false' }}" aria-label="{{ ucfirst($dayFull[$number]) }}" data-testid="window-day-{{ $id }}-{{ $number }}">{{ $letter }}</button>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                        <td><input type="number" min="5" step="5" aria-label="Bloque de {{ $window['name'] }}" value="{{ $value('block_minutes') }}" class="input input-sm w-20 font-mono" wire:change="setWindow('{{ $id }}', 'block_minutes', $event.target.value)" data-testid="window-block-{{ $id }}" /></td>
+                                    @else
+                                        <td class="font-mono">{{ $window['day_start'] }}</td>
+                                        <td class="font-mono">{{ $window['day_end'] }}</td>
+                                        <td>{{ implode(' ', array_map(fn (int $day): string => $dayNames[$day], $window['days'])) }}</td>
+                                        <td class="font-mono">{{ $window['block_minutes'] }}</td>
+                                    @endif
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @if (! $canUpdate)<p class="mt-1 text-xs text-neutral">Solo la administración cambia las ventanas.</p>@endif
+            </section>
+        @endif
+
         <section aria-labelledby="rule-exceptions-{{ $suffix }}">
             <h3 id="rule-exceptions-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Excepciones por departamento</h3>
             @php
@@ -125,7 +172,9 @@
                                 </tr>
                             @endforeach
                             @foreach ($added as $departmentId => $exceptionState)
-                                @php($exceptionState = is_string($exceptionState) ? $exceptionState : '')
+                                @php
+                                    $exceptionState = is_string($exceptionState) ? $exceptionState : '';
+                                @endphp
                                 <tr data-testid="exception-new-{{ $departmentId }}">
                                     <td>{{ $pendingNames[$departmentId] ?? 'Departamento' }}</td>
                                     <td><x-core::status-badge :tone="$stateTone[$exceptionState] ?? 'neutral'" :icon="$stateIcon[$exceptionState] ?? 'o-minus-circle'" :label="\App\Modules\Core\Enums\RuleState::tryFrom((string) $exceptionState)?->label() ?? '?'" /></td>
@@ -146,9 +195,29 @@
             @endif
         </section>
 
+        @php
+            $originKind = match (true) {
+                str_starts_with($detail->origin, 'Lineamiento') => ['label' => 'Lineamiento', 'tone' => 'info', 'icon' => 'o-scale'],
+                str_starts_with($detail->origin, 'Decisión') => ['label' => 'Decisión del ITCJ', 'tone' => 'neutral', 'icon' => 'o-building-library'],
+                default => ['label' => 'Supuesto', 'tone' => 'draft', 'icon' => 'o-question-mark-circle'],
+            };
+        @endphp
         <section aria-labelledby="rule-origin-{{ $suffix }}">
-            <h3 id="rule-origin-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Origen</h3>
+            <h3 id="rule-origin-{{ $suffix }}" class="mb-1 text-[11.5px] font-semibold tracking-wide text-neutral uppercase">Por qué existe</h3>
+            <p class="mb-1"><x-core::status-badge :tone="$originKind['tone']" :icon="$originKind['icon']" :label="$originKind['label']" data-testid="rule-origin-badge" /></p>
             <p class="text-sm">{{ $detail->origin }}</p>
+            @if ($detail->articles !== [])
+                <p class="mt-2 flex flex-wrap items-center gap-1.5">
+                    @foreach ($detail->articles as $article)
+                        @if ($canGuidelines)
+                            <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" wire:click="goToArticle('{{ $article['articleId'] }}')" x-on:click="$wire.showDrawer = window.innerWidth < 1024" data-testid="rule-source-chip">{{ $article['label'] }}</button>
+                        @else
+                            <button type="button" class="btn btn-xs btn-outline font-mono max-md:min-h-11" disabled aria-disabled="true" title="Solo la administración ve los lineamientos." data-testid="rule-source-chip-disabled">{{ $article['label'] }}</button>
+                        @endif
+                    @endforeach
+                    @if (! $canGuidelines)<span class="text-xs text-neutral">Solo la administración ve los lineamientos.</span>@endif
+                </p>
+            @endif
         </section>
 
         <section aria-labelledby="rule-history-{{ $suffix }}">

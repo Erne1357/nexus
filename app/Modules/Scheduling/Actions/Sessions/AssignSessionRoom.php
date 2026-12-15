@@ -7,6 +7,7 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
@@ -195,6 +196,11 @@ final class AssignSessionRoom
      */
     private function ensureNotLoanedToOthers(Group $group, GroupSession $session, Room $room): void
     {
+        // RC-01 y S8: solo con Bloquea; cuentan el departamento que imparte el grupo y el dueño del salón.
+        if (! app(RuleConfig::class)->blocks('HC-10', array_values(array_filter([$group->teachingDepartmentId(), $room->department_id])))) {
+            return;
+        }
+
         $loan = InterdepartmentalAgreement::query()
             ->where('kind', AgreementKind::RoomLoan->value)
             ->where('term_id', $group->term_id)

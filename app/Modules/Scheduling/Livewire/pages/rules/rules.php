@@ -3,20 +3,26 @@
 use App\Modules\Core\Actions\ResetRuleState;
 use App\Modules\Core\Actions\SetRuleParameters;
 use App\Modules\Core\Actions\SetRuleState;
+use App\Modules\Core\Actions\UpdateModality;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Guidelines\GuidelineCatalog;
+use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Queries\ConflictRulesQuery;
+use App\Modules\Scheduling\Queries\GuidelinesTabQuery;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -53,14 +59,30 @@ new #[Title('Reglas de la carga')] class extends Component
     #[Url(as: 'excepciones', except: false)]
     public bool $onlyExceptions = false;
 
+    /** El documento elegido de Lineamientos (su slug); vacío, ninguno. */
+    #[Url(as: 'doc', except: '')]
+    public string $document = '';
+
+    /** El artículo abierto del documento (su ancla, `art-147`); vacío, ninguno. */
+    #[Url(as: 'art', except: '')]
+    public string $article = '';
+
+    /** 'current', 'to_confirm', 'superseded' o vacío (todos). */
+    #[Url(as: 'vigencia', except: '')]
+    public string $validityFilter = '';
+
+    #[Url(as: 'qd', except: '')]
+    public string $guidelineSearch = '';
+
     /** El detalle como cajón, bajo 1024 px. */
     public bool $showDrawer = false;
 
     /**
      * Cambios sin guardar por regla: `state` global, `params` (llave con `__` en lugar de punto => valor), `add`
-     * (departamento => estado de la excepción nueva) y `remove` (departamentos cuya excepción se quita).
+     * (departamento => estado de la excepción nueva), `remove` (departamentos cuyas excepciones se quitan) y, en HC-04,
+     * `window` (id de modalidad => campos del perfil: day_start, day_end, days, block_minutes; R2).
      *
-     * @var array<string, array{state?: string, params?: array<string, mixed>, add?: array<string, string>, remove?: list<string>}>
+     * @var array<string, array{state?: string, params?: array<string, mixed>, add?: array<string, string>, remove?: list<string>, window?: array<string, array<string, mixed>>}>
      */
     public array $pending = [];
 
@@ -85,6 +107,11 @@ new #[Title('Reglas de la carga')] class extends Component
     #[Locked]
     public string $lockState = '';
 
+    /** La regla cuya ventana por modalidad se edita en su detalle (R2). */
+    private const string WINDOW_RULE = 'HC-04';
+
+    private const array WINDOW_LABELS = ['day_start' => 'inicio', 'day_end' => 'fin', 'days' => 'días', 'block_minutes' => 'bloque'];
+
     public function mount(Actor $context): void
     {
         $this->authorizeAccess($context);
@@ -93,12 +120,14 @@ new #[Title('Reglas de la carga')] class extends Component
         if ($this->rule !== '' && ! ConflictRuleCatalog::has($this->rule)) {
             $this->rule = '';
         }
+
+        $this->cleanGuidelineSelection(app(GuidelinesTabQuery::class));
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function with(ConflictRulesQuery $rules, Actor $context): array
+    public function with(ConflictRulesQuery $rules, GuidelinesTabQuery $guidelines, Actor $context): array
     {
         $this->authorizeAccess($context);
         $tab = $this->normalizedTab($context);
@@ -120,7 +149,16 @@ new #[Title('Reglas de la carga')] class extends Component
             'departments' => [],
             'historyAll' => [],
             'pendingNames' => [],
+            'windows' => [],
+            'guidelineList' => null,
+            'guidelineDetail' => null,
         ];
+
+        if ($tab === 'lineamientos') {
+            $this->cleanGuidelineSelection($guidelines);
+            $data['guidelineList'] = $guidelines->list($this->guidelineSearch, $this->validityFilter);
+            $data['guidelineDetail'] = $this->document === '' ? null : $guidelines->detail($this->document, $this->article);
+        }
 
         if ($tab !== 'choques') {
             return $data;
@@ -136,6 +174,10 @@ new #[Title('Reglas de la carga')] class extends Component
             $data['pendingNames'] = $names;
             $data['changes'] = $this->changes($data['detail'], $names);
             $data['departments'] = $this->addingException ? array_values(array_filter($rules->departmentsFor($this->rule), fn (array $d): bool => ! isset($this->pending[$this->rule]['add'][$d['id']]))) : [];
+
+            if ($this->rule === self::WINDOW_RULE) {
+                $data['windows'] = array_map(fn (array $row): array => [...$row, 'editable' => $data['canUpdate'] && $context->allows(CorePermission::ModalityUpdateProfile, Target::of(modality: $row['id']))], $rules->modalityWindows());
+            }
             $data['lock'] = $this->lockRule === '' || ! ConflictRuleCatalog::has($this->lockRule) ? null : ConflictRuleCatalog::get($this->lockRule)->lock;
             $data['parameters'] = array_map(fn (array $parameter): array => [...$parameter, 'shown' => $this->present($parameter['type'], $parameter['value'], $parameter['unit'])], $data['detail']->parameters);
         }
@@ -155,6 +197,70 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->showDrawer = false;
         $this->showLockModal = false;
         $this->showHistory = false;
+    }
+
+    /**
+     * Salta de una regla (o de su candado) al artículo de Lineamientos que la explica (RC-03, L2). Pide
+     * `core.guideline.view`; un id que no existe en el catálogo no hace nada.
+     */
+    public function goToArticle(string $articleId, Actor $context): void
+    {
+        abort_unless($context->allowsAny(CorePermission::GuidelineView), 403);
+
+        $document = GuidelineCatalog::article($articleId) === null ? null : GuidelineCatalog::documentOf($articleId);
+
+        if ($document === null) {
+            return;
+        }
+
+        $this->tab = 'lineamientos';
+        $this->document = $document->slug;
+        $this->article = Str::after($articleId, '#');
+        $this->validityFilter = '';
+        $this->guidelineSearch = '';
+        $this->showLockModal = false;
+    }
+
+    /**
+     * Salta de un artículo a la regla de Choques que cita, sin dejar filtros que la escondan. Pide `core.rule.view`; un
+     * id que no existe en el catálogo no hace nada.
+     */
+    public function goToRule(string $ruleId, Actor $context): void
+    {
+        abort_unless($context->allowsAny(CorePermission::RuleView), 403);
+
+        if (! ConflictRuleCatalog::has($ruleId)) {
+            return;
+        }
+
+        $this->tab = 'choques';
+        $this->rule = $ruleId;
+        $this->search = '';
+        $this->stateFilter = '';
+        $this->onlyExceptions = false;
+    }
+
+    /** Elige un documento de Lineamientos; cambiar de documento cierra el artículo abierto. */
+    public function pickDocument(string $id, Actor $context): void
+    {
+        abort_unless($context->allowsAny(CorePermission::GuidelineView), 403);
+
+        if (GuidelineCatalog::document($id) !== null) {
+            $this->document = $id;
+            $this->article = '';
+        }
+    }
+
+    /** Abre un artículo del documento elegido (uno a la vez); si ya estaba abierto, lo cierra. */
+    public function toggleArticle(string $ref, Actor $context, GuidelinesTabQuery $guidelines): void
+    {
+        abort_unless($context->allowsAny(CorePermission::GuidelineView), 403);
+
+        $anchor = $guidelines->articleAnchor($this->document, $ref);
+
+        if ($anchor !== null) {
+            $this->article = $this->article === $anchor ? '' : $anchor;
+        }
     }
 
     public function pickRule(string $id): void
@@ -310,6 +416,82 @@ new #[Title('Reglas de la carga')] class extends Component
         return $definition;
     }
 
+    /**
+     * Guarda en pendientes un campo de la ventana de una modalidad (R2): `day_start`, `day_end` o `block_minutes`. Cada
+     * modalidad se autoriza con su propio alcance (`core.modality.update_profile`); el valor lo valida UpdateModality.
+     */
+    public function setWindow(string $modality, string $field, mixed $value, ConflictRulesQuery $rules): void
+    {
+        $this->authorizeWindow($modality);
+        abort_unless(in_array($field, ['day_start', 'day_end', 'block_minutes'], true), 404);
+
+        $this->pending[self::WINDOW_RULE]['window'][$modality][$field] = $field === 'block_minutes' && is_numeric($value) ? (int) $value : (string) $value;
+        $this->pruneWindow($modality, $rules);
+    }
+
+    /** Marca o desmarca un día (1 = lunes a 6 = sábado) de la ventana de una modalidad. */
+    public function toggleWindowDay(string $modality, int $day, ConflictRulesQuery $rules): void
+    {
+        $this->authorizeWindow($modality);
+        abort_unless($day >= 1 && $day <= 6, 404);
+
+        $row = $this->windowRow($modality, $rules);
+        $days = $this->pending[self::WINDOW_RULE]['window'][$modality]['days'] ?? $row['days'];
+        $days = in_array($day, $days, true) ? array_values(array_diff($days, [$day])) : [...$days, $day];
+        sort($days);
+
+        $this->pending[self::WINDOW_RULE]['window'][$modality]['days'] = $days;
+        $this->pruneWindow($modality, $rules);
+    }
+
+    private function authorizeWindow(string $modality): Modality
+    {
+        $this->authorize('update', RuleSetting::class);
+        abort_unless($this->rule === self::WINDOW_RULE, 404);
+        $model = KeyLookup::findOrFail(Modality::query(), $modality);
+        $this->authorize('updateProfile', $model);
+
+        return $model;
+    }
+
+    /**
+     * @return array{id: string, code: string, name: string, day_start: string, day_end: string, days: list<int>, block_minutes: int}
+     */
+    private function windowRow(string $modality, ConflictRulesQuery $rules): array
+    {
+        $row = collect($rules->modalityWindows())->first(fn (array $window): bool => $window['id'] === $modality);
+        abort_if($row === null, 404);
+
+        return $row;
+    }
+
+    /** Quita de lo pendiente los campos de ventana que ya coinciden con el perfil vigente. */
+    private function pruneWindow(string $modality, ConflictRulesQuery $rules): void
+    {
+        $row = $this->windowRow($modality, $rules);
+        $fields = $this->pending[self::WINDOW_RULE]['window'][$modality] ?? [];
+
+        foreach ($fields as $field => $value) {
+            if ($row[$field] === $value) {
+                unset($fields[$field]);
+            }
+        }
+
+        if ($fields === []) {
+            unset($this->pending[self::WINDOW_RULE]['window'][$modality]);
+        } else {
+            $this->pending[self::WINDOW_RULE]['window'][$modality] = $fields;
+        }
+
+        if (($this->pending[self::WINDOW_RULE]['window'] ?? null) === []) {
+            unset($this->pending[self::WINDOW_RULE]['window']);
+        }
+
+        if (($this->pending[self::WINDOW_RULE] ?? null) === []) {
+            unset($this->pending[self::WINDOW_RULE]);
+        }
+    }
+
     public function discardRuleChanges(): void
     {
         $this->authorize('update', RuleSetting::class);
@@ -359,11 +541,25 @@ new #[Title('Reglas de la carga')] class extends Component
             }
         }
 
+        $windows = $rule === self::WINDOW_RULE ? $this->sanitizedWindows($pending['window'] ?? []) : [];
+        $models = [];
+        foreach (array_keys($windows) as $modalityId) {
+            $models[$modalityId] = $this->authorizeWindow((string) $modalityId);
+        }
+
         $actor = auth()->user();
         assert($actor instanceof User);
 
         try {
-            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $add, $remove, $setState, $reset, $setParameters): void {
+            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $add, $remove, $setState, $reset, $setParameters, $windows, $models): void {
+                foreach ($windows as $modalityId => $fields) {
+                    $modality = $models[$modalityId];
+                    app(UpdateModality::class)->handle($modality, ['settings' => $fields]);
+                    activity()->performedOn($modality)->causedBy($actor)
+                        ->withProperties(['rule' => $rule, 'reason' => $this->reason, 'window' => $fields])
+                        ->log("Cambió la ventana de {$modality->code} desde {$rule}");
+                }
+
                 if ($state !== null) {
                     $state === $definition->defaultState
                         ? $reset->handle($actor, $rule, null, $this->reason)
@@ -389,7 +585,37 @@ new #[Title('Reglas de la carga')] class extends Component
         unset($this->pending[$rule]);
         $this->reason = '';
         $this->addingException = false;
-        $this->success('Cambios guardados', 'Aplican a las cargas no publicadas y a la siguiente corrida del motor.');
+        $this->success('Cambios guardados', $windows === []
+            ? 'Aplican a las cargas no publicadas y a la siguiente corrida del motor.'
+            : 'La ventana es el perfil de la modalidad: aplica a toda la modalidad y a lo que se recalcule, no solo a las cargas no publicadas.');
+    }
+
+    /**
+     * Deja de lo pendiente de la ventana solo lo que la tabla edita (RC-07): un pendiente forjado no mezcla otras claves
+     * del perfil (uses_rooms, staffing_mode...) ni rompe UpdateModality con un tipo inesperado.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private function sanitizedWindows(mixed $windows): array
+    {
+        $clean = [];
+        foreach (is_array($windows) ? $windows : [] as $modalityId => $fields) {
+            if (! is_array($fields)) {
+                throw ValidationException::withMessages(['pending' => 'La ventana pendiente no es válida (RC-07).']);
+            }
+
+            $fields = array_intersect_key($fields, array_flip(['day_start', 'day_end', 'days', 'block_minutes']));
+            $days = $fields['days'] ?? [];
+            if (isset($fields['days']) && (! is_array($days) || ! array_is_list($days) || array_filter($days, fn ($day): bool => ! is_int($day) || $day < 1 || $day > 6) !== [])) {
+                throw ValidationException::withMessages(['pending' => 'Los días de la ventana no son válidos (RC-07).']);
+            }
+
+            if ($fields !== []) {
+                $clean[(string) $modalityId] = $fields;
+            }
+        }
+
+        return $clean;
     }
 
     /**
@@ -414,6 +640,20 @@ new #[Title('Reglas de la carga')] class extends Component
             $lines[] = 'Excepción quitada: '.(is_string($departmentId) ? ($names[$departmentId] ?? 'Departamento') : '?');
         }
 
+        foreach ($pending['window'] ?? [] as $modalityId => $fields) {
+            $row = collect(app(ConflictRulesQuery::class)->modalityWindows())->first(fn (array $window): bool => $window['id'] === (string) $modalityId);
+            // Un pendiente forjado no debe tumbar el pie: se muestra solo lo que la tabla edita (el guardado lo rechaza).
+            foreach (is_array($fields) ? array_intersect_key($fields, self::WINDOW_LABELS) : [] as $field => $value) {
+                if ($field === 'days' ? ! is_array($value) : ! is_scalar($value)) {
+                    continue;
+                }
+
+                $shown = $field === 'days' ? $this->dayNames($value) : (string) $value;
+                $before = $row === null ? '?' : ($field === 'days' ? $this->dayNames($row[$field]) : (string) $row[$field]);
+                $lines[] = ($row['name'] ?? 'Modalidad').': '.self::WINDOW_LABELS[$field].' '.$before.' → '.$shown;
+            }
+        }
+
         foreach ($pending['params'] ?? [] as $key => $value) {
             $parameter = collect($detail->parameters)->first(fn (array $p): bool => $p['field'] !== null ? $key === 'weight' : str_replace('.', '__', $p['key']) === $key);
             $shown = is_bool($value) ? ($value ? 'Sí' : 'No') : (string) $value;
@@ -421,6 +661,16 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         return $lines;
+    }
+
+    /**
+     * @param  list<int>  $days
+     */
+    private function dayNames(array $days): string
+    {
+        $names = [1 => 'L', 2 => 'M', 3 => 'X', 4 => 'J', 5 => 'V', 6 => 'S'];
+
+        return implode(' ', array_map(fn (mixed $day): string => is_int($day) ? ($names[$day] ?? '?') : '?', $days));
     }
 
     /** Quita lo pendiente que ya coincide con lo vigente. */
@@ -496,11 +746,28 @@ new #[Title('Reglas de la carga')] class extends Component
                 $key === 'state', $key === 'department_id' => 'pending',
                 str_starts_with($key, 'solver__soft_weights') => "pending.{$rule}.params.weight",
                 $key === 'parameters' => 'pending',
+                $rule === self::WINDOW_RULE && (str_starts_with($key, 'settings') || in_array($key, ['day_start', 'day_end', 'days', 'block_minutes'], true)) => "pending.{$rule}.window",
                 default => "pending.{$rule}.params.{$key}",
             }] = $messages;
         }
 
         return $mapped;
+    }
+
+    /** Un documento, un artículo o una vigencia que no existen se limpian de la URL. */
+    private function cleanGuidelineSelection(GuidelinesTabQuery $guidelines): void
+    {
+        if ($this->document !== '' && GuidelineCatalog::document($this->document) === null) {
+            $this->document = '';
+        }
+
+        if ($this->document === '' || ($this->article !== '' && $guidelines->articleAnchor($this->document, $this->article) === null)) {
+            $this->article = '';
+        }
+
+        if ($this->validityFilter !== '' && ! in_array($this->validityFilter, GuidelinesTabQuery::VALIDITY_FILTERS, true)) {
+            $this->validityFilter = '';
+        }
     }
 
     private function authorizeAccess(Actor $context): void

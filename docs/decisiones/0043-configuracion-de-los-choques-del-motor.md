@@ -16,7 +16,7 @@ El usuario no recuerda cuáles choques existen y algunos departamentos aceptan c
 
 ## Consecuencias
 - Todos los consumidores migran a `RuleConfig`; una prueba de arquitectura rechaza listas literales de ids `HC-` en código de producción.
-- El trigger de HC-07 se retira por expand/contract (ADR-0033), en un release posterior.
+- El trigger de HC-07 se retira por expand/contract (ADR-0033), en un release posterior. Fase expand (hecha): `group_quotas_check_group()` solo revisa la suma de cupos si `nexus.hc07_enforce` no vale `off` en la transacción; el código del release anterior nunca la pone, así que sigue protegido. Contract pendiente: borrar los dos triggers y las tres funciones y conservar la verificación del cupo dueño; se abre cuando el release con el expand lleve una semana en producción (issue de seguimiento #1182).
 - El contrato del motor pasa a v2: Python acepta v1 y v2 y se despliega antes que PHP.
 - Sin dependencias nuevas.
 - Una carga publicada antes de esta función usa la configuración de fábrica (supuesto por confirmar).

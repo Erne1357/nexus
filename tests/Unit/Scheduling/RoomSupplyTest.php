@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Support\RoomSupply;
 use App\Modules\Scheduling\Validation\ScheduleStateBuilder;
 use App\Modules\Scheduling\Validation\State\StateGroup;
@@ -154,4 +156,17 @@ it('buscar no aparta', function () {
 
     expect($supply->find(1, 420, 480, 30)?->code)->toBe('A')
         ->and($supply->find(1, 420, 480, 30)?->code)->toBe('A');
+});
+
+it('HC-05 y HC-06: la oferta respeta el sobrecupo y los tipos de práctica de la configuración', function () {
+    $config = RuleConfig::fromSnapshot(['version' => RuleConfig::SNAPSHOT_VERSION, 'params' => [
+        ConflictParameters::ROOM_OVERBOOKING_SETTING => 10,
+        ConflictParameters::PRACTICE_ROOM_TYPES_SETTING => ['laboratorio' => false, 'taller' => false, 'sala_computo' => false, 'aula' => true, 'auditorio' => false],
+    ]]);
+    $rooms = [supplyRoom('AULA', 30, RoomType::Aula), supplyRoom('LAB', 30, RoomType::Laboratorio)];
+
+    expect((new RoomSupply($rooms, [], $config))->find(1, 420, 480, 33, practiceSpace: true)?->code)->toBe('AULA')
+        ->and((new RoomSupply($rooms, [], $config))->find(1, 420, 480, 34))->toBeNull()
+        ->and(roomSupply($rooms)->find(1, 420, 480, 33))->toBeNull()
+        ->and(roomSupply($rooms)->find(1, 420, 480, 30, practiceSpace: true)?->code)->toBe('LAB');
 });

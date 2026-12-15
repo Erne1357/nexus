@@ -22,6 +22,7 @@
         $type = RoomType::tryFrom($room['type']);
 
         return match (true) {
+            isset($room['notice']) => ['warning', $room['notice'], 'o-exclamation-triangle'],
             $slack === 0 => ['success', 'Le queda justo', null],
             $type !== null && RoomEligibility::isOversized($type, $room['capacity'], $card['capacity']) => ['warning', "Le sobran {$slack} lugares", 'o-exclamation-triangle'],
             default => ['success', "Sobran {$slack}", null],

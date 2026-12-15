@@ -32,7 +32,7 @@ use InvalidArgumentException;
  * 1. **Antes de los candados** (lo pesado, una lectura de la foto): la entrada de sus grupos se arma otra vez
  *    (BuildSolverInput::forGroups) y su huella tiene que ser la guardada (SV-02), y sus sesiones no pueden dejar choques
  *    duros nuevos con el validador (AssessChangeImpact::simulateSessions; HC-07, HC-08 y HC-13 no cuentan, no dependen
- *    del acomodo: ApplyPlan::INPUT_RULES).
+ *    del acomodo: ApplyPlan::inputRules()).
  * 2. **Con los candados** (lo barato, dos consultas): la huella de todos los grupos reales de la entrada, los que se
  *    mueven y los fijos (los que comparten docente, salón o cohorte), con sus sesiones (GroupsScheduleFingerprintQuery),
  *    tiene que ser la guardada.
@@ -162,7 +162,7 @@ final class ChooseChangeAlternative
 
         $hard = $this->assess->simulateSessions($request->term_id, $request->modality_id, ChangeAlternatives::candidates($item))['hard'];
 
-        if (array_filter($hard, fn (array $rule): bool => ! in_array($rule['rule'], ApplyPlan::INPUT_RULES, true)) !== []) {
+        if (array_filter($hard, fn (array $rule): bool => ! in_array($rule['rule'], ApplyPlan::inputRules(), true)) !== []) {
             return false;
         }
 

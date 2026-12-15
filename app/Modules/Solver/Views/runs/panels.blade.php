@@ -56,6 +56,17 @@
                             @endforeach
                         </section>
                     @endif
+                    @if ($comparison->warnings() !== [])
+                        <section class="grid gap-2" data-testid="run-warnings">
+                            <h3 class="font-bold">Avisos que se escriben</h3>
+                            @foreach ($comparison->warnings() as $warning)
+                                <div class="grid gap-0.5 rounded-field border border-base-300 px-3 py-2 text-sm">
+                                    <b class="font-mono">{{ $warning['rule'] }}</b>
+                                    <span>{{ $warning['message'] }}@if ($warning['groups'] !== []) ({{ implode(', ', $warning['groups']) }})@endif</span>
+                                </div>
+                            @endforeach
+                        </section>
+                    @endif
                     @include('solver::runs.hour-notices', ['notices' => $comparison->hourNotices(), 'testid' => 'run-hour-notices'])
                     <section class="grid gap-2">
                         <h3 class="font-bold">Se quedan como están</h3>
@@ -234,6 +245,21 @@
                             <ul class="grid gap-0.5">
                                 @foreach ($inputProblems as $problem)
                                     <li><span class="font-mono font-semibold">{{ $problem['rule'] }}</span> · {{ $problem['message'] }}@if ($problem['groups'] !== []) ({{ implode(', ', array_slice($problem['groups'], 0, 5)) }}{{ count($problem['groups']) > 5 ? ' y '.(count($problem['groups']) - 5).' más' : '' }})@endif</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                @endif
+                @php($acceptWarnings = $comparison->warnings())
+                @if ($acceptWarnings !== [])
+                    <div role="note" class="alert alert-warning alert-soft items-start text-sm" data-testid="accept-warnings">
+                        <x-icon name="o-exclamation-triangle" class="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <div class="grid gap-1 text-base-content">
+                            <b>Avisos que se escriben</b>
+                            <span>Estas reglas están en «Avisa»: las sesiones se escriben igual y conviene revisarlas.</span>
+                            <ul class="grid gap-0.5">
+                                @foreach ($acceptWarnings as $warning)
+                                    <li><span class="font-mono font-semibold">{{ $warning['rule'] }}</span> · {{ $warning['message'] }}@if ($warning['groups'] !== []) ({{ implode(', ', array_slice($warning['groups'], 0, 5)) }}{{ count($warning['groups']) > 5 ? ' y '.(count($warning['groups']) - 5).' más' : '' }})@endif</li>
                                 @endforeach
                             </ul>
                         </div>
