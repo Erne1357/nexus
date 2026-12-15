@@ -8,6 +8,7 @@ use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleDefinition;
@@ -265,7 +266,7 @@ final class BuildSolverInput
             new SolverOptions,
             [],
             $this->ruleSettings($departmentIds),
-            $this->outerWindow($groupInputs),
+            $this->outerWindow($groupInputs, $profile),
         );
 
         return new SolverInputBuild($input, [...$this->commonCoreWarnings($state, $active, $movable, $cohorts), ...$this->subjectCapWarnings($state, array_keys($includedIds))]);
@@ -385,9 +386,12 @@ final class BuildSolverInput
     /**
      * C13: el límite exterior (art. 157) solo viaja si HC-04 deja de Bloquear en la base o en el departamento de algún grupo.
      *
+     * M1: la ventana es la misma que usa el validador (`OuterWindow::of` sobre el perfil de la modalidad): 7:00 a 22:00 de
+     * lunes a viernes, o la ventana propia completa si trae sábado.
+     *
      * @param  list<GroupInput>  $groups
      */
-    private function outerWindow(array $groups): ?OuterWindow
+    private function outerWindow(array $groups, ModalityProfile $profile): ?OuterWindow
     {
         $departments = array_values(array_unique(array_map(fn (GroupInput $group): string => $group->departmentId, $groups)));
 
@@ -396,7 +400,9 @@ final class BuildSolverInput
             return null;
         }
 
-        return new OuterWindow(Minutes::format(SchedulingOuterWindow::START), Minutes::format(SchedulingOuterWindow::END), SchedulingOuterWindow::WEEKDAYS);
+        $outer = SchedulingOuterWindow::of($profile);
+
+        return new OuterWindow(Minutes::format($outer->start), Minutes::format($outer->end), $outer->days);
     }
 
     /**

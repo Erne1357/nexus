@@ -763,9 +763,9 @@ final class Builder
             $grid = $this->grids[$group->campusCode];
             $states = $this->rules->forGroup($group);
             $strictWindow = $states['HC-04'] === RuleState::Blocks;
-            $first = $strictWindow ? $grid->windowFirst : 0;
-            $span = $strictWindow ? $grid->windowBlocks : $grid->blocks;
-            $days = $strictWindow ? $grid->windowDays : $grid->days;
+            $first = $strictWindow ? $grid->windowFirst : $grid->outerFirst;
+            $span = $strictWindow ? $grid->windowBlocks : $grid->outerBlocks;
+            $days = $strictWindow ? $grid->windowDays : $grid->outerDays;
             $cohorts = $this->cohortsOf($group);
             $units = $grid->units($group->weeklyHours);
             $tiers = $units === null ? [] : SessionPattern::tiers($units, $days);

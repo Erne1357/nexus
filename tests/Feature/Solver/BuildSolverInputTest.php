@@ -379,6 +379,15 @@ it('C13: manda la ventana exterior solo si HC-04 deja de Bloquear', function () 
         ->toBe(['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]]);
 });
 
+it('C13, M1: la ventana exterior es la del validador: con sábado en el perfil, la ventana propia completa', function () {
+    RuleSetting::factory()->forDepartment($this->sistemas->id)->create(['rule' => 'HC-04', 'state' => RuleState::Warns]);
+    $this->pres->update(['settings' => [...$this->pres->profile->toArray(), 'day_start' => '08:00', 'day_end' => '20:00', 'days' => [1, 2, 3, 4, 5, 6]]]);
+    app()->forgetScopedInstances();
+
+    expect(buildInputForDepartment()->input->toArray()['outer_window'])
+        ->toBe(['day_start' => '08:00', 'day_end' => '20:00', 'days' => [1, 2, 3, 4, 5, 6]]);
+});
+
 it('manda los parámetros nuevos ya resueltos y, sin declarar, los de fábrica del contrato', function () {
     $rules = buildInputForDepartment()->input->rules();
 

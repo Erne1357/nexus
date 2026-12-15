@@ -226,7 +226,7 @@ def _complete(
     if not pending:
         return {}
     limits.tick()
-    shared = ModelData.of(_sub_input(data.source, search, set(pending)))
+    shared = ModelData.of(_sub_input(data.source, search, set(pending)), data.source)
     budget = BuildBudget(
         max_variables=limits.max_variables, deadline=run_deadline, check_cancelled=limits.check_cancelled
     )
@@ -248,7 +248,7 @@ def _complete(
         proven = _together(shared, search, scope, deadline, limits, seed, DomainOptions())
         rest = {group_id for group_id in candidates if group_id not in search.sessions}
         if rest and not proven and time.perf_counter() < deadline:
-            again = ModelData.of(_sub_input(data.source, search, rest))
+            again = ModelData.of(_sub_input(data.source, search, rest), data.source)
             proven = _together(again, search, scope, deadline, limits, seed, DomainOptions(all_tiers=True))
     left = [group_id for group_id in candidates if group_id not in search.sessions]
     for index, group_id in enumerate(left):
@@ -364,7 +364,7 @@ def _alone(
     tope, el menor puntaje; si la segunda no termina, se queda con la primera. Si no cabe, sus motivos: sin opciones
     (`NO_OPTIONS`) o CP-SAT probó que ninguna sirve con los demás (`DOES_NOT_FIT`). `NO_TIME` si no alcanzó el plazo,
     con un motivo propio si el modelo pasa del tope de variables o la fase B no le encontró salón."""
-    sub = ModelData.of(_sub_input(data.source, search, {group_id}))
+    sub = ModelData.of(_sub_input(data.source, search, {group_id}), data.source)
     model = cp_model.CpModel()
     budget = limits.budget(deadline)
     try:

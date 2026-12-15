@@ -27,7 +27,7 @@ tiene dónde fallar); que cada sesión lleve un salón de su campus lo exigen la
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from app.contract.input import CampusGrid, GroupInput, SessionKind, SolverInput, TimeSlot
+from app.contract.input import GroupInput, SessionKind, SolverInput, TimeSlot
 from app.contract.output import HardViolation, ProposedSession, RuleWarning
 from app.contract.rules import OuterWindow, RuleState
 
@@ -162,19 +162,24 @@ def _group_violations(data: SolverInput, report: _Report, group: GroupInput, ses
     for session in sessions:
         start, end = _minutes(session.starts_at), _minutes(session.ends_at)
         when = f"día {session.day} de {session.starts_at} a {session.ends_at}"
-        if (
+        outside_grid = (
             session.day not in campus.days
             or start < day_start
             or end > day_end
             or (start - day_start) % campus.block_minutes
             or (end - day_start) % campus.block_minutes
+        )
+        if (
+            outer is not None
+            and data.state_of("HC-04", own) is not RuleState.BLOCKS
+            and not _inside_outer(outer, session.day, start, end)
         ):
-            message = f"La sesión del {when} cae fuera de la rejilla de {campus.code}."
-            if outer is not None and not _inside_outer(campus, outer, session.day, start, end):
-                # C13 (art. 157): fuera de la ventana exterior es duro, aunque HC-04 esté en Avisa o Apagado.
-                report.add(RuleState.BLOCKS, "HC-04", [group.id], message)
-            else:
-                add("HC-04", message)
+            # C13 (art. 157, M1): fuera de la ventana exterior es duro, aunque HC-04 esté en Avisa o Apagado, y sea
+            # que la sesión caiga dentro de la rejilla del campus o fuera de ella.
+            message = f"La sesión del {when} cae fuera del límite exterior de HC-04 (art. 157)."
+            report.add(RuleState.BLOCKS, "HC-04", [group.id], message)
+        elif outside_grid:
+            add("HC-04", f"La sesión del {when} cae fuera de la rejilla de {campus.code}.")
         if teacher is not None and _overlaps(teacher.unavailable, session.day, start, end):
             add("HC-09", f"El docente no está disponible el {when}.", teacher_id=teacher.id)
         room = rooms.get(session.room_id) if session.room_id is not None else None
@@ -218,13 +223,10 @@ def _group_violations(data: SolverInput, report: _Report, group: GroupInput, ses
             add("HC-12", f"Tiene {scheduled} min de los {required} semanales.")
 
 
-def _inside_outer(campus: CampusGrid, outer: OuterWindow, day: int, start: int, end: int) -> bool:
-    """Si la sesión cabe en la ventana exterior de HC-04: la unión de la del campus y `outer_window` (C13)."""
-    days = set(campus.days) | set(outer.days)
-    first = min(_minutes(campus.day_start), _minutes(outer.day_start))
-    last = max(_minutes(campus.day_end), _minutes(outer.day_end))
-
-    return day in days and first <= start and end <= last
+def _inside_outer(outer: OuterWindow, day: int, start: int, end: int) -> bool:
+    """Si la sesión cabe en la ventana exterior de HC-04: exactamente `outer_window` (C13, M1), como
+    `OuterWindow::contains` en PHP; no la unión con la del campus."""
+    return day in outer.days and _minutes(outer.day_start) <= start and end <= _minutes(outer.day_end)
 
 
 def _teacher_hours(data: SolverInput, report: _Report) -> None:

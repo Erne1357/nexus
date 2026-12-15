@@ -662,6 +662,24 @@ it('RC-01: HC-04 en Avisa usa la hora fuera de la ventana del campus solo si no 
         ->and(heuristicWarnedRules($outside))->toBe(['HC-04']);
 });
 
+it('C13, M1: la heurística no usa horas del campus que quedan fuera de la ventana exterior', function () {
+    $campus = ['campuses' => [['code' => 'C1', 'block_minutes' => 60, 'day_start' => '06:00', 'day_end' => '09:00', 'days' => [1, 2, 3, 4, 5], 'uses_rooms' => true]]];
+    $outer = ['outer_window' => ['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]]];
+    $solve = fn (string $state): SolverOutput => (new PhpHeuristicEngine)->solve(heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1'])],
+        [heuristicTeacher('t1')],
+        [heuristicRoom('r1')],
+        ['HC-04' => $state],
+        $campus + $outer,
+    ));
+
+    foreach (['warns', 'off'] as $state) {
+        expect(heuristicPatternOf($solve($state), 'g1')[1])->toBe(['07:00']);
+    }
+
+    expect(heuristicPatternOf($solve('blocks'), 'g1')[1])->toBe(['06:00']);
+});
+
 it('sin avisos el resultado es idéntico al de v1', function (string $fixture) {
     $data = json_decode(file_get_contents(__DIR__."/../../Fixtures/solver/v1/{$fixture}/input.json"), true, flags: JSON_THROW_ON_ERROR);
     $states = [];
