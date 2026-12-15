@@ -6,11 +6,14 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Models\ProposalPackage;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -317,11 +320,88 @@ it('trae el contrato: versión, corrida, periodo, modalidad, alcance, traslado, 
         ->modalityCode->toBe('PRES')
         ->travelMinutes->toBe(60)
         ->timeLimitSeconds->toBe(300)
-        ->hardRules->toBe(['HC-01', 'HC-02', 'HC-03', 'HC-04', 'HC-05', 'HC-06', 'HC-07', 'HC-08', 'HC-09', 'HC-10', 'HC-11', 'HC-12', 'HC-13'])
+        ->hardRules->toBe(['HC-01', 'HC-02', 'HC-04', 'HC-05', 'HC-06', 'HC-07', 'HC-08', 'HC-09', 'HC-10', 'HC-11', 'HC-13'])
         ->and($input->scope->kind)->toBe(ScopeKind::Department)
         ->and($input->scope->id)->toBe($this->sistemas->id)
         ->and($input->softWeights->toArray())->toBe(['SC-01' => 10, 'SC-02' => 6, 'SC-03' => 5, 'SC-04' => 4, 'SC-05' => 3, 'SC-06' => 2, 'SC-07' => 3, 'SC-08' => 2, 'SC-09' => 2])
         ->and($input->options->suggestTeachers)->toBeFalse();
+});
+
+it('RC-01: hard_rules sale de lo que Bloquea en la base más las reglas con candado', function () {
+    $input = buildInputForDepartment()->input;
+
+    // De fábrica HC-03 y HC-12 están en Avisa (C7): no entran. HC-08 también está en Avisa, pero lleva candado.
+    expect($input->hardRules)->not->toContain('HC-03')->not->toContain('HC-12')->toContain('HC-08')
+        ->and($input->rules()->stateOf('HC-03'))->toBe(RuleState::Warns)
+        ->and($input->rules()->stateOf('HC-08'))->toBe(RuleState::Warns)
+        ->and($input->rules()->stateOf('HC-09'))->toBe(RuleState::Blocks);
+
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'department_id' => null, 'state' => RuleState::Blocks]);
+    RuleSetting::factory()->create(['rule' => 'HC-09', 'department_id' => null, 'state' => RuleState::Off]);
+
+    app()->forgetScopedInstances();
+    $changed = buildInputForDepartment()->input;
+
+    expect($changed->hardRules)->toContain('HC-03')->not->toContain('HC-09')
+        ->and($changed->rules()->stateOf('HC-09'))->toBe(RuleState::Off);
+});
+
+it('RC-02: manda al motor la excepción de cada departamento de la corrida y nada más', function () {
+    RuleSetting::factory()->forDepartment($this->sistemas->id)->create(['rule' => 'HC-09', 'state' => RuleState::Off]);
+    RuleSetting::factory()->forDepartment($this->basicas->id)->create(['rule' => 'HC-11', 'state' => RuleState::Warns]);
+    $other = Department::factory()->create();
+    RuleSetting::factory()->forDepartment($other->id)->create(['rule' => 'HC-10', 'state' => RuleState::Off]);
+
+    $settings = buildInputForDepartment()->input->toArray();
+
+    expect($settings['department_rule_states'][$this->sistemas->id])->toBe(['HC-09' => 'off'])
+        ->and($settings['department_rule_states'][$this->basicas->id])->toBe(['HC-11' => 'warns'])
+        ->and($settings['department_rule_states'])->not->toHaveKey($other->id);
+});
+
+it('S8: incluye al dueño de cada salón de la corrida', function () {
+    $owner = Department::factory()->create();
+    RuleSetting::factory()->forDepartment($owner->id)->create(['rule' => 'HC-10', 'state' => RuleState::Off]);
+    $room = buildInputRoom($this->s1, $owner);
+    $group = buildInputGroup($this->prog, $this->s1, $this->isc, $this->planIsc, 1);
+    GroupSession::factory()->for($group)->inRoom($room)->on(1, '07:00', '09:00')->create();
+
+    expect(buildInputForDepartment()->input->toArray()['department_rule_states'][$owner->id])->toBe(['HC-10' => 'off']);
+});
+
+it('C13: manda la ventana exterior solo si HC-04 deja de Bloquear', function () {
+    expect(buildInputForDepartment()->input->outerWindow)->toBeNull();
+
+    RuleSetting::factory()->forDepartment($this->sistemas->id)->create(['rule' => 'HC-04', 'state' => RuleState::Warns]);
+    app()->forgetScopedInstances();
+
+    expect(buildInputForDepartment()->input->toArray()['outer_window'])
+        ->toBe(['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]]);
+});
+
+it('manda los parámetros nuevos ya resueltos y, sin declarar, los de fábrica del contrato', function () {
+    $rules = buildInputForDepartment()->input->rules();
+
+    expect($rules->capacityOveragePercent)->toBe(0)
+        ->and($rules->practiceSpaceTypes)->toBe(['laboratorio', 'taller', 'sala_computo']);
+});
+
+it('manda los parámetros no predeterminados: pesos de aviso recortados, sobrecupo y tipos de práctica', function () {
+    app()->forgetScopedInstances();
+    app()->instance(RuleConfig::class, RuleConfig::fromSnapshot([
+        'version' => RuleConfig::SNAPSHOT_VERSION,
+        'params' => [
+            'scheduling.warn_weights' => ['hc_03' => 250, 'hc_07' => 40, 'hc_09' => -5],
+            'scheduling.room_capacity_overbooking_pct' => 130,
+            'scheduling.lab_space_types' => ['laboratorio', 'taller'],
+        ],
+    ]));
+
+    $rules = buildInputForDepartment()->input->rules();
+
+    expect($rules->warnWeights)->toBe(['HC-03' => 100, 'HC-07' => 40, 'HC-09' => 0])
+        ->and($rules->capacityOveragePercent)->toBe(100)
+        ->and($rules->practiceSpaceTypes)->toBe(['laboratorio', 'taller']);
 });
 
 it('la tolerancia de HC-12 sale del perfil de la modalidad y, sin ella, de la configuración global', function () {
