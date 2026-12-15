@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Rules;
 
 use App\Modules\AcademicLoad\Queries\ReanalysisRow;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Demand\Enums\DemandBalance;
 use App\Modules\Demand\Rules\DemandSettings;
 use App\Modules\Scheduling\Enums\ReanalysisSuggestionKind;
@@ -57,6 +58,9 @@ final class ReanalysisAdvisor
     /** @var list<array{room: string, session: AdvisorSession}> los salones que ya tomó un cambio */
     private array $takenRooms = [];
 
+    /** RC-01: la configuración de choques con la que se aconseja (la de fábrica si no se da). */
+    private RuleConfig $rules;
+
     /** @var array<string, array{capacity: int, quotas: array<string, int>}> cada grupo como se leyó, antes de sugerir nada */
     private array $original = [];
 
@@ -67,8 +71,9 @@ final class ReanalysisAdvisor
      * @param  NewGroupBase|null  $opening  con qué se abriría un grupo nuevo en el bloque (tarea 8.3b)
      * @return list<ReanalysisSuggestion>
      */
-    public function advise(array $rows, array $groups, array $careerCodes, DemandSettings $settings, ?NewGroupBase $opening = null): array
+    public function advise(array $rows, array $groups, array $careerCodes, DemandSettings $settings, ?NewGroupBase $opening = null, ?RuleConfig $rules = null): array
     {
+        $this->rules = $rules ?? RuleConfig::factory();
         $this->capacity = [];
         $this->quotas = [];
         $this->takenRooms = [];
@@ -159,9 +164,11 @@ final class ReanalysisAdvisor
         $capacity = $this->capacity[$group->id];
         $used = array_sum($this->quotas[$group->id]);
         $free = max(0, $capacity - $used - $group->held);
-        $limit = $group->roomLimit();
-        $headroom = $limit === null ? 0 : max(0, $limit - $capacity);
-        $room = $free + $headroom;
+        $limit = $this->roomLimitOf($group);
+        // RC-01: con HC-05 sin bloquear, el salón no limita la capacidad; con HC-07 sin bloquear, lo libre tampoco.
+        $headroom = $this->blocks('HC-05', $group) ? ($limit === null ? 0 : max(0, $limit - $capacity)) : $gap;
+        // Apply sube la capacidad hasta cupos + apartados; con HC-05 bloqueando, el tope del salón sigue valiendo sin HC-07.
+        $room = $this->blocks('HC-07', $group) ? $free + $headroom : ($this->blocks('HC-05', $group) ? min($gap, $free + $headroom) : $gap);
 
         if ($room <= 0) {
             return null;
@@ -175,12 +182,13 @@ final class ReanalysisAdvisor
         $evidence = [
             $this->demandLine($context),
             "Grupo {$group->code}: {$used} de {$capacity} lugares repartidos".($group->held > 0 ? " y {$group->held} apartados" : '')
-                .($smallest === null ? '' : " · salón {$smallest->code} de {$smallest->capacity} (HC-05)"),
+                .($smallest === null ? '' : " · salón {$smallest->code} de {$smallest->capacity}".($this->blocks('HC-05', $group) ? ' (HC-05)' : '')),
         ];
         $effect = ["{$context['code']} pasa de {$from} a ".($from + $add)." lugares en el grupo {$group->code}."];
 
         if ($newCapacity > $capacity) {
-            $effect[] = "La capacidad del grupo {$group->code} sube de {$capacity} a {$newCapacity}, dentro de su salón (HC-05, HC-07).";
+            $effect[] = "La capacidad del grupo {$group->code} sube de {$capacity} a {$newCapacity}"
+                .($this->blocks('HC-05', $group) ? ', dentro de su salón (HC-05, HC-07).' : '.');
         }
 
         $effect[] = $this->touches([$context['code']], $group->teacherName, 'que conserva su horario');
@@ -244,7 +252,7 @@ final class ReanalysisAdvisor
 
         $evidence = [
             $this->demandLine($context),
-            "Grupo {$group->code}: {$used} de {$capacity} lugares repartidos · su salón más chico es de {$limit} (HC-05)",
+            "Grupo {$group->code}: {$used} de {$capacity} lugares repartidos · su salón más chico es de {$limit}".($this->blocks('HC-05', $group) ? ' (HC-05)' : ''),
         ];
 
         foreach ($moves as $move) {
@@ -456,7 +464,7 @@ final class ReanalysisAdvisor
         $spec = $opening?->specFor($careerId, $code, $gap);
         $evidence = [
             "{$code}: faltan {$gap} lugares aunque se amplíen los grupos que caben",
-            $groups === [] ? 'No hay grupos de la materia en el campus.' : 'Ningún grupo crece más: su salón no da para más y no hay uno mayor libre a su hora (HC-05)',
+            $groups === [] ? 'No hay grupos de la materia en el campus.' : 'Ningún grupo crece más: su salón no da para más y no hay uno mayor libre a su hora'.($groups !== [] && array_any($groups, fn (AdvisorGroup $group): bool => $this->blocks('HC-05', $group)) ? ' (HC-05)' : ''),
         ];
 
         if ($spec === null) {
@@ -529,6 +537,22 @@ final class ReanalysisAdvisor
     {
         $this->quotas[$group->id][$careerId] += $seats;
         $this->capacity[$group->id] = $capacity;
+    }
+
+    /**
+     * RC-01: la regla bloquea para el departamento que imparte el grupo (sin departamento, la base).
+     */
+    private function blocks(string $rule, AdvisorGroup $group): bool
+    {
+        return $this->rules->blocks($rule, $group->departmentId === null ? [] : [$group->departmentId]);
+    }
+
+    /**
+     * El salón más chico de sus sesiones, o null si HC-05 no bloquea (el salón no limita la capacidad).
+     */
+    private function roomLimitOf(AdvisorGroup $group): ?int
+    {
+        return $this->blocks('HC-05', $group) ? $group->roomLimit() : null;
     }
 
     private function smallestRoom(AdvisorGroup $group): ?AdvisorRoom

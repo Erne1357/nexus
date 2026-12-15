@@ -109,13 +109,14 @@ final class ReanalysisSuggestionsQuery
             held: (int) ($held[$group->id] ?? 0),
             teacherName: $group->teacher?->name,
             teacherId: $group->teacher_id,
+            departmentId: $group->teachingDepartmentId(),
             roomOverbookingPct: $roomPct,
         ))->all();
 
         $seats = AdvisorGroup::seatsByCareer($advisorGroups);
 
         return new ReanalysisSuggestions(
-            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId)),
+            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId), app(RuleConfig::class)),
             groups: $advisorGroups,
             models: $groups->keyBy('id')->all(),
             seats: $seats,

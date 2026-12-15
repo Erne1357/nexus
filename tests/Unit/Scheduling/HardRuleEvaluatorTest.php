@@ -33,6 +33,25 @@ function evaluatorBuilder(): ScheduleStateBuilder
 }
 
 /**
+ * Una configuración con todas las reglas del catálogo en Bloquea salvo las indicadas (RC-01), para probar cada regla dura
+ * sin que el estado de fábrica (HC-03 y HC-12 en Avisa) las convierta en aviso.
+ *
+ * @param  array<string, string>  $base  regla => estado
+ * @param  array<string, array<string, string>>  $departments  departamento => regla => estado
+ */
+function evaluatorConfig(array $base = [], array $departments = []): RuleConfig
+{
+    $snapshot = RuleConfig::factory()->snapshot();
+    foreach ($snapshot['base'] as $rule => $state) {
+        $snapshot['base'][$rule] = 'blocks';
+    }
+    $snapshot['base'] = [...$snapshot['base'], ...$base];
+    $snapshot['departments'] = $departments;
+
+    return RuleConfig::fromSnapshot($snapshot);
+}
+
+/**
  * @return list<string>
  */
 function evaluatorRules(iterable $violations): array
@@ -86,7 +105,7 @@ dataset('one scenario per hard rule', [
 ]);
 
 it('cada regla dura da su choque en memoria, sin base y sin contenedor', function (string $rule, Closure $scenario) {
-    $state = $scenario()->build();
+    $state = $scenario()->liveConfig(evaluatorConfig())->build();
 
     expect(evaluatorRules((new HardRuleEvaluator)->evaluate($state, ValidationScope::groups('A'))->violations()))->toBe([$rule]);
 })->with('one scenario per hard rule');
@@ -157,10 +176,51 @@ it('HC-03: revisa también los semestres del alumno tipo en que la foto dice que
         ->group(States::group('A', plan: 'P1', semester: 3))->group(States::group('B', plan: 'P2', semester: 3, career: 'IND'))
         ->typicalStudentSemesters('A', [['PRES', 'C2', 'P1', 3], ['PRES', 'C2', 'P2', 3]])
         ->session('A', 1, '07:00', '09:00')->session('B', 1, '08:00', '10:00')
+        ->liveConfig(evaluatorConfig())
         ->build();
 
     expect(evaluatorRules((new HardRuleEvaluator)->forGroup($state, 'A')->violations()))->toBe(['HC-03'])
         ->and($state->typicalStudentSemestersOf($state->groupOrFail('B')))->toBe([['PRES', 'C2', 'P2', 3]]);
+});
+
+it('RC-01: una regla en Avisa no es un choque duro del evaluador pero sí un aviso', function () {
+    $state = evaluatorBuilder()
+        ->group(States::group('A'))->group(States::group('B'))
+        ->session('A', 1, '07:00', '09:00')->session('B', 1, '08:00', '10:00')
+        ->liveConfig(evaluatorConfig(['HC-03' => 'warns']))
+        ->build();
+    $evaluator = new HardRuleEvaluator;
+    $warnings = $evaluator->warnings($state, ValidationScope::groups('A', 'B'))->violations();
+
+    expect($evaluator->evaluate($state, ValidationScope::groups('A', 'B'))->isEmpty())->toBeTrue()
+        ->and(evaluatorRules($warnings))->toBe(['HC-03'])
+        ->and(array_unique(array_map(fn (Violation $violation): string => $violation->severity->value, $warnings)))->toBe(['soft']);
+});
+
+it('RC-01: con Apagado el evaluador no da choque ni aviso', function () {
+    $state = evaluatorBuilder()
+        ->group(States::group('A'))->group(States::group('B'))
+        ->session('A', 1, '07:00', '09:00')->session('B', 1, '08:00', '10:00')
+        ->liveConfig(evaluatorConfig(['HC-03' => 'off']))
+        ->build();
+    $evaluator = new HardRuleEvaluator;
+
+    expect($evaluator->evaluate($state, ValidationScope::groups('A', 'B'))->isEmpty())->toBeTrue()
+        ->and($evaluator->warnings($state, ValidationScope::groups('A', 'B'))->isEmpty())->toBeTrue();
+});
+
+it('RC-02, C5: por instancia, el estado sale del departamento que imparte cada grupo y manda el más estricto', function () {
+    $builder = fn (string $departmentOfB) => evaluatorBuilder()
+        ->group(States::group('A', department: 'D1'))->group(States::group('B', department: $departmentOfB))
+        ->session('A', 1, '07:00', '09:00')->session('B', 1, '08:00', '10:00')
+        ->liveConfig(evaluatorConfig(['HC-03' => 'blocks'], ['D1' => ['HC-03' => 'off']]));
+    $evaluator = new HardRuleEvaluator;
+    $scope = ValidationScope::groups('A', 'B');
+
+    // Los dos grupos son de D1 (apagado): ni choque ni aviso. Con uno de D2 (base Bloquea), el choque sigue duro.
+    expect($evaluator->evaluate($builder('D1')->build(), $scope)->isEmpty())->toBeTrue()
+        ->and($evaluator->warnings($builder('D1')->build(), $scope)->isEmpty())->toBeTrue()
+        ->and(evaluatorRules($evaluator->evaluate($builder('D2')->build(), $scope)->violations()))->toBe(['HC-03']);
 });
 
 it('RC-01: una regla en Avisa sale en warnings y una Apagada no sale', function () {
