@@ -90,3 +90,11 @@ it('rechaza sobrecupo fuera de 0 a 100, cero salones distintos y pesos fuera de 
         ->and($by(ConflictParameters::MAX_DISTINCT_ROOMS_SETTING)->accepts(0))->toBeFalse()
         ->and($by(ConflictParameters::WARN_WEIGHTS_SETTING)->accepts([...ConflictParameters::DEFAULT_WARN_WEIGHTS, 'hc_03' => 101]))->toBeFalse();
 });
+
+it('RC-01: cada parámetro declarado lo referencia una regla del catálogo', function () {
+    $keys = RuleConfig::parameterKeys();
+
+    foreach (ConflictParameters::definitions() as $definition) {
+        expect($keys)->toContain($definition->key);
+    }
+});

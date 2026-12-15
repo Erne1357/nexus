@@ -8,6 +8,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\RuleConfigQuery;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -85,4 +86,17 @@ it('ignora una fila cuyo estado el catálogo no permite', function () {
     ]);
 
     expect(app(RuleConfigQuery::class)->current()->stateFor('HC-01'))->toBe(RuleState::Blocks);
+});
+
+it('S3: los pesos de Avisa guardados llegan a RuleConfig, a warnWeight y a la foto', function () {
+    $registry = app(SettingRegistry::class);
+    $definition = $registry->get(ConflictParameters::WARN_WEIGHTS_SETTING);
+
+    app(UpdateSetting::class)->handle($definition, [...ConflictParameters::DEFAULT_WARN_WEIGHTS, 'hc_03' => 70]);
+
+    $config = app(RuleConfigQuery::class)->current();
+
+    expect(ConflictParameters::warnWeight($config, 'HC-03'))->toBe(70)
+        ->and(ConflictParameters::warnWeight($config, 'HC-04'))->toBe(50)
+        ->and($config->snapshot()['params'][ConflictParameters::WARN_WEIGHTS_SETTING]['hc_03'])->toBe(70);
 });

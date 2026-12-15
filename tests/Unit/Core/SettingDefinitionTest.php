@@ -142,6 +142,7 @@ it('CF-S7: Core (el interruptor de la carga, MN-05, quién inicia sesión, AC-21
         'solver.default_engine', 'students.credential_reposition_days', 'students.credential_photo_days', 'academic_load.room_loans_enabled',
         'faculty.head_loads_by_position',
         'core.session_idle_minutes', 'core.session_idle_by_profile', 'core.session_idle_by_role',
+        'scheduling.typical_student_unique_only', 'scheduling.typical_student_first_semester_packages', 'scheduling.lab_space_types', 'scheduling.distinct_rooms_allowed', 'scheduling.warn_weights',
     ]);
 });
 
