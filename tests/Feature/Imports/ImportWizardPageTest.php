@@ -24,7 +24,7 @@ use Tests\Fixtures\ImportTemplates\CampusesTemplate;
 use Tests\Fixtures\ImportTemplates\CampusScopedTemplate;
 
 /*
-| Asistente de importación (`/imports`, imports::pages.import-wizard), pasos 1 y 2: el admin elige la
+| Asistente de importación (`/importaciones`, imports::pages.import-wizard), pasos 1 y 2: el admin elige la
 | plantilla y sube el archivo; el asistente lee su encabezado y propone qué columna va a cada campo,
 | por nombre o con un mapeo guardado; si el admin cambia la propuesta, la guarda como mapeo nuevo. Al
 | confirmar, sube el lote y lo valida en la cola. Como todo lo de importación, solo para el admin

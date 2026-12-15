@@ -156,7 +156,7 @@ it('la ficha del personal sigue igual: pestañas Retícula y Kárdex, con resalt
 });
 
 it('AC-15: una pestaña con formato inválido en la URL (?tab[]=x) cae en «Mis datos» con 200', function () {
-    $this->actingAs($this->user)->get('/my-record?tab[]=x')->assertOk()->assertSee('Tu acceso');
+    $this->actingAs($this->user)->get(route('students.my-record').'?tab[]=x')->assertOk()->assertSee('Tu acceso');
 });
 
 it('AC-15: el alumno sin fila de alumno ve un vacío claro en Retícula, Kárdex y Credencial', function (string $tab) {

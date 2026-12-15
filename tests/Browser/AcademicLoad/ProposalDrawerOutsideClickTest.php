@@ -33,12 +33,12 @@ it('un clic fuera del drawer de una materia lo cierra y no abre el de paquetes q
 
     $openDrawers = "[...document.querySelectorAll('.drawer-toggle')].filter(c => c.checked).length";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/proposal?vista=tabla')
+        ->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->click('@open-ACF-0901')
         ->assertPresent('@proposal-drawer');
 

@@ -32,7 +32,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Ficha del docente (`/faculty/teachers/{teacher}`, faculty::pages.teacher; spec 4.3 y S8). Cinco pestañas: Datos
+| Ficha del docente (`/docentes/{teacher}`, faculty::pages.teacher; spec 4.3 y S8). Cinco pestañas: Datos
 | (datos, asignaciones: quitar y hacer principal), Plazas (agregar, editar y quitar), Disponibilidad (de solo
 | lectura, con el enlace al editor), Experiencia académica e Historial. Cada quien ve y cambia a los docentes de su alcance
 | (TeacherPolicy); cada método vuelve a autorizar. «Restablecer contraseña» (por enlace) y la invitación del admin son
@@ -560,8 +560,8 @@ describe('alcance', function () {
     });
 
     it('un id que no es uuid o no existe da 404', function () {
-        $this->actingAs($this->admin)->get('/faculty/teachers/no-es-uuid')->assertNotFound();
-        $this->actingAs($this->admin)->get('/faculty/teachers/'.fakeKey(99))->assertNotFound();
+        $this->actingAs($this->admin)->get(route('faculty.teachers.show', 'no-es-uuid'))->assertNotFound();
+        $this->actingAs($this->admin)->get(route('faculty.teachers.show', fakeKey(99)))->assertNotFound();
     });
 
     it('el docente, el coordinador y el invitado no entran', function () {

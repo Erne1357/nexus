@@ -25,13 +25,13 @@ beforeEach(function () {
 });
 
 it('«Por profesor»: el jefe pliega y despliega secciones, abre «Editar grupo» y no hay desborde a 390 px', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->resize(1280, 900)
         ->fill('username', '19110070')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/staffing/carga-actual')
+        ->navigate(route('staffing.current-load', absolute: false))
         ->assertSee('Agrupar')
         ->click('[data-testid="view-teacher"]')
         ->waitForText('2 docentes con carga')
@@ -57,7 +57,7 @@ it('«Por profesor»: el jefe pliega y despliega secciones, abre «Editar grupo�
         ->click('[data-group="'.$this->first->id.'"] [data-testid="open-group"]')
         ->waitForText('Sesiones y salones')
         ->assertNoJavaScriptErrors()
-        ->navigate('/staffing/carga-actual?vista=profesor')
+        ->navigate(route('staffing.current-load', absolute: false).'?vista=profesor')
         ->click('Expandir todos')
         ->resize(390, 844)
         ->screenshot(filename: 'current-load-by-teacher-390')

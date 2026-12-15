@@ -16,12 +16,12 @@ beforeEach(function () {
 });
 
 it('el jefe cierra su carga y la ve cerrada', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110050')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/staffing/closing')
+        ->navigate(route('staffing.closing', absolute: false))
         ->assertSee('Cierre de la carga')
         ->assertSee('Lista para cerrar')
         ->click('@action-close')

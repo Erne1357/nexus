@@ -33,12 +33,12 @@ beforeEach(function () {
 });
 
 it('el coordinador abre la ficha de un alumno desde el listado y pasa al kárdex', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students')
+        ->navigate(route('students.index', absolute: false))
         ->assertSee('Daniela Ortiz Mendoza')
         ->click('@show-24111234')
         ->click('@tab-reticula')
@@ -59,12 +59,12 @@ it('al tocar una materia resalta su cadena y la barra de selección dice qué pi
     $onChain = fn (string $code): string => "document.querySelector('[data-subject=\"{$code}\"]').hasAttribute('data-on-chain')";
     $barShown = "(() => { const bar = document.querySelector('[data-testid=selection-bar]'); return bar.hasAttribute('data-shown') && bar.offsetHeight > 0; })()";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students/'.$student->id.'?tab=reticula')
+        ->navigate(route('students.show', $student->id, absolute: false).'?tab=reticula')
         ->assertScript("document.querySelector('[data-testid=selection-bar]').offsetHeight", 0)
         ->assertScript("document.querySelector('[data-testid=chain-info]').textContent.trim()", '')
         ->click('[data-subject="ACF-0902"]')
@@ -107,12 +107,12 @@ it('a 1440 px todos los mosaicos miden lo mismo, los de un renglón se alinean e
     seriate($plan, $deep, Subject::where('code', 'DAD-2401')->sole());
     $top = fn (string $code): string => "Math.round(document.querySelector('[data-subject=\"{$code}\"]').getBoundingClientRect().top)";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students/'.$student->id.'?tab=reticula')
+        ->navigate(route('students.show', $student->id, absolute: false).'?tab=reticula')
         ->resize(1440, 900)
         ->assertSee('Aprendizaje Profundo')
         ->assertScript("new Set([...document.querySelectorAll('[data-subject]')].map((tile) => { const box = tile.getBoundingClientRect(); return Math.round(box.width) + 'x' + Math.round(box.height); })).size", 1)
@@ -142,12 +142,12 @@ it('la retícula de nueve semestres cabe sin desplazarse desde 1366 px; más ang
     // La clave y el icono de estado caben en el mosaico más angosto.
     $keysFit = "[...document.querySelectorAll('[data-subject] > span:first-child > span:first-child')].every((key) => key.scrollWidth <= key.clientWidth)";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students/'.$student->id.'?tab=reticula')
+        ->navigate(route('students.show', $student->id, absolute: false).'?tab=reticula')
         ->assertSee('Cálculo Integral');
 
     $page->resize(1366, 900)
@@ -165,12 +165,12 @@ it('la retícula del alumno con nueve semestres no desborda la página en 390, 7
         placeInPlan($student->studyPlan, Subject::factory()->create(), $semester);
     }
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students/'.$student->id.'?tab=reticula')
+        ->navigate(route('students.show', $student->id, absolute: false).'?tab=reticula')
         ->assertSee('Cálculo Integral');
 
     foreach ([390, 768, 1440] as $width) {
@@ -183,12 +183,12 @@ it('el listado de alumnos no desborda y «Ver ficha» queda en una línea con no
     $student = Student::where('control_number', '24111234')->sole();
     Student::factory()->for($student->studyPlan)->count(5)->create(['campus_id' => $student->campus_id, 'name' => 'Fernanda Holguín Meza']);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students')
+        ->navigate(route('students.index', absolute: false))
         ->assertSee('Fernanda Holguín Meza');
 
     foreach ([390, 768, 1440, 1920] as $width) {
@@ -211,12 +211,12 @@ it('en celular la leyenda de cadenas va plegada y se abre con un toque; en escri
     $hidden = fn (string $selector): string => "document.querySelector('{$selector}').offsetParent === null";
     $toggle = '[data-testid="chain-legend-toggle"]';
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students/'.$student->id.'?tab=reticula')
+        ->navigate(route('students.show', $student->id, absolute: false).'?tab=reticula')
         ->resize(390, 900)
         ->assertSeeIn($toggle, 'Cadenas de seriación (')
         ->assertScript($hidden($chip), true)
@@ -240,12 +240,12 @@ it('al volver de la ficha por «Alumnos», la lista regresa al punto del scroll 
         Student::factory()->for($plan)->create(['control_number' => sprintf('2412%04d', $i), 'campus_id' => $campus->id]);
     }
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/students')
+        ->navigate(route('students.index', absolute: false))
         ->assertSee('24120024');
     $page->script('document.querySelector("[data-testid=show-24120024]").scrollIntoView({ block: "center" })');
     $saved = $page->script('window.scrollY');

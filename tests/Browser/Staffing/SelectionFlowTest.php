@@ -28,7 +28,7 @@ it('el docente en su turno busca el salón, toma grupo y salón y termina su car
     $room = $world->room('A1');
     $other = $world->room('B7');
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'docente.uno')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -68,7 +68,7 @@ it('a 390 px, el docente sin grupos abre su turno en «Todos los grupos» con lo
     $card = $box('[data-testid="selection-card-'.$group->id.'"]');
     $subject = $box('[data-testid="selection-card-'.$group->id.'"] .line-clamp-2');
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->resize(390, 844)
         ->fill('username', 'docente.uno')
         ->fill('password', 'password')
@@ -118,7 +118,7 @@ it('a 390 px, con más horas que su margen, la franja de su turno sigue en 180 p
     $world->group('A', [[1, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
     $world->group('B', [[2, '09:00', '10:00']], attributes: ['teacher_id' => $uno->id]);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->resize(390, 844)
         ->fill('username', 'docente.uno')
         ->fill('password', 'password')
@@ -146,7 +146,7 @@ it('LV-01: en su turno, a 1280 y 390 px y en el tema oscuro, el docente ve la se
     // Las peticiones de Livewire que ya salieron: el refresco de cada 5 s es una más.
     $updates = "performance.getEntriesByType('resource').filter((entry) => entry.initiatorType === 'fetch' && entry.name.includes('/update')).length";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->resize(1280, 900)
         ->fill('username', 'docente.uno')
         ->fill('password', 'password')
@@ -214,11 +214,11 @@ it('SEL-30: el administrador abre «Turnos del día» y da más tiempo a un turn
     $next = $world->entryOf($dos);
     $endsAt = $entry->slot_ends_at->addMinutes(15)->setTimezone(config('app.timezone'))->format('H:i');
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'admin.seleccion')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/staffing/orden-de-seleccion?seleccion='.$world->selection->id)
+        ->navigate(route('staffing.selection.admin', absolute: false).'?seleccion='.$world->selection->id)
         ->click('[data-testid="tab-day"]')
         ->waitForText('En su turno')
         ->click('[data-testid="day-extend-'.$entry->id.'"]')
@@ -253,7 +253,7 @@ it('el docente siguiente ve el grupo tomado por el anterior', function () {
     $group->update(['teacher_id' => $uno->id]);
     GroupSession::query()->where('group_id', $group->id)->update(['room_id' => $room->id]);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'docente.dos')
         ->fill('password', 'password')
         ->press('Entrar')

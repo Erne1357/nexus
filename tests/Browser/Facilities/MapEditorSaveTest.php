@@ -36,7 +36,7 @@ it('al guardar, el visor se suelta entero y se arma otra vez con el borrador nue
         ->assertScript('document.querySelectorAll("#labels .ut-lbl").length', 2)
         ->assertScript('window.__old.stage.isConnected === false && window.__old.stage._disposed === true && window.__old.stage._renderer === null', true)
         ->assertScript('window.__old.gl.isContextLost()', true)
-        ->assertScript('document.querySelector("#ubicatec-root").dataset.map.includes("/facilities/map/draft.json?t=")', true)
+        ->assertScript('document.querySelector("#ubicatec-root").dataset.map.includes("/editor-del-mapa/borrador.json?t=")', true)
         ->assertScript('window.UbicaTec.state.edit.tab', 'buildings')
         ->assertScript('window.UbicaTec.state.view', '3d')
         ->assertScript('(() => { const stage = document.querySelector("three-d-stage"), c = stage._camera.position, t = stage._controls.target, o = window.__old.camera; return Math.hypot(c.x - o[0], c.y - o[1], c.z - o[2]) < 0.5 && Math.hypot(t.x - 220, t.z - 10) < 0.5; })()', true);

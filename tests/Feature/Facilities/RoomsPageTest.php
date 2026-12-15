@@ -20,7 +20,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| CRUD de Salones (`/facilities/rooms`, facilities::pages.rooms) con los bloqueos del salón en un panel
+| CRUD de Salones (`/salones`, facilities::pages.rooms) con los bloqueos del salón en un panel
 | lateral. Los salones son de un campus y la credencial ya no lo elige (#415): la pantalla lista los de todos los
 | campus del usuario que usan salones, con su campus en una columna y un filtro (`?campus=`) con «Todos»; el
 | campus de un alta es el del edificio elegido. Solo el admin y la Subdirección de ese campus (RoomPolicy). Cada acción del

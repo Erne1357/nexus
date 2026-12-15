@@ -20,12 +20,12 @@ beforeEach(function () {
 it('el jefe busca el lugar del grupo nuevo y aplica «Abrir un grupo»', function () {
     $card = "[data-key=\"open_group:{$this->world->isc->id}\"]";
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110062')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSee('Abrir un grupo de ACF-0902 para ISIC')
         ->assertSee('Sin docente: asígnalo en Asignación docente.')

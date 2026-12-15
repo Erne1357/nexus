@@ -17,12 +17,12 @@ beforeEach(function () {
 });
 
 it('el jefe inicia el re-análisis, ve los bloques por materia y lo cancela sin cambios', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110060')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->assertSee('Re-análisis de la carga')
         ->assertSee('Ya puedes re-analizar la carga.')
         ->click('@start-reanalysis')

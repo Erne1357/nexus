@@ -81,7 +81,7 @@ describe('enviar', function () {
             return $notifiable->routes['mail'] === 'ana.perez@cdjuarez.tecnm.mx'
                 && $channels === ['mail']
                 && $mail->actionUrl === $invitation->url
-                && str_contains($invitation->url, '/access/')
+                && str_contains($invitation->url, '/acceso/')
                 && str_contains($text, 'ABCD800101XX1')
                 && ! str_contains($text, app(DefaultPassword::class)->value())
                 && ! str_contains(mb_strtolower($text), 'contraseña inicial')
@@ -96,17 +96,17 @@ describe('enviar', function () {
     });
 
     it('AC-07: el correo va cifrado en la cola, porque lleva un enlace vivo', function () {
-        expect(new AccessInvitation('ABCD800101XX1', 'Ana', 'https://nexus.test/access/x', now()->toImmutable()))->toBeInstanceOf(ShouldBeEncrypted::class);
+        expect(new AccessInvitation('ABCD800101XX1', 'Ana', 'https://nexus.test/acceso/x', now()->toImmutable()))->toBeInstanceOf(ShouldBeEncrypted::class);
     });
 
     it('AC-07: ningún transporte lleva la contraseña: el docente la elige al activar', function (string $mailer) {
         config(['mail.default' => $mailer]);
-        $invitation = new AccessInvitation('ABCD800101XX1', 'Ana', 'https://nexus.test/access/x', now()->toImmutable());
+        $invitation = new AccessInvitation('ABCD800101XX1', 'Ana', 'https://nexus.test/acceso/x', now()->toImmutable());
         $html = (string) $invitation->toMail(new AnonymousNotifiable)->render();
 
         expect($html)->not->toContain(app(DefaultPassword::class)->value())
             ->and($html)->toContain('ABCD800101XX1')
-            ->and($html)->toContain('https://nexus.test/access/x');
+            ->and($html)->toContain('https://nexus.test/acceso/x');
     })->with(['smtp', 'log', 'array']);
 
     it('AC-07: no invita a un usuario con un puesto distinto de docente, vigente o por empezar: a los jefes los habilita el admin', function (array $assignment) {

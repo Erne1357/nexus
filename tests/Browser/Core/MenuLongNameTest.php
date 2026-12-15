@@ -28,14 +28,14 @@ const MENU_ENTRY_BOXES = '[...document.querySelectorAll("#nexus-menu a[data-menu
 
 function signInAsSubdireccionAt(int $width)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->resize($width, 900)
         ->fill('username', 'subdireccion')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/catalog-validation')
-        ->assertPathIs('/catalog-validation')
+        ->navigate(route('catalog-validation.review', absolute: false))
+        ->assertPathIs(route('catalog-validation.review', absolute: false))
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 

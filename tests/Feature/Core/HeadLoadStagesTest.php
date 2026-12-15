@@ -138,14 +138,14 @@ describe('MN-06: las etapas de cada pantalla', function () {
 
         expect(headStagesMenuOf($this->jefe))->toBe($expected);
     })->with([
-        'borrador' => [LoadStatus::Draft, ['Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados']],
-        'propuesta' => [LoadStatus::Proposed, ['Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados']],
-        'asignación' => [LoadStatus::Staffing, ['Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Versiones publicadas', 'Horarios publicados']],
+        'borrador' => [LoadStatus::Draft, ['Bandeja del departamento', 'Demanda por materia', 'Editor de horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados']],
+        'propuesta' => [LoadStatus::Proposed, ['Bandeja del departamento', 'Demanda por materia', 'Editor de horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados']],
+        'asignación' => [LoadStatus::Staffing, ['Editor de horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Versiones publicadas', 'Horarios publicados']],
         'cerrada' => [LoadStatus::Closed, ['Carga actual', 'Solicitudes de cambio', 'Cierre de la carga', 'Versiones publicadas', 'Horarios publicados']],
     ]);
 
     it('MN-06: el JPD también ve solo las de su etapa', function () {
-        expect(headStagesMenuOf($this->jpd))->toBe(['Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados']);
+        expect(headStagesMenuOf($this->jpd))->toBe(['Bandeja del departamento', 'Demanda por materia', 'Editor de horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados']);
 
         headStagesMove($this->load, LoadStatus::Closed);
 
@@ -190,8 +190,8 @@ describe('MN-06: las etapas de cada pantalla', function () {
         $this->get(route('solver.runs'))->assertForbidden();
 
         app(Actor::class)->refresh();
-        expect(app(PageTrailQuery::class)->forUrl('/solver/runs', app(Actor::class)))->toBeNull()
-            ->and(app(PageTrailQuery::class)->forUrl('/staffing/assign', app(Actor::class)))->toBe(['area' => 'Carga académica', 'title' => 'Asignación docente']);
+        expect(app(PageTrailQuery::class)->forUrl(route('solver.runs', absolute: false), app(Actor::class)))->toBeNull()
+            ->and(app(PageTrailQuery::class)->forUrl(route('staffing.assign', absolute: false), app(Actor::class)))->toBe(['area' => 'Carga académica', 'title' => 'Asignación docente']);
     });
 
     it('MN-06: si la carga cambia de etapa, una acción de Livewire en una pantalla que ya no es de su etapa se niega', function () {
@@ -237,7 +237,7 @@ describe('MN-06: con la carga oculta', function () {
     beforeEach(fn () => headStagesSet(AcademicLoadVisibility::SETTING, false));
 
     it('el jefe y el JPD siguen viendo y abriendo las pantallas de su etapa, sin la marca del admin', function () {
-        expect(headStagesMenuOf($this->jefe))->toBe(['Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados'])
+        expect(headStagesMenuOf($this->jefe))->toBe(['Bandeja del departamento', 'Demanda por materia', 'Editor de horarios', 'Choques y avance', 'Acuerdos', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Versiones publicadas', 'Horarios publicados'])
             ->and(headStagesMenuOf($this->jpd))->toContain('Asignación docente');
 
         $this->actingAs($this->jefe);

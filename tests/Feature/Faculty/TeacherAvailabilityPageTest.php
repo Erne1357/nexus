@@ -16,7 +16,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Editor de disponibilidad (`/faculty/teachers/{teacher}/availability`, faculty::pages.teacher-availability; DESIGN.md,
+| Editor de disponibilidad (`/docentes/{teacher}/disponibilidad`, faculty::pages.teacher-availability; DESIGN.md,
 | "Cuadrícula día x hora"): página hija de la ficha con la cuadrícula del periodo activo. La cuadrícula usa el perfil
 | de la ventana que cubre a las modalidades activas (MS11, supuesto por confirmar). Sin periodo activo pide
 | elegirlo. Lo abren y guardan quienes administran al docente (TeacherPolicy::manageAvailability); cada método vuelve
@@ -252,7 +252,7 @@ describe('alcance', function () {
         $docente = User::factory()->withRole(Role::Docente)->create();
 
         $this->actingAs($docente)->get(route('faculty.teachers.availability', $this->ana->id))->assertForbidden();
-        $this->actingAs($this->admin)->get('/faculty/teachers/no-es-uuid/availability')->assertNotFound();
+        $this->actingAs($this->admin)->get(route('faculty.teachers.availability', 'no-es-uuid'))->assertNotFound();
         auth()->logout();
         $this->get(route('faculty.teachers.availability', $this->ana->id))->assertRedirect(route('login'));
     });

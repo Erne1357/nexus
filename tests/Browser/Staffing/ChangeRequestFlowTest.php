@@ -29,7 +29,7 @@ beforeEach(function () {
 
 function crSignIn(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -54,12 +54,12 @@ it('la docente pide un cambio de horario, el jefe lo aprueba y la coordinadora l
         ->assertNoJavaScriptErrors()
         ->click('@credential')
         ->press('Cerrar sesión')
-        ->assertPathIs('/login');
+        ->assertPathIs(route('login', absolute: false));
 
     $request = ChangeRequest::query()->sole();
 
     crSignIn('jefe-sc')
-        ->navigate('/staffing/change-requests')
+        ->navigate(route('staffing.change-requests', absolute: false))
         ->assertSee('Solicitudes de cambio')
         ->assertSeeIn('[data-testid="request-detail"]', 'Los lunes atiendo residencias en Campus I.')
         ->fill('[data-testid="decision-comment"]', 'De acuerdo, el bloque de 10:00 está libre.')
@@ -70,13 +70,13 @@ it('la docente pide un cambio de horario, el jefe lo aprueba y la coordinadora l
         ->assertNoJavaScriptErrors()
         ->click('@credential')
         ->press('Cerrar sesión')
-        ->assertPathIs('/login');
+        ->assertPathIs(route('login', absolute: false));
 
     expect($request->fresh()->status)->toBe(ChangeRequestStatus::Approved)
         ->and($this->w->scLoad->fresh()->status)->toBe(LoadStatus::Adjusting);
 
     crSignIn('coord-isc')
-        ->navigate('/staffing/change-requests?solicitud='.$request->id)
+        ->navigate(route('staffing.change-requests', absolute: false).'?solicitud='.$request->id)
         ->assertSeeIn('[data-testid="request-detail"]', 'De acuerdo, el bloque de 10:00 está libre.')
         ->click('[data-testid="apply-request"]')
         ->waitForText('Marcaste la solicitud como aplicada')

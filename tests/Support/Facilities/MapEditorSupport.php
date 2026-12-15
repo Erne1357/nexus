@@ -223,8 +223,8 @@ function mapEditorWorld(): Closure
         $this->terrain = MapElement::factory()->for($this->campus)->terrain()->create();
         // El formulario muestra el nombre del edificio del catálogo: el elemento se liga a uno con ese nombre.
         $this->building = MapElement::factory()->for($this->campus)->building(Building::factory()->for($this->campus)->create(['code' => 'Y', 'name' => 'Edificio Y']))->create();
-        $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
-            ->assertPathIs('/')->navigate('/facilities/map')->wait(3);
+        $this->editor = fn () => visit(route('login', absolute: false))->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')
+            ->assertPathIs('/')->navigate(route('facilities.map', absolute: false))->wait(3);
         // Anota lo que avisa el visor y deja `window.__tap(x, z)` (un clic en el punto del suelo [x, z], en metros; con
         // `window.__tap(x, z, 0, off)`, `off` pixeles a su derecha; con `window.__tap(x, z, 0, 0, true)`, con Alt oprimido),
         // `window.__click(selector)`, `window.__type(selector, texto)` y `window.__select(selector, valor)`. Para el motor

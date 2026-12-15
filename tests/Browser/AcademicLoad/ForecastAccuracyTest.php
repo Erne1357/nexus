@@ -33,13 +33,13 @@ beforeEach(function () {
 });
 
 it('Subdirección lanza una evaluación y ve el resultado a 1280 y a 390 px', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->resize(1280, 900)
         ->fill('username', 'subdir.precision')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/forecast-accuracy')
+        ->navigate(route('academic-load.forecast-accuracy', absolute: false))
         ->assertSee('Todavía no hay evaluaciones')
         ->click('@open-evaluate')
         ->waitForText('Nexus calcula la proyección como si corriera antes del periodo')

@@ -31,7 +31,7 @@ beforeEach(function () {
 
 function signedInAt1440(string $path, string $text)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->resize(1440, 900)
         ->fill('username', 'admin')
         ->fill('password', 'password')
@@ -42,7 +42,7 @@ function signedInAt1440(string $path, string $text)
 }
 
 it('en Carreras, a 1440 px, cada fila mide menos de 64 px', function () {
-    $page = signedInAt1440('/academic/careers', 'CAR01');
+    $page = signedInAt1440(route('academic.careers', absolute: false), 'CAR01');
 
     $tallest = $page->script("Math.max(...[...document.querySelectorAll('table tbody tr')].map((row) => row.getBoundingClientRect().height))");
 
@@ -64,12 +64,12 @@ it('en Materias y Planes, a 1440 px, «Acciones» de la primera fila queda dentr
     expect($inside)->toBeTrue();
     $page->assertNoJavaScriptErrors();
 })->with([
-    'Materias' => ['/academic/subjects', 'MAT01'],
-    'Planes de estudio' => ['/academic/plans', 'PLN-01'],
+    'Materias' => ['/materias', 'MAT01'],
+    'Planes de estudio' => ['/planes-de-estudio', 'PLN-01'],
 ]);
 
 it('el menú de la última fila se ve completo, Esc lo cierra y el foco vuelve al botón', function () {
-    $page = signedInAt1440('/academic/careers', 'CAR01');
+    $page = signedInAt1440(route('academic.careers', absolute: false), 'CAR01');
 
     $page->script("document.querySelector('table tbody tr:last-child').scrollIntoView({ block: 'end' })");
     $page->click('table tbody tr:last-child [aria-haspopup="menu"]')->assertSee('Desactivar');
@@ -103,7 +103,7 @@ it('a 768 px ninguna tabla se desplaza de lado y «Acciones» de la primera fila
     expect($inside)->toBeTrue();
     $page->assertNoJavaScriptErrors();
 })->with([
-    'Materias' => ['/academic/subjects', 'MAT01'],
-    'Planes de estudio' => ['/academic/plans', 'PLN-01'],
-    'Carreras' => ['/academic/careers', 'CAR01'],
+    'Materias' => ['/materias', 'MAT01'],
+    'Planes de estudio' => ['/planes-de-estudio', 'PLN-01'],
+    'Carreras' => ['/carreras', 'CAR01'],
 ]);

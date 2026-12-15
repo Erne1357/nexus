@@ -26,14 +26,14 @@ it('el jefe de Servicios Escolares coloca una materia por validar en la retícul
         ->create(['sii_grid' => '3/5']);
     StudyPlanSubjectPending::factory()->for($plan)->for(Subject::factory()->create(['code' => 'AE9', 'name' => 'Dibujo Electrónico']), 'subject')->create();
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'sara.escolar')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans')
+        ->navigate(route('academic.plans', absolute: false))
         ->click('table [data-pending-plan="IIND-2004"]')
-        ->assertPathIs('/academic/plans/'.$plan->id)
+        ->assertPathIs(route('academic.plans.show', $plan->id, absolute: false))
         ->waitForText('Dibujo Electrónico')
         ->assertSeeIn('[data-testid="view-pending"]', '2')
         ->click('[data-pending="AE22"]')

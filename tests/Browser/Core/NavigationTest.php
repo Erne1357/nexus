@@ -34,7 +34,7 @@ beforeEach(function () {
 
 function signInFromBrowser(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -56,7 +56,7 @@ it('navegación muestra solo lo permitido por rol', function () {
 
     $page->click('Carlos Coordinador')
         ->press('Cerrar sesión')
-        ->assertPathIs('/login');
+        ->assertPathIs(route('login', absolute: false));
 
     signInFromBrowser('admin')
         ->assertVisible('#nexus-menu [data-menu-home]')
@@ -74,7 +74,7 @@ it('el icono de otra área lleva a la última página que visitaste de ella, con
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false')
         ->assertPresent('[data-menu-area="administracion"] [data-menu-flip="icon"][data-area-current]')
         ->click('[data-menu-area="servicios_escolares"] [data-menu-flip="icon"]')
-        ->assertPathIs('/students')
+        ->assertPathIs(route('students.index', absolute: false))
         ->assertScript('document.body.dataset.menu', 'closed')
         ->click('[data-menu-area="administracion"] [data-menu-flip="icon"]')
         ->assertPathIs('/campus')

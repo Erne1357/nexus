@@ -23,14 +23,14 @@ it('el admin edita una retícula de punta a punta: pone, seria, intenta un ciclo
         ->orderBy('code')
         ->firstOrFail();
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans')
+        ->navigate(route('academic.plans', absolute: false))
         ->click('table a[aria-label="Retícula de ISIC-2010-224"]')
-        ->assertPathIs('/academic/plans/'.$plan->id)
+        ->assertPathIs(route('academic.plans.show', $plan->id, absolute: false))
         ->click('[data-add-semester="3"]')
         ->waitForText('Agregar materia al semestre 3')
         ->type('addSearch', $subject->code)

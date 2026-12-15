@@ -22,12 +22,12 @@ beforeEach(function () {
 });
 
 it('HC-16: el jefe asigna al primer lugar y luego al segundo con un motivo', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110049')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/staffing/assign')
+        ->navigate(route('staffing.assign', absolute: false))
         ->assertSee('Asignación docente')
         ->assertSee('Programación Orientada a Objetos')
         ->click('[data-testid="assign-button"][data-rank="1"]')

@@ -23,14 +23,14 @@ beforeEach(function () {
 });
 
 it('el jefe abre Paralelos desde la bandeja, mueve esperados entre mixtos y arma', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110004')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/inbox')
+        ->navigate(route('academic-load.inbox', absolute: false))
         ->click('@tab-parallels')
-        ->assertPathIs('/scheduling/parallels')
+        ->assertPathIs(route('scheduling.parallels', absolute: false))
         ->assertSee('Bastan juntando')
         ->assertSeeIn('@parallels-state-ACF-0902-C1', 'Por armar')
         ->click('@parallels-open-ACF-0902-C1')
@@ -57,7 +57,7 @@ it('el jefe abre Paralelos desde la bandeja, mueve esperados entre mixtos y arma
 
 it('E-09: a 320, 375 y 390 px el filtro de estado muestra cada opción completa sin desbordar la página', function (string $scheme) {
     $this->world->request($this->world->career('IGEM'), 12, 1, 'pending');
-    $login = visit('/login');
+    $login = visit(route('login', absolute: false));
 
     $page = ($scheme === 'oscuro' ? $login->inDarkMode() : $login->inLightMode())
         ->resize(390, 844)
@@ -65,7 +65,7 @@ it('E-09: a 320, 375 y 390 px el filtro de estado muestra cada opción completa 
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/parallels')
+        ->navigate(route('scheduling.parallels', absolute: false))
         ->assertSeeIn('@parallels-filter-pendientes', 'Pendientes');
 
     foreach ([320, 375, 390] as $width) {

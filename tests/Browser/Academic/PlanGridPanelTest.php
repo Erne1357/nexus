@@ -30,12 +30,12 @@ it('el admin agrega una materia del catálogo a un semestre, la mueve y la quita
         ->orderBy('code')
         ->firstOrFail();
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans/'.$this->plan->id)
+        ->navigate(route('academic.plans.show', $this->plan->id, absolute: false))
         ->click('[data-add-semester="9"]')
         ->waitForText('Agregar materia al semestre 9')
         ->type('addSearch', $subject->code)
@@ -79,12 +79,12 @@ it('el admin agrega una materia del catálogo a un semestre, la mueve y la quita
 it('el admin agrega un requisito, ve el error de ciclo con su cadena, cambia su tipo y lo quita', function () {
     $kindOf = "document.querySelector('[data-requisite=\"ACF-0905\"] select').value";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans/'.$this->plan->id)
+        ->navigate(route('academic.plans.show', $this->plan->id, absolute: false))
         ->click('[data-subject="ACF-0901"]')
         ->waitForText('Agregar requisito')
         ->type('requisiteSearch', 'ecuaciones')

@@ -50,13 +50,13 @@ beforeEach(function () {
 });
 
 it('el jefe recorre las versiones de su carga y ve lo que se avisó por docente y por carrera, a 1440 y a 390 px', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->resize(1440, 1000)
         ->fill('username', 'jefe.versiones')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/versions')
+        ->navigate(route('academic-load.versions', absolute: false))
         ->assertPresent('a[data-label="Versiones publicadas"]')
         ->assertSeeIn('@version-detail', 'Versión 2')
         ->assertSeeIn('@version-detail', 'Qué cambió contra la versión 1')
@@ -82,12 +82,12 @@ it('el jefe recorre las versiones de su carga y ve lo que se avisó por docente 
 
     $page->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->screenshot(filename: 'versions-drawer-1440-dark')
-        ->navigate('/academic-load/versions')
+        ->navigate(route('academic-load.versions', absolute: false))
         ->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->screenshot(filename: 'versions-1440-dark');
 
     $page->resize(390, 844)
-        ->navigate('/academic-load/versions')
+        ->navigate(route('academic-load.versions', absolute: false))
         ->assertSeeIn('@version-detail', 'Versión 2')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth')
         ->screenshot(filename: 'versions-390')

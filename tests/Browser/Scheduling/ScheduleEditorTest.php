@@ -59,13 +59,13 @@ beforeEach(function () {
 });
 
 it('el coordinador entra por el menú, acomoda las horas de tres grupos del semestre sin choques', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
-        ->click('#nexus-menu a[href$="/scheduling/editor"]')
+        ->click('#nexus-menu a[href$="/editor-de-horarios"]')
         ->waitForText('Grupos del semestre')
         ->assertSee('ACF-0901 · A')
         ->select('@editor-semester', '3')
@@ -163,12 +163,12 @@ it('AZ-02: quien trabaja en varios campus elige el campus en la página y la URL
     Campus::factory()->create(['code' => 'C3', 'name' => 'Campus III']);
     User::factory()->admin()->create(['username' => '19110099']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110099')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/editor')
+        ->navigate(route('scheduling.editor', absolute: false))
         ->waitForText('Editor de horarios')
         ->assertPresent('@campus-filter-C2')
         ->click('@campus-filter-C3')
@@ -185,12 +185,12 @@ it('con cinco retículas el segmentado se desplaza dentro de su caja: la página
         Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $subject->id, 'owner_career_id' => $this->career->id, 'study_plan_id' => $old->id, 'semester' => 1, 'code' => 'A']);
     }
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/editor')
+        ->navigate(route('scheduling.editor', absolute: false))
         ->waitForText('Grupos del semestre')
         ->assertPresent('@plan-strip');
 

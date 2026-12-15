@@ -730,7 +730,7 @@ describe('docente', function () {
 
         $this->actingAs($docente)->get(route('scheduling.editor'))->assertForbidden();
 
-        expect(textOf(domOf($this->get('/'))->getElementById('nexus-menu')))->not->toContain('Horarios');
+        expect(textOf(domOf($this->get('/'))->getElementById('nexus-menu')))->not->toContain('Editor de horarios');
     });
 });
 

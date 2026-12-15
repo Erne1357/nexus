@@ -18,7 +18,7 @@ beforeEach(function () {
 });
 
 it('VC-03: el JPD marca con J y R la primera fila y el contador sube', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->resize(1280, 900)
         ->fill('username', '19110050')
         ->fill('password', 'password')
@@ -37,7 +37,7 @@ it('VC-03: el JPD marca con J y R la primera fila y el contador sube', function 
 it('el jefe enfocado llega de «Validar la carga» a «Cierre de la carga» por la franja', function () {
     $this->world->head(['username' => '19110060']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->resize(390, 800)
         ->fill('username', '19110060')
         ->fill('password', 'password')
@@ -47,7 +47,7 @@ it('el jefe enfocado llega de «Validar la carga» a «Cierre de la carga» por 
         ->waitForText('Lista para cerrar')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
         ->click('Cierre de la carga')
-        ->assertPathIs('/staffing/closing')
+        ->assertPathIs(route('staffing.closing', absolute: false))
         ->assertSee('Cierre de la carga')
         ->assertNoJavaScriptErrors();
 });

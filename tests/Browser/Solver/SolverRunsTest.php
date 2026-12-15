@@ -55,13 +55,13 @@ beforeEach(function () {
  */
 function openRunsAsAdmin(int $width)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->resize($width, 900)
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/solver/runs')
+        ->navigate(route('solver.runs', absolute: false))
         ->waitForText('Corridas del motor')
         ->assertSee('Todavía no hay corridas de esta carga.');
 }

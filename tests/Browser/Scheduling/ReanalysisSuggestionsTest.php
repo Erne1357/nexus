@@ -20,12 +20,12 @@ it('el jefe abre las sugerencias de una materia faltante y aplica «Ampliar cupo
     $a = $this->world->groups['A'];
     $key = "expand_quota:{$a->id}:{$this->world->isc->id}";
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110061')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSee('Ampliar el cupo de ISIC en el grupo A de 40 a 50')
         ->assertSee('ISIC: 70 esperados · 40 lugares · faltan 30')
@@ -43,7 +43,7 @@ it('F-07: en celular, «Demanda por carrera» apila cada carrera con todas sus c
     $allInside = "[...document.querySelectorAll('[data-testid=suggestions-career] > td')].every((cell) => { const box = cell.getBoundingClientRect(); return box.width > 0 && box.right <= window.innerWidth; })";
     $header = "getComputedStyle(document.querySelector('[data-testid=suggestions-evidence] thead')).display";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110061')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -51,7 +51,7 @@ it('F-07: en celular, «Demanda por carrera» apila cada carrera con todas sus c
 
     foreach ([320, 375, 390] as $width) {
         $page->resize($width, 844)
-            ->navigate('/scheduling/reanalysis')
+            ->navigate(route('scheduling.reanalysis', absolute: false))
             ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
             ->assertSeeIn('[data-testid="suggestions-career"][data-career="ISIC"]', 'AHORA')
             ->assertSeeIn('[data-testid="suggestions-career"][data-career="ISIC"]', 'DIF.')
@@ -62,7 +62,7 @@ it('F-07: en celular, «Demanda por carrera» apila cada carrera con todas sus c
     }
 
     $page->resize(768, 900)
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSeeIn('[data-testid="suggestions-evidence"] thead', 'AHORA')
         ->assertScript($header, 'table-header-group')

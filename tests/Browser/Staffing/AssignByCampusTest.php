@@ -27,12 +27,12 @@ beforeEach(function () {
 });
 
 it('MS6: un jefe de proyecto docente de C2 ve los grupos de C1 y asigna solo en C2', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110077')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/staffing/assign?estado=todos')
+        ->navigate(route('staffing.assign', absolute: false).'?estado=todos')
         ->assertSee('Asignación docente')
         ->assertSee('Asignas solo los grupos de C2; los de C1 son de consulta.')
         ->assertPresent('[data-testid="group-campus-'.$this->inC1->id.'"]')

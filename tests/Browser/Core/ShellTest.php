@@ -32,7 +32,7 @@ beforeEach(function () {
  */
 function signInToShell()
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -41,7 +41,7 @@ function signInToShell()
 }
 
 it('cada página llega con su propia sesión: lo que otra dejó pendiente no la manda a otro lado al entrar', function () {
-    visit('/imports')->assertPathIs('/login');
+    visit(route('imports.wizard', absolute: false))->assertPathIs(route('login', absolute: false));
 
     signInToShell()->assertNoJavaScriptErrors();
 });
@@ -152,7 +152,7 @@ it('Ctrl K abre el menú y Enter en el buscador abre la primera entrada que qued
         ->assertScript('document.activeElement.id', 'nexus-menu-search')
         ->type('#nexus-menu-search', 'impor')
         ->keys('#nexus-menu-search', 'Enter')
-        ->assertPathIs('/imports')
+        ->assertPathIs(route('imports.wizard', absolute: false))
         ->assertScript('document.body.dataset.menu', 'closed')
         ->assertSeeIn('#nexus-menu [aria-current="page"]', 'Importaciones')
         ->assertSeeIn('nav[aria-label="Ruta"]', 'Administración')
@@ -165,7 +165,7 @@ it('Inicio también se busca: «inicio» lo deja a la vista y Enter lleva a él'
         ->keys('@hare', 'Control+k')
         ->type('#nexus-menu-search', 'impor')
         ->keys('#nexus-menu-search', 'Enter')
-        ->assertPathIs('/imports')
+        ->assertPathIs(route('imports.wizard', absolute: false))
         ->assertScript('document.body.dataset.menu', 'closed')
         ->keys('@hare', 'Control+k')
         ->assertScript('document.activeElement.id', 'nexus-menu-search')
@@ -195,7 +195,7 @@ it('la credencial se abre como tarjeta con el periodo, sin campus, y Esc la cier
 });
 
 it('en el celular, la liebre baja el menú como hoja: el buscador, Inicio y todas las áreas con sus grupos', function () {
-    $page = visit('/login')->resize(390, 844);
+    $page = visit(route('login', absolute: false))->resize(390, 844);
 
     $page->fill('username', 'admin')
         ->fill('password', 'password')
@@ -218,7 +218,7 @@ it('en el celular, la liebre baja el menú como hoja: el buscador, Inicio y toda
         ->assertVisible('a[data-label="Importaciones"]')
         ->assertScript('document.activeElement.id', 'nexus-menu-search')
         ->click('Importaciones')
-        ->assertPathIs('/imports')
+        ->assertPathIs(route('imports.wizard', absolute: false))
         ->assertMissing('#nexus-menu')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
         ->assertNoJavaScriptErrors();
