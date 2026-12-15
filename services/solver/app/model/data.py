@@ -90,7 +90,10 @@ class ModelData:
     group_loans: dict[tuple[str, str], dict[int, list[Span]]] = field(default_factory=dict)
 
     @classmethod
-    def of(cls, data: SolverInput) -> "ModelData":
+    def of(cls, data: SolverInput, wide_from: SolverInput | None = None) -> "ModelData":
+        """Los datos indexados de la entrada. La rejilla ancha de C13 se decide con los grupos movibles de `wide_from`
+        (la entrada completa, si `data` es la de un vecindario), para que los bloques del vecindario sean los del
+        modelo completo (M4)."""
         groups = {group.id: group for group in data.groups}
         rooms_by_campus: dict[str, list[str]] = defaultdict(list)
         for room in data.rooms:
@@ -99,7 +102,7 @@ class ModelData:
         windows = {campus.code: Grid.of(campus) for campus in data.campuses}
         wide = {
             group.campus_code
-            for group in data.groups
+            for group in (wide_from or data).groups
             if group.movable and data.state_of("HC-04", (group.department_id,)) is not RuleState.BLOCKS
         }
         model = cls(
@@ -178,12 +181,20 @@ class ModelData:
     def window_blocks(self, group: GroupInput) -> tuple[int, int, tuple[int, ...]]:
         """Los bloques y días que el grupo puede usar en su rejilla: primer bloque, cuántos y días.
 
-        Con HC-04 en Bloquea, los de la ventana del campus; si no, todos los de la rejilla ancha."""
+        Con HC-04 en Bloquea, los de la ventana del campus; si no, los de la ventana exterior (C13, M1), la misma que
+        valida `OuterWindow::contains`."""
         grid, window = self.grids[group.campus_code], self.windows[group.campus_code]
         if self.active("HC-04", self.group_departments(group)):
             return (window.start - grid.start) // grid.block_minutes, window.blocks, window.days
 
-        return 0, grid.blocks, grid.days
+        outer = self.source.outer_window
+        if outer is None:
+            return 0, grid.blocks, grid.days
+        size = grid.block_minutes
+        first = max(0, -(-(minutes(outer.day_start) - grid.start) // size))
+        last = min(grid.blocks, (minutes(outer.day_end) - grid.start) // size)
+
+        return first, max(0, last - first), tuple(day for day in grid.days if day in outer.days)
 
     @staticmethod
     def group_departments(group: GroupInput) -> tuple[str, ...]:

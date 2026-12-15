@@ -38,6 +38,15 @@ final readonly class Grid
     /** @var list<int> los días de la ventana propia del campus */
     public array $windowDays;
 
+    /** El primer bloque del límite exterior de HC-04 (C13), en los bloques de esta rejilla; sin límite, el de la rejilla. */
+    public int $outerFirst;
+
+    /** Los bloques del límite exterior. */
+    public int $outerBlocks;
+
+    /** @var list<int> los días del límite exterior dentro de la rejilla */
+    public array $outerDays;
+
     /**
      * @param  list<int>  $days
      * @param  list<int>|null  $windowDays
@@ -52,6 +61,7 @@ final readonly class Grid
         int $windowStart = -1,
         int $windowEnd = -1,
         ?array $windowDays = null,
+        ?OuterWindow $outer = null,
     ) {
         $this->start = $start;
         $this->blocks = intdiv(max(0, $end - $start), $blockMinutes);
@@ -60,6 +70,22 @@ final readonly class Grid
         $this->windowFirst = $windowStart < 0 ? 0 : intdiv($windowStart - $start, $blockMinutes);
         $this->windowBlocks = $windowStart < 0 ? $this->blocks : intdiv(max(0, $windowEnd - $windowStart), $blockMinutes);
         $this->windowDays = $windowDays ?? $days;
+
+        // M1 (C13): con HC-04 en Avisa o Apagado el motor usa exactamente la ventana exterior que valida
+        // `OuterWindow::contains` (los bloques y días de la rejilla dentro de ella), no la unión con la del campus.
+        $first = 0;
+        $last = $this->blocks;
+        $outerDays = $days;
+
+        if ($outer !== null) {
+            $first = max(0, intdiv(Minutes::of($outer->dayStart) - $start + $blockMinutes - 1, $blockMinutes));
+            $last = min($this->blocks, intdiv(Minutes::of($outer->dayEnd) - $start, $blockMinutes));
+            $outerDays = array_values(array_intersect($days, $outer->days));
+        }
+
+        $this->outerDays = $outerDays;
+        $this->outerFirst = $first;
+        $this->outerBlocks = max(0, $last - $first);
     }
 
     /**
@@ -84,7 +110,7 @@ final readonly class Grid
         $wideDays = array_values(array_unique([...$days, ...$outer->days]));
         sort($wideDays);
 
-        return new self($grid->code, $size, $wideDays, $grid->usesRooms, $wideStart, $wideEnd, $start, $end, $days);
+        return new self($grid->code, $size, $wideDays, $grid->usesRooms, $wideStart, $wideEnd, $start, $end, $days, $outer);
     }
 
     /**
