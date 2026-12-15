@@ -1,15 +1,21 @@
 # Servicio del motor de horarios (`services/solver`)
 
-Servicio en Python 3.12 (FastAPI + OR-Tools) que implementa el contrato JSON versión 1 de `docs/arquitectura/solver.md`. Nexus (el contenedor `queue`) le manda la entrada de una corrida, consulta su avance y recoge la salida. Nunca lo llama el navegador y no publica puertos.
+Servicio en Python 3.12 (FastAPI + OR-Tools) que implementa el contrato JSON versiones 1 y 2 de `docs/arquitectura/solver.md` (entrada y salida repiten la versión que se mandó). Nexus (el contenedor `queue`) le manda la entrada de una corrida, consulta su avance y recoge la salida. Nunca lo llama el navegador y no publica puertos.
 
 El motor por omisión es el **modelo CP-SAT** (`cpsat`, tareas 7.4 a 7.7 y 7.10; `app/model/`). Si la entrada trae `hint_sessions` (la salida de la heurística que manda `CpSatEngine` en PHP), arranca de ahí. El **motor de prueba** (`app/engine/trivial.py`, el equivalente de `FixedEngine` en PHP: horas seguidas desde el inicio de la jornada, `status = partial`) queda solo si se pide con `SOLVER_ENGINE=trivial`, para pruebas y CI.
+
+## Contrato v2
+
+`CONTRACT_VERSIONS = [1, 2]` (`app/__init__.py`). v2 agrega, todo opcional, en la entrada: `rule_states` y `department_rule_states` (Bloquea, Avisa o Apagado por choque y por departamento; HC-01 y HC-02 solo Bloquean), `warn_weights`, `rule_params` (sobrecupo de HC-05 y tipos de espacio de HC-06) y `outer_window` (límite exterior de HC-04, C13: con HC-04 en Avisa o Apagado una sesión solo puede quedar dentro de esa ventana); y en la salida, `warnings[]` (los avisos que comete la solución). Sin esos campos, v2 equivale a v1: el estado de cada regla sale de `hard_rules`. El orden de la solución es el R8: grupos programados, avisos, nivel del patrón, puntaje SC y hora actual.
+
+**Orden de despliegue:** Python va antes que PHP. PHP escribe v2 (`SolverInput::VERSION = 2`) y solo puede hacerlo cuando el servicio ya anuncia `[1, 2]` en `/health`; las corridas guardadas en v1 se siguen leyendo.
 
 ## Estructura
 
 | Ruta | Qué hay |
 |---|---|
 | `app/config.py` | Variables de entorno (`Settings`) |
-| `app/contract/` | Modelos pydantic de la entrada y la salida v1, espejo de `app/Modules/Solver/Contract/` |
+| `app/contract/` | Modelos pydantic de la entrada y la salida (v1 y v2), espejo de `app/Modules/Solver/Contract/` |
 | `app/engine/` | Interfaz de motor (`Engine`, `RunContext`), el motor CP-SAT (`cpsat.py`) y el de prueba (`trivial.py`) |
 | `app/model/` | El modelo CP-SAT: rejilla y patrón de sesiones, datos indexados de la entrada, variables con su dominio pre-filtrado, restricciones duras HC-01 a HC-13, el objetivo SC-01 a SC-09, salones en dos fases (`rooms.py`), la pista de la entrada (`hint.py`), la búsqueda por vecindarios (`search.py`), la resolución de punta a punta (`solve.py`) y un verificador de duras sobre la salida que no depende del modelo. Ver `docs/arquitectura/solver.md`, del «Modelo CP-SAT» a «Pista de la heurística» |
 | `app/runs.py` | Corridas en memoria, hilos de trabajo, límite de simultáneas, cancelación |
@@ -38,8 +44,8 @@ Todo exige `Authorization: Bearer <SOLVER_TOKEN>` (si no, `401`) salvo `GET /hea
 
 | Endpoint | Respuesta |
 |---|---|
-| `GET /health` | `{status, version, contract_versions: [1], runs_in_progress}` |
-| `POST /solve` (cuerpo: entrada v1) | `202 {run_id, status: "queued"}`. `422 {detail: [{path, message}]}` si la entrada no cumple el contrato (la ruta es la de PHP: `groups[3].weekly_hours`). `429` si ya hay `SOLVER_MAX_CONCURRENT_RUNS` corridas en curso |
+| `GET /health` | `{status, version, contract_versions: [1, 2], runs_in_progress}` |
+| `POST /solve` (cuerpo: entrada v1 o v2) | `202 {run_id, status: "queued"}`. `422 {detail: [{path, message}]}` si la entrada no cumple el contrato (la ruta es la de PHP: `groups[3].weekly_hours`). `429` si ya hay `SOLVER_MAX_CONCURRENT_RUNS` corridas en curso |
 | `GET /runs/{id}` | `{run_id, status: queued\|running\|done\|failed\|cancelled, progress: 0-100, best_score?, output?, error?}`; `output` es la salida completa del contrato cuando `status = done`. `404` si el id no existe |
 | `DELETE /runs/{id}` | `{run_id, status: "cancelled"}`. Una corrida ya terminada conserva su estado (`done`, `failed`). `404` si no existe |
 
@@ -74,7 +80,7 @@ La imagen `runtime` (etapa por defecto) no trae las herramientas de prueba.
 
 ### Fixtures compartidos
 
-Las pruebas leen los mismos JSON que PHP (`tests/Fixtures/solver/v1/*/input.json` y `output.json`); no se copian al servicio. En la imagen `dev` se montan en `/fixtures` (`SOLVER_FIXTURES_DIR`); fuera de Docker se leen de `<repositorio>/tests/Fixtures/solver`. Si no se encuentran, las pruebas fallan con un mensaje claro (nunca se omiten). Cada fixture nuevo entra solo a la prueba parametrizada: se valida con los modelos pydantic y vuelve a su JSON exacto, igual que en PHP.
+Las pruebas leen los mismos JSON que PHP (`tests/Fixtures/solver/v1/*`, `v2/*` y `states/*`: `input.json` y `output.json`); no se copian al servicio. En la imagen `dev` se montan en `/fixtures` (`SOLVER_FIXTURES_DIR`); fuera de Docker se leen de `<repositorio>/tests/Fixtures/solver`. Si no se encuentran, las pruebas fallan con un mensaje claro (nunca se omiten). Cada fixture nuevo entra solo a la prueba parametrizada: se valida con los modelos pydantic y vuelve a su JSON exacto, igual que en PHP.
 
 `test_fixtures_cpsat.py` (7.10) corre el motor CP-SAT sobre cada fixture y revisa la salida con el verificador independiente y con su `expected.json`. La carga real (`department-multicampus`, 60 s) lleva el marcador `realsize`: `pyproject.toml` la excluye por omisión (también en el CI de PR) y se corre con `pytest -m realsize`, de preferencia con `--cpus 2 --memory 2g`, como el servicio en compose.
 
