@@ -299,6 +299,20 @@ it('HC-05: con sobrecupo de 10 %, un salón de 28 deja de marcarse «No cabe» p
         ->and($rooms['LF-02']['state']['tooSmall'])->toBeTrue(); // 27 * 1.10 = 29.7 → 29 < 30
 });
 
+it('HC-06: un tipo que el parámetro hace contar deja de marcarse «No sirve para práctica» y uno que deja de contar sí', function () {
+    suggestedRoom('LC-106', RoomType::Aula, 35);
+    suggestedRoom('LF-01', RoomType::Laboratorio, 35);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.lab_space_types', 'value' => ['laboratorio' => false, 'taller' => true, 'sala_computo' => true, 'aula' => true, 'auditorio' => false]]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $rooms = suggestionsByCode();
+
+    expect($rooms['LC-106']['state']['wrongType'])->toBeFalse()
+        ->and($rooms['LC-106']['conflicts'])->toBe([])
+        ->and($rooms['LF-01']['state']['wrongType'])->toBeTrue()
+        ->and($rooms['LF-01']['conflicts'][0]['message'])->toBe('LF-01 es laboratorio: las prácticas de AED-1026 piden taller, sala de cómputo o aula.');
+});
+
 function suggestionRuleState(string $rule, RuleState $state, ?Department $department = null): void
 {
     RuleSetting::factory()->create(['rule' => $rule, 'state' => $state, 'department_id' => $department?->id]);

@@ -6,10 +6,15 @@ use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -285,6 +290,32 @@ it('HC-23: un grupo con sesiones en más de un salón distinto sale en «Salones
         ->and(app(ConflictBoardQuery::class)->summary($statuses)->mixedRooms)->toBe(1)
         ->and($detail['mixedRooms'])->toHaveCount(1)
         ->and($detail['mixedRooms'][0])->toMatchArray(['id' => $mixed->id, 'code' => 'B', 'rooms' => 'Lun 704 · Mar 705 · Mié 704']);
+});
+
+it('HC-23: con «salones distintos permitidos» en 2, un grupo con dos salones deja de avisar y uno con tres sigue avisando', function () {
+    [$b, $c] = [Room::factory()->create(['building_id' => $this->room->building_id, 'code' => '705']), Room::factory()->create(['building_id' => $this->room->building_id, 'code' => '706'])];
+    $two = roomsGroup([$this->room, $b], ['code' => 'A']);
+    $three = roomsGroup([$this->room, $b, $c], ['code' => 'B']);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.distinct_rooms_allowed', 'value' => 2]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+
+    expect($statuses->firstWhere('id', $two->id)->mixedRooms)->toBeFalse()
+        ->and($statuses->firstWhere('id', $three->id)->mixedRooms)->toBeTrue()
+        ->and(app(ConflictBoardQuery::class)->detail($statuses)['maxRooms'])->toBe(2);
+});
+
+it('HC-23: Apagada para el departamento del grupo, no avisa', function () {
+    $other = Room::factory()->create(['building_id' => $this->room->building_id]);
+    $group = roomsGroup([$this->room, $other]);
+    RuleSetting::factory()->create(['rule' => 'HC-23', 'state' => RuleState::Off, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $statuses = boardStatuses(User::factory()->admin()->create());
+
+    expect($statuses->firstWhere('id', $group->id)->mixedRooms)->toBeFalse()
+        ->and(app(ConflictBoardQuery::class)->summary($statuses)->mixedRooms)->toBe(0);
 });
 
 it('HC-23: es un aviso, no un pendiente: el grupo con salones distintos sigue listo para cerrar', function () {

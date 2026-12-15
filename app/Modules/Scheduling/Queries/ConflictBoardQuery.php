@@ -6,9 +6,11 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\SyncScheduleConflicts;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
@@ -18,6 +20,7 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -51,13 +54,15 @@ final class ConflictBoardQuery
     {
         $profile = $modality->profile;
         $shared = $this->sharedPlacements($term, $modality, $campus);
+        $config = app(RuleConfig::class);
+        $maxRooms = ConflictParameters::maxDistinctRooms($config); // HC-23 (RC-01): salones distintos permitidos.
 
         return $this->scoped($actor, $term, $modality, $campus)
             ->select(['groups.id', 'groups.code', 'groups.subject_id', 'groups.owner_career_id', 'groups.study_plan_id', 'groups.semester', 'groups.teacher_id'])
             ->selectRaw(Group::TEACHING_DEPARTMENT.' as department_id')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.is_active) as has_sessions')
             ->selectRaw('exists (select 1 from group_sessions s where s.group_id = groups.id and s.room_id is null and s.kind <> ?) as missing_room', [SessionKind::Virtual->value])
-            ->selectRaw('(select count(distinct s.room_id) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is not null) > 1 as multi_room')
+            ->selectRaw('(select count(distinct s.room_id) from group_sessions s where s.group_id = groups.id and s.is_active and s.room_id is not null) > ? as multi_room', [$maxRooms])
             ->selectRaw('exists (select 1 from schedule_conflicts c where c.group_id = groups.id and c.resolved_at is null and c.severity = ?) as has_hard', [ConflictSeverity::Hard->value])
             ->selectRaw('exists (select 1 from teachers t where t.id = groups.teacher_id and (not t.is_active or t.deleted_at is not null)) as inactive_teacher')
             ->orderBy('groups.semester')->orderBy('groups.code')
@@ -79,7 +84,7 @@ final class ConflictBoardQuery
                     ...$shared[$row->id] ?? [],
                 ],
                 inactiveTeacher: (bool) $row->inactive_teacher,
-                mixedRooms: $profile->usesRooms && (bool) $row->multi_room,
+                mixedRooms: $profile->usesRooms && (bool) $row->multi_room && $config->stateFor('HC-23', [$row->department_id]) !== RuleState::Off,
             ));
     }
 
@@ -170,7 +175,7 @@ final class ConflictBoardQuery
      * @param  Collection<int, GroupBoardStatus>  $statuses
      *                                                       Los choques van agrupados por grupo (un grupo con varios choques es una sola entrada), por semestre, materia y
      *                                                       clave.
-     * @return array{conflicts: list<array{group: array<string, mixed>, items: list<array{id: string, rule: string, message: string}>}>, unscheduled: list<array<string, mixed>>, withoutTeacher: list<array<string, mixed>>, withoutRoom: list<array<string, mixed>>, mixedRooms: list<array<string, mixed>>}
+     * @return array{conflicts: list<array{group: array<string, mixed>, items: list<array{id: string, rule: string, message: string}>}>, unscheduled: list<array<string, mixed>>, withoutTeacher: list<array<string, mixed>>, withoutRoom: list<array<string, mixed>>, mixedRooms: list<array<string, mixed>>, maxRooms: int}
      */
     public function detail(Collection $statuses): array
     {
@@ -227,6 +232,7 @@ final class ConflictBoardQuery
             'withoutTeacher' => $missing->where('withoutTeacher', true)->map($describe)->values()->all(),
             'withoutRoom' => $missing->where('withoutRoom', true)->map($describe)->values()->all(),
             'mixedRooms' => $mixed->map(fn (GroupBoardStatus $status): array => [...$describe($status), 'rooms' => $roomLists[$status->id] ?? '', 'room_list' => $rooms[$status->id] ?? []])->values()->all(),
+            'maxRooms' => ConflictParameters::maxDistinctRooms(app(RuleConfig::class)),
         ];
     }
 
