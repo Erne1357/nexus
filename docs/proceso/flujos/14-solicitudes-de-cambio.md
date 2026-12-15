@@ -311,7 +311,7 @@ aplicar en todo el departamento.
 - `CR-04` — «Aplicar la alternativa» escribe las sesiones de todos sus grupos de una vez y avisa a sus docentes.
 - `SV-02` — la huella de la entrada del motor decide si una alternativa sigue vigente.
 - `HC-07`, `HC-08`, `HC-13` — no dependen del acomodo: no descartan una alternativa y se guardan como problemas de la
-  entrada (`ApplyPlan::INPUT_RULES`).
+  entrada (`ApplyPlan::inputRules()`).
 - `HC-12` — la cadena no se pide si lo pedido no suma las horas semanales del grupo (`ProposePlacements::pinnedProblem`).
 - `MN-05` — con la carga académica oculta no se piden cambios (403) y «Mi carga» queda en solo lectura.
 - `M8` — la solicitud no copia el campus: se lista, se filtra y se aplica con el campus de hoy de su grupo.

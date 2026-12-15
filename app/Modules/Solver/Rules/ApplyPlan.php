@@ -4,6 +4,7 @@ namespace App\Modules\Solver\Rules;
 
 use App\Modules\Core\Support\WeekTime;
 use App\Modules\Scheduling\Actions\Sessions\ReplaceGroupSessions;
+use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Solver\Contract\ProposedSession;
 use App\Modules\Solver\Contract\SessionSlot;
 use App\Modules\Solver\Contract\SolverInput;
@@ -19,8 +20,8 @@ use App\Modules\Solver\Contract\SolverOutput;
  * - `write`: lo propuesto es distinto de lo de hoy y se escribe;
  * - `same`: lo propuesto es igual a lo de hoy y no se toca;
  * - `kept`: se queda como está, con sus motivos. Son los que el motor dejó sin acomodar (`unscheduled`, con sus motivos),
- *   los de una violación dura de acomodo (`hard_violations[].group_ids` que no son de INPUT_RULES, con la regla y
- *   el mensaje; las de INPUT_RULES son `inputProblems` y no retienen), los que no recibieron ninguna
+ *   los de una violación dura de acomodo (`hard_violations[].group_ids` que no son de `inputRules()`, con la regla y
+ *   el mensaje; las de `inputRules()` son `inputProblems` y no retienen), los que no recibieron ninguna
  *   sesión y los que chocarían con lo que se queda (supuesto por confirmar): si las sesiones nuevas de un grupo se
  *   empalman con las de su docente (HC-01), de su salón (HC-02) o de un grupo con una de sus claves de cohorte (HC-03,
  *   desde el 18 de noviembre de 2026) en lo que no se mueve (las sesiones fijas de la entrada, la ocupación de docentes
@@ -44,7 +45,15 @@ final readonly class ApplyPlan
      * desconocida, que es lo seguro: no se escribe una sesión con un choque que no conocemos (supuesto por confirmar;
      * acordado entre rieles el 17 de noviembre de 2026).
      */
-    public const array INPUT_RULES = ['HC-07', 'HC-08', 'HC-13'];
+    /**
+     * Las reglas que no dependen del acomodo: las clases independientes de él en el validador (HC-07, HC-08 y HC-13).
+     *
+     * @return list<string>
+     */
+    public static function inputRules(): array
+    {
+        return ScheduleValidator::inputRules();
+    }
 
     /**
      * @param  array<string, array{status: string, current: list<array{day: int, starts_at: string, ends_at: string, kind: string, room_id: ?string}>, proposed: list<array{day: int, starts_at: string, ends_at: string, kind: string, room_id: ?string}>, reasons: list<string>}>  $groups
@@ -69,7 +78,7 @@ final readonly class ApplyPlan
         $inputProblems = [];
 
         foreach ($output->hardViolations as $violation) {
-            if (in_array($violation->rule, self::INPUT_RULES, true)) {
+            if (in_array($violation->rule, self::inputRules(), true)) {
                 $inputProblems[] = ['rule' => $violation->rule, 'group_ids' => array_values($violation->groupIds), 'message' => $violation->message];
 
                 continue;

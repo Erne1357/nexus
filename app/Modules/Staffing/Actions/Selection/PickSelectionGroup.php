@@ -32,8 +32,9 @@ use Illuminate\Validation\ValidationException;
  * En una transacción, en este orden: el candado consultivo de la selección (las elecciones de una selección van de una
  * en una, también las de quienes comparten turno), su turno, la carga en compartido y el grupo bloqueado (el orden de
  * LoadEditability, como AssignTeacher). El grupo es de una carga incluida, no está cancelado y no tiene docente: si ya
- * lo tiene, «Este grupo ya fue asignado.». HC-01, HC-09 y HC-22 (el tope de 42 h de la plaza administrativa) del validador son duros; HC-08 no veta (SEL-05: la banda de ±2 con la
- * casilla lo reemplaza al terminar). El salón debe ser elegible (SEL-01 a SEL-04, SelectionRoomOptionsQuery); sin
+ * lo tiene, «Este grupo ya fue asignado.». Veta toda violación dura de las reglas del docente según su estado (RC-01): de fábrica HC-01, HC-09 y HC-22 (el tope
+ * de 42 h de la plaza administrativa); HC-08 de fábrica avisa y no veta (SEL-05: la banda de ±2 con la casilla lo
+ * reemplaza al terminar), pero si el admin lo pone en Bloquea sí veta (supuesto por confirmar). El salón debe ser elegible (SEL-01 a SEL-04, SelectionRoomOptionsQuery); sin
  * salón, solo si no hay ninguno elegible (supuesto por confirmar), y el jefe se lo asigna. Escribe con
  * RecordTeacherAssignment, con el motivo «Orden de selección, turno N», y pone el salón en todas las sesiones no
  * virtuales del grupo (AssignSessionRoom::handleMany; un salón por grupo, supuesto por confirmar).
@@ -41,9 +42,6 @@ use Illuminate\Validation\ValidationException;
 final class PickSelectionGroup
 {
     use GuardsSelectionTurn;
-
-    /** Las reglas del docente que vetan una elección. */
-    private const array HARD_RULES = ['HC-01', 'HC-09', 'HC-22'];
 
     public function __construct(
         private readonly RecordTeacherAssignment $record,
@@ -114,7 +112,8 @@ final class PickSelectionGroup
     }
 
     /**
-     * HC-01 (cruce con lo suyo, en cualquier campus), HC-09 (su disponibilidad) y HC-22 (el tope de su plaza administrativa).
+     * Las reglas del docente en estado Bloquea: de fábrica HC-01 (cruce con lo suyo, en cualquier campus), HC-09 (su
+     * disponibilidad) y HC-22 (el tope de su plaza administrativa).
      *
      * @throws ValidationException
      */
@@ -125,7 +124,7 @@ final class PickSelectionGroup
 
         $blocking = array_filter(
             $validator->checkTeacher($group, $teacher)->violations(),
-            fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard && in_array($violation->rule, self::HARD_RULES, true),
+            fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard,
         );
 
         if ($blocking !== []) {

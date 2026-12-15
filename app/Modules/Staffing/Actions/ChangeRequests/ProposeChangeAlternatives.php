@@ -67,7 +67,7 @@ use Throwable;
  *
  * Los grupos de otros departamentos nunca se mueven. Cada alternativa se revisa además con el validador de horarios
  * (AssessChangeImpact::simulateSessions, solo lo que agrega) y se descarta si deja un choque duro nuevo; HC-07, HC-08 y
- * HC-13 no dependen del acomodo (ApplyPlan::INPUT_RULES): no la descartan y se guardan aparte como `input_problems`,
+ * HC-13 no dependen del acomodo (ApplyPlan::inputRules()): no la descartan y se guardan aparte como `input_problems`,
  * con las que el motor reportó; las duras que esos grupos ya tenían y que la alternativa conserva van en
  * `previous_problems`. El validador ve lo que el contrato no trae (el núcleo sin combinación de HC-03), así que
  * descarta algunas que el motor sí dio. Cada alternativa lleva un id único (uuid) que no se repite entre cálculos, las
@@ -430,7 +430,7 @@ final class ProposeChangeAlternatives
         }
 
         $check = $this->assess->simulateSessions($requested->term_id, $requested->modality_id, $candidates, fresh: false);
-        [$inputHard, $blocking] = collect($check['hard'])->partition(fn (array $rule): bool => in_array($rule['rule'], ApplyPlan::INPUT_RULES, true));
+        [$inputHard, $blocking] = collect($check['hard'])->partition(fn (array $rule): bool => in_array($rule['rule'], ApplyPlan::inputRules(), true));
 
         if ($blocking->isNotEmpty()) {
             return null;
@@ -442,7 +442,7 @@ final class ProposeChangeAlternatives
         foreach ($output->hardViolations as $violation) {
             $entry = ['rule' => $violation->rule, 'message' => $violation->message, 'groups' => array_values($violation->groupIds)];
 
-            if (in_array($violation->rule, ApplyPlan::INPUT_RULES, true)) {
+            if (in_array($violation->rule, ApplyPlan::inputRules(), true)) {
                 $inputProblems["{$violation->rule}|{$violation->message}"] = $entry;
             } else {
                 $previousProblems["{$violation->rule}|{$violation->message}"] = $entry;

@@ -37,7 +37,7 @@ use InvalidArgumentException;
  *   solo cuenta si todos los grupos quedan programados, sin violaciones duras **nuevas** (las que la base ya tenía con
  *   las sesiones actuales no cuentan) y si cambia algo respecto de las sesiones actuales, comparadas unidas (partir una
  *   sesión en horas sueltas a las mismas horas y en el mismo salón no es un cambio). HC-07, HC-08 y HC-13 no
- *   dependen del acomodo (ApplyPlan::INPUT_RULES): no la descartan y salen en `hard_violations` como problemas de la
+ *   dependen del acomodo (ApplyPlan::inputRules()): no la descartan y salen en `hard_violations` como problemas de la
  *   entrada, igual que las previas (entonces la salida es `partial`). Su puntaje blando es el de esa evaluación.
  * - Diversificar: la heurística es determinista (la misma entrada da siempre la misma salida; `options.seed` no se usa),
  *   así que la siguiente vuelta aparta las horas ya propuestas sin cambiar el contrato ni el motor. Por cada grupo
@@ -184,7 +184,7 @@ final class ProposePlacements
 
             $verdict = $this->evaluator->evaluate($base, $placement);
             $tolerated = array_values(array_filter($verdict->hardViolations,
-                fn (HardViolation $violation): bool => in_array($violation->rule, ApplyPlan::INPUT_RULES, true) || isset($previous[self::violationKey($violation)])));
+                fn (HardViolation $violation): bool => in_array($violation->rule, ApplyPlan::inputRules(), true) || isset($previous[self::violationKey($violation)])));
             $key = self::key($placement);
 
             if (count($tolerated) !== count($verdict->hardViolations) || isset($seen[$key])) {

@@ -227,3 +227,7 @@ it('SV-06: una violación dura de una regla desconocida (HC-99) retiene el grupo
 
     expect($plan->kept())->toBe(['g-0001' => ['HC-99: Regla nueva.']])->and($plan->inputProblems)->toBe([]);
 });
+
+it('las reglas de entrada de ApplyPlan salen de las clases independientes del acomodo: HC-07, HC-08 y HC-13', function () {
+    expect(ApplyPlan::inputRules())->toEqualCanonicalizing(['HC-07', 'HC-08', 'HC-13']);
+});
