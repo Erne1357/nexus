@@ -172,8 +172,8 @@ it('HC-04: rechaza lo que cae fuera de los días, la ventana o los bloques de la
     'hora mal escrita' => [1, '7am', '08:00', 'La hora «7am» no es válida: se escribe como 07:00.'],
 ]);
 
-it('HC-04: con la regla en Avisa, el editor deja pasar lo que sale de la ventana de la modalidad pero no del límite de 7:00 a 22:00', function () {
-    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => null]);
+it('HC-04: con la regla en Avisa o Apagado, el editor deja pasar lo que sale de la ventana de la modalidad pero no del límite de 7:00 a 22:00', function (RuleState $state) {
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => $state, 'department_id' => null]);
     app()->forgetInstance(RuleConfig::class);
 
     placeSession($this->group, 1, '21:00', '22:00');
@@ -183,6 +183,39 @@ it('HC-04: con la regla en Avisa, el editor deja pasar lo que sale de la ventana
         ->toThrow(ValidationException::class, 'HC-04: la sesión debe quedar entre las 7:00 y las 22:00, de lunes a viernes (art. 157).')
         ->and(fn () => placeSession($this->group, 6, '08:00', '09:00'))
         ->toThrow(ValidationException::class, 'art. 157');
+})->with([RuleState::Warns, RuleState::Off]);
+
+it('HC-04: con la regla relajada, una modalidad sin bloques de tiempo también rechaza un día fuera del límite exterior', function () {
+    $this->group->modality->update(['settings' => [...ModalityProfile::DEFAULTS, 'uses_time_blocks' => false]]);
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(fn () => placeSession($this->group, 6, '08:00', '09:00'))
+        ->toThrow(ValidationException::class, 'art. 157')
+        ->and(fn () => placeSession($this->group, 7, '08:00', '09:00'))
+        ->toThrow(ValidationException::class, 'art. 157');
+});
+
+it('HC-04: la excepción por departamento relaja solo el grupo que imparte ese departamento', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Blocks, 'department_id' => null]);
+    RuleSetting::factory()->create(['rule' => 'HC-04', 'state' => RuleState::Warns, 'department_id' => $this->group->teachingDepartmentId()]);
+    app()->forgetInstance(RuleConfig::class);
+
+    placeSession($this->group, 1, '21:00', '22:00');
+
+    $other = Group::factory()->create([
+        'term_id' => $this->term->id,
+        'campus_id' => $this->campus->id,
+        'subject_id' => Subject::factory()->create(['department_id' => Department::factory()->create()->id])->id,
+        'code' => 'E',
+    ]);
+    AcademicLoad::factory()->inStatus(LoadStatus::Proposed)->create([
+        'term_id' => $this->term->id, 'modality_id' => modalityOf('PRES')->id, 'department_id' => $other->teachingDepartmentId(),
+    ]);
+
+    expect(placedSessionsOf($this->group))->toBe(['1 21:00-22:00 teoria'])
+        ->and(fn () => placeSession($other, 1, '21:00', '22:00'))
+        ->toThrow(ValidationException::class, 'HC-04: la sesión debe caer dentro del horario de Presencial');
 });
 
 it('HC-04: sigue el perfil de la modalidad del grupo, no un horario fijo (el campus no tiene perfil, MS3)', function () {

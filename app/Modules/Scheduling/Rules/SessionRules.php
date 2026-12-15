@@ -89,7 +89,7 @@ final class SessionRules
 
         // HC-04 (C13): con la regla en Avisa o Apagado, el editor solo rechaza lo que sale del límite exterior (art. 157).
         if (app(RuleConfig::class)->stateFor('HC-04', [$group->teachingDepartmentId()]) !== RuleState::Blocks) {
-            if ($profile->usesTimeBlocks && ! OuterWindow::of($profile)->contains($day, $start, $end)) {
+            if (! OuterWindow::of($profile)->contains($day, $start, $end)) {
                 throw self::invalid('HC-04: la sesión debe quedar entre las 7:00 y las 22:00, de lunes a viernes (art. 157).');
             }
 
