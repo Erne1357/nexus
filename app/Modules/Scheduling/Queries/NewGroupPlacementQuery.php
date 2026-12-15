@@ -137,7 +137,7 @@ final class NewGroupPlacementQuery
      */
     private function fits(RoomType $type, array $session, bool $needsLab): bool
     {
-        return $session['kind'] === SessionKind::Practica->value && $needsLab ? $type->isPracticeSpace() : $type === RoomType::Aula;
+        return $session['kind'] === SessionKind::Practica->value && $needsLab ? ConflictParameters::isPracticeSpace(app(RuleConfig::class), $type) : $type === RoomType::Aula;
     }
 
     /**

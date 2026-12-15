@@ -129,15 +129,28 @@ final class ConflictParameters
     {
         $table = self::table($config, self::PRACTICE_ROOM_TYPES_SETTING, self::DEFAULT_PRACTICE_TYPES);
 
-        return array_values(array_filter(
+        $types = array_values(array_filter(
             [RoomType::Laboratorio, RoomType::Taller, RoomType::SalaComputo, RoomType::Aula, RoomType::Auditorio],
             fn (RoomType $type): bool => (bool) ($table[$type->value] ?? false),
         ));
+
+        // Una lista vacía no tendría dónde hacer prácticas: cae a los valores de fábrica (supuesto por confirmar).
+        return $types !== [] ? $types : array_values(array_filter(RoomType::cases(), fn (RoomType $type): bool => $type->isPracticeSpace()));
     }
 
     public static function isPracticeSpace(RuleConfig $config, RoomType $type): bool
     {
         return in_array($type, self::practiceTypes($config), true);
+    }
+
+    /**
+     * Los tipos de espacio de práctica en una frase para los mensajes (HC-06): «laboratorio, taller o sala de cómputo».
+     */
+    public static function practiceTypesPhrase(RuleConfig $config): string
+    {
+        $labels = array_map(fn (RoomType $type): string => mb_strtolower($type->label()), self::practiceTypes($config));
+
+        return count($labels) > 1 ? implode(', ', array_slice($labels, 0, -1)).' o '.end($labels) : ($labels[0] ?? 'laboratorio');
     }
 
     /**

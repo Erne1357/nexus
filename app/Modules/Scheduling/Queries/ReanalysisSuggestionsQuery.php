@@ -109,13 +109,14 @@ final class ReanalysisSuggestionsQuery
             held: (int) ($held[$group->id] ?? 0),
             teacherName: $group->teacher?->name,
             teacherId: $group->teacher_id,
+            departmentId: $group->teachingDepartmentId(),
             roomOverbookingPct: $roomPct,
         ))->all();
 
         $seats = AdvisorGroup::seatsByCareer($advisorGroups);
 
         return new ReanalysisSuggestions(
-            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId)),
+            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId), app(RuleConfig::class)),
             groups: $advisorGroups,
             models: $groups->keyBy('id')->all(),
             seats: $seats,
@@ -145,6 +146,7 @@ final class ReanalysisSuggestionsQuery
         }
         $days = $roomed->flatMap(fn (Group $group) => $group->sessions->pluck('day'))->unique()->values()->all();
         $needsLab = (bool) $subject->needs_lab;
+        $config = app(RuleConfig::class); // HC-06 (RC-01): los tipos de espacio de práctica son un parámetro.
         $rooms = Room::query()
             ->where('campus_id', $campusId)
             ->where('is_active', true)
@@ -188,7 +190,7 @@ final class ReanalysisSuggestionsQuery
 
                 $larger[$session->id] = $rooms
                     ->filter(fn (Room $room): bool => $room->capacity > $session->room->capacity
-                        && ($practice ? $room->type->isPracticeSpace() : $room->type === RoomType::Aula)
+                        && ($practice ? ConflictParameters::isPracticeSpace($config, $room->type) : $room->type === RoomType::Aula)
                         && ! ($busy[$room->id] ?? collect())->contains(fn (object $row): bool => $row->id !== $session->id && $overlaps($row))
                         && ! ($blocks[$room->id] ?? collect())->contains($overlaps)
                         && ! ($loans[$room->id] ?? collect())->contains(fn (object $row): bool => $row->group_id !== $group->id && $overlaps($row)))
