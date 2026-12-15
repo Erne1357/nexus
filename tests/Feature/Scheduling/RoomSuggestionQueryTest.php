@@ -337,3 +337,14 @@ it('S8, HC-11: el estado también cuenta al departamento dueño del salón', fun
 
     expect($conflict)->not->toBeNull()->and($conflict['hard'])->toBeTrue();
 });
+
+it('S8, HC-05: el estado de HC-05 solo cuenta al departamento del grupo, no al dueño del salón', function () {
+    suggestedRoom('MM-L2', RoomType::Laboratorio, 28, ['department_id' => $this->metal->id]);
+    $this->group->update(['department_id' => $this->mine->id, 'teaching_department_id' => null]);
+    // Sistemas (da el grupo) apaga HC-05; el dueño conserva Bloquea de fábrica y no debe anular la excepción.
+    suggestionRuleState('HC-05', RuleState::Off, $this->mine);
+
+    $room = suggestionsByCode()['MM-L2'];
+
+    expect(collect($room['conflicts'])->firstWhere('rule', 'HC-05'))->toBeNull();
+});

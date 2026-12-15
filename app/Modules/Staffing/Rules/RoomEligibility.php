@@ -13,6 +13,8 @@ use App\Modules\Facilities\Enums\RoomType;
  * - **SEL-02, tipo.** Laboratorio solo en `laboratorio`; sala solo en `sala_computo`; aula o materia sin revisar, en
  *   `aula` y, solo con reserva (SEL-04), en `sala_computo`; nunca `laboratorio`. `taller` y `auditorio` nunca se
  *   ofrecen.
+ * - **RC-01, estado de HC-05 y HC-11.** Bloquea rechaza («No le cabe el grupo», «Bloqueado»); Avisa ofrece el salón
+ *   al final con un aviso (`notices`); Apagado lo ignora. HC-02 (ocupado) rechaza siempre.
  * - **SEL-03, capacidad en salas y laboratorios.** Basta capacidad ≥ cupo, como en aulas (HC-05). A una sala o un
  *   laboratorio con más de cupo + 10 lugares le sobran: se puede elegir, va después de los del rango (el más chico
  *   primero) y la pantalla lo marca con un aviso (`isOversized`; enmienda del 9 de diciembre de 2026: antes se
