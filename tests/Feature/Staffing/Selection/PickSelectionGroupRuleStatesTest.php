@@ -77,3 +77,35 @@ it('SEL-05 y HC-08: en Bloquea (configurado por el admin) veta la elección que 
         ->and($errors)->toHaveKey('teacher')
         ->and($over->fresh()->teacher_id)->toBeNull();
 });
+
+/** Un docente con tres grupos de otras tantas materias distintas ya elegidos y un cuarto grupo libre. */
+function ruleStateSubjectsWorld(SelectionWorld $world): array
+{
+    $teacher = $world->teacher(base: 40);
+    $room = $world->room('A1');
+
+    foreach (['A', 'B', 'C'] as $index => $code) {
+        $world->group($code, [[$index + 1, '09:00', '10:00']], theory: 1, practice: 0)->forceFill(['teacher_id' => $teacher->id])->save();
+    }
+
+    return [$teacher, $room, $world->group('D', [[5, '09:00', '10:00']], theory: 1, practice: 0)];
+}
+
+it('HC-24: elegir un cuarto grupo de materia distinta en la selección avisa y no lo impide', function () {
+    [$teacher, $room, $fourth] = ruleStateSubjectsWorld($this->world);
+
+    $picked = app(PickSelectionGroup::class)->handle($this->world->selection, $teacher, $fourth, $room, $teacher->user);
+
+    expect($picked)->toBeInstanceOf(GroupTeacherAssignment::class)
+        ->and($fourth->fresh()->teacher_id)->toBe($teacher->id);
+});
+
+it('HC-24: con la regla en Bloquea la selección no deja elegir el grupo de la cuarta materia', function () {
+    [$teacher, $room, $fourth] = ruleStateSubjectsWorld($this->world);
+    ruleStateRuleSet('HC-24', RuleState::Blocks);
+
+    $errors = ruleStatePickErrors(fn () => app(PickSelectionGroup::class)->handle($this->world->selection, $teacher, $fourth, $room, $teacher->user));
+
+    expect($errors)->toHaveKey('teacher')
+        ->and($fourth->fresh()->teacher_id)->toBeNull();
+});

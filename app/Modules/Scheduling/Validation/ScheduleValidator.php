@@ -15,6 +15,7 @@ use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Rules\Constraints\AdministrativeHours;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
 use App\Modules\Scheduling\Rules\Constraints\Constraint;
+use App\Modules\Scheduling\Rules\Constraints\DistinctSubjects;
 use App\Modules\Scheduling\Rules\Constraints\GroupTotalRule;
 use App\Modules\Scheduling\Rules\Constraints\IndependentOfPlacement;
 use App\Modules\Scheduling\Rules\Constraints\KeepsOuterLimit;
@@ -63,6 +64,7 @@ final class ScheduleValidator
         LabRoom::class,
         QuotasWithinCapacity::class,
         TeacherHours::class,
+        DistinctSubjects::class,
         AdministrativeHours::class,
         TeacherAvailability::class,
         RoomLoan::class,
@@ -112,7 +114,7 @@ final class ScheduleValidator
     }
 
     /**
-     * Las reglas que no dependen de dónde quedan las sesiones (HC-07, HC-08, HC-13).
+     * Las reglas que no dependen de dónde quedan las sesiones (HC-07, HC-08, HC-13, HC-24).
      *
      * @return list<string>
      */

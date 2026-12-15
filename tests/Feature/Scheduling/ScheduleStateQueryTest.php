@@ -108,6 +108,27 @@ it('trae del docente sus horas base, externas, bloques no disponibles y si es de
         ->isHonorarios->toBeTrue();
 });
 
+it('HC-24: la foto marca a quien tiene plaza de carrera o de asignatura y no a honorarios ni apoyo', function () {
+    $make = function (string $name, callable $positions): string {
+        $teacher = Teacher::factory()->create(['name' => $name]);
+        $positions(TeacherPosition::factory()->for($teacher));
+        Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'teacher_id' => $teacher->id]);
+
+        return $teacher->id;
+    };
+    $career = $make('Carrera', fn ($factory) => $factory->tiempoCompleto()->create());
+    $assignment = $make('Asignatura', fn ($factory) => $factory->asignatura(10)->create());
+    $fees = $make('Honorarios', fn ($factory) => $factory->honorarios()->create());
+    $none = $make('Sin plaza', fn () => null);
+
+    $state = app(ScheduleStateQuery::class)->forModality($this->term, $this->modality->id);
+
+    expect($state->teacher($career)->limitsDistinctSubjects)->toBeTrue()
+        ->and($state->teacher($assignment)->limitsDistinctSubjects)->toBeTrue()
+        ->and($state->teacher($fees)->limitsDistinctSubjects)->toBeFalse()
+        ->and($state->teacher($none)->limitsDistinctSubjects)->toBeFalse();
+});
+
 it('HC-08: trae las horas frente a grupo del docente (PL-01) y, sin plazas que las den, las del CSV de la selección del periodo como la banda de la selección (tarea 1.50)', function () {
     $career = Teacher::factory()->create();
     TeacherPosition::factory()->for($career)->tiempoCompleto()->create();

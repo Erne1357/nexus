@@ -688,3 +688,26 @@ it('SV-02: la huella de forGroups no depende de la corrida y cambia si se mueve 
 
     expect(InputFingerprint::of(buildInputForGroups([$this->progS1->id])))->not->toBe($first);
 });
+
+it('HC-24: la entrada del motor avisa del docente con más de 3 materias distintas y no cambia los grupos ni los docentes de la entrada', function () {
+    $before = buildInputForDepartment();
+
+    foreach (['ACF-0901', 'ACF-0902', 'ACF-0903', 'ACF-0904'] as $code) {
+        Group::factory()->create([
+            'term_id' => $this->term->id, 'campus_id' => $this->s1->id, 'modality_id' => $this->ead->id,
+            'subject_id' => buildInputSubject($this->basicas, $code)->id, 'department_id' => $this->basicas->id, 'teacher_id' => $this->t1->id,
+        ]);
+    }
+
+    $after = buildInputForDepartment();
+    $notice = collect($after->warnings)->first(fn (string $warning): bool => str_starts_with($warning, 'HC-24:'));
+
+    expect($notice)->toContain('materias distintas')->toContain('arts. 155 y 156')->toContain('corrígelo en la asignación')
+        ->and(collect($after->warnings)->filter(fn (string $warning): bool => str_starts_with($warning, 'HC-24:')))->toHaveCount(1)
+        ->and($after->input->groups)->toEqual($before->input->groups)
+        ->and(array_map(fn ($teacher) => $teacher->id, $after->input->teachers))->toBe(array_map(fn ($teacher) => $teacher->id, $before->input->teachers));
+});
+
+it('HC-24: con tres materias distintas o menos no hay aviso de entrada', function () {
+    expect(collect(buildInputForDepartment()->warnings)->filter(fn (string $warning): bool => str_starts_with($warning, 'HC-24:')))->toBeEmpty();
+});

@@ -56,7 +56,7 @@ it('C7: de fábrica HC-03 y HC-12 son avisos', function () {
 });
 
 it('RC-01: inputRules, totalRules y teacherRules salen de las clases y del catálogo', function () {
-    expect(ScheduleValidator::inputRules())->toEqualCanonicalizing(['HC-07', 'HC-08', 'HC-13'])
+    expect(ScheduleValidator::inputRules())->toEqualCanonicalizing(['HC-07', 'HC-08', 'HC-13', 'HC-24'])
         ->and(ScheduleValidator::totalRules())->toBe(['HC-12'])
         ->and(ScheduleValidator::teacherRules())->toContain('HC-01', 'HC-08', 'HC-09', 'HC-22')
         ->and(ScheduleValidator::teacherRules())->not->toContain('HC-02');

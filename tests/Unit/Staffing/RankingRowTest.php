@@ -60,3 +60,13 @@ it('SC-09: «traslado justo» es una marca discreta que no baja al bloque final'
         ->and($row->notices())->toBe(['traslado_justo' => 'traslado justo'])
         ->and(rankingRow()->notices())->toBe([]);
 });
+
+it('HC-24: la fila del ranking muestra «más de 3 materias» como aviso y, en Bloquea, el tope va al bloque final', function () {
+    $notice = rankingRow(['flags' => ['materias_distintas']]);
+    $cap = rankingRow(['flags' => ['tope_materias']]);
+
+    expect($notice->isFlagged())->toBeFalse()
+        ->and($notice->notices())->toBe(['materias_distintas' => 'más de 3 materias'])
+        ->and($cap->isFlagged())->toBeTrue()
+        ->and($cap->marks())->toBe(['tope_materias' => 'Tope de materias']);
+});

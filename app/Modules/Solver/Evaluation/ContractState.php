@@ -182,6 +182,8 @@ final readonly class ContractState
 
         foreach ($input->teachers as $teacher) {
             $limit = $teacher->remainingHours + ($fixedHours[$teacher->id] ?? 0);
+            // HC-24 no se evalúa aquí: el contrato no trae las materias por docente (`limitsDistinctSubjects` queda en falso);
+            // BuildSolverInput la avisa como problema de la entrada con el estado de la base.
             $builder->teacher(new StateTeacher($teacher->id, 'El docente', $limit, 0,
                 self::blocks($teacher->unavailable), $teacher->honorarios, engineLimit: $limit));
             $preferred[$teacher->id] = self::blocks($teacher->preferred);

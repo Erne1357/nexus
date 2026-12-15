@@ -341,3 +341,32 @@ it('RC-03 y HC-01: SetRuleState rechaza poner HC-01 en Avisa y la asignación si
         ->and($errors)->toHaveKey('teacher')
         ->and($this->group->fresh()->teacher_id)->toBeNull();
 });
+
+/** Tres grupos de otras tantas materias distintas del docente en el periodo del grupo de la prueba. */
+function assignWithThreeSubjects(Teacher $teacher): void
+{
+    foreach (range(1, 3) as $ignored) {
+        Group::factory()->create(['term_id' => test()->group->term_id, 'campus_id' => test()->group->campus_id, 'teacher_id' => $teacher->id]);
+    }
+}
+
+it('HC-24: asignar un cuarto grupo de otra materia avisa y no impide asignar', function () {
+    assignWithThreeSubjects($this->teachers[0]);
+
+    [$assignment, $notice] = app(AssignTeacher::class)->handleWithNotice($this->group, $this->teachers[0], $this->actor);
+
+    expect($assignment->teacher_id)->toBe($this->teachers[0]->id)
+        ->and($notice)->toContain('4 materias distintas')->toContain('arts. 155 y 156')
+        ->and($this->group->fresh()->teacher_id)->toBe($this->teachers[0]->id);
+});
+
+it('HC-24: con la regla en Bloquea la asignación del cuarto grupo de otra materia se rechaza', function () {
+    assignWithThreeSubjects($this->teachers[0]);
+    app(SetRuleState::class)->handle($this->actor, 'HC-24', null, RuleState::Blocks, 'Prueba de la regla en Bloquea.');
+    app()->forgetInstance(RuleConfig::class);
+
+    $errors = assignmentErrors(fn () => assignTeacher($this->group, $this->teachers[0], $this->actor));
+
+    expect($errors)->toHaveKey('teacher')
+        ->and($this->group->fresh()->teacher_id)->toBeNull();
+});

@@ -12,7 +12,9 @@ use App\Modules\Scheduling\Validation\ValidationResult;
  * se puede asignar, con el oficio de conformidad pendiente) lo baja a su propio bloque, «Pasan su banda», debajo de los
  * demás y antes del final (decisión del coordinador del riel, 26 de noviembre de 2026); la clave `sin_horas` se conserva
  * por los desgloses guardados, y `banda_aceptada` dice que su casilla (SEL-12) ya cubre esas horas. El aviso de traslado
- * justo entre campus (SC-09, blando) solo lo marca, sin moverlo de lugar. Una regla que no está aquí no marca. Puro.
+ * justo entre campus (SC-09, blando) solo lo marca, sin moverlo de lugar, igual que el aviso de más de 3 materias distintas
+ * (HC-24, `materias_distintas`); con HC-24 en Bloquea (violación dura) el docente baja al bloque final con la marca
+ * `tope_materias`, propia para no confundirla con `sin_cupo` de HC-22. Una regla que no está aquí no marca. Puro.
  */
 final class CandidateMarks
 {
@@ -26,10 +28,13 @@ final class CandidateMarks
     public const string BAND_ACCEPTED = 'banda_aceptada';
 
     /** Los avisos que solo marcan al docente, con su marca; cuentan si el validador los da como aviso (blandos). */
-    public const array NOTICES = ['SC-09' => 'traslado_justo'];
+    public const array NOTICES = ['SC-09' => 'traslado_justo', 'HC-24' => 'materias_distintas'];
+
+    /** La marca del bloque final cuando HC-24 está en Bloquea (violación dura): el docente ya no puede tomar el grupo. */
+    public const string SUBJECT_CAP = 'tope_materias';
 
     /**
-     * Las marcas del candidato en el orden de FINAL_TIER, BAND_TIER (con BAND_ACCEPTED detrás si todos sus avisos de
+     * Las marcas del candidato en el orden de FINAL_TIER, SUBJECT_CAP, BAND_TIER (con BAND_ACCEPTED detrás si todos sus avisos de
      * HC-08 están aceptados) y NOTICES, sin repetir.
      *
      * @return list<string>
@@ -42,6 +47,8 @@ final class CandidateMarks
         foreach ($result->violations() as $violation) {
             if (isset(self::FINAL_TIER[$violation->rule])) {
                 $found[self::FINAL_TIER[$violation->rule]] = true;
+            } elseif ($violation->rule === 'HC-24' && $violation->severity === ConflictSeverity::Hard) {
+                $found[self::SUBJECT_CAP] = true;
             } elseif (isset(self::BAND_TIER[$violation->rule])) {
                 $found[self::BAND_TIER[$violation->rule]] = true;
                 $accepted = ($accepted ?? true) && ($violation->related['accepted'] ?? false) === true;
@@ -55,7 +62,7 @@ final class CandidateMarks
         }
 
         return array_values(array_filter(
-            [...array_values(self::FINAL_TIER), ...array_values(self::BAND_TIER), self::BAND_ACCEPTED, ...array_values(self::NOTICES)],
+            [...array_values(self::FINAL_TIER), self::SUBJECT_CAP, ...array_values(self::BAND_TIER), self::BAND_ACCEPTED, ...array_values(self::NOTICES)],
             fn (string $mark): bool => isset($found[$mark]),
         ));
     }

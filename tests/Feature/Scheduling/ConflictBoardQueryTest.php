@@ -18,6 +18,7 @@ use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Actions\SyncScheduleConflicts;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
@@ -363,4 +364,43 @@ it('HC-23: cada quien ve el aviso solo en su alcance (otro departamento u otra c
         ->and($count($otherDepartment))->toBe(0)
         ->and($count($otherCampus))->toBe(0)
         ->and($count(User::factory()->withRole(Role::Docente)->create()))->toBe(0);
+});
+
+/** Un docente de carrera con cuatro materias distintas, ya sincronizadas en el tablero. */
+function subjectCapBoard(): void
+{
+    // Se apagan las reglas que el armado de la prueba rompe sin querer, para que solo cuente HC-24.
+    foreach (['HC-05', 'HC-13'] as $rule) {
+        RuleSetting::factory()->create(['rule' => $rule, 'state' => RuleState::Off, 'department_id' => null]);
+    }
+
+    app()->forgetInstance(RuleConfig::class);
+    $teacher = Teacher::factory()->create();
+    TeacherPosition::factory()->for($teacher)->tiempoCompleto()->create();
+
+    foreach (range(1, 4) as $ignored) {
+        $group = boardGroup(['teacher_id' => $teacher->id, 'subject_id' => Subject::factory()->create(['department_id' => departmentKey(10)])->id]);
+        GroupSession::factory()->for($group)->inRoom(test()->room)->on(1 + Group::query()->count() % 5, '07:00', '09:00')->create();
+    }
+
+    app(SyncScheduleConflicts::class)->handle(test()->term, test()->modality);
+}
+
+it('HC-24: el aviso no cuenta como pendiente para cerrar (hard = false)', function () {
+    subjectCapBoard();
+
+    $summary = app(ConflictBoardQuery::class)->summary(boardStatuses(User::factory()->admin()->create()));
+
+    expect($summary)->hard->toBe(0)->missing->toBe(0)
+        ->and(ScheduleConflict::query()->where('rule', 'HC-24')->count())->toBe(4);
+});
+
+it('HC-24: con la regla en Bloquea el grupo cuenta con choque duro', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-24', 'state' => RuleState::Blocks, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+    subjectCapBoard();
+
+    $summary = app(ConflictBoardQuery::class)->summary(boardStatuses(User::factory()->admin()->create()));
+
+    expect($summary->hard)->toBe(4);
 });
