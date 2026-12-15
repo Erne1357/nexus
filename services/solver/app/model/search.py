@@ -26,6 +26,7 @@ from ortools.sat.python import cp_model
 
 from app.contract.input import GroupInput, SessionSlot, SolverInput, TeacherInput
 from app.contract.output import ProposedSession
+from app.contract.rules import RuleState
 
 from .constraints import add_hard_constraints
 from .data import ModelData
@@ -38,6 +39,7 @@ from .rooms import RoomAssignmentError
 from .score import Score, SoftScorer
 from .solution import chosen_option, sessions_of
 from .variables import BuildTimeout, DomainOptions, ModelTooLarge, Occupancy, Variables, build_variables
+from .verify import rule_violations
 from .warns import Scales
 
 #: Salones con `z` de un día de 2 horas en un vecindario: los más ajustados (`DomainOptions.long_window_rooms`).
@@ -119,7 +121,7 @@ def lns(
         # La primera vuelta lleva solo el primer nivel que cabe de cada grupo, así que lo que programa queda en su
         # patrón (PS-10); los otros días y los días de 2 horas llegan con los vecindarios, a los que no quedaron.
         first_round = DomainOptions(one_hour_tiers=False)
-        first_data = ModelData.of(_sub_input(data.source, search, missing)) if hinted_count else data
+        first_data = ModelData.of(_sub_input(data.source, search, missing), data.source) if hinted_count else data
 
         def first_report(placed: int) -> None:
             report(hinted_count + placed)
@@ -147,7 +149,7 @@ def lns(
             # Lo programó el vecindario de otro grupo.
             continue
         movable = _neighbourhood(data, search, target, min(attempt, MAX_LEVEL))
-        sub = ModelData.of(_sub_input(data.source, search, set(movable)))
+        sub = ModelData.of(_sub_input(data.source, search, set(movable)), data.source)
         before = sum(group in search.sessions for group in movable)
         # Cada intento, más tiempo y otra semilla: el vecindario grande no siempre se resuelve en el primero.
         step_deadline = min(deadline, time.perf_counter() + step_seconds * (attempt + 1))
@@ -472,6 +474,8 @@ class Improvement:
     initial: Score
     best: Score
     tiers: int
+    #: El peso de los avisos cometidos por la mejor solución (R8: van antes que el nivel y el puntaje).
+    warn: int = 0
     steps: int = 0
     accepted: int = 0
     too_large: int = 0
@@ -502,11 +506,10 @@ def improve(
     vecindario primero busca bajar los niveles (`_improve_step`), así que regresa al que ya cabe. Un vecindario se
     acepta si los niveles no suben y el puntaje baja, o si los niveles bajan.
 
-    Pendiente para 6d (supuesto por confirmar): dentro de un vecindario el orden de PS-10 (avisos, nivel, puntaje) se
-    cumple, pero la aceptación de arriba todavía no compara los avisos, y `keep_tiers` no deja que un grupo suba de
-    nivel para quitar un aviso. Mientras ninguna regla agregue términos de aviso (`variables.warns` vacío) nada de esto
-    cambia el resultado; 6d, que los agrega, lleva los avisos de la solución a `_Step` y a `Improvement` y decide si
-    `keep_tiers` se levanta cuando hay avisos.
+    Avisos (R8, M2): la aceptación compara primero el peso de los avisos de toda la solución (`_warn_total`, con el
+    verificador): si suben, el vecindario se descarta aunque baje el puntaje, también cuando su primera resolución no
+    terminó y la segunda solo minimizó el puntaje; si bajan, se acepta; con los mismos avisos, rige el orden de arriba.
+    Pendiente (supuesto por confirmar): `keep_tiers` no deja que un grupo suba de nivel para quitar un aviso.
 
     Cada vecindario tiene `IMPROVE_STEP_SECONDS` de CP-SAT; después de una vuelta sin mejora, el doble (hasta
     `IMPROVE_MAX_STEP_SECONDS`). Para cuando se acaba el plazo o cuando, en una vuelta sin mejora, CP-SAT probó que cada
@@ -516,7 +519,9 @@ def improve(
     scorer = SoftScorer(data.source)
     scope = {group.id for group in data.movable}
     best = scorer.score(search.all_sessions)
-    result = Improvement(initial=best, best=best, tiers=sum(search.tiers.values()))
+    result = Improvement(
+        initial=best, best=best, tiers=sum(search.tiers.values()), warn=_warn_total(data, search.all_sessions)
+    )
     started = time.perf_counter()
     rng = random.Random(seed)
     step_seconds = IMPROVE_STEP_SECONDS
@@ -548,7 +553,10 @@ def improve(
                     seed=seed + result.steps,
                 )
                 tiers = sum({**search.tiers, **step.tiers}.values())
-                if tiers < result.tiers or (tiers == result.tiers and score.total < result.best.total):
+                # Aunque la primera resolución del vecindario no termine y la segunda solo vea el puntaje, un vecindario
+                # que sube los avisos no se acepta (R8).
+                warn = _warn_total(data, proposed)
+                if _improves(result, warn, tiers, score):
                     result.lowered += tiers < result.tiers
                     search.sessions = defaultdict(list)
                     for session in proposed:
@@ -556,7 +564,7 @@ def improve(
                     search.sessions = dict(search.sessions)
                     search.chosen.update(step.chosen)
                     search.tiers.update(step.tiers)
-                    result.best, result.tiers = score, tiers
+                    result.best, result.tiers, result.warn = score, tiers, warn
                     result.accepted += 1
                     improved = True
             if report is not None:
@@ -569,6 +577,29 @@ def improve(
         step_seconds = IMPROVE_STEP_SECONDS if improved else min(IMPROVE_MAX_STEP_SECONDS, 2 * step_seconds)
 
     return result
+
+
+def _warn_total(data: ModelData, sessions: list[ProposedSession]) -> int:
+    """El peso de los avisos que comete la solución en toda la entrada (R8), con el peso de cada regla
+    (`warn_weights`); sin ninguna regla en Avisa no hay avisos y no se revisa."""
+    source = data.source
+    states = [
+        *source.rule_states.values(),
+        *(s for rules in source.department_rule_states.values() for s in rules.values()),
+    ]
+    if RuleState.WARNS not in states:
+        return 0
+
+    return sum(data.warn_weight(found.rule) for found in rule_violations(source, sessions).warnings)
+
+
+def _improves(result: "Improvement", warn: int, tiers: int, score: Score) -> bool:
+    """R8, el orden lexicográfico de los dos motores: primero los avisos (nunca suben), después el nivel del patrón y
+    el puntaje. Con los mismos avisos, se acepta si los niveles bajan o si empatan y el puntaje baja."""
+    if warn != result.warn:
+        return warn < result.warn
+
+    return tiers < result.tiers or (tiers == result.tiers and score.total < result.best.total)
 
 
 def _improvement_batches(data: ModelData, search: Search, rng: random.Random) -> list[set[str]]:
@@ -642,7 +673,7 @@ def _improve_step(
     como tope, el menor objetivo. Si los niveles no bajaron, la pista de la segunda sigue siendo lo que había. El tope
     de variables cuenta el dominio y el objetivo: un vecindario que lo pasa se descarta."""
     build_deadline = min(deadline, time.perf_counter() + IMPROVE_BUILD_SECONDS)
-    sub = ModelData.of(_sub_input(data.source, search, movable))
+    sub = ModelData.of(_sub_input(data.source, search, movable), data.source)
     model = cp_model.CpModel()
     options = DomainOptions(
         keep_tiers={group: search.tiers[group] for group in movable if group in search.tiers},
