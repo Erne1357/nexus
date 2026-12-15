@@ -58,6 +58,8 @@ use App\Modules\Solver\Contract\TimeSlot;
  *   (RoomLoan, por grupo); sin él, de todos los grupos del departamento al que se presta (las entradas de antes).
  * - HC-07 y HC-13 no se pueden revisar: el contrato no trae cupos ni catálogos (se verifican al armar la entrada; la foto
  *   da todos los planes activos y las carreras ofrecidas).
+ * - RC-01: los estados de los choques (Bloquea, Avisa, Apagado) salen de `rule_states` y `department_rule_states` de la
+ *   entrada (RuleSettings::toRuleConfig()); en una entrada v1 se derivan de `hard_rules`.
  * - SC-09 usa `travel_minutes`; SC-01 las cohortes de la entrada (sin `combination:`, Cohorts::forStudentGaps());
  *   SC-03, SC-04, SC-06 y SC-08 lo que trae la entrada (SoftContext).
  */
@@ -71,14 +73,13 @@ final readonly class ContractState
 
     /**
      * @param  array<string, true>  $groupIds  los grupos de la entrada
-     * @param  list<string>  $hardRules
      * @param  array<string, int>  $softWeights
      */
     private function __construct(
         public ScheduleState $state,
         public ValidationScope $scope,
         public SoftContext $context,
-        public array $hardRules,
+        public RuleConfig $config,
         public array $softWeights,
         private array $groupIds,
     ) {}
@@ -110,7 +111,9 @@ final readonly class ContractState
             $proposed[$session->groupId][] = $session;
         }
 
+        $config = $input->rules()->toRuleConfig($input->hardRules);
         $builder = new ScheduleStateBuilder($input->termCode);
+        $builder->ruleConfig($config);
         $builder->subject(new StateSubject(self::CONTEXT_SUBJECT, '', 'Una clase fuera de esta corrida', 0, 0));
         $builder->setting('staffing.min_campus_travel_minutes', $input->travelMinutes);
 
@@ -220,10 +223,10 @@ final readonly class ContractState
         $movable = array_values(array_map(fn (GroupInput $group): string => $group->id, array_filter($input->groups, fn (GroupInput $group): bool => $group->movable)));
 
         return new self(
-            $builder->liveConfig(self::blockingConfig($input->hardRules))->build(),
+            $builder->build(),
             new ValidationScope($movable),
             new SoftContext($cohorts, $preferred, $buildings, $roomDefaults),
-            $input->hardRules,
+            $config,
             $input->softWeights->weights,
             array_fill_keys(array_keys($groups), true),
         );
@@ -253,28 +256,11 @@ final readonly class ContractState
     }
 
     /**
-     * RC-01: lo que el motor trae en `hard_rules` es lo que bloquea en esta foto (el evaluador obedece el estado de cada
-     * regla). La configuración completa por regla y departamento llega con el contrato v2 (Task 7d).
-     *
-     * @param  list<string>  $hardRules
-     */
-    private static function blockingConfig(array $hardRules): RuleConfig
-    {
-        $snapshot = RuleConfig::factory()->snapshot();
-
-        foreach ($hardRules as $rule) {
-            $snapshot['base'][$rule] = 'blocks';
-        }
-
-        return RuleConfig::fromSnapshot($snapshot);
-    }
-
-    /**
      * La misma entrada con otra foto: la que devuelve un withSession() o withTeacher() de la heurística.
      */
     public function withState(ScheduleState $state): self
     {
-        return new self($state, $this->scope, $this->context, $this->hardRules, $this->softWeights, $this->groupIds);
+        return new self($state, $this->scope, $this->context, $this->config, $this->softWeights, $this->groupIds);
     }
 
     /**
