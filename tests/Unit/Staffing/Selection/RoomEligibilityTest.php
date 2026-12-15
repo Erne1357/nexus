@@ -118,6 +118,14 @@ it('SEL-04: basta una hora sin reserva para apartar las salas', function () {
     expect($result['eligible'])->toBe([]);
 });
 
+it('HC-05: con 10 % de sobrecupo, un salón de 30 admite un grupo de 33 y no uno de 34', function () {
+    $rooms = [['id' => 'a', 'code' => 'A-1', 'type' => RoomType::Aula, 'capacity' => 30, 'free' => true, 'blocked' => false]];
+
+    expect(RoomEligibility::evaluate(RequiredSpace::Aula, 33, $rooms, [], [], 10)['eligible'])->toBe(['a'])
+        ->and(RoomEligibility::evaluate(RequiredSpace::Aula, 34, $rooms, [], [], 10)['rejected'])->toBe(['a' => 'No le cabe el grupo'])
+        ->and(RoomEligibility::evaluate(RequiredSpace::Aula, 31, $rooms, [])['rejected'])->toBe(['a' => 'No le cabe el grupo']);
+});
+
 it('SEL-03, RC-01: con HC-05 apagado, un salón al que no le cabe el grupo se ofrece', function () {
     $result = RoomEligibility::evaluate(RequiredSpace::Laboratorio, 33, systemsRooms(), [], ['HC-05' => RuleState::Off]);
 

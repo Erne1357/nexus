@@ -13,6 +13,7 @@ use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Rules\RoomEligibility;
@@ -130,7 +131,7 @@ final class SelectionRoomOptionsQuery
         $config = app(RuleConfig::class);
         $departments = array_values(array_filter([$group->teachingDepartmentId(), $owner]));
         $softened = ['HC-05' => $config->stateFor('HC-05', $departments), 'HC-11' => $config->stateFor('HC-11', $departments)];
-        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked), $softened);
+        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked), $softened, ConflictParameters::roomOverbookingPct($config));
         $byId = $rooms->keyBy('id');
 
         $option = fn (string $id): array => [

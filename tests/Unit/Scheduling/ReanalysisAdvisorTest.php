@@ -282,3 +282,12 @@ it('deja de sugerir en cuanto la carrera queda dentro del umbral (RA-04)', funct
 it('una carrera ajustada no da sugerencias', function () {
     expect(adviseBlock([advisorRow('ISIC', 44)], [advisorGroup('A', 40, ['ISIC' => 40])]))->toBe([]);
 });
+
+it('HC-05: con 10 % de sobrecupo, el grupo sube hasta lo que admite su salón con el sobrecupo', function () {
+    $group = new AdvisorGroup('group-A', 'A', 40, ['ISIC' => 40], [advisorSession('s-A', advisorRoom('R-A', 50))], 0, null, null, 10);
+
+    $expand = adviseBlock([advisorRow('ISIC', 60)], [$group])['expand_quota:group-A:ISIC'];
+
+    expect($expand->seats)->toBe(15) // 50 * 1.10 = 55
+        ->and($expand->raisesCapacity)->toBeTrue();
+});

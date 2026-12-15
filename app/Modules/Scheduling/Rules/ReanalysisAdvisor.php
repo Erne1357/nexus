@@ -217,7 +217,7 @@ final class ReanalysisAdvisor
         }
 
         $first = $this->pickRooms($group, $used + $group->held + $gap);
-        $reach = min(array_map(fn (AdvisorRoom $room): int => $room->capacity, $first));
+        $reach = min(array_map(fn (AdvisorRoom $room): int => $group->limitOf($room->capacity), $first));
 
         if ($reach <= max($capacity, $limit)) {
             return null;
@@ -293,11 +293,11 @@ final class ReanalysisAdvisor
 
         foreach ($group->sessions as $session) {
             $free = array_values(array_filter($session->largerRooms, fn (AdvisorRoom $room): bool => ! $this->isTaken($room, $session)));
-            $fits = array_values(array_filter($free, fn (AdvisorRoom $room): bool => $room->capacity >= $target));
+            $fits = array_values(array_filter($free, fn (AdvisorRoom $room): bool => $group->limitOf($room->capacity) >= $target));
             $largest = array_reduce($free, fn (?AdvisorRoom $carry, AdvisorRoom $room): AdvisorRoom => $carry === null || $room->capacity > $carry->capacity ? $room : $carry);
 
             $chosen[$session->id] = match (true) {
-                $session->room->capacity >= $target => $session->room,
+                $group->limitOf($session->room->capacity) >= $target => $session->room,
                 $fits !== [] => $fits[0],
                 $largest !== null => $largest,
                 default => $session->room,

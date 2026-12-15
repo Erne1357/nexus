@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Constraints\RoomCapacity;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ValidationScope;
@@ -67,4 +69,24 @@ it('HC-05: un grupo cancelado o fuera del alcance no se reporta, y validar el sa
     expect(roomCapacityViolationsIn($state, ValidationScope::groups('B')))->toBe([])
         ->and(roomCapacityViolationsIn($state, ValidationScope::groups('A')))->toHaveCount(1)
         ->and(roomCapacityViolationsIn($state, ValidationScope::room('A-1')))->toHaveCount(2);
+});
+
+it('HC-05: con 10 % de sobrecupo, un grupo de 33 cabe en un salón de 30 y uno de 34 no', function () {
+    $config = RuleConfig::fromSnapshot(['version' => RuleConfig::SNAPSHOT_VERSION, 'params' => [ConflictParameters::ROOM_OVERBOOKING_SETTING => 10]]);
+    $state = States::builder()
+        ->ruleConfig($config)
+        ->room(States::room('A-1', capacity: 30))
+        ->subject(States::subject('S-A', 'Cálculo'))
+        ->group(States::group('A', capacity: 33))
+        ->group(States::group('B', capacity: 34))
+        ->session('A', 1, '07:00', '09:00', 'A-1')
+        ->session('B', 2, '07:00', '09:00', 'A-1')
+        ->build();
+
+    $violations = roomCapacityViolationsIn($state, ValidationScope::groups('A', 'B'));
+
+    expect($violations)->toHaveCount(1)
+        ->and($violations[0]->groupId)->toBe('B')
+        ->and($violations[0]->message)->toStartWith('El salón A-1 tiene 30 lugares y')
+        ->and($violations[0]->related)->toMatchArray(['room_capacity' => 30, 'group_capacity' => 34, 'overbooking_percent' => 10]);
 });

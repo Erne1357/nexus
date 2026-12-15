@@ -19,6 +19,7 @@ use App\Modules\Facilities\Models\SubjectRoomDefault;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Rules\SessionRules;
 use App\Modules\Scheduling\Validation\Minutes;
@@ -189,7 +190,8 @@ final class RoomSuggestionQuery
             $reasons[] = $room->type->label();
         }
 
-        $tooSmall = $room->capacity < $group->capacity;
+        // HC-05: el salón admite el sobrecupo permitido (`scheduling.room_capacity_overbooking_pct`; RC-01).
+        $tooSmall = ConflictParameters::roomLimit($config, $room->capacity) < $group->capacity;
 
         if ($tooSmall) {
             $reasons[] = "No cabe: {$group->capacity} de {$room->capacity}";
