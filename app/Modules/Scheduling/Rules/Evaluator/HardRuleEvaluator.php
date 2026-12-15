@@ -4,6 +4,7 @@ namespace App\Modules\Scheduling\Rules\Evaluator;
 
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Rules\Constraints\Constraint;
+use App\Modules\Scheduling\Validation\RuleGate;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\ValidationResult;
@@ -44,20 +45,39 @@ final class HardRuleEvaluator
     }
 
     /**
-     * Los choques duros de lo que toca al alcance; de todas las reglas, o solo de los ids indicados.
+     * RC-01: los choques que Bloquean de lo que toca al alcance, con el estado de cada regla (RuleGate) que da la
+     * configuración de la foto; de todas las reglas, o solo de los ids indicados. Las reglas Apagadas no salen.
      *
      * @param  list<string>|null  $rules
      */
     public function evaluate(ScheduleState $state, ValidationScope $scope, ?array $rules = null): ValidationResult
     {
-        return new ValidationResult((function () use ($state, $scope, $rules): iterable {
+        return $this->resolved($state, $scope, $rules, ConflictSeverity::Hard);
+    }
+
+    /**
+     * RC-01: los choques en estado Avisa de lo que toca al alcance (los que el motor puede cometer con costo).
+     *
+     * @param  list<string>|null  $rules
+     */
+    public function warnings(ScheduleState $state, ValidationScope $scope, ?array $rules = null): ValidationResult
+    {
+        return $this->resolved($state, $scope, $rules, ConflictSeverity::Soft);
+    }
+
+    /**
+     * @param  list<string>|null  $rules
+     */
+    private function resolved(ScheduleState $state, ValidationScope $scope, ?array $rules, ConflictSeverity $severity): ValidationResult
+    {
+        return new ValidationResult((function () use ($state, $scope, $rules, $severity): iterable {
             foreach ($this->constraints as $constraint) {
                 if ($rules !== null && ! in_array($constraint->rule(), $rules, true)) {
                     continue;
                 }
 
-                foreach ($constraint->check($state, $scope) as $violation) {
-                    if ($violation->severity === ConflictSeverity::Hard) {
+                foreach (RuleGate::apply($state, $constraint->check($state, $scope)) as $violation) {
+                    if ($violation->severity === $severity) {
                         yield $violation;
                     }
                 }

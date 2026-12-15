@@ -3,6 +3,8 @@
 namespace App\Modules\Solver\Contract;
 
 use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Support\RuleConfig;
 
 /**
  * RC-01 a RC-03: los estados de los choques y sus parámetros ya resueltos, contrato v2. `ruleStates` es la base;
@@ -183,5 +185,53 @@ final readonly class RuleSettings
         }
 
         return $out;
+    }
+
+    /**
+     * RC-01: la configuración de choques que lee el evaluador en memoria. Todo id con candado presente en `hard_rules`
+     * sube a Bloquea (HC-08 sigue siendo tope del motor aunque avise a las personas, spec §5.4; las demás reglas ya
+     * traen su estado en `rule_states`; supuesto por confirmar), y lo que un candado no admite vuelve a su estado de
+     * fábrica (RuleConfig::fromSnapshot). Lo que el contrato no trae va de fábrica.
+     *
+     * @param  list<string>  $hardRules
+     */
+    public function toRuleConfig(array $hardRules = []): RuleConfig
+    {
+        $base = array_map(fn (RuleState $state): string => $state->value, $this->ruleStates);
+        $departments = array_map(fn (array $states): array => array_map(fn (RuleState $state): string => $state->value, $states), $this->departmentRuleStates);
+
+        foreach ($hardRules as $rule) {
+            if (! ConflictRuleCatalog::has($rule) || ConflictRuleCatalog::get($rule)->lock === null) {
+                continue;
+            }
+
+            $base[$rule] = RuleState::Blocks->value;
+
+            foreach (array_keys($departments) as $department) {
+                unset($departments[$department][$rule]);
+            }
+        }
+
+        $weights = [];
+        foreach ($this->warnWeights as $rule => $weight) {
+            $weights[strtolower(str_replace('-', '_', $rule))] = $weight;
+        }
+
+        $practice = [];
+        foreach (['laboratorio', 'taller', 'sala_computo', 'aula', 'auditorio'] as $type) {
+            $practice[$type] = in_array($type, $this->practiceSpaceTypes, true);
+        }
+
+        return RuleConfig::fromSnapshot([
+            'version' => RuleConfig::SNAPSHOT_VERSION,
+            'base' => $base,
+            'departments' => array_filter($departments),
+            'params' => [
+                'scheduling.room_capacity_overbooking_pct' => $this->capacityOveragePercent,
+                'scheduling.lab_space_types' => $practice,
+                'scheduling.warn_weights' => $weights,
+            ],
+            'soft_weights' => [],
+        ]);
     }
 }
