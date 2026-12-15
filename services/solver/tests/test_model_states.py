@@ -258,3 +258,35 @@ def test_hc03_rc02_la_ventana_se_rechaza_solo_si_la_cohorte_tiene_un_fijo_que_bl
     blocked_by_d2 = windows(D2)
     assert blocked_by_d2[1] > 0
     assert (1, 0) not in blocked_by_d2[0]
+
+
+def _state_cases() -> list[dict]:
+    return json.loads((fixtures_dir() / "states" / "cases.json").read_text())
+
+
+@pytest.mark.parametrize("case", _state_cases(), ids=lambda case: case["name"])
+def test_builder_y_model_data_resuelven_igual(case):
+    """La tabla compartida con `PhpHeuristicEngineTest` (`Builder y ModelData resuelven igual`): la heurística en PHP
+    (`InstanceRules`) y este modelo dan los mismos estados."""
+    groups = [group(g["id"], department_id=g["department_id"], cohorts=g["cohorts"]) for g in case["groups"]]
+    rooms = [room(r["id"], owner_department_id=r["owner"]) for r in case["rooms"]]
+    data = model_data(
+        instance(
+            version=2,
+            groups=groups,
+            rooms=rooms,
+            rule_states=case["rule_states"],
+            department_rule_states=case["department_rule_states"],
+        )
+    )
+    by_id = {g["id"]: data.groups[g["id"]] for g in case["groups"]}
+
+    for query in case["queries"]:
+        if query["kind"] == "group":
+            found = data.state(query["rule"], data.group_departments(by_id[query["group"]]))
+        elif query["kind"] == "cohort":
+            found = data.cohort_state(query["key"])
+        else:
+            found = data.state(query["rule"], data.room_departments(by_id[query["group"]], query["room"]))
+
+        assert found.value == query["expect"], (case["name"], query)

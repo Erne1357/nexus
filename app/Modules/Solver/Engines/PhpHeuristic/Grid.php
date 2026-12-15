@@ -4,6 +4,7 @@ namespace App\Modules\Solver\Engines\PhpHeuristic;
 
 use App\Modules\Scheduling\Validation\Minutes;
 use App\Modules\Solver\Contract\CampusGrid;
+use App\Modules\Solver\Contract\OuterWindow;
 
 /**
  * La rejilla de un campus para la heurística (tarea 6.6): la jornada partida en bloques de `block_minutes` desde
@@ -28,8 +29,18 @@ final readonly class Grid
     /** Los bloques de una unidad. */
     public int $blocksPerUnit;
 
+    /** El primer bloque de la ventana propia del campus (HC-04), en los bloques de esta rejilla. */
+    public int $windowFirst;
+
+    /** Los bloques de la ventana propia del campus. */
+    public int $windowBlocks;
+
+    /** @var list<int> los días de la ventana propia del campus */
+    public array $windowDays;
+
     /**
      * @param  list<int>  $days
+     * @param  list<int>|null  $windowDays
      */
     private function __construct(
         public string $code,
@@ -38,19 +49,42 @@ final readonly class Grid
         public bool $usesRooms,
         int $start,
         int $end,
+        int $windowStart = -1,
+        int $windowEnd = -1,
+        ?array $windowDays = null,
     ) {
         $this->start = $start;
         $this->blocks = intdiv(max(0, $end - $start), $blockMinutes);
         $this->unitMinutes = 60 % $blockMinutes === 0 ? 60 : $blockMinutes;
         $this->blocksPerUnit = intdiv($this->unitMinutes, $blockMinutes);
+        $this->windowFirst = $windowStart < 0 ? 0 : intdiv($windowStart - $start, $blockMinutes);
+        $this->windowBlocks = $windowStart < 0 ? $this->blocks : intdiv(max(0, $windowEnd - $windowStart), $blockMinutes);
+        $this->windowDays = $windowDays ?? $days;
     }
 
-    public static function of(CampusGrid $grid): self
+    /**
+     * La rejilla del campus; con `$outer`, la ancha: la unión de la ventana del campus y la exterior de HC-04 (art. 157,
+     * C13), con los bloques alineados a los del campus y los días de las dos (como `Grid.of` del servicio CP-SAT). La
+     * ventana propia del campus se conserva en `windowFirst`, `windowBlocks` y `windowDays`.
+     */
+    public static function of(CampusGrid $grid, ?OuterWindow $outer = null): self
     {
         $days = array_values(array_unique($grid->days));
         sort($days);
+        $start = Minutes::of($grid->dayStart);
+        $end = Minutes::of($grid->dayEnd);
 
-        return new self($grid->code, $grid->blockMinutes, $days, $grid->usesRooms, Minutes::of($grid->dayStart), Minutes::of($grid->dayEnd));
+        if ($outer === null) {
+            return new self($grid->code, $grid->blockMinutes, $days, $grid->usesRooms, $start, $end);
+        }
+
+        $size = $grid->blockMinutes;
+        $wideStart = $start - intdiv(max(0, $start - Minutes::of($outer->dayStart)), $size) * $size;
+        $wideEnd = $end + intdiv(max(0, Minutes::of($outer->dayEnd) - $end), $size) * $size;
+        $wideDays = array_values(array_unique([...$days, ...$outer->days]));
+        sort($wideDays);
+
+        return new self($grid->code, $size, $wideDays, $grid->usesRooms, $wideStart, $wideEnd, $start, $end, $days);
     }
 
     /**

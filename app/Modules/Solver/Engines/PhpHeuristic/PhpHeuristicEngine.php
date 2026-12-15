@@ -4,6 +4,7 @@ namespace App\Modules\Solver\Engines\PhpHeuristic;
 
 use App\Modules\Solver\Contract\HardViolation;
 use App\Modules\Solver\Contract\ProposedSession;
+use App\Modules\Solver\Contract\RuleWarning;
 use App\Modules\Solver\Contract\RunMetrics;
 use App\Modules\Solver\Contract\RunStatus;
 use App\Modules\Solver\Contract\SoftScore;
@@ -132,7 +133,8 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
         return $this->output($input, $status, $sessions, $unscheduled, $evaluation->hardViolations, $evaluation->softScore, $clock() - $started,
             $search === null ? $build->candidates : $search['result']->iterations,
             $search === null ? $evaluations : 1 + ($search['reverted'] ? 0 : $search['result']->acceptedMoves()),
-            $this->log($input, $build, $sessions, $unscheduled, $evaluation->hardViolations, $evaluations, $search, $evaluation->softScore->total, $skipped));
+            $this->log($input, $build, $sessions, $unscheduled, $evaluation->hardViolations, $evaluations, $search, $evaluation->softScore->total, $skipped),
+            $evaluation->warnings);
     }
 
     /**
@@ -235,9 +237,10 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
      * @param  array<string, list<string>>  $unscheduled
      * @param  list<HardViolation>  $violations
      * @param  list<string>  $log
+     * @param  list<RuleWarning>  $warnings  RC-01: los choques en Avisa que dejó la evaluación final (el evaluador es la autoridad)
      */
     private function output(SolverInput $input, RunStatus $status, array $sessions, array $unscheduled, array $violations, SoftScore $score,
-        float $elapsed, int $candidates, int $evaluations, array $log): SolverOutput
+        float $elapsed, int $candidates, int $evaluations, array $log, array $warnings = []): SolverOutput
     {
         $ordered = [];
         $pending = [];
@@ -270,6 +273,7 @@ final class PhpHeuristicEngine implements AcceptsClock, SolverEngine
                 intermediateSolutions: $evaluations,
             ),
             log: $log,
+            warnings: $warnings,
         );
     }
 }

@@ -1,11 +1,14 @@
 <?php
 
+use App\Modules\Solver\Contract\GroupInput;
 use App\Modules\Solver\Contract\ProposedSession;
+use App\Modules\Solver\Contract\RuleSettings;
 use App\Modules\Solver\Contract\RunStatus;
 use App\Modules\Solver\Contract\SessionKind;
 use App\Modules\Solver\Contract\SolverInput;
 use App\Modules\Solver\Contract\SolverOutput;
 use App\Modules\Solver\Engines\PhpHeuristic\FinalValidation;
+use App\Modules\Solver\Engines\PhpHeuristic\InstanceRules;
 use App\Modules\Solver\Engines\PhpHeuristic\PhpHeuristicEngine;
 use App\Modules\Solver\Evaluation\ContractEvaluator;
 
@@ -488,3 +491,192 @@ it('responde con error a una versión del contrato que no entiende', function ()
         ->and($output->sessions)->toBe([])
         ->and($output->log[0])->toContain('versión 3');
 });
+
+/**
+ * Una entrada v2 con los estados de los choques: todas las HC en Bloquea salvo lo que cambie `$states`.
+ *
+ * @param  array<string, string>  $states
+ * @param  array<string, mixed>  $changes
+ */
+function heuristicWarnInput(array $groups, array $teachers, array $rooms, array $states = [], array $changes = []): SolverInput
+{
+    $all = [];
+
+    for ($n = 1; $n <= 13; $n++) {
+        $all[sprintf('HC-%02d', $n)] = 'blocks';
+    }
+
+    return heuristicInput($groups, $teachers, $rooms, array_merge(['version' => 2, 'rule_states' => array_merge($all, $states)], $changes));
+}
+
+/**
+ * @param  list<ProposedSession>  $sessions
+ * @return list<string>
+ */
+function heuristicWarnedRules(SolverOutput $output): array
+{
+    $rules = array_unique(array_map(fn ($warning): string => $warning->rule, $output->warnings));
+    sort($rules);
+
+    return array_values($rules);
+}
+
+it('RC-01: con HC-09 en Avisa la heurística coloca al grupo con aviso en vez de dejarlo sin horario', function () {
+    $closed = array_map(fn (int $day): array => ['day' => $day, 'starts_at' => '07:00', 'ends_at' => '14:00'], [1, 2, 3, 4, 5]);
+    $groups = [heuristicGroup('g1', ['teacher_id' => 't1'])];
+    $teachers = [heuristicTeacher('t1', ['unavailable' => $closed])];
+
+    $blocks = (new PhpHeuristicEngine)->solve(heuristicWarnInput($groups, $teachers, [heuristicRoom('r1')]));
+    $warns = (new PhpHeuristicEngine)->solve(heuristicWarnInput($groups, $teachers, [heuristicRoom('r1')], ['HC-09' => 'warns']));
+
+    expect($blocks->status)->toBe(RunStatus::Partial)
+        ->and($warns->status)->toBe(RunStatus::Feasible)
+        ->and($warns->unscheduled)->toBe([])
+        ->and($warns->hardViolations)->toBe([])
+        ->and(heuristicWarnedRules($warns))->toBe(['HC-09']);
+});
+
+it('RC-01: la heurística evita el aviso si hay otra hora', function () {
+    $closed = array_map(fn (int $day): array => ['day' => $day, 'starts_at' => '07:00', 'ends_at' => '10:00'], [1, 2, 3, 4, 5]);
+    $input = heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1'])],
+        [heuristicTeacher('t1', ['unavailable' => $closed, 'preferred' => array_map(fn (int $day): array => ['day' => $day, 'starts_at' => '07:00', 'ends_at' => '09:00'], [1, 2, 3, 4, 5])])],
+        [heuristicRoom('r1')],
+        ['HC-09' => 'warns'],
+    );
+    $output = (new PhpHeuristicEngine)->solve($input);
+
+    expect($output->status)->toBe(RunStatus::Feasible)
+        ->and($output->warnings)->toBe([])
+        ->and(heuristicPatternOf($output, 'g1')[1])->not->toContain('07:00', '08:00', '09:00');
+});
+
+it('RC-02: dos departamentos, el más estricto manda en HC-03', function () {
+    $narrow = ['campuses' => [['code' => 'C1', 'block_minutes' => 60, 'day_start' => '07:00', 'day_end' => '08:00', 'days' => [1, 2, 3, 4, 5], 'uses_rooms' => true]]];
+    $cohort = ['plan:p001:1:C1'];
+    $make = fn (string $secondDepartment, array $departmentStates): SolverInput => heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1', 'cohorts' => $cohort]), heuristicGroup('g2', ['teacher_id' => 't2', 'cohorts' => $cohort, 'department_id' => $secondDepartment])],
+        [heuristicTeacher('t1'), heuristicTeacher('t2')],
+        [heuristicRoom('r1'), heuristicRoom('r2')],
+        ['HC-03' => 'warns'],
+        $narrow + ['department_rule_states' => $departmentStates],
+    );
+
+    $same = (new PhpHeuristicEngine)->solve($make('d001', ['d002' => ['HC-03' => 'blocks']]));
+    $mixed = (new PhpHeuristicEngine)->solve($make('d002', ['d002' => ['HC-03' => 'blocks']]));
+
+    expect($same->status)->toBe(RunStatus::Feasible)
+        ->and(heuristicWarnedRules($same))->toBe(['HC-03'])
+        ->and($mixed->status)->toBe(RunStatus::Partial)
+        ->and($mixed->unscheduled)->toHaveCount(1)
+        ->and(heuristicReasonsOf($mixed, $mixed->unscheduled[0]->groupId))->toContain('HC-03');
+});
+
+it('S8: HC-10 con dueño estricto no usa su salón sin préstamo', function () {
+    $make = fn (array $departmentStates): SolverInput => heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1'])],
+        [heuristicTeacher('t1')],
+        [heuristicRoom('r1', ['owner_department_id' => 'd002'])],
+        ['HC-10' => 'warns'],
+        ['department_rule_states' => $departmentStates],
+    );
+
+    $lenient = (new PhpHeuristicEngine)->solve($make([]));
+    $strict = (new PhpHeuristicEngine)->solve($make(['d002' => ['HC-10' => 'blocks']]));
+
+    expect($lenient->status)->toBe(RunStatus::Feasible)
+        ->and(heuristicWarnedRules($lenient))->toBe(['HC-10'])
+        ->and($strict->status)->toBe(RunStatus::Partial)
+        ->and(heuristicReasonsOf($strict, 'g1'))->toContain('HC-10');
+});
+
+it('HC-05 en Avisa: elige el salón que cabe antes que el chico', function () {
+    $groups = [heuristicGroup('g1', ['teacher_id' => 't1', 'capacity' => 30])];
+    $small = heuristicRoom('r0', ['capacity' => 20]);
+    $both = (new PhpHeuristicEngine)->solve(heuristicWarnInput($groups, [heuristicTeacher('t1')], [$small, heuristicRoom('r1', ['capacity' => 40])], ['HC-05' => 'warns']));
+    $only = (new PhpHeuristicEngine)->solve(heuristicWarnInput($groups, [heuristicTeacher('t1')], [$small], ['HC-05' => 'warns']));
+
+    expect(array_unique(array_map(fn (ProposedSession $session): ?string => $session->roomId, $both->sessions)))->toBe(['r1'])
+        ->and($both->warnings)->toBe([])
+        ->and($only->status)->toBe(RunStatus::Feasible)
+        ->and(array_unique(array_map(fn (ProposedSession $session): ?string => $session->roomId, $only->sessions)))->toBe(['r0'])
+        ->and(heuristicWarnedRules($only))->toBe(['HC-05']);
+});
+
+it('C13: nunca fuera del límite exterior aunque HC-04 esté apagada', function () {
+    $campus = ['campuses' => [['code' => 'C1', 'block_minutes' => 60, 'day_start' => '07:00', 'day_end' => '09:00', 'days' => [1, 2, 3, 4, 5], 'uses_rooms' => true]]];
+    $outer = ['outer_window' => ['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]]];
+    $busyUntil = fn (string $end): array => array_map(fn (int $day): array => ['day' => $day, 'starts_at' => '07:00', 'ends_at' => $end], [1, 2, 3, 4, 5]);
+    $make = fn (string $end): SolverInput => heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1'])],
+        [heuristicTeacher('t1', ['busy' => $busyUntil($end)])],
+        [heuristicRoom('r1')],
+        ['HC-04' => 'off'],
+        $campus + $outer,
+    );
+
+    $fits = (new PhpHeuristicEngine)->solve($make('21:00'));
+    $never = (new PhpHeuristicEngine)->solve($make('22:00'));
+
+    expect($fits->status)->toBe(RunStatus::Feasible)
+        ->and(heuristicPatternOf($fits, 'g1'))->toBe([[1, 2, 3, 4], ['21:00']])
+        ->and($never->status)->toBe(RunStatus::Partial)
+        ->and($never->sessions)->toBe([]);
+});
+
+it('RC-01: HC-04 en Avisa usa la hora fuera de la ventana del campus solo si no cabe dentro, y avisa', function () {
+    $campus = ['campuses' => [['code' => 'C1', 'block_minutes' => 60, 'day_start' => '07:00', 'day_end' => '09:00', 'days' => [1, 2, 3, 4, 5], 'uses_rooms' => true]]];
+    $outer = ['outer_window' => ['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]]];
+    $busy = fn (string $end): array => array_map(fn (int $day): array => ['day' => $day, 'starts_at' => '07:00', 'ends_at' => $end], [1, 2, 3, 4, 5]);
+    $make = fn (array $teacherBusy): SolverInput => heuristicWarnInput(
+        [heuristicGroup('g1', ['teacher_id' => 't1'])],
+        [heuristicTeacher('t1', ['busy' => $teacherBusy])],
+        [heuristicRoom('r1')],
+        ['HC-04' => 'warns'],
+        $campus + $outer,
+    );
+
+    $inside = (new PhpHeuristicEngine)->solve($make([]));
+    $outside = (new PhpHeuristicEngine)->solve($make($busy('09:00')));
+
+    expect(heuristicPatternOf($inside, 'g1')[1])->toBe(['07:00'])
+        ->and($inside->warnings)->toBe([])
+        ->and($outside->status)->toBe(RunStatus::Feasible)
+        ->and(heuristicPatternOf($outside, 'g1')[1])->toBe(['09:00'])
+        ->and(heuristicWarnedRules($outside))->toBe(['HC-04']);
+});
+
+it('sin avisos el resultado es idéntico al de v1', function (string $fixture) {
+    $data = json_decode(file_get_contents(__DIR__."/../../Fixtures/solver/v1/{$fixture}/input.json"), true, flags: JSON_THROW_ON_ERROR);
+    $states = [];
+
+    foreach ($data['hard_rules'] as $rule) {
+        $states[$rule] = 'blocks';
+    }
+
+    $v1 = (new PhpHeuristicEngine)->solve(SolverInput::fromArray($data));
+    $v2 = (new PhpHeuristicEngine)->solve(SolverInput::fromArray(['version' => 2, 'rule_states' => $states] + $data));
+    $toArray = fn (SolverOutput $output): array => array_map(fn (ProposedSession $session): array => $session->toArray(), $output->sessions);
+
+    expect($toArray($v2))->toBe($toArray($v1))
+        ->and($v2->warnings)->toBe([])
+        ->and($v2->status)->toBe($v1->status);
+})->with(['tiny', 'small']);
+
+it('Builder y ModelData resuelven igual', function (array $case) {
+    $groups = array_map(fn (array $group): GroupInput => GroupInput::fromArray(heuristicGroup($group['id'], ['department_id' => $group['department_id'], 'cohorts' => $group['cohorts']])), $case['groups']);
+    $settings = RuleSettings::fromArray(['rule_states' => $case['rule_states'], 'department_rule_states' => $case['department_rule_states']]);
+    $rules = new InstanceRules($settings, [], $groups);
+    $byId = array_column(array_map(fn (GroupInput $group): array => [$group->id, $group], $groups), 1, 0);
+    $owners = array_column($case['rooms'], 'owner', 'id');
+
+    foreach ($case['queries'] as $query) {
+        $state = match ($query['kind']) {
+            'group' => $rules->forGroup($byId[$query['group']])[$query['rule']],
+            'cohort' => $rules->forCohort($query['key']),
+            'room' => $rules->forRoom($byId[$query['group']], $owners[$query['room']])[$query['rule']],
+        };
+
+        expect($state->value)->toBe($query['expect'], $case['name'].': '.json_encode($query));
+    }
+})->with(fn (): array => array_column(array_map(fn (array $case): array => [$case['name'], [$case]], json_decode(file_get_contents(__DIR__.'/../../Fixtures/solver/states/cases.json'), true, flags: JSON_THROW_ON_ERROR)), 1, 0));
