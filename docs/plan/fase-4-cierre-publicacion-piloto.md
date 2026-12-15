@@ -40,7 +40,7 @@ Esta sección se escribió al cerrar la sesión de los tres rieles de la fase 3,
 - **Lo que le falta a un grupo para cerrar (HC-15):**
   - `ConflictBoardQuery` y `GroupBoardStatus` (Scheduling) ya cuentan, por grupo activo, cuatro faltantes: un choque duro, las sesiones, el docente o el salón de alguna sesión presencial. Respetan el perfil de la modalidad (`uses_time_blocks`, `uses_rooms`).
   - Los choques duros los leen de `schedule_conflicts`, una tabla derivada que el job en cola recalcula después, así que puede ir atrasada.
-  - El tablero «Choques y avance» (`/scheduling/conflicts`) los muestra por departamento y carrera.
+  - El tablero «Choques y avance» (`/choques`) los muestra por departamento y carrera.
   - `BlockStaffingWithHardConflicts` (Scheduling) es el modelo de guarda: escucha `LoadTransitioning` y veta con un motivo por cada cosa que falta.
 - **Edición congelada al cerrar:** `LoadEditability` (Scheduling) solo deja editar con la carga en `proposed`, `staffing` o `adjusting`, según la carga del departamento del grupo.
   - En `closed`, `approved` o `published` ya se bloquean sesiones, salones, cupos y aceptar un grupo compartido. También se bloquea rechazar o cancelar un préstamo, porque quitaría el salón de las sesiones.
@@ -197,7 +197,7 @@ La fase extiende `demo:seed` como dice [testing.md](../arquitectura/testing.md):
 - **Docente asignado:** un grupo lo tiene cuando `groups.teacher_id` no es nulo, y la guarda y el tablero miran solo eso. La fila vigente de `group_teacher_assignments` (`replaced_at` nulo) es su historial (HC-16), y la escribe la misma transacción: `AssignTeacher` y `UnassignTeacher` llaman a `SetGroupTeacher`. Solo la demo `todo` escribe `teacher_id` directo (`SchedulingDemoSeeder`). El docente no acepta su carga: con HC-17 ve la oferta y «Mi carga» en solo lectura, y solo puede pedir cambios de horario o de salón.
 - **Después del cierre:** `AssignTeacher`, `UnassignTeacher` y `RequestChange` ya se niegan, porque exigen la carga en `staffing` o `adjusting`, y las pantallas muestran el motivo.
 - **Para la 4.8:**
-  - Pantallas de Staffing: `/staffing/assign`, `/carga-por-docente`, `/staffing/change-requests`, `/mi-espacio/oferta` y `/mi-espacio/mi-carga`.
+  - Pantallas de Staffing: `/asignacion-docente`, `/carga-por-docente`, `/solicitudes-de-cambio`, `/mi-espacio/oferta` y `/mi-espacio/mi-carga`.
   - Ya tienen pruebas negativas de alcance: `AssignPageScopeTest`, `StaffingPoliciesTest`, `TeacherOfferPageTest`, `TeacherLoadsPageTest`, `ChangeRequestPolicyTest` y `ChangeRequestsPageTest`.
   - La oferta y «Mi carga» son personales (`Target::ownedBy`) y cruzan campus a propósito (supuesto por confirmar): el docente ve los grupos de sus departamentos en todos los campus. El checklist debe decirlo para que no se lea como una fuga.
   - El ranking muestra el lugar y el desglose del propio docente; de los demás, solo cuántos hay.
