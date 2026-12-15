@@ -45,7 +45,7 @@
                                 $locked = ! in_array($option, $detail->allowedStates, true);
                             @endphp
                             <button type="button" wire:click="pickState('{{ $option->value }}')" @class(['btn btn-sm join-item max-md:min-h-11', 'btn-active' => $shownState === $option->value, 'opacity-60' => $locked])
-                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" aria-disabled="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
+                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
                                 @if ($locked)<x-icon name="o-lock-closed" class="h-3.5 w-3.5" aria-hidden="true" />@endif{{ $option->label() }}
                             </button>
                         @endforeach
