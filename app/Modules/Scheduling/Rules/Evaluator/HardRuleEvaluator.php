@@ -2,8 +2,11 @@
 
 namespace App\Modules\Scheduling\Rules\Evaluator;
 
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Rules\Constraints\Constraint;
+use App\Modules\Scheduling\Validation\RuleGate;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\ValidationResult;
@@ -44,25 +47,64 @@ final class HardRuleEvaluator
     }
 
     /**
-     * Los choques duros de lo que toca al alcance; de todas las reglas, o solo de los ids indicados.
+     * Los choques duros de lo que toca al alcance (RC-01): los de una regla que bloquea para los grupos involucrados; de
+     * todas las reglas, o solo de los ids indicados. Una regla en Avisa o Apagado no entra (los avisos, en warnings()).
      *
      * @param  list<string>|null  $rules
      */
     public function evaluate(ScheduleState $state, ValidationScope $scope, ?array $rules = null): ValidationResult
     {
         return new ValidationResult((function () use ($state, $scope, $rules): iterable {
-            foreach ($this->constraints as $constraint) {
-                if ($rules !== null && ! in_array($constraint->rule(), $rules, true)) {
-                    continue;
-                }
-
-                foreach ($constraint->check($state, $scope) as $violation) {
-                    if ($violation->severity === ConflictSeverity::Hard) {
-                        yield $violation;
-                    }
+            foreach ($this->hardViolations($state, $scope, $rules) as [$violation, $resolved]) {
+                if ($resolved === RuleState::Blocks) {
+                    yield $violation;
                 }
             }
         })());
+    }
+
+    /**
+     * Los avisos de lo que toca al alcance (RC-01): lo que una regla en Avisa encontró, como violaciones blandas. Es lo que
+     * el motor penaliza y lo que reportan score.py y verify.py. Con Apagado no hay nada.
+     *
+     * @param  list<string>|null  $rules
+     */
+    public function warnings(ScheduleState $state, ValidationScope $scope, ?array $rules = null): ValidationResult
+    {
+        return new ValidationResult((function () use ($state, $scope, $rules): iterable {
+            foreach ($this->hardViolations($state, $scope, $rules) as [$violation, $resolved]) {
+                if ($resolved === RuleState::Warns) {
+                    yield $violation->withSeverity(ConflictSeverity::Soft);
+                }
+            }
+        })());
+    }
+
+    /**
+     * Las violaciones nativas duras con el estado que les toca. Las reglas con candado (HC-08 con el límite del motor,
+     * R4) y las que no están en el catálogo conservan su dureza: el estado no las relaja.
+     *
+     * @param  list<string>|null  $rules
+     * @return iterable<array{0: Violation, 1: RuleState}>
+     */
+    private function hardViolations(ScheduleState $state, ValidationScope $scope, ?array $rules): iterable
+    {
+        foreach ($this->constraints as $constraint) {
+            if ($rules !== null && ! in_array($constraint->rule(), $rules, true)) {
+                continue;
+            }
+
+            foreach ($constraint->check($state, $scope) as $violation) {
+                if ($violation->severity !== ConflictSeverity::Hard) {
+                    continue;
+                }
+
+                $locked = ($violation->related['locked'] ?? false) === true
+                    || (ConflictRuleCatalog::has($violation->rule) && ConflictRuleCatalog::get($violation->rule)->lock !== null);
+
+                yield [$violation, $locked ? RuleState::Blocks : (RuleGate::stateOf($state, $violation) ?? RuleState::Blocks)];
+            }
+        }
     }
 
     /**

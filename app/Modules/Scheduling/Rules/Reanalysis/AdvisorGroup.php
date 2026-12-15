@@ -5,7 +5,7 @@ namespace App\Modules\Scheduling\Rules\Reanalysis;
 /**
  * Un grupo vivo (sin cancelar) de una materia en un campus para ReanalysisAdvisor: su capacidad, sus cupos por carrera
  * (`quotas`, id de la carrera => lugares), lo que apartan sus propuestas de grupo compartido (`held`, HC-07), su docente y
- * sus sesiones con su salón.
+ * sus sesiones con su salón y el departamento que lo imparte (RC-02, para el estado de sus reglas).
  */
 final readonly class AdvisorGroup
 {
@@ -22,6 +22,7 @@ final readonly class AdvisorGroup
         public int $held = 0,
         public ?string $teacherName = null,
         public ?string $teacherId = null,
+        public ?string $departmentId = null,
     ) {}
 
     /**

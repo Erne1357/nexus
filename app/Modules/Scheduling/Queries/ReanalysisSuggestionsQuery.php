@@ -10,6 +10,7 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Queries\ReanalysisRow;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Demand\Rules\DemandSettings;
 use App\Modules\Demand\Rules\SuggestedGroups;
 use App\Modules\Facilities\Enums\RoomType;
@@ -105,12 +106,13 @@ final class ReanalysisSuggestionsQuery
             held: (int) ($held[$group->id] ?? 0),
             teacherName: $group->teacher?->name,
             teacherId: $group->teacher_id,
+            departmentId: $group->teachingDepartmentId(),
         ))->all();
 
         $seats = AdvisorGroup::seatsByCareer($advisorGroups);
 
         return new ReanalysisSuggestions(
-            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId)),
+            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId), app(RuleConfig::class)),
             groups: $advisorGroups,
             models: $groups->keyBy('id')->all(),
             seats: $seats,

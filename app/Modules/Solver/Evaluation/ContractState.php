@@ -3,6 +3,7 @@
 namespace App\Modules\Solver\Evaluation;
 
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Rules\Cohorts;
@@ -219,7 +220,7 @@ final readonly class ContractState
         $movable = array_values(array_map(fn (GroupInput $group): string => $group->id, array_filter($input->groups, fn (GroupInput $group): bool => $group->movable)));
 
         return new self(
-            $builder->build(),
+            $builder->liveConfig(self::blockingConfig($input->hardRules))->build(),
             new ValidationScope($movable),
             new SoftContext($cohorts, $preferred, $buildings, $roomDefaults),
             $input->hardRules,
@@ -249,6 +250,23 @@ final readonly class ContractState
         }
 
         return $sessions;
+    }
+
+    /**
+     * RC-01: lo que el motor trae en `hard_rules` es lo que bloquea en esta foto (el evaluador obedece el estado de cada
+     * regla). La configuración completa por regla y departamento llega con el contrato v2 (Task 7d).
+     *
+     * @param  list<string>  $hardRules
+     */
+    private static function blockingConfig(array $hardRules): RuleConfig
+    {
+        $snapshot = RuleConfig::factory()->snapshot();
+
+        foreach ($hardRules as $rule) {
+            $snapshot['base'][$rule] = 'blocks';
+        }
+
+        return RuleConfig::fromSnapshot($snapshot);
     }
 
     /**
