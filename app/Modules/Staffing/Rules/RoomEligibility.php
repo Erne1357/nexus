@@ -27,9 +27,10 @@ final class RoomEligibility
     /**
      * @param  list<array{id: string, code: string, type: RoomType, capacity: int, free: bool, blocked: bool}>  $rooms
      * @param  array<string, int>  $saleReserveBySlot
+     * @param  int  $roomOverbookingPct  el sobrecupo permitido de HC-05 (RC-01): al salón le cabe ese porcentaje de más
      * @return array{eligible: list<string>, rejected: array<string, string>}
      */
-    public static function evaluate(?RequiredSpace $need, int $capacity, array $rooms, array $saleReserveBySlot): array
+    public static function evaluate(?RequiredSpace $need, int $capacity, array $rooms, array $saleReserveBySlot, int $roomOverbookingPct = 0): array
     {
         $need ??= RequiredSpace::Aula;
         $reserved = $saleReserveBySlot !== [] && min($saleReserveBySlot) < 1;
@@ -54,7 +55,7 @@ final class RoomEligibility
                 $rejected[$room['id']] = 'Bloqueado';
             } elseif (! $room['free']) {
                 $rejected[$room['id']] = 'Ocupado a esa hora';
-            } elseif ($room['capacity'] < $capacity) {
+            } elseif (intdiv($room['capacity'] * (100 + $roomOverbookingPct), 100) < $capacity) {
                 $rejected[$room['id']] = 'No le cabe el grupo';
             } elseif (self::isOversized($room['type'], $room['capacity'], $capacity)) {
                 $oversized[] = $room;

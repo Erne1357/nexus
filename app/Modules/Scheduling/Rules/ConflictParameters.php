@@ -81,6 +81,30 @@ final class ConflictParameters
     }
 
     /**
+     * El sobrecupo permitido sobre la capacidad del salón, en porcentaje (HC-05).
+     */
+    public static function roomOverbookingPct(RuleConfig $config): int
+    {
+        return self::percent($config, self::ROOM_OVERBOOKING_SETTING);
+    }
+
+    /**
+     * HC-03: solo cuentan los grupos que son la única opción de su materia (sí de fábrica).
+     */
+    public static function typicalStudentUniqueOnly(RuleConfig $config): bool
+    {
+        return self::param($config, self::TYPICAL_STUDENT_UNIQUE_ONLY_SETTING) !== false;
+    }
+
+    /**
+     * HC-03: también se revisan los paquetes de primer semestre (sí de fábrica).
+     */
+    public static function typicalStudentPackages(RuleConfig $config): bool
+    {
+        return self::param($config, self::TYPICAL_STUDENT_PACKAGES_SETTING) !== false;
+    }
+
+    /**
      * Capacidad máxima de grupo que admite un salón con el sobrecupo (HC-05).
      */
     public static function roomLimit(RuleConfig $config, int $roomCapacity): int

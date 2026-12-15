@@ -226,6 +226,8 @@ it('SEL-01: lee la ocupación en una sola consulta sin importar cuántos salones
         selectionRoom("R{$n}");
     }
 
+    offeredCodes(); // calienta la configuración de choques (RuleConfig, scoped): se lee una vez por petición
+
     $count = 0;
     DB::listen(function () use (&$count): void {
         $count++;

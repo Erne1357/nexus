@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Queries;
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Queries\ConfirmedRoomsQuery;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -12,6 +13,7 @@ use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Rules\RoomEligibility;
@@ -125,7 +127,7 @@ final class SelectionRoomOptionsQuery
             'blocked' => isset($blocked[$room->id]),
         ])->all();
 
-        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked));
+        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked), ConflictParameters::roomOverbookingPct(app(RuleConfig::class)));
         $byId = $rooms->keyBy('id');
 
         $option = fn (string $id): array => [

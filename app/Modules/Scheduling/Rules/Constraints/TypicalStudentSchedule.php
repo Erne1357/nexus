@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Rules\Constraints;
 
 use App\Modules\Scheduling\Rules\Cohorts;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\TypicalStudentCombination;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\State\StateGroup;
@@ -21,6 +22,10 @@ use App\Modules\Scheduling\Validation\Violation;
  * choque. Si no: reporta cada par de grupos únicos de su materia que se empalman, en los dos grupos; y si ningún par
  * lo explica, reporta en los grupos de las materias del núcleo mínimo sin combinación.
  *
+ * Con `scheduling.typical_student_unique_only` en no (RC-01) se reporta todo par de materias distintas que se empalma,
+ * aunque haya otro grupo de la materia; con `scheduling.typical_student_first_semester_packages` en no, no se revisan
+ * los paquetes.
+ *
  * También incluye cada paquete (DM-09; supuesto por confirmar): dos grupos de la misma instancia de un paquete en un
  * campus (la cohorte `package:<id>:<campus>:<n>` de Cohorts) toman los mismos alumnos de nuevo ingreso, así que no deben
  * empalmarse, sin importar si hay otro grupo de su materia. También rige en el editor manual.
@@ -37,13 +42,21 @@ final class TypicalStudentSchedule implements Constraint
         $reported = [];
 
         foreach ($this->semestersIn($state, $scope) as [$modalityId, $campusId, $studyPlanId, $semester]) {
-            $bySubject = $this->bySubject($state, $state->groupsOfSemester($modalityId, $campusId, $studyPlanId, $semester));
+            $groups = $state->groupsOfSemester($modalityId, $campusId, $studyPlanId, $semester);
 
-            if (TypicalStudentCombination::exists($this->options($state, $bySubject))) {
+            if ($groups === []) {
                 continue;
             }
 
-            $pairs = [...$this->singleGroupOverlaps($state, $bySubject, $studyPlanId, $semester)];
+            // RC-01: la configuración de la carga del primer grupo del semestre (los parámetros son de la carga).
+            $uniqueOnly = ConflictParameters::typicalStudentUniqueOnly($state->configFor($groups[0]->id));
+            $bySubject = $this->bySubject($state, $groups);
+
+            if ($uniqueOnly && TypicalStudentCombination::exists($this->options($state, $bySubject))) {
+                continue;
+            }
+
+            $pairs = [...$this->singleGroupOverlaps($state, $bySubject, $studyPlanId, $semester, $uniqueOnly)];
 
             if ($pairs !== []) {
                 foreach ($pairs as $violation) {
@@ -55,10 +68,19 @@ final class TypicalStudentSchedule implements Constraint
                 continue;
             }
 
+            if (! $uniqueOnly) {
+                continue;
+            }
+
             yield from $this->coreViolations($state, $bySubject, $studyPlanId, $semester);
         }
 
         yield from $this->packageOverlaps($state, $scope, $reported);
+    }
+
+    private function includesPackages(ScheduleState $state, StateGroup $group): bool
+    {
+        return ConflictParameters::typicalStudentPackages($state->configFor($group->id));
     }
 
     /**
@@ -102,7 +124,7 @@ final class TypicalStudentSchedule implements Constraint
         $byKey = [];
 
         foreach ($state->groups() as $group) {
-            if ($group->isActive && $group->packageId !== null && $group->packageNumber !== null) {
+            if ($group->isActive && $group->packageId !== null && $group->packageNumber !== null && $this->includesPackages($state, $group)) {
                 $byKey[Cohorts::packageKey($state, $group)][] = $group;
             }
         }
@@ -185,23 +207,30 @@ final class TypicalStudentSchedule implements Constraint
      * @param  array<string, list<StateGroup>>  $bySubject
      * @return iterable<Violation>
      */
-    private function singleGroupOverlaps(ScheduleState $state, array $bySubject, string $studyPlanId, int $semester): iterable
+    private function singleGroupOverlaps(ScheduleState $state, array $bySubject, string $studyPlanId, int $semester, bool $uniqueOnly = true): iterable
     {
-        $singles = array_values(array_map(fn (array $groups): StateGroup => $groups[0], array_filter($bySubject, fn (array $groups): bool => count($groups) === 1)));
+        // Con «solo grupos únicos» en no (RC-01), cuentan todos los grupos del semestre, no solo los únicos de su materia.
+        $singles = $uniqueOnly
+            ? array_values(array_map(fn (array $groups): StateGroup => $groups[0], array_filter($bySubject, fn (array $groups): bool => count($groups) === 1)))
+            : array_merge(...array_values($bySubject));
         $count = count($singles);
 
         for ($i = 0; $i < $count; $i++) {
             for ($j = $i + 1; $j < $count; $j++) {
-                $overlap = $this->firstOverlap($state, $singles[$i], $singles[$j]);
+                $overlap = $singles[$i]->subjectId === $singles[$j]->subjectId ? null : $this->firstOverlap($state, $singles[$i], $singles[$j]);
 
                 if ($overlap === null) {
                     continue;
                 }
 
                 foreach ([[$singles[$i], $singles[$j], $overlap[0], $overlap[1]], [$singles[$j], $singles[$i], $overlap[1], $overlap[0]]] as [$mine, $other, $mySession, $otherSession]) {
+                    $hasOthers = count($bySubject[$mine->subjectId]) > 1 || count($bySubject[$other->subjectId]) > 1;
+
                     yield Violation::hard(
                         $this->rule(),
-                        "Se empalma con {$state->labelOf($other->id)} el {$otherSession->describe()}, la única opción de su materia en el semestre {$semester}: el alumno tipo no puede llevar las dos.",
+                        $hasOthers
+                            ? "Se empalma con {$state->labelOf($other->id)} el {$otherSession->describe()} en el semestre {$semester}, aunque su materia tiene otros grupos: el alumno tipo no puede llevar las dos."
+                            : "Se empalma con {$state->labelOf($other->id)} el {$otherSession->describe()}, la única opción de su materia en el semestre {$semester}: el alumno tipo no puede llevar las dos.",
                         'group',
                         $mine->id,
                         $mine->id,
