@@ -259,6 +259,26 @@ it('RC-01: un aviso del motor no retiene al grupo al aceptar', function () {
         ->and($plan->warnings[0]['rule'])->toBe('HC-09');
 });
 
+it('RC-01: el aviso de un grupo que termina retenido no se reporta, el de uno que se escribe sí, sin repetirse', function () {
+    $input = planInput([
+        planGroup('g-0001', ['current_sessions' => [planSlot(1, '07:00', '09:00')]]),
+        planGroup('g-0002', ['current_sessions' => [planSlot(1, '10:00', '12:00')]]),
+    ]);
+    $warn = fn (string $id): array => ['rule' => 'HC-09', 'group_ids' => [$id], 'message' => "Aviso de {$id}."];
+    $output = SolverOutput::fromArray([
+        ...planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]])->toArray(),
+        'version' => 2,
+        'unscheduled' => [['group_id' => 'g-0002', 'reasons' => ['Sin salón.']]],
+        'warnings' => [$warn('g-0001'), $warn('g-0001'), $warn('g-0002')],
+    ]);
+
+    $plan = ApplyPlan::of($input, $output);
+
+    expect($plan->status('g-0001'))->toBe(ApplyPlan::WRITE)
+        ->and($plan->status('g-0002'))->toBe(ApplyPlan::KEPT)
+        ->and($plan->warnings)->toBe([$warn('g-0001')]);
+});
+
 it('HC-03 en Avisa: el empalme con una cohorte que se queda se escribe y se reporta', function () {
     $input = planCohortInput(['rule_states' => ['HC-01' => 'blocks', 'HC-03' => 'warns']]);
     $plan = ApplyPlan::of($input, planOutput(['g-0001' => [planSlot(2, '07:00', '09:00')]]));

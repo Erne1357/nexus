@@ -120,7 +120,30 @@ final readonly class ApplyPlan
         );
         [$groups, $clashWarnings] = self::withoutClashes($input, $groups);
 
-        return new self($groups, $inputProblems, [...$warnings, ...$clashWarnings]);
+        return new self($groups, $inputProblems, self::writtenWarnings($groups, [...$warnings, ...$clashWarnings]));
+    }
+
+    /**
+     * Los avisos de lo que sí se escribe, sin repetir: se quitan los de grupos que terminan retenidos o iguales
+     * (sus sesiones no se escriben); los que no nombran grupos se conservan.
+     *
+     * @param  array<string, array{status: string}>  $groups
+     * @param  list<array{rule: string, group_ids: list<string>, message: string}>  $warnings
+     * @return list<array{rule: string, group_ids: list<string>, message: string}>
+     */
+    private static function writtenWarnings(array $groups, array $warnings): array
+    {
+        $kept = [];
+
+        foreach ($warnings as $warning) {
+            $written = $warning['group_ids'] === [] || array_filter($warning['group_ids'], fn (string $id): bool => ($groups[$id]['status'] ?? null) === self::WRITE) !== [];
+
+            if ($written) {
+                $kept[json_encode($warning)] = $warning;
+            }
+        }
+
+        return array_values($kept);
     }
 
     /**
