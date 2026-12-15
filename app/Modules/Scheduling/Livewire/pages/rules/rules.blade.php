@@ -7,7 +7,7 @@
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             Cada choque del motor puede bloquear, avisar o estar apagado, y cada uno cita el lineamiento del TecNM que lo explica.
         </x-slot:subtitle>
-        @if ($canRules)
+        @if ($canRules && $tab === 'choques')
             <x-slot:actions>
                 <x-button label="Historial de cambios" icon="o-clock" class="btn-sm btn-outline max-md:min-h-11" wire:click="openHistory" data-testid="open-history" />
             </x-slot:actions>

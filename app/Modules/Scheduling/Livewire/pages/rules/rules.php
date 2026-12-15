@@ -8,7 +8,6 @@ use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Guidelines\GuidelineCatalog;
-use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
@@ -120,6 +119,7 @@ new #[Title('Reglas de la carga')] class extends Component
             'lock' => null,
             'departments' => [],
             'historyAll' => [],
+            'pendingNames' => [],
         ];
 
         if ($tab !== 'choques') {
@@ -132,7 +132,9 @@ new #[Title('Reglas de la carga')] class extends Component
 
         if ($data['detail'] !== null) {
             $data['history'] = $rules->history($this->rule);
-            $data['changes'] = $this->changes($data['detail']);
+            $names = $rules->departmentNames([...array_keys((array) ($this->pending[$this->rule]['add'] ?? [])), ...(array) ($this->pending[$this->rule]['remove'] ?? [])]);
+            $data['pendingNames'] = $names;
+            $data['changes'] = $this->changes($data['detail'], $names);
             $data['departments'] = $this->addingException ? array_values(array_filter($rules->departmentsFor($this->rule), fn (array $d): bool => ! isset($this->pending[$this->rule]['add'][$d['id']]))) : [];
             $data['lock'] = $this->lockRule === '' || ! ConflictRuleCatalog::has($this->lockRule) ? null : ConflictRuleCatalog::get($this->lockRule)->lock;
             $data['parameters'] = array_map(fn (array $parameter): array => [...$parameter, 'shown' => $this->present($parameter['type'], $parameter['value'], $parameter['unit'])], $data['detail']->parameters);
@@ -196,7 +198,12 @@ new #[Title('Reglas de la carga')] class extends Component
         }
 
         if ($definition->kind === ConflictRuleKind::Soft) {
-            $weight = $target === RuleState::Off ? 0 : max(1, (int) ($this->defaultWeight($definition->id)));
+            $current = (int) (app(RuleConfig::class)->snapshot()['soft_weights'][$definition->id] ?? 0);
+            $weight = match (true) {
+                $target === RuleState::Off => 0,
+                $current > 0 => $current,
+                default => max(1, $this->defaultWeight($definition->id)),
+            };
             $this->pending[$this->rule]['params']['weight'] = $weight;
             $this->prune($this->rule);
 
@@ -334,6 +341,15 @@ new #[Title('Reglas de la carga')] class extends Component
             throw ValidationException::withMessages(['pending' => 'Esa regla no admite ese estado (RC-03).']);
         }
 
+        $add = $pending['add'] ?? [];
+        $remove = $pending['remove'] ?? [];
+        $allowed = array_map(fn (RuleState $s): string => $s->value, array_filter(RuleState::cases(), fn (RuleState $s): bool => $definition->allows($s)));
+        if (! is_array($add) || ! is_array($remove)
+            || array_filter($add, fn (mixed $v, mixed $k): bool => ! is_string($k) || ! is_string($v) || ! in_array($v, $allowed, true), ARRAY_FILTER_USE_BOTH) !== []
+            || ! array_is_list($remove) || array_filter($remove, fn (mixed $v): bool => ! is_string($v)) !== []) {
+            throw ValidationException::withMessages(['pending' => 'Las excepciones pendientes no son válidas (RC-03).']);
+        }
+
         $values = [];
         foreach ($pending['params'] ?? [] as $key => $value) {
             if ($key === 'weight') {
@@ -347,18 +363,18 @@ new #[Title('Reglas de la carga')] class extends Component
         assert($actor instanceof User);
 
         try {
-            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $pending, $setState, $reset, $setParameters): void {
+            DB::transaction(function () use ($actor, $rule, $definition, $state, $values, $add, $remove, $setState, $reset, $setParameters): void {
                 if ($state !== null) {
                     $state === $definition->defaultState
                         ? $reset->handle($actor, $rule, null, $this->reason)
                         : $setState->handle($actor, $rule, null, $state, $this->reason);
                 }
 
-                foreach ($pending['remove'] ?? [] as $departmentId) {
+                foreach ($remove as $departmentId) {
                     $reset->handle($actor, $rule, $departmentId, $this->reason);
                 }
 
-                foreach ($pending['add'] ?? [] as $departmentId => $exception) {
+                foreach ($add as $departmentId => $exception) {
                     $setState->handle($actor, $rule, (string) $departmentId, RuleState::from($exception), $this->reason);
                 }
 
@@ -379,9 +395,10 @@ new #[Title('Reglas de la carga')] class extends Component
     /**
      * Lo pendiente de la regla en palabras, para el pie.
      *
+     * @param  array<string, string>  $names
      * @return list<string>
      */
-    private function changes(object $detail): array
+    private function changes(object $detail, array $names): array
     {
         $pending = $this->pending[$detail->id] ?? [];
         $lines = [];
@@ -390,12 +407,11 @@ new #[Title('Reglas de la carga')] class extends Component
             $lines[] = 'Estado global: '.$detail->state->label().' → '.(RuleState::tryFrom($pending['state'])?->label() ?? '?');
         }
 
-        $names = OrgUnit::query()->whereIn('id', [...array_keys($pending['add'] ?? []), ...($pending['remove'] ?? [])])->pluck('name', 'id');
-        foreach ($pending['add'] ?? [] as $departmentId => $exception) {
-            $lines[] = 'Excepción: '.($names[$departmentId] ?? 'Departamento').' → '.(RuleState::tryFrom($exception)?->label() ?? '?');
+        foreach ((array) ($pending['add'] ?? []) as $departmentId => $exception) {
+            $lines[] = 'Excepción: '.($names[$departmentId] ?? 'Departamento').' → '.(is_string($exception) ? RuleState::tryFrom($exception)?->label() : null ?? '?');
         }
-        foreach ($pending['remove'] ?? [] as $departmentId) {
-            $lines[] = 'Excepción quitada: '.($names[$departmentId] ?? 'Departamento');
+        foreach ((array) ($pending['remove'] ?? []) as $departmentId) {
+            $lines[] = 'Excepción quitada: '.(is_string($departmentId) ? ($names[$departmentId] ?? 'Departamento') : '?');
         }
 
         foreach ($pending['params'] ?? [] as $key => $value) {
@@ -475,8 +491,9 @@ new #[Title('Reglas de la carga')] class extends Component
         $mapped = [];
         foreach ($errors as $key => $messages) {
             $mapped[match (true) {
-                $key === 'reason' || $key === 'rule' => $key,
-                $key === 'state' => 'pending',
+                $key === 'reason' => $key,
+                $key === 'rule' => 'pending',
+                $key === 'state', $key === 'department_id' => 'pending',
                 str_starts_with($key, 'solver__soft_weights') => "pending.{$rule}.params.weight",
                 $key === 'parameters' => 'pending',
                 default => "pending.{$rule}.params.{$key}",

@@ -99,7 +99,6 @@
             @php
                 $removed = $pendingRule['remove'] ?? [];
                 $added = $pendingRule['add'] ?? [];
-                $addedNames = $added === [] ? collect() : \App\Modules\Core\Models\OrgUnit::query()->whereIn('id', array_keys($added))->pluck('name', 'id');
             @endphp
             @if ($detail->exceptions === [] && $added === [])
                 <p class="text-sm text-neutral">Ningún departamento la cambia: todos siguen el estado global.</p>
@@ -126,9 +125,10 @@
                                 </tr>
                             @endforeach
                             @foreach ($added as $departmentId => $exceptionState)
+                                @php($exceptionState = is_string($exceptionState) ? $exceptionState : '')
                                 <tr data-testid="exception-new-{{ $departmentId }}">
-                                    <td>{{ $addedNames[$departmentId] ?? 'Departamento' }}</td>
-                                    <td><x-core::status-badge :tone="$stateTone[$exceptionState]" :icon="$stateIcon[$exceptionState]" :label="\App\Modules\Core\Enums\RuleState::from($exceptionState)->label()" /></td>
+                                    <td>{{ $pendingNames[$departmentId] ?? 'Departamento' }}</td>
+                                    <td><x-core::status-badge :tone="$stateTone[$exceptionState] ?? 'neutral'" :icon="$stateIcon[$exceptionState] ?? 'o-minus-circle'" :label="\App\Modules\Core\Enums\RuleState::tryFrom((string) $exceptionState)?->label() ?? '?'" /></td>
                                     <td class="text-neutral">Sin guardar</td>
                                     @if ($canUpdate)<td class="text-end"><button type="button" class="btn btn-ghost btn-xs max-md:min-h-11" wire:click="removeException('{{ $departmentId }}')">Quitar</button></td>@endif
                                 </tr>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\RuleState;
@@ -116,6 +117,13 @@ describe('parámetros', function () {
             ->and(app(RuleConfigQuery::class)->current()->snapshot()['soft_weights']['SC-01'])->toBe(0);
     });
 
+    it('S11: Avisa en una SC con peso personalizado conserva el peso y no deja cambios pendientes', function () {
+        rulesPage($this->admin, 'SC-01')->set('pending', ['SC-01' => ['params' => ['weight' => 30]]])
+            ->set('reason', 'Subimos el peso de la preferencia.')->call('saveRuleChanges')->assertHasNoErrors();
+
+        rulesPage($this->admin, 'SC-01')->call('pickState', 'warns')->assertSet('pending', []);
+    });
+
     it('un parámetro que la regla no declara responde 404', function () {
         rulesPage($this->admin, 'HC-04')->call('setParameter', 'scheduling__otra_cosa', '1')->assertNotFound();
     });
@@ -171,6 +179,30 @@ describe('excepciones por departamento', function () {
             ->assertHasErrors(['exceptionState']);
     });
 
+    it('RC-03: un departamento dado de baja después de encolar la excepción deja un error visible y no guarda', function () {
+        $page = rulesPage($this->admin, 'HC-03')->call('startException')
+            ->set('exceptionDepartment', departmentKey(10))->set('exceptionState', 'off')->call('queueException');
+
+        Department::query()->whereKey(departmentKey(10))->update(['is_active' => false]);
+
+        $page->set('reason', 'Ciencias Básicas lo pidió por escrito.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+
+        expect(RuleSetting::count())->toBe(0);
+    });
+
+    it('RC-03: una excepción forjada con estado inválido o candado responde error y no guarda', function () {
+        rulesPage($this->admin, 'HC-08')->set('pending', ['HC-08' => ['add' => [departmentKey(10) => 'off']]])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+        rulesPage($this->admin, 'HC-03')->set('pending', ['HC-03' => ['add' => [departmentKey(10) => 'nope']]])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+        rulesPage($this->admin, 'HC-03')->set('pending', ['HC-03' => ['add' => [departmentKey(10) => ['x']], 'remove' => 'zzz']])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+        rulesPage($this->admin, 'SC-01')->set('pending', ['SC-01' => ['add' => [departmentKey(10) => 'off']]])
+            ->set('reason', 'Intento forzado desde el cliente.')->call('saveRuleChanges')->assertHasErrors(['pending']);
+
+        expect(RuleSetting::count())->toBe(0);
+    });
+
     it('S11: una regla SC no admite excepciones', function () {
         rulesPage($this->admin, 'SC-01')->call('startException')->assertForbidden();
     });
@@ -186,6 +218,11 @@ describe('excepciones por departamento', function () {
 });
 
 describe('historial', function () {
+    it('el botón de historial solo se pinta en la pestaña de choques', function () {
+        rulesPage($this->admin, 'HC-04')->assertSeeHtml('data-testid="open-history"')
+            ->call('showTab', 'lineamientos')->assertDontSeeHtml('data-testid="open-history"');
+    });
+
     it('RC-06: el cajón lista los cambios de todas las reglas con quién y el motivo', function () {
         rulesPage($this->admin, 'HC-04')->call('pickState', 'warns')
             ->set('reason', 'Cierra por semestre, lo pidió el departamento.')->call('saveRuleChanges')

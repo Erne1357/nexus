@@ -142,6 +142,19 @@ final class ConflictRulesQuery
     }
 
     /**
+     * Los nombres de unos departamentos, por id, para pintar lo pendiente.
+     *
+     * @param  list<mixed>  $ids
+     * @return array<string, string>
+     */
+    public function departmentNames(array $ids): array
+    {
+        $ids = array_values(array_filter($ids, fn (mixed $id): bool => is_string($id) && Str::isUuid($id)));
+
+        return $ids === [] ? [] : Department::query()->whereIn('id', $ids)->pluck('name', 'id')->all();
+    }
+
+    /**
      * Lo más reciente primero: estado, excepciones y parámetros de esa regla (RC-06).
      *
      * @return list<array{when: CarbonImmutable, who: string, what: string, reason: ?string}>
