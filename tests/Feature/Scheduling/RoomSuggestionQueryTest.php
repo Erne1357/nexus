@@ -4,8 +4,10 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Support\RuleConfig;
@@ -295,4 +297,69 @@ it('HC-05: con sobrecupo de 10 %, un salón de 28 deja de marcarse «No cabe» p
     expect($rooms['LF-01']['state']['tooSmall'])->toBeFalse()
         ->and($rooms['LF-01']['conflicts'])->toBe([])
         ->and($rooms['LF-02']['state']['tooSmall'])->toBeTrue(); // 27 * 1.10 = 29.7 → 29 < 30
+});
+
+function suggestionRuleState(string $rule, RuleState $state, ?Department $department = null): void
+{
+    RuleSetting::factory()->create(['rule' => $rule, 'state' => $state, 'department_id' => $department?->id]);
+    app()->forgetInstance(RuleConfig::class);
+}
+
+it('RC-01: con HC-05 apagado un salón chico no lleva el choque «No cabe» ni la penalización', function () {
+    suggestedRoom('LF-01', RoomType::Laboratorio, 28);
+    $before = suggestionsByCode()['LF-01'];
+
+    suggestionRuleState('HC-05', RuleState::Off);
+    $after = suggestionsByCode()['LF-01'];
+
+    expect($before['conflicts'])->toHaveCount(1)
+        ->and($after['conflicts'])->toBe([])
+        ->and($after['score'])->toBe($before['score'] + 30)
+        ->and($after['selectable'])->toBeTrue();
+});
+
+it('RC-01: con HC-05 en Avisa lleva el choque con hard=false; con Bloquea, hard=true', function () {
+    suggestedRoom('LF-01', RoomType::Laboratorio, 28);
+
+    suggestionRuleState('HC-05', RuleState::Warns);
+    $warns = suggestionsByCode()['LF-01']['conflicts'];
+    app()->forgetInstance(RuleConfig::class);
+    RuleSetting::query()->delete();
+    suggestionRuleState('HC-05', RuleState::Blocks);
+
+    expect($warns)->toHaveCount(1)->and($warns[0])->toMatchArray(['rule' => 'HC-05', 'hard' => false])
+        ->and(suggestionsByCode()['LF-01']['conflicts'][0])->toMatchArray(['rule' => 'HC-05', 'hard' => true]);
+});
+
+it('HC-10, RC-01: en Apagado un salón de otro departamento no pide préstamo (queda informativo)', function () {
+    suggestedRoom('MM-L2', RoomType::Laboratorio, 30, ['department_id' => $this->metal->id]);
+    suggestionRuleState('HC-10', RuleState::Off);
+
+    $room = suggestionsByCode()['MM-L2'];
+
+    expect($room['conflicts'])->toBe([])
+        ->and($room['state']['needsLoan'])->toBeTrue();
+});
+
+it('S8, HC-11: el estado también cuenta al departamento dueño del salón', function () {
+    $blocked = suggestedRoom('MM-L2', RoomType::Laboratorio, 30, ['department_id' => $this->metal->id]);
+    RoomBlock::factory()->create(['room_id' => $blocked->id, 'day' => 2, 'starts_at' => '16:00', 'ends_at' => '18:00', 'reason' => 'Mantenimiento']);
+    // Sistemas (da el grupo) lo apaga; Metal-Mecánica (dueño) conserva Bloquea de fábrica: manda el más estricto.
+    $this->group->update(['department_id' => $this->mine->id, 'teaching_department_id' => null]);
+    suggestionRuleState('HC-11', RuleState::Off, $this->mine);
+
+    $conflict = collect(suggestionsByCode()['MM-L2']['conflicts'])->firstWhere('rule', 'HC-11');
+
+    expect($conflict)->not->toBeNull()->and($conflict['hard'])->toBeTrue();
+});
+
+it('S8, HC-05: el estado de HC-05 solo cuenta al departamento del grupo, no al dueño del salón', function () {
+    suggestedRoom('MM-L2', RoomType::Laboratorio, 28, ['department_id' => $this->metal->id]);
+    $this->group->update(['department_id' => $this->mine->id, 'teaching_department_id' => null]);
+    // Sistemas (da el grupo) apaga HC-05; el dueño conserva Bloquea de fábrica y no debe anular la excepción.
+    suggestionRuleState('HC-05', RuleState::Off, $this->mine);
+
+    $room = suggestionsByCode()['MM-L2'];
+
+    expect(collect($room['conflicts'])->firstWhere('rule', 'HC-05'))->toBeNull();
 });
