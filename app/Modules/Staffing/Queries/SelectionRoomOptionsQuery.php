@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Queries;
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Queries\ConfirmedRoomsQuery;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -29,7 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
  * carga de apoyo que no imparte, o un tercero) no se ofrece. La ocupación y los bloqueos salen de una consulta cada una,
  * sin importar cuántos salones haya. El tipo, la capacidad y la reserva de salas los decide `RoomEligibility`.
  *
- * @phpstan-type Option array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string}
+ * @phpstan-type Option array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string, notice?: string}
  */
 final class SelectionRoomOptionsQuery
 {
@@ -125,7 +126,11 @@ final class SelectionRoomOptionsQuery
             'blocked' => isset($blocked[$room->id]),
         ])->all();
 
-        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked));
+        // RC-01, S8: el estado de HC-05 y HC-11 sale del departamento que imparte el grupo y del dueño del salón (el mismo).
+        $config = app(RuleConfig::class);
+        $departments = array_values(array_filter([$group->teachingDepartmentId(), $owner]));
+        $softened = ['HC-05' => $config->stateFor('HC-05', $departments), 'HC-11' => $config->stateFor('HC-11', $departments)];
+        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked), $softened);
         $byId = $rooms->keyBy('id');
 
         $option = fn (string $id): array => [
@@ -138,7 +143,7 @@ final class SelectionRoomOptionsQuery
         ];
 
         return [
-            'eligible' => array_map($option, $result['eligible']),
+            'eligible' => array_map(fn (string $id): array => $option($id) + (isset($result['notices'][$id]) ? ['notice' => $result['notices'][$id]] : []), $result['eligible']),
             'rejected' => array_values(array_map(fn (string $id, string $reason): array => $option($id) + ['reason' => $reason], array_keys($result['rejected']), $result['rejected'])),
             'validated' => $validated,
         ];

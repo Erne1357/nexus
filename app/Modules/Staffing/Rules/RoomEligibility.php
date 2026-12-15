@@ -3,6 +3,7 @@
 namespace App\Modules\Staffing\Rules;
 
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Facilities\Enums\RoomType;
 
 /**
@@ -27,10 +28,15 @@ final class RoomEligibility
     /**
      * @param  list<array{id: string, code: string, type: RoomType, capacity: int, free: bool, blocked: bool}>  $rooms
      * @param  array<string, int>  $saleReserveBySlot
-     * @return array{eligible: list<string>, rejected: array<string, string>}
+     * @param  array<string, RuleState>  $softened  estado ya resuelto de `HC-05` (cupo) y `HC-11` (bloqueo); lo que falta cuenta como Bloquea (RC-01, S8)
+     * @return array{eligible: list<string>, rejected: array<string, string>, notices: array<string, string>}
      */
-    public static function evaluate(?RequiredSpace $need, int $capacity, array $rooms, array $saleReserveBySlot): array
+    public static function evaluate(?RequiredSpace $need, int $capacity, array $rooms, array $saleReserveBySlot, array $softened = []): array
     {
+        $capacityState = $softened['HC-05'] ?? RuleState::Blocks;
+        $blockState = $softened['HC-11'] ?? RuleState::Blocks;
+        $warned = [];
+        $notices = [];
         $need ??= RequiredSpace::Aula;
         $reserved = $saleReserveBySlot !== [] && min($saleReserveBySlot) < 1;
         $eligible = [];
@@ -50,12 +56,19 @@ final class RoomEligibility
                 continue;
             }
 
-            if ($room['blocked']) {
+            // HC-02 (ocupado) rechaza siempre; HC-11 y HC-05 según su estado: Bloquea rechaza, Avisa ofrece al final, Apagado ignora.
+            $blocked = $room['blocked'] && $blockState !== RuleState::Off;
+            $tooSmall = $room['capacity'] < $capacity && $capacityState !== RuleState::Off;
+
+            if ($blocked && $blockState === RuleState::Blocks) {
                 $rejected[$room['id']] = 'Bloqueado';
             } elseif (! $room['free']) {
                 $rejected[$room['id']] = 'Ocupado a esa hora';
-            } elseif ($room['capacity'] < $capacity) {
+            } elseif ($tooSmall && $capacityState === RuleState::Blocks) {
                 $rejected[$room['id']] = 'No le cabe el grupo';
+            } elseif ($blocked || $tooSmall) {
+                $warned[] = $room['id'];
+                $notices[$room['id']] = implode('; ', array_filter([$tooSmall ? 'No le cabe el grupo (aviso)' : null, $blocked ? 'Bloqueado (aviso)' : null]));
             } elseif (self::isOversized($room['type'], $room['capacity'], $capacity)) {
                 $oversized[] = $room;
             } else {
@@ -65,7 +78,7 @@ final class RoomEligibility
 
         usort($oversized, fn (array $a, array $b): int => $a['capacity'] <=> $b['capacity']);
 
-        return ['eligible' => [...$eligible, ...array_column($oversized, 'id')], 'rejected' => $rejected];
+        return ['eligible' => [...$eligible, ...array_column($oversized, 'id'), ...$warned], 'rejected' => $rejected, 'notices' => $notices];
     }
 
     /**

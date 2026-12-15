@@ -9,6 +9,7 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Queries\RoomLoansQuery;
 use App\Modules\AcademicLoad\Rules\AgreementSettings;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
@@ -161,7 +162,10 @@ final class RoomSuggestionQuery
         // RC-01 y S8: el choque bloquea si lo hace en el departamento que da el grupo o en el dueño del salón.
         $config = app(RuleConfig::class);
         $departments = array_values(array_filter([$group->teachingDepartmentId(), $room->department_id]));
-        $hard = fn (string $rule): bool => $config->blocks($rule, $departments);
+        $state = fn (string $rule): RuleState => $config->stateFor($rule, $departments);
+        // Apagado: ni la entrada ni la penalización; Avisa: entra con hard=false; Bloquea: hard=true.
+        $on = fn (string $rule): bool => $state($rule) !== RuleState::Off;
+        $hard = fn (string $rule): bool => $state($rule) === RuleState::Blocks;
 
         if (isset($context['defaults'][$room->id])) {
             $priority = $context['defaults'][$room->id];
@@ -210,23 +214,23 @@ final class RoomSuggestionQuery
             $score -= self::BUSY_PENALTY;
         }
 
-        if ($block !== null) {
+        if ($block !== null && $on('HC-11')) {
             $score -= self::BLOCKED_PENALTY;
             $conflicts[] = ['rule' => 'HC-11', 'hard' => $hard('HC-11'), 'label' => 'Bloqueado', 'detail' => "{$block['reason']} · {$block['short']}", 'message' => "{$room->code} está bloqueado el {$block['when']}: {$block['reason']}."];
         }
 
-        if ($wrongType) {
+        if ($wrongType && $on('HC-06')) {
             $score -= self::WRONG_TYPE_PENALTY;
             $type = $room->type->label();
             $conflicts[] = ['rule' => 'HC-06', 'hard' => $hard('HC-06'), 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden laboratorio, taller o sala de cómputo."];
         }
 
-        if ($tooSmall) {
+        if ($tooSmall && $on('HC-05')) {
             $score -= self::TOO_SMALL_PENALTY;
             $conflicts[] = ['rule' => 'HC-05', 'hard' => $hard('HC-05'), 'label' => 'No cabe', 'detail' => null, 'message' => "{$subjectGroup} es de {$group->capacity} lugares y {$room->code} tiene {$room->capacity}."];
         }
 
-        if ($needsLoan && ! $covered) {
+        if ($needsLoan && ! $covered && $on('HC-10')) {
             $score -= self::LOAN_PENALTY;
             $owner = $room->department?->name;
             $conflicts[] = [
