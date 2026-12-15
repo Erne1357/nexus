@@ -9,7 +9,7 @@ return [
     'date' => '2026-03-04',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Única imagen de organigrama enlazada en cdjuarez.tecnm.mx/nosotros el 2026-12-14; EXIF 2026-03-04. No se halló versión posterior.',
+    'evidence' => 'Es la única imagen de organigrama que enlaza la sección «Nosotros» del sitio del ITCJ al 14 de diciembre de 2026; la imagen es de marzo de 2026. No se halló una versión posterior.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Dirección'],

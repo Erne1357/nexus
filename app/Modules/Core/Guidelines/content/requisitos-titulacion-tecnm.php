@@ -9,7 +9,7 @@ return [
     'date' => '2025-01',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Enlazado en la página Titulación de tecnm.mx; PDF creado 16-01-2025.',
+    'evidence' => 'Lo enlaza la página de Titulación del TecNM. El PDF se creó el 16 de enero de 2025.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares'],

@@ -9,7 +9,7 @@ return [
     'date' => '2022-10-25',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Modificado por Acuerdo 04/03/24; ambos vigentes juntos. Copia no oficial; el texto oficial está en dof.gob.mx.',
+    'evidence' => 'Lo modifica el Acuerdo 04/03/24 y ambos siguen vigentes juntos. Es una copia no oficial; el texto oficial está en el Diario Oficial de la Federación.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],

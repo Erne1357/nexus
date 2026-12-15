@@ -9,7 +9,7 @@ return [
     'date' => '2018-01-19',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Es el texto publicado en LeyesBiblio; no se verificó con otra fuente que no exista reforma posterior a 2018.',
+    'evidence' => 'Es el texto publicado por la Cámara de Diputados. No se confirmó con otra fuente que no exista una reforma posterior a 2018.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares', 'Vinculación'],

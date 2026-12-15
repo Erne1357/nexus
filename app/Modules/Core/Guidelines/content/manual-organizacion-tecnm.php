@@ -9,7 +9,7 @@ return [
     'date' => '2018-12-20',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Sustituye al Manual DOF 17-03-2015. El Aviso de Privacidad TecNM 2026 lo cita como el publicado el 20-dic-2018, y tecnm.mx lo publica como vigente. No se halló versión posterior.',
+    'evidence' => 'Sustituye al Manual publicado en el Diario Oficial el 17 de marzo de 2015. El Aviso de Privacidad 2026 lo cita como el publicado el 20 de diciembre de 2018 y el TecNM lo publica como vigente. No se halló una versión posterior.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica', 'Servicios Escolares', 'Planeación'],

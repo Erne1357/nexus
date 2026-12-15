@@ -9,7 +9,7 @@ return [
     'date' => 'febrero 2026 (circulares del 6-feb-2026)',
     'version' => '2026',
     'validity' => 'confirmed',
-    'evidence' => 'Es el único proceso que aparece en la página de convocatorias académicas de tecnm.mx (?vista=Convocatorias_TecNM_Academicos). Sustituye al de 2022 que conocían. Incluye tablas de claves de plaza (E3519, E3521, E3525, E3607/E3707/E3807, etc.). Es un proceso anual, así que lo vigente es el de 2026. La convocatoria, el cronograma y las circulares son imágenes sin texto; el documento del proceso sí tiene texto.',
+    'evidence' => 'Es el único proceso que aparece en la página de convocatorias académicas del TecNM y sustituye al de 2022. Incluye las tablas de claves de plaza (E3519, E3521, E3525, E3607, E3707, E3807, entre otras). Es un proceso anual, así que lo vigente es el de 2026. La convocatoria, el cronograma y las circulares son imágenes; el documento del proceso sí tiene texto.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Recursos Humanos', 'Desarrollo Académico'],

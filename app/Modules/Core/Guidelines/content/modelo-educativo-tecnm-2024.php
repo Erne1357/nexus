@@ -9,7 +9,7 @@ return [
     'date' => '2024-12',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'PDF de diciembre de 2024, 146 pp. Lo enlaza virtual.tecnm.mx como modelo educativo. No encontré uno posterior.',
+    'evidence' => 'Es un PDF de diciembre de 2024 de 146 páginas que TecNM Virtual enlaza como el modelo educativo. No se halló uno posterior.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],

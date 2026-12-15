@@ -9,7 +9,7 @@ return [
     'date' => '2019-10',
     'version' => null,
     'validity' => 'doubtful',
-    'evidence' => 'Informativo, PDF creado 2019; enlazado en tecnm.mx pero sin revisión reciente.',
+    'evidence' => 'Es un documento informativo, un PDF creado en 2019. El TecNM lo enlaza, pero no tiene una revisión reciente.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares'],

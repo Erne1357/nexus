@@ -9,7 +9,7 @@ return [
     'date' => '2010',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Aplica a planes 2009-2010; el Manual 2015 incluye tutorías para planes posteriores.',
+    'evidence' => 'Aplica a los planes 2009-2010; el Manual 2015 incluye las tutorías de los planes posteriores.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Desarrollo Académico'],

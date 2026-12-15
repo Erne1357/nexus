@@ -9,7 +9,7 @@ return [
     'date' => '2017',
     'version' => '2017',
     'validity' => 'probable',
-    'evidence' => 'Listado en la Normateca vigente; PDF escaneado sin texto, no verificado su contenido.',
+    'evidence' => 'Aparece en la Normateca vigente del TecNM. Es un documento escaneado y su contenido no se pudo verificar.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],

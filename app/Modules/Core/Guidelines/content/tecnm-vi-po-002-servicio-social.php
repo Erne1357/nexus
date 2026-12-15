@@ -9,7 +9,7 @@ return [
     'date' => 'Rev. 0',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Listado en página SGC 2026-12-14. Respalda el 70% de créditos aprobados (curso de inducción) y los 10 créditos del servicio social.',
+    'evidence' => 'Aparece en la página del Sistema de Gestión de la Calidad el 14 de diciembre de 2026. Respalda el 70 % de créditos aprobados (con curso de inducción) y los 10 créditos del servicio social.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Vinculación'],

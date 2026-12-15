@@ -9,7 +9,7 @@ return [
     'date' => '2010',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Aplica solo a planes 2009-2010; el Manual 2015 (cap. 14) rige planes 2015+.',
+    'evidence' => 'Aplica solo a los planes 2009-2010; el capítulo 14 del Manual 2015 rige los planes 2015 en adelante.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares', 'Subdirección Académica'],

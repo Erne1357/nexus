@@ -9,7 +9,7 @@ return [
     'date' => 'Rev. 0',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Listado en página SGC 2026-12-14. Aclaración: VI-PO-001 es visitas a empresas, no servicio social.',
+    'evidence' => 'Aparece en la página del Sistema de Gestión de la Calidad el 14 de diciembre de 2026. Ojo: VI-PO-001 trata de las visitas a empresas, no del servicio social.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Vinculación'],

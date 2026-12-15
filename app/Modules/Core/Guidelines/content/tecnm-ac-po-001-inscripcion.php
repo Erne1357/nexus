@@ -9,7 +9,7 @@ return [
     'date' => '2025-08',
     'version' => 'Rev. 2',
     'validity' => 'confirmed',
-    'evidence' => 'Rev. 2 con PDF de 2025-08-28, la que figura en la lista del SGC de TecNM el 2026-12-14. El PDF principal está escaneado, sin texto; los anexos sí tienen texto.',
+    'evidence' => 'Es la revisión 2, con PDF del 28 de agosto de 2025, la que aparece en la lista del Sistema de Gestión de la Calidad del TecNM el 14 de diciembre de 2026. El PDF principal está escaneado; los anexos sí tienen texto.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares'],

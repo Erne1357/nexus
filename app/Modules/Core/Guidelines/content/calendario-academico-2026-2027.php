@@ -9,7 +9,7 @@ return [
     'date' => '2026-07',
     'version' => null,
     'validity' => 'confirmed',
-    'evidence' => 'Probé ?a=0,1,2,3,4,5 y la URL sin parámetro: todas devuelven el mismo archivo (sha256 idéntico), así que no hay versión corregida publicada. TecNM Virtual enlaza solo el calendario 2025-2026. PDF generado 2026-07-13. Es una imagen de Excel, hay que revisarlo visualmente.',
+    'evidence' => 'Se probaron las direcciones publicadas del calendario y todas entregan el mismo archivo, así que no hay una versión corregida. TecNM Virtual enlaza solo el calendario 2025-2026. El PDF se generó el 13 de julio de 2026 y es una imagen de una hoja de cálculo, por lo que se revisa a la vista.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica', 'Servicios Escolares', 'Planeación'],

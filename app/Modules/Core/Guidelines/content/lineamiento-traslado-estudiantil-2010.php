@@ -9,7 +9,7 @@ return [
     'date' => '2010-09',
     'version' => 'v1 2010',
     'validity' => 'superseded',
-    'evidence' => 'Corresponde a planes 2009-2010; el Manual 2015 incluye lineamiento equivalente. Sigue publicado como histórico en normateca.',
+    'evidence' => 'Corresponde a los planes 2009-2010 y el Manual 2015 incluye un lineamiento equivalente. Sigue publicado como histórico en la Normateca.',
     'verified_on' => '2026-12-14',
     'superseded_by' => 'manual-lineamientos-tecnm-2015',
     'departments' => ['Servicios Escolares'],

@@ -9,7 +9,7 @@ return [
     'date' => 'octubre 2015',
     'version' => '2015',
     'validity' => 'probable',
-    'evidence' => 'Está en la Normateca de tecnm.mx (2026) como manual vigente. Los lineamientos 2009-2010 y el normativo 2007 aparecen aparte, como anteriores. No se halló versión posterior. Hay una copia oficial en tecnm.mx, aunque la nota de memoria del proyecto decía que no la había. Para docentes: cap. 18 (academias; 18.4.1.1 da hasta 4 h de apoyo a la docencia al presidente y al secretario de academia) y cap. 15 (tutorías).',
+    'evidence' => 'Aparece en la Normateca del TecNM (2026) como manual vigente; los lineamientos 2009-2010 y el normativo 2007 aparecen aparte, como anteriores. No se halló una versión posterior. Para docentes importan el capítulo 18 (academias: el punto 18.4.1.1 da hasta 4 horas de apoyo a la docencia al presidente y al secretario de academia) y el capítulo 15 (tutorías).',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica', 'Desarrollo Académico'],

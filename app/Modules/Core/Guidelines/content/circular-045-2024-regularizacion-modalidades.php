@@ -9,7 +9,7 @@ return [
     'date' => '2024',
     'version' => '2024',
     'validity' => 'probable',
-    'evidence' => 'Publicada en normateca sin sustituto; no leída (imagen sin OCR). Posible relevancia para modalidades (Nexus ya trabaja por modalidad).',
+    'evidence' => 'Está publicada en la Normateca del TecNM y no tiene documento que la sustituya. Su texto es una imagen que no se pudo leer completa. Podría tocar las modalidades, que Nexus ya maneja por separado.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],

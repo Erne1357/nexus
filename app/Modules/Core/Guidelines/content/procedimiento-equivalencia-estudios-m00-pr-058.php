@@ -9,7 +9,7 @@ return [
     'date' => 'PDF generado 2026-07-24',
     'version' => 'M00-PR-058',
     'validity' => 'confirmed',
-    'evidence' => 'Archivo más reciente del listado oficial de Escolares; escaneado, sin texto (requiere OCR).',
+    'evidence' => 'Es el archivo más reciente del listado oficial de Asuntos Escolares. Está escaneado y su texto no se pudo leer completo.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares'],

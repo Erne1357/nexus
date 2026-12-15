@@ -9,7 +9,7 @@ return [
     'date' => '2016-08',
     'version' => 'Rev. O',
     'validity' => 'probable',
-    'evidence' => 'Es la única revisión listada en la página SGC de TecNM el 2026-12-14. Fue emitido en 2016 y el PDF es de 2022. Dice que Planeación elabora el calendario escolar y que el coordinador de carrera autoriza la carga académica del estudiante.',
+    'evidence' => 'Es la única revisión listada en la página del Sistema de Gestión de la Calidad del TecNM el 14 de diciembre de 2026. Se emitió en 2016 y el PDF es de 2022. Dice que Planeación elabora el calendario escolar y que el coordinador de carrera autoriza la carga académica del estudiante.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Servicios Escolares', 'Planeación', 'Coordinaciones de carrera'],

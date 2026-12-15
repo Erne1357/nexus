@@ -9,7 +9,7 @@ return [
     'date' => '2018-08',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Es el manual que enlaza cdjuarez.tecnm.mx/personal; no se halló versión posterior. Sin capa de texto, requiere OCR.',
+    'evidence' => 'Es el manual que enlaza la sección de personal del sitio del ITCJ y no se halló una versión posterior. El documento es una imagen sin texto, así que su contenido no se pudo leer completo.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Planeación'],

@@ -9,7 +9,7 @@ return [
     'date' => '2024-04-01',
     'version' => null,
     'validity' => 'probable',
-    'evidence' => 'Última modificación localizada de las opciones educativas; copia no oficial.',
+    'evidence' => 'Es la última modificación localizada de las opciones educativas. La copia es de un sitio estatal; el texto oficial está en el Diario Oficial de la Federación.',
     'verified_on' => '2026-12-14',
     'superseded_by' => null,
     'departments' => ['Subdirección Académica'],
