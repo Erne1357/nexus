@@ -34,7 +34,7 @@ beforeEach(function () {
 
 function signInToImports(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -55,7 +55,7 @@ it('el admin retoma un lote validado desde el menú, revisa sus errores y lo apl
     $page = signInToImports('admin')
         ->click('@hare')
         ->click('Importaciones')
-        ->assertPathIs('/imports')
+        ->assertPathIs(route('imports.wizard', absolute: false))
         ->assertSee('Lotes recientes')
         ->click("@open-batch-{$batch->id}")
         ->waitForText('Descargar errores')
@@ -84,7 +84,7 @@ it('el admin aplica un lote desactivando lo que no viene en el archivo, con la c
     app(ValidateImportBatch::class)->handle($batch);
 
     $page = signInToImports('admin')
-        ->navigate("/imports?lote={$batch->id}")
+        ->navigate(route('imports.wizard', absolute: false)."?lote={$batch->id}")
         ->waitForText('1 de 2 registros activos de Campus (prueba) no viene en el archivo.')
         ->assertDontSee('Campus Cinco')
         ->click('Desactivar los que no vienen en el archivo')

@@ -54,12 +54,12 @@ beforeEach(function () {
 });
 
 it('el coordinador arma un paquete con las materias de 1.º, abre 2 en su campus y ve los grupos de la fila sumados', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/proposal?vista=tabla')
+        ->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertSeeIn('@packages-empty', 'Todavía no hay paquetes.')
         ->click('@packages-first')
         ->assertSee('Nuevo paquete')

@@ -47,7 +47,7 @@ function receivesClickAtCenter(string $selector): string
 }
 
 it('la tarjeta de la campana queda por encima de lo fijo del contenido y un clic abre el aviso', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -61,12 +61,12 @@ it('la tarjeta de la campana queda por encima de lo fijo del contenido y un clic
         ->assertAttribute('@bell', 'aria-expanded', 'true')
         ->assertScript(receivesClickAtCenter('[data-testid="notification"]'), true)
         ->click('@notification')
-        ->assertPathIs('/notifications')
+        ->assertPathIs(route('core.notifications', absolute: false))
         ->assertNoJavaScriptErrors();
 });
 
 it('la tarjeta de la credencial queda por encima de lo fijo del contenido', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -83,7 +83,7 @@ it('la tarjeta de la credencial queda por encima de lo fijo del contenido', func
 });
 
 it('el menú abierto y su velo quedan por encima de lo fijo del contenido', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')

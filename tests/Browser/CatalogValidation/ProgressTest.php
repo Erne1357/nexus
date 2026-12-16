@@ -31,14 +31,14 @@ it('Subdirección abre el tablero, el drawer de un departamento y le recuerda al
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $sis->id])->create(['name' => 'Dra. Ana Soto']);
     User::factory()->withRole(Role::Subdireccion, [])->create(['username' => 'subdireccion']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'subdireccion')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Avance de validación"]')
-        ->assertPathIs('/catalog-validation/progress')
+        ->assertPathIs(route('catalog-validation.progress', absolute: false))
         ->assertSee('0 de 2')
         ->assertMissing('@progress-row-SE')
         ->assertSee('Salones')
@@ -63,7 +63,7 @@ it('CV9: el admin ve que la validación no está abierta, abre dos catálogos en
     Department::factory()->create(['code' => 'SIS', 'name' => 'Sistemas y Computación']);
     User::factory()->admin()->create(['username' => 'admin']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -105,7 +105,7 @@ it('CV10 y CV11: Subdirección recuerda a un jefe por correo y resuelve una obse
     ]);
     User::factory()->withRole(Role::Subdireccion, [])->create(['username' => 'subdireccion']);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->resize($width, 900)
         ->fill('username', 'subdireccion')
         ->fill('password', 'password')
@@ -114,7 +114,7 @@ it('CV10 y CV11: Subdirección recuerda a un jefe por correo y resuelve una obse
         ->navigate('/resumen')
         ->assertSee('0 de 2 departamentos validados')
         ->click('Ver avance')
-        ->assertPathIs('/catalog-validation/progress')
+        ->assertPathIs(route('catalog-validation.progress', absolute: false))
         ->assertSee('Fecha límite: 27 nov')
         ->assertDontSee('Campus II abierto')
         ->click('@remind-all')

@@ -12,7 +12,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /*
-| Listado de alumnos (`/students`, students::pages.students; tarea 1.6). Solo lectura, de todos los campus del
+| Listado de alumnos (`/alumnos`, students::pages.students; tarea 1.6). Solo lectura, de todos los campus del
 | usuario (la credencial ya no elige campus, #415), con un filtro de campus (`?campus=`) con «Todos». Quién ve a quién, según reglas-de-negocio.md, "Aprobaciones y permisos" (fila "Consultar
 | alumnos"): el admin, todos; la subdirección, su campus; el jefe de departamento, las carreras de su
 | departamento; el coordinador, su carrera. El jefe de proyecto docente y el docente no entran.

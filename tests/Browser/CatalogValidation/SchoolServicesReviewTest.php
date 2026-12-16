@@ -35,12 +35,12 @@ it('el jefe de Servicios Escolares revisa un plan: corrige una materia, coloca u
     $toPlace = StudyPlanSubjectPending::factory()->create(['study_plan_id' => $plan->id, 'subject_id' => Subject::factory()->create(['code' => 'ACD-0001', 'name' => 'Cálculo Pendiente'])->id]);
     $toDiscard = StudyPlanSubjectPending::factory()->create(['study_plan_id' => $plan->id, 'subject_id' => Subject::factory()->create(['code' => 'ACD-0002', 'name' => 'Ajena al Plan'])->id]);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'escolares')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/catalog-validation?department=servicios-escolares&catalogo=study_plans&revision=todos')
+        ->navigate(route('catalog-validation.review', absolute: false).'?department=servicios-escolares&catalogo=study_plans&revision=todos')
         ->click('@plan-grid-ISIC-2010-224')
         ->waitForText('Física General')
         ->click('Física General')
@@ -59,7 +59,7 @@ it('el jefe de Servicios Escolares revisa un plan: corrige una materia, coloca u
         ->waitForText('Nada por colocar')
         ->click('@mark-plan')
         ->waitForText('Revisado por')
-        ->navigate('/catalog-validation?department=servicios-escolares&catalogo=careers')
+        ->navigate(route('catalog-validation.review', absolute: false).'?department=servicios-escolares&catalogo=careers')
         ->click('[data-testid="review-table"] [aria-label="Acciones de ISIC"]')
         ->click('@toggle-ISIC')
         ->waitForText('Tiene 2 alumnos activos.')

@@ -76,7 +76,7 @@ it('con el interior de un edificio abierto, un clic en un espacio avisa el espac
 });
 
 it('sin WebGL el editor dice por qué no hay visor, también después de guardar', function () {
-    $page = visit('/login');
+    $page = visit(route('login', absolute: false));
     // Un navegador sin WebGL: getContext devuelve null y avisa el motivo, como Chrome con la GPU bloqueada.
     $page->page()->context()->addInitScript(<<<'JS'
         const getContext = HTMLCanvasElement.prototype.getContext;
@@ -88,7 +88,7 @@ it('sin WebGL el editor dice por qué no hay visor, también después de guardar
         JS);
 
     $page->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')->assertPathIs('/')
-        ->navigate('/facilities/map')->wait(2)
+        ->navigate(route('facilities.map', absolute: false))->wait(2)
         ->assertSee('No se pudo mostrar el mapa en 3D en este navegador.')
         ->assertSee('GPU bloqueada en la prueba');
 
@@ -102,13 +102,13 @@ it('sin WebGL el editor dice por qué no hay visor, también después de guardar
 });
 
 it('la falla tardía de un arranque que un guardado ya reemplazó no tapa el visor nuevo', function () {
-    $page = visit('/login');
+    $page = visit(route('login', absolute: false));
     // La primera lectura del borrador falla 2.5 s después de pedirse; para entonces un guardado ya arrancó otro visor.
     $page->page()->context()->addInitScript(<<<'JS'
         const realFetch = window.fetch;
         let first = true;
         window.fetch = (url, ...rest) => {
-            if (first && String(url).includes('/facilities/map/draft.json')) {
+            if (first && String(url).includes('/editor-del-mapa/borrador.json')) {
                 first = false;
                 return new Promise((resolve, reject) => setTimeout(() => reject(new Error('red caída en la prueba')), 2500));
             }
@@ -117,7 +117,7 @@ it('la falla tardía de un arranque que un guardado ya reemplazó no tapa el vis
         JS);
 
     $page->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')->assertPathIs('/')
-        ->navigate('/facilities/map')->wait(1);
+        ->navigate(route('facilities.map', absolute: false))->wait(1);
     $page->script(mapEditorOnce('window.dispatchEvent(new CustomEvent("map-editor-reload"))'));
     $page->wait(5)
         ->assertScript('document.querySelector("#ubicatec-root").classList.contains("ut-failed")', false)

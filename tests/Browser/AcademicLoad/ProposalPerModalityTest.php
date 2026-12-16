@@ -43,12 +43,12 @@ beforeEach(function () {
 });
 
 it('M6, M7: la coordinadora de C2 cambia su columna, ve la de C1 bloqueada y envía la propuesta', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/proposal?vista=tabla')
+        ->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertSee('Se ofrece en C1 y C2')
         ->assertSeeIn('@proposal-scope', 'C1 lo captura Héctor Villalobos Ríos.')
         ->assertPresent('[data-readonly-column=C1]')
@@ -60,7 +60,7 @@ it('M6, M7: la coordinadora de C2 cambia su columna, ve la de C1 bloqueada y env
     // Espera la vuelta de saveCell («Guardado» en la celda) antes de volver a abrir la página.
     $page->assertScript("function () { return new Promise((resolve) => { const started = Date.now(); const check = () => document.querySelector('[data-cell=\"{$this->inC2->id}.requested_groups\"][data-saved]') ? resolve(true) : (Date.now() - started > 5000 ? resolve(false) : setTimeout(check, 50)); check(); }); }");
 
-    visit('/academic-load/proposal?vista=tabla')
+    visit(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertValue('#cell-'.$this->inC2->id.'-requested_groups', '2')
         ->assertSeeIn('[data-testid=row-ACF-0901] [data-row-total]', '7')
         ->click('@submit-proposal')
@@ -109,7 +109,7 @@ function proposalPerModalityVolume(object $test): void
 
 function signInForProposal(string $username)
 {
-    return visit('/login')->fill('username', $username)->fill('password', 'password')->press('Entrar')->assertPathIs('/');
+    return visit(route('login', absolute: false))->fill('username', $username)->fill('password', 'password')->press('Entrar')->assertPathIs('/');
 }
 
 it('capturas de la propuesta por modalidad: C2 con C1 de solo lectura, sin campus, una columna y enviada', function () {
@@ -117,13 +117,13 @@ it('capturas de la propuesta por modalidad: C2 con C1 de solo lectura, sin campu
     $shots = fn ($page, string $name, array $widths) => array_map(fn (int $width) => $page->resize($width, $width < 800 ? 900 : 1000)->screenshot(filename: "{$name}-{$width}"), $widths);
 
     // (b) La coordinadora de C2: la columna de C1 de solo lectura.
-    $page = signInForProposal('19110005')->navigate('/academic-load/proposal?vista=tabla')->assertSee('Cálculo Diferencial');
+    $page = signInForProposal('19110005')->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')->assertSee('Cálculo Diferencial');
     $shots($page, 'propuesta-tabla-c2', [390, 768, 1280, 1920, 2560]);
-    $page->navigate('/academic-load/proposal?vista=reticula')->assertPresent('@proposal-grid');
+    $page->navigate(route('academic-load.proposal', absolute: false).'?vista=reticula')->assertPresent('@proposal-grid');
     $shots($page, 'propuesta-reticula-c2', [390, 1280, 1920]);
-    $page->navigate('/academic-load/proposal?vista=tabla')->resize(1280, 1000)->click('@open-ACF-0901')->assertSee('C1 lo captura')->screenshot(filename: 'propuesta-panel-c2-1280');
+    $page->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')->resize(1280, 1000)->click('@open-ACF-0901')->assertSee('C1 lo captura')->screenshot(filename: 'propuesta-panel-c2-1280');
     $page->resize(390, 900)->screenshot(filename: 'propuesta-panel-c2-390');
-    $page->navigate('/academic-load/proposal?vista=tabla')->resize(1280, 1000)
+    $page->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')->resize(1280, 1000)
         ->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->screenshot(filename: 'propuesta-tabla-c2-oscuro-1280');
     $page->script("document.documentElement.dataset.theme = 'nexus'");
@@ -145,10 +145,10 @@ it('capturas: el coordinador sin campus edita las dos columnas, y una carrera so
     }
     $both->roleAssignments()->create(['role' => Role::Coordinador, 'modality_id' => $this->proposal->modality_id, 'career_id' => $itic->id, 'valid_from' => today()->subMonth()->toDateString()]);
 
-    $page = signInForProposal('19110006')->navigate('/academic-load/proposal?vista=tabla&carrera='.$career->id)->assertSee('Cálculo Diferencial')->assertMissing('[data-readonly-column]');
+    $page = signInForProposal('19110006')->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla&carrera='.$career->id)->assertSee('Cálculo Diferencial')->assertMissing('[data-readonly-column]');
     $page->resize(1280, 1000)->screenshot(filename: 'propuesta-tabla-sin-campus-1280');
     $page->resize(390, 900)->screenshot(filename: 'propuesta-tabla-sin-campus-390');
-    $page->navigate('/academic-load/proposal?vista=tabla&carrera='.$itic->id)->assertSee('Se ofrece solo en C1')->assertMissing('[data-column-total]');
+    $page->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla&carrera='.$itic->id)->assertSee('Se ofrece solo en C1')->assertMissing('[data-column-total]');
     $page->resize(1280, 1000)->screenshot(filename: 'propuesta-tabla-una-columna-1280');
     $page->resize(390, 900)->screenshot(filename: 'propuesta-tabla-una-columna-390');
     $page->assertNoJavaScriptErrors();
@@ -168,14 +168,14 @@ it('capturas: la propuesta regresada dice quién la envió y cuándo, con el est
         $factory->create(['career_proposal_id' => $this->proposal->id, 'department_id' => $department->id, 'decided_at' => $state === 'pending' ? null : now()]);
     }
 
-    $page = signInForProposal('19110005')->navigate('/academic-load/proposal?vista=tabla')
+    $page = signInForProposal('19110005')->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertSeeIn('@proposal-sent', 'Enviada por Héctor Villalobos Ríos (C1)')
         ->assertSeeIn('@proposal-sent', 'Regresada por CB');
     $page->resize(1280, 1000)->screenshot(filename: 'propuesta-regresada-c2-1280');
     $page->resize(390, 900)->screenshot(filename: 'propuesta-regresada-c2-390');
     $page->resize(1280, 1000)->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->screenshot(filename: 'propuesta-regresada-oscuro-1280');
-    $page->navigate('/academic-load/proposal?vista=reticula')->script("document.documentElement.dataset.theme = 'nexus-dark'");
+    $page->navigate(route('academic-load.proposal', absolute: false).'?vista=reticula')->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->assertPresent('@proposal-grid')->screenshot(filename: 'propuesta-reticula-oscuro-1280');
     $page->assertNoJavaScriptErrors();
 });

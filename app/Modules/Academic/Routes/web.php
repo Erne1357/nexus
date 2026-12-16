@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -7,13 +8,22 @@ use Illuminate\Support\Facades\Route;
 | modelo, no la ruta.
 */
 
-Route::middleware('auth')->prefix('academic')->name('academic.')->group(function () {
-    Route::livewire('/departments', 'academic::pages.departments')->name('departments');
-    Route::livewire('/careers', 'academic::pages.careers')->name('careers');
-    Route::livewire('/subjects', 'academic::pages.subjects')->name('subjects');
-    Route::livewire('/subject-equivalences', 'academic::pages.subject-equivalences')->name('subject-equivalences');
-    Route::livewire('/plans', 'academic::pages.plans')->name('plans');
-    Route::livewire('/plans/{plan}', 'academic::pages.plan')->name('plans.show');
+Route::middleware('auth')->name('academic.')->group(function () {
+    Route::livewire('/departamentos', 'academic::pages.departments')->name('departments');
+    Route::livewire('/carreras', 'academic::pages.careers')->name('careers');
+    Route::livewire('/materias', 'academic::pages.subjects')->name('subjects');
+    Route::livewire('/equivalencias-de-materias', 'academic::pages.subject-equivalences')->name('subject-equivalences');
+    Route::livewire('/planes-de-estudio', 'academic::pages.plans')->name('plans');
+    Route::livewire('/planes-de-estudio/{plan}', 'academic::pages.plan')->name('plans.show');
     // «Materias por colocar» de Servicios escolares: la misma lista de planes, abierta con el filtro «Por validar».
-    Route::livewire('/placements', 'academic::pages.plans')->name('placements');
+    Route::livewire('/materias-por-colocar', 'academic::pages.plans')->name('placements');
 });
+
+// Las URL de antes de pasarlas al español (ADR-0044).
+LegacyUrlRedirect::from('/academic/departments', 'academic.departments');
+LegacyUrlRedirect::from('/academic/careers', 'academic.careers');
+LegacyUrlRedirect::from('/academic/subjects', 'academic.subjects');
+LegacyUrlRedirect::from('/academic/subject-equivalences', 'academic.subject-equivalences');
+LegacyUrlRedirect::from('/academic/plans', 'academic.plans');
+LegacyUrlRedirect::from('/academic/plans/{plan}', 'academic.plans.show');
+LegacyUrlRedirect::from('/academic/placements', 'academic.placements');

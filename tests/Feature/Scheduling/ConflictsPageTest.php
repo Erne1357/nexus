@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 /*
-| Tarea 3.4: el tablero de choques y avance (`/scheduling/conflicts`, scheduling::pages.conflicts). Vista principal
+| Tarea 3.4: el tablero de choques y avance (`/choques`, scheduling::pages.conflicts). Vista principal
 | por carrera, retícula y semestre; vista por departamento con drawer (decidido por el usuario el 7 de noviembre de
 | 2026). Lo ven quienes ven la carga y el coordinador de su carrera; nadie más. Es de la carga de una modalidad (M1,
 | `?modalidad=`) con el campus como filtro opcional (`?campus=`).

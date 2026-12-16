@@ -16,7 +16,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| CRUD de Materias (`/academic/subjects`, academic::pages.subjects). Solo el admin
+| CRUD de Materias (`/materias`, academic::pages.subjects). Solo el admin
 | (reglas-de-negocio.md, "Aprobaciones y permisos", fila "Administrar catálogos de Academic"): ve la
 | tabla con horas, créditos, tipo, laboratorio y en cuántos planes está; busca, filtra por
 | departamento, tipo y estado; da de alta, edita, activa y desactiva. Las materias no se borran.
@@ -303,7 +303,7 @@ describe('otros roles e invitados', function () {
     ]);
 
     it('un invitado va al login', function () {
-        $this->get(route('academic.subjects'))->assertRedirect('/login');
+        $this->get(route('academic.subjects'))->assertRedirect(route('login'));
     });
 });
 
@@ -316,7 +316,7 @@ describe('menú', function () {
 
         expect($item)->route->toBe('academic.subjects')->icon->toBe('o-book-open')
             ->and($position('Materias'))->toBeGreaterThan($position('Departamentos'))
-            ->and(route('academic.subjects', absolute: false))->toBe('/academic/subjects')
+            ->and(route('academic.subjects', absolute: false))->toBe('/materias')
             ->and(seesSubjectsMenu($this->admin))->toBeTrue()
             ->and(seesSubjectsMenu($coordinador))->toBeFalse();
     });

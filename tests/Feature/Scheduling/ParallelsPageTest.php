@@ -239,7 +239,7 @@ it('G-05: el renglón pendiente nombra todos los grupos con docente que estorban
 
     parallelsPageAs(User::factory()->withRole(Role::Subdireccion)->create(), ['depto' => 'CB'])
         ->assertSee("Los grupos {$second->code} de ISIC y {$third->code} de IIND tienen docente")
-        ->assertDontSeeHtml('/staffing/assign');
+        ->assertDontSeeHtml(route('staffing.assign'));
 });
 
 it('G-05: el botón y su confirmación usan el mismo verbo: «Armar» sin grupos y «Reorganizar» si ya existen', function () {

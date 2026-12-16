@@ -23,12 +23,12 @@ beforeEach(function () {
 });
 
 it('el jefe cierra y publica una vez la carga presencial con grupos de C1 y C2', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110051')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/staffing/closing')
+        ->navigate(route('staffing.closing', absolute: false))
         ->assertSee('Cierre de la carga')
         ->assertSee('Una sola carga: 2 grupos en C1 y 1 en C2. Se cierra y se publica una vez.')
         ->assertSeeIn('@campus-count-todos', '3')

@@ -14,7 +14,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Catálogo de Periodos (`/terms`, core::pages.terms). Lo administran el `admin` y la `subdireccion`
+| Catálogo de Periodos (`/periodos`, core::pages.terms). Lo administran el `admin` y la `subdireccion`
 | (reglas-de-negocio.md, "Aprobaciones y permisos"); los demás roles no entran. Cada método público
 | del componente vuelve a autorizar, aunque se llame directo con una página que abrió otra sesión.
 */
@@ -311,7 +311,7 @@ describe('otros roles e invitados', function () {
     })->with([false, true]);
 
     it('un invitado va al login', function () {
-        $this->get(route('core.terms'))->assertRedirect('/login');
+        $this->get(route('core.terms'))->assertRedirect(route('login'));
     });
 });
 
@@ -322,7 +322,7 @@ describe('menú', function () {
         expect($item)
             ->route->toBe('core.terms')
             ->icon->toBe('o-calendar-days')
-            ->and(route('core.terms', absolute: false))->toBe('/terms');
+            ->and(route('core.terms', absolute: false))->toBe('/periodos');
     });
 
     it('la ven el admin y la subdirección', function () {

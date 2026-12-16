@@ -196,7 +196,7 @@ it('un rango de fechas manipulado no rompe la página: se descarta', function ()
 
 it('el drawer del error corta la excepción a 40 líneas y oculta tokens y firmas', function () {
     $uuid = pageFailedJob();
-    $exception = "RuntimeException: https://nexus.test/access/1/h?expires=1&signature=SECRETOFIRMA\n".implode("\n", array_map(fn (int $n): string => "#{$n} pila token=SECRETOTOKEN", range(1, 60)));
+    $exception = "RuntimeException: https://nexus.test/acceso/1/h?expires=1&signature=SECRETOFIRMA\n".implode("\n", array_map(fn (int $n): string => "#{$n} pila token=SECRETOTOKEN", range(1, 60)));
     DB::table('failed_jobs')->where('uuid', $uuid)->update(['exception' => $exception]);
 
     Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')

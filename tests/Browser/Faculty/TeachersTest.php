@@ -23,14 +23,14 @@ beforeEach(function () {
 });
 
 it('el jefe de SC da de alta un docente y lo ve en su lista', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->assertNotPresent('[data-menu-area="recursos_humanos"]') // MN-08: Docentes no va en el menú del jefe, pero la ruta abre
-        ->navigate('/faculty/teachers')
-        ->assertPathIs('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
+        ->assertPathIs(route('faculty.teachers', absolute: false))
         ->assertSee('Ana Pérez')
         ->press('Nuevo docente')
         ->assertSee('Das de alta docentes solo en este departamento.')
@@ -50,11 +50,11 @@ it('al escribir el número de un docente que ya existe, al jefe solo le dice que
     $industrial = Department::factory()->create(['code' => 'II', 'name' => 'Ingeniería Industrial']);
     Teacher::factory()->adscribedTo($industrial)->create(['rfc' => 'PRUE000002AB1', 'name' => 'Beto Ruiz']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
         ->press('Nuevo docente')
         ->fill('rfc', 'PRUE000002AB1')
         ->keys('input[name="rfc"]', 'Tab')
@@ -68,11 +68,11 @@ it('la Subdirección escribe el número de un docente que ya existe y lo adscrib
     $existing = Teacher::factory()->adscribedTo($industrial)->create(['rfc' => 'PRUE000002AB1', 'name' => 'Beto Ruiz']);
     User::factory()->withRole(Role::Subdireccion)->create(['username' => 'subdir']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'subdir')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
         ->press('Nuevo docente')
         ->select('department_id', $this->sc->id)
         ->fill('rfc', 'PRUE000002AB1')
@@ -88,12 +88,12 @@ it('la Subdirección escribe el número de un docente que ya existe y lo adscrib
 it('a 1440 px la búsqueda, los filtros y la acción caben en un renglón sin cortar textos, y «Más acciones» abre «Dar de alta usuarios»', function () {
     User::factory()->admin()->create(['username' => 'admin']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->resize(1440, 900)
-        ->navigate('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
         ->assertScript(catalogToolbarInOneRowScript(), true)
         ->click('[data-testid="catalog-toolbar"] button[aria-label="Más acciones"]')
         ->assertVisible('[data-testid="catalog-toolbar"] [role="menuitem"]')
@@ -104,7 +104,7 @@ it('a 1440 px la búsqueda, los filtros y la acción caben en un renglón sin co
 it('el coordinador no ve el área de Recursos humanos', function () {
     User::factory()->withRole(Role::Coordinador, ['campus_id' => Campus::factory()->create()->id, 'career_id' => careerKey(20)])->create(['username' => 'coord']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'coord')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -127,12 +127,12 @@ it('el jefe de SC filtra a los que no tienen correo institucional y lo captura e
         ]);
     }
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
         ->resize(1440, 900)
-        ->navigate('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
         ->assertSeeIn('@missing-emails', '1 docente activo sin correo institucional')
         ->assertSee('Debe cambiar su contraseña')
         ->assertSee('Invitación enviada')
@@ -149,7 +149,7 @@ it('el jefe de SC filtra a los que no tienen correo institucional y lo captura e
         ->assertNoJavaScriptErrors();
 
     $page->resize(390, 844)
-        ->navigate('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertNoJavaScriptErrors();
 

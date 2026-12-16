@@ -44,7 +44,7 @@ it('abrir un aviso de la campana lleva a su pantalla sin errores de Alpine en la
     $admin = User::factory()->admin()->create(['username' => 'admin', 'name' => 'Ana Admin']);
     $admin->notify(new BellOpensTerms);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -56,7 +56,7 @@ it('abrir un aviso de la campana lleva a su pantalla sin errores de Alpine en la
 
     $page->click('@bell')
         ->click('@notification')
-        ->assertPathIs('/terms')
+        ->assertPathIs(route('core.terms', absolute: false))
         ->wait(1.5);
 
     expect($page->script('window.__alpineWarnings'))->toBe([]);
@@ -69,7 +69,7 @@ it('al volver con Atrás, la campana no trae como no leído el aviso que se abri
     $admin = User::factory()->admin()->create(['username' => 'admin', 'name' => 'Ana Admin']);
     $admin->notify(new BellOpensTerms);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -78,7 +78,7 @@ it('al volver con Atrás, la campana no trae como no leído el aviso que se abri
 
     $page->click('@bell')
         ->click('@notification')
-        ->assertPathIs('/terms')
+        ->assertPathIs(route('core.terms', absolute: false))
         ->assertMissing('@bell-count');
 
     // wire:navigate repone Inicio de su caché, que se guardó antes de abrir el aviso.

@@ -17,12 +17,12 @@ it('el admin arrastra una materia dentro de su semestre y el orden persiste al r
     (() => Array.from(document.querySelectorAll('[data-semester="1"] [data-subject]')).map((tile) => tile.dataset.subject))()
     JS;
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans/'.$plan->id)
+        ->navigate(route('academic.plans.show', $plan->id, absolute: false))
         ->waitForText('Semestre 1');
 
     $before = $page->script($codes);
@@ -38,7 +38,7 @@ it('el admin arrastra una materia dentro de su semestre y el orden persiste al r
 
     expect($page->script($codes))->toBe($after);
 
-    $page->navigate('/academic/plans/'.$plan->id)->waitForText('Semestre 1');
+    $page->navigate(route('academic.plans.show', $plan->id, absolute: false))->waitForText('Semestre 1');
 
     expect($page->script($codes))->toBe($after);
     $page->assertNoJavaScriptErrors();

@@ -53,14 +53,14 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
     $leaving = Teacher::factory()->adscribedTo($sis)->create(['rfc' => 'EEEE800101EE1', 'name' => 'Elena Saucedo', 'institutional_email' => 'eeee@cdjuarez.tecnm.mx']);
     $withoutEmail = Teacher::factory()->adscribedTo($sis)->create(['rfc' => 'ZZZZ800101ZZ1', 'name' => 'Daniel Esparza']);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Validar catálogos"]')
-        ->assertPathIs('/catalog-validation')
+        ->assertPathIs(route('catalog-validation.review', absolute: false))
         ->click('@tab-rooms')
         ->waitForText('0 de 1 revisados')
         ->click('@edit-Y-104')
@@ -139,14 +139,14 @@ it('el jefe valida en un paso los catálogos sin registros y, ya validados sus d
     Teacher::factory()->adscribedTo($cb)->create(['rfc' => 'BBBB800101BB1', 'name' => 'Beatriz Olivas', 'institutional_email' => 'bbbb@cdjuarez.tecnm.mx']);
     Subject::factory()->create(['code' => 'AEC-1058', 'name' => 'Química', 'department_id' => $cb->id]);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Validar catálogos"]')
-        ->assertPathIs('/catalog-validation')
+        ->assertPathIs(route('catalog-validation.review', absolute: false))
         ->assertSeeIn('@empty-reviews', '1 catálogo sin registros')
         ->assertSeeIn('@empty-reviews', 'Salones')
         ->click('@validate-empty')
@@ -193,11 +193,11 @@ it('CV13: el jefe no pierde una observación a medias al oprimir «Guardar»: la
     schoolServicesHead(['username' => 'jefe']);
     $subject = Subject::factory()->create(['code' => 'SCD-1027', 'name' => 'Programación Orientada a Objetos', 'department_id' => $sis->id]);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/catalog-validation?catalogo=subjects')
+        ->navigate(route('catalog-validation.review', absolute: false).'?catalogo=subjects')
         ->waitForText('0 de 1 revisados')
         ->click('table [aria-label="Acciones de SCD-1027"]')
         ->click('@flag-SCD-1027')
@@ -228,12 +228,12 @@ it('CV13: en celular, «Guardar» con el tipo elegido y la vista arriba lleva la
     schoolServicesHead(['username' => 'jefe']);
     $subject = Subject::factory()->create(['code' => 'SCD-1027', 'name' => 'Programación Orientada a Objetos', 'department_id' => $sis->id]);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->resize(390, 844)
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/catalog-validation?catalogo=subjects')
+        ->navigate(route('catalog-validation.review', absolute: false).'?catalogo=subjects')
         ->waitForText('0 de 1 revisados')
         ->click('[data-testid="record-cards"] [aria-label="Editar SCD-1027"]')
         ->waitForText('Tipo de observación')
@@ -273,12 +273,12 @@ it('CV19: el jefe elige a dos docentes, uno ya revisado, y los inhabilita juntos
     $carlos = Teacher::factory()->adscribedTo($sis)->create(['rfc' => 'CCCC800101CC1', 'name' => 'Carlos Mendoza']);
     app(MarkRecordsReviewed::class)->handle($review, [$beatriz->id], $jefe);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/catalog-validation?catalogo=teachers&revision=todos')
+        ->navigate(route('catalog-validation.review', absolute: false).'?catalogo=teachers&revision=todos')
         ->waitForText('Carlos Mendoza')
         ->click('@select-AAAA800101AA1')
         ->click('@select-BBBB800101BB1')

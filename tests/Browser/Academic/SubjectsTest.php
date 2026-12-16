@@ -17,14 +17,14 @@ beforeEach(function () {
 });
 
 it('el admin da de alta una materia y luego la edita desde la UI', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Materias"]')
-        ->assertPathIs('/academic/subjects')
+        ->assertPathIs(route('academic.subjects', absolute: false))
         ->assertSee('Cálculo Diferencial')
         ->press('Nueva materia')
         ->fill('code', 'scd-1003')
@@ -58,12 +58,12 @@ it('el admin da de alta una materia y luego la edita desde la UI', function () {
 it('en el celular los filtros ocupan todo el ancho y sus marcadores se leen completos', function () {
     Department::factory()->create(['name' => 'Ciencias Económico-Administrativas']);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/subjects')
+        ->navigate(route('academic.subjects', absolute: false))
         ->resize(390, 844);
 
     $page->screenshot(filename: 'subjects-390')

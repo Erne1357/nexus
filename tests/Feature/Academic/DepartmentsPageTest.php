@@ -14,7 +14,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| CRUD de Departamentos (`/academic/departments`, academic::pages.departments). Solo el admin
+| CRUD de Departamentos (`/departamentos`, academic::pages.departments). Solo el admin
 | (reglas-de-negocio.md, "Aprobaciones y permisos", fila "Administrar catálogos de Academic"): ve la
 | tabla con sus conteos, busca, filtra, da de alta, edita, activa, desactiva y borra. Cada acción del
 | componente vuelve a autorizar, aunque se llame directo con una página que abrió otra sesión.
@@ -226,7 +226,7 @@ describe('otros roles e invitados', function () {
     ]);
 
     it('un invitado va al login', function () {
-        $this->get(route('academic.departments'))->assertRedirect('/login');
+        $this->get(route('academic.departments'))->assertRedirect(route('login'));
     });
 });
 
@@ -236,7 +236,7 @@ describe('menú', function () {
         $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => Campus::factory()->create()->id, 'career_id' => careerKey(20)])->create();
 
         expect($item)->route->toBe('academic.departments')->icon->toBe('o-building-library')
-            ->and(route('academic.departments', absolute: false))->toBe('/academic/departments')
+            ->and(route('academic.departments', absolute: false))->toBe('/departamentos')
             ->and(seesDepartmentsMenu($this->admin))->toBeTrue()
             ->and(seesDepartmentsMenu($coordinador))->toBeFalse();
     });

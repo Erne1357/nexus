@@ -17,12 +17,12 @@ it('el jefe busca alternativas, elige la A y la aprueba', function () {
     $w->jefe->update(['username' => 'jefe-sc']);
     $request = altRequest($w);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe-sc')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/staffing/change-requests?solicitud='.$request->id)
+        ->navigate(route('staffing.change-requests', absolute: false).'?solicitud='.$request->id)
         ->assertSeeIn('[data-testid="request-impact"]', 'Impacto y alternativas')
         ->assertSeeIn('[data-testid="approve-blocked"]', 'No se puede aprobar')
         ->click('[data-testid="search-alternatives"]')

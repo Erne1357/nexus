@@ -15,14 +15,14 @@ beforeEach(function () {
 });
 
 it('el admin da de alta un departamento y luego lo edita desde la UI', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Departamentos"]')
-        ->assertPathIs('/academic/departments')
+        ->assertPathIs(route('academic.departments', absolute: false))
         ->assertSee('Sistemas y Computación')
         ->press('Nuevo departamento')
         ->fill('code', 'ind')

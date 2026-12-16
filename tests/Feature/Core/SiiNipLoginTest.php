@@ -36,7 +36,7 @@ function studentWithNip(string $nip, PasswordOrigin $origin = PasswordOrigin::Si
 it('AC-11: el alumno con NIP del SII de 3 dígitos entra con 123 y con 0123', function (string $typed) {
     $user = studentWithNip('123');
 
-    $this->post('/login', ['username' => '21110001', 'password' => $typed])->assertRedirect('/');
+    $this->post(route('login'), ['username' => '21110001', 'password' => $typed])->assertRedirect('/');
 
     $this->assertAuthenticatedAs($user);
 })->with(['123', '0123']);
@@ -44,9 +44,9 @@ it('AC-11: el alumno con NIP del SII de 3 dígitos entra con 123 y con 0123', fu
 it('AC-11: un NIP corto que no es el suyo no entra y recibe el mensaje genérico', function () {
     studentWithNip('123');
 
-    $this->from('/login')
-        ->post('/login', ['username' => '21110001', 'password' => '124'])
-        ->assertRedirect('/login')
+    $this->from(route('login'))
+        ->post(route('login'), ['username' => '21110001', 'password' => '124'])
+        ->assertRedirect(route('login'))
         ->assertSessionHasErrors(['username' => __('auth.failed')]);
 
     $this->assertGuest();
@@ -55,7 +55,7 @@ it('AC-11: un NIP corto que no es el suyo no entra y recibe el mensaje genérico
 it('AC-11: solo se completa con ceros mientras el origen sea el NIP del SII', function () {
     studentWithNip('0123', PasswordOrigin::User);
 
-    $this->from('/login')->post('/login', ['username' => '21110001', 'password' => '123'])->assertRedirect('/login');
+    $this->from(route('login'))->post(route('login'), ['username' => '21110001', 'password' => '123'])->assertRedirect(route('login'));
 
     $this->assertGuest();
 });
@@ -67,7 +67,7 @@ it('AC-14: rehace con el costo normal el hash del NIP en el primer inicio correc
 
     expect(password_get_info($user->password)['options']['cost'])->toBe(4);
 
-    $this->post('/login', ['username' => '21110001', 'password' => '123'])->assertRedirect('/');
+    $this->post(route('login'), ['username' => '21110001', 'password' => '123'])->assertRedirect('/');
 
     $user->refresh();
     expect(password_get_info($user->password)['options']['cost'])->toBe(5)
@@ -89,7 +89,7 @@ it('AC-14: si el rehash falla, entra igual y lo reportado no lleva el hash', fun
         $reported[] = (string) $exception;
     });
 
-    $this->post('/login', ['username' => '21110001', 'password' => '123'])->assertRedirect('/');
+    $this->post(route('login'), ['username' => '21110001', 'password' => '123'])->assertRedirect('/');
 
     $this->assertAuthenticatedAs($user);
     expect($user->fresh()->password)->toBe($stored)
@@ -138,7 +138,7 @@ it('AC-12: el alta no deja origen de contraseña; la invitación aceptada, la pr
     $withoutAccess = app(CreateStaffUser::class)->handle('ABCD800101XX2', 'Beto Pérez');
 
     $invited = User::factory()->create(['email' => 'carla@cdjuarez.tecnm.mx', 'password' => null, 'password_origin' => null, 'access_invited_at' => now()->startOfSecond()]);
-    $hash = Str::before(Str::after(app(AccessInvitationLink::class)->url($invited), "/access/{$invited->id}/"), '?');
+    $hash = Str::before(Str::after(app(AccessInvitationLink::class)->url($invited), "/acceso/{$invited->id}/"), '?');
     app(AcceptAccessInvitation::class)->handle($invited->id, $hash, ['password' => 'Propia-clave-2027', 'password_confirmation' => 'Propia-clave-2027']);
 
     expect($withoutAccess->fresh()->password_origin)->toBeNull()

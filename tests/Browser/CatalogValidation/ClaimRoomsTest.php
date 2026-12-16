@@ -31,14 +31,14 @@ it('el jefe reclama salones sin dueño desde su revisión y los ve por revisar',
     $second = Room::factory()->for($e2)->create(['code' => 'B-202']);
     $other = Room::factory()->for($e1)->create(['code' => 'A-101']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Validar catálogos"]')
-        ->assertPathIs('/catalog-validation')
+        ->assertPathIs(route('catalog-validation.review', absolute: false))
         ->click('@tab-rooms')
         ->waitForText('Reclamar salones sin dueño (3)')
         ->click('@claim-rooms')

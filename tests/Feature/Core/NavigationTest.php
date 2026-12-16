@@ -186,7 +186,7 @@ describe('agrupado por área', function () {
         // Presencia y ausencia, no listas exactas, como arriba.
         expect(navigationAreasFor($admin))
             ->academico->toContain('Validación de catálogos')
-            ->carga_academica->toContain('Propuesta de carrera', 'Horarios')
+            ->carga_academica->toContain('Propuesta de carrera', 'Editor de horarios')
             ->servicios_escolares->toContain('Saludo')
             ->recursos_humanos->toContain('Elementos')
             ->administracion->toContain('Campus', 'Periodos', 'Importaciones')
@@ -390,7 +390,7 @@ it('MN-01: el admin ve Académico con la validación, Carga académica por etapa
         'experiencia' => ['Equivalencias de materias'],
     ])->and(navigationGroupsFor($admin, NavigationArea::CargaAcademica))->toBe([
         'propuesta' => ['Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección'],
-        'horarios' => ['Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Reglas de la carga'],
+        'horarios' => ['Editor de horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Reglas de la carga'],
         'asignacion' => ['Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio'],
         'cierre_publicacion' => ['Cierre de la carga', 'Avance del cierre', 'Re-análisis de la carga', 'Versiones publicadas', 'Horarios publicados'],
     ])
@@ -505,7 +505,7 @@ describe('menú', function () {
 
         $page = domOf(Livewire::test('core::components.navigation'));
 
-        expect(menuAreasIn($page))->toBe(['Mi espacio' => ['Resumen'], 'Académico' => ['Validar la carga'], 'Carga académica' => ['Propuesta de carrera', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Corridas del motor', 'Solicitudes de cambio', 'Re-análisis de la carga', 'Horarios publicados'], 'Servicios escolares' => ['Alumnos', 'Saludo']])
+        expect(menuAreasIn($page))->toBe(['Mi espacio' => ['Resumen'], 'Académico' => ['Validar la carga'], 'Carga académica' => ['Propuesta de carrera', 'Demanda por materia', 'Editor de horarios', 'Choques y avance', 'Corridas del motor', 'Solicitudes de cambio', 'Re-análisis de la carga', 'Horarios publicados'], 'Servicios escolares' => ['Alumnos', 'Saludo']])
             ->and($page->querySelector('a[data-menu-entry][href="'.route('demo-catalog.greeting').'"]')?->hasAttribute('wire:navigate'))->toBeTrue()
             ->and($page->querySelector('a[href="'.route('demo-catalog.ping').'"]'))->toBeNull();
     });
@@ -637,7 +637,7 @@ describe('menú', function () {
         expect(menuRowsIn($page, 'academico'))->toBe(['Validación de catálogos', 'Avance de validación', 'Validar la carga', 'Equivalencias de materias'])
             ->and(menuRowsIn($page, 'carga_academica'))->toBe([
                 'Propuesta', 'Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Precisión de la proyección',
-                'Horarios', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Reglas de la carga',
+                'Horarios', 'Editor de horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Reglas de la carga',
                 'Asignación', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio',
                 'Cierre y publicación', 'Cierre de la carga', 'Avance del cierre', 'Re-análisis de la carga', 'Versiones publicadas', 'Horarios publicados',
             ])
@@ -663,7 +663,7 @@ describe('menú', function () {
 
         expect(menuRowsIn($page, 'carga_academica'))->toBe([
             'Propuesta', 'Propuesta de carrera', 'Demanda por materia',
-            'Horarios', 'Horarios', 'Choques y avance', 'Corridas del motor',
+            'Horarios', 'Editor de horarios', 'Choques y avance', 'Corridas del motor',
             'Asignación', 'Solicitudes de cambio',
             'Cierre y publicación', 'Re-análisis de la carga', 'Horarios publicados',
         ]);
@@ -711,7 +711,7 @@ describe('menú', function () {
         'Campus' => ['core.campuses', 'Administración'],
         'Materias' => ['academic.subjects', 'Administración'],
         'Importaciones' => ['imports.wizard', 'Administración'],
-        'Horarios' => ['scheduling.editor', 'Carga académica'],
+        'Editor de horarios' => ['scheduling.editor', 'Carga académica'],
         'Alumnos' => ['students.index', 'Servicios escolares'],
         'la ficha de un alumno, hija de Alumnos' => ['students.show', 'Servicios escolares'],
         'fuera del menú' => ['user-password.edit', 'Académico'],

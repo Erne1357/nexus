@@ -46,12 +46,12 @@ beforeEach(function () {
 });
 
 it('AC-19: el admin revisa el resumen de los correos, los aplica y ve cuántas invitaciones salieron', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate("/imports?lote={$this->batch->id}")
+        ->navigate(route('imports.wizard', absolute: false)."?lote={$this->batch->id}")
         ->waitForText('Resumen de correos institucionales de docentes')
         ->assertSeeIn('@batch-summary', 'RFC que no está en Nexus')
         ->assertSeeIn('@batch-summary', 'PRUE099999AB1')

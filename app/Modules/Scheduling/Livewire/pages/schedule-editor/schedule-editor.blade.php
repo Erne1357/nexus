@@ -2,7 +2,7 @@
     Editor de horarios (tarea 3.5; maqueta A «Semana con bandeja», `.impeccable/mocks/horarios/a.html`; DESIGN.md,
     "Editor de horarios"):
     - Con `?solicitud=`, la franja «Por colocar» (scheduling::editor.pending, tarea 8.7) debajo del encabezado.
-    - Encabezado: «Horarios» con el periodo, y el resumen (la modalidad con una sola y el campus con uno solo, la
+    - Encabezado: «Editor de horarios» con el periodo, y el resumen (la modalidad con una sola y el campus con uno solo, la
       retícula, los grupos, las horas colocadas y las insignias de choques y avisos, que llevan al panel).
     - Selectores (maqueta U2, opción A): Modalidad (con más de una), Carrera, Retícula (la vigente con «Vigente», las viejas con «Prioridad» y sus grupos sin acomodar),
       Semestre, Docente o Salón según la vista,
@@ -30,7 +30,7 @@
     @endunless
     <div>
         <h1 class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[1.625rem] leading-tight font-bold md:text-3xl">
-            Horarios
+            Editor de horarios
             @if ($term)
                 <x-core::status-badge tone="primary" :label="$term->name" />
             @endif

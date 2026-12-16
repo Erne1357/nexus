@@ -41,12 +41,12 @@ beforeEach(function () {
 });
 
 it('el coordinador cambia los grupos de una materia en la tabla y envía la propuesta', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110003')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/proposal')
+        ->navigate(route('academic-load.proposal', absolute: false))
         ->assertSee('Propuesta de carrera')
         ->assertSee('Borrador')
         ->assertSee('Cálculo Diferencial')
@@ -54,7 +54,7 @@ it('el coordinador cambia los grupos de una materia en la tabla y envía la prop
         ->assertPresent('@row-ACF-0901')
         ->script("(() => { const input = document.querySelector('[data-testid=row-ACF-0901] [data-field=requested_groups]'); input.value = '3'; input.dispatchEvent(new Event('change', { bubbles: true })); })()");
 
-    $page = visit('/academic-load/proposal?vista=tabla')
+    $page = visit(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertValue('[data-testid=row-ACF-0901] [data-field=requested_groups]', '3')
         ->click('@submit-proposal')
         ->click('@confirm-submit')
@@ -73,12 +73,12 @@ it('el coordinador marca en la retícula las materias sin grupos y quita el resa
         'requested_groups' => 0,
     ]);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110003')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/proposal')
+        ->navigate(route('academic-load.proposal', absolute: false))
         ->assertPresent('@proposal-grid')
         ->assertMissing('[data-testid=selection-bar][data-shown]')
         ->click('@filter-sin')

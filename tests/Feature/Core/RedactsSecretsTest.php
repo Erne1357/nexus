@@ -22,6 +22,9 @@ it('oculta cada forma de secreto', function (string $text, string $secret) {
     'JSON escapado' => ['{\"token\":\"SECRETO\"}', 'SECRETO'],
     'ruta de restablecer contraseña' => ['GET https://nexus.test/reset-password/SECRETO?email=a', 'SECRETO'],
     'ruta de la invitación de acceso' => ['https://nexus.test/access/0190-aaaa/SECRETO?expires=1', 'SECRETO'],
+    'ruta nueva de restablecer contraseña' => ['GET https://nexus.test/restablecer-contrasena/SECRETO?email=a', 'SECRETO'],
+    'ruta nueva de la invitación de acceso' => ['https://nexus.test/acceso/0190-aaaa/SECRETO?expires=1', 'SECRETO'],
+    'enlace de restablecer con el token en la consulta' => ['https://nexus.test/restablecer-contrasena?token=SECRETO&username=ana', 'SECRETO'],
 ]);
 
 it('no toca el texto sin secretos', function () {

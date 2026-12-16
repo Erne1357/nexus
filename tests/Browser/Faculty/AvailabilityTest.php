@@ -42,15 +42,15 @@ beforeEach(function () {
 });
 
 it('el jefe marca tres horas como no disponibles y dos como preferidas, guarda, recarga y las ve', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers/'.$this->ana->id.'?tab=disponibilidad')
+        ->navigate(route('faculty.teachers.show', $this->ana->id, absolute: false).'?tab=disponibilidad')
         ->waitForText('Editar disponibilidad')
         ->click('[data-testid="edit-availability"]')
         ->waitForText('Por día')
-        ->assertPathIs('/faculty/teachers/'.$this->ana->id.'/availability')
+        ->assertPathIs(route('faculty.teachers.availability', $this->ana->id, absolute: false))
         ->drag('[data-d="0"][data-h="0"]', '[data-d="0"][data-h="2"]')
         ->keys('[data-d="0"][data-h="2"]', 'p')
         ->click('[data-d="2"][data-h="3"]')
@@ -80,11 +80,11 @@ it('el jefe marca tres horas como no disponibles y dos como preferidas, guarda, 
 /** Entra como el jefe de SC y abre el editor de Ana desde su ficha (con wire:navigate, como lo hace la gente). */
 function openAvailabilityEditor(Teacher $teacher): mixed
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers/'.$teacher->id.'?tab=disponibilidad')
+        ->navigate(route('faculty.teachers.show', $teacher->id, absolute: false).'?tab=disponibilidad')
         ->waitForText('Editar disponibilidad')
         ->click('[data-testid="edit-availability"]')
         ->waitForText('Por día');
@@ -100,7 +100,7 @@ it('al volver con Atrás muestra lo guardado y otro guardado no deshace el anter
         ->back()
         ->waitForText('Por día')
         ->wait(1)
-        ->assertPathIs('/faculty/teachers/'.$this->ana->id.'/availability')
+        ->assertPathIs(route('faculty.teachers.availability', $this->ana->id, absolute: false))
         ->assertScript(availabilityKindAt(0, 0), 'unavailable')
         ->assertScript("document.querySelector('[data-testid=save-bar]').offsetParent === null", true)
         ->click('[data-d="1"][data-h="1"]')
@@ -120,13 +120,13 @@ it('pide confirmar antes de salir con bloques sin guardar', function () {
     $page->click('a[href*="tab=disponibilidad"]')
         ->assertSeeIn('#nexus-confirm', '¿Salir sin guardar?')
         ->click('@confirm-cancel')
-        ->assertPathIs('/faculty/teachers/'.$this->ana->id.'/availability')
+        ->assertPathIs(route('faculty.teachers.availability', $this->ana->id, absolute: false))
         ->assertSee('1 bloque sin guardar');
 
     $page->click('a[href*="tab=disponibilidad"]')
         ->click('@confirm-accept')
         ->waitForText('Editar disponibilidad')
-        ->assertPathIs('/faculty/teachers/'.$this->ana->id);
+        ->assertPathIs(route('faculty.teachers.show', $this->ana->id, absolute: false));
 
     expect(TeacherAvailability::query()->count())->toBe(0);
 });

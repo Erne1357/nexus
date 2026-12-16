@@ -33,14 +33,14 @@ afterEach(fn () => pest()->browser()->timeout(5_000));
 it('el admin abre la retícula de un plan, ve una materia en el panel y gestiona sus especialidades', function () {
     $onChain = fn (string $code): string => "document.querySelector('[data-subject=\"{$code}\"]').hasAttribute('data-on-chain')";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans')
+        ->navigate(route('academic.plans', absolute: false))
         ->click('table a[aria-label="Retícula de ISIC-2010-224"]')
-        ->assertPathIs('/academic/plans/'.$this->plan->id)
+        ->assertPathIs(route('academic.plans.show', $this->plan->id, absolute: false))
         ->assertSee('Cálculo Integral')
         ->click('[data-subject="ACF-0902"]')
         ->waitForText('Lugar en la retícula')
@@ -76,12 +76,12 @@ it('el admin abre la retícula de un plan, ve una materia en el panel y gestiona
 it('la barra de selección dice la cadena que se toca en la leyenda y Esc la quita', function () {
     $bar = '[data-testid="selection-bar"]';
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans/'.$this->plan->id)
+        ->navigate(route('academic.plans.show', $this->plan->id, absolute: false))
         ->assertScript("document.querySelector('{$bar}').offsetHeight", 0)
         ->click('[data-testid="chain-legend"] [data-chain="0"]')
         ->assertSeeIn($bar, 'Cadena de')

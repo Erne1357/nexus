@@ -45,12 +45,12 @@ beforeEach(function () {
 });
 
 it('el jefe elige una carrera pendiente y la acepta; su carga queda en Propuesta', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110004')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/inbox')
+        ->navigate(route('academic-load.inbox', absolute: false))
         ->assertSee('Bandeja del departamento')
         ->assertSee('Borrador')
         ->click('@filter-pending')

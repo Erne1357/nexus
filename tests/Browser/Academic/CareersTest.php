@@ -19,14 +19,14 @@ beforeEach(function () {
 });
 
 it('el admin ofrece una carrera en C2 y luego deja de ofrecerla desde la UI', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Carreras"]')
-        ->assertPathIs('/academic/careers')
+        ->assertPathIs(route('academic.careers', absolute: false))
         ->assertSee('Ingeniería en Sistemas')
         ->assertSee('Se ofrece en')
         ->click('@offering-ISC-C2')

@@ -51,7 +51,7 @@ describe('lo que se ve en cada estado', function () {
             ->assertSee('1 sin docente · 1 sin salón')
             ->assertSeeHtml('data-testid="condition-teacher"')
             ->assertSee('Ir a Asignación docente')
-            ->assertSee('Ir a Horarios')
+            ->assertSee('Ir a Editor de horarios')
             ->assertSeeHtml('data-testid="action-close"')
             ->assertSeeHtml('title="Faltan 2 grupos para cerrar."')
             ->assertDontSeeHtml('data-testid="modality-tabs"');

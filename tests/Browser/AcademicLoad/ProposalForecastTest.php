@@ -60,12 +60,12 @@ beforeEach(function () {
 it('el coordinador corrige un esperado, pide un grupo más y usa la proyección nueva en «Revisar proyección»', function () {
     $setCell = fn (string $field, string $value): string => "(() => { const input = document.querySelector('[data-testid=row-ACF-0901] [data-field={$field}]'); input.value = '{$value}'; input.dispatchEvent(new Event('change', { bubbles: true })); })()";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110003')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/proposal?vista=tabla')
+        ->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertSee('Proyección de Nexus del')
         ->assertPresent('@recalc-alert')
         ->assertPresent('[data-testid=row-ACF-0901] [data-forecast-mark=suggested]');

@@ -32,12 +32,12 @@ it('el jefe abre las sugerencias con las dos que se pueden aplicar ya marcadas y
     $a = $this->world->groups['A'];
     $close = "[data-key=\"close_group:{$this->e->id}\"] [data-testid=\"suggestion-choose\"]";
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110064')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSeeIn('[data-testid="suggestions-apply-chosen"]', 'Aplicar las 2 elegidas')
         ->click($close)
@@ -62,12 +62,12 @@ it('F-06: después de aplicar el lote, la que sigue pudiéndose aplicar sale mar
     DemandForecast::query()->where('subject_id', $this->world->integral->id)->where('campus_id', $this->world->c2->id)->where('career_id', $this->world->isc->id)->update(['expected_students' => 120]);
     $roomKey = "change_room:{$a->id}:{$this->world->isc->id}";
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110064')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSeeIn('[data-testid="suggestions-apply-chosen"]', 'Aplicar las 2 elegidas')
         ->assertScript(($this->chosenScript)($roomKey), false)
@@ -84,12 +84,12 @@ it('F-06: después de aplicar el lote, la que sigue pudiéndose aplicar sale mar
 it('F-06: «Abrir un grupo» sale marcado en cuanto el motor le encuentra lugar', function () {
     $openKey = "open_group:{$this->world->isc->id}";
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110064')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/reanalysis')
+        ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSeeIn('[data-testid="suggestions-apply-chosen"]', 'Aplicar las 2 elegidas')
         ->click("[data-key=\"{$openKey}\"] [data-testid=\"suggestion-find\"]")

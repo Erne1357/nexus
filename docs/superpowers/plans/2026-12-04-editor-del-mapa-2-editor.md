@@ -461,8 +461,8 @@ public function forList(string $campusId, array $kinds, string $search = '', boo
 ```
 
 - Rutas, dentro del grupo `facilities`:
-  - `Route::livewire('/map', 'facilities::pages.map-editor')->name('map')` → `/facilities/map`.
-  - `GET /facilities/map/draft.json`, nombre `facilities.map.draft`: autoriza `viewAny` de `MapElement`; responde el borrador con ids y `Cache-Control: no-store`.
+  - `Route::livewire('/map', 'facilities::pages.map-editor')->name('map')` → `/editor-del-mapa`.
+  - `GET /editor-del-mapa/borrador.json`, nombre `facilities.map.draft`: autoriza `viewAny` de `MapElement`; responde el borrador con ids y `Cache-Control: no-store`.
 - Menú: `new NavigationItem('Editor del mapa', 'facilities.map', 'o-map', NavigationArea::Administracion, group: NavigationGroup::Catalogos, ability: 'viewAny', arguments: [MapElement::class])`.
 - Componente de la página. Propiedades públicas: `#[Url] string $tab = 'buildings'` (uno de `buildings`, `spaces`, `entrances`, `walkways`, `areas`, `parkings`), `#[Session] string $search = ''`, `#[Session] bool $withHidden = true`, `#[Locked] ?string $editingId = null`, `bool $creating = false`, `?string $pointRead = null`. Métodos: `startCreating()`, `edit(string $id)`, `closeForm()`, `pickElement(string $id)`, `readPoint(float $x, float $z)`. `mount()` autoriza `viewAny`.
 - Tipos por pestaña: `buildings` → Building; `spaces` → todos los interiores, más Parking y Court con edificio; `entrances` → Entrance; `walkways` → Walkway; `areas` → Terrain, Parking, Court y Green sin edificio; `parkings` → StallRow.
@@ -674,7 +674,7 @@ beforeEach(function () {
     User::factory()->admin()->create(['username' => 'admin.mapa']);
     MapElement::factory()->for($this->campus)->terrain()->create();
     $this->building = MapElement::factory()->for($this->campus)->building()->create(['name' => 'Edificio Y']);
-    $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')->navigate('/facilities/map')->wait(3);
+    $this->editor = fn () => visit('/login')->fill('username', 'admin.mapa')->fill('password', 'password')->press('Entrar')->navigate('/editor-del-mapa')->wait(3);
 });
 
 it('el visor del editor dibuja el borrador y la vista previa de lo tecleado', function () {

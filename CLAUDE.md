@@ -65,7 +65,7 @@ Detalle: `docs/arquitectura/arquitectura.md`.
 
 ## 5. Convenciones
 
-- **Idioma:** código, tablas, rutas, nombres de pruebas de arquitectura y commits en inglés; interfaz, documentación, issues y descripciones de pruebas en español. Términos del dominio según `docs/dominio/glosario.md`.
+- **Idioma:** código, tablas, nombres de ruta (`->name()`), nombres de pruebas de arquitectura y commits en inglés; las URL que ve el usuario en español (minúsculas, guiones, sin acentos ni ñ, siguiendo el nombre de la pantalla; [ADR-0044](docs/decisiones/0044-urls-en-espanol.md)); interfaz, documentación, issues y descripciones de pruebas en español. Términos del dominio según `docs/dominio/glosario.md`.
 - **Nombres:** Actions = verbo + sustantivo (`AssignTeacher`, `CloseLoad`); Queries = sustantivo + `Query`; reglas = `Rules/Constraints/<Nombre>` con el id de la regla en el docblock.
 - **Livewire MFC:** una carpeta por componente con `<nombre>.php` (clase anónima) y `<nombre>.blade.php`; namespace `<modulo>::pages.<nombre>` o `<modulo>::components.<nombre>`.
 - **Migraciones:** dentro del módulo. Una migración mezclada en `develop` no se edita; se crea otra.

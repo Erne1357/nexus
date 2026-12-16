@@ -6,7 +6,7 @@
     `?campus=` del filtro, si hay. Lo que ya no falta queda atenuado con `o-check-circle`. La caja es un contenedor: cuatro
     columnas desde 44rem, dos desde 26rem y, más angosta, un renglón por cifra. `$conditions`, `$campusOptions`.
 --}}
-@php($screens = ['conflicts' => 'Choques y avance', 'editor' => 'Horarios', 'assign' => 'Asignación docente', 'change-requests' => 'Solicitudes de cambio', 'agreements' => 'Acuerdos'])
+@php($screens = ['conflicts' => 'Choques y avance', 'editor' => 'Editor de horarios', 'assign' => 'Asignación docente', 'change-requests' => 'Solicitudes de cambio', 'agreements' => 'Acuerdos'])
 <div class="@container overflow-hidden rounded-b-box">
     <div class="-ms-px -mt-px grid grid-cols-1 @min-[26rem]:grid-cols-2 @min-[44rem]:grid-cols-4">
         @php($campusByCode = collect($campusOptions)->keyBy('code'))

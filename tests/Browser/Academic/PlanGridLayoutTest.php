@@ -27,12 +27,12 @@ it('en celular la leyenda de cadenas del plan va plegada y se abre con un toque;
     $toggle = '[data-testid="chain-legend-toggle"]';
     $hidden = fn (string $selector): string => "document.querySelector('{$selector}').offsetParent === null";
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans/'.$this->plan->id)
+        ->navigate(route('academic.plans.show', $this->plan->id, absolute: false))
         ->resize(390, 900)
         ->assertSeeIn($toggle, 'Cadenas de seriación (')
         ->assertScript($hidden($chip), true)
@@ -55,12 +55,12 @@ it('a 1440 px todos los mosaicos miden lo mismo, los de un renglón se alinean e
     $software = Specialty::where('study_plan_id', $this->plan->id)->where('name', 'Ingeniería de Software')->sole();
     $softwareCodes = Subject::whereIn('id', StudyPlanSubject::where('specialty_id', $software->id)->orderBy('semester')->pluck('subject_id'))->orderBy('code')->pluck('code');
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'ana.admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic/plans/'.$this->plan->id)
+        ->navigate(route('academic.plans.show', $this->plan->id, absolute: false))
         ->resize(1440, 900)
         ->assertSee('Cálculo Integral')
         ->assertScript("new Set([...document.querySelectorAll('[data-subject]')].map((tile) => { const box = tile.getBoundingClientRect(); return Math.round(box.width) + 'x' + Math.round(box.height); })).size", 1)

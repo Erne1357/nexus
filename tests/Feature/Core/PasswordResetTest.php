@@ -116,7 +116,7 @@ describe('pedir el enlace', function () {
             return $channels === ['mail']
                 && $notifiable->routeNotificationFor('mail') === 'ana.perez@cdjuarez.tecnm.mx'
                 && $message->actionUrl === $mail->url
-                && str_starts_with($mail->url, url('/reset-password?'))
+                && str_starts_with($mail->url, url(route('password.reset').'?'))
                 && ! str_contains((string) parse_url($mail->url, PHP_URL_PATH), resetFormFields($mail->url)['token'])
                 && str_contains($text, 'PEAA800101XX1')
                 && str_contains($text, '60 minutos');
@@ -162,7 +162,7 @@ describe('pedir el enlace', function () {
 
     it('AC-16: si el correo se escribe en el log o se guarda en memoria, no lleva el enlace', function (string $mailer) {
         config(['mail.default' => $mailer]);
-        $link = 'https://nexus.test/reset-password?token='.str_repeat('a', 64).'&username=PEAA800101XX1';
+        $link = 'https://nexus.test/restablecer-contrasena?token='.str_repeat('a', 64).'&username=PEAA800101XX1';
         $mail = (new PasswordResetLink('PEAA800101XX1', 'Ana Pérez', $link, 60))->toMail($this->staff);
         $text = implode(' ', [...$mail->introLines, ...$mail->outroLines]);
 
@@ -335,7 +335,7 @@ describe('restablecer', function () {
 
         $this->get(route('login'))->assertSee('Tu contraseña quedó lista');
 
-        $this->post('/login', ['username' => 'PEAA800101XX1', 'password' => 'Nueva-clave-2027']);
+        $this->post(route('login'), ['username' => 'PEAA800101XX1', 'password' => 'Nueva-clave-2027']);
         $this->assertAuthenticatedAs($user);
     });
 
@@ -365,7 +365,7 @@ describe('restablecer', function () {
 
         Auth::forgetGuards();
         $this->flushSession();
-        $this->withSession($otherDevice)->get('/')->assertRedirect('/login');
+        $this->withSession($otherDevice)->get('/')->assertRedirect(route('login'));
 
         $this->assertGuest();
     });

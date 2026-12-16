@@ -59,14 +59,14 @@ beforeEach(function () {
 });
 
 it('el jefe entra desde el menú, filtra con diferencia y abre el drawer de una materia', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110004')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/inbox')
+        ->navigate(route('academic-load.inbox', absolute: false))
         ->click('Demanda por materia')
-        ->assertPathIs('/academic-load/demand')
+        ->assertPathIs(route('academic-load.demand', absolute: false))
         ->assertSee('Sistemas y Computación')
         ->assertSee('Propuestas enviadas:')
         ->assertSee('AEB-1055')
@@ -84,12 +84,12 @@ it('el jefe entra desde el menú, filtra con diferencia y abre el drawer de una 
 });
 
 it('el coordinador ve la lente de su carrera, de solo consulta', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/academic-load/demand')
+        ->navigate(route('academic-load.demand', absolute: false))
         ->assertSee('Solo consulta')
         ->assertSee('Ingeniería en Sistemas Computacionales')
         ->assertSee('ACF-0901')
