@@ -172,7 +172,7 @@ final class MapElementRules
             $kind === MapElementKind::Walkway => ['width'],
             $kind === MapElementKind::Entrance => ['estimated'],
             $kind === MapElementKind::StallRow => ['count', 'stall', 'side', 'depth'],
-            $kind->isInterior(), $kind === MapElementKind::Parking, $kind === MapElementKind::Green => $texts,
+            $kind->isInterior(), $kind === MapElementKind::Parking, $kind === MapElementKind::Green, $kind === MapElementKind::CommonArea => $texts,
             default => [],
         };
     }
