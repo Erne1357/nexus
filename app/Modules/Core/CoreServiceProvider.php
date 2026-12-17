@@ -103,6 +103,7 @@ use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Policies\ActivityPolicy;
+use App\Modules\Core\Position\PositionPanels;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
@@ -223,6 +224,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las closures de «Mi puesto» de todos los módulos, sin resultados guardados.
+        $this->app->singleton(PositionPanels::class, fn (Application $app): PositionPanels => PositionPanels::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
