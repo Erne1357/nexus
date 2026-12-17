@@ -7,6 +7,7 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Links\EntityLinkUrls;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\ViewErrorBag;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 
 /*
 | Editor de horarios (tarea 3.5; maqueta A «Semana con bandeja», DESIGN.md "Editor de horarios"): el coordinador de la
@@ -1026,7 +1028,7 @@ it('no dispara consultas de más al pintar, elegir, colocar ni abrir un cajón, 
         ->and($pick)->toBeLessThanOrEqual(41)
         ->and($place)->toBeLessThanOrEqual(110)
         ->and($openSession)->toBeLessThanOrEqual(43) // con la sección del salón y sus sugerencias (tarea 3.7)
-        ->and($openGroup)->toBeLessThanOrEqual(20); // con el perfil de su modalidad y los campus a los que se puede cambiar (M8)
+        ->and($openGroup)->toBeLessThanOrEqual(23); // con el perfil de su modalidad, los campus a los que se puede cambiar (M8) y su horario (D4: sus renglones y si se acomoda)
 });
 
 describe('Por materia (D1, D2)', function () {
@@ -1290,5 +1292,148 @@ describe('Colocar por patrón (D3)', function () {
         editorAs($other)->call('placePattern', $this->networks->id, '10:00')->assertForbidden();
 
         expect(editorSessionsOf($this->networks))->toBe([]);
+    });
+});
+
+describe('Cajón del grupo (D4)', function () {
+    beforeEach(function () {
+        // Un grupo de 4 h de Ciencias Básicas, de lunes a jueves de 10:00 a 11:00 sin salón.
+        $this->equations = editorGroup(editorSubject('ACF-0905', 'Ecuaciones Diferenciales', $this->cb, theory: 4), 'C');
+
+        foreach ([1, 2, 3, 4] as $day) {
+            GroupSession::factory()->for($this->equations)->on($day, '10:00', '11:00')->create();
+        }
+
+        $this->jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cb->id])->create();
+        $this->building = Building::factory()->create(['campus_id' => $this->campus->id]);
+    });
+
+    function drawerRoom(string $code, array $attributes = []): Room
+    {
+        return Room::factory()->capacity(40)->create(['code' => $code, 'building_id' => test()->building->id, ...$attributes]);
+    }
+
+    function openEquations(User $user, ?int $day = null): Testable
+    {
+        return editorDrawerAs($user, GROUP_DRAWER)->dispatch('open-group', id: test()->equations->id, day: $day);
+    }
+
+    it('muestra un renglón por horario con sus días marcados, sus horas y su tipo', function () {
+        $drawer = openEquations($this->coordinator)
+            ->assertSet('rows', [['days' => [1, 2, 3, 4], 'starts_at' => '10:00', 'ends_at' => '11:00', 'kind' => 'teoria', 'room_id' => null]]);
+        $rows = domOf($drawer)->querySelectorAll('[data-testid=schedule-row]');
+        $pressed = array_map(textOf(...), iterator_to_array($rows[0]->querySelectorAll('[data-day-chip][aria-pressed=true]')));
+
+        expect($rows)->toHaveCount(1)
+            ->and($pressed)->toBe(['L', 'M', 'Mi', 'J'])
+            ->and(textOf($rows[0]->querySelector('[data-testid=schedule-row-summary]')))->toBe('Lunes a jueves de 10:00 a 11:00 · Teoría')
+            ->and(textOf($rows[0]->querySelector('[data-kind][aria-pressed=true]')))->toBe('Teoría');
+    });
+
+    it('cambiar la hora y guardar escribe el horario completo de una vez', function () {
+        openEquations($this->coordinator)
+            ->set('rows.0.starts_at', '11:00')
+            ->set('rows.0.ends_at', '12:00')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('schedule-changed');
+
+        expect(editorSessionsOf($this->equations))->toBe(['1 11:00-12:00 teoria', '2 11:00-12:00 teoria', '3 11:00-12:00 teoria', '4 11:00-12:00 teoria'])
+            ->and(Activity::query()->where('event', 'sessions_replaced')->where('subject_id', $this->equations->id)->count())->toBe(1);
+    });
+
+    it('«Otro horario» agrega un renglón y un día de otro renglón se guarda con su hora', function () {
+        openEquations($this->coordinator)
+            ->call('toggleDay', 0, 4)
+            ->call('addRow')
+            ->call('toggleDay', 1, 4)
+            ->set('rows.1.starts_at', '12:00')
+            ->set('rows.1.ends_at', '13:00')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect(editorSessionsOf($this->equations))->toBe(['1 10:00-11:00 teoria', '2 10:00-11:00 teoria', '3 10:00-11:00 teoria', '4 12:00-13:00 teoria']);
+    });
+
+    it('HC-02: las sugerencias del salón siguen a la hora sin guardarla; ocupado solo el jueves no se elige', function () {
+        $room = drawerRoom('LC-110');
+        GroupSession::factory()->for(editorGroup($this->calculus, 'Z'))->inRoom($room)->on(4, '11:00', '12:00')->create();
+        $drawer = openEquations($this->jefe);
+        $option = fn (): Element => domOf($drawer)->querySelector('[data-testid=group-rooms] [data-room="'.$room->id.'"]');
+
+        expect($option()->hasAttribute('disabled'))->toBeFalse();
+
+        $drawer->set('rows.0.starts_at', '11:00')->set('rows.0.ends_at', '12:00');
+
+        expect($option()->hasAttribute('disabled'))->toBeTrue()
+            ->and(textOf($option()))->toContain('Ocupado el jueves')
+            ->and(editorSessionsOf($this->equations)[0])->toBe('1 10:00-11:00 teoria');
+    });
+
+    it('HC-10: con un salón de otro departamento el botón pide el préstamo, dice que el dueño decide día por día y lo pide al guardar', function () {
+        roomLoans();
+        $foreign = drawerRoom('CC-03', ['department_id' => $this->sc->id]);
+
+        openEquations($this->jefe)
+            ->assertSee('Guardar')
+            ->assertDontSee('Guardar y pedir préstamo')
+            ->set('roomId', $foreign->id)
+            ->assertSee('Guardar y pedir préstamo')
+            ->assertSee('Se pide préstamo a Sistemas y Computación para lunes a jueves; el dueño decide día por día.')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        expect($this->equations->sessions()->pluck('room_id')->unique()->all())->toBe([$foreign->id])
+            ->and(InterdepartmentalAgreement::query()->where('group_id', $this->equations->id)->where('room_id', $foreign->id)->count())->toBe(4);
+    });
+
+    it('un choque de un día no guarda nada y lo dice en el cajón', function () {
+        $room = drawerRoom('LC-110');
+        GroupSession::factory()->for(editorGroup($this->calculus, 'Z'))->inRoom($room)->on(3, '10:00', '11:00')->create();
+
+        openEquations($this->jefe)
+            ->set('roomId', $room->id)
+            ->call('save')
+            ->assertHasErrors('schedule');
+
+        expect($this->equations->sessions()->whereNotNull('room_id')->count())->toBe(0);
+    });
+
+    it('el bloque de la semana abre el cajón del grupo con «Cambiar un día» desplegado en su día', function () {
+        $friday = GroupSession::factory()->for($this->calcGroup)->on(5, '07:00', '09:00')->create();
+        $block = domOf(editorAs($this->coordinator))->querySelector('[data-testid=week] [data-session="'.$friday->id.'"]');
+
+        expect($block->getAttribute('wire:click'))->toContain(GROUP_DRAWER)->toContain('day: 5');
+
+        $drawer = editorDrawerAs($this->coordinator, GROUP_DRAWER)->dispatch('open-group', id: $this->calcGroup->id, day: 5)->assertSet('focusDay', 5);
+        $fold = domOf($drawer)->querySelector('[data-testid=change-day]');
+
+        expect($fold->hasAttribute('open'))->toBeTrue()
+            ->and(textOf($fold))->toContain('Cambiar solo el viernes')
+            ->and($fold->querySelector('[data-testid=change-day-open]')->getAttribute('wire:click'))->toContain(SESSION_DRAWER)->toContain($friday->id);
+    });
+
+    it('quien no acomoda el grupo ve el horario de solo lectura con el motivo y no lo guarda', function () {
+        $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
+        $drawer = openEquations($subdireccion)->assertSee('Solo lectura: acomodan sus sesiones el coordinador de ISC y el jefe de Ciencias Básicas.');
+
+        expect(domOf($drawer)->querySelector('[data-testid=group-schedule-save]')->hasAttribute('disabled'))->toBeTrue();
+
+        $drawer->set('rows.0.starts_at', '11:00')->set('rows.0.ends_at', '12:00')->call('save')->assertForbidden();
+
+        expect(editorSessionsOf($this->equations)[0])->toBe('1 10:00-11:00 teoria');
+    });
+
+    it('el coordinador acomoda el horario, pero el salón lo ve de solo lectura con quién lo asigna y no lo cambia', function () {
+        $room = drawerRoom('LC-110');
+
+        openEquations($this->coordinator)
+            ->assertSee('Lo asigna el jefe o el jefe de proyecto docente de Ciencias Básicas')
+            ->set('roomId', $room->id)
+            ->call('save')
+            ->assertForbidden();
+        openEquations($this->coordinator)->set('rows.0.room_id', $room->id)->call('save')->assertForbidden();
+
+        expect($this->equations->sessions()->whereNotNull('room_id')->count())->toBe(0);
     });
 });

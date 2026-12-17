@@ -19,9 +19,10 @@ use App\Modules\Scheduling\Models\GroupSession;
 | acomoda las horas de tres grupos tocando una celda donde caben, que los coloca en los días de su patrón (D3; el
 | último con el teclado: flechas, Enter y Esc) y queda con «0 choques»; al pasar sobre una celda ve los fantasmas de su
 | hora en los días marcados; recorre la bandeja con las flechas (una sola parada; con Ctrl son del navegador) y salta a
-| la semana con «Ir a la semana»; cambia la hora en el cajón de una sesión y la descarta sin ir al servidor; pasa del
-| cajón de una sesión al de su grupo y, al cerrarlo, el foco regresa a la sesión; en celular cambia de día y recorre
-| la tira de la bandeja con izquierda y derecha.
+| la semana con «Ir a la semana»; toca una sesión, que abre el cajón de su grupo con su día en «Cambiar un día» (D4),
+| pasa de ahí al cajón de la sesión, cambia la hora y la descarta sin ir al servidor, vuelve al grupo y, al cerrarlo,
+| el foco regresa a la sesión; a 1280×720 el cajón del grupo deja ver el horario, el salón y «Guardar»; en celular
+| cambia de día y recorre la tira de la bandeja con izquierda y derecha.
 */
 
 beforeEach(function () {
@@ -121,13 +122,19 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         ->keys('[data-testid=week] [data-nav][tabindex="0"]', 'Escape')
         ->assertMissing('@selection-bar');
 
-    // Los cajones: de la sesión al grupo el foco no regresa a la semana; al cerrar con Esc el último, regresa a la
+    // Los cajones (D4): el bloque abre el cajón de su grupo con su día en «Cambiar un día»; de ahí, el de la sesión para
+    // la excepción y de regreso al grupo, sin que el foco regrese a la semana; al cerrar con Esc el último, regresa a la
     // sesión que abrió el primero.
-    $opener = GroupSession::query()->where('group_id', $this->groups['ACF-0904']->id)->value('id');
+    $opener = GroupSession::query()->where('group_id', $this->groups['ACF-0904']->id)->orderBy('day')->value('id');
 
     // El horario sin guardar es del navegador: el salón cede su lugar a su motivo y «Descartar cambios» lo regresa.
     $page->click('[data-testid=week] [data-session="'.$opener.'"]')
+        ->assertSeeIn('@group-drawer', 'Cambiar solo el lunes')
+        ->assertScript("document.querySelector('[data-testid=change-day]').open", true)
+        ->assertScript("document.querySelector('[data-testid=group-schedule-save]').disabled", true)
+        ->click('[data-testid=change-day-open]')
         ->assertSeeIn('@session-drawer', 'Sesión de ACF-0904 · A')
+        ->assertScript('document.activeElement?.dataset.session ?? null', null)
         ->assertScript("document.querySelector('[data-testid=save-session]').disabled", true)
         ->select('[data-testid=session-drawer] select[wire\\:model="startsAt"]', '08:00')
         ->assertVisible('@room-gate')
@@ -327,4 +334,26 @@ it('con cinco retículas el segmentado se desplaza dentro de su caja: la página
     }
 
     $page->assertNoJavaScriptErrors();
+});
+
+it('D4: a 1280×720 el cajón del grupo deja ver su horario, el salón y «Guardar» sin desplazarse, y Esc lo cierra', function () {
+    $session = GroupSession::query()->where('group_id', Group::query()->where('subject_id', Subject::query()->where('code', 'SCD-1018')->value('id'))->where('code', 'A')->value('id'))->value('id');
+    $inView = fn (string $selector): string => "(() => { const box = document.querySelector('{$selector}').getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })()";
+
+    visit('/login')
+        ->fill('username', '19110005')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->resize(1280, 720)
+        ->navigate('/scheduling/editor?semestre=3')
+        ->waitForText('Horas colocadas')
+        ->click('[data-testid=week] [data-session="'.$session.'"]')
+        ->assertSeeIn('@group-drawer', 'Salón para todas las sesiones')
+        ->assertScript($inView('[data-testid=schedule-row]'), true)
+        ->assertScript($inView('#group-room-title'), true)
+        ->assertScript($inView('[data-testid=group-schedule-save]'), true)
+        ->keys('[data-testid=group-drawer] h2', 'Escape')
+        ->assertScript('document.activeElement?.dataset.session', $session)
+        ->assertNoJavaScriptErrors();
 });

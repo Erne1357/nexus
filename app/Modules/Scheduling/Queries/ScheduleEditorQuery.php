@@ -364,16 +364,10 @@ final class ScheduleEditorQuery
         }
 
         $group = $session->group;
-        $gate = Gate::forUser($actor->user());
         $violations = $this->validator->validateGroup($group)->violations();
         $mine = array_values(array_filter($violations, fn (Violation $violation): bool => ($violation->related['session_id'] ?? null) === $session->id));
         $groupWide = array_values(array_filter($violations, fn (Violation $violation): bool => ! isset($violation->related['session_id'])));
-        $blocked = $this->editability->blockedReasons([$group])[$group->id];
         $grid = WeekGrid::of($this->validator->stateFor($group->term_id, $group->modality_id)->profile($group->modality_id));
-        // GD-01: lo acomoda y le pone salón el departamento que imparte el grupo, no el de su materia.
-        $teaching = $group->teachingDepartment ?? $group->subject->department;
-        $department = $teaching?->name ?? $teaching?->code;
-        $editCampuses = SemesterBoardQuery::editableCampusesElsewhere($actor, $group);
 
         return [
             'id' => $session->id,
@@ -386,8 +380,7 @@ final class ScheduleEditorQuery
             'group' => ['id' => $group->id, 'label' => "{$group->subject->code} · {$group->code}", 'subject' => $group->subject->name, 'subject_id' => $group->subject_id, 'teacher' => $group->teacher?->name, 'teacher_id' => $group->teacher_id],
             'hard' => array_map(self::plain(...), array_values(array_filter($mine, self::isHard(...)))),
             'soft' => array_map(self::plain(...), array_values(array_filter([...$mine, ...$groupWide], fn (Violation $violation): bool => ! self::isHard($violation)))),
-            'editReason' => $blocked ?? ($gate->allows('editSessions', $group) ? null : $this->readOnlyReason($group->ownerCareer?->code ?? 'su carrera', $department, $editCampuses)),
-            'roomReason' => $blocked === null && $gate->allows('assignRoom', $group) ? null : "Lo asigna el jefe o el jefe de proyecto docente de {$department}",
+            ...$this->groupEditing($actor, $group),
             'days' => array_map(fn (array $day): array => ['id' => (string) $day['day'], 'name' => $day['name']], $grid->days),
             'starts' => $this->timeOptions(array_column($grid->blocks, 'starts_at'), Clock::of($session->starts_at)),
             'ends' => $this->timeOptions(array_column($grid->blocks, 'ends_at'), Clock::of($session->ends_at)),
@@ -395,7 +388,31 @@ final class ScheduleEditorQuery
     }
 
     /**
-     * El cajón de un grupo: su materia, quién imparte, capacidad, docente y sesiones, y sus horas.
+     * Por qué el actor no acomoda las sesiones del grupo (`editReason`: la carga que no se edita, o quiénes las acomodan)
+     * y por qué no le pone salón (`roomReason`: quiénes lo asignan); null si puede. GD-01: lo acomoda y le pone salón el
+     * departamento que imparte el grupo, no el de su materia.
+     *
+     * @return array{editReason: ?string, roomReason: ?string}
+     */
+    public function groupEditing(Actor $actor, Group $group): array
+    {
+        $withTrashed = fn (Relation $query) => $query->withTrashed();
+        $group->loadMissing(['subject' => $withTrashed, 'subject.department' => $withTrashed, 'teachingDepartment' => $withTrashed, 'ownerCareer' => $withTrashed]);
+        $gate = Gate::forUser($actor->user());
+        $blocked = $this->editability->blockedReasons([$group])[$group->id];
+        $teaching = $group->teachingDepartment ?? $group->subject->department;
+        $department = $teaching?->name ?? $teaching?->code;
+
+        return [
+            'editReason' => $blocked ?? ($gate->allows('editSessions', $group) ? null
+                : $this->readOnlyReason($group->ownerCareer?->code ?? 'su carrera', $department, SemesterBoardQuery::editableCampusesElsewhere($actor, $group))),
+            'roomReason' => $blocked === null && $gate->allows('assignRoom', $group) ? null : "Lo asigna el jefe o el jefe de proyecto docente de {$department}",
+        ];
+    }
+
+    /**
+     * El cajón de un grupo: su materia, quién imparte, capacidad, docente y sesiones (con su día), sus horas y la semana
+     * del perfil de su modalidad (días e inicios y fines de sus bloques) para su horario (D4).
      *
      * @return array<string, mixed>
      */
@@ -403,7 +420,8 @@ final class ScheduleEditorQuery
     {
         $withTrashed = fn (Relation $query) => $query->withTrashed();
         $group->load(['modality' => $withTrashed, 'subject' => $withTrashed, 'subject.department' => $withTrashed, 'teachingDepartment' => $withTrashed, 'teacher' => $withTrashed, 'sessions' => fn (Relation $query) => $query->orderBy('day')->orderBy('starts_at'), 'sessions.room' => $withTrashed]);
-        $short = array_column(WeekGrid::of($group->modality->profile)->days, 'short', 'day');
+        $grid = WeekGrid::of($group->modality->profile);
+        $short = array_column($grid->days, 'short', 'day');
 
         return [
             'id' => $group->id,
@@ -421,8 +439,10 @@ final class ScheduleEditorQuery
             'teacherId' => $group->teacher_id,
             'placed' => WeekGrid::hours((int) $group->sessions->sum('minutes')),
             'required' => $group->subject->theory_hours + $group->subject->practice_hours,
+            'grid' => ['days' => $grid->days, 'starts' => array_column($grid->blocks, 'starts_at'), 'ends' => array_column($grid->blocks, 'ends_at')],
             'sessions' => $group->sessions->map(fn (GroupSession $session): array => [
                 'id' => $session->id,
+                'weekday' => $session->day,
                 'day' => $short[$session->day] ?? (string) $session->day,
                 'hours' => WeekGrid::range(Clock::of($session->starts_at), Clock::of($session->ends_at)),
                 'kind' => $session->kind->label(),
