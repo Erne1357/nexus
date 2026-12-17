@@ -103,6 +103,7 @@ use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
 use App\Modules\Staffing\Queries\HomeDestinationQuery;
+use App\Modules\Staffing\Queries\LoadValidationPanelsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
@@ -112,6 +113,7 @@ use App\Modules\Staffing\Rules\RankingWindowSizes;
 use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -158,6 +160,8 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        // `scoped` (Octane): lo leído para «Mi puesto» vale para una petición.
+        $this->app->scoped(LoadValidationPanelsQuery::class);
         $this->app->bind(PendingPlacements::class, ChosenAlternativePlacementsQuery::class);
         $this->app->bind(TeacherWeeklyLoad::class, TeacherWeeklyLoadQuery::class);
         $this->app->bind(SelectionQueueMembership::class, SelectionQueueMembershipQuery::class);
@@ -166,12 +170,27 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         $this->app->bind(HomeDestination::class, HomeDestinationQuery::class);
     }
 
+    /**
+     * «Mi puesto» (MN-12, tarea 1.229): el jefe y el JPD ven sus grupos por revisar, las observaciones de coordinación por
+     * atender y los grupos que cambiaron después de revisarlos, con «Grupos revisados»; la coordinadora, validar su
+     * carga o que cambió desde que la validó, con «Observaciones atendidas». LoadValidationPanelsQuery aplica el alcance.
+     */
+    public function positionPanels(): array
+    {
+        return [
+            'pending' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->pending($context)],
+            'progress' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->progress($context)],
+        ];
+    }
+
     public function boot(): void
     {
         parent::boot();
 
         // IN-03 (1.85): el Resumen del docente es el tablero de Staffing (Core no lo conoce: lo pinta con HomePanels).
         $this->app->make(HomePanels::class)->register('docente', 'staffing::components.teacher-summary', 'Tus clases de hoy, tu carga y lo que necesita tu atención.');
+
+        Event::listen(RequestHandled::class, fn () => $this->app->make(LoadValidationPanelsQuery::class)->forget());
 
         foreach (self::REFRESH_LOADS_ON as $event) {
             Event::listen($event, QueueTeacherLoadRefresh::class);
