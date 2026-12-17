@@ -91,9 +91,9 @@ final class LoadValidationPanelsQuery
 
             return [
                 'pending' => [
-                    new PendingWork('grupos por revisar', $review->missingCounts()['pending'], $route, $params + ['revision' => 'por-revisar'], 'info', true),
-                    new PendingWork('observaciones de coordinación por atender', $review->pendingObservations(), $route, $params + ['revision' => 'con-observacion'], 'warning'),
-                    new PendingWork('grupos cambiaron después de revisarlos', $review->changedCount(), $route, $params + ['revision' => 'cambiaron'], 'warning'),
+                    new PendingWork(self::plural($review->missingCounts()['pending'], 'grupo por revisar', 'grupos por revisar'), $review->missingCounts()['pending'], $route, $params + ['revision' => 'por-revisar'], 'info', true),
+                    new PendingWork(self::plural($review->pendingObservations(), 'observación de coordinación por atender', 'observaciones de coordinación por atender'), $review->pendingObservations(), $route, $params + ['revision' => 'con-observacion'], 'warning'),
+                    new PendingWork(self::plural($review->changedCount(), 'grupo cambió después de revisarlo', 'grupos cambiaron después de revisarlos'), $review->changedCount(), $route, $params + ['revision' => 'cambiaron'], 'warning'),
                 ],
                 'progress' => [new ProgressMetric('Grupos revisados', $review->reviewed(), $review->total())],
             ];
@@ -128,11 +128,11 @@ final class LoadValidationPanelsQuery
                 $attended += count($load->observations) - $load->pendingObservations();
 
                 if ($load->validation === null) {
-                    $pending[] = new PendingWork("Validar la carga de {$career->code}", 1, $route, $params, 'info', true);
+                    $pending[] = new PendingWork("carga de {$career->code} por validar", 1, $route, $params, 'info', true);
                 } elseif ($load->changedSinceValidation()) {
                     $changes = $load->validationChanges ?? ['changed' => [], 'added' => [], 'canceled' => []];
                     $count = count($changes['changed']) + count($changes['added']) + count($changes['canceled']);
-                    $pending[] = new PendingWork('La carga cambió desde tu validación', $count, $route, $params + ['segmento' => 'cambiaron'], 'warning');
+                    $pending[] = new PendingWork(self::plural($count, 'grupo cambió desde tu validación', 'grupos cambiaron desde tu validación'), $count, $route, $params + ['segmento' => 'cambiaron'], 'warning');
                 }
             }
         }
@@ -141,5 +141,11 @@ final class LoadValidationPanelsQuery
             'pending' => $pending,
             'progress' => $observations === 0 ? [] : [new ProgressMetric('Observaciones atendidas', $attended, $observations)],
         ];
+    }
+
+    /** El texto del pendiente concuerda con su cifra: «1 grupo por revisar», «3 grupos por revisar». */
+    private static function plural(int $count, string $one, string $many): string
+    {
+        return $count === 1 ? $one : $many;
     }
 }

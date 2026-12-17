@@ -71,12 +71,12 @@ it('MN-12: el jefe ve las observaciones de coordinación por atender y los grupo
     [$pending, $progress] = loadPanelsFor($this->jefe, Role::JefeDepartamento);
     $byLabel = collect($pending)->keyBy('label');
 
-    expect($byLabel['grupos por revisar']->count)->toBe(1)
-        ->and($byLabel['observaciones de coordinación por atender']->count)->toBe(1)
-        ->and($byLabel['observaciones de coordinación por atender']->tone)->toBe('warning')
-        ->and($byLabel['observaciones de coordinación por atender']->params['revision'])->toBe('con-observacion')
-        ->and($byLabel['grupos cambiaron después de revisarlos']->count)->toBe(1)
-        ->and($byLabel['grupos cambiaron después de revisarlos']->params['revision'])->toBe('cambiaron')
+    expect($byLabel['grupo por revisar']->count)->toBe(1)
+        ->and($byLabel['observación de coordinación por atender']->count)->toBe(1)
+        ->and($byLabel['observación de coordinación por atender']->tone)->toBe('warning')
+        ->and($byLabel['observación de coordinación por atender']->params['revision'])->toBe('con-observacion')
+        ->and($byLabel['grupo cambió después de revisarlo']->count)->toBe(1)
+        ->and($byLabel['grupo cambió después de revisarlo']->params['revision'])->toBe('cambiaron')
         ->and($pending[0]->primary)->toBeTrue()
         ->and([$progress[0]->value, $progress[0]->total])->toBe([1, 2]);
 });
@@ -90,18 +90,18 @@ it('MN-12: con todo revisado el jefe no ve pendientes y el medidor queda complet
         ->and([$progress[0]->value, $progress[0]->total])->toBe([2, 2]);
 });
 
-it('MN-12: la coordinadora sin validar ve «Validar la carga de ISC» como pendiente principal', function () {
+it('MN-12: la coordinadora sin validar ve «carga de ISC por validar» como pendiente principal', function () {
     [$pending, $progress] = loadPanelsFor($this->coordinator, Role::Coordinador);
 
     expect($pending)->toHaveCount(1)
-        ->and($pending[0]->label)->toBe('Validar la carga de ISC')
+        ->and($pending[0]->label)->toBe('carga de ISC por validar')
         ->and($pending[0]->route)->toBe('staffing.validation.career')
         ->and($pending[0]->params['carrera'])->toBe('ISC')
         ->and($pending[0]->primary)->toBeTrue()
         ->and($progress)->toBe([]);
 });
 
-it('MN-12: validada y sin cambios no hay pendiente; si cambió, «La carga cambió desde tu validación»', function () {
+it('MN-12: validada y sin cambios no hay pendiente; si cambió, «grupo cambió desde tu validación» (en singular con uno)', function () {
     app(ValidateCareerLoad::class)->handle($this->coordinator, $this->world->term->id, $this->modality->id, $this->isc);
 
     expect(loadPanelsFor($this->coordinator, Role::Coordinador)[0])->toBe([]);
@@ -110,7 +110,7 @@ it('MN-12: validada y sin cambios no hay pendiente; si cambió, «La carga cambi
     [$pending] = loadPanelsFor($this->coordinator, Role::Coordinador);
 
     expect($pending)->toHaveCount(1)
-        ->and($pending[0]->label)->toBe('La carga cambió desde tu validación')
+        ->and($pending[0]->label)->toBe('grupo cambió desde tu validación')
         ->and($pending[0]->tone)->toBe('warning')
         ->and($pending[0]->count)->toBe(1)
         ->and($pending[0]->params['segmento'])->toBe('cambiaron');
