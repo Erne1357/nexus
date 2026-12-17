@@ -52,6 +52,7 @@ use App\Modules\AcademicLoad\Notifications\ReanalysisAvailable;
 use App\Modules\AcademicLoad\Policies\DemandBoardPolicy;
 use App\Modules\AcademicLoad\Policies\ForecastEvaluationPolicy;
 use App\Modules\AcademicLoad\Policies\PublishedExportPolicy;
+use App\Modules\AcademicLoad\Queries\CurrentLoadMomentQuery;
 use App\Modules\AcademicLoad\Queries\DemandBoard;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\AcademicLoad\Queries\LoadStagesQuery;
@@ -65,6 +66,7 @@ use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\CatalogValidation\Events\CatalogReviewReopening;
 use App\Modules\CatalogValidation\Events\LoadStatusesRequested;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -139,6 +141,7 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
         parent::register();
 
         $this->app->bind(LoadStages::class, LoadStagesQuery::class);
+        $this->app->bind(CurrentLoadMoment::class, CurrentLoadMomentQuery::class);
     }
 
     public function boot(): void

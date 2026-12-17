@@ -5,10 +5,12 @@ namespace App\Modules\Core;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\AuthorizationSnapshots;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\DefaultScopeLabels;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Authorization\LoadStages;
+use App\Modules\Core\Authorization\NoCurrentLoadMoment;
 use App\Modules\Core\Authorization\NoLoadStages;
 use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\PermissionGrantRules;
@@ -240,6 +242,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Sin estado: las etapas de la carga del jefe y del JPD (MN-06). AcademicLoad lo reemplaza con sus cargas.
         $this->app->bindIf(LoadStages::class, NoLoadStages::class);
+        $this->app->bindIf(CurrentLoadMoment::class, NoCurrentLoadMoment::class);
 
         // Singleton porque es inmutable: los parámetros que declaran los módulos, sin valores ni nada de la petición.
         $this->app->singleton(SettingRegistry::class, fn (Application $app): SettingRegistry => SettingRegistry::fromModules(
