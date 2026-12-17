@@ -17,7 +17,7 @@
             @endforeach
         </div>
         <div data-testid="pending-toggle">
-            <x-checkbox wire:model.live="onlyPending" :label="'Solo pendientes ('.$guidelineList['counts']['pending'].')'" hint="Artículos que Nexus aún no cubre o están por revisar" />
+            <x-checkbox wire:model.live="onlyPending" :label="'Solo con pendientes ('.$guidelineList['counts']['pending'].')'" hint="Documentos con artículos que Nexus aún no cubre o que están por revisar" />
         </div>
     </div>
 
@@ -46,7 +46,7 @@
     @empty
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="guidelines-empty">
             <p class="font-semibold">Ningún documento coincide.</p>
-            <p class="mt-1 text-sm text-neutral">Cambia la búsqueda, la vigencia o «Solo pendientes».</p>
+            <p class="mt-1 text-sm text-neutral">Cambia la búsqueda, la vigencia o «Solo con pendientes».</p>
         </div>
     @endforelse
 </section>

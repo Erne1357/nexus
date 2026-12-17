@@ -8,7 +8,7 @@ La pestaña **Lineamientos** de «Reglas de la carga» marca cada artículo con 
 - 1 sin aplicación (Reglamento docente, art. 154);
 - 2 «Por revisar» (arts. 155 y 156 del Reglamento docente, tope de HC-24, issue [#1185](https://github.com/Erne1357/nexus/issues/1185)).
 
-Los artículos de documentos sustituidos no cuentan: ya no se aplican. En la pestaña, «Solo pendientes» deja ver solo estos artículos, y cada uno enlaza al issue de su bloque.
+Los artículos de documentos sustituidos no cuentan: ya no se aplican. En la pestaña, «Solo con pendientes» deja ver solo los documentos con estos artículos, y dentro de cada uno solo ellos, y cada uno enlaza al issue de su bloque.
 
 ## Bloques
 
