@@ -1,0 +1,78 @@
+<?php
+
+use App\Modules\Academic\Models\Department;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\Stage;
+use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\Term;
+use App\Modules\Core\Models\TermStage;
+use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\UnavailablePageQuery;
+
+/*
+| MN-02 y MN-06 (tarea 1.204): una pantalla del menú cerrada por el periodo o por la etapa responde 403 con su página dentro del
+| shell (nombre, motivo y ayuda); un 403 de permiso conserva la página de siempre. Supuesto por confirmar.
+*/
+
+beforeEach(function () {
+    departmentHeadFocus(false);
+    $this->campus = Campus::factory()->create(['code' => 'C2']);
+    $this->term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
+    $this->sistemas = Department::factory()->create(['code' => 'SC', 'name' => 'Sistemas y Computación']);
+    $this->scope = ['campus_id' => $this->campus->id, 'department_id' => $this->sistemas->id];
+});
+
+function jpdWithLoadIn(LoadStatus $status): User
+{
+    CatalogReview::factory()->for(test()->term)->create();
+    AcademicLoad::factory()->for(test()->term)->inStatus($status)->create(['department_id' => test()->sistemas->id]);
+
+    return User::factory()->withRole(Role::JefeProyectoDocente, test()->scope)->create();
+}
+
+it('una pantalla cerrada por la etapa muestra su nombre, su motivo y la ayuda dentro del shell, con 403', function () {
+    actingAsRole(jpdWithLoadIn(LoadStatus::Closed), Role::JefeProyectoDocente);
+
+    $response = $this->get(route('scheduling.editor'))->assertForbidden();
+    $page = domOf($response);
+
+    expect($page->getElementById('nexus-menu'))->not->toBeNull()
+        ->and(textOf($page->querySelector('[data-testid="unavailable-page"]')))->toContain('Horarios', UnavailablePageQuery::STAGE_REASON, 'ya está cerrada');
+});
+
+it('una pantalla cerrada por el periodo muestra el motivo de whyUnavailable', function () {
+    actingAsRole(jpdWithLoadIn(LoadStatus::Published), Role::JefeProyectoDocente);
+
+    $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
+
+    expect($page)->not->toBeNull()
+        ->and($page['title'])->toBe('Horarios')
+        ->and($page['reason'])->toBe('No hay carga en curso en Ene-Jun 2027')
+        ->and($page['hint'])->toContain('ya está publicada');
+});
+
+it('un 403 de permiso sin motivo de periodo ni etapa conserva la página de siempre', function () {
+    actingAsRole(User::factory()->withRole(Role::Alumno)->create(), Role::Alumno);
+
+    $response = $this->get(route('scheduling.editor'))->assertForbidden();
+
+    expect(domOf($response)->querySelector('[data-testid="unavailable-page"]'))->toBeNull();
+    expect($response->getContent())->toContain('403');
+
+    auth()->logout();
+    expect(app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class)))->toBeNull();
+});
+
+it('Horarios antes de su etapa dice cuándo abre', function () {
+    $opens = now()->addDays(10)->startOfDay();
+    TermStage::factory()->create(['term_id' => $this->term->id, 'modality_id' => null, 'stage' => Stage::Scheduling, 'starts_on' => $opens, 'ends_on' => $opens->copy()->addDays(5)]);
+    actingAsRole(User::factory()->withRole(Role::JefeProyectoDocente, $this->scope)->create(), Role::JefeProyectoDocente);
+
+    $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
+
+    expect($page['hint'])->toContain('Horarios abre en la etapa Horarios y cupos, el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'), 'revisa la carga de tu departamento en «Validar la carga»');
+});
