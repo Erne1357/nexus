@@ -2,12 +2,14 @@
     La semana en celular (menos de 768 px): los días del perfil en botones («L», «M», «Mi»…, con sus horas ocupadas) y
     la lista de horas de cada día; el navegador muestra la del día elegido (`day` de `scheduleEditor`, en `?dia=`), sin
     ir al servidor. Cada hora lleva las sesiones que empiezan en ella. Con un grupo elegido, toda hora donde el grupo no
-    tiene sesión dice si cabe («Cabe · colocar una hora»), si se guarda con aviso («Aviso: …»), si choca (también sobre
-    la sesión de otro grupo) o si no se puede, y tocarla coloca; sin grupo, las horas que una sesión cubre no llevan renglón y las libres dicen «Libre» o la
+    tiene sesión dice si cabe («Cabe · colocar lunes a jueves»), si se guarda con aviso («Aviso: …»), si choca (también sobre
+    la sesión de otro grupo) o si no se puede, y tocarla coloca esa hora en cada día marcado en los chips «Días» de la
+    barra (D3, `placePattern`); sin grupo, las horas que una sesión cubre no llevan renglón y las libres dicen «Libre» o la
     disponibilidad del docente o el bloqueo del salón.
 --}}
 @php
     $title = $selected ? $selected['subject']['code'].' · '.$selected['code'] : '';
+    $patternWhen = ($patternLabel ?? '') === '' ? '' : ' '.$patternLabel;
 @endphp
 <div class="grid gap-2.5 md:hidden" data-testid="day-list" data-day-list>
     <div class="grid grid-cols-(--days) gap-1.5" style="--days: repeat({{ count($grid->days) }}, minmax(0, 1fr))" role="group" aria-label="Día">
@@ -36,11 +38,11 @@
                         @endforeach
 
                         @if ($cell && $canPlace && $cell['state'] !== 'blocked')
-                            <button type="button" wire:click="place('{{ $selected['id'] }}', {{ $day['day'] }}, '{{ $row['block']['starts_at'] }}')"
+                            <button type="button" wire:click="placePattern('{{ $selected['id'] }}', '{{ $row['block']['starts_at'] }}', {{ $day['day'] }})"
                                 @class(['flex h-11 w-full min-w-0 items-center gap-2 rounded-field px-2.5 text-left font-medium', $fills[$cell['state']]])
-                                aria-label="Colocar {{ $title }} el {{ mb_strtolower($day['name']) }} a las {{ $row['block']['label'] }}{{ match ($cell['state']) { 'warns' => ', con aviso: '.$cell['why'], 'clash' => ', con choque: '.$cell['why'], default => '' } }}">
+                                aria-label="Colocar {{ $title }}{{ $patternWhen }} a las {{ $row['block']['label'] }}{{ match ($cell['state']) { 'warns' => '; el '.mb_strtolower($day['name']).', con aviso: '.$cell['why'], 'clash' => '; el '.mb_strtolower($day['name']).', con choque: '.$cell['why'], default => '' } }}">
                                 <x-icon :name="match ($cell['state']) { 'fits' => 'o-plus', 'warns' => 'o-exclamation-triangle', default => 'o-x-circle' }" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="truncate">{{ match ($cell['state']) { 'fits' => 'Cabe · colocar una hora', 'warns' => 'Aviso: '.$cell['why'], default => 'Choca: '.$cell['why'] } }}</span>
+                                <span class="truncate">{{ match ($cell['state']) { 'fits' => $patternWhen === '' ? 'Cabe · marca los días' : 'Cabe · colocar'.$patternWhen, 'warns' => 'Aviso: '.$cell['why'], default => 'Choca: '.$cell['why'] } }}</span>
                             </button>
                         @elseif ($cell)
                             <div @class(['flex h-11 min-w-0 items-center gap-2 rounded-field px-2.5', $fills[$cell['state']]])>

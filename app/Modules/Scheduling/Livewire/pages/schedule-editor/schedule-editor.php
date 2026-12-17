@@ -6,6 +6,8 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Support\WeekGrid;
+use App\Modules\Scheduling\Actions\Sessions\PatternResult;
+use App\Modules\Scheduling\Actions\Sessions\PlaceGroupPattern;
 use App\Modules\Scheduling\Actions\Sessions\PlaceGroupSession;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
 use App\Modules\Scheduling\Models\Group;
@@ -27,7 +29,9 @@ use Mary\Traits\Toast;
  * DESIGN.md, "Editor de horarios"; reglas-de-negocio.md, "Editor de horarios"). Se trabaja una carrera, una de sus
  * retículas y un semestre del periodo y campus activos (fijos al abrir la página, como la disponibilidad): a la
  * izquierda la bandeja de grupos por materia y los choques del semestre; a la derecha la semana. Elegir un grupo pinta
- * dónde cabe y tocar una celda coloca un bloque (PlaceGroupSession). La semana también se ve por docente o por salón.
+ * dónde cabe y marca en la barra los días de su patrón (D3, «Colocar por patrón»: chips L M Mi J V que se prenden y
+ * apagan); tocar una celda coloca un bloque a esa hora en cada día marcado (PlaceGroupPattern). La semana también se ve
+ * por docente o por salón.
  * Todo lo que pinta sale de ScheduleEditorQuery, que memoriza por petición el semestre y el encaje.
  *
  * Los cajones son componentes aparte (`scheduling::components.session-drawer` y `.group-drawer`): abrirlos no vuelve a
@@ -111,6 +115,19 @@ new #[Title('Horarios')] class extends Component
 
     #[Locked]
     public ?string $message = null;
+
+    /**
+     * D3: los días marcados en la barra para colocar el grupo elegido por patrón. Al elegir un grupo los marca su patrón
+     * (ScheduleEditorQuery::patternDays()); los cambian toggleDay() y placePattern().
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $patternDays = [];
+
+    /** El grupo de esos días: si el elegido cambia, with() los vuelve a marcar. */
+    #[Locked]
+    public string $patternFor = '';
 
     public function mount(Actor $context, ScheduleEditorQuery $editor): void
     {
@@ -327,6 +344,90 @@ new #[Title('Horarios')] class extends Component
     }
 
     /**
+     * D3: prende o apaga el chip de un día del patrón del grupo elegido; solo los días del perfil de su modalidad.
+     */
+    public function toggleDay(int $day): void
+    {
+        if ($this->groupId === '') {
+            return;
+        }
+
+        [$term, $campus, $editor] = $this->context();
+        $group = $editor->groupOrFail($term, $campus, $this->groupId);
+
+        if (! in_array($day, $group->modality()->withTrashed()->firstOrFail()->profile->days, true)) {
+            return;
+        }
+
+        $days = in_array($day, $this->patternDays, true) ? array_diff($this->patternDays, [$day]) : [...$this->patternDays, $day];
+        sort($days);
+        [$this->patternDays, $this->patternFor] = [array_values($days), $group->id];
+    }
+
+    /**
+     * D3: coloca el grupo a esa hora en cada día marcado, un bloque por día, teoría y luego práctica (PlaceGroupPattern).
+     * Los días que no se guardan (HC-01, HC-02, encimarse con el grupo) se saltan: el aviso dice cuáles y por qué y solo
+     * sus chips quedan marcados, para colocarlos a otra hora; si todo se colocó, los chips vuelven al patrón de lo que
+     * falta. Avisa el choque si el grupo rompe una regla dura que antes no rompía, aunque no nombre la sesión (HC-08).
+     * `$from` es el día de la celda tocada: el foco queda en la sesión que resultó ese día.
+     */
+    public function placePattern(string $groupId, string $startsAt, PlaceGroupPattern $place, int $from = 0): void
+    {
+        [$term, $campus, $editor, $context] = $this->context();
+        $group = $editor->groupOrFail($term, $campus, $groupId);
+        $this->authorize('editSessions', $group);
+
+        $block = collect(WeekGrid::of($group->modality()->withTrashed()->firstOrFail()->profile)->blocks)->firstWhere('starts_at', $startsAt);
+        $days = $group->id === $this->patternFor ? $this->patternDays : $editor->patternDays($group);
+
+        if ($block === null || $days === []) {
+            $this->error('No se colocó', e($block === null ? 'Esa hora no está en el horario de la modalidad.' : 'Marca en «Días» al menos un día para colocar el grupo.'));
+
+            return;
+        }
+
+        $placement = $editor->placement($group);
+        $before = $editor->hardSignatures($group);
+
+        try {
+            $result = $place->handle($group, $days, $block['starts_at'], $context->user());
+        } catch (ValidationException $exception) {
+            $this->error('No se colocó', e((string) collect($exception->errors())->flatten()->first()));
+
+            return;
+        }
+
+        $editor->forget();
+        $this->groupId = $group->id;
+        $this->patternFor = $group->id;
+        $this->patternDays = $result->skipped !== [] ? array_keys($result->skipped) : $editor->patternDays($group);
+
+        if ($result->placed === []) {
+            $this->error('No se colocó', e($this->skippedNote($result)));
+
+            return;
+        }
+
+        $this->dispatch('editor-placed', id: ($result->sessions[$from] ?? array_values($result->sessions)[0])->id);
+
+        $title = 'Colocado '.Minutes::dayList($result->placed).' a las '.$block['label'];
+        $clash = $result->validation === null ? null : $editor->firstNewHard($before, $result->validation->violations());
+        $notes = array_filter([
+            $result->skipped === [] ? null : $this->skippedNote($result).(count($result->skipped) === 1 ? ' Su chip sigue marcado para colocarlo a otra hora.' : ' Sus chips siguen marcados para colocarlos a otra hora.'),
+            $clash === null ? null : "Con choque: {$clash->message} · {$clash->rule}",
+        ]);
+
+        if ($notes !== []) {
+            $this->warning($title, e(implode(' ', $notes)));
+
+            return;
+        }
+
+        $hours = WeekGrid::hours($placement['minutes'] + count($result->placed) * (Minutes::of($block['ends_at']) - Minutes::of($block['starts_at'])));
+        $this->success($title, e("{$placement['label']} · {$hours} de {$placement['required']} h"));
+    }
+
+    /**
      * Un cajón guardó o quitó una sesión, o cambiaron los cupos o el salón: se vuelve a pintar con lo guardado (si el
      * grupo elegido ya no es del semestre, la selección se suelta al pintar).
      */
@@ -364,6 +465,13 @@ new #[Title('Horarios')] class extends Component
             $this->groupId = '';
         }
 
+        // D3: un grupo recién elegido marca su patrón; por docente o por salón el elegido sigue con sus días.
+        if (($data['selected'] ?? null) !== null && $this->patternFor !== $data['selected']['id']) {
+            [$this->patternDays, $this->patternFor] = [$editor->patternDaysOf($term, $data['selected']), $data['selected']['id']];
+        } elseif ($this->groupId === '') {
+            [$this->patternDays, $this->patternFor] = [[], ''];
+        }
+
         $days = isset($data['grid']) ? array_column($data['grid']->days, 'day') : [1];
 
         return [
@@ -376,10 +484,36 @@ new #[Title('Horarios')] class extends Component
             'campusCode' => $campus->code,
             'firstDay' => $days[0],
             'mobileDay' => in_array((int) $this->day, $days, true) ? (int) $this->day : $days[0],
+            // Los días se pasan aquí: Livewire lee las propiedades para la vista antes de with(), que los acaba de marcar.
+            'patternDays' => $this->patternDays,
+            'patternLabel' => Minutes::dayList($this->patternDays),
             'chainClasses' => WeekGrid::CHAINS,
             'fills' => WeekGrid::FILLS,
             'placements' => $placements,
         ];
+    }
+
+    /**
+     * Por qué se saltaron días del patrón: «El jueves no: <mensaje>», un renglón por mensaje (los días con el mismo
+     * mensaje, juntos: «Lunes y martes no: …»); si todos se saltaron por lo mismo, solo el mensaje.
+     */
+    private function skippedNote(PatternResult $result): string
+    {
+        $byMessage = [];
+
+        foreach ($result->skipped as $day => $message) {
+            $byMessage[rtrim($message, '.').'.'][] = $day;
+        }
+
+        if ($result->placed === [] && count($byMessage) === 1) {
+            return array_key_first($byMessage);
+        }
+
+        return implode(' ', array_map(
+            fn (string $message, array $days): string => (count($days) === 1 ? 'El '.Minutes::dayList($days) : ucfirst(Minutes::dayList($days))).' no: '.$message,
+            array_keys($byMessage),
+            $byMessage,
+        ));
     }
 
     /**

@@ -178,14 +178,39 @@ final class ScheduleEditorQuery
     public function placement(Group $group): array
     {
         $group->load(['subject' => fn (Relation $query) => $query->withTrashed(), 'sessions']);
-        $theory = $group->sessions->filter(fn (GroupSession $session): bool => $session->kind === SessionKind::Teoria)->sum('minutes');
 
         return [
             'label' => "{$group->subject->code} · {$group->code}",
-            'kind' => $group->subject->practice_hours > 0 && $theory >= $group->subject->theory_hours * 60 ? SessionKind::Practica : SessionKind::Teoria,
+            'kind' => SessionRules::nextKind($group),
             'minutes' => (int) $group->sessions->sum('minutes'),
             'required' => $group->subject->theory_hours + $group->subject->practice_hours,
         ];
+    }
+
+    /**
+     * Los días que la barra marca para colocar el grupo por patrón (D3; PS-01 y PS-03): los primeros días del perfil de
+     * su modalidad sin sesión del grupo, una hora por día, tantos como horas le faltan (a lo más, los días del perfil).
+     * Un grupo con todas sus horas no marca ninguno.
+     *
+     * @return list<int>
+     */
+    public function patternDays(Group $group): array
+    {
+        $placement = $this->placement($group);
+
+        return $this->pattern($group->term_id, $group->modality_id, $placement['required'] * 60 - $placement['minutes'], $group->sessions->pluck('day')->all());
+    }
+
+    /**
+     * patternDays() de un grupo del semestre con lo que el tablero ya leyó (SemesterBoardQuery), sin otra consulta: lo
+     * que la página marca al elegirlo.
+     *
+     * @param  array<string, mixed>  $group
+     * @return list<int>
+     */
+    public function patternDaysOf(Term $term, array $group): array
+    {
+        return $this->pattern($term->id, $group['modality_id'], (int) round(($group['required_hours'] - $group['placed_hours']) * 60), array_column($group['sessions'], 'day'));
     }
 
     /**
@@ -536,6 +561,19 @@ final class ScheduleEditorQuery
         $board = app(SemesterBoardQuery::class, ['validator' => $this->validator])->for($term, $campus, $modality, $career, $plan, $semester, $actor);
 
         return ['message' => null, 'career' => $career, 'plans' => $plans, 'plan' => $plan, 'semesters' => $semesters, 'semester' => $semester, 'board' => $board];
+    }
+
+    /**
+     * Los primeros días del perfil de la modalidad sin sesión del grupo, uno por hora que le falta (PS-01, PS-03).
+     *
+     * @param  list<int>  $taken  los días donde el grupo ya tiene sesión
+     * @return list<int>
+     */
+    private function pattern(string $termId, string $modalityId, int $missingMinutes, array $taken): array
+    {
+        $days = $this->validator->stateFor($termId, $modalityId)->profile($modalityId)->days;
+
+        return array_slice(array_values(array_diff($days, $taken)), 0, (int) ceil(max(0, $missingMinutes) / 60));
     }
 
     /**

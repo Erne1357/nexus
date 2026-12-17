@@ -319,7 +319,7 @@ describe('coordinador de la carrera dueña', function () {
         GroupSession::factory()->for($this->dataGroup)->on(1, '07:00', '09:00')->create();
 
         $list = domOf(editorAs($this->coordinator)->call('pick', $this->calcGroup->id))->querySelector('[data-testid=day-list] [data-day="1"]');
-        $eight = $list?->querySelector('button[aria-label^="Colocar ACF-0904 · A el lunes a las 8:00"]');
+        $eight = $list?->querySelector('button[aria-label^="Colocar ACF-0904 · A lunes y martes a las 8:00"]');
 
         expect($eight)->not->toBeNull()
             ->and(textOf($list))->toContain('AED-1026 · B');
@@ -393,7 +393,7 @@ describe('coordinador de la carrera dueña', function () {
         expect($cell?->tagName)->toBe('BUTTON')
             ->and($cell?->getAttribute('data-fit'))->toBe('warns')
             ->and($cell?->getAttribute('aria-disabled'))->toBeNull()
-            ->and($cell?->getAttribute('wire:click'))->toBe("place('{$this->calcGroup->id}', 2, '09:00')")
+            ->and($cell?->getAttribute('wire:click'))->toBe("placePattern('{$this->calcGroup->id}', '09:00', 2)")
             ->and($cell?->getAttribute('data-why'))->toStartWith('Aviso: Se empalma con Estructura de Datos, grupo B')->toEndWith(' · HC-03')
             ->and(textOf(domOf($page)->querySelector('[data-testid=selection-bar]')))->toContain('Aviso: se guarda con aviso');
 
@@ -1119,5 +1119,176 @@ describe('Por materia (D1, D2)', function () {
 
     it('negativa de alcance: el docente no entra a Por materia', function () {
         editorAs(User::factory()->withRole(Role::Docente)->create(), ['vista' => 'materia'])->assertForbidden();
+    });
+});
+
+/**
+ * El docente del grupo ya da Química a las 10:00 los días dados (HC-01).
+ *
+ * @param  list<int>  $days
+ */
+function patternEditorBusy(Group $group, array $days): void
+{
+    $teacher = Teacher::factory()->create(['name' => 'Ana Pérez']);
+    $group->update(['teacher_id' => $teacher->id]);
+    $busy = Group::factory()->create(['term_id' => test()->term->id, 'campus_id' => test()->otherCampus->id, 'teacher_id' => $teacher->id, 'code' => 'F',
+        'subject_id' => Subject::factory()->create(['name' => 'Química'])->id]);
+
+    foreach ($days as $day) {
+        GroupSession::factory()->for($busy)->on($day, '10:00', '11:00')->create();
+    }
+}
+
+/**
+ * Los chips de días de la barra como «L:true».
+ *
+ * @return list<string>
+ */
+function patternChipsOf(Testable $page): array
+{
+    return array_map(fn (Element $chip): string => textOf($chip).':'.$chip->getAttribute('aria-pressed'), [...domOf($page)->querySelectorAll('[data-testid=pattern-days] button')]);
+}
+
+describe('Colocar por patrón (D3)', function () {
+    beforeEach(function () {
+        // Un grupo de 4 h: su patrón es lunes a jueves (PS-01).
+        $this->networks = editorGroup(editorSubject('SCD-1021', 'Redes de Computadoras', $this->sc, theory: 4), 'C');
+    });
+
+    it('elegir un grupo de 4 h marca lunes a jueves en los chips de días, cada uno con su nombre y su estado (PS-01)', function () {
+        $page = editorAs($this->coordinator)->call('pick', $this->networks->id)->assertSet('patternDays', [1, 2, 3, 4]);
+        $monday = domOf($page)->querySelector('[data-testid=pattern-days] button');
+
+        expect(patternChipsOf($page))->toBe(['L:true', 'M:true', 'Mi:true', 'J:true', 'V:false'])
+            ->and($monday?->getAttribute('aria-label'))->toBe('Lunes')
+            ->and($monday?->getAttribute('wire:click'))->toBe('toggleDay(1)')
+            ->and(textOf(domOf($page)->querySelector('[data-testid=selection-bar]')))->toContain('Días');
+    });
+
+    it('un grupo con 2 sesiones ya puestas marca solo los días que faltan (Review Focus 2)', function () {
+        GroupSession::factory()->for($this->networks)->on(1, '07:00', '08:00')->create();
+        GroupSession::factory()->for($this->networks)->on(2, '07:00', '08:00')->create();
+
+        editorAs($this->coordinator)->call('pick', $this->networks->id)->assertSet('patternDays', [3, 4])
+            ->call('placePattern', $this->networks->id, '10:00');
+
+        expect(editorSessionsOf($this->networks))->toBe(['1 07:00-08:00 teoria', '2 07:00-08:00 teoria', '3 10:00-11:00 teoria', '4 10:00-11:00 teoria']);
+    });
+
+    it('los chips se prenden y apagan, solo con los días del perfil de la modalidad', function () {
+        editorAs($this->coordinator)->call('pick', $this->networks->id)
+            ->call('toggleDay', 5)->assertSet('patternDays', [1, 2, 3, 4, 5])
+            ->call('toggleDay', 1)->assertSet('patternDays', [2, 3, 4, 5])
+            ->call('toggleDay', 6)->assertSet('patternDays', [2, 3, 4, 5]);
+    });
+
+    it('elegir otro grupo vuelve a marcar su patrón', function () {
+        editorAs($this->coordinator)->call('pick', $this->networks->id)->call('toggleDay', 5)
+            ->call('pick', $this->calcGroup->id)->assertSet('patternDays', [1, 2]);
+    });
+
+    it('al ver por docente y volver al semestre, el grupo elegido conserva sus chips; quitar la selección los suelta', function () {
+        editorAs($this->coordinator)->call('pick', $this->networks->id)->call('toggleDay', 5)
+            ->call('setView', 'docente')->call('setView', 'semestre')->assertSet('patternDays', [1, 2, 3, 4, 5])
+            ->call('clearSelection')->assertSet('patternDays', []);
+    });
+
+    it('la celda coloca por patrón: llama a placePattern con su hora y su día, dice los días marcados y lleva su fantasma', function () {
+        $cell = domOf(editorAs($this->coordinator)->call('pick', $this->networks->id))->querySelector('[data-testid=week] [data-cell="2|10:00"]');
+
+        expect($cell?->getAttribute('wire:click'))->toBe("placePattern('{$this->networks->id}', '10:00', 2)")
+            ->and($cell?->getAttribute('aria-label'))->toBe('Colocar SCD-1021 · C lunes a jueves a las 10:00')
+            ->and(textOf($cell?->querySelector('[data-ghost]')))->toContain('SCD-1021 · C', 'Cabe');
+    });
+
+    it('coloca en los días marcados y el aviso dice «Colocado lunes a jueves a las 10:00»; los chips quedan sin marcar', function () {
+        $page = editorAs($this->coordinator)->call('pick', $this->networks->id)->call('placePattern', $this->networks->id, '10:00', 2);
+
+        expect(editorSessionsOf($this->networks))->toBe(['1 10:00-11:00 teoria', '2 10:00-11:00 teoria', '3 10:00-11:00 teoria', '4 10:00-11:00 teoria'])
+            ->and(lastToastOf($page))->toMatchArray(['type' => 'success', 'title' => 'Colocado lunes a jueves a las 10:00'])
+            ->and(lastToastOf($page)['description'])->toContain('SCD-1021 · C', '4 de 4 h');
+
+        $page->assertSet('patternDays', [])->assertDispatched('editor-placed', id: $this->networks->sessions()->where('day', 2)->value('id'));
+    });
+
+    it('salta el día con choque HC-01: coloca los demás, dice cuál y por qué, y deja marcado solo su chip', function () {
+        patternEditorBusy($this->networks, [4]);
+
+        $page = editorAs($this->coordinator)->call('pick', $this->networks->id)->call('placePattern', $this->networks->id, '10:00');
+
+        expect(editorSessionsOf($this->networks))->toBe(['1 10:00-11:00 teoria', '2 10:00-11:00 teoria', '3 10:00-11:00 teoria'])
+            ->and(lastToastOf($page))->toMatchArray(['type' => 'warning', 'title' => 'Colocado lunes a miércoles a las 10:00'])
+            ->and(lastToastOf($page)['description'])->toStartWith('El jueves no: Ana Pérez ya da Química, grupo F el jueves de 10:00 a 11:00.')
+            ->and(patternChipsOf($page))->toBe(['L:false', 'M:false', 'Mi:false', 'J:true', 'V:false']);
+
+        $page->assertSet('patternDays', [4]);
+    });
+
+    it('si todos los días chocan no guarda nada y lo dice (Review Focus 3)', function () {
+        patternEditorBusy($this->networks, [1, 2, 3, 4]);
+
+        $page = editorAs($this->coordinator)->call('pick', $this->networks->id)->call('placePattern', $this->networks->id, '10:00');
+
+        expect(editorSessionsOf($this->networks))->toBe([])
+            ->and(lastToastOf($page))->toMatchArray(['type' => 'error', 'title' => 'No se colocó'])
+            ->and(lastToastOf($page)['description'])->toContain('El lunes no: Ana Pérez ya da Química', 'El jueves no: Ana Pérez ya da Química');
+
+        $page->assertSet('patternDays', [1, 2, 3, 4]);
+    });
+
+    it('coloca teoría hasta cubrir sus horas y luego práctica (PS-05, Review Focus 1)', function () {
+        $group = editorGroup(editorSubject('SCD-1022', 'Sistemas Operativos', $this->sc, theory: 3, practice: 2), 'D');
+
+        editorAs($this->coordinator)->call('pick', $group->id)->assertSet('patternDays', [1, 2, 3, 4, 5])->call('placePattern', $group->id, '12:00');
+
+        expect(editorSessionsOf($group))->toBe(['1 12:00-13:00 teoria', '2 12:00-13:00 teoria', '3 12:00-13:00 teoria', '4 12:00-13:00 practica', '5 12:00-13:00 practica']);
+    });
+
+    it('avisa el choque duro nuevo que deja el patrón aunque se guarde (HC-09)', function () {
+        $teacher = Teacher::factory()->create(['name' => 'Ana Pérez']);
+        $this->networks->update(['teacher_id' => $teacher->id]);
+        TeacherAvailability::factory()->create(['teacher_id' => $teacher->id, 'term_id' => $this->term->id, 'day' => 1, 'starts_at' => '10:00', 'ends_at' => '11:00']);
+
+        $page = editorAs($this->coordinator)->call('pick', $this->networks->id)->call('placePattern', $this->networks->id, '10:00');
+
+        expect(editorSessionsOf($this->networks))->toHaveCount(4)
+            ->and(lastToastOf($page))->toMatchArray(['type' => 'warning', 'title' => 'Colocado lunes a jueves a las 10:00'])
+            ->and(lastToastOf($page)['description'])->toContain('Con choque: Ana Pérez no está disponible')->toEndWith(' · HC-09');
+    });
+
+    it('sin chips marcados no coloca y pide marcar un día', function () {
+        $page = editorAs($this->coordinator)->call('pick', $this->networks->id);
+
+        foreach ([1, 2, 3, 4] as $day) {
+            $page->call('toggleDay', $day);
+        }
+
+        $page->call('placePattern', $this->networks->id, '10:00');
+
+        expect(editorSessionsOf($this->networks))->toBe([])
+            ->and(lastToastOf($page))->toMatchArray(['type' => 'error', 'title' => 'No se colocó'])
+            ->and(lastToastOf($page)['description'])->toContain('Marca en «Días» al menos un día');
+    });
+
+    it('en celular, la hora de la lista del día coloca por patrón con los chips', function () {
+        $list = domOf(editorAs($this->coordinator)->call('pick', $this->networks->id))->querySelector('[data-testid=day-list] [data-day="1"]');
+        $ten = $list?->querySelector('button[aria-label^="Colocar SCD-1021 · C lunes a jueves a las 10:00"]');
+
+        expect($ten?->getAttribute('wire:click'))->toBe("placePattern('{$this->networks->id}', '10:00', 1)");
+    });
+
+    it('negativa de alcance: quien no acomoda el grupo no ve los chips ni coloca por patrón', function () {
+        $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
+        $page = editorAs($subdireccion, ['carrera' => $this->isc->id])->call('pick', $this->networks->id);
+
+        expect(domOf($page)->querySelector('[data-testid=pattern-days]'))->toBeNull()
+            ->and(domOf($page)->querySelectorAll('[data-testid=week] [data-ghost]'))->toHaveCount(0);
+
+        $page->call('placePattern', $this->networks->id, '10:00')->assertForbidden();
+
+        $other = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $this->iind->id])->create();
+        editorAs($other)->call('placePattern', $this->networks->id, '10:00')->assertForbidden();
+
+        expect(editorSessionsOf($this->networks))->toBe([]);
     });
 });

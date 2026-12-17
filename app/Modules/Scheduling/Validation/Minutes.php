@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Validation;
 
 use App\Modules\Core\Support\WeekTime;
+use Illuminate\Support\Arr;
 
 /**
  * Horas del día como minutos desde la medianoche, para comparar rangos rápido, y su forma para los mensajes.
@@ -67,6 +68,25 @@ final class Minutes
         $name = mb_convert_case(self::dayName($day), MB_CASE_TITLE);
 
         return $short ? mb_substr($name, 0, 3) : $name;
+    }
+
+    /**
+     * Unos días para leerlos, como el horario de la modalidad: «lunes a jueves» si van seguidos (tres o más); si no,
+     * «lunes y martes» o «lunes, miércoles y viernes». Ordena los días; sin días, ''.
+     *
+     * @param  list<int>  $days
+     */
+    public static function dayList(array $days): string
+    {
+        sort($days);
+        $names = array_map(self::dayName(...), $days);
+        $count = count($days);
+
+        if ($count >= 3 && $count - 1 === $days[$count - 1] - $days[0]) {
+            return $names[0].' a '.$names[$count - 1];
+        }
+
+        return Arr::join($names, ', ', ' y ');
     }
 
     /**
