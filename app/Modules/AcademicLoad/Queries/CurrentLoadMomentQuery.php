@@ -8,6 +8,7 @@ use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\LoadMoment;
 use App\Modules\Core\Enums\NavigationGroup;
+use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermStage;
 use Carbon\CarbonImmutable;
 
@@ -45,17 +46,49 @@ final class CurrentLoadMomentQuery implements CurrentLoadMoment
         $groups = array_map(fn (LoadStatus $status): NavigationGroup => $status->menuGroup(), $ordered);
         $topGroups = array_values(array_filter(NavigationGroup::cases(), fn (NavigationGroup $group): bool => in_array($group, $groups, true)));
 
-        $end = TermStage::query()
-            ->where('term_id', $term->getKey())
-            ->whereIn('stage', array_values(array_unique(array_map(fn (LoadStatus $status): string => $status->calendarStage()->value, $ordered))))
-            // Una ventana que ya terminó no dice cuándo cierra: «Cierra el» con una fecha pasada confunde (MN-10).
-            ->whereDate('ends_on', '>=', CarbonImmutable::now()->toDateString())
-            ->min('ends_on');
+        $end = $this->closesOn($context, $term, array_values(array_unique(array_map(fn (LoadStatus $status): string => $status->calendarStage()->value, $ordered))));
 
         return new LoadMoment(
             statusLabels: array_map(fn (LoadStatus $status): string => $status->label(), $ordered),
             topGroups: $topGroups,
-            closesAt: $end === null ? null : CarbonImmutable::parse($end),
+            closesAt: $end,
         );
+    }
+
+    /**
+     * El cierre más próximo de las etapas, por modalidad del puesto: la ventana propia de la modalidad reemplaza a la general
+     * (TermStage) y las de otras modalidades no cuentan. Una ventana que ya terminó no dice cuándo cierra: «Cierra el» con
+     * una fecha pasada confunde (MN-10).
+     *
+     * @param  list<string>  $stages
+     */
+    private function closesOn(Actor $context, Term $term, array $stages): ?CarbonImmutable
+    {
+        $modalityIds = $context->modalities()->modelKeys();
+
+        $rows = TermStage::query()
+            ->where('term_id', $term->getKey())
+            ->whereIn('stage', $stages)
+            ->where(fn ($query) => $query->whereNull('modality_id')->orWhereIn('modality_id', $modalityIds))
+            ->get();
+
+        $today = CarbonImmutable::today(config('app.timezone'));
+        $ends = [];
+
+        foreach ($modalityIds === [] ? [null] : $modalityIds as $modalityId) {
+            foreach ($stages as $stage) {
+                $forStage = $rows->filter(fn (TermStage $row): bool => $row->stage->value === $stage);
+                $own = $forStage->filter(fn (TermStage $row): bool => $modalityId !== null && $row->modality_id === $modalityId);
+                $window = $own->isNotEmpty() ? $own : $forStage->filter(fn (TermStage $row): bool => $row->modality_id === null);
+
+                foreach ($window as $row) {
+                    if ($row->ends_on->greaterThanOrEqualTo($today)) {
+                        $ends[] = CarbonImmutable::parse($row->ends_on);
+                    }
+                }
+            }
+        }
+
+        return $ends === [] ? null : collect($ends)->sort()->first();
     }
 }

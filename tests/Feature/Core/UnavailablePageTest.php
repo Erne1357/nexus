@@ -76,3 +76,17 @@ it('Horarios antes de su etapa dice cuándo abre', function () {
 
     expect($page['hint'])->toContain('Horarios abre en la etapa Horarios y cupos, el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'), 'revisa la carga de tu departamento en «Validar la carga»');
 });
+
+it('Horarios dice cuándo abre con la ventana propia de la modalidad del puesto, no la general ni la de otra', function () {
+    modalityOf('EAD')->update(['is_active' => true]);
+    $ead = modalityOf('EAD');
+    $opens = now()->addDays(20)->startOfDay();
+    TermStage::factory()->create(['term_id' => $this->term->id, 'modality_id' => null, 'stage' => Stage::Scheduling, 'starts_on' => now()->addDays(10)->startOfDay(), 'ends_on' => now()->addDays(30)]);
+    TermStage::factory()->create(['term_id' => $this->term->id, 'modality_id' => modalityOf('PRES')->id, 'stage' => Stage::Scheduling, 'starts_on' => now()->addDays(5)->startOfDay(), 'ends_on' => now()->addDays(30)]);
+    TermStage::factory()->create(['term_id' => $this->term->id, 'modality_id' => $ead->id, 'stage' => Stage::Scheduling, 'starts_on' => $opens, 'ends_on' => now()->addDays(40)]);
+    actingAsRole(User::factory()->withRole(Role::JefeProyectoDocente, $this->scope + ['modality_id' => $ead->id])->create(), Role::JefeProyectoDocente);
+
+    $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
+
+    expect($page['hint'])->toContain('el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'));
+});

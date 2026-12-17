@@ -61,11 +61,19 @@ final class EditorUnavailableMessage
 
         $modalityIds = $context->modalities()->modelKeys();
 
-        $starts = TermStage::query()
+        $rows = TermStage::query()
             ->where('term_id', $term->getKey())
             ->where('stage', Stage::Scheduling->value)
             ->where(fn ($query) => $query->whereNull('modality_id')->orWhereIn('modality_id', $modalityIds))
-            ->pluck('starts_on')
+            ->get();
+
+        // La ventana propia de la modalidad reemplaza a la general (TermStage); las de otras modalidades no cuentan.
+        $starts = collect($modalityIds === [] ? [null] : $modalityIds)
+            ->flatMap(function (?string $modalityId) use ($rows) {
+                $own = $rows->filter(fn (TermStage $row): bool => $modalityId !== null && $row->modality_id === $modalityId);
+
+                return ($own->isNotEmpty() ? $own : $rows->filter(fn (TermStage $row): bool => $row->modality_id === null))->pluck('starts_on');
+            })
             ->map(fn ($day): CarbonImmutable => CarbonImmutable::parse($day))
             ->sort()
             ->values();

@@ -105,3 +105,16 @@ it('MN-10: una ventana que ya terminó no da fecha de cierre', function () {
 
     expect(momentOf($this->jpd)->closesAt)->toBeNull();
 });
+
+it('MN-10: la ventana propia de la modalidad reemplaza a la general, y la de otra modalidad no cuenta', function () {
+    $this->travelTo('2026-12-20 10:00');
+    modalityOf('EAD')->update(['is_active' => true]);
+    $ead = modalityOf('EAD');
+    loadIn(LoadStatus::Staffing, $this->sistemas, $this->term, $ead->id);
+    TermStage::factory()->for($this->term)->create(['stage' => Stage::Staffing, 'starts_on' => '2027-01-04', 'ends_on' => '2027-01-10']);
+    TermStage::factory()->for($this->term)->create(['stage' => Stage::Staffing, 'modality_id' => modalityOf('PRES')->id, 'starts_on' => '2027-01-04', 'ends_on' => '2027-01-08']);
+    TermStage::factory()->for($this->term)->create(['stage' => Stage::Staffing, 'modality_id' => $ead->id, 'starts_on' => '2027-01-04', 'ends_on' => '2027-01-22']);
+    $jpdEad = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->campus->id, 'department_id' => $this->sistemas->id, 'modality_id' => $ead->id])->create();
+
+    expect(momentOf($jpdEad)->closesAt->toDateString())->toBe('2027-01-22');
+});
