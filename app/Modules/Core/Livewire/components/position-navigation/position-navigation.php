@@ -4,6 +4,7 @@ use App\Modules\Core\Actions\SwitchRole;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Navigation\PositionMenu;
+use App\Modules\Core\Navigation\RecentPages;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\RoleSummaryQuery;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -28,9 +29,14 @@ new class extends Component
     #[Locked]
     public ?string $route = null;
 
-    public function mount(?string $route = null): void
+    public function mount(RecentPages $recentPages, ?string $route = null): void
     {
         $this->route = $route ?? request()->route()?->getName();
+
+        // Solo la página que se pidió cuenta como visita, no una ruta que llega dada (igual que el menú por áreas).
+        if ($route === null && $this->route !== null) {
+            $recentPages->remember($this->route, request()->getRequestUri());
+        }
     }
 
     /**

@@ -53,6 +53,7 @@ it('el jefe dueño abre un préstamo pendiente desde el menú y lo rechaza con e
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
+        ->type('#nexus-menu-search', 'Acuerdos')
         ->click('a[data-label="Acuerdos"]')
         ->assertPathIs('/scheduling/agreements')
         ->assertSee('Por decidir')
