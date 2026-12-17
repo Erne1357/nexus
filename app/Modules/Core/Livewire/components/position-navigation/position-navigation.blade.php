@@ -41,10 +41,13 @@
             @endif
 
             @foreach ($sections as $section)
-                <a href="{{ route($section['entries'][0]->item->route) }}" wire:navigate class="{{ $railClass }}">
-                    <x-icon :name="$section['icon']" class="w-[18px] h-[18px]" />
-                    <span>{{ $section['railName'] }}</span>
-                </a>
+                @php($first = $section['entries'][0] ?? ($section['fold']['rest'][0]['entries'][0] ?? null))
+                @if ($first !== null)
+                    <a href="{{ route($first->item->route) }}" wire:navigate class="{{ $railClass }}">
+                        <x-icon :name="$section['icon']" class="w-[18px] h-[18px]" />
+                        <span>{{ $section['railName'] }}</span>
+                    </a>
+                @endif
             @endforeach
         </div>
 

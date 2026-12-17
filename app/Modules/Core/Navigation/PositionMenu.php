@@ -127,7 +127,8 @@ final readonly class PositionMenu
             }
         }
 
-        if ($byGroup === []) {
+        // Sin entradas arriba la sección saldría vacía: se muestra sin plegar.
+        if ($byGroup === [] || $top === []) {
             return null;
         }
 

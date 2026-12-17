@@ -2,6 +2,7 @@
 
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
+use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\CatalogValidation\Models\CatalogReview;
@@ -209,4 +210,18 @@ it('MN-10: sin puesto activo el menú es vacío y no truena', function () {
     test()->actingAs($user);
 
     expect(app(PositionMenu::class)->for(app(Actor::class), null))->toBe([]);
+});
+
+it('MN-10: si los grupos de arriba no tienen entradas visibles, la sección sale sin plegar y la página abre', function () {
+    positionOnlyWith(Role::JefeProyectoDocente, [AcademicLoadPermission::LoadView]);
+    AcademicLoad::factory()->for($this->term)->inStatus(LoadStatus::Proposed)->create(['department_id' => $this->sistemas->id]);
+    $jpd = User::factory()->withRole(Role::JefeProyectoDocente, $this->scope)->create();
+
+    $load = sectionOf(positionMenuOf($jpd, Role::JefeProyectoDocente), WorkSection::CargaSemestre);
+
+    expect($load)->not->toBe([])
+        ->and($load['entries'])->not->toBe([])
+        ->and($load['fold'])->toBeNull();
+
+    $this->get(route('core.my-position'))->assertOk();
 });
