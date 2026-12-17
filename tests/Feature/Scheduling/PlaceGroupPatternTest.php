@@ -10,8 +10,10 @@ use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Actions\Sessions\PatternResult;
 use App\Modules\Scheduling\Actions\Sessions\PlaceGroupPattern;
+use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use Illuminate\Support\Facades\Event;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -86,6 +88,25 @@ it('coloca un grupo de 4 h de lunes a jueves a la misma hora (PS-01), una sesió
         ->and($result->skipped)->toBe([])
         ->and(patternSessionsOf($this->group))->toBe(['1 10:00-11:00 teoria', '2 10:00-11:00 teoria', '3 10:00-11:00 teoria', '4 10:00-11:00 teoria'])
         ->and(array_map(fn (GroupSession $session): int => $session->day, $result->sessions))->toBe([1 => 1, 2 => 2, 3 => 3, 4 => 4]);
+});
+
+it('el patrón avisa un solo cambio de horario aunque coloque cinco días', function () {
+    $group = patternGroup(theory: 3, practice: 2);
+    Event::fake([GroupScheduleChanged::class]);
+
+    placePattern($group, [1, 2, 3, 4, 5], '10:00');
+
+    Event::assertDispatchedTimes(GroupScheduleChanged::class, 1);
+    Event::assertDispatched(GroupScheduleChanged::class, fn (GroupScheduleChanged $event): bool => $event->group->is($group) && $event->timesChanged);
+});
+
+it('si ningún día se guarda, no avisa cambio de horario', function () {
+    patternTeacherBusy($this->group, [1, 2]);
+    Event::fake([GroupScheduleChanged::class]);
+
+    placePattern($this->group, [1, 2], '10:00');
+
+    Event::assertNotDispatched(GroupScheduleChanged::class);
 });
 
 it('deja la bitácora de cada sesión y no agrega otra por el patrón', function () {
