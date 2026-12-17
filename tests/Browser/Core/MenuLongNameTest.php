@@ -24,7 +24,7 @@ beforeEach(function () {
 });
 
 /** JS: por cada entrada del menú que se ve, su nombre, su alto y si su nombre se sale de su caja (se corta). */
-const MENU_ENTRY_BOXES = '[...document.querySelectorAll("#nexus-menu a[data-menu-entry]")].filter((a) => a.getBoundingClientRect().width > 0).map((a) => { const name = a.querySelector("span"); return { label: a.dataset.label, height: Math.round(a.getBoundingClientRect().height), cut: name.scrollWidth > name.clientWidth }; })';
+const MENU_ENTRY_BOXES = '[...document.querySelectorAll("#nexus-menu a[data-label]")].filter((a) => a.getBoundingClientRect().width > 0).map((a) => { const name = a.querySelector("span"); return { label: a.dataset.label, height: Math.round(a.getBoundingClientRect().height), cut: name.scrollWidth > name.clientWidth }; })';
 
 function signInAsSubdireccionAt(int $width)
 {
@@ -39,20 +39,13 @@ function signInAsSubdireccionAt(int $width)
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 
-it('a 1440 px, cerrado, «Validación de catálogos» activa se lee completa en dos renglones y las demás siguen en uno', function () {
+it('a 1440 px, en la columna del puesto, «Validación de catálogos» se lee completa en un renglón', function () {
+    // MN-10: la columna de 288 px siempre está abierta en escritorio; ya no hay estado cerrado con dos renglones.
     $page = signInAsSubdireccionAt(1440);
-    $closed = collect($page->script(MENU_ENTRY_BOXES))->keyBy('label');
+    $column = collect($page->script(MENU_ENTRY_BOXES))->keyBy('label');
 
-    expect($closed['Validación de catálogos'])->toMatchArray(['cut' => false])
-        ->and($closed['Validación de catálogos']['height'])->toBeGreaterThan(36)
-        ->and($closed->except('Validación de catálogos')->pluck('height')->unique()->all())->toBe([36])
-        ->and($closed->pluck('cut')->unique()->all())->toBe([false]);
-
-    $page->click('@hare')->assertScript('Alpine.$data(document.body).busy === false');
-    $open = collect($page->script(MENU_ENTRY_BOXES))->keyBy('label');
-
-    expect($open['Validación de catálogos'])->toMatchArray(['height' => 36, 'cut' => false])
-        ->and($open->pluck('height')->unique()->all())->toBe([36]);
+    expect($column['Validación de catálogos'])->toMatchArray(['height' => 36, 'cut' => false])
+        ->and($column->pluck('cut')->unique()->all())->toBe([false]);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -60,7 +53,7 @@ it('a 1440 px, cerrado, «Validación de catálogos» activa se lee completa en 
 it('a 390 px, en la hoja del celular, «Validación de catálogos» se lee completa en un renglón', function () {
     $page = signInAsSubdireccionAt(390)
         ->click('@hare')
-        ->assertScript('Alpine.$data(document.body).busy === false');
+        ->assertVisible('#nexus-menu a[data-label="Validación de catálogos"]');
     $sheet = collect($page->script(MENU_ENTRY_BOXES))->keyBy('label');
 
     expect($sheet['Validación de catálogos'])->toMatchArray(['height' => 44, 'cut' => false])
