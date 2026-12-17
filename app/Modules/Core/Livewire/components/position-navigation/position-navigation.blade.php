@@ -70,11 +70,25 @@
                 <kbd class="font-mono text-xs font-semibold text-secondary-muted max-desktop:hidden">Esc</kbd>
             </label>
 
-            {{-- La ficha del puesto. «Cambiar a» entra con los perfiles separados (tarea 1.202). --}}
+            {{-- La ficha del puesto, con el cambio de puesto (MN-11): directo con dos puestos; con más, abre el selector de la credencial. --}}
             <div class="mx-1 mb-1 rounded-md bg-base-200 px-3 py-2">
                 <p class="font-bold">{{ $position }}</p>
                 @if ($unit)
                     <p class="text-neutral">{{ $unit }}</p>
+                @endif
+                @if ($switch !== null)
+                    @php($switchClass = 'mt-1 -ms-1 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-1 text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary max-md:min-h-11')
+                    @if ($switch['mode'] === 'direct')
+                        <button type="button" wire:click="switchTo('{{ $switch['role'] }}')" data-switch="direct" class="{{ $switchClass }}">
+                            <x-icon name="o-arrows-right-left" class="w-4 h-4" />
+                            <span>Cambiar a {{ $switch['name'] }}</span>
+                        </button>
+                    @else
+                        <button type="button" x-on:click="closeMenu(); toggleCard()" data-switch="selector" class="{{ $switchClass }}">
+                            <x-icon name="o-arrows-right-left" class="w-4 h-4" />
+                            <span>Cambiar de puesto</span>
+                        </button>
+                    @endif
                 @endif
             </div>
 
