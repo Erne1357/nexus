@@ -76,18 +76,30 @@ it('cuenta las horas ocupadas de un día sin contar dos veces las que coinciden'
         ->and($grid->busyHours([], 1))->toBe(0);
 });
 
-it('pinta dónde cabe el grupo elegido: cabe, choca (se guarda marcada), no se puede (HC-01, HC-02) o ya es suya', function () {
-    $grid = weekGrid(['days' => [1], 'day_start' => '07:00', 'day_end' => '11:00']);
+it('pinta dónde cabe el grupo elegido: cabe, aviso (solo reglas en Avisa), choca (se guarda marcada), no se puede (HC-01, HC-02) o ya es suya', function () {
+    $grid = weekGrid(['days' => [1], 'day_start' => '07:00', 'day_end' => '12:00']);
     $cells = $grid->cells([
-        '1|07:00' => ['fits' => true, 'rules' => [], 'messages' => []],
-        '1|08:00' => ['fits' => false, 'rules' => ['HC-03'], 'messages' => ['Se empalma con B.']],
-        '1|09:00' => ['fits' => false, 'rules' => ['HC-03', 'HC-01'], 'messages' => ['Ana ya da Química.']],
+        '1|07:00' => ['fits' => true, 'rules' => [], 'messages' => [], 'warns' => [], 'warnMessages' => []],
+        '1|08:00' => ['fits' => false, 'rules' => ['HC-03'], 'messages' => ['Se empalma con B.'], 'warns' => [], 'warnMessages' => []],
+        '1|09:00' => ['fits' => false, 'rules' => ['HC-03', 'HC-01'], 'messages' => ['Ana ya da Química.'], 'warns' => [], 'warnMessages' => []],
+        '1|10:00' => ['fits' => true, 'rules' => [], 'messages' => [], 'warns' => ['HC-03'], 'warnMessages' => ['Se empalma con C.']],
     ], ['HC-01', 'HC-02']);
 
     expect($grid->cells(null, ['HC-01']))->toBeNull()
-        ->and(array_column($cells[1], 'state'))->toBe(['fits', 'clash', 'blocked', 'own'])
-        ->and($cells[1][1]['why'])->toBe('HC-03 · Se empalma con B.')
-        ->and($cells[1][0]['key'])->toBe('1|07:00');
+        ->and(array_column($cells[1], 'state'))->toBe(['fits', 'clash', 'blocked', 'warns', 'own'])
+        ->and($cells[1][0]['key'])->toBe('1|07:00')
+        ->and($cells[1][3]['rules'])->toBe(['HC-03']);
+});
+
+it('el motivo de una celda dice primero el mensaje y deja la clave de la regla al final (D8)', function () {
+    $grid = weekGrid(['days' => [1], 'day_start' => '07:00', 'day_end' => '10:00']);
+    $cells = $grid->cells([
+        '1|07:00' => ['fits' => false, 'rules' => ['HC-03'], 'messages' => ['Se empalma con B.'], 'warns' => [], 'warnMessages' => []],
+        '1|08:00' => ['fits' => true, 'rules' => [], 'messages' => [], 'warns' => ['HC-03'], 'warnMessages' => ['Se empalma con C.']],
+        '1|09:00' => ['fits' => false, 'rules' => ['HC-01'], 'messages' => [], 'warns' => [], 'warnMessages' => []],
+    ], ['HC-01']);
+
+    expect(array_column($cells[1], 'why'))->toBe(['Se empalma con B. · HC-03', 'Se empalma con C. · HC-03', 'HC-01']);
 });
 
 it('la lista de un día salta las horas que cubre una sesión, salvo las que el grupo elegido puede tomar', function () {
@@ -111,6 +123,10 @@ it('la parada de tabulación es la primera celda que coloca o, sin ella, la prim
     expect($grid->tabStop($laid, $cells, true))->toBe('cell:1|08:00')
         ->and($grid->tabStop($laid, $cells, false))->toBe('session:s')
         ->and($grid->tabStop($laid, null, false))->toBe('session:s');
+
+    $warns = $grid->cells(['1|07:00' => ['fits' => true, 'rules' => [], 'messages' => [], 'warns' => ['HC-03'], 'warnMessages' => []]], ['HC-01']);
+
+    expect($grid->tabStop($laid, $warns, true))->toBe('cell:1|07:00');
 });
 
 it('si todo lo libre no se puede (HC-01, HC-02) y no hay sesiones que se abran, la parada es la primera celda que no se puede', function () {

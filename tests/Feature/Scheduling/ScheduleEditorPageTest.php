@@ -333,6 +333,25 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSee('ACF-0901 · V');
     });
 
+    it('D7: la celda que solo agrega una regla en Avisa (HC-03) dice «Aviso» con su motivo y coloca como la que cabe', function () {
+        RuleSetting::factory()->create(['rule' => 'HC-03', 'state' => RuleState::Warns]);
+        GroupSession::factory()->for($this->dataGroup)->on(2, '09:00', '10:00')->create();
+
+        $page = editorAs($this->coordinator)->call('pick', $this->calcGroup->id);
+        $cell = domOf($page)->querySelector('[data-testid=week] [data-cell="2|09:00"]');
+
+        expect($cell?->tagName)->toBe('BUTTON')
+            ->and($cell?->getAttribute('data-fit'))->toBe('warns')
+            ->and($cell?->getAttribute('aria-disabled'))->toBeNull()
+            ->and($cell?->getAttribute('wire:click'))->toBe("place('{$this->calcGroup->id}', 2, '09:00')")
+            ->and($cell?->getAttribute('data-why'))->toStartWith('Aviso: Se empalma con Estructura de Datos, grupo B')->toEndWith(' · HC-03')
+            ->and(textOf(domOf($page)->querySelector('[data-testid=selection-bar]')))->toContain('Aviso: se guarda con aviso');
+
+        $page->call('place', $this->calcGroup->id, 2, '09:00');
+
+        expect(editorSessionsOf($this->calcGroup))->toBe(['2 09:00-10:00 teoria']);
+    });
+
     it('HC-01: la celda donde el docente ya da clase es un botón deshabilitado con su motivo que deja tocar las sesiones de abajo, y colocar ahí muestra el error y no escribe', function () {
         $teacher = Teacher::factory()->create(['name' => 'Ana Pérez']);
         $this->calcGroup->update(['teacher_id' => $teacher->id]);
@@ -346,7 +365,7 @@ describe('coordinador de la carrera dueña', function () {
         expect($cell?->getAttribute('data-fit'))->toBe('blocked')
             ->and($cell?->getAttribute('aria-disabled'))->toBe('true')
             ->and($cell?->hasAttribute('wire:click'))->toBeFalse()
-            ->and($cell?->getAttribute('data-why'))->toStartWith('No se puede: HC-01')
+            ->and($cell?->getAttribute('data-why'))->toStartWith('No se puede: Ana Pérez ya da Química')->toEndWith(' · HC-01')
             ->and(explode(' ', (string) $cell?->getAttribute('class')))->toContain('pointer-events-none')
             ->and(explode(' ', (string) $cell?->querySelector('[data-why-target]')?->getAttribute('class')))->toContain('pointer-events-auto')
             ->and(textOf(domOf($page)->getElementById((string) $cell?->getAttribute('aria-describedby'))))->toContain('HC-01', 'Ana Pérez ya da Química');

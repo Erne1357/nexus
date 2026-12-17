@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\WeekGrid;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
@@ -15,6 +16,7 @@ use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\GroupFitQuery;
+use App\Modules\Scheduling\Rules\SessionRules;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use Illuminate\Support\Facades\DB;
 
@@ -48,7 +50,7 @@ it('da una celda por cada día y bloque del perfil, sin las horas donde el grupo
 
     expect($cells)->toHaveCount(5 * 14 - 2)
         ->and($cells)->not->toHaveKeys(['1|07:00', '1|08:00'])
-        ->and($cells['1|09:00'])->toBe(['day' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00', 'fits' => true, 'rules' => [], 'messages' => []])
+        ->and($cells['1|09:00'])->toBe(['day' => 1, 'starts_at' => '09:00', 'ends_at' => '10:00', 'fits' => true, 'rules' => [], 'messages' => [], 'warns' => [], 'warnMessages' => []])
         ->and($cells['5|20:00']['ends_at'])->toBe('21:00');
 });
 
@@ -61,7 +63,7 @@ it('HC-01: marca las celdas donde el docente ya da clase en otro grupo, con la r
 
     expect($cells['2|10:00'])->toBe([
         'day' => 2, 'starts_at' => '10:00', 'ends_at' => '11:00', 'fits' => false,
-        'rules' => ['HC-01'], 'messages' => ['Ana Pérez ya da Química, grupo F el martes de 10:00 a 12:00.'],
+        'rules' => ['HC-01'], 'messages' => ['Ana Pérez ya da Química, grupo F el martes de 10:00 a 12:00.'], 'warns' => [], 'warnMessages' => [],
     ])
         ->and($cells['2|11:00']['fits'])->toBeFalse()
         ->and($cells['2|09:00']['fits'])->toBeTrue()
@@ -93,6 +95,29 @@ it('HC-03: marca las celdas que empalman al grupo con la única opción de otra 
         ->and($cells['4|08:00']['messages'][0])->toStartWith('Se empalma con Física, grupo E el jueves de 8:00 a 10:00')
         ->and($cells['4|09:00']['rules'])->toBe(['HC-03'])
         ->and($cells['4|10:00']['fits'])->toBeTrue();
+});
+
+it('marca Aviso la celda que solo agrega una regla en Avisa (HC-03)', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-03', 'state' => RuleState::Warns]);
+    $mate = fitGroup(['code' => 'E', 'owner_career_id' => $this->group->owner_career_id, 'study_plan_id' => $this->group->study_plan_id,
+        'subject_id' => Subject::factory()->create(['name' => 'Física'])->id]);
+    GroupSession::factory()->for($mate)->on(4, '08:00', '10:00')->create();
+    $state = fn (array $fit, string $key): string => collect(WeekGrid::of($this->group->modality->profile)->cells($fit, SessionRules::physicalRules())[4])->firstWhere('key', $key)['state'];
+
+    $cells = app(GroupFitQuery::class)->for($this->group);
+
+    expect($cells['4|08:00'])->toMatchArray(['fits' => true, 'rules' => [], 'messages' => [], 'warns' => ['HC-03']])
+        ->and($cells['4|08:00']['warnMessages'][0])->toStartWith('Se empalma con Física, grupo E el jueves de 8:00 a 10:00')
+        ->and($cells['4|10:00'])->toMatchArray(['fits' => true, 'warns' => [], 'warnMessages' => []])
+        ->and($state($cells, '4|08:00'))->toBe('warns')
+        ->and($state($cells, '4|10:00'))->toBe('fits');
+
+    RuleSetting::query()->update(['state' => RuleState::Blocks]);
+    app()->forgetScopedInstances();
+    $cells = app(GroupFitQuery::class)->for($this->group);
+
+    expect($cells['4|08:00'])->toMatchArray(['fits' => false, 'rules' => ['HC-03'], 'warns' => []])
+        ->and($state($cells, '4|08:00'))->toBe('clash');
 });
 
 it('HC-09: marca las celdas donde el docente no está disponible en el periodo', function () {

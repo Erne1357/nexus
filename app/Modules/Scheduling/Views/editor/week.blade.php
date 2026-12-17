@@ -8,11 +8,12 @@
     elegido, sus celdas), las bandas de la disponibilidad del docente o de los bloqueos del salón y las sesiones
     (scheduling::editor.session).
 
-    Con un grupo elegido cada celda dice si cabe (`fits`, `success/15` y «+»), si choca con una regla que se guarda
-    marcada (`clash`, rayas `error` con su regla) o si no se puede (`blocked`, HC-01 o HC-02: rayas neutras). Quien
-    puede acomodar el grupo coloca tocando una celda que cabe o choca; la que no se puede es un botón deshabilitado
+    Con un grupo elegido cada celda dice si cabe (`fits`, `success/15` y «+»), si cabe con aviso (`warns`, D7: solo
+    agrega reglas en Avisa; rayas `warning` con `o-exclamation-triangle`), si choca con una regla que se guarda marcada
+    (`clash`, rayas `error` con `o-x-circle` y su regla) o si no se puede (`blocked`, HC-01 o HC-02: rayas neutras).
+    Quien puede acomodar el grupo coloca tocando una celda que cabe, avisa o choca; la que no se puede es un botón deshabilitado
     (`aria-disabled`) que las flechas también recorren y que deja pasar los clics a la sesión de abajo, salvo su
-    marca (la regla y el icono, `data-why-target`), que muestra el motivo bajo el puntero. El motivo de las que chocan o no se pueden va en
+    marca (la regla y el icono, `data-why-target`), que muestra el motivo bajo el puntero. El motivo de las que avisan, chocan o no se pueden va en
     `aria-describedby` y, con el foco o bajo el puntero, en un aviso junto a la celda (`data-why`, `explain()` de
     `scheduleEditor`). Quien no acomoda el grupo ve lo mismo sin botones, con el motivo para lectores de pantalla y sin
     tapar los clics a las sesiones (`pointer-events-none`). Las celdas van sobre las sesiones de los demás grupos, que se atenúan; las del grupo
@@ -55,7 +56,7 @@
                         @php
                             $why = $cell['why'];
                             $where = $dayVerb($day).' de '.$block['label'].' a '.\App\Modules\Core\Support\WeekGrid::clock($block['ends_at']);
-                            $reason = match ($cell['state']) { 'clash' => 'Choca: '.$why, 'blocked' => 'No se puede: '.$why, default => null };
+                            $reason = match ($cell['state']) { 'warns' => 'Aviso: '.$why, 'clash' => 'Choca: '.$why, 'blocked' => 'No se puede: '.$why, default => null };
                             $classes = [
                                 'relative z-[3] mx-px my-px flex h-[calc(3.25rem-2px)] items-end justify-end gap-1 rounded-selector p-1 font-mono text-[11.5px] font-semibold',
                                 $fills[$cell['state']],
@@ -79,14 +80,14 @@
                                 @endif
                         @else
                             <div @class([...$classes, 'pointer-events-none']) data-cell="{{ $cell['key'] }}" data-fit="{{ $cell['state'] }}" wire:key="cell-{{ $cell['key'] }}">
-                                <span class="sr-only">{{ ucfirst($where) }}: {{ match ($cell['state']) { 'fits' => 'cabe', 'clash' => 'choca, '.$why, default => 'no se puede, '.$why } }}</span>
+                                <span class="sr-only">{{ ucfirst($where) }}: {{ match ($cell['state']) { 'fits' => 'cabe', 'warns' => 'aviso, '.$why, 'clash' => 'choca, '.$why, default => 'no se puede, '.$why } }}</span>
                         @endif
                             @if ($cell['state'] === 'fits')
                                 <x-icon name="o-plus" class="h-4 w-4" aria-hidden="true" />
                             @else
                                 <span @class(['inline-flex items-center gap-1', 'pointer-events-auto cursor-not-allowed' => $canPlace && $cell['state'] === 'blocked']) @if ($canPlace && $cell['state'] === 'blocked') data-why-target @endif aria-hidden="true">
                                     {{ implode(' ', $cell['rules']) }}
-                                    <x-icon :name="$cell['state'] === 'clash' ? 'o-exclamation-triangle' : 'o-no-symbol'" class="h-4 w-4 shrink-0" />
+                                    <x-icon :name="match ($cell['state']) { 'warns' => 'o-exclamation-triangle', 'clash' => 'o-x-circle', default => 'o-no-symbol' }" class="h-4 w-4 shrink-0" />
                                 </span>
                             @endif
                         @if ($canPlace)
