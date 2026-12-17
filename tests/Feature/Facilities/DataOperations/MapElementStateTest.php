@@ -49,6 +49,14 @@ it('mueve un edificio y su entrada, con la bitácora a nombre de quien aplica, y
         ->and(mapElementApply($door)->changed)->toBeFalse();
 });
 
+it('un edificio sin nombre propio que llega con el de su catálogo, o el terreno con el de su tipo, no cambia', function () {
+    $this->building->update(['name' => null]);
+    $terrain = MapElement::query()->where('kind', MapElementKind::Terrain)->sole();
+
+    expect(mapElementApply(['clave' => 'Alberca', 'clase' => 'building', 'edificio' => 'AL', 'nombre' => 'Alberca', 'puntos' => array_map(fn (array $p): string => sprintf('%.15F, %.15F', ...$p), $this->building->points)])->changed)->toBeFalse()
+        ->and(mapElementApply(['clave' => 'terrain', 'clase' => 'terrain', 'nombre' => 'Terreno del campus', 'puntos' => array_map(fn (array $p): string => sprintf('%.15F, %.15F', ...$p), $terrain->points)])->changed)->toBeFalse();
+});
+
 it('da de alta un edificio con su catálogo y, en una operación posterior, su entrada estimada', function () {
     mapElementApply(['clave' => null, 'clase' => 'building', 'edificio' => 'E', 'nombre' => 'Edificio E', 'puntos' => mapPoints([[60, 0], [80, 0], [80, 10], [60, 10]])]);
     mapElementApply(['clave' => 'door-2', 'clase' => 'entrance', 'nombre' => 'Acceso estimado', 'edificio' => 'E', 'puntos' => mapPoints([[70, 0]]), 'atributos' => ['estimated' => true]]);

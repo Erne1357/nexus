@@ -212,7 +212,14 @@ final class MapElementState implements DataOperation
             $changes['points'] = $state['points'];
         }
 
-        if ($state['name'] !== null && ! $element->kind->hasCatalogRoom() && $state['name'] !== $element->name) {
+        // Sin nombre propio, un edificio se llama como su catálogo y el terreno como su tipo: llegar con ese no es un cambio.
+        $current = $element->name ?? match ($element->kind) {
+            MapElementKind::Building => $element->building?->name,
+            MapElementKind::Terrain => $element->kind->label(),
+            default => null,
+        };
+
+        if ($state['name'] !== null && ! $element->kind->hasCatalogRoom() && $state['name'] !== $current) {
             $changes['name'] = $state['name'];
         }
 
