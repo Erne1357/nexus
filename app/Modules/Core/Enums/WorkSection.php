@@ -48,4 +48,19 @@ enum WorkSection: string
             self::Personal => '',
         };
     }
+
+    /**
+     * Heroicon de MaryUI de la sección, para la franja de la tableta (maquetas D del menú por puesto).
+     */
+    public function icon(): string
+    {
+        return match ($this) {
+            self::Validacion => 'o-check-badge',
+            self::CargaSemestre => 'o-table-cells',
+            self::Unidad => 'o-building-office-2',
+            self::Comunicacion => 'o-megaphone',
+            self::Configuracion => 'o-cog-6-tooth',
+            self::Personal => 'o-user-circle',
+        };
+    }
 }

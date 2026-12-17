@@ -334,6 +334,14 @@ enum Role: string
     }
 
     /**
+     * Si el puesto usa el menú por puesto (MN-10): todos menos el admin, que conserva el menú por áreas (MN-01).
+     */
+    public function usesPositionMenu(): bool
+    {
+        return $this !== self::Admin;
+    }
+
+    /**
      * Si el puesto es el perfil personal (docente o alumno): su menú lleva solo las entradas de lo suyo (MN-11).
      */
     public function isPersonalProfile(): bool
