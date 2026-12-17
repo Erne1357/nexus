@@ -1,7 +1,7 @@
 {{--
     La semana (DESIGN.md, "Cuadrícula día x hora" y "Editor de horarios"), desde 768 px: una columna por día del perfil
-    del campus que se reparte el ancho de la caja por sus carriles (`--cols`: `minmax(0, Nfr)`; un día sin sesiones, un
-    carril; `--lane` es el carril de cada sesión), y un renglón de 3.25rem por bloque. Así lunes a viernes caben sin
+    del campus, todas del mismo ancho (`--cols`: `minmax(N × --lane-min, 1fr)`, N = carriles del día; un día sin sesiones,
+    un carril), que el día reparte entre sus carriles (`--lane` es el carril de cada sesión), y un renglón de 3.25rem por bloque. Así lunes a viernes caben sin
     desplazar de lado aunque coincidan tres grupos (D5): el carril estrecho muestra la clave corta (scheduling::editor.session)
     y el encabezado estrecho, el día abreviado. Solo si un carril bajara de `--lane-min` (3rem) la caja se desplaza de
     lado (nunca la página); mide a lo más el alto de la ventana bajo la banda. Al desplazarla, la columna de horas y el
@@ -30,7 +30,7 @@
 @endphp
 <div id="editor-week" tabindex="-1" x-on:scroll="placeTip()" class="max-h-[calc(100dvh-var(--shell-top)-2rem)] scroll-pt-13 scroll-ps-13 overflow-auto rounded-box [scrollbar-color:var(--color-base-300)_transparent] [scrollbar-width:thin] border border-base-300 bg-base-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:hidden" data-testid="week">
     <div class="grid min-w-[calc(3.25rem+var(--units)*var(--lane-min))] grid-cols-[3.25rem_var(--cols)] select-none [--lane-min:3rem]"
-        style="--cols: {{ implode(' ', array_map(fn (int $lanes): string => "minmax(0,{$lanes}fr)", $lanes)) }}; --units: {{ array_sum($lanes) }}; --gutter: {{ $cells === null ? '0px' : '1.25rem' }}"
+        style="--cols: {{ implode(' ', array_map(fn (int $lanes): string => "minmax(calc({$lanes}*var(--lane-min)),1fr)", $lanes)) }}; --units: {{ array_sum($lanes) }}; --gutter: {{ $cells === null ? '0px' : '1.25rem' }}"
         role="group" aria-label="Semana de {{ $grid->days[0]['name'] ?? '' }} a {{ mb_strtolower(array_last($grid->days)['name'] ?? '') }}"
         x-on:keydown="key($event)" x-on:focusin="rove($event); explain($event)" x-on:focusout="explain({ target: $event.relatedTarget ?? document.body })"
         x-on:mouseover="explain($event)" x-on:mouseleave="explain({ target: document.activeElement })">
