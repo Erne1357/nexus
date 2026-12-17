@@ -21,7 +21,10 @@
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <h2 class="text-base font-bold">Tu validación</h2>
             @if ($validation)
-                <x-core::status-badge tone="success" :label="'Validada · '.($validation->validator?->name ?? 'Sin nombre').' · '.$stamp($validation->validated_at)" data-testid="validation-status" />
+                <p class="flex w-full items-start gap-1.5 rounded-field bg-success/10 px-2.5 py-1.5 text-sm text-success" data-testid="validation-status">
+                    <x-icon name="o-check-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span class="min-w-0"><b class="font-semibold">Validada</b> el {{ $stamp($validation->validated_at) }}<span class="block text-base-content/80">por {{ $validation->validator?->name ?? 'Sin nombre' }}</span></span>
+                </p>
             @else
                 <x-core::status-badge tone="neutral" label="Sin validar" data-testid="validation-status" />
             @endif

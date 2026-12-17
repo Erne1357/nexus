@@ -262,7 +262,8 @@ it('el panel se ve bien ya validada', function () {
     ]);
 
     Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
-        ->assertSee('Validada · ')
+        ->assertSeeText('Validada')
+        ->assertSeeText('por '.$this->coordinator->name)
         ->assertSee('Validar de nuevo')
         ->assertDontSee('Sin validar');
 });
