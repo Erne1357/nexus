@@ -1,19 +1,17 @@
 {{--
-    El tipo de espacio de la materia con su menú para cambiarlo (SEL-17, VC-05) en «Validar la carga» del departamento,
-    igual en la tabla y en la tarjeta. Sin marcar es el faltante (LV-03). `$subject` es la materia y `$spaceAllowed` lo que
-    la persona puede cambiar.
+    El tipo de espacio de la materia en «Validar la carga» del departamento (SEL-17, LV-03), de solo lectura: icono y
+    nombre, igual en la tabla y en la tarjeta. Sin marcar es el faltante. Cambiarlo es del cajón del grupo (1.226).
+    `$subject` es la materia.
 --}}
-<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-neutral">
+<div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-neutral" data-testid="subject-space">
     @if ($subject->required_space === null)
         <x-core::missing-chip label="Espacio sin marcar" />
     @else
+        <x-icon :name="match ($subject->required_space) {
+            \App\Modules\Academic\Enums\RequiredSpace::Aula => 'o-building-office',
+            \App\Modules\Academic\Enums\RequiredSpace::SalaComputo => 'o-computer-desktop',
+            \App\Modules\Academic\Enums\RequiredSpace::Laboratorio => 'o-beaker',
+        }" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{{ $subject->required_space->label() }}</span>
-    @endif
-    @if ($spaceAllowed[$subject->id] ?? false)
-        <x-core::row-menu icon="o-pencil-square" label="Cambiar espacio de {{ $subject->code }}" class="[&>button]:btn-xs">
-            @foreach (\App\Modules\Academic\Enums\RequiredSpace::cases() as $space)
-                <x-core::row-menu-item :label="$space->label()" wire:click="setSpace('{{ $subject->id }}', '{{ $space->value }}')" />
-            @endforeach
-        </x-core::row-menu>
     @endif
 </div>

@@ -16,6 +16,7 @@ use App\Modules\Staffing\Actions\Validation\UnmarkGroupReviewed;
 use App\Modules\Staffing\Actions\Validation\ValidateDepartmentLoad;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\LoadObservation;
+use App\Modules\Staffing\Queries\ClosingStripQuery;
 use App\Modules\Staffing\Queries\CurrentLoad;
 use App\Modules\Staffing\Queries\CurrentLoadGroup;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
@@ -23,7 +24,6 @@ use App\Modules\Staffing\Queries\CurrentLoadSubject;
 use App\Modules\Staffing\Queries\DepartmentLoadReview;
 use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -148,6 +148,47 @@ new #[Title('Validar la carga')] class extends Component
     {
         $this->estado = $this->estado === $state ? 'todos' : $state;
         $this->updatedEstado();
+    }
+
+    /**
+     * Un enlace de «Lo que falta» del panel: deja a la vista justo esos grupos (todo el departamento, sin otros filtros).
+     * `pending` es «Por revisar»; los demás son los valores de `estado`. Tocarlo otra vez quita el filtro.
+     */
+    public function showMissing(string $key): void
+    {
+        $this->q = '';
+        $this->carrera = '';
+
+        if ($key === 'por-revisar') {
+            $this->estado = 'todos';
+            $this->revision = 'por-revisar';
+
+            return;
+        }
+
+        $this->revision = 'todos';
+        $this->toggleEstado($key);
+    }
+
+    /**
+     * VC-03: «Marcar revisados los N» de una materia. Se vuelve a armar lo que la pantalla muestra: solo vale si todo lo
+     * visible es de una sola materia, y marca los grupos por revisar de esa lista (del departamento y no cancelados).
+     */
+    public function markSubject(DepartmentLoadReviewQuery $query, MarkGroupsReviewed $mark): void
+    {
+        $board = $this->board($query);
+        $segment = $this->revision === '' ? 'todos' : $this->revision;
+        $ids = $board->subjectBatchIds($segment, $this->estado, $this->carrera, $this->q);
+
+        if ($ids === []) {
+            return;
+        }
+
+        $count = $mark->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, (string) $this->departmentId, $ids);
+
+        if ($count > 0) {
+            $this->success($count === 1 ? 'Grupo marcado como revisado' : "{$count} grupos marcados como revisados");
+        }
     }
 
     /** «Ver grupos» de una observación: busca la materia y muestra todos sus grupos, revisados o no. */
@@ -319,23 +360,17 @@ new #[Title('Validar la carga')] class extends Component
         $segment = $this->revision === '' ? 'todos' : $this->revision;
         $rows = $board->rows($segment, $this->estado, $this->carrera, $this->q);
         $this->primeLinks($links, $rows);
-        $gate = Gate::forUser(Auth::user());
-        $spaceAllowed = [];
-        $manageAllowed = [];
-
-        foreach ($rows as $line) {
-            $spaceAllowed[$line['subject']->subject->getKey()] ??= $gate->allows('setSpace', $line['subject']->subject);
-            $manageAllowed[$line['row']->group->getKey()] = $gate->allows('setCapacity', $line['row']->group);
-            $this->capacities[$line['row']->group->getKey()] ??= (string) $line['row']->group->capacity;
-        }
-
-        $chips = ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'];
         $counts = $board->segmentCounts();
         $segments = [];
 
         foreach (['por-revisar' => 'Por revisar', 'revisados' => 'Revisados', 'con-observacion' => 'Con observación', 'todos' => 'Todos'] as $id => $label) {
             $segments[] = ['id' => $id, 'label' => $label, 'count' => $counts[$id]];
         }
+
+        // La tabla va por semestre (encabezados de la maqueta); dentro de cada uno, el orden de la carga.
+        $indexed = array_map(null, array_keys($rows), $rows);
+        usort($indexed, fn (array $a, array $b): int => [$a[1]['row']->group->semester ?? 99, $a[0]] <=> [$b[1]['row']->group->semester ?? 99, $b[0]]);
+        $rows = array_column($indexed, 1);
 
         $careerCodes = $board->load->careers();
         $careerLines = [];
@@ -348,19 +383,35 @@ new #[Title('Validar la carga')] class extends Component
             ...$scope,
             'board' => $board,
             'rows' => $rows,
-            'chips' => $chips,
             'segments' => $segments,
             'pendingIds' => array_slice($board->pendingIds($segment, $this->estado, $this->carrera, $this->q), 0, 500),
-            'spaceAllowed' => $spaceAllowed,
-            'manageAllowed' => $manageAllowed,
             'careerLines' => $careerLines,
-            'careerOptions' => collect($careerCodes)->map(fn ($name, $code): array => ['id' => $code, 'name' => $name])->values()->all(),
+            'careerGroups' => $board->careerGroups(),
+            'missing' => $board->missingCounts(),
+            'subjectBatch' => count($board->subjectBatchIds($segment, $this->estado, $this->carrera, $this->q)),
             'pendingGroups' => $board->total() - $board->reviewed(),
             'pendingObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => $observation->isPending())),
             'resolvedObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => ! $observation->isPending())),
-            'chipCounts' => collect($chips)->map(fn (string $label, string $key): int => $board->load->count($key))->all(),
             'activeSegment' => $segment,
+            'estateLabels' => ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'],
+            'semesterCounts' => collect($rows)->countBy(fn (array $line): string => (string) ($line['row']->group->semester ?? 'none'))->all(),
+            'reviewByTeacher' => $this->reviewByTeacherLink($board),
         ];
+    }
+
+    /** El enlace «Revisar por docente» de la franja de cierre (VC-07), solo si esa persona puede usarlo; null si no. */
+    private function reviewByTeacherLink(DepartmentLoadReview $board): ?string
+    {
+        $load = $board->load->load;
+
+        if ($load === null) {
+            return null;
+        }
+
+        $strip = app(ClosingStripQuery::class)->of(app(Actor::class), $load);
+        $link = collect($strip['links'] ?? [])->firstWhere('label', 'Revisar por docente');
+
+        return $link === null ? null : route($link['route'], $link['query'] ?? []);
     }
 
     /**

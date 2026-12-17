@@ -1,8 +1,7 @@
 {{--
     Un grupo de «Validar la carga» del departamento como tarjeta apilada, debajo de 1024 px (tarea 1.94 y 1.121): las mismas
     piezas que la fila de la tabla (`row-desktop`). LV-01: con docente, el relleno lila y el riel de 4 px; un choque duro
-    lo pinta en `error`. `$line` es una fila de DepartmentLoadReview::rows(); `$spaceAllowed`, `$manageAllowed` y `$stamp`
-    vienen de la página.
+    lo pinta en `error`. `$line` es una fila de DepartmentLoadReview::rows(); `$stamp` viene de la página.
 --}}
 @php($group = $line['row']->group)
 @php($subject = $line['subject']->subject)
@@ -32,8 +31,6 @@
                 :key-attributes="['aria-label' => 'Editar el grupo '.$group->code.' de '.$subject->code]" />
             @if ($pending)
                 <x-core::status-badge tone="draft" icon="o-clock" label="Por revisar" />
-            @else
-                <x-core::status-badge tone="success" label="Revisado" />
             @endif
         </div>
         @include('staffing::validation.department.space')
@@ -42,21 +39,12 @@
         @endif
         @include('staffing::validation.department.sessions')
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral">
-            <input type="number" min="1" inputmode="numeric" wire:model="capacities.{{ $group->id }}" wire:change="saveCapacity('{{ $group->id }}')" @disabled(! ($manageAllowed[$group->id] ?? false)) aria-label="Cupo del grupo {{ $group->code }} de {{ $subject->code }}"
-                class="input input-sm w-16 px-2 text-end font-mono max-md:h-11 @error('capacities.'.$group->id) input-error @enderror" data-testid="card-capacity-{{ $group->code }}" @error('capacities.'.$group->id) aria-invalid="true" @enderror>
-            <span>lugares</span>
+            <span class="inline-flex items-center gap-1 font-mono font-semibold tabular-nums" data-testid="card-capacity-{{ $group->code }}"><x-icon name="o-users" class="h-4 w-4" aria-hidden="true" />{{ $group->capacity }}<span class="font-sans font-normal">lugares</span></span>
             @include('staffing::validation.department.teacher')
         </div>
-        @error('capacities.'.$group->id)
-            <p class="text-xs text-error" role="alert">{{ $message }}</p>
-        @enderror
         @include('staffing::validation.department.checks', ['errorsOnly' => true])
-        @unless ($pending)
-            <p class="text-[12.5px] text-neutral">Revisado por {{ \Illuminate\Support\Str::before((string) $mark->reviewer?->name, ' ') }} · {{ $stamp($mark->reviewed_at) }}</p>
-        @endunless
         <div class="-ms-1 flex flex-wrap items-center gap-1 pt-1">
             @include('staffing::validation.department.review-mark', ['compact' => true])
-            <button type="button" class="btn btn-ghost btn-sm max-md:h-11" wire:click="$dispatchTo('staffing::components.current-load-drawer', 'open-load-group', { id: '{{ $group->id }}' })" aria-label="Editar el grupo {{ $group->code }} de {{ $subject->code }}">Editar</button>
         </div>
     </div>
 </li>
