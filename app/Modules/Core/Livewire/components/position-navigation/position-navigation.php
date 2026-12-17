@@ -4,6 +4,7 @@ use App\Modules\Core\Actions\SwitchRole;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Navigation\PositionMenu;
+use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\RoleSummaryQuery;
 use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Attributes\Locked;
@@ -33,7 +34,7 @@ new class extends Component
     }
 
     /**
-     * Cambia al otro puesto desde la ficha (SwitchRole) y lleva al Resumen; «Mi puesto» lo reemplaza con la fila 1.203.
+     * Cambia al otro puesto desde la ficha (SwitchRole) y lleva a «Mi puesto» (MN-12).
      */
     public function switchTo(string $role, SwitchRole $switchRole, Actor $context): void
     {
@@ -50,13 +51,13 @@ new class extends Component
             return;
         }
 
-        $this->redirect(route('core.summary'));
+        $this->redirect(route('core.my-position'));
     }
 
     /**
      * @return array{position: string, unit: ?string, switch: ?array{mode: string, role: ?string, name: ?string}, myPosition: array{href: string, current: bool}, map: array{href: string, current: bool}, sections: list<array<string, mixed>>, headings: bool, bare: bool}
      */
-    public function with(PositionMenu $menu, Actor $context, RoleSummaryQuery $summaries): array
+    public function with(PositionMenu $menu, Actor $context, RoleSummaryQuery $summaries, HomeDestination $destination): array
     {
         $role = $context->activeRole();
         $summary = $role === null ? '' : ($summaries->forHeldRoles($context)[$role->value] ?? $role->label());
@@ -93,8 +94,9 @@ new class extends Component
             'position' => $position,
             'unit' => $unit,
             'switch' => $switch,
-            'myPosition' => ['href' => route('core.summary'), 'current' => $this->route === 'core.summary'],
-            'map' => ['href' => route('home'), 'current' => $this->route === 'home'],
+            'myPosition' => ['href' => route('core.my-position'), 'current' => $this->route === 'core.my-position'],
+            // SEL-23: con el Inicio llevando a otra pantalla (la Oferta del docente en su orden), el mapa se pide con ?mapa=1.
+            'map' => ['href' => $destination->urlFor($context) === null ? route('home') : route('home', [HomeDestination::MAP_QUERY => 1]), 'current' => $this->route === 'home'],
             // MN-07: en el mapa del campus el menú queda en la franja también en escritorio; la liebre abre la columna encima.
             'bare' => $this->route === 'home',
             'sections' => $sections,
