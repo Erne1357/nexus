@@ -34,7 +34,7 @@ export async function load(srv=readServer(),url){
   srv.departments.forEach(d=>addArea(d.id,d.name));
   [...srv.subjects,...srv.groups,...srv.profs].forEach(x=>{if(x.area&&!AREAS[x.area])addArea(x.area,null)});
   const BUILDINGS=M.b.map(b=>{const sv=srv.buildings[b.k]||{};return{id:b.k,eid:b.id,name:sv.name||b.n,code:sv.code||b.c,cat:b.cat,floors:b.fl,h:b.h,desc:b.desc,img:b.img||null,phone:b.tel,syn:b.syn,areas:(b.deps||[]).filter(k=>AREAS[k]),poly:b.p,c:centroid(b.p)}});
-  const GROUNDS=M.g.map((g,i)=>({id:'g'+i,eid:g.id,name:g.n,kind:g.t,poly:g.p,c:centroid(g.p),sport:g.sport})),SPACES=[];
+  const GROUNDS=M.g.map((g,i)=>({id:'g'+i,eid:g.id,name:g.n,kind:g.t,poly:g.p,c:centroid(g.p),sport:g.sport,h:g.h})),SPACES=[];
   const BK=Object.fromEntries(BUILDINGS.map(b=>[norm(b.id),b]));
   const SPKEY={};
   M.sp.forEach(s=>{const b=BK[norm(s.b)];if(!b)return;

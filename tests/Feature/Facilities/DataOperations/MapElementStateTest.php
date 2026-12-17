@@ -74,7 +74,12 @@ it('da de alta un área común y una cancha de voleibol con su deporte', functio
     mapElementApply(['clave' => 'Titanic', 'clase' => 'common_area', 'nombre' => 'Titanic', 'puntos' => mapPoints([[0, 40], [20, 40], [20, 50], [0, 50]])]);
     mapElementApply(['clave' => 'Voleibol', 'clase' => 'court', 'nombre' => 'Canchas de Volleyball', 'puntos' => mapPoints([[0, 60], [16, 60], [16, 68], [0, 68]]), 'atributos' => ['sport' => 'volleyball']]);
 
-    expect(MapElement::query()->where('key', 'Titanic')->sole()->kind)->toBe(MapElementKind::CommonArea)
+    $height = ['clave' => 'Titanic', 'clase' => 'common_area', 'puntos' => mapPoints([[0, 40], [20, 40], [20, 50], [0, 50]]), 'atributos' => ['height' => '1']];
+
+    expect(mapElementApply($height)->changed)->toBeTrue()
+        ->and(mapElementApply($height)->changed)->toBeFalse()
+        ->and(MapElement::query()->where('key', 'Titanic')->sole()->attributes['height'])->toEqual(1)
+        ->and(MapElement::query()->where('key', 'Titanic')->sole()->kind)->toBe(MapElementKind::CommonArea)
         ->and(MapElement::query()->where('key', 'Voleibol')->sole()->attributes['sport'])->toBe('volleyball');
 });
 

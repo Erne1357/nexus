@@ -144,7 +144,10 @@ final class CampusMapPayload
                 't' => $element->kind->legacyCode(),
                 'n' => $element->name,
                 'p' => $points,
-                ...$this->present(['sport' => $element->kind === MapElementKind::Court ? $attributes['sport'] ?? null : null]),
+                ...$this->present([
+                    'sport' => $element->kind === MapElementKind::Court ? $attributes['sport'] ?? null : null,
+                    'h' => $element->kind === MapElementKind::CommonArea ? $attributes['height'] ?? null : null,
+                ]),
             ],
             'gr', 'pl' => ['p' => $points],
             'tr' => ['p' => $points[0]],

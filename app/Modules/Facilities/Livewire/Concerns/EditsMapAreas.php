@@ -32,7 +32,7 @@ trait EditsMapAreas
             'view' => 'area',
             'hideable' => fn (?MapElement $element): bool => $element?->kind !== MapElementKind::Terrain,
             'fields' => ['kind', 'name'],
-            'attributes' => ['sport'],
+            'attributes' => ['sport', 'height'],
             'errors' => [],
             'load' => $this->loadArea(...),
             'rules' => $this->areaRules(...),
@@ -70,6 +70,7 @@ trait EditsMapAreas
     {
         return [
             'form.sport' => [$this->areaKind() === MapElementKind::Court ? 'required' : 'nullable', Rule::in(array_keys(MapElementRules::SPORTS))],
+            'form.height' => ['nullable', 'numeric'],
             ...($this->elementId === null ? ['form.kind' => ['required', Rule::in(array_column(self::NEW_AREA_KINDS, 'value'))]] : []),
             ...($this->areaHasName() ? ['form.name' => ['required', 'string', 'max:255']] : []),
         ];
@@ -88,18 +89,24 @@ trait EditsMapAreas
             'isTerrain' => $kind === MapElementKind::Terrain,
             'withName' => $this->areaHasName(),
             'withSport' => $kind === MapElementKind::Court,
+            'withHeight' => $kind === MapElementKind::CommonArea,
             'sportOptions' => $this->sportOptions(),
         ];
     }
 
     /**
-     * Lo que viaja, sin las coordenadas: el nombre si el tipo lo lleva y cambió, y el deporte de una cancha si cambió.
+     * Lo que viaja, sin las coordenadas: el nombre si el tipo lo lleva y cambió, el deporte de una cancha y la altura de un
+     * área común si cambiaron.
      *
      * @return array<string, mixed>
      */
     private function areaData(): array
     {
         return ($this->areaHasName() ? $this->changedName() : [])
-            + ($this->areaKind() === MapElementKind::Court ? ['attributes' => $this->changed(['sport'])] : []);
+            + match ($this->areaKind()) {
+                MapElementKind::Court => ['attributes' => $this->changed(['sport'])],
+                MapElementKind::CommonArea => ['attributes' => $this->changed(['height'])],
+                default => [],
+            };
     }
 }

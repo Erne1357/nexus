@@ -172,7 +172,8 @@ final class MapElementRules
             $kind === MapElementKind::Walkway => ['width'],
             $kind === MapElementKind::Entrance => ['estimated'],
             $kind === MapElementKind::StallRow => ['count', 'stall', 'side', 'depth'],
-            $kind->isInterior(), $kind === MapElementKind::Parking, $kind === MapElementKind::Green, $kind === MapElementKind::CommonArea => $texts,
+            $kind === MapElementKind::CommonArea => [...$texts, 'height'],
+            $kind->isInterior(), $kind === MapElementKind::Parking, $kind === MapElementKind::Green => $texts,
             default => [],
         };
     }
@@ -253,6 +254,7 @@ final class MapElementRules
             MapElementKind::StallRow => $this->checkStallRow($data['points'], $attributes),
             MapElementKind::Walkway => $this->checkWalkway($attributes),
             MapElementKind::Building => $this->checkBuilding($attributes),
+            MapElementKind::CommonArea => $this->checkCommonArea($attributes),
             default => [],
         };
     }
@@ -486,6 +488,21 @@ final class MapElementRules
 
         return $width !== null && (! is_numeric($width) || $width < 0.5 || $width > 20)
             ? ['attributes.width' => 'El ancho del andador va de 0.5 a 20 m.']
+            : [];
+    }
+
+    /**
+     * Un área común puede estar elevada del suelo, como una plataforma (MP-11): su altura, si la tiene, va de 0.1 a 5 m.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, string>
+     */
+    private function checkCommonArea(array $attributes): array
+    {
+        $height = $attributes['height'] ?? null;
+
+        return $height !== null && $height !== '' && (! is_numeric($height) || $height < 0.1 || $height > 5)
+            ? ['attributes.height' => 'Un área común se eleva de 0.1 a 5 m.']
             : [];
     }
 

@@ -103,5 +103,12 @@ it('la publicación trae el área común en g, con su nombre y el código 16 del
     $points = [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]];
     $entry = $this->builder->build([new MapElementData(MapElementKind::CommonArea, 'common-area-1', name: 'Titanic', points: $points)])['g'][0];
 
-    expect($entry['t'])->toBe(16)->and($entry['n'])->toBe('Titanic')->and($entry['p'])->toHaveCount(3);
+    expect($entry['t'])->toBe(16)->and($entry['n'])->toBe('Titanic')->and($entry['p'])->toHaveCount(3)->and($entry)->not->toHaveKey('h');
+});
+
+it('el área común elevada lleva su altura en h', function () {
+    $points = [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]];
+    $entry = $this->builder->build([new MapElementData(MapElementKind::CommonArea, 'common-area-1', name: 'Titanic', points: $points, attributes: ['height' => 1.2])])['g'][0];
+
+    expect($entry['h'])->toBe(1.2);
 });

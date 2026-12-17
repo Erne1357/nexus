@@ -697,9 +697,9 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
     it('un área común de Áreas pide nombre y no lleva deporte', function () {
         ($this->tab)('areas')->set('form.kind', 'common_area')->assertViewHas('withName', true)->assertViewHas('withSport', false)
             ->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasErrors('form.name')
-            ->set('form.name', 'Titanic')->call('saveElement')->assertHasNoErrors();
+            ->assertViewHas('withHeight', true)->set('form.name', 'Titanic')->set('form.height', '1.2')->call('saveElement')->assertHasNoErrors();
 
-        expect(MapElement::query()->where('kind', MapElementKind::CommonArea)->sole()->name)->toBe('Titanic');
+        expect(MapElement::query()->where('kind', MapElementKind::CommonArea)->sole())->name->toBe('Titanic')->attributes->toBe(['height' => 1.2]);
     });
 
     it('una cancha de Áreas pide su deporte: sin elegirlo no se da de alta, y la que no lo tenía se guarda al elegirlo', function () {

@@ -62,7 +62,9 @@ it('revisa entradas, andadores y edificios', function () {
     expect($this->rules->check(MapElementKind::Entrance, ['points' => mapLatLng([[20, 28]])], $this->terrain, $this->building))->toBe([])
         ->and($this->rules->check(MapElementKind::Entrance, ['points' => mapLatLng([[20, 31]])], $this->terrain, $this->building))->toBe(['points' => 'La entrada queda a más de 10 m del contorno de su edificio.'])
         ->and($this->rules->check(MapElementKind::Walkway, ['points' => mapLatLng([[0, 30], [50, 30]]), 'attributes' => ['width' => 0.3]], $this->terrain))->toBe(['attributes.width' => 'El ancho del andador va de 0.5 a 20 m.'])
-        ->and($this->rules->check(MapElementKind::Building, ['points' => ($this->box)(200, 0, 30, 30), 'attributes' => ['floors' => 3, 'height' => 80]], $this->terrain))->toBe(['attributes.floors' => 'Un edificio tiene 1 o 2 pisos.', 'attributes.height' => 'La altura va de 2 a 60 m.']);
+        ->and($this->rules->check(MapElementKind::Building, ['points' => ($this->box)(200, 0, 30, 30), 'attributes' => ['floors' => 3, 'height' => 80]], $this->terrain))->toBe(['attributes.floors' => 'Un edificio tiene 1 o 2 pisos.', 'attributes.height' => 'La altura va de 2 a 60 m.'])
+        ->and($this->rules->check(MapElementKind::CommonArea, ['points' => ($this->box)(200, 0, 30, 30), 'attributes' => ['height' => 1.2]], $this->terrain))->toBe([])
+        ->and($this->rules->check(MapElementKind::CommonArea, ['points' => ($this->box)(200, 0, 30, 30), 'attributes' => ['height' => 6]], $this->terrain))->toBe(['attributes.height' => 'Un área común se eleva de 0.1 a 5 m.']);
 });
 
 it('MP-10: la fila de cajones cae dentro de su estacionamiento y sus cajones miden de 0.8 a 4 m', function () {

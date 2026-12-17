@@ -71,7 +71,8 @@ final class MapElementState implements DataOperation
             'piso' => ['nullable', 'string', 'regex:/^-?\d{1,2}$/'],
             'puntos' => ['required_without:borrar', 'array', 'min:1'],
             'puntos.*' => ['string'],
-            'atributos' => ['sometimes', 'array:sport,estimated'],
+            'atributos' => ['sometimes', 'array:sport,estimated,height'],
+            'atributos.height' => ['sometimes', 'string'],
             'atributos.sport' => ['sometimes', 'string'],
             'atributos.estimated' => ['sometimes', 'boolean'],
             'borrar' => ['sometimes', 'accepted'],
@@ -93,7 +94,8 @@ final class MapElementState implements DataOperation
             'code' => $fields['edificio'] ?? null,
             'floor' => isset($fields['piso']) ? (int) $fields['piso'] : null,
             'points' => $points,
-            'attributes' => $fields['atributos'] ?? [],
+            // La altura llega como texto (el YAML la lleva entre comillas) y se guarda como número.
+            'attributes' => array_map(fn (mixed $value): mixed => is_string($value) && is_numeric($value) ? (float) $value : $value, $fields['atributos'] ?? []),
             'delete' => isset($fields['borrar']),
         ];
 
@@ -228,7 +230,8 @@ final class MapElementState implements DataOperation
         }
 
         foreach ($state['attributes'] as $attribute => $value) {
-            if (($element->attributes[$attribute] ?? null) !== $value) {
+            // `!=`: la base devuelve 1.0 como 1.
+            if (($element->attributes[$attribute] ?? null) != $value) {
                 $changes['attributes'][$attribute] = $value;
             }
         }
