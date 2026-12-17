@@ -7,6 +7,7 @@ use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
+use App\Modules\Core\Enums\WorkSection;
 use Closure;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -53,6 +54,7 @@ final readonly class NavigationItem
      * @param  NavigationGroup|null  $group  grupo dentro del área; debe ser del área de la entrada
      * @param  int  $order  orden dentro de su grupo: menor primero; a igual orden, el del registro
      * @param  (Closure(Actor): ?string)|null  $whyUnavailable  sin estado: null si está disponible en el periodo activo, o el motivo
+     * @param  WorkSection|null  $section  solo si es una excepción: por omisión sale del área y el grupo (MN-10)
      *
      * @throws InvalidArgumentException si el grupo es de otra área
      */
@@ -68,10 +70,19 @@ final readonly class NavigationItem
         public ?NavigationGroup $group = null,
         public int $order = 0,
         public ?Closure $whyUnavailable = null,
+        public ?WorkSection $section = null,
     ) {
         if ($group !== null && $group->area() !== $area) {
             throw new InvalidArgumentException("El grupo {$group->label()} es del área {$group->area()->label()}, no de {$area->label()}: «{$label}».");
         }
+    }
+
+    /**
+     * La sección de trabajo del menú por puesto (MN-10): la declarada o, si no, la que sale de su área y su grupo.
+     */
+    public function section(): WorkSection
+    {
+        return $this->section ?? WorkSection::forPlacement($this->area, $this->group);
     }
 
     /**
