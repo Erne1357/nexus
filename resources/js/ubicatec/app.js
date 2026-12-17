@@ -387,17 +387,20 @@ for(const [k,a] of Object.entries(AREAS))add({key:'a:'+k,type:'area',title:a.nam
 for(const b of D.BUILDINGS)add({key:'b:'+b.id,type:'building',title:b.name,sub:`${b.code} · ${b.cat} · ${b.floors} ${b.floors>1?'plantas':'planta'}`,badge:b.code,areas:b.areas,bids:[b.id],text:`${b.code} ${b.id} edificio ${b.cat} ${b.syn||''} `+b.areas.map(AL).join(' ')});
 for(const d of D.DEPTS)add({key:'d:'+d.id,type:'dept',title:'Departamento de '+d.name,sub:[B[d.b].name,d.phone].filter(Boolean).join(' · '),badge:B[d.b].code,areas:[d.area],bids:[d.b],text:`departamento dpto depto jefatura ${AL(d.area)}`});
 for(const s of D.SPACES){if(!SEARCH_K.has(s.kind))continue;const b=B[s.building];add({key:'s:'+s.id,type:s.kind===3||s.kind===12?'room':s.kind===6?'office':'service',title:s.name,sub:`${b.name} · P${s.floor}${s.owner?' · '+AN(s.owner):''}`,badge:s.kind===3&&/^\d+$/.test(s.raw)?s.raw:b.code,areas:s.owner?[s.owner]:[],bids:[s.building],sid:s.id,text:`${s.raw} ${s.code||''} ${KINDS[s.kind]} ${kindWords[s.kind]||''} ${b.name} ${b.code} ${s.syn||''} ${s.owner?AL(s.owner):''} planta ${s.floor} piso ${s.floor}`})}
+// Un área común (MP-11) se busca por su nombre; su ficha lleva la cámara a su centro.
+const GD=Object.fromEntries(D.GROUNDS.filter(g=>g.kind===16&&g.name).map(g=>[g.id,g]));
+for(const g of Object.values(GD))add({key:'c:'+g.id,type:'common',title:g.name,sub:'Área común al aire libre',badge:'AC',areas:[],bids:[],text:'area comun areas comunes aire libre explanada estar'});
 for(const s of D.SUBJECTS){const cl=bySubj[s.id]||[];add({key:'m:'+s.id,type:'subject',title:s.name,sub:`${s.id} · ${AN(s.area)} · ${new Set(cl.map(c=>c.group)).size} grupos`,badge:AB(s.area),areas:s.area?[s.area]:[],bids:[...new Set(cl.map(c=>bOfRoom(c.room)).filter(Boolean))],text:`${s.id} materia materias asignatura clase ${AL(s.area)}`})}
 for(const g of D.GROUPS){const cl=byGroup[g.id]||[];const sn=SU[g.subject]?.name||g.subject;add({key:'g:'+g.id,type:'group',title:`${sn} · grupo ${g.code}`,sub:[AN(g.area),g.turno,g.career].filter(Boolean).join(' · ')+` · ${cl.length} ${cl.length===1?'horario':'horarios'}`,badge:g.code,areas:g.area?[g.area]:[],bids:[...new Set(cl.map(c=>bOfRoom(c.room)).filter(Boolean))],text:`${g.id} ${g.subject} ${g.code} grupo grupos ${AL(g.area)}`})}
 for(const p of D.PROFS){const cl=byProf[p.id]||[];add({key:'p:'+p.id,type:'prof',title:pName(p),sub:[AN(p.area),p.loc,`${cl.length} ${cl.length===1?'clase':'clases'}`].filter(Boolean).join(' · '),badge:p.name.split(' ').map(s=>s[0]).slice(0,2).join(''),areas:p.area?[p.area]:[],bids:[...new Set([p.building,...cl.map(c=>bOfRoom(c.room))].filter(Boolean))],text:`profe profes profesor profesora profesores maestro maestra docente ${p.email||''} ${AL(p.area)}`})}
-const TYPES=[['area','Carreras y áreas'],['building','Edificios'],['dept','Departamentos'],['room','Salones y laboratorios'],['office','Oficinas'],['service','Servicios, baños y descanso'],['subject','Materias'],['group','Grupos'],['prof','Profesores']];
+const TYPES=[['area','Carreras y áreas'],['building','Edificios'],['common','Áreas comunes'],['dept','Departamentos'],['room','Salones y laboratorios'],['office','Oficinas'],['service','Servicios, baños y descanso'],['subject','Materias'],['group','Grupos'],['prof','Profesores']];
 const STOP=new Set(['de','del','la','las','el','los','en','y','a','para','con','que','donde','esta','estan']);
 function search(q){const toks=norm(q).split(/\s+/).filter(t=>t&&!STOP.has(t));let list=ENT;if(S.areas.size)list=list.filter(e=>e.areas.some(a=>S.areas.has(a)));
   if(!toks.length)return S.areas.size?list.map(e=>({e,s:0})):[];const nq=norm(q).trim();const out=[];
   for(const e of list){if(!toks.every(t=>e.text.includes(t)))continue;let s=0;if(e.n.startsWith(nq))s+=60;else if(e.n.includes(nq))s+=30;toks.forEach(t=>{if(e.n.includes(t))s+=8});if(e.type==='area'||e.type==='dept')s+=12;if(e.type==='building')s+=6;out.push({e,s})}
   return out.sort((a,b)=>b.s-a.s)}
 const hlText=(t,q)=>{const toks=norm(q).split(/\s+/).filter(x=>x.length>1&&!STOP.has(x));if(!toks.length)return esc(t);const n=norm(t);const mk=new Array(t.length).fill(false);toks.forEach(k=>{let i=n.indexOf(k);while(i>=0){for(let j=i;j<i+k.length;j++)mk[j]=true;i=n.indexOf(k,i+1)}});let o='',on=false;for(let i=0;i<t.length;i++){if(mk[i]!==on){o+=mk[i]?'<mark>':'</mark>';on=mk[i]}o+=esc(t[i])}return o+(on?'</mark>':'')};
-const colorOf=e=>{if(e.sid&&!SP[e.sid].owner&&!SP[e.sid].sched)return KIND_COLORS[SP[e.sid].kind]&&e.type!=='office'?'#8C7B6B':'#B5362C';if(e.type==='building')return e.areas.length===1?AC(e.areas[0]):'#B5362C';return e.areas[0]?AC(e.areas[0]):'#6E2234'};
+const colorOf=e=>{if(e.type==='common')return '#8C7B6B';if(e.sid&&!SP[e.sid].owner&&!SP[e.sid].sched)return KIND_COLORS[SP[e.sid].kind]&&e.type!=='office'?'#8C7B6B':'#B5362C';if(e.type==='building')return e.areas.length===1?AC(e.areas[0]):'#B5362C';return e.areas[0]?AC(e.areas[0]):'#6E2234'};
 
 // ---------- UI ----------
 const pb=$('#pb'),qEl=$('#q'),panel=$('#panel');
@@ -468,6 +471,7 @@ function renderDetail(k,keepCam){
       h+=`<div class="ut-kgrid">${Object.entries(kc).map(([k2,n])=>`<span style="--c:${KIND_COLORS[k2]};--on:${onC(KIND_COLORS[k2])}"><i></i>${KINDS[k2]} · ${n}</span>`).join('')}</div>`;
       const listed=fs.filter(s=>EK['s:'+s.id]&&![8,9,5,10].includes(s.kind)).sort((a,b)=>a.kind-b.kind||a.name.localeCompare(b.name,'es',{numeric:true}));
       h+=listed.slice(0,S.expanded.bl?200:12).map((s,i)=>itemHTML(EK['s:'+s.id],i,'',liveTag(EK['s:'+s.id]))).join('')+(listed.length>12&&!S.expanded.bl?`<button class="ut-more" data-act="x:bl">Ver los ${listed.length} →</button>`:'')+'</div>'}}
+  else if(t==='c'){const g=GD[id];h+=head('AC','#8C7B6B','Área común',g.name,g.h?`Al aire libre · elevada ${g.h} m del suelo`:'Al aire libre')}
   else if(t==='s'){const s=SP[id];const b=B[s.building];selB=s.building;selS=id;fl=s.floor;close=true;const c=s.sched&&nowIn(id);const cl=byRoom[id]||[];
     h+=head(s.kind===3&&/^\d+$/.test(s.raw)?s.raw:b.code,s.owner?AC(s.owner):s.sched?'#092d48':(s.kind===6?'#B5362C':'#8C7B6B'),`${KINDS[s.kind]} · Planta ${s.floor}`,s.name,esc(b.name));
     h+=photo(s.img);if(s.desc)h+=`<div class="ut-hint" style="padding:0 0 12px">${esc(s.desc)}</div>`;
@@ -512,7 +516,7 @@ function renderDetail(k,keepCam){
   pb.querySelectorAll('[data-k2]').forEach(x=>x.onclick=()=>open(x.dataset.k2));
   const fm=new Map();if(t!=='b'&&t!=='s'&&t!=='d'){const c=e?colorOf(e):'#092d48';bids.forEach(b=>fm.set(b,c))}HL.focus=fm;HL.sel=selB;buildRoomLabels();
   if(keepCam)return;
-  if(selS&&SP[selS]){const s=SP[selS];fly(new THREE.Vector3(s.c[0],(s.floor-1)*FH,s.c[1]),MOB()?190:150)}else flyTo(selB&&!['m','a','g'].includes(t)?[selB]:bids,t==='b')}
+  if(t==='c'){const g=GD[id];fly(new THREE.Vector3(g.c[0],g.h||0,g.c[1]),MOB()?190:130)}else if(selS&&SP[selS]){const s=SP[selS];fly(new THREE.Vector3(s.c[0],(s.floor-1)*FH,s.c[1]),MOB()?190:150)}else flyTo(selB&&!['m','a','g'].includes(t)?[selB]:bids,t==='b')}
 function act(a,el){if(a==='back')return back();
   if(a==='fav'){const k=S.stack[S.stack.length-1];FAV=FAV.includes(k)?FAV.filter(x=>x!==k):[k,...FAV];LS.set('ubicatec.fav',FAV);toast(FAV.includes(k)?'Guardado en favoritos':'Quitado de favoritos');renderDetail(k,true);return}
   if(a==='share'){const url=location.href;(navigator.clipboard?.writeText(url)||Promise.reject()).then(()=>toast('Enlace copiado'),()=>toast('No se pudo copiar el enlace'));return}
@@ -590,7 +594,7 @@ stage.addEventListener('ubicatec:stage-dispose',destroy);
 // Sonda para las pruebas de navegador: abre el edificio del salón y da dónde está en pantalla (coordenadas de cliente).
 function probe(key){const s=SP[key];if(!s)return null;if(S.open!==s.building||S.floor!==s.floor)openInterior(s.building,s.floor);
   camera.updateMatrixWorld();const v=new THREE.Vector3(s.c[0],(s.floor-1)*FH+1.9,s.c[1]).project(camera);const r=stage.getBoundingClientRect();return{x:Math.round(r.left+(v.x*.5+.5)*r.width),y:Math.round(r.top+(-v.y*.5+.5)*r.height)}}
-const api={state:S,data:D,open,keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,planters:()=>PL,trees:()=>TR,seededTrees:()=>seededTrees().map(([x,z])=>[+x.toFixed(2),+z.toFixed(2)]),destroy};
+const api={state:S,data:D,open,target:()=>[controls.target.x,controls.target.z],keys:()=>Object.keys(EK),enablePick,disablePick,probe,stalls:()=>ST,planters:()=>PL,trees:()=>TR,seededTrees:()=>seededTrees().map(([x,z])=>[+x.toFixed(2),+z.toFixed(2)]),destroy};
 // Modo de edición del editor del mapa: la lógica es de edit.js; aquí solo se le pasa lo que usa del visor y se publica lo que devuelve. En ese marco no se abren fichas (open), los clics van a ED.tap y el puntero y el teclado pasan primero por ED (down, move, up, key).
 const ED=EM&&EM.default({THREE,D,S,B,SP,rootEl,stage,scene,camera,controls,ray,hit,setRay,flyRaw,setView,sig,pin,openInterior,closeInterior,FH,mergeGeoms,line:MT.linea,TR,drawTrees,toast});
 if(ED)Object.assign(api,ED.api);
