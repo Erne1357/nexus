@@ -29,6 +29,7 @@ use App\Modules\Scheduling\Validation\Violation;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Lo que lee el editor de horarios (tarea 3.5; DESIGN.md, "Editor de horarios") y cómo lo arma para pintarlo: la
@@ -233,7 +234,7 @@ final class ScheduleEditorQuery
 
         $grid = WeekGrid::of($this->profileOf($term, $board['groups'], $selected, $modality))->covering([...$items, ...array_merge(...array_values($bands))]);
         $laid = $grid->lay($items);
-        $cells = $grid->cells($selected === null ? null : $this->fit($term, $campus, $selected['id']), SessionRules::physicalRules());
+        $cells = $grid->cells($selected === null ? null : $this->fit($term, $campus, $selected['id']), SessionRules::physicalRules(), $laid);
         $canPlace = $selected !== null && $selected['can']['editSessions'];
         $conflicts = $this->conflicts($board, $groups, $grid);
         $days = array_column($grid->days, 'day');
@@ -543,7 +544,7 @@ final class ScheduleEditorQuery
         foreach ($board['groups'] as $group) {
             foreach ($group['sessions'] as $session) {
                 $items[] = [
-                    ...$this->item($session, $group['id'], "{$group['subject']['code']} · {$group['code']}", $chains[$group['subject']['id']]),
+                    ...$this->item($session, $group['id'], $group['subject']['code'], $group['code'], $chains[$group['subject']['id']]),
                     'room' => $session['room']['code'] ?? null,
                     'roomless' => $session['room'] === null,
                     'assigned' => $group['teacher'] !== null,
@@ -579,7 +580,7 @@ final class ScheduleEditorQuery
         foreach ($schedule['sessions'] as $session) {
             $own = $groups[$session['group_id']] ?? null;
             $items[] = [
-                ...$this->item($session, $session['group_id'], "{$session['subject_code']} · {$session['group_code']}", $own === null ? null : $chains[$own['subject']['id']]),
+                ...$this->item($session, $session['group_id'], $session['subject_code'], $session['group_code'], $own === null ? null : $chains[$own['subject']['id']]),
                 'room' => $session['room']['code'] ?? null,
                 'roomless' => $own !== null && $session['room'] === null,
                 'assigned' => $own !== null,
@@ -627,7 +628,7 @@ final class ScheduleEditorQuery
         foreach ($schedule['sessions'] as $session) {
             $own = $groups[$session['group_id']] ?? null;
             $items[] = [
-                ...$this->item($session, $session['group_id'], "{$session['subject_code']} · {$session['group_code']}", $own === null ? null : $chains[$own['subject']['id']]),
+                ...$this->item($session, $session['group_id'], $session['subject_code'], $session['group_code'], $own === null ? null : $chains[$own['subject']['id']]),
                 'note' => $session['teacher'] ?? 'Sin docente',
                 'noteIcon' => 'o-user',
                 'assigned' => $own !== null && ($session['teacher'] ?? null) !== null,
@@ -654,12 +655,13 @@ final class ScheduleEditorQuery
     }
 
     /**
-     * Lo común de una sesión en la semana.
+     * Lo común de una sesión en la semana: «CLAVE · grupo» y, para el carril estrecho (D5), la clave corta, sin el
+     * prefijo de la materia («0904 · A»).
      *
      * @param  array{id: string, day: int, starts_at: string, ends_at: string, kind: SessionKind}  $session
      * @return array<string, mixed>
      */
-    private function item(array $session, string $groupId, string $title, ?int $chain): array
+    private function item(array $session, string $groupId, string $subjectCode, string $groupCode, ?int $chain): array
     {
         return [
             'id' => $session['id'],
@@ -668,7 +670,9 @@ final class ScheduleEditorQuery
             'starts_at' => $session['starts_at'],
             'ends_at' => $session['ends_at'],
             'hours' => WeekGrid::range($session['starts_at'], $session['ends_at']),
-            'title' => $title,
+            'title' => "{$subjectCode} · {$groupCode}",
+            'shortCode' => Str::afterLast($subjectCode, '-'),
+            'groupCode' => $groupCode,
             'kind' => $session['kind'],
             'chain' => $chain,
             'room' => null,

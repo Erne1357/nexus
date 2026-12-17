@@ -64,6 +64,8 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
+        // Con 72rem o más de área, la bandeja va en su columna (a 1280 se abre encima de la semana: ver la prueba de D5).
+        ->resize(1600, 900)
         ->click('@hare')
         ->click('#nexus-menu a[href$="/scheduling/editor"]')
         ->waitForText('Grupos del semestre')
@@ -157,6 +159,86 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
     expect($sessions('ACF-0904'))->toBe(['1 07:00-09:00'])
         ->and($sessions('AED-1026'))->toBe(['1 09:00-11:00'])
         ->and($sessions('SCC-1005'))->toBe(['2 07:00-09:00']);
+});
+
+it('muestra lunes a viernes sin scroll horizontal a 1280 con tres grupos a la misma hora (D5, D6)', function () {
+    // Tres grupos de Física a las 13:00 de lunes a viernes: cada día lleva tres carriles.
+    $physics = Group::query()->where('subject_id', Subject::query()->where('code', 'SCD-1018')->value('id'))->get();
+    $physics->push(Group::factory()->create([
+        'term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $physics[0]->subject_id, 'owner_career_id' => $this->career->id,
+        'study_plan_id' => $this->plan->id, 'semester' => 3, 'code' => 'C',
+    ]));
+
+    foreach ($physics as $group) {
+        foreach (range($group->code === 'C' ? 1 : 2, 5) as $day) {
+            GroupSession::factory()->for($group)->on($day, '13:00', '14:00')->create();
+        }
+    }
+
+    $third = $physics[2]->sessions()->where('day', 1)->value('id');
+
+    $page = visit('/login')
+        ->fill('username', '19110005')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->navigate('/scheduling/editor?semestre=3')
+        ->waitForText('Horas colocadas');
+
+    $fits = "(() => { const week = document.getElementById('editor-week'); return week.scrollWidth <= week.clientWidth; })()";
+    $friday = "document.querySelector('#editor-week [data-day-head=\"5\"]').getBoundingClientRect().right <= Math.min(window.innerWidth, document.getElementById('editor-week').getBoundingClientRect().right)";
+    // El carril estrecho no muestra la clave completa: queda la corta y lo demás va en su motivo (data-why).
+    $short = "(() => { const session = document.querySelector('#editor-week [data-session=\"{$third}\"]'); return getComputedStyle(session.querySelector('[data-title=full]')).display === 'none' && session.dataset.why.startsWith('SCD-1018 · C'); })()";
+
+    foreach ([[1280, 720], [1366, 768], [1440, 900], [1536, 864], [1920, 1080]] as [$width, $height]) {
+        $page->resize($width, $height)
+            ->wait(0.5)
+            ->assertScript($fits, true)
+            ->assertScript($friday, true);
+    }
+
+    // A 1280 el área del editor mide menos de 72rem: la bandeja empieza en su tira y se abre encima de la semana hasta
+    // elegir un grupo.
+    $page->resize(1280, 720)
+        ->wait(0.5)
+        ->assertScript($short, true)
+        ->assertVisible('@tray-strip')
+        ->assertMissing('@tray')
+        ->click('[data-tray-unfold]')
+        ->assertVisible('@tray')
+        ->assertScript("document.activeElement.hasAttribute('data-tray-fold')", true)
+        ->assertScript($fits, true)
+        ->click('[data-group="'.$this->groups['ACF-0904']->id.'"]')
+        ->assertSeeIn('@selection-bar', 'ACF-0904 · A')
+        ->assertMissing('@tray')
+        ->assertScript($fits, true)
+        // Con un grupo elegido, las celdas llevan su marca en el canal de la derecha de cada día, que no tapa la clave (D6).
+        ->assertScript("(() => { const session = document.querySelector('#editor-week [data-session=\"{$third}\"]').getBoundingClientRect(); const mark = document.querySelector('#editor-week [data-cell=\"1|13:00\"] [data-mark]').getBoundingClientRect(); return mark.left >= session.right; })()", true)
+        ->click('[data-tray-unfold]')
+        ->assertVisible('@tray')
+        ->keys('[data-tray-fold]', 'Escape')
+        ->assertMissing('@tray')
+        ->assertScript("document.activeElement.hasAttribute('data-tray-unfold')", true)
+        ->assertPresent('@selection-bar');
+
+    // Con 72rem o más, la bandeja va en su columna; plegarla le da su ancho a la semana y se recuerda.
+    $width = "document.getElementById('editor-week').clientWidth";
+    $page->resize(1920, 1080)->wait(0.5)->assertVisible('@tray')->assertMissing('@tray-strip');
+    $before = $page->script($width);
+
+    $page->click('[data-tray-fold]')
+        ->assertVisible('@tray-strip')
+        ->assertMissing('@tray')
+        ->assertScript("document.activeElement.hasAttribute('data-tray-unfold')", true)
+        ->assertScript("{$width} > {$before} + 200", true)
+        ->navigate('/scheduling/editor?semestre=3')
+        ->waitForText('Horas colocadas')
+        ->assertVisible('@tray-strip')
+        ->click('[data-tray-unfold]')
+        ->assertVisible('@tray')
+        ->assertMissing('@tray-strip')
+        ->assertScript("document.activeElement.hasAttribute('data-tray-fold')", true)
+        ->assertNoJavaScriptErrors();
 });
 
 it('AZ-02: quien trabaja en varios campus elige el campus en la página y la URL lo lleva', function () {

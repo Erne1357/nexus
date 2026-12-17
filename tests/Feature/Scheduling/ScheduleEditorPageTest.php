@@ -197,6 +197,29 @@ describe('coordinador de la carrera dueña', function () {
         expect(lastToastOf($page))->toMatchArray(['type' => 'success', 'title' => 'Sesión colocada']);
     });
 
+    it('D5: la sesión de la semana trae su clave completa y la corta para el carril estrecho, y su detalle en el motivo', function () {
+        $session = GroupSession::factory()->for($this->calcGroup)->on(2, '07:00', '08:00')->create();
+
+        $block = domOf(editorAs($this->coordinator))->querySelector('[data-testid=week] [data-session="'.$session->id.'"]');
+
+        expect(textOf($block?->querySelector('[data-title=full]')))->toBe('ACF-0904 · A')
+            ->and(textOf($block?->querySelector('[data-title=short]')))->toBe('0904 · A')
+            ->and($block?->getAttribute('data-why'))->toBe($block?->getAttribute('aria-label'))
+            ->and($block?->getAttribute('aria-label'))->toStartWith('ACF-0904 · A, martes 7:00–8:00');
+    });
+
+    it('D5: las columnas de los días se reparten el ancho por sus carriles, sin un mínimo que desborde la caja', function () {
+        foreach (['B', 'C'] as $code) {
+            GroupSession::factory()->for(editorGroup($this->calculus, $code))->on(1, '13:00', '14:00')->create();
+        }
+        GroupSession::factory()->for($this->calcGroup)->on(1, '13:00', '14:00')->create();
+
+        $grid = domOf(editorAs($this->coordinator))->querySelector('[data-testid=week] [role=group][style*="--cols"]');
+
+        expect($grid?->getAttribute('style'))->toContain('--cols: minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)')
+            ->toContain('--units: 7');
+    });
+
     it('con un grupo elegido, las sesiones de los demás grupos quedan bajo las celdas y fuera de las flechas', function () {
         $mine = GroupSession::factory()->for($this->calcGroup)->on(2, '07:00', '08:00')->create();
         $other = GroupSession::factory()->for($this->dataGroup)->on(1, '13:00', '14:00')->create();
@@ -603,7 +626,8 @@ describe('coordinador de la carrera dueña', function () {
         $block = $dom->querySelector('[data-testid=week] [data-session="'.$early->id.'"]');
 
         expect($block?->getAttribute('style'))->toContain('--top: 0;', '--span: 2;')
-            ->and(textOf($dom->querySelector('[data-testid=week]')))->toContain('Sábado 2 h ocupadas', '6:00')
+            ->and(textOf($dom->querySelector('[data-testid=week] [data-day-head="6"]')))->toContain('Sábado', '2 h ocupadas')
+            ->and(textOf($dom->querySelector('[data-testid=week]')))->toContain('6:00')
             ->and(textOf($block))->toContain('Campus I');
     });
 });

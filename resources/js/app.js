@@ -1483,10 +1483,27 @@ document.addEventListener('alpine:init', () => {
 |   `position: fixed` para que la caja de la semana no lo recorte), se mueve con ella al desplazar y, cuando Livewire
 |   vuelve a pintar, se acomoda o se esconde si la celda ya no está (MutationObserver).
 | - Las flechas no se tocan con Alt, Ctrl o Cmd (Alt+← es «atrás»).
+| - La bandeja desde 1200 px (D5): si el área del editor mide 72rem o más, va en su columna y se pliega a una tira
+|   (foldTray), elección que se recuerda en el navegador (localStorage); más angosta, empieza en la tira y se abre
+|   encima de la semana (trayOver) hasta elegir un grupo, «Ver» un choque, plegarla, tocar fuera o Esc. El foco pasa al
+|   botón que hace lo contrario.
 */
+const TRAY_FOLDED_KEY = 'nexus.scheduleEditor.trayFolded';
+
+/** El ancho del área del editor desde el que la bandeja va en su columna (72rem, como `@min-[72rem]/editor`). */
+const TRAY_COLUMN_REM = 72;
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('scheduleEditor', (day) => ({
         day,
+        trayFolded: (() => {
+            try {
+                return window.localStorage.getItem(TRAY_FOLDED_KEY) === '1';
+            } catch {
+                return false;
+            }
+        })(),
+        trayOver: false,
         opener: null,
         switching: false,
         tipFor: null,
@@ -1515,6 +1532,54 @@ document.addEventListener('alpine:init', () => {
 
         destroy() {
             this.tipObserver?.disconnect();
+        },
+
+        /** Si el área del editor deja la bandeja en su columna (si no, se abre encima de la semana). */
+        trayInColumn() {
+            const area = this.$root.querySelector('[data-editor-area]');
+            const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+
+            return (area?.clientWidth ?? 0) >= TRAY_COLUMN_REM * rem;
+        },
+
+        /** Abre la bandeja: en su columna (y lo recuerda) o encima de la semana; el foco pasa a su botón de plegar. */
+        openTray() {
+            if (this.trayInColumn()) {
+                this.trayOver = false;
+                this.rememberTray(false);
+            } else {
+                this.trayOver = true;
+            }
+
+            this.$nextTick(() => document.querySelector('[data-tray-fold]')?.focus());
+        },
+
+        /** Pliega la bandeja (la de encima de la semana solo se cierra) y deja el foco en el botón que la abre. */
+        closeTray() {
+            if (this.trayOver) {
+                this.trayOver = false;
+            } else {
+                this.rememberTray(true);
+            }
+
+            this.$nextTick(() => document.querySelector('[data-tray-unfold]')?.focus());
+        },
+
+        /** La bandeja encima de la semana se cierra sola al elegir un grupo o ir a un choque. */
+        dismissTray() {
+            if (this.trayOver) {
+                this.trayOver = false;
+            }
+        },
+
+        rememberTray(folded) {
+            this.trayFolded = folded;
+
+            try {
+                window.localStorage.setItem(TRAY_FOLDED_KEY, folded ? '1' : '0');
+            } catch {
+                // Sin almacenamiento (modo privado estricto) solo dura mientras la página está abierta.
+            }
         },
 
         /** El motivo de la celda (data-why) con el foco o bajo el puntero; cualquier otro destino lo esconde. */
@@ -1573,6 +1638,12 @@ document.addEventListener('alpine:init', () => {
         },
 
         escape() {
+            if (this.trayOver) {
+                this.closeTray();
+
+                return;
+            }
+
             if (this.$wire.groupId !== '' && this.$wire.view === 'semestre' && !this.drawerOpen()
                 && document.body.dataset.menu !== 'open' && !document.querySelector('dialog[open]')) {
                 this.$wire.clearSelection();
@@ -1585,6 +1656,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         found(id) {
+            this.dismissTray();
             const hidden = this.visible(id) ? null : document.querySelector(`[data-day-list] [data-session="${CSS.escape(id)}"]`);
 
             if (hidden) {

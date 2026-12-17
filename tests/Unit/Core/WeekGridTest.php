@@ -91,6 +91,17 @@ it('pinta dónde cabe el grupo elegido: cabe, aviso (solo reglas en Avisa), choc
         ->and($cells[1][3]['rules'])->toBe(['HC-03']);
 });
 
+it('marca las celdas que quedan sobre una sesión de otro grupo (busy): ahí la marca solo lleva su icono (D6)', function () {
+    $grid = weekGrid(['days' => [1, 2], 'day_start' => '07:00', 'day_end' => '10:00']);
+    $laid = $grid->lay([weekItem('otra', 1, '07:30', '09:00')]);
+    $fit = ['fits' => true, 'rules' => [], 'messages' => [], 'warns' => [], 'warnMessages' => []];
+    $cells = $grid->cells(['1|07:00' => $fit, '1|08:00' => $fit, '1|09:00' => $fit, '2|07:00' => $fit], ['HC-01'], $laid);
+
+    expect(array_column($cells[1], 'busy'))->toBe([true, true, false])
+        ->and($cells[2][0]['busy'])->toBeFalse()
+        ->and($grid->cells(['1|07:00' => $fit], ['HC-01'])[1][0]['busy'])->toBeFalse();
+});
+
 it('el motivo de una celda dice primero el mensaje y deja la clave de la regla al final (D8)', function () {
     $grid = weekGrid(['days' => [1], 'day_start' => '07:00', 'day_end' => '10:00']);
     $cells = $grid->cells([

@@ -208,13 +208,15 @@ final readonly class WeekGrid
      * en Avisa y se guarda con aviso; D7), `clash` (choca con una regla que se guarda marcada), `blocked` (rompe una de
      * `$unsaveable`, que la base no guarda) u `own` (el grupo ya tiene sesión ahí, o no se edita); null sin grupo
      * elegido. `rules` y `why` explican el estado: las reglas duras de la celda o, en `warns`, las que avisan; el motivo
-     * dice primero el mensaje y deja las claves al final («Se empalma con … · HC-03», D8).
+     * dice primero el mensaje y deja las claves al final («Se empalma con … · HC-03», D8). `busy` dice si la celda
+     * queda sobre una sesión de `$laid` (lay()): ahí su marca solo lleva el icono, en el canal del día (D6).
      *
      * @param  array<string, array{fits: bool, rules: list<string>, messages: list<string>, warns?: list<string>, warnMessages?: list<string>}>|null  $fit
      * @param  list<string>  $unsaveable
-     * @return array<int, list<array{key: string, starts_at: string, ends_at: string, state: string, rules: list<string>, why: string}>>|null
+     * @param  array<int, list<array{top: float, span: float}>>  $laid
+     * @return array<int, list<array{key: string, starts_at: string, ends_at: string, state: string, rules: list<string>, why: string, busy: bool}>>|null
      */
-    public function cells(?array $fit, array $unsaveable): ?array
+    public function cells(?array $fit, array $unsaveable, array $laid = []): ?array
     {
         if ($fit === null) {
             return null;
@@ -223,7 +225,7 @@ final readonly class WeekGrid
         $cells = [];
 
         foreach ($this->days as $day) {
-            foreach ($this->blocks as $block) {
+            foreach ($this->blocks as $index => $block) {
                 $key = "{$day['day']}|{$block['starts_at']}";
                 $cell = $fit[$key] ?? null;
                 $state = match (true) {
@@ -241,6 +243,7 @@ final readonly class WeekGrid
                     'state' => $state,
                     'rules' => $rules,
                     'why' => implode(' · ', array_filter([implode(' ', $messages), implode(' ', $rules)], fn (string $part): bool => $part !== '')),
+                    'busy' => array_any($laid[$day['day']] ?? [], fn (array $item): bool => $item['top'] < $index + 1 && $index < $item['top'] + $item['span']),
                 ];
             }
         }
