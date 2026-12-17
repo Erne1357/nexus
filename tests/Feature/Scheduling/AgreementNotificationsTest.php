@@ -4,6 +4,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Actions\Agreements\CancelAgreement;
+use App\Modules\AcademicLoad\Actions\Agreements\RequestRoomLoan;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\AgreementRejected;
@@ -34,6 +35,7 @@ use App\Modules\Scheduling\Notifications\AgreementReceived;
 use App\Modules\Scheduling\Notifications\LoanCancelled;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 // Estas pruebas piden préstamos de salón, apagados por omisión (tarea 1.53).
@@ -427,4 +429,27 @@ it('MS14 y M12: el aviso de un préstamo de otro campus abre Acuerdos en la moda
     expect($target->problem)->toBeNull()
         ->and(parse_url((string) $target->url, PHP_URL_PATH))->toBe(parse_url(route('scheduling.agreements'), PHP_URL_PATH))
         ->and($query)->toEqual(['acuerdo' => $loan->id, 'campus' => 'C1', 'modalidad' => 'PRES']);
+});
+
+it('D9: al pedir un préstamo de varios días, el dueño recibe un solo aviso con todos los días', function () {
+    $requestId = (string) Str::uuid7();
+    $actor = $this->jefeIi;
+    $request = fn (int $day) => app(RequestRoomLoan::class)->handle(
+        $this->term, modalityOf('PRES'), $this->campus, $this->ii, $this->group->id, $this->room, $day, '13:00', '14:00', $actor, $requestId,
+    );
+
+    $monday = null;
+    DB::transaction(function () use ($request, &$monday) {
+        $monday = $request(1);
+        $request(2);
+        $request(3);
+        $request(4);
+    });
+
+    $notices = $this->jefeSc->notifications()->where('type', AgreementReceived::class)->get();
+
+    expect($notices)->toHaveCount(1)
+        ->and(NotificationMessage::fromArray($notices->first()->data)->body)->toBe('LC-201 · Lu Ma Mi Ju 13:00–14:00')
+        ->and(NotificationMessage::fromArray($notices->first()->data)->parameters['acuerdo'])->toBe($monday->id);
+    expect($this->jefeIi->notifications()->where('type', AgreementReceived::class)->count())->toBe(0);
 });

@@ -20,6 +20,7 @@ use App\Modules\Scheduling\Actions\Agreements\CancelRoomLoan;
 use App\Modules\Scheduling\Actions\Agreements\RejectRoomLoan;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Notifications\AgreementText;
 use App\Modules\Scheduling\Rules\RoomLoanFree;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,9 +49,6 @@ final class AgreementsInboxQuery
     public const string SENT = 'sent';
 
     public const string DONE = 'done';
-
-    /** Los días de «Lu Ma Mi Ju 13:00–14:00» (la tarjeta de una solicitud). */
-    private const array DAYS = [1 => 'Lu', 2 => 'Ma', 3 => 'Mi', 4 => 'Ju', 5 => 'Vi', 6 => 'Sá'];
 
     public function __construct(
         private readonly RoomScheduleQuery $rooms,
@@ -272,28 +270,11 @@ final class AgreementsInboxQuery
                     'comment' => $member['comment'], 'decided_by' => $member['decided_by'], 'decided_at' => $member['decided_at'],
                     'cancelled_by' => $member['cancelled_by'], 'cancelled_at' => $member['cancelled_at'], 'room_cleared' => $member['room_cleared'],
                 ], $members) : [],
-                'when' => $isLoan ? self::when($members) : null,
+                'when' => $isLoan ? AgreementText::when(array_map(fn (array $member): array => ['day' => $member['day'], 'hours' => $member['hours']], $members)) : null,
             ];
         }
 
         return $out;
-    }
-
-    /**
-     * «Lu Ma Mi Ju 13:00–14:00»: los días que comparten horas juntos y las horas una vez; si las horas difieren, un
-     * trozo por horas separados por « · ».
-     *
-     * @param  list<array<string, mixed>>  $members
-     */
-    private static function when(array $members): string
-    {
-        $byHours = [];
-
-        foreach ($members as $member) {
-            $byHours[$member['hours']][] = self::DAYS[$member['day']] ?? $member['day_short'];
-        }
-
-        return collect($byHours)->map(fn (array $days, string $hours): string => implode(' ', array_unique($days)).' '.$hours)->implode(' · ');
     }
 
     /**
