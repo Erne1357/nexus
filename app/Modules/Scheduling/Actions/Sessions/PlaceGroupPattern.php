@@ -46,6 +46,8 @@ final class PlaceGroupPattern
 
         return DB::transaction(function () use ($group, $days, $startsAt, $endsAt, $actor): PatternResult {
             $group->loadMissing(['subject' => fn (Relation $query) => $query->withTrashed()]);
+            // Una sola vez: sin carga editable cada día fallaría con el mismo motivo.
+            $this->rules->ensureEditable($group);
             $sessions = [];
             $skipped = [];
             $validation = null;

@@ -174,7 +174,8 @@ new class extends Component
         $group = $editor->groupOrFail($editor->term($this->termId), $editor->campus($this->campusId), $this->groupId);
         $this->authorize('editSessions', $group);
 
-        if ($this->roomId !== $this->saved['roomId']) {
+        // «Cada horario con su salón» (roomId '') no cambia salones: no es un cambio ni pide asignar.
+        if ($this->roomId !== '' && $this->roomId !== $this->saved['roomId']) {
             $this->authorize('assignRoom', $group);
         }
 
@@ -367,7 +368,8 @@ new class extends Component
             'canAssign' => $canAssign,
             'editReason' => $editing['editReason'],
             'roomReason' => $canEdit ? $editing['roomReason'] : null,
-            'dirty' => $this->rows !== $this->saved['rows'] || $this->roomId !== $this->saved['roomId'],
+            'dirty' => $this->rows !== $this->saved['rows'] || ($this->roomId !== '' && $this->roomId !== $this->saved['roomId']),
+            'manyRooms' => count(array_unique(array_filter(array_column($this->saved['rows'], 'room_id')))) > 1,
             'hours' => WeekGrid::hours($minutes),
             'kinds' => [[SessionKind::Teoria, 'o-book-open'], [SessionKind::Practica, 'o-beaker'], [SessionKind::Virtual, 'o-computer-desktop']],
             'summaries' => array_map(fn (array $row): string => $row['days'] === []

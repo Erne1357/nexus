@@ -14,6 +14,7 @@ use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 /*
@@ -199,5 +200,14 @@ it('una falla que no es del validador deshace todo el patrón', function () {
     });
 
     expect(fn () => placePattern($this->group, [1, 2, 3, 4], '10:00'))->toThrow(RuntimeException::class)
+        ->and($this->group->sessions()->count())->toBe(0);
+});
+
+it('con la carga cerrada da un solo motivo y no guarda nada, en vez de repetirlo por día', function () {
+    AcademicLoad::query()->update(['status' => LoadStatus::Closed]);
+
+    expect(fn () => placePattern($this->group, [1, 2, 3, 4, 5], '10:00'))
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors()['session'])
+            ->toBe(['La carga de Sistemas y Computación en Presencial ya está cerrada: no se editan horarios.']))
         ->and($this->group->sessions()->count())->toBe(0);
 });

@@ -1413,6 +1413,19 @@ describe('Cajón del grupo (D4)', function () {
             ->and($fold->querySelector('[data-testid=change-day-open]')->getAttribute('wire:click'))->toContain(SESSION_DRAWER)->toContain($friday->id);
     });
 
+    it('volver a «Cada horario con su salón» sin cambiar horas no marca el formulario ni pide asignar salón', function () {
+        $room = drawerRoom('LC-110');
+        $this->equations->sessions()->update(['room_id' => $room->id]);
+
+        $drawer = openEquations($this->coordinator)->assertSet('roomId', $room->id)->set('roomId', '');
+
+        expect(domOf($drawer)->querySelector('[data-testid=group-schedule-save]')->hasAttribute('disabled'))->toBeTrue();
+
+        $drawer->call('save')->assertOk()->assertNotDispatched('schedule-changed');
+
+        expect($this->equations->sessions()->whereNull('room_id')->count())->toBe(0);
+    });
+
     it('quien no acomoda el grupo ve el horario de solo lectura con el motivo y no lo guarda', function () {
         $subdireccion = User::factory()->withRole(Role::Subdireccion)->create();
         $drawer = openEquations($subdireccion)->assertSee('Solo lectura: acomodan sus sesiones el coordinador de ISC y el jefe de Ciencias Básicas.');
