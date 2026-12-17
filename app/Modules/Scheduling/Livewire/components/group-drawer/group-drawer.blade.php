@@ -1,7 +1,7 @@
 {{--
     El cajón del grupo (maqueta `cajones.html`, `#grupo`; hasta 448 px y nunca más ancho que la ventana): su materia,
-    «CLAVE · grupo», el departamento que imparte, la capacidad, el docente de solo lectura («Lo asigna Asignación
-    docente»), sus sesiones (cada una abre su cajón, sin regresar el foco: `data-drawer-switch`) y «Cupos por carrera»
+    «CLAVE · grupo», el departamento que imparte, la capacidad, el docente de solo lectura («Lo asignan el jefe
+    o la JPD en Asignación docente», D8), sus sesiones (cada una abre su cajón, sin regresar el foco: `data-drawer-switch`) y «Cupos por carrera»
     (scheduling::components.group-quotas), que llena el resto del cajón y lleva «Guardar cupos» en el pie fijo, como el
     cajón de la sesión. «Campus» (M8, MS9) solo aparece si quien lo abre puede cambiarlo a otro campus: un select y
     «Cambiar de campus» con confirmación (ADR-0023).
@@ -36,7 +36,7 @@
                                 <x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                                 <span class="grid justify-items-start gap-1">
                                     <x-core::teacher-link :id="$panel['teacherId']" :name="$panel['teacher']" />
-                                    <small class="text-neutral">Lo asigna Asignación docente</small>
+                                    <small class="text-neutral">Lo asignan el jefe o la JPD en Asignación docente</small>
                                 </span>
                             </dd>
                         </div>

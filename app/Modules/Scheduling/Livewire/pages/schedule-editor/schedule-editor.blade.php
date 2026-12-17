@@ -4,7 +4,7 @@
     - Con `?solicitud=`, la franja «Por colocar» (scheduling::editor.pending, tarea 8.7) debajo del encabezado.
     - Encabezado: «Horarios» con el periodo, y el resumen (la modalidad con una sola y el campus con uno solo, la
       retícula, los grupos, las horas colocadas y las insignias de choques y avisos, que llevan al panel).
-    - Selectores (maqueta U2, opción A): Modalidad (con más de una), Carrera, Retícula (la vigente con «Vigente», las viejas con «Prioridad» y sus grupos sin acomodar),
+    - Selectores (maqueta U2, opción A): Modalidad (con más de una), Carrera, Retícula (la vigente con «Vigente», las viejas con «Plan anterior» y sus grupos sin acomodar),
       Semestre, Docente o Salón según la vista,
       Campus (un campus a la vez, con su cuenta) y «Ver por». Un aviso por retícula vieja con grupos sin acomodar.
     - Desde 1200 px, a la izquierda y pegada arriba, la bandeja de grupos por materia y «Choques del semestre», que se
