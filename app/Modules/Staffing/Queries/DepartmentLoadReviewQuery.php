@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing\Queries;
 
+use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
@@ -104,6 +105,8 @@ final class DepartmentLoadReviewQuery
             ->with('validator:id,name')
             ->first();
 
-        return new DepartmentLoadReview($load, $marks->all(), $observations->all(), $careerValidations, $validation);
+        $ownCareerCodes = Career::query()->where('department_id', $load->department->getKey())->pluck('code')->all();
+
+        return new DepartmentLoadReview($load, $marks->all(), $observations->all(), $careerValidations, $validation, $ownCareerCodes);
     }
 }

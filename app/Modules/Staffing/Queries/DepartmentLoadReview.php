@@ -19,6 +19,7 @@ final readonly class DepartmentLoadReview
      * @param  array<string, LoadGroupReview>  $marks  por id de grupo no cancelado, con quien revisó
      * @param  list<LoadObservation>  $observations  visibles (pendientes y atendidas) de este departamento
      * @param  array<string, LoadValidation>  $careerValidations  la última de cada carrera con grupos aquí, por clave de carrera
+     * @param  list<string>  $ownCareerCodes  las claves de las carreras del departamento (`Career::department_id`)
      */
     public function __construct(
         public CurrentLoad $load,
@@ -26,6 +27,7 @@ final readonly class DepartmentLoadReview
         public array $observations,
         public array $careerValidations,
         public ?LoadValidation $validation,
+        public array $ownCareerCodes = [],
     ) {}
 
     public function total(): int
@@ -39,6 +41,55 @@ final readonly class DepartmentLoadReview
     public function reviewed(): int
     {
         return count($this->marks);
+    }
+
+    /**
+     * Lo que falta en todo el departamento (el panel «Lo que falta»): grupos sin revisar, sin docente, sin salón y con
+     * choque. Cuentan los grupos no cancelados de la carga, sin importar el filtro de la pantalla.
+     *
+     * @return array{pending: int, no_teacher: int, no_room: int, clash: int}
+     */
+    public function missingCounts(): array
+    {
+        return [
+            'pending' => $this->total() - $this->reviewed(),
+            'no_teacher' => $this->load->count('sin_docente'),
+            'no_room' => $this->load->count('sin_salon'),
+            'clash' => $this->load->count('choque'),
+        ];
+    }
+
+    /**
+     * Las carreras dueñas de los grupos a la vista, con sus grupos: `own` las del departamento y `others` las de otros
+     * departamentos donde este imparte materias.
+     *
+     * @return array{own: list<array{code: string, name: string, count: int}>, others: list<array{code: string, name: string, count: int}>}
+     */
+    public function careerGroups(): array
+    {
+        $found = [];
+
+        foreach ($this->load->subjects as $subject) {
+            foreach ($subject->groups as $row) {
+                $career = $row->group->ownerCareer;
+
+                if ($career === null) {
+                    continue;
+                }
+
+                $found[$career->code] ??= ['code' => $career->code, 'name' => (string) $career->name, 'count' => 0];
+                $found[$career->code]['count']++;
+            }
+        }
+
+        ksort($found);
+        $out = ['own' => [], 'others' => []];
+
+        foreach ($found as $code => $career) {
+            $out[in_array($code, $this->ownCareerCodes, true) ? 'own' : 'others'][] = $career;
+        }
+
+        return $out;
     }
 
     public function pendingObservations(): int
@@ -117,6 +168,23 @@ final readonly class DepartmentLoadReview
         }
 
         return $out;
+    }
+
+    /**
+     * Los grupos por revisar de la lista a la vista cuando toda ella es de una sola materia (el lote «Marcar revisados los
+     * N»); vacío si hay varias materias o nada por revisar.
+     *
+     * @return list<string>
+     */
+    public function subjectBatchIds(string $segment, string $state, string $career, string $search): array
+    {
+        $rows = $this->rows($segment, $state, $career, $search);
+
+        if ($rows === [] || count(array_unique(array_map(fn (array $row): string => (string) $row['subject']->subject->getKey(), $rows))) !== 1) {
+            return [];
+        }
+
+        return $this->pendingIds($segment, $state, $career, $search);
     }
 
     /**

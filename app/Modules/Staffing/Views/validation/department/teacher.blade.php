@@ -3,8 +3,11 @@
     si quien mira la puede abrir, o el faltante «Sin docente» con «Asignar», que abre el cajón en la pestaña del docente.
     Igual en la tabla y en la tarjeta. `$group` y `$subject` vienen de la fila.
 --}}
+@php($quiet ??= false)
 @if ($group->teacher_id !== null)
     <x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" />
+@elseif ($quiet)
+    <span class="text-neutral" aria-hidden="true">—</span><span class="sr-only">Sin docente</span>
 @else
     <span class="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
         <x-core::missing-chip label="Sin docente" data-testid="no-teacher" />

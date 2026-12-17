@@ -10,10 +10,13 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Models\LoadGroupReview;
 use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Models\LoadValidation;
+use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
+use App\Modules\Staffing\StaffingServiceProvider;
 use Livewire\Livewire;
 use Tests\Support\Staffing\AssignmentWorld;
 
@@ -71,19 +74,19 @@ it('VC-03: el JPD de Sistemas ve sus grupos, el avance y «Para revisar»', func
 
     departmentValidationPage($this->proyecto)
         ->assertSeeText('Sistemas y Computación')
-        ->assertSeeText('0 de 3 revisados')
+        ->assertSeeText('0 de 3 grupos revisados')
         ->assertSeeText('Programación Orientada a Objetos')
         ->assertSeeText('Redes de Computadoras')
         ->assertSeeTextInOrder(['Por revisar', '3', 'Revisados', '0', 'Con observación', '0', 'Todos', '3'])
         ->assertSeeText('Sin docente')
         ->assertSeeText('Sin salón')
-        ->assertSeeText('Quedan 3 grupos sin revisar: puedes validar y quedará anotado.');
+        ->assertSeeText('Validar con 3 sin revisar…');
 });
 
 it('VC-03: el jefe de Sistemas también valida', function () {
     departmentValidationPage($this->jefe)
         ->assertOk()
-        ->assertSeeText('0 de 3 revisados')
+        ->assertSeeText('0 de 3 grupos revisados')
         ->call('validateLoad')
         ->assertSet('showValidate', false);
 
@@ -109,14 +112,14 @@ it('se abre con la carga oculta para todos y el cajón guarda', function () {
         ->and(LoadGroupReview::query()->where('group_id', $this->b->id)->exists())->toBeTrue();
 });
 
-it('las tarjetas (debajo de lg) traen el cupo y el menú de espacio, y «Falta la materia» no ofrece «Ver grupos»', function () {
+it('las tarjetas (debajo de lg) traen el cupo de solo lectura, y «Falta la materia» no ofrece «Ver grupos»', function () {
     ($this->observe)(['kind' => LoadObservationKind::MissingSubject]);
 
     departmentValidationPage($this->jefe)
         ->assertSeeHtml('data-testid="card-capacity-B"')
-        ->assertSeeHtml('Cambiar espacio de SCC-1013')
+        ->assertDontSeeHtml('Cambiar espacio de SCC-1013')
         ->assertDontSeeHtml('data-testid="see-groups"')
-        ->assertSeeText('Toca la clave del grupo para editar horario, salones y docente en su cajón');
+        ->assertSeeText('Toca la clave del grupo para abrirlo y corregirlo');
 });
 
 it('el JPD de otro departamento no abre Sistemas (403)', function () {
@@ -141,11 +144,11 @@ it('el coordinador y el docente no la abren (403)', function (Role $role) {
 it('VC-03: marca uno, marca varios y quita la marca', function () {
     departmentValidationPage($this->proyecto)
         ->call('setReviewed', $this->b->id, true)
-        ->assertSeeText('1 de 3 revisados')
+        ->assertSeeText('1 de 3 grupos revisados')
         ->call('markSelected', [$this->c->id, $this->h->id, $this->b->id])
-        ->assertSeeText('3 de 3 revisados')
+        ->assertSeeText('3 de 3 grupos revisados')
         ->call('setReviewed', $this->c->id, false)
-        ->assertSeeText('2 de 3 revisados');
+        ->assertSeeText('2 de 3 grupos revisados');
 
     expect(LoadGroupReview::query()->pluck('group_id')->all())->toContain($this->b->id, $this->h->id)->not->toContain($this->c->id);
 });
@@ -164,7 +167,7 @@ it('VC-03: no marca un grupo de otro departamento', function () {
 it('VC-S3: guardar en el cajón deja el grupo revisado', function () {
     departmentValidationPage($this->proyecto)
         ->dispatch('current-load-changed', groupId: $this->b->id)
-        ->assertSeeText('1 de 3 revisados');
+        ->assertSeeText('1 de 3 grupos revisados');
 
     expect(LoadGroupReview::query()->where('group_id', $this->b->id)->exists())->toBeTrue();
 });
@@ -173,7 +176,7 @@ it('VC-02: marca atendida una observación de la coordinación', function () {
     $observation = ($this->observe)(['kind' => LoadObservationKind::MissingGroup, 'quantity' => 1, 'note' => 'Hace falta uno en la tarde']);
 
     departmentValidationPage($this->proyecto)
-        ->assertSeeText('Observaciones de las coordinaciones')
+        ->assertSeeText('Observaciones de coordinación')
         ->assertSeeText('Falta un grupo')
         ->call('openResolve', $observation->id)
         ->assertSet('showResolve', true)
@@ -211,7 +214,7 @@ it('VC-03: validar con pendientes pide confirmación y guarda el resumen', funct
     departmentValidationPage($this->proyecto)
         ->call('confirmValidate')
         ->assertSet('showValidate', true)
-        ->assertSeeText('Quedan 2 grupos sin revisar. La validación queda anotada con ese número.')
+        ->assertSeeText('Faltan 2 grupos por revisar. La validación queda anotada con ese número.')
         ->call('validateLoad')
         ->assertSet('showValidate', false)
         ->assertSeeText('Validada');
@@ -294,4 +297,111 @@ it('VC-S3: un grupo de otro departamento no queda revisado por el cajón ni se m
 
 it('el admin ve una sola entrada «Validar la carga» en el menú', function () {
     expect(departmentValidationMenuOf(User::factory()->admin()->create()))->toHaveCount(1);
+});
+
+it('1.225: la guía aparece bajo el título y la franja de cierre ya no está en esta página', function () {
+    departmentValidationPage($this->proyecto)
+        ->assertSeeText('Revisa cada grupo de tu departamento: horario, salón, cupo y docente.')
+        ->assertDontSeeLivewire('staffing::components.closing-strip');
+});
+
+it('1.225: el botón de validar es secundario mientras falten grupos y primario al terminar', function () {
+    $page = departmentValidationPage($this->proyecto)->assertSeeText('Validar con 3 sin revisar…');
+    expect($page->html())->toMatch('/<button[^>]*btn-outline[^>]*data-testid="validate"/s');
+
+    $page->call('markSelected', [$this->b->id, $this->c->id, $this->h->id])
+        ->assertSeeText('Validar la carga')
+        ->assertDontSeeText('sin revisar…');
+    expect($page->html())->toMatch('/<button[^>]*btn-primary[^>]*data-testid="validate"/s');
+});
+
+it('1.225: el panel enlaza lo que falta y filtra la tabla', function () {
+    departmentValidationPage($this->proyecto)
+        ->assertSeeHtml('data-testid="panel-missing-no_teacher"')
+        ->assertSeeHtml("wire:click=\"showMissing('sin_docente')\"")
+        ->call('showMissing', 'sin_docente')
+        ->assertSet('estado', 'sin_docente')
+        ->assertSet('revision', 'todos')
+        ->call('showMissing', 'sin_docente')
+        ->assertSet('estado', 'todos')
+        ->call('showMissing', 'por-revisar')
+        ->assertSet('revision', 'por-revisar');
+});
+
+it('1.225: el panel cuenta lo que falta en todo el departamento', function () {
+    $board = app(DepartmentLoadReviewQuery::class)->board($this->world->term->id, modalityOf('PRES')->id, $this->world->department->id);
+
+    expect($board->missingCounts())->toBe(['pending' => 3, 'no_teacher' => 3, 'no_room' => 3, 'clash' => 0]);
+});
+
+it('1.225: cada fila tiene una sola acción: sin cupo editable ni lápiz de espacio', function () {
+    departmentValidationPage($this->proyecto)
+        ->assertDontSeeHtml('type="number"')
+        ->assertDontSeeHtml('Cambiar espacio de')
+        ->assertSeeHtml('data-testid="mark-B"')
+        ->set('revision', 'todos')
+        ->call('setReviewed', $this->b->id, true)
+        ->assertSeeHtml('data-testid="reviewed-B"')
+        ->assertSeeText('Revisado')
+        ->assertSeeHtml('Quitar la marca del grupo B');
+});
+
+it('1.225: el filtro de carrera separa las del departamento de las ajenas', function () {
+    $own = $this->world->career('ISIC');
+    $own->update(['department_id' => $this->world->department->id]);
+    $ajena = $this->world->career('IMEC');
+    $ajena->update(['department_id' => Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra'])->id]);
+    $this->world->group($this->poo, $own, 'X', 3);
+    $this->world->group($this->poo, $ajena, 'Y', 3);
+
+    $board = app(DepartmentLoadReviewQuery::class)->board($this->world->term->id, modalityOf('PRES')->id, $this->world->department->id);
+    $groups = $board->careerGroups();
+
+    expect(array_column($groups['own'], 'code'))->toContain('ISIC')->not->toContain('IMEC')
+        ->and(array_column($groups['others'], 'code'))->toContain('IMEC')->not->toContain('ISIC');
+
+    departmentValidationPage($this->proyecto)
+        ->assertSeeHtml('<optgroup label="De tu departamento">')
+        ->assertSeeHtml('<optgroup label="Otras carreras donde impartes">');
+});
+
+it('1.225: el lote por materia marca solo los grupos visibles de una materia, del departamento y no cancelados', function () {
+    $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
+    $calculo = $this->world->subject('ACF-0901', 'Cálculo Diferencial', $cea);
+    $foreign = $this->world->group($calculo, $this->isc, 'Z', 1);
+    $canceled = $this->world->group($this->poo, $this->isc, 'K', 2, [[2, '08:00', '09:00']], ['capacity' => 30]);
+    $canceled->forceFill(['status' => GroupStatus::Cancelled])->save();
+
+    // Con dos materias a la vista no hay lote.
+    departmentValidationPage($this->proyecto)->assertDontSeeHtml('data-testid="mark-subject"');
+
+    departmentValidationPage($this->proyecto)
+        ->set('q', 'SCC-1013')
+        ->assertSeeHtml('data-testid="mark-subject"')
+        ->assertSeeText('Marcar revisados los 2')
+        ->call('markSubject')
+        ->assertSeeText('2 de 3 grupos revisados');
+
+    expect(LoadGroupReview::query()->pluck('group_id')->all())
+        ->toContain($this->b->id, $this->c->id)
+        ->not->toContain($this->h->id, $foreign->id, $canceled->id);
+});
+
+it('1.225: markSubject sin una materia sola a la vista no marca nada', function () {
+    departmentValidationPage($this->proyecto)->call('markSubject');
+
+    expect(LoadGroupReview::query()->count())->toBe(0);
+});
+
+it('1.225: solo queda un enlace «Revisar por docente»', function () {
+    $html = departmentValidationPage($this->jefe)->html();
+
+    expect(substr_count($html, 'Revisar por docente'))->toBeLessThanOrEqual(1);
+});
+
+it('1.225: «Validar la carga» lleva ayuda para la página de no disponible', function () {
+    $item = collect(app(StaffingServiceProvider::class, ['app' => app()])->navigation())
+        ->first(fn (NavigationItem $item): bool => $item->route === 'staffing.validation.department');
+
+    expect(($item->unavailableMessage)(app(Actor::class)))->toContain('departamento');
 });

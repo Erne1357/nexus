@@ -228,9 +228,11 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Carga por docente', 'staffing.teacher-loads', 'o-user-group', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::TeacherLoadView)),
             new NavigationItem('Validar la carga', 'staffing.validation.career', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu carrera y la validas cuando termines. Se abre con la carga en curso.',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationCareer)
                     && ! $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Validar la carga', 'staffing.validation.department', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu departamento y la validas cuando termines. Se abre con la carga en curso; mientras, consúltala en «Carga actual».',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Mi carga', 'staffing.my-load', 'o-calendar-days', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::MyLoadView)),
