@@ -36,6 +36,11 @@ final class UnavailablePageQuery
             return null;
         }
 
+        // Sin permiso para abrirla no se le dice ni cómo se llama la pantalla: la página de siempre.
+        if (! $item->isPermittedTo($context)) {
+            return null;
+        }
+
         $closedByStage = $item->area === NavigationArea::CargaAcademica && AcademicLoadVisibility::isLoadRoute($route) && $this->visibility->closesFor($context, $route);
 
         // Un 403 de permiso (la entrada no es suya) conserva la página de siempre.

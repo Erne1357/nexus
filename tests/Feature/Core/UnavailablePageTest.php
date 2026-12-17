@@ -4,6 +4,8 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\Core\Actions\UpdateSetting;
+use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\Stage;
@@ -12,6 +14,7 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermStage;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\UnavailablePageQuery;
+use App\Modules\Core\Settings\SettingRegistry;
 
 /*
 | MN-02 y MN-06 (tarea 1.204): una pantalla del menú cerrada por el periodo o por la etapa responde 403 con su página dentro del
@@ -89,4 +92,26 @@ it('Horarios dice cuándo abre con la ventana propia de la modalidad del puesto,
     $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
 
     expect($page['hint'])->toContain('el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'));
+});
+
+it('MN-05: con la carga oculta, quien no tiene permiso de la pantalla no recibe su nombre: la página de siempre', function (Role $role) {
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(AcademicLoadVisibility::SETTING), false);
+    actingAsRole(User::factory()->withRole($role, ['campus_id' => $this->campus->id])->create(), $role);
+
+    $response = $this->get(route('scheduling.editor'))->assertForbidden();
+
+    expect(domOf($response)->querySelector('[data-testid="unavailable-page"]'))->toBeNull()
+        ->and(app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class)))->toBeNull();
+})->with([Role::Alumno, Role::Docente]);
+
+it('MN-06: la JPD sin permiso de cerrar la carga no recibe el nombre de «Cierre» fuera de su etapa', function () {
+    actingAsRole(jpdWithLoadIn(LoadStatus::Proposed), Role::JefeProyectoDocente);
+
+    expect(app(UnavailablePageQuery::class)->for('staffing.closing', app(Actor::class)))->toBeNull();
+});
+
+it('MN-06: la JPD, sin permiso sobre las corridas del motor, no recibe su nombre', function () {
+    actingAsRole(jpdWithLoadIn(LoadStatus::Proposed), Role::JefeProyectoDocente);
+
+    expect(app(UnavailablePageQuery::class)->for('solver.runs', app(Actor::class)))->toBeNull();
 });

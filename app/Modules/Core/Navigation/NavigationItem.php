@@ -101,13 +101,23 @@ final readonly class NavigationItem
      */
     public function isVisibleTo(Actor $context): bool
     {
-        $user = $context->user();
-
-        if ($user === null) {
+        if (! $this->isPermittedTo($context)) {
             return false;
         }
 
-        if ($this->area === NavigationArea::CargaAcademica && app(AcademicLoadVisibility::class)->closesFor($context, $this->route)) {
+        return ! ($this->area === NavigationArea::CargaAcademica && app(AcademicLoadVisibility::class)->closesFor($context, $this->route));
+    }
+
+    /**
+     * Todo lo que isVisibleTo pregunta salvo si la carga está cerrada por la etapa o por el interruptor: hay sesión, el
+     * enfoque del jefe de departamento no la oculta y el usuario tiene el permiso de la entrada. La página de «no disponible»
+     * (UnavailablePageQuery, MN-02) la pide para no dar el nombre de una pantalla a quien no tiene permiso de abrirla.
+     */
+    public function isPermittedTo(Actor $context): bool
+    {
+        $user = $context->user();
+
+        if ($user === null) {
             return false;
         }
 
