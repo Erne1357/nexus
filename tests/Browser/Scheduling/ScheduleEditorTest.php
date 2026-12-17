@@ -63,7 +63,7 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->click('@hare')
         ->click('#nexus-menu a[href$="/scheduling/editor"]')
         ->waitForText('Grupos del semestre')
@@ -189,7 +189,7 @@ it('con cinco retículas el segmentado se desplaza dentro de su caja: la página
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/editor')
         ->waitForText('Grupos del semestre')
         ->assertPresent('@plan-strip');

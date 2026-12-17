@@ -26,7 +26,8 @@ it('el docente ve el mapa del campus y no hay errores de JavaScript', function (
         ->fill('username', '19110001')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
+        ->navigate('/') // MN-12: el mapa ya no es la llegada de quien no es admin
         ->assertPresent('[data-testid="campus-map"]')
         ->assertSee('Mapa del campus')
         ->wait(3)
@@ -39,7 +40,8 @@ it('el visor arma el mapa completo desde la publicación', function () {
     User::factory()->withRole(Role::Docente, ['campus_id' => $campus->id])->create(['username' => '19110002']);
 
     visit('/login')->fill('username', '19110002')->fill('password', 'password')->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
+        ->navigate('/') // MN-12: el mapa ya no es la llegada de quien no es admin
         ->wait(3)
         ->assertScript('window.UbicaTec.data.BUILDINGS.length', 25)
         ->assertScript('window.UbicaTec.data.SPACES.length', 497)
@@ -59,7 +61,8 @@ it('el Inicio une cada salón por su llave del mapa y no carga el modo de edici�
     User::factory()->withRole(Role::Docente, ['campus_id' => $campus->id])->create(['username' => '19110004']);
 
     visit('/login')->fill('username', '19110004')->fill('password', 'password')->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
+        ->navigate('/') // MN-12: el mapa ya no es la llegada de quien no es admin
         ->wait(3)
         ->assertScript('window.UbicaTec.data.BUILDINGS.length', 25)
         ->assertScript('window.UbicaTec.data.SPACES.find((s) => s.id === "Laboratorio de manufactura|Aula Abierta#2").code', 'LM-AA-2')
@@ -81,7 +84,8 @@ it('el mapa sigue el tema de la app: oscuro enciende la noche y claro el día, s
     $elegir = fn (string $tema) => "(document.querySelector('input[name=\"nexus-theme\"][value=\"{$tema}\"]').click(), true)";
 
     visit('/login')->fill('username', '19110003')->fill('password', 'password')->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
+        ->navigate('/') // MN-12: el mapa ya no es la llegada de quien no es admin
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false')
         ->wait(3)
         ->assertScript("document.documentElement.dataset.theme !== 'nexus-dark'", true)

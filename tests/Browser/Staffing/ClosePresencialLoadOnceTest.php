@@ -27,7 +27,7 @@ it('el jefe cierra y publica una vez la carga presencial con grupos de C1 y C2',
         ->fill('username', '19110051')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/staffing/closing')
         ->assertSee('Cierre de la carga')
         ->assertSee('Una sola carga: 2 grupos en C1 y 1 en C2. Se cierra y se publica una vez.')

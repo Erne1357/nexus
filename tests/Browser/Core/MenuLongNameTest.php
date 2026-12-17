@@ -33,7 +33,7 @@ function signInAsSubdireccionAt(int $width)
         ->fill('username', 'subdireccion')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/catalog-validation')
         ->assertPathIs('/catalog-validation')
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');

@@ -19,7 +19,8 @@ it('arboles.json trae exactamente los árboles que hoy sortea el visor', functio
     $trees = json_decode(file_get_contents(public_path('ubicatec/geo/arboles.json')), true)['trees'];
 
     $page = visit('/login')->fill('username', '19110007')->fill('password', 'password')->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
+        ->navigate('/') // MN-12: el mapa ya no es la llegada de quien no es admin
         ->wait(3)
         ->assertScript('window.UbicaTec?.seededTrees?.().length', count($trees))
         ->assertScript('document.querySelector("three-d-stage")._scene.getObjectByName("arboles_troncos").count', count($trees))

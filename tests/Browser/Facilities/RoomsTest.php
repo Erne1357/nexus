@@ -29,7 +29,7 @@ function signInToRooms(string $username)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs($username === 'admin' ? '/' : '/mi-puesto')
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 

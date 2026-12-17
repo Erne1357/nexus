@@ -38,7 +38,7 @@ it('Subdirección lanza una evaluación y ve el resultado a 1280 y a 390 px', fu
         ->fill('username', 'subdir.precision')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/academic-load/forecast-accuracy')
         ->assertSee('Todavía no hay evaluaciones')
         ->click('@open-evaluate')

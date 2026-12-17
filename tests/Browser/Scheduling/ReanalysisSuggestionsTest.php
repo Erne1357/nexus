@@ -24,7 +24,7 @@ it('el jefe abre las sugerencias de una materia faltante y aplica «Ampliar cupo
         ->fill('username', '19110061')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/reanalysis')
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSee('Ampliar el cupo de ISIC en el grupo A de 40 a 50')
@@ -47,7 +47,7 @@ it('F-07: en celular, «Demanda por carrera» apila cada carrera con todas sus c
         ->fill('username', '19110061')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/');
+        ->assertPathIs('/mi-puesto');
 
     foreach ([320, 375, 390] as $width) {
         $page->resize($width, 844)
