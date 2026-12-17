@@ -19,6 +19,7 @@ use App\Modules\Facilities\Console\ImportCampusMapCommand;
 use App\Modules\Facilities\Console\SetRoomTypesCommand;
 use App\Modules\Facilities\Console\SyncCampusMapCommand;
 use App\Modules\Facilities\Database\Seeders\FacilitiesDemoSeeder;
+use App\Modules\Facilities\DataOperations\MapElementState;
 use App\Modules\Facilities\DataOperations\RoomBlockSlot;
 use App\Modules\Facilities\Enums\FacilitiesPermission;
 use App\Modules\Facilities\Enums\MapElementKind;
@@ -143,6 +144,6 @@ final class FacilitiesServiceProvider extends ModuleServiceProvider
      */
     public function dataOperations(): array
     {
-        return [RoomBlockSlot::class];
+        return [RoomBlockSlot::class, MapElementState::class];
     }
 }
