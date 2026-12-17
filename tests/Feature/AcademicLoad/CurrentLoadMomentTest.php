@@ -7,6 +7,7 @@ use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\LoadMoment;
+use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\Stage;
@@ -14,6 +15,7 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermStage;
 use App\Modules\Core\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /*
 | MN-10 (menú por puesto, tarea 1.201): en qué etapa va la carga del jefe de departamento y del JPD, con el mismo alcance
@@ -117,4 +119,23 @@ it('MN-10: la ventana propia de la modalidad reemplaza a la general, y la de otr
     $jpdEad = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->campus->id, 'department_id' => $this->sistemas->id, 'modality_id' => $ead->id])->create();
 
     expect(momentOf($jpdEad)->closesAt->toDateString())->toBe('2027-01-22');
+});
+
+it('MN-10: el momento se calcula una vez por petición y reutiliza los estados que ya leyeron las etapas del menú', function () {
+    loadIn(LoadStatus::Staffing, $this->sistemas, $this->term);
+    test()->actingAs($this->jpd);
+    app(Actor::class)->refresh();
+    $actor = app(Actor::class);
+
+    DB::enableQueryLog();
+    app(LoadStages::class)->of($actor);
+    $afterStages = count(DB::getQueryLog());
+    app(CurrentLoadMoment::class)->of($actor);
+    $afterMoment = count(DB::getQueryLog());
+    app(CurrentLoadMoment::class)->of($actor);
+    $afterAgain = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    // Solo la ventana del calendario: los estados salen del caché de LoadStagesQuery.
+    expect($afterMoment - $afterStages)->toBe(1)->and($afterAgain)->toBe($afterMoment);
 });

@@ -10,6 +10,7 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Position\PositionPanels;
+use Illuminate\Support\Facades\DB;
 
 /*
 | MN-12: lo que CatalogValidation pone en «Mi puesto» del jefe que valida: sus catálogos por validar como pendiente
@@ -89,4 +90,19 @@ it('MN-12: sin validación abierta no hay pendiente ni medidor', function () {
     [$pending, $progress] = panelsFor($this->jefe, Role::JefeDepartamento);
 
     expect($pending)->toBe([])->and($progress)->toBe([]);
+});
+
+it('MN-12: el pendiente y el medidor comparten una sola lectura de las revisiones en la petición', function () {
+    actingAsRole($this->jefe, Role::JefeDepartamento);
+    $actor = app(Actor::class);
+    $panels = app(PositionPanels::class);
+
+    DB::enableQueryLog();
+    $panels->pendingFor($actor);
+    $afterPending = count(DB::getQueryLog());
+    $panels->progressFor($actor);
+    $afterBoth = count(DB::getQueryLog());
+    DB::disableQueryLog();
+
+    expect($afterBoth)->toBe($afterPending);
 });

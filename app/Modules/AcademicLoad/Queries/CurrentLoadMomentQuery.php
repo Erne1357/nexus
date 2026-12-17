@@ -16,11 +16,23 @@ use Carbon\CarbonImmutable;
  * En qué etapa va la carga del jefe de departamento o del JPD (MN-10, MN-06): los estados de las cargas de su alcance en su
  * periodo de carga (los mismos que LoadStagesQuery), el grupo del menú que va arriba por cada uno y la fecha de cierre más
  * próxima del calendario del periodo para esas etapas. Con cargas en estados distintos junta los grupos y nombra primero el
- * estado menos avanzado (supuesto por confirmar). Dos consultas como mucho.
+ * estado menos avanzado (supuesto por confirmar). Los estados salen de LoadStagesQuery, que ya los leyó para las etapas del menú
+ * (AcademicLoadVisibility), y el momento se calcula una vez por petición. `scoped`.
  */
 final class CurrentLoadMomentQuery implements CurrentLoadMoment
 {
+    /** @var array<string, ?LoadMoment> por usuario, perfil y periodo; `scoped` (Octane): vale para una petición */
+    private array $memo = [];
+
     public function __construct(private readonly LoadStagesQuery $stages) {}
+
+    /**
+     * Olvida los momentos leídos: al terminar cada petición (RequestHandled), también sin Octane.
+     */
+    public function forget(): void
+    {
+        $this->memo = [];
+    }
 
     public function of(Actor $context): ?LoadMoment
     {
@@ -36,6 +48,18 @@ final class CurrentLoadMomentQuery implements CurrentLoadMoment
             return null;
         }
 
+        // El menú, el tablero y el encabezado lo piden en la misma petición: se calcula una vez.
+        $key = implode('|', [$context->user()?->getKey(), $role->value, $term->getKey()]);
+
+        if (array_key_exists($key, $this->memo)) {
+            return $this->memo[$key];
+        }
+
+        return $this->memo[$key] = $this->moment($context, $term);
+    }
+
+    private function moment(Actor $context, Term $term): ?LoadMoment
+    {
         $statuses = $this->stages->statuses($context, $term);
 
         if ($statuses->isEmpty()) {
