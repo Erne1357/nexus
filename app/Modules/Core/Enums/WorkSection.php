@@ -30,6 +30,14 @@ enum WorkSection: string
         };
     }
 
+    /** Palabras que no caben en la franja, con su guion suave (U+00AD). */
+    private const array SOFT_HYPHENS = [
+        'departamento' => 'depar­tamento',
+        'Institución' => 'Insti­tución',
+        'Comunicación' => 'Comuni­cación',
+        'Configuración' => 'Configu­ración',
+    ];
+
     /**
      * Encabezado de la sección; `Unidad` se nombra por el alcance del puesto y `Personal` va sin encabezado.
      */
@@ -47,6 +55,19 @@ enum WorkSection: string
             self::Configuracion => 'Configuración',
             self::Personal => '',
         };
+    }
+
+    /**
+     * El nombre en la franja de la tableta (64 px): el mismo, con guiones suaves en las palabras que no caben en una línea,
+     * para que se partan con guion y no a media sílaba. La sección personal se llama «Mi espacio» (supuesto por confirmar).
+     */
+    public function railLabel(?ScopeKind $scope = null): string
+    {
+        if ($this === self::Personal) {
+            return 'Mi espacio';
+        }
+
+        return strtr($this->label($scope), self::SOFT_HYPHENS);
     }
 
     /**

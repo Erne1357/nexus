@@ -38,3 +38,10 @@ it('MN-10: Unidad se nombra por el alcance y Personal va sin encabezado', functi
         ->and(WorkSection::Personal->label())->toBe('')
         ->and(WorkSection::CargaSemestre->label())->toBe('Carga del semestre');
 });
+
+it('parte en la franja las palabras largas con guion suave y nombra «Mi espacio» a la sección personal', function () {
+    expect(WorkSection::Unidad->railLabel(ScopeKind::Unit))->toBe("Mi depar\u{00AD}tamento")
+        ->and(WorkSection::Unidad->railLabel(ScopeKind::Institution))->toBe("Insti\u{00AD}tución")
+        ->and(WorkSection::Validacion->railLabel())->toBe('Validación')
+        ->and(WorkSection::Personal->railLabel())->toBe('Mi espacio');
+});

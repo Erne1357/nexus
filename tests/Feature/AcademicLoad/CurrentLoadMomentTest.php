@@ -43,6 +43,7 @@ function loadIn(LoadStatus $status, Department $department, Term $term, ?string 
 }
 
 it('MN-10: la JPD con su carga en asignación ve Asignación arriba y el cierre de la ventana de asignación', function () {
+    $this->travelTo('2026-12-20 10:00');
     loadIn(LoadStatus::Staffing, $this->sistemas, $this->term);
     TermStage::factory()->for($this->term)->create(['stage' => Stage::Staffing, 'starts_on' => '2027-01-04', 'ends_on' => '2027-01-22']);
     TermStage::factory()->for($this->term)->create(['stage' => Stage::Closing, 'starts_on' => '2027-02-01', 'ends_on' => '2027-02-12']);
@@ -95,4 +96,12 @@ it('MN-10 y MN-06: no ve cargas de otro departamento, y sin cargas no hay moment
     loadIn(LoadStatus::Staffing, $this->basicas, $this->term);
 
     expect(momentOf($this->jpd))->toBeNull();
+});
+
+it('MN-10: una ventana que ya terminó no da fecha de cierre', function () {
+    $this->travelTo('2027-01-25 10:00');
+    loadIn(LoadStatus::Staffing, $this->sistemas, $this->term);
+    TermStage::factory()->for($this->term)->create(['stage' => Stage::Staffing, 'starts_on' => '2027-01-04', 'ends_on' => '2027-01-22']);
+
+    expect(momentOf($this->jpd)->closesAt)->toBeNull();
 });

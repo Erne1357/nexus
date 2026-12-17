@@ -48,6 +48,8 @@ final class CurrentLoadMomentQuery implements CurrentLoadMoment
         $end = TermStage::query()
             ->where('term_id', $term->getKey())
             ->whereIn('stage', array_values(array_unique(array_map(fn (LoadStatus $status): string => $status->calendarStage()->value, $ordered))))
+            // Una ventana que ya terminó no dice cuándo cierra: «Cierra el» con una fecha pasada confunde (MN-10).
+            ->whereDate('ends_on', '>=', CarbonImmutable::now()->toDateString())
             ->min('ends_on');
 
         return new LoadMoment(

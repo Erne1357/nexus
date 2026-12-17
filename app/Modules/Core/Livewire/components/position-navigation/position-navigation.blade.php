@@ -6,26 +6,27 @@
 --}}
 @php
     $entryClass = 'relative mx-1 my-px flex min-h-9 min-w-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-base-content hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=page]:bg-secondary aria-[current=page]:font-bold aria-[current=page]:before:size-1.5 aria-[current=page]:before:flex-none aria-[current=page]:before:rounded-full aria-[current=page]:before:bg-accent max-md:min-h-11';
-    $headingClass = 'mx-1 mt-3 mb-0.5 flex items-center gap-2 border-b border-base-300 px-2.5 pb-1.5 text-xs font-bold tracking-[.1em] text-base-content uppercase';
-    $railClass = 'flex w-14 flex-none flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-center text-[11px]/[1.15] text-secondary-muted hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=page]:bg-base-100 aria-[current=page]:text-base-content';
+    $headingClass = 'mx-1 mt-4 mb-1 flex items-center gap-2 px-2.5 text-[13.5px] font-bold text-base-content';
+    $railClass = 'flex w-14 flex-none flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-center text-[11px]/[1.15] hyphens-manual text-secondary-muted hover:text-base-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-[current=page]:bg-base-100 aria-[current=page]:text-base-content';
 @endphp
 <div class="text-sm/[1.45]">
     {{-- Velo detrás de la columna abierta en tableta y celular; un clic fuera la cierra. --}}
     <div
         aria-hidden="true"
         x-on:click="closeMenu()"
-        class="pointer-events-none fixed inset-x-0 top-(--shell-top) bottom-0 z-[22] bg-band/35 opacity-0 transition-opacity duration-[350ms] ease-settle motion-reduce:transition-none in-data-[menu=open]:pointer-events-auto in-data-[menu=open]:opacity-100 desktop:hidden"
+        class="pointer-events-none fixed inset-x-0 top-(--shell-top) bottom-0 z-[22] bg-band/35 opacity-0 transition-opacity duration-[350ms] ease-settle motion-reduce:transition-none in-data-[menu=open]:pointer-events-auto in-data-[menu=open]:opacity-100 {{ $bare ? '' : 'desktop:hidden' }}"
     ></div>
 
     <nav
         id="nexus-menu"
         data-position
+        @if ($bare) data-bare @endif
         aria-label="Navegación principal"
         x-data="positionSearch"
         class="fixed top-(--shell-top) bottom-0 left-0 z-[24] flex"
     >
         {{-- La franja de la tableta: cerrada solo se ve de 768 a 1199 px; abierta la cubre la columna. --}}
-        <div data-position-rail class="hidden w-16 flex-col items-center gap-1 overflow-y-auto bg-secondary py-3 md:max-desktop:not-in-data-[menu=open]:flex">
+        <div data-position-rail class="hidden w-16 flex-col items-center gap-1 overflow-y-auto bg-secondary py-3 md:max-desktop:not-in-data-[menu=open]:flex {{ $bare ? 'desktop:not-in-data-[menu=open]:flex' : '' }}">
             <a href="{{ $myPosition['href'] }}" wire:navigate @if ($myPosition['current']) aria-current="page" @endif class="{{ $railClass }}">
                 <x-icon name="o-identification" class="w-[18px] h-[18px]" />
                 <span>Mi puesto</span>
@@ -42,7 +43,7 @@
             @foreach ($sections as $section)
                 <a href="{{ route($section['entries'][0]->item->route) }}" wire:navigate class="{{ $railClass }}">
                     <x-icon :name="$section['icon']" class="w-[18px] h-[18px]" />
-                    <span>{{ $section['name'] }}</span>
+                    <span>{{ $section['railName'] }}</span>
                 </a>
             @endforeach
         </div>
@@ -50,7 +51,7 @@
         {{-- La columna: siempre en escritorio; en tableta y celular, solo con el menú abierto. --}}
         <div
             data-position-column
-            class="hidden h-full w-72 flex-col gap-0.5 overflow-y-auto overscroll-contain border-e border-base-300 bg-base-100 px-2 pt-3.5 pb-8 [scrollbar-color:var(--color-base-300)_transparent] [scrollbar-width:thin] desktop:flex in-data-[menu=open]:flex max-desktop:in-data-[menu=open]:shadow-float max-md:w-screen max-md:border-e-0 max-md:px-3"
+            class="hidden h-full w-72 flex-col gap-0.5 overflow-y-auto overscroll-contain border-e border-base-300 bg-base-100 px-2 pt-3.5 pb-8 [scrollbar-color:var(--color-base-300)_transparent] [scrollbar-width:thin] {{ $bare ? 'in-data-[menu=open]:shadow-float' : 'desktop:flex max-desktop:in-data-[menu=open]:shadow-float' }} in-data-[menu=open]:flex max-md:w-screen max-md:border-e-0 max-md:px-3"
         >
             <label class="mx-1 mb-2 flex h-11 items-center gap-2.5 rounded-lg border-2 border-primary bg-base-100 px-3 ring-4 ring-primary/10">
                 <x-icon name="o-magnifying-glass" class="w-[18px] h-[18px] text-secondary-muted" />

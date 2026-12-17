@@ -28,7 +28,7 @@ new class extends Component
     }
 
     /**
-     * @return array{position: string, unit: ?string, myPosition: array{href: string, current: bool}, map: array{href: string, current: bool}, sections: list<array<string, mixed>>, headings: bool}
+     * @return array{position: string, unit: ?string, myPosition: array{href: string, current: bool}, map: array{href: string, current: bool}, sections: list<array<string, mixed>>, headings: bool, bare: bool}
      */
     public function with(PositionMenu $menu, Actor $context, RoleSummaryQuery $summaries): array
     {
@@ -36,13 +36,16 @@ new class extends Component
         $summary = $role === null ? '' : ($summaries->forHeldRoles($context)[$role->value] ?? $role->label());
         [$position, $unit] = array_pad(explode(' · ', $summary, 2), 2, null);
 
-        $sections = array_map(function (array $section): array {
+        $scopeKind = $menu->scopeKind($context);
+
+        $sections = array_map(function (array $section) use ($scopeKind): array {
             $fold = $section['fold'];
 
             return $section + [
                 'icon' => $section['section']->icon(),
                 // La franja de la tableta nombra siempre; la sección personal no lleva encabezado en la columna (supuesto por confirmar).
                 'name' => $section['label'] !== '' ? $section['label'] : 'Mi espacio',
+                'railName' => $section['section']->railLabel($scopeKind),
                 'closes' => $fold === null || $fold['closesAt'] === null ? null : 'Cierra el '.$fold['closesAt']->locale('es')->translatedFormat('l j \d\e F'),
                 'restCount' => $fold === null ? 0 : array_sum(array_map(fn (array $group): int => count($group['entries']), $fold['rest'])),
             ];
@@ -53,6 +56,8 @@ new class extends Component
             'unit' => $unit,
             'myPosition' => ['href' => route('core.summary'), 'current' => $this->route === 'core.summary'],
             'map' => ['href' => route('home'), 'current' => $this->route === 'home'],
+            // MN-07: en el mapa del campus el menú queda en la franja también en escritorio; la liebre abre la columna encima.
+            'bare' => $this->route === 'home',
             'sections' => $sections,
             // Con una sola sección visible, o la personal, la lista va plana, sin encabezado.
             'headings' => count($sections) > 1,

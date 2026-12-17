@@ -118,5 +118,6 @@ it('MN-10: la franja de tableta lleva el nombre visible de cada sección', funct
 
     $rail = domOf(Livewire::test('core::components.position-navigation'))->querySelector('[data-position-rail]');
 
-    expect(textOf($rail))->toContain('Validación', 'Carga del semestre', 'Mi departamento');
+    // La franja parte las palabras largas con guion suave (U+00AD); el texto, sin ellos, es el nombre de la sección.
+    expect(str_replace("\u{00AD}", '', textOf($rail)))->toContain('Validación', 'Carga del semestre', 'Mi departamento');
 });

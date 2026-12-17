@@ -387,7 +387,7 @@ document.addEventListener('alpine:init', () => {
             const menu = document.getElementById('nexus-menu');
 
             // El menú por puesto en escritorio es una columna siempre abierta: pedirlo (liebre, Ctrl K) solo lleva al buscador.
-            if (open && menu?.hasAttribute('data-position') && !isTablet() && !isPhone()) {
+            if (open && menu?.hasAttribute('data-position') && !menu.hasAttribute('data-bare') && !isTablet() && !isPhone()) {
                 this.focusSearch();
 
                 return;
