@@ -102,6 +102,7 @@ final class ActivityEvents
         'load_observation_withdrawn' => 'Observación de carga retirada',
         'career_load_validated' => 'Carga de la carrera validada',
         'load_groups_reviewed' => 'Grupos de la carga marcados como revisados',
+        'load_groups_reviewed_again' => 'Grupos de la carga revisados de nuevo tras cambiar',
         'load_group_unreviewed' => 'Marca de revisión de un grupo quitada',
         'teacher_load_reviewed' => 'Carga de un docente marcada como revisada',
         'teacher_load_unreviewed' => 'Marca de revisión de la carga de un docente quitada',
