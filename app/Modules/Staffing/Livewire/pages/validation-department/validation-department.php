@@ -1,14 +1,11 @@
 <?php
 
-use App\Modules\Academic\Actions\SetSubjectRequiredSpace;
-use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Queries\KeyLookup;
-use App\Modules\Scheduling\Actions\SetGroupCapacity;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
 use App\Modules\Staffing\Actions\Validation\ResolveLoadObservation;
@@ -19,7 +16,6 @@ use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Queries\ClosingStripQuery;
 use App\Modules\Staffing\Queries\CurrentLoad;
 use App\Modules\Staffing\Queries\CurrentLoadGroup;
-use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use App\Modules\Staffing\Queries\CurrentLoadSubject;
 use App\Modules\Staffing\Queries\DepartmentLoadReview;
 use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
@@ -39,7 +35,7 @@ use Mary\Traits\Toast;
  * coordinaciones y validan, con confirmación si quedan grupos sin revisar. Lee con DepartmentLoadReviewQuery y escribe
  * con las Actions de Staffing/Validation, que no autorizan: cada método vuelve a revisar el departamento con
  * DepartmentLoadReviewQuery::departmentsFor (StaffingPermission::LoadValidationDepartment con el departamento, en todos
- * sus campus, VC-S1). Cambiar el espacio de la materia y el cupo copia la autorización de «Carga actual». No se oculta
+ * sus campus, VC-S1). El espacio de la materia y el cupo se cambian en el cajón del grupo (`staffing::components.current-load-drawer`, 1.226). No se oculta
  * con la carga académica (VC-01) y validar no bloquea nada (VC-04).
  */
 new #[Title('Validar la carga')] class extends Component
@@ -68,13 +64,6 @@ new #[Title('Validar la carga')] class extends Component
 
     #[Url]
     public string $q = '';
-
-    /**
-     * El cupo escrito en cada grupo (id → texto).
-     *
-     * @var array<string, string>
-     */
-    public array $capacities = [];
 
     public bool $showValidate = false;
 
@@ -128,7 +117,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function updatedDepto(Actor $context, DepartmentLoadReviewQuery $query): void
     {
-        $this->reset('carrera', 'q', 'capacities', 'showValidate', 'showResolve', 'resolvingId', 'resolutionNote');
+        $this->reset('carrera', 'q', 'showValidate', 'showResolve', 'resolvingId', 'resolutionNote');
         $this->estado = 'todos';
         $this->resolveScope($context, $query);
     }
@@ -241,49 +230,6 @@ new #[Title('Validar la carga')] class extends Component
 
         $this->authorizedScope(app(DepartmentLoadReviewQuery::class));
         app(MarkGroupsReviewed::class)->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, $this->departmentId, [$groupId]);
-    }
-
-    /** Cambia el tipo de espacio de una materia (SEL-17), con la autorización de «Carga actual». */
-    public function setSpace(string $subjectId, string $space, CurrentLoadQuery $query, SetSubjectRequiredSpace $action, DepartmentLoadReviewQuery $scope): void
-    {
-        $this->authorizedScope($scope);
-        $subject = $query->subjectOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $subjectId);
-        $this->authorize('setSpace', $subject);
-
-        $choice = RequiredSpace::tryFrom($space);
-        abort_if($choice === null, 422);
-
-        $subject = $action->handle($subject, $choice, Auth::user());
-
-        $this->success('Tipo de espacio guardado', e("{$subject->code} · {$choice->label()}. Aplica a todos sus grupos."));
-    }
-
-    /** Guarda el cupo de un grupo (HC-05, HC-07; GroupPolicy::setCapacity, VC-05), con la autorización de «Carga actual». */
-    public function saveCapacity(string $groupId, CurrentLoadQuery $query, SetGroupCapacity $action, DepartmentLoadReviewQuery $scope): void
-    {
-        $this->authorizedScope($scope);
-        $group = $query->groupOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $groupId, null);
-        $this->authorize('setCapacity', $group);
-
-        $this->resetErrorBag("capacities.{$group->id}");
-        $value = trim((string) ($this->capacities[$group->id] ?? ''));
-
-        if (! ctype_digit($value)) {
-            $this->addError("capacities.{$group->id}", 'Escribe un número entero de lugares.');
-
-            return;
-        }
-
-        try {
-            $group = $action->handle($group, (int) $value, Auth::user());
-        } catch (ValidationException $e) {
-            $this->addError("capacities.{$group->id}", (string) collect($e->errors())->flatten()->first());
-
-            return;
-        }
-
-        $this->capacities[$group->id] = (string) $group->capacity;
-        $this->success('Cupo guardado', e("Grupo {$group->code}: {$group->capacity} lugares."));
     }
 
     /** VC-02: abre «Marcar atendida» de una observación pendiente de este departamento. */

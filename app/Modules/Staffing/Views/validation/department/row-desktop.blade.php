@@ -27,7 +27,7 @@
     <td>
         <x-core::group-ref :subject-code="$subject->code" :group-code="$group->code" :career="$group->ownerCareer?->code" :career-name="$group->ownerCareer?->name"
             :semester="$group->semester" :campus="$multiCampus ? $group->campus : null" :assigned="$assigned"
-            :click="'$dispatchTo(\'staffing::components.current-load-drawer\', \'open-load-group\', { id: \''.$group->id.'\' })'"
+            :click="'$dispatchTo(\'staffing::components.current-load-drawer\', \'open-load-group\', { id: \''.$group->id.'\', reviewing: true })'"
             :key-attributes="['data-row-enter' => true, 'aria-label' => 'Editar el grupo '.$group->code.' de '.$subject->code, 'data-testid' => 'open-group']" />
         <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-semibold leading-snug">
             <x-core::subject-link :id="$subject->id" :name="$subject->name" />
