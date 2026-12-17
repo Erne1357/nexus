@@ -122,9 +122,22 @@ it('MN-12: el equipo del coordinador sale de la unidad de su carrera', function 
     $isc = Career::factory()->create(['code' => 'ISC', 'department_id' => $this->sistemas->id]);
     User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sistemas->id])->create(['name' => 'Laura Medina']);
     User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->electrica->id])->create(['name' => 'Jefe Eléctrica']);
+    User::factory()->withRole(Role::JefeProyectoDocente, $this->scope)->create(['name' => 'Paola JPD']);
+    $otro = Career::factory()->create(['code' => 'ISA', 'department_id' => $this->sistemas->id]);
+    User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $otro->id])->create(['name' => 'Otro Coordinador']);
     $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $isc->id])->create();
 
-    expect(array_column(board($coordinador, Role::Coordinador)['team'], 'name'))->toBe(['Laura Medina']);
+    expect(array_column(board($coordinador, Role::Coordinador)['team'], 'name'))->toBe(['Laura Medina', 'Paola JPD']);
+});
+
+it('MN-12: una carrera borrada no da unidad: el coordinador sin ella no ve equipo', function () {
+    boardPanels();
+    $isc = Career::factory()->create(['code' => 'ISC', 'department_id' => $this->sistemas->id]);
+    User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sistemas->id])->create(['name' => 'Laura Medina']);
+    $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $isc->id])->create();
+    $isc->delete();
+
+    expect(board($coordinador, Role::Coordinador)['team'])->toBe([]);
 });
 
 it('MN-12: la Subdirección no tiene caja de equipo, dice Institución y conserva los avisos', function () {

@@ -4,6 +4,7 @@ namespace App\Modules\Core\Queries;
 
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\CurrentLoadMoment;
+use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\ScopeKind;
 use App\Modules\Core\Models\RoleAssignment;
@@ -12,7 +13,6 @@ use App\Modules\Core\Position\PendingWork;
 use App\Modules\Core\Position\PositionPanels;
 use App\Modules\Core\Position\ProgressMetric;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Lo que pinta el tablero de «Mi puesto» para un puesto que no es docente ni alumno (MN-12): encabezado, avance, lo que le
@@ -33,6 +33,7 @@ final class PositionBoardQuery
         private readonly PositionMenu $menu,
         private readonly NotificationQuery $notifications,
         private readonly RoleSummaryQuery $summaries,
+        private readonly ScopeLabels $labels,
     ) {}
 
     /**
@@ -79,7 +80,7 @@ final class PositionBoardQuery
 
     /**
      * Los demás con un nombramiento vigente de jefe, JPD o coordinador en la unidad del puesto activo; para el coordinador,
-     * la unidad de su carrera (su departamento). Los de otro departamento no salen.
+     * solo el jefe y la JPD de la unidad de su carrera (su departamento). Los de otro departamento no salen.
      *
      * @return list<array{userId: string, name: string, role: string}>
      */
@@ -94,21 +95,23 @@ final class PositionBoardQuery
 
         $held = $context->heldScopes($role);
         $careerIds = $held->pluck('career_id')->filter()->unique()->values()->all();
-        // Core no depende de Academic: la unidad de una carrera es su departamento, el mismo id que su unidad del organigrama.
+        // Core no conoce las carreras (ScopeLabels): la unidad de una carrera es su departamento, el mismo id que su unidad del organigrama.
         $unitIds = $held->pluck('org_unit_id')
-            ->merge($careerIds === [] ? [] : DB::table('careers')->whereIn('id', $careerIds)->pluck('department_id'))
+            ->merge(array_values($this->labels->careerDepartments($careerIds)))
             ->filter()->unique()->values()->all();
 
         if ($unitIds === []) {
             return [];
         }
 
-        $unitCareers = DB::table('careers')->whereIn('department_id', $unitIds)->pluck('id')->all();
+        $unitCareers = $this->labels->departmentCareers($unitIds);
+        // Un puesto de carrera (el coordinador) ve a la jefatura de su departamento, no a los otros coordinadores (MN-12).
+        $teamRoles = $careerIds !== [] ? array_slice(self::TEAM_ROLES, 0, 2) : self::TEAM_ROLES;
 
         return RoleAssignment::query()
             ->current()
             ->with('user')
-            ->whereIn('role', self::TEAM_ROLES)
+            ->whereIn('role', $teamRoles)
             ->where('user_id', '!=', $user->getKey())
             ->where(fn ($query) => $query->whereIn('org_unit_id', $unitIds)->orWhereIn('career_id', $unitCareers))
             ->get()

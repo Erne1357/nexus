@@ -66,7 +66,8 @@ new class extends Component
     public function with(PositionMenu $menu, Actor $context, RoleSummaryQuery $summaries, HomeDestination $destination): array
     {
         $role = $context->activeRole();
-        $summary = $role === null ? '' : ($summaries->forHeldRoles($context)[$role->value] ?? $role->label());
+        $summaryOf = $summaries->forHeldRoles($context);
+        $summary = $role === null ? '' : ($summaryOf[$role->value] ?? $role->label());
         [$position, $unit] = array_pad(explode(' · ', $summary, 2), 2, null);
 
         $held = $context->heldRoles();
@@ -76,7 +77,7 @@ new class extends Component
             count($held) === 2 && $others !== [] => [
                 'mode' => 'direct',
                 'role' => $others[0]->value,
-                'name' => explode(' · ', $summaries->forHeldRoles($context)[$others[0]->value] ?? $others[0]->label(), 2)[0],
+                'name' => explode(' · ', $summaryOf[$others[0]->value] ?? $others[0]->label(), 2)[0],
             ],
             default => ['mode' => 'selector', 'role' => null, 'name' => null],
         };

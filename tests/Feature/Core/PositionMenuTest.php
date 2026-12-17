@@ -2,6 +2,7 @@
 
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
+use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\CatalogValidation\Models\CatalogReview;
@@ -209,4 +210,38 @@ it('MN-10: sin puesto activo el menú es vacío y no truena', function () {
     test()->actingAs($user);
 
     expect(app(PositionMenu::class)->for(app(Actor::class), null))->toBe([]);
+});
+
+it('MN-10: si los grupos de arriba no tienen entradas visibles, la sección sale sin plegar y la página abre', function () {
+    positionOnlyWith(Role::JefeProyectoDocente, [AcademicLoadPermission::LoadView]);
+    AcademicLoad::factory()->for($this->term)->inStatus(LoadStatus::Proposed)->create(['department_id' => $this->sistemas->id]);
+    $jpd = User::factory()->withRole(Role::JefeProyectoDocente, $this->scope)->create();
+
+    $load = sectionOf(positionMenuOf($jpd, Role::JefeProyectoDocente), WorkSection::CargaSemestre);
+
+    expect($load)->not->toBe([])
+        ->and($load['entries'])->not->toBe([])
+        ->and($load['fold'])->toBeNull();
+
+    $this->get(route('core.my-position'))->assertOk();
+});
+
+it('MN-12: «Resumen» no sale con el menú por puesto (lo cubre «Mi puesto») y el admin lo conserva', function (Role $role) {
+    $menu = positionMenuOf(User::factory()->withRole($role, ['campus_id' => $this->campus->id])->create(), $role);
+
+    expect(collect($menu)->flatMap(fn (array $section): array => entryLabels($section['entries']))->all())->not->toContain('Resumen');
+})->with([Role::Docente, Role::Alumno]);
+
+it('MN-12: el admin sigue viendo «Resumen» en su menú', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    actingAsRole($admin, Role::Admin);
+    $labels = [];
+
+    foreach (app(Navigation::class)->visibleByArea(app(Actor::class)) as $area) {
+        foreach ($area['groups'] as $group) {
+            array_push($labels, ...entryLabels($group['entries']));
+        }
+    }
+
+    expect($labels)->toContain('Resumen');
 });

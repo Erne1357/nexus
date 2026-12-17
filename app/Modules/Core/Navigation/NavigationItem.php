@@ -55,6 +55,7 @@ final readonly class NavigationItem
      * @param  int  $order  orden dentro de su grupo: menor primero; a igual orden, el del registro
      * @param  (Closure(Actor): ?string)|null  $whyUnavailable  sin estado: null si está disponible en el periodo activo, o el motivo
      * @param  WorkSection|null  $section  solo si es una excepción: por omisión sale del área y el grupo (MN-10)
+     * @param  (Closure(Actor): ?string)|null  $unavailableMessage  sin estado: la ayuda de la página de «no disponible» (qué hacer mientras o cuándo abre), o null
      *
      * @throws InvalidArgumentException si el grupo es de otra área
      */
@@ -71,6 +72,7 @@ final readonly class NavigationItem
         public int $order = 0,
         public ?Closure $whyUnavailable = null,
         public ?WorkSection $section = null,
+        public ?Closure $unavailableMessage = null,
     ) {
         if ($group !== null && $group->area() !== $area) {
             throw new InvalidArgumentException("El grupo {$group->label()} es del área {$group->area()->label()}, no de {$area->label()}: «{$label}».");
@@ -99,13 +101,23 @@ final readonly class NavigationItem
      */
     public function isVisibleTo(Actor $context): bool
     {
-        $user = $context->user();
-
-        if ($user === null) {
+        if (! $this->isPermittedTo($context)) {
             return false;
         }
 
-        if ($this->area === NavigationArea::CargaAcademica && app(AcademicLoadVisibility::class)->closesFor($context, $this->route)) {
+        return ! ($this->area === NavigationArea::CargaAcademica && app(AcademicLoadVisibility::class)->closesFor($context, $this->route));
+    }
+
+    /**
+     * Todo lo que isVisibleTo pregunta salvo si la carga está cerrada por la etapa o por el interruptor: hay sesión, el
+     * enfoque del jefe de departamento no la oculta y el usuario tiene el permiso de la entrada. La página de «no disponible»
+     * (UnavailablePageQuery, MN-02) la pide para no dar el nombre de una pantalla a quien no tiene permiso de abrirla.
+     */
+    public function isPermittedTo(Actor $context): bool
+    {
+        $user = $context->user();
+
+        if ($user === null) {
             return false;
         }
 

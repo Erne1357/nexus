@@ -45,6 +45,11 @@ final readonly class PositionMenu
         foreach ($this->navigation->visibleByArea($context) as $area) {
             foreach ($area['groups'] as $group) {
                 foreach ($group['entries'] as $entry) {
+                    // «Mi puesto» es el Inicio de quien usa este menú (MN-12): su «Resumen» solo lo redirigiría allá.
+                    if ($entry->item->route === 'core.summary') {
+                        continue;
+                    }
+
                     $section = $entry->item->section();
 
                     if (($section === WorkSection::Personal) === $personal) {
@@ -127,7 +132,8 @@ final readonly class PositionMenu
             }
         }
 
-        if ($byGroup === []) {
+        // Sin entradas arriba la sección saldría vacía: se muestra sin plegar.
+        if ($byGroup === [] || $top === []) {
             return null;
         }
 

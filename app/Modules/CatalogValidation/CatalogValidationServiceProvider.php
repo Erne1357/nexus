@@ -20,10 +20,9 @@ use App\Modules\CatalogValidation\Listeners\ReportValidationHomeCard;
 use App\Modules\CatalogValidation\Listeners\StartTeachersReviewOnFacultyCapture;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
-use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\OpenValidationQuery;
-use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
+use App\Modules\CatalogValidation\Queries\ValidationRowsQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -50,6 +49,7 @@ use App\Modules\Faculty\Events\QualificationChanged;
 use App\Modules\Faculty\Events\TeacherAccessChanged;
 use App\Modules\Faculty\Events\TeacherUpdated;
 use App\Modules\Faculty\Queries\InvitationRelease;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -72,6 +72,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
 
         // Faculty pregunta si la primera invitación de un docente ya se liberó con la validación (AC-07, AC-09).
         $this->app->bind(InvitationRelease::class, TeacherInvitationReleaseQuery::class);
+        $this->app->scoped(ValidationRowsQuery::class);
     }
 
     public function boot(): void
@@ -79,6 +80,8 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Event::listen(ModalityUpdated::class, CreateRoomsReviewsOnModalityUpdated::class);
+        // Lo leído para «Mi puesto» vale para una petición, también sin Octane.
+        Event::listen(RequestHandled::class, fn () => $this->app->make(ValidationRowsQuery::class)->forget());
         Event::listen([DepartmentCreated::class, DepartmentUpdated::class], CreateReviewsForDepartment::class);
 
         Event::listen(CatalogReviewValidated::class, InviteTeachersOnReviewValidated::class);
@@ -122,48 +125,20 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
         return [
             'pending' => [
                 static function (Actor $context): array {
-                    $left = array_sum(array_map(fn (array $row): int => $row['pending'], self::validationRows($context)));
+                    $left = array_sum(array_map(fn (array $row): int => $row['pending'], app(ValidationRowsQuery::class)->for($context)));
 
                     return $left === 0 ? [] : [new PendingWork('catálogos por validar', $left, 'catalog-validation.review', tone: 'info', primary: true)];
                 },
             ],
             'progress' => [
                 static function (Actor $context): array {
-                    $rows = self::validationRows($context);
+                    $rows = app(ValidationRowsQuery::class)->for($context);
                     $total = array_sum(array_map(fn (array $row): int => $row['total'], $rows));
 
                     return $total === 0 ? [] : [new ProgressMetric('Catálogos validados', $total - array_sum(array_map(fn (array $row): int => $row['pending'], $rows)), $total)];
                 },
             ],
         ];
-    }
-
-    /**
-     * Por cada revisión que el puesto activo valida en el periodo de carga: los catálogos abiertos y los que faltan.
-     *
-     * @return list<array{total: int, pending: int}>
-     */
-    private static function validationRows(Actor $context): array
-    {
-        $term = $context->loadTerm();
-
-        if ($term === null || ! $context->allowsAny(CatalogValidationPermission::ReviewValidate)) {
-            return [];
-        }
-
-        $reviews = app(CatalogReviewQuery::class);
-        $opened = $reviews->openedCatalogs($term);
-        $active = $reviews->activeOwners()->pluck('id')->all();
-
-        return $reviews->ownersFor($context)
-            ->filter(fn (ReviewOwner $owner): bool => in_array($owner->id, $active, true)
-                && CatalogReviewQuery::allowsOn($context, CatalogValidationPermission::ReviewValidate, $owner->id))
-            ->map(fn (ReviewOwner $owner): array => [
-                'total' => count(array_filter($owner->catalogs(), fn ($catalog): bool => in_array($catalog, $opened, true))),
-                'pending' => count($reviews->pendingOf($term, $owner)),
-            ])
-            ->values()
-            ->all();
     }
 
     public function permissions(): array
