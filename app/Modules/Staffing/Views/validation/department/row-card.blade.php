@@ -27,7 +27,7 @@
         <div class="flex items-start justify-between gap-2.5">
             <x-core::group-ref :subject-code="$subject->code" :group-code="$group->code" :subject="$subject->name" :subject-id="$subject->id" :career="$group->ownerCareer?->code" :career-name="$group->ownerCareer?->name"
                 :semester="$group->semester" :campus="$group->campus" :assigned="$assigned"
-                :click="'$dispatchTo(\'staffing::components.current-load-drawer\', \'open-load-group\', { id: \''.$group->id.'\' })'"
+                :click="'$dispatchTo(\'staffing::components.current-load-drawer\', \'open-load-group\', { id: \''.$group->id.'\', reviewing: true })'"
                 :key-attributes="['aria-label' => 'Editar el grupo '.$group->code.' de '.$subject->code]" />
             @if ($pending)
                 <x-core::status-badge tone="draft" icon="o-clock" label="Por revisar" />

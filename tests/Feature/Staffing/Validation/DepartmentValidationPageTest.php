@@ -1,6 +1,5 @@
 <?php
 
-use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
@@ -93,7 +92,7 @@ it('VC-03: el jefe de Sistemas también valida', function () {
     expect(LoadValidation::query()->where('validated_by', $this->jefe->id)->count())->toBe(1);
 });
 
-it('se abre con la carga oculta para todos y el cajón guarda', function () {
+it('se abre con la carga oculta para todos y se marca revisado', function () {
     foreach ([AcademicLoadVisibility::SETTING, AcademicLoadVisibility::HEADS_SETTING] as $key) {
         app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get($key), false);
     }
@@ -104,12 +103,9 @@ it('se abre con la carga oculta para todos y el cajón guarda', function () {
         ->assertSeeHtml('current-load-drawer');
 
     departmentValidationPage($this->jefe)
-        ->set("capacities.{$this->b->id}", '27')
-        ->call('saveCapacity', $this->b->id)
         ->call('setReviewed', $this->b->id, true);
 
-    expect($this->b->fresh()->capacity)->toBe(27)
-        ->and(LoadGroupReview::query()->where('group_id', $this->b->id)->exists())->toBeTrue();
+    expect(LoadGroupReview::query()->where('group_id', $this->b->id)->exists())->toBeTrue();
 });
 
 it('las tarjetas (debajo de lg) traen el cupo de solo lectura, y «Falta la materia» no ofrece «Ver grupos»', function () {
@@ -223,64 +219,10 @@ it('VC-03: validar con pendientes pide confirmación y guarda el resumen', funct
     expect($validation->summary)->toBe(['groups' => 3, 'reviewed' => 1, 'pending_observations' => 1]);
 });
 
-it('el jefe cambia el espacio y el cupo desde la página', function () {
-    departmentValidationPage($this->jefe)
-        ->call('setSpace', $this->poo->id, RequiredSpace::Aula->value)
-        ->set("capacities.{$this->b->id}", '28')
-        ->call('saveCapacity', $this->b->id);
-
-    expect($this->poo->fresh()->required_space)->toBe(RequiredSpace::Aula)
-        ->and($this->b->fresh()->capacity)->toBe(28);
-});
-
-it('VC-05: el JPD cambia el tipo de espacio y el cupo de su departamento', function () {
-    departmentValidationPage($this->proyecto)
-        ->call('setSpace', $this->poo->id, RequiredSpace::Laboratorio->value)
-        ->assertOk()
-        ->set("capacities.{$this->c->id}", '27')
-        ->call('saveCapacity', $this->c->id)
-        ->assertHasNoErrors();
-
-    expect($this->poo->fresh()->required_space)->toBe(RequiredSpace::Laboratorio)
-        ->and($this->c->fresh()->capacity)->toBe(27);
-});
-
-it('VC-05: el JPD de otro departamento no cambia el espacio ni el cupo de Sistemas', function () {
-    $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
-    $other = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->world->campus->id, 'department_id' => $cea->id])->create();
-
-    departmentValidationPage($other, ['depto' => 'CEA'])
-        ->call('setSpace', $this->poo->id, RequiredSpace::Aula->value)
-        ->assertNotFound();
-    departmentValidationPage($other, ['depto' => 'CEA'])
-        ->call('saveCapacity', $this->b->id)
-        ->assertNotFound();
-
-    expect($this->poo->fresh()->required_space)->toBeNull()
-        ->and($this->b->fresh()->capacity)->toBe(30);
-});
-
 it('el menú le muestra «Validar la carga» al jefe y al JPD, no al coordinador', function () {
     expect(departmentValidationMenuOf($this->jefe))->toBe(['Validar la carga|staffing.validation.department'])
         ->and(departmentValidationMenuOf($this->proyecto))->toBe(['Validar la carga|staffing.validation.department'])
         ->and(departmentValidationMenuOf($this->coordinator))->toBe(['Validar la carga|staffing.validation.career']);
-});
-
-it('no cambia el espacio ni el cupo de otro departamento', function () {
-    $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
-    $calculo = $this->world->subject('ACF-0901', 'Cálculo Diferencial', $cea);
-    $foreign = $this->world->group($calculo, $this->isc, 'Z', 1, [], ['capacity' => 20]);
-
-    departmentValidationPage($this->jefe)
-        ->call('setSpace', $calculo->id, RequiredSpace::Aula->value)
-        ->assertNotFound();
-    departmentValidationPage($this->jefe)
-        ->set("capacities.{$foreign->id}", '99')
-        ->call('saveCapacity', $foreign->id)
-        ->assertNotFound();
-
-    expect($calculo->fresh()->required_space)->toBeNull()
-        ->and($foreign->fresh()->capacity)->toBe(20);
 });
 
 it('VC-S3: un grupo de otro departamento no queda revisado por el cajón ni se marcan ids ajenos', function () {

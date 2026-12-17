@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Enums\Role;
@@ -8,14 +9,15 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Models\LoadGroupReview;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Support\Staffing\AssignmentWorld;
 
 /*
-| El cajón del grupo de «Carga actual» (tarea 1.61, SEL-18): sesiones y salones con las Actions y el validador del
-| editor de horarios, y el docente con el motivo de HC-16 y la búsqueda de HC-21. Edita sesiones el jefe; asigna docente
-| el jefe y el JPD.
+| El cajón del grupo de «Validar la carga» y «Carga actual» (SEL-18, fila 1.226): horario por patrón con un salón para
+| todas las sesiones (las mismas Actions y validador del editor de horarios), cupo, espacio de la materia y docente con
+| el motivo de HC-16, todo con un solo «Guardar». Edita el jefe y el JPD (VC-05); en revisión también marca revisado.
 */
 
 beforeEach(function () {
@@ -32,7 +34,7 @@ beforeEach(function () {
     $this->proyecto = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->world->campus->id, 'department_id' => $this->world->department->id])->create();
 });
 
-function loadDrawer(User $user, bool $open = true): Testable
+function loadDrawer(User $user, bool $open = true, bool $reviewing = false): Testable
 {
     onCampusPage(test()->world->campus);
     $drawer = Livewire::actingAs($user)->test('staffing::components.current-load-drawer', [
@@ -41,20 +43,21 @@ function loadDrawer(User $user, bool $open = true): Testable
         'departmentId' => test()->world->department->id,
     ]);
 
-    return $open ? $drawer->call('open', test()->d->id) : $drawer;
+    return $open ? $drawer->dispatch('open-load-group', id: test()->d->id, reviewing: $reviewing) : $drawer;
 }
 
 describe('apertura', function () {
-    it('SEL-18: abre con la clave, la materia, las sesiones del grupo y sus choques duros', function () {
+    it('SEL-18: abre con la materia, la clave, el horario del grupo y sus choques duros', function () {
         ScheduleConflict::factory()->forGroup($this->d)->create(['rule' => 'HC-01', 'message' => 'Docente ocupado.']);
 
         loadDrawer($this->jefe)
             ->assertSet('show', true)
-            ->assertSeeText(['SCC-1013', 'grupo D', 'ISC', 'Sem. 2', 'Programación Orientada a Objetos'])
-            ->assertSeeHtml('data-testid="sessions-list"')
-            ->assertSeeText(['Lunes', 'Miércoles', '10:00'])
+            ->assertSeeText(['SCC-1013', 'grupo D', 'ISC', 'Sem. 2', 'Programación Orientada a Objetos', 'Horario', 'Cupo', 'Espacio de la materia', 'Docente'])
+            ->assertSeeHtml('data-testid="schedule-row"')
             ->assertSeeHtml('data-testid="load-drawer-conflicts"')
-            ->assertSeeText('HC-01');
+            ->assertSeeText('HC-01')
+            ->assertSet('rows.0.days', [1, 3])
+            ->assertSet('capacity', '25');
     });
 
     it('el jefe de otro departamento no abre un grupo ajeno en el cajón (404)', function () {
@@ -63,128 +66,108 @@ describe('apertura', function () {
 
         loadDrawer($jefeCb, open: false)->call('open', $this->d->id)->assertForbidden();
     });
+
+    it('el pie dice «Guardar y marcar revisado» en revisión y solo «Guardar» en Carga actual', function () {
+        loadDrawer($this->jefe, reviewing: true)->assertSeeText('Guardar y marcar revisado');
+        loadDrawer($this->jefe)->assertSeeText('Guardar')->assertDontSeeText('marcar revisado');
+    });
 });
 
-describe('sesiones y salones', function () {
-    it('HC-03: el jefe cambia el horario de una sesión y queda guardado', function () {
-        $session = $this->d->sessions()->orderBy('day')->first();
-
-        $drawer = loadDrawer($this->jefe)
-            ->call('edit', $session->id)
-            ->set('startsAt', '11:00')->set('endsAt', '12:00')
-            ->call('saveSession')
+describe('guardar', function () {
+    it('guardar el horario por patrón reemplaza las sesiones y pone un salón a todas', function () {
+        loadDrawer($this->jefe)
+            ->set('rows.0.days', [1, 2, 3, 4])->set('rows.0.starts_at', '11:00')->set('rows.0.ends_at', '12:00')
+            ->set('roomId', $this->room->id)
+            ->call('save')
             ->assertHasNoErrors()
-            ->assertDispatched('current-load-changed');
+            ->assertDispatched('current-load-changed')
+            ->assertSet('show', false);
 
-        expect(substr((string) $session->fresh()->starts_at, 0, 5))->toBe('11:00')
-            ->and(lastToastOf($drawer))->type->toBe('success');
+        $sessions = $this->d->sessions()->orderBy('day')->get();
+        expect($sessions)->toHaveCount(4)
+            ->and($sessions->pluck('day')->all())->toBe([1, 2, 3, 4])
+            ->and($sessions->every(fn ($session) => $session->room_id === $this->room->id && substr((string) $session->starts_at, 0, 5) === '11:00'))->toBeTrue();
     });
 
-    it('HC-04: lo que el validador rechaza se ve en el cajón y no se guarda', function () {
-        $session = $this->d->sessions()->orderBy('day')->first();
-
-        $drawer = loadDrawer($this->jefe)
-            ->call('edit', $session->id)
-            ->set('startsAt', '12:00')->set('endsAt', '11:00')
-            ->call('saveSession')
-            ->assertSeeHtml('data-testid="session-error"');
-
-        expect(substr((string) $session->fresh()->starts_at, 0, 5))->toBe('10:00')
-            ->and(lastToastOf($drawer))->type->toBe('error');
-    });
-
-    it('HC-01: una sesión que empalma al docente del grupo se rechaza y no cambia nada', function () {
+    it('HC-01: un choque duro no guarda nada, ni cupo, ni espacio, ni docente, ni revisado', function () {
         $other = $this->world->group($this->poo, $this->isc, 'E', 2, [[2, '10:00', '11:00']]);
         $this->d->update(['teacher_id' => $this->teachers[0]->id]);
         $other->update(['teacher_id' => $this->teachers[0]->id]);
-        $session = $this->d->sessions()->where('day', 1)->first();
 
-        loadDrawer($this->jefe)
-            ->call('edit', $session->id)
-            ->set('day', '2')
-            ->call('saveSession')
-            ->assertSeeHtml('data-testid="session-error"');
+        loadDrawer($this->jefe, reviewing: true)
+            ->set('rows.0.days', [2, 3])
+            ->set('capacity', '30')
+            ->call('setSpaceChoice', RequiredSpace::Laboratorio->value)
+            ->call('toggleRemoving')->set('reason', 'Cambio.')
+            ->call('save')
+            ->assertSet('show', true)
+            ->assertSeeHtml('data-testid="group-schedule-error"')
+            ->assertNotDispatched('current-load-changed');
 
-        expect($session->fresh()->day)->toBe(1);
+        expect($this->d->sessions()->pluck('day')->sort()->values()->all())->toBe([1, 3])
+            ->and($this->d->fresh()->capacity)->toBe(25)
+            ->and($this->d->fresh()->teacher_id)->toBe($this->teachers[0]->id)
+            ->and($this->poo->fresh()->required_space)->toBeNull()
+            ->and(LoadGroupReview::query()->where('group_id', $this->d->id)->exists())->toBeFalse();
     });
 
-    it('el jefe agrega y quita una sesión', function () {
-        $drawer = loadDrawer($this->jefe)
-            ->call('startAdding')
-            ->set('day', '5')->set('startsAt', '16:00')->set('endsAt', '17:00')
-            ->call('addSession')
+    it('guardar en revisión marca revisado; en Carga actual no', function () {
+        loadDrawer($this->jefe)->call('save');
+        expect(LoadGroupReview::query()->where('group_id', $this->d->id)->exists())->toBeFalse();
+
+        loadDrawer($this->jefe, reviewing: true)->call('save')->assertDispatched('current-load-changed');
+        expect(LoadGroupReview::query()->where('group_id', $this->d->id)->exists())->toBeTrue();
+    });
+
+    it('VC-05: el cupo y el espacio se guardan con el mismo botón', function () {
+        loadDrawer($this->proyecto)
+            ->call('stepCapacity', 5)
+            ->call('setSpaceChoice', RequiredSpace::SalaComputo->value)
+            ->call('save')
             ->assertHasNoErrors();
 
-        $added = $this->d->sessions()->where('day', 5)->sole();
-        expect($this->d->sessions()->count())->toBe(3);
-
-        $drawer->call('removeSession', $added->id);
-        expect($this->d->sessions()->count())->toBe(2);
+        expect($this->d->fresh()->capacity)->toBe(30)
+            ->and($this->poo->fresh()->required_space)->toBe(RequiredSpace::SalaComputo);
     });
 
-    it('el jefe elige el salón de una sesión con la sección de salón del editor', function () {
-        $session = $this->d->sessions()->orderBy('day')->first();
-
+    it('HC-07: un cupo inválido no guarda nada y se lee en el cajón', function () {
         loadDrawer($this->jefe)
-            ->call('toggleRoom', $session->id)
-            ->assertSeeHtml('data-testid="session-room"');
+            ->set('capacity', 'abc')->call('setSpaceChoice', RequiredSpace::Aula->value)
+            ->call('save')
+            ->assertHasErrors('capacity')
+            ->assertSet('show', true);
 
-        Livewire::actingAs($this->jefe)->test('scheduling::components.session-room', ['sessionId' => $session->id])
-            ->call('assign', $this->room->id)
-            ->assertDispatched('session-room-saved');
-
-        expect($session->fresh()->room_id)->toBe($this->room->id);
+        expect($this->d->fresh()->capacity)->toBe(25)->and($this->poo->fresh()->required_space)->toBeNull();
     });
 
-    it('VC-05: el JPD cambia el horario de una sesión desde el cajón', function () {
-        $session = $this->d->sessions()->orderBy('day')->first();
-
-        $drawer = loadDrawer($this->proyecto)
-            ->call('edit', $session->id)
-            ->set('startsAt', '11:00')->set('endsAt', '12:00')
-            ->call('saveSession')
-            ->assertHasNoErrors()
-            ->assertDispatched('current-load-changed');
-
-        expect(substr((string) $session->fresh()->starts_at, 0, 5))->toBe('11:00')
-            ->and(lastToastOf($drawer))->type->toBe('success');
+    it('descartar regresa el horario a lo guardado', function () {
+        loadDrawer($this->jefe)->set('rows.0.days', [1])->call('discard')->assertSet('rows.0.days', [1, 3]);
     });
 
-    it('1.62: con la carga en borrador el jefe edita, agrega y quita sesiones y elige salón, pero no asigna docente', function () {
+    it('1.62: con la carga en borrador el jefe guarda el horario y el cupo, pero no asigna docente', function () {
         $this->world->load->update(['status' => LoadStatus::Draft]);
-        $session = $this->d->sessions()->orderBy('day')->first();
 
-        loadDrawer($this->jefe)
-            ->call('edit', $session->id)->set('startsAt', '11:00')->set('endsAt', '12:00')->call('saveSession')->assertHasNoErrors()
-            ->call('startAdding')->set('day', '5')->set('startsAt', '16:00')->set('endsAt', '17:00')->call('addSession')->assertHasNoErrors();
+        loadDrawer($this->jefe)->set('rows.0.starts_at', '11:00')->set('capacity', '26')->call('save')->assertHasNoErrors();
+        expect(substr((string) $this->d->sessions()->orderBy('day')->first()->starts_at, 0, 5))->toBe('11:00')
+            ->and($this->d->fresh()->capacity)->toBe(26);
 
-        $added = $this->d->sessions()->where('day', 5)->sole();
-
-        loadDrawer($this->jefe)->call('removeSession', $added->id)->assertHasNoErrors();
-        Livewire::actingAs($this->jefe)->test('scheduling::components.session-room', ['sessionId' => $session->id])
-            ->call('assign', $this->room->id)->assertDispatched('session-room-saved');
-
-        expect(substr((string) $session->fresh()->starts_at, 0, 5))->toBe('11:00')
-            ->and($this->d->sessions()->count())->toBe(2)
-            ->and($session->fresh()->room_id)->toBe($this->room->id);
-
-        loadDrawer($this->jefe)->call('setTab', 'docente')->call('assign', $this->teachers[0]->id)->assertHasErrors();
+        loadDrawer($this->jefe)->assertSeeHtml('data-testid="teacher-reason"')->call('chooseTeacher', $this->teachers[0]->id)->call('save')->assertHasErrors('assignment')->assertSet('show', true);
         expect($this->d->fresh()->teacher_id)->toBeNull();
     });
 
     it('con la carga que no acepta ediciones el jefe la ve de solo lectura con el motivo', function () {
         $this->world->load->update(['status' => LoadStatus::Published]);
 
-        loadDrawer($this->jefe)->assertSeeHtml('data-testid="sessions-reason"')->assertDontSeeHtml('data-testid="add-session"');
+        loadDrawer($this->jefe)->assertSeeHtml('data-testid="group-schedule-reason"')->assertDontSeeHtml('data-testid="add-schedule-row"');
     });
 });
 
 describe('docente', function () {
-    it('HC-16: el primer lugar del ranking se asigna sin motivo', function () {
+    it('HC-16: el primer lugar del ranking se asigna sin motivo al guardar', function () {
         $drawer = loadDrawer($this->jefe)
-            ->call('setTab', 'docente')
             ->assertSeeHtml('data-testid="ranking-list"')
-            ->call('assign', $this->teachers[0]->id)
+            ->call('chooseTeacher', $this->teachers[0]->id)
+            ->call('save')
             ->assertDispatched('current-load-changed');
 
         $assignment = GroupTeacherAssignment::query()->current()->where('group_id', $this->d->id)->sole();
@@ -194,14 +177,13 @@ describe('docente', function () {
             ->and(lastToastOf($drawer))->type->toBe('success');
     });
 
-    it('HC-16: otro lugar del ranking pide el motivo y no asigna sin él', function () {
+    it('el docente se cambia al guardar: otro lugar del ranking exige motivo y lo manda a AssignTeacher', function () {
         loadDrawer($this->jefe)
-            ->call('setTab', 'docente')
-            ->call('assign', $this->teachers[2]->id)
+            ->call('chooseTeacher', $this->teachers[2]->id)
             ->assertSeeHtml('data-testid="reason-form"')
-            ->call('confirmAssign')->assertHasErrors(['reason' => 'required'])
+            ->call('save')->assertHasErrors('reason')
             ->set('reason', 'Coordina el laboratorio.')
-            ->call('confirmAssign')->assertHasNoErrors();
+            ->call('save')->assertHasNoErrors();
 
         $assignment = GroupTeacherAssignment::query()->current()->where('group_id', $this->d->id)->sole();
         expect($this->d->fresh()->teacher_id)->toBe($this->teachers[2]->id)
@@ -214,25 +196,28 @@ describe('docente', function () {
 
         loadDrawer($this->jefe)
             ->dispatch('teacher-picked', groupId: $this->d->id, teacherId: $outsider->id)
-            ->assertSet('pending.teacher', $outsider->id)
+            ->assertSet('newTeacher', $outsider->id)
+            ->call('save')->assertHasErrors('reason')
             ->set('reason', 'Lo pidió el jefe de otro departamento.')
-            ->call('confirmAssign');
+            ->call('save');
 
         expect($this->d->fresh()->teacher_id)->toBe($outsider->id);
     });
 
     it('el JPD asigna docente desde el cajón', function () {
-        loadDrawer($this->proyecto)->call('setTab', 'docente')->call('assign', $this->teachers[0]->id);
+        loadDrawer($this->proyecto)->call('chooseTeacher', $this->teachers[0]->id)->call('save');
 
         expect($this->d->fresh()->teacher_id)->toBe($this->teachers[0]->id);
     });
 
-    it('el jefe quita el docente con motivo', function () {
+    it('«Quitar» exige motivo y quita al docente al guardar', function () {
         $this->world->assign($this->d, $this->teachers[0], $this->jefe);
 
         loadDrawer($this->jefe)
-            ->call('askUnassign')->set('unassignReason', 'Cambio de plan.')->call('unassign')
-            ->assertHasNoErrors();
+            ->call('toggleRemoving')
+            ->call('save')->assertHasErrors('reason')
+            ->set('reason', 'Cambio de plan.')
+            ->call('save')->assertHasNoErrors();
 
         expect($this->d->fresh()->teacher_id)->toBeNull();
     });
@@ -240,17 +225,14 @@ describe('docente', function () {
     it('con la carga en borrador no se asigna y el cajón lo dice', function () {
         $this->world->load->update(['status' => LoadStatus::Draft]);
 
-        loadDrawer($this->jefe)->call('setTab', 'docente')->assertSeeHtml('data-testid="teacher-reason"')->call('assign', $this->teachers[0]->id)
-            ->assertHasErrors();
-
-        expect($this->d->fresh()->teacher_id)->toBeNull();
+        loadDrawer($this->jefe)->assertSeeHtml('data-testid="teacher-reason"');
     });
 
     it('el coordinador y el docente no pueden usar el cajón', function () {
         $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => $this->isc->id])->create();
 
         loadDrawer($coordinador, open: false)->call('open', $this->d->id)->assertForbidden();
-        loadDrawer($coordinador, open: false)->call('assign', $this->teachers[0]->id)->assertForbidden();
+        loadDrawer($coordinador, open: false)->call('save')->assertForbidden();
         expect($this->d->fresh()->teacher_id)->toBeNull();
     });
 });
