@@ -79,6 +79,7 @@ final class Minutes
     public static function dayList(array $days): string
     {
         sort($days);
+        $days = array_values(array_unique($days));
         $names = array_map(self::dayName(...), $days);
         $count = count($days);
 

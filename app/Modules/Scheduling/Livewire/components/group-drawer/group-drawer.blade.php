@@ -144,7 +144,7 @@
                                 @else
                                     <div class="grid gap-2" x-data="{ more: false }">
                                         <div role="radiogroup" aria-labelledby="group-room-title" class="grid divide-y divide-base-300 overflow-hidden rounded-box border border-base-300">
-                                            @if ($saved['roomId'] === '')
+                                            @if ($saved['roomId'] === '' && $schedule['manyRooms'])
                                                 @include('scheduling::editor.room-option', ['row' => null, 'checked' => $roomId === '', 'loanNote' => null, 'hidden' => false])
                                             @endif
                                             @foreach ([...array_filter([$current]), ...$options] as $position => $row)
