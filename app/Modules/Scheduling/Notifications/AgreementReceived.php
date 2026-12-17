@@ -15,7 +15,7 @@ use App\Modules\Core\Queries\KeyLookup;
 /**
  * «Ingeniería Industrial te pide LC-201» (tareas 3.6 y 3.7): al jefe del departamento al que va dirigido un acuerdo
  * propuesto, con lo que se pide. Lleva a la pantalla Acuerdos con el acuerdo abierto, en el periodo y la modalidad del
- * acuerdo y, si es un préstamo de salón, con su campus en el filtro (AgreementText::parameters, MS14). Deja de poder abrirse si el acuerdo ya no existe, si ya no lo puede decidir o si ya no está propuesto.
+ * acuerdo (un aviso por solicitud, con todos sus días: D9) y, si es un préstamo de salón, con su campus en el filtro (AgreementText::parameters, MS14). Deja de poder abrirse si el acuerdo ya no existe, si ya no lo puede decidir o si ya no está propuesto.
  */
 final class AgreementReceived extends NexusNotification
 {
@@ -38,7 +38,7 @@ final class AgreementReceived extends NexusNotification
 
         return new NotificationMessage(
             title: $agreement->kind === AgreementKind::RoomLoan ? "{$from} te pide {$agreement->room?->code}" : "{$from} propone un grupo compartido",
-            body: AgreementText::summary($agreement),
+            body: AgreementText::requestSummary($agreement),
             icon: $agreement->kind->icon(),
             route: 'scheduling.agreements',
             parameters: AgreementText::parameters($agreement),

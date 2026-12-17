@@ -25,7 +25,7 @@ function signInToCampuses(string $username)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs($username === 'admin' ? '/' : '/mi-puesto')
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 
@@ -59,9 +59,10 @@ it('el admin da de alta un campus y luego lo edita desde la UI', function () {
 it('un coordinador no ve la opción Campus en el menú', function () {
     signInToCampuses('19110001')
         ->assertVisible('#nexus-menu [data-menu-home]')
-        ->assertDontSeeIn('[aria-label="Navegación principal"]', 'Campus')
+        // «Mapa del campus» (MN-10) contiene la palabra: lo que el coordinador no ve es la entrada «Campus».
+        ->assertMissing('#nexus-menu a[data-label="Campus"]')
         ->click('@hare')
-        ->assertVisible('[data-menu-area="carga_academica"] [data-menu-flip="name"]')
-        ->assertDontSeeIn('[aria-label="Navegación principal"]', 'Campus')
+        ->assertVisible('#nexus-menu a[data-label="Mapa del campus"]')
+        ->assertMissing('#nexus-menu a[data-label="Campus"]')
         ->assertNoJavaScriptErrors();
 });

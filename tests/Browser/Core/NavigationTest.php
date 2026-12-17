@@ -38,15 +38,15 @@ function signInFromBrowser(string $username)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs($username === 'admin' ? '/' : '/mi-puesto')
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 
 it('navegación muestra solo lo permitido por rol', function () {
     $page = signInFromBrowser('19110001')
         ->assertVisible('#nexus-menu [data-menu-home]')
-        ->assertMissing('a[data-label="Saludo"]')
-        ->click('@hare')
+        // MN-10: «Mi puesto» no es el mapa, así que la columna del puesto ya viene abierta, sin la liebre.
+        ->assertPresent('a[data-label="Saludo"]')
         ->assertSeeIn('[aria-label="Navegación principal"]', 'Saludo')
         ->assertDontSeeIn('[aria-label="Navegación principal"]', 'Elementos')
         ->assertSee('Coordinador de carrera')

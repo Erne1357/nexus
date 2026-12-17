@@ -1,7 +1,7 @@
 {{--
     «Choques del semestre»: los duros primero (fondo y borde `error`), luego los avisos (`warning`; HC-12 se lee como
-    «faltan horas» aunque el validador lo dé duro). Cada uno con su regla en Mono, el día y las horas de su sesión, su
-    mensaje y «Ver»: lleva a la sesión y la marca, en el navegador (en celular, cambia al día); si el choque no es de una
+    «faltan horas» aunque el validador lo dé duro). Cada uno dice primero su mensaje y deja la clave de la regla al final
+    en Mono gris (D8: «… fija un máximo de 3 · HC-24»); debajo, el día y las horas de su sesión; y «Ver»: lleva a la sesión y la marca, en el navegador (en celular, cambia al día); si el choque no es de una
     sesión, elige el grupo del semestre al que pertenece. Desde
     1200 px va debajo de la bandeja con su propio desplazamiento; antes, después de la semana y plegable.
 --}}
@@ -32,21 +32,18 @@
                 'border-error/40 bg-error/10' => $conflict['hard'],
                 'border-warning/40 bg-warning/10' => ! $conflict['hard'],
             ]) data-conflict="{{ $conflict['rule'] }}">
-                <span @class(['flex flex-wrap items-center gap-1 font-mono text-xs font-semibold', 'text-error' => $conflict['hard'], 'text-warning' => ! $conflict['hard']])>
-                    <x-icon :name="$conflict['hard'] ? 'o-x-circle' : 'o-exclamation-triangle'" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ $conflict['rule'] }}
-                    @if ($conflict['rule'] === 'HC-12')
-                        <span class="font-sans font-medium">· faltan horas</span>
-                    @endif
-                    @if ($conflict['when'])
-                        <span class="font-normal text-neutral">· {{ $conflict['when'] }}</span>
-                    @endif
-                </span>
+                <p class="flex min-w-0 items-start gap-1.5 text-base-content">
+                    <x-icon :name="$conflict['hard'] ? 'o-x-circle' : 'o-exclamation-triangle'" @class(['mt-0.5 h-3.5 w-3.5 shrink-0', 'text-error' => $conflict['hard'], 'text-warning' => ! $conflict['hard']]) aria-hidden="true" />
+                    <span class="min-w-0">{{ $conflict['message'] }} <span class="font-mono text-xs whitespace-nowrap text-neutral">· {{ $conflict['rule'] }}</span></span>
+                </p>
                 @if ($conflict['session'])
                     <x-button label="Ver" icon-right="o-arrow-right" class="btn-outline btn-xs row-span-2 bg-base-100" x-on:click="found('{{ $conflict['session'] }}')" />
                 @else
                     <x-button label="Ver" icon-right="o-arrow-right" class="btn-outline btn-xs row-span-2 bg-base-100" wire:click="pick('{{ $conflict['group'] }}', false)" />
                 @endif
-                <p class="text-base-content">{{ $conflict['message'] }}</p>
+                @if ($conflict['rule'] === 'HC-12' || $conflict['when'])
+                    <span class="ps-5 text-xs text-neutral">{{ implode(' · ', array_filter([$conflict['rule'] === 'HC-12' ? 'Faltan horas' : null, $conflict['when']])) }}</span>
+                @endif
             </div>
         @empty
             <p class="flex items-center gap-2 px-1 pb-1 text-success"><x-icon name="o-check-circle" class="h-5 w-5" aria-hidden="true" />Sin choques en este semestre</p>

@@ -37,7 +37,7 @@ it('cada renglón del drawer del orden cabe sin scroll ni recorte en 390 y 1280 
         ->fill('username', 'docente.orden')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/mi-espacio/oferta')
         ->click('[data-testid="selection-order-open"]')
         ->assertVisible('[data-testid="selection-order"]')

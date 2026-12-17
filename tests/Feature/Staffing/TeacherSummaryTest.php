@@ -101,10 +101,10 @@ it('IN-03: el docente ve su ficha, las cifras, Hoy, Atención, su semana, el per
         ->assertSee('Cambiar contraseña');
 });
 
-it('IN-03: en /resumen el encabezado lleva el subtítulo del docente y no el bloque de siempre', function () {
+it('IN-03 (MN-12): en /mi-puesto el encabezado lleva el subtítulo del docente y no el bloque de siempre', function () {
     actingAsRole($this->user, Role::Docente);
 
-    $this->get('/resumen')
+    $this->get('/mi-puesto')
         ->assertOk()
         ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.')
         ->assertSee('data-testid="teacher-summary"', false)
@@ -216,7 +216,7 @@ it('un jefe que también es docente ve el tablero con el perfil de docente y lo 
 it('el alumno sigue viendo su tablero y no el del docente', function () {
     $this->actingAs(User::factory()->withRole(Role::Alumno)->create());
 
-    $this->get('/resumen')
+    $this->get('/mi-puesto')
         ->assertOk()
         ->assertSee('data-testid="student-summary"', false)
         ->assertDontSee('data-testid="teacher-summary"', false);

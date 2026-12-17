@@ -27,8 +27,10 @@ use Illuminate\Validation\ValidationException;
  * detienen (confirmado el 7 de noviembre de 2026). Si queda pegada a una sesión del grupo del mismo tipo y sin salón,
  * se unen: la que existía se extiende (la de antes, si hay dos) y la otra se borra. Escribe en un savepoint: si otra
  * sesión gana la carrera, la exclusión de la base se traduce al mismo mensaje. Deja la bitácora en el grupo
- * (`session_placed`, con la sesión absorbida en `absorbed`) y avisa con GroupScheduleChanged después del commit.
- * Devuelve la sesión y las violaciones del grupo con la foto de después de guardar.
+ * (`session_placed`, con la sesión absorbida en `absorbed`) y avisa con GroupScheduleChanged después del commit, salvo
+ * con `$announce` en false: quien coloca varias a la vez (PlaceGroupPattern) avisa una sola vez al final, porque cada
+ * aviso recalcula los choques, la clave y el ranking. Devuelve la sesión y las violaciones del grupo con la foto de
+ * después de guardar.
  */
 final class PlaceGroupSession
 {
@@ -41,12 +43,12 @@ final class PlaceGroupSession
     /**
      * @throws ValidationException
      */
-    public function handle(Group $group, int $day, string $startsAt, string $endsAt, SessionKind $kind, User $actor): SessionResult
+    public function handle(Group $group, int $day, string $startsAt, string $endsAt, SessionKind $kind, User $actor, bool $announce = true): SessionResult
     {
         $startsAt = $this->rules->time($startsAt);
         $endsAt = $this->rules->time($endsAt);
 
-        $placed = $this->editability->guard(fn (): array => DB::transaction(function () use ($group, $day, $startsAt, $endsAt, $kind, $actor): array {
+        $placed = $this->editability->guard(fn (): array => DB::transaction(function () use ($group, $day, $startsAt, $endsAt, $kind, $actor, $announce): array {
             $this->editability->lockLoad($group);
             $group = Group::query()->lockForUpdate()->findOrFail($group->getKey());
 
@@ -93,7 +95,9 @@ final class PlaceGroupSession
                 ->withProperties(array_filter(['absorbed' => $absorbed]))
                 ->log("Colocó una sesión de {$label} el ".Minutes::dayName($day).' de '.Minutes::labelOf($startsAt).' a '.Minutes::labelOf($endsAt));
 
-            GroupScheduleChanged::dispatch($group);
+            if ($announce) {
+                GroupScheduleChanged::dispatch($group);
+            }
 
             return [$session, $group];
         }));

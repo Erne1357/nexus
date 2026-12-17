@@ -35,7 +35,12 @@
         >
             <livewire:core::components.band :title="$title ?? null" />
 
-            <livewire:core::components.navigation />
+            {{-- MN-10: el admin (y quien no tiene puesto activo) usa el menú por áreas; los demás puestos, la columna por puesto. --}}
+            @if (app(\App\Modules\Core\Authorization\Actor::class)->activeRole()?->usesPositionMenu())
+                <livewire:core::components.position-navigation />
+            @else
+                <livewire:core::components.navigation />
+            @endif
 
             {{-- $fullBleed (la página lo pasa con #[Layout('layouts::app', ['fullBleed' => true])]): el contenido ocupa todo
                  lo que dejan la banda y el menú, sin márgenes ni ancho máximo; lo usa el mapa del campus del Inicio. --}}

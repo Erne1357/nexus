@@ -549,9 +549,9 @@ describe('Materias por colocar, en Servicios escolares (tarea 1.21)', function (
     });
 
     it('MN-08: el Inicio del jefe de Servicios Escolares ya no la enlaza', function () {
-        $page = domOf($this->actingAs($this->servicesHead)->get(route('core.summary'))->assertOk());
+        $page = domOf($this->actingAs($this->servicesHead)->get(route('core.my-position'))->assertOk());
 
-        expect($page->querySelector('[data-testid="role-block"] a[href="'.route('academic.placements').'"]'))->toBeNull();
+        expect($page->querySelector('[data-testid="position-board"] a[href="'.route('academic.placements').'"]'))->toBeNull();
     });
 
     it('IN-02: el coordinador y el jefe de un departamento académico no la ven, no entran y su Inicio no la enlaza', function (string $who) {

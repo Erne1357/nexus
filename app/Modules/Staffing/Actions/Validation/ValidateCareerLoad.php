@@ -14,11 +14,12 @@ use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\LoadValidation;
 use App\Modules\Staffing\Notifications\CareerLoadValidated;
 use App\Modules\Staffing\Queries\CareerLoadQuery;
+use App\Modules\Staffing\Support\GroupFingerprint;
 use Illuminate\Support\Facades\DB;
 
 /**
  * VC-01: la coordinación valida la carga de su carrera. Guarda un renglón con la foto de lo validado (materias,
- * grupos, lugares y observaciones pendientes); validar otra vez deja otro renglón y la vigente es la última. Avisa al
+ * grupos, lugares y observaciones pendientes, más la huella de cada grupo para decir qué cambió después, VC-08); validar otra vez deja otro renglón y la vigente es la última. Avisa al
  * jefe y al JPD de cada departamento que tiene grupos u observaciones de la carrera (VC-S4: solo campana). No cambia el
  * estado de la carga (VC-04) ni exige que no haya observaciones. Quién puede lo decide StaffingPermission::LoadValidationCareer.
  */
@@ -50,6 +51,10 @@ final class ValidateCareerLoad
                     'seats' => $board->seats(),
                     'pending_observations' => $pending,
                 ],
+                'snapshot' => ['groups' => collect($board->subjects)
+                    ->flatMap(fn ($subject): array => $subject->groups)
+                    ->mapWithKeys(fn (array $line): array => [(string) $line['group']->getKey() => GroupFingerprint::of($line['group'])])
+                    ->all()],
             ]);
 
             activity()

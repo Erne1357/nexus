@@ -36,4 +36,23 @@ final readonly class GuidelineArticle
 
         return $worst ?? GuidelineVerdict::NotCovered;
     }
+
+    /**
+     * Pendiente en el plan de lineamientos (1.210): alguna aplicación lo deja «No cubierto aún» o «Por revisar», o no
+     * tiene ninguna. Una excepción aprobada junto a una aplicación no cubierta sigue pendiente.
+     */
+    public function isPending(): bool
+    {
+        if ($this->applications === []) {
+            return true;
+        }
+
+        foreach ($this->applications as $application) {
+            if ($application->verdict === GuidelineVerdict::NotCovered || $application->verdict === GuidelineVerdict::ToReview) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

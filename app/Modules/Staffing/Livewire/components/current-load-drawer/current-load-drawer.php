@@ -1,29 +1,28 @@
 <?php
 
+use App\Modules\Academic\Actions\SetSubjectRequiredSpace;
+use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
-use App\Modules\Core\Support\WeekGrid;
-use App\Modules\Faculty\Models\Teacher;
-use App\Modules\Scheduling\Actions\Sessions\PlaceGroupSession;
-use App\Modules\Scheduling\Actions\Sessions\RemoveGroupSession;
-use App\Modules\Scheduling\Actions\Sessions\UpdateGroupSession;
-use App\Modules\Scheduling\Enums\SessionKind;
+use App\Modules\Scheduling\Actions\Sessions\ReplaceGroupSchedule;
+use App\Modules\Scheduling\Actions\SetGroupCapacity;
+use App\Modules\Scheduling\Livewire\Concerns\EditsGroupSchedule;
 use App\Modules\Scheduling\Models\Group;
-use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
-use App\Modules\Scheduling\Rules\LoadEditability;
-use App\Modules\Scheduling\Validation\Clock;
-use App\Modules\Scheduling\Validation\Minutes;
+use App\Modules\Scheduling\Rules\QuotaRules;
 use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Actions\UnassignTeacher;
+use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Models\LoadGroupReview;
 use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Queries\AssignmentBoardQuery;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
+use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
 use App\Modules\Staffing\Queries\GroupRankingQuery;
+use App\Modules\Staffing\Queries\LoadChangesQuery;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -31,27 +30,32 @@ use Livewire\Component;
 use Mary\Traits\Toast;
 
 /**
- * El cajón de un grupo de «Carga actual» (tarea 1.61, SEL-18; maqueta 1-carga-b, variante B): arriba el grupo, su materia
- * y los choques duros vigentes (los mismos de la lista, de solo lectura) y dos pestañas.
+ * El cajón de un grupo de «Validar la carga» y «Carga actual» (fila 1.226; maqueta
+ * `.impeccable/mocks/decision/validar-carga-2026-12/cajon.html`): sin pestañas, todo en una columna y **un solo
+ * «Guardar»** abajo. Secciones:
  *
- * «Sesiones y salones» reúne lo del editor de horarios con sus mismas Actions y reglas: cambiar día, inicio y fin
- * (UpdateGroupSession), agregar (PlaceGroupSession) y quitar una sesión (RemoveGroupSession) y elegir su salón con la
- * sección `scheduling::components.session-room` tal cual (AssignSessionRoom). El validador responde como en el editor:
- * lo que la Action rechaza (HC-01, HC-02, HC-03, HC-04…) se lee en el cajón y nada se guarda; los choques que deja la
- * sesión salen de ScheduleEditorQuery::sessionPanel. Edita quien puede GroupPolicy::editSessions (el jefe del
- * departamento y, desde VC-05, el JPD) con la carga editable (LoadEditability); los demás la ven de solo lectura con su motivo.
+ * - «Horario»: el horario por patrón y el salón para todas las sesiones, el mismo del cajón del editor de horarios
+ *   (trait `EditsGroupSchedule` y `<x-scheduling::group-schedule-fields>`, ReplaceGroupSchedule). Edita quien puede
+ *   GroupPolicy::editSessions con la carga editable; el salón, quien además puede assignRoom (el JPD sin `room.assign` lo
+ *   ve de solo lectura con su motivo).
+ * - «Cupo» (SetGroupCapacity, GroupPolicy::setCapacity, HC-05, HC-07) con cuántos caben en su salón y de qué carrera es.
+ * - «Espacio de la materia» (SetSubjectRequiredSpace, SubjectPolicy::setSpace, SEL-17): aplica a todos sus grupos.
+ * - «Docente»: el actual con «Quitar» (pide motivo) y «Cambiar de docente», plegado, con el ranking del grupo y
+ *   «Buscar otro docente» (`staffing::components.teacher-search`); otro que no sea el primer lugar pide el motivo (HC-16).
+ *   Asigna quien puede GroupTeacherAssignmentPolicy::create con la carga en Asignación, Ajustes o Re-análisis.
  *
- * «Docente» asigna como Asignación docente (HC-16, HC-21): el primer lugar del ranking del grupo se asigna sin motivo;
- * otro del ranking o uno buscado con `staffing::components.teacher-search` pide el motivo (AssignTeacher); «Quitar»
- * pide motivo (UnassignTeacher). Asigna quien puede GroupTeacherAssignmentPolicy::create (jefe y JPD) con la carga en
- * Asignación, Ajustes o Re-análisis.
+ * Orden de guardado (`save`): lo que pide motivo y el cupo se revisan antes de escribir; luego horario (si cambió; si el
+ * validador lo rechaza —HC-01, HC-02— se detiene y nada más se guarda), cupo, espacio, docente y, si la página lo abrió
+ * en modo revisión (`reviewing` en `open-load-group`, la de «Validar la carga»), marcar el grupo revisado (VC-03,
+ * MarkGroupsReviewed). En «Carga actual» el pie dice solo «Guardar» y no marca. Cada paso va por su Action y cada una
+ * autoriza. Al terminar avisa a la página con `current-load-changed` (groupId) y se cierra.
  *
  * El grupo se busca con CurrentLoadQuery::groupOrFail (el departamento, periodo y modalidad de la página; 404 si es de
- * otro) y cada método vuelve a autorizar. Tras guardar avisa a la página con `current-load-changed` para que refresque
- * la fila.
+ * otro) y cada método vuelve a autorizar.
  */
 new class extends Component
 {
+    use EditsGroupSchedule;
     use Toast;
 
     #[Locked]
@@ -68,36 +72,23 @@ new class extends Component
     #[Locked]
     public ?string $groupId = null;
 
-    /** 'sesiones' o 'docente'. */
-    public string $tab = 'sesiones';
-
-    /** La sesión que se está editando y la que muestra su salón; null ninguna. */
+    /** La página lo abrió para revisar: «Guardar y marcar revisado». */
     #[Locked]
-    public ?string $editing = null;
+    public bool $reviewing = false;
 
-    #[Locked]
-    public ?string $roomFor = null;
+    public string $capacity = '';
 
-    public string $day = '';
+    /** El tipo de espacio elegido de la materia ('' si no se ha revisado). */
+    public string $space = '';
 
-    public string $startsAt = '';
+    /** El docente elegido para asignar al guardar ('' ninguno). */
+    public string $newTeacher = '';
 
-    public string $endsAt = '';
+    /** «Quitar» al docente actual al guardar. */
+    public bool $removing = false;
 
-    public string $kind = '';
-
-    public bool $adding = false;
-
-    /** El motivo de asignar fuera del primer lugar (HC-16). */
+    /** El motivo de asignar fuera del primer lugar (HC-16) o de quitar al docente. */
     public string $reason = '';
-
-    /** @var array{teacher: string, name: string, position: ?int, size: int}|null */
-    #[Locked]
-    public ?array $pending = null;
-
-    public bool $unassigning = false;
-
-    public string $unassignReason = '';
 
     public function mount(string $termId, string $modalityId, string $departmentId): void
     {
@@ -107,250 +98,207 @@ new class extends Component
     }
 
     #[On('open-load-group')]
-    public function open(string $id, CurrentLoadQuery $query, ?string $tab = null): void
+    public function open(string $id, CurrentLoadQuery $query, bool $reviewing = false, ?int $day = null): void
     {
         $group = $this->groupOrFail($query, $id);
+        $group->loadMissing(['subject' => fn ($relation) => $relation->withTrashed()]);
 
         $this->groupId = $group->id;
-        $this->tab = $tab === 'docente' ? 'docente' : 'sesiones';
-        $this->resetForms();
+        $this->reviewing = $reviewing;
+        $this->capacity = (string) $group->capacity;
+        $this->space = (string) $group->subject->required_space?->value;
+        $this->focusDay = $day;
+        $this->resetTeacher();
+        $this->loadSchedule($group);
         $this->show = true;
     }
 
-    /** La sección del salón asignó o quitó uno: la fila de la lista se refresca. */
-    #[On('session-room-saved')]
-    public function roomSaved(): void
+    public function stepCapacity(int $by): void
     {
-        if ($this->show) {
-            $this->dispatch('current-load-changed', groupId: $this->groupId);
-        }
+        $this->capacity = (string) max(1, (int) $this->capacity + $by);
     }
 
-    public function setTab(string $tab): void
+    public function setSpaceChoice(string $space): void
     {
-        $this->tab = $tab === 'docente' ? 'docente' : 'sesiones';
+        abort_if(RequiredSpace::tryFrom($space) === null, 422);
+        $this->space = $space;
     }
 
-    /** Abre el formulario de una sesión con lo guardado. */
-    public function edit(string $sessionId, CurrentLoadQuery $query): void
+    /** Un docente del ranking elegido; tocarlo otra vez lo deja como estaba. */
+    public function chooseTeacher(string $teacherId): void
     {
-        $session = $this->sessionOrFail($query, $sessionId);
-        $this->resetForms();
-        $this->editing = $session->id;
-        $this->day = (string) $session->day;
-        $this->startsAt = Clock::of($session->starts_at);
-        $this->endsAt = Clock::of($session->ends_at);
-        $this->kind = $session->kind->value;
-    }
-
-    public function cancelEdit(): void
-    {
-        $this->resetForms();
-    }
-
-    public function toggleRoom(string $sessionId, CurrentLoadQuery $query): void
-    {
-        $session = $this->sessionOrFail($query, $sessionId);
-        $this->roomFor = $this->roomFor === $session->id ? null : $session->id;
-        $this->editing = null;
-        $this->adding = false;
-    }
-
-    public function startAdding(ScheduleEditorQuery $editor, CurrentLoadQuery $query): void
-    {
-        $group = $this->groupOrFail($query, (string) $this->groupId);
-        $this->authorize('editSessions', $group);
-
-        $this->resetForms();
-        $this->adding = true;
-        $this->kind = $editor->placement($group)['kind']->value;
-        $grid = app(CurrentLoadQuery::class)->gridOf($group);
-        $this->day = (string) ($grid->days[0]['day'] ?? 1);
-        $this->startsAt = (string) ($grid->blocks[0]['starts_at'] ?? '');
-        $this->endsAt = (string) ($grid->blocks[0]['ends_at'] ?? '');
-    }
-
-    /**
-     * Guarda el día, el inicio y el fin de la sesión (UpdateGroupSession; HC-01 a HC-04 como en el editor).
-     */
-    public function saveSession(UpdateGroupSession $update, CurrentLoadQuery $query, Actor $context): void
-    {
-        $session = $this->sessionOrFail($query, (string) $this->editing);
-        $this->authorize('editSessions', $session->group);
-        $this->resetErrorBag();
-
-        $this->validateTimes($session->group, $session);
-        $room = $session->room?->code;
-
-        try {
-            $result = $update->handle($session, (int) $this->day, $this->startsAt, $this->endsAt, SessionKind::from($this->kind), $context->user());
-        } catch (ValidationException $exception) {
-            $this->rejected($exception);
-
-            return;
-        }
-
-        $this->resetForms();
-        $this->dispatch('current-load-changed', groupId: $this->groupId);
-
-        if ($result->roomDropped) {
-            $this->warning('Sesión guardada sin salón', e($this->labelOf($result->session)." Quitamos el salón {$room}: estaba ocupado a esa hora."));
-        } else {
-            $this->success('Sesión guardada', e($this->labelOf($result->session)));
-        }
-    }
-
-    /**
-     * Agrega una sesión sin salón (PlaceGroupSession).
-     */
-    public function addSession(PlaceGroupSession $place, CurrentLoadQuery $query, Actor $context): void
-    {
-        $group = $this->groupOrFail($query, (string) $this->groupId);
-        $this->authorize('editSessions', $group);
-        $this->resetErrorBag();
-
-        $this->validateTimes($group, null);
-
-        try {
-            $result = $place->handle($group, (int) $this->day, $this->startsAt, $this->endsAt, SessionKind::from($this->kind), $context->user());
-        } catch (ValidationException $exception) {
-            $this->rejected($exception);
-
-            return;
-        }
-
-        $this->resetForms();
-        $this->dispatch('current-load-changed', groupId: $this->groupId);
-        $this->success('Sesión agregada', e($this->labelOf($result->session)));
-    }
-
-    public function removeSession(string $sessionId, RemoveGroupSession $remove, CurrentLoadQuery $query, Actor $context): void
-    {
-        $session = $this->sessionOrFail($query, $sessionId);
-        $this->authorize('editSessions', $session->group);
-        $label = $this->labelOf($session);
-
-        try {
-            $remove->handle($session, $context->user());
-        } catch (ValidationException $exception) {
-            $this->rejected($exception, 'No se quitó');
-
-            return;
-        }
-
-        $this->resetForms();
-        $this->dispatch('current-load-changed', groupId: $this->groupId);
-        $this->success('Sesión quitada', e($label));
-    }
-
-    /**
-     * Asigna al docente si ocupa el primer lugar del ranking del grupo; si no, pide el motivo (HC-16).
-     */
-    public function assign(string $teacherId, CurrentLoadQuery $query, AssignmentBoardQuery $board, GroupRankingQuery $rankings, AssignTeacher $action): void
-    {
-        $group = $this->assignableGroup($query);
-        $teacher = $board->teacherOrFail($teacherId);
-
-        $this->pending = null;
+        $this->newTeacher = $this->newTeacher === $teacherId ? '' : $teacherId;
+        $this->removing = false;
         $this->reason = '';
-        $this->unassigning = false;
-        $this->resetErrorBag();
-
-        [$position, $size] = $rankings->place($group, $teacher->id);
-
-        if ($position === 1) {
-            $this->run($group, $teacher, null, $action);
-
-            return;
-        }
-
-        $this->pending = ['teacher' => $teacher->id, 'name' => $teacher->name, 'position' => $position, 'size' => $size];
+        $this->resetErrorBag(['reason', 'assignment']);
     }
 
     /** Un docente elegido en «Buscar otro docente» (HC-21): como cualquiera, con el motivo de HC-16. */
     #[On('teacher-picked')]
-    public function pickSearched(string $groupId, string $teacherId, CurrentLoadQuery $query, AssignmentBoardQuery $board, GroupRankingQuery $rankings, AssignTeacher $action): void
+    public function pickSearched(string $groupId, string $teacherId, CurrentLoadQuery $query): void
     {
         abort_unless($groupId === $this->groupId, 404);
+        $this->assignableGroup($query);
 
-        $this->assign($teacherId, $query, $board, $rankings, $action);
-    }
-
-    public function confirmAssign(CurrentLoadQuery $query, AssignmentBoardQuery $board, AssignTeacher $action): void
-    {
-        abort_if($this->pending === null, 404);
-
-        $this->validate(
-            ['reason' => ['required', 'string']],
-            ['reason.required' => 'Escribe por qué no eliges al primer lugar.'],
-        );
-
-        $group = $this->assignableGroup($query);
-        $teacher = $board->teacherOrFail($this->pending['teacher']);
-
-        $this->run($group, $teacher, $this->reason, $action);
-    }
-
-    public function cancelReason(): void
-    {
-        $this->pending = null;
+        $this->newTeacher = $teacherId;
+        $this->removing = false;
         $this->reason = '';
-        $this->resetErrorBag();
+        $this->resetErrorBag(['reason', 'assignment']);
     }
 
-    public function askUnassign(CurrentLoadQuery $query): void
+    /** «Quitar» al docente actual al guardar (pide motivo). */
+    public function toggleRemoving(CurrentLoadQuery $query): void
     {
         $group = $this->assignableGroup($query);
-        $this->pending = null;
-        $this->resetErrorBag();
-
         abort_if($group->teacher_id === null, 404);
 
-        $this->unassignReason = '';
-        $this->unassigning = true;
+        $this->removing = ! $this->removing;
+        $this->newTeacher = '';
+        $this->reason = '';
+        $this->resetErrorBag(['reason', 'assignment']);
     }
 
-    public function unassign(CurrentLoadQuery $query, UnassignTeacher $action): void
+    public function discard(): void
     {
-        $group = $this->assignableGroup($query);
-        abort_unless($this->unassigning, 404);
-        $name = (string) $group->teacher?->name;
+        $this->rows = $this->saved['rows'];
+        $this->roomId = $this->saved['roomId'];
+        $this->roomSearch = '';
+        $this->resetErrorBag();
+    }
 
-        $this->validate(
-            ['unassignReason' => ['required', 'string', 'max:500']],
-            ['unassignReason.required' => 'Escribe el motivo para quitar al docente.'],
-            ['unassignReason' => 'motivo'],
-        );
+    /**
+     * El único «Guardar»: horario → cupo → espacio → docente → marcar revisado (si `reviewing`).
+     */
+    public function save(CurrentLoadQuery $query, ReplaceGroupSchedule $replace, SetGroupCapacity $setCapacity, SetSubjectRequiredSpace $setSpace, AssignTeacher $assign, UnassignTeacher $unassign, AssignmentBoardQuery $board, GroupRankingQuery $rankings, MarkGroupsReviewed $mark, Actor $context): void
+    {
+        $group = $this->groupOrFail($query, (string) $this->groupId);
+        $group->loadMissing(['subject' => fn ($relation) => $relation->withTrashed(), 'teacher' => fn ($relation) => $relation->withTrashed()]);
+        $user = $context->user();
+        $this->resetErrorBag();
 
-        try {
-            $action->handle($group, auth()->user(), $this->unassignReason);
-        } catch (ValidationException $e) {
-            foreach ($e->errors() as $field => $messages) {
-                $this->addError($field === 'reason' ? 'unassignReason' : 'unassign', (string) $messages[0]);
+        // Lo que se puede rechazar sin escribir nada va primero.
+        $capacity = null;
+
+        if ($this->capacity !== (string) $group->capacity) {
+            $this->authorize('setCapacity', $group);
+
+            if (! ctype_digit(trim($this->capacity))) {
+                $this->addError('capacity', 'Escribe un número entero de lugares.');
+
+                return;
             }
 
-            $this->error('No se quitó el docente', e((string) collect($e->errors())->flatten()->first()));
+            $capacity = (int) trim($this->capacity);
+
+            if ($capacity < 1 || $capacity > QuotaRules::MAX_SEATS) {
+                $this->addError('capacity', 'La capacidad va de 1 a '.QuotaRules::MAX_SEATS.' lugares.');
+
+                return;
+            }
+        }
+
+        $space = $this->space !== '' && $this->space !== (string) $group->subject->required_space?->value ? RequiredSpace::tryFrom($this->space) : null;
+
+        if ($this->space !== '' && $this->space !== (string) $group->subject->required_space?->value) {
+            abort_if($space === null, 422);
+            $this->authorize('setSpace', $group->subject);
+        }
+
+        $teacher = null;
+        $needsReason = false;
+
+        if ($this->removing) {
+            $this->assignableGroup($query);
+            abort_if($group->teacher_id === null, 404);
+            $needsReason = true;
+        } elseif ($this->newTeacher !== '') {
+            $this->assignableGroup($query);
+            $teacher = $board->teacherOrFail($this->newTeacher);
+            [$position] = $rankings->place($group, $teacher->id);
+            $needsReason = $position !== 1;
+        }
+
+        if ($needsReason && trim($this->reason) === '') {
+            $this->addError('reason', $this->removing ? 'Escribe el motivo para quitar al docente.' : 'Escribe por qué no eliges al primer lugar.');
 
             return;
         }
 
-        $this->unassigning = false;
-        $this->unassignReason = '';
-        $this->dispatch('current-load-changed', groupId: $this->groupId);
-        $this->success(e("Quitaste a {$name}"), e("{$group->code} queda sin docente."));
+        if ($this->reviewing) {
+            abort_unless(app(DepartmentLoadReviewQuery::class)->departmentsFor($context, $this->modalityId)->contains(fn ($department): bool => $department->getKey() === $this->departmentId), 403);
+        }
+
+        $wrote = false;
+
+        // 1. Horario: si el validador lo rechaza (HC-01, HC-02) no se guarda nada más.
+        if ($this->rows !== $this->saved['rows'] || ($this->roomId !== '' && $this->roomId !== $this->saved['roomId'])) {
+            $result = $this->saveSchedule($group, $replace, $context);
+
+            if ($result === null) {
+                return;
+            }
+
+            $wrote = true;
+        }
+
+        // 2. Cupo.
+        if ($capacity !== null) {
+            try {
+                $setCapacity->handle($group, $capacity, $user);
+            } catch (ValidationException $exception) {
+                $this->addError('capacity', (string) collect($exception->errors())->flatten()->first());
+                $this->dispatchIfWrote($wrote, $group);
+
+                return;
+            }
+
+            $wrote = true;
+        }
+
+        // 3. Espacio de la materia.
+        if ($space !== null) {
+            $setSpace->handle($group->subject, $space, $user);
+            $wrote = true;
+        }
+
+        // 4. Docente.
+        try {
+            if ($this->removing) {
+                $unassign->handle($group, $user, trim($this->reason));
+            } elseif ($teacher !== null) {
+                $assign->handle($group, $teacher, $user, $needsReason ? trim($this->reason) : null);
+            }
+        } catch (ValidationException $exception) {
+            $message = (string) collect($exception->errors())->flatten()->first();
+            $this->addError('assignment', $message);
+            $this->error('No se guardó el docente', e($message));
+            $this->dispatchIfWrote($wrote, $group);
+
+            return;
+        }
+
+        // 5. Revisado.
+        if ($this->reviewing) {
+            $mark->handle($user, $this->termId, $this->modalityId, $this->departmentId, [$group->id]);
+        }
+
+        $this->dispatch('current-load-changed', groupId: $group->id);
+        $this->success($this->reviewing ? 'Grupo guardado y revisado' : 'Grupo guardado', e("{$group->subject->code} · {$group->code}"));
+        $this->show = false;
     }
 
-    public function cancelUnassign(): void
+    /** Un paso anterior ya escribió: la página debe recargar aunque el cajón se quede abierto con el error. */
+    private function dispatchIfWrote(bool $wrote, Group $group): void
     {
-        $this->unassigning = false;
-        $this->unassignReason = '';
-        $this->resetErrorBag();
+        if ($wrote) {
+            $this->dispatch('current-load-changed', groupId: $group->id);
+        }
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function with(CurrentLoadQuery $query, ScheduleEditorQuery $editor, GroupRankingQuery $rankings, Actor $context): array
+    public function with(CurrentLoadQuery $query, ScheduleEditorQuery $editor, GroupRankingQuery $rankings, AssignmentBoardQuery $board, Actor $context): array
     {
         if (! $this->show || $this->groupId === null) {
             return ['group' => null];
@@ -367,61 +315,52 @@ new class extends Component
         ]);
         $gate = Gate::forUser(auth()->user());
         $term = $editor->term($this->termId);
-        $grid = app(CurrentLoadQuery::class)->gridOf($group);
+        $panel = $editor->groupPanel($group);
+        $schedule = $this->scheduleView($group, $panel, $context);
 
-        $editReason = $this->editReason($group, $gate->allows('editSessions', $group));
-        $assignReason = $this->assignReason($group, $gate->allows('create', [GroupTeacherAssignment::class, $group]));
-        $panels = [];
-
-        if ($group->campus_id !== null) {
-            $campus = $editor->campus($group->campus_id);
-
-            foreach ($group->sessions as $session) {
-                $panels[$session->id] = $editor->sessionPanel($context, $term, $campus, $session->id);
-            }
+        if ($group->campus_id === null) {
+            $schedule = [...$schedule, 'canEdit' => false, 'canAssign' => false, 'editReason' => 'Esta modalidad no usa salones: sus sesiones se ven aquí y se cambian en Horarios.'];
         }
 
+        $assignReason = $this->assignReason($group, $gate->allows('create', [GroupTeacherAssignment::class, $group]));
         $canRank = $gate->allows('viewAny', [StaffingRanking::class, $group]);
         $ranking = $canRank ? ($rankings->forGroups($term, [$group->id])[$group->id] ?? null) : null;
+        $rooms = $group->sessions->pluck('room')->filter();
+        $smallest = $rooms->sortBy('capacity')->first();
+        $chosen = null;
+
+        if ($this->newTeacher !== '') {
+            $teacher = $board->teacherOrFail($this->newTeacher);
+            [$position, $size] = $rankings->place($group, $teacher->id);
+            $chosen = ['id' => $teacher->id, 'name' => $teacher->name, 'position' => $position, 'size' => $size];
+        }
+
+        // VC-08: en modo revisión, lo que cambió en el grupo desde que se revisó.
+        $review = $this->reviewing ? LoadGroupReview::query()->where('group_id', $group->id)->first() : null;
+        $changes = $review === null ? [] : (app(LoadChangesQuery::class)->sinceReviews(collect([$review]), collect([$group]))[$group->id] ?? []);
+
+        $capacityChanged = $this->capacity !== (string) $group->capacity;
+        $spaceChanged = $this->space !== (string) $group->subject->required_space?->value;
+        $teacherChanged = $this->removing || $this->newTeacher !== '';
 
         return [
             'group' => $group,
+            'panel' => $panel,
+            'schedule' => $schedule,
             'conflicts' => $query->conflictsOf($group),
-            'rows' => $group->sessions->map(fn (GroupSession $session): array => [
-                'id' => $session->id,
-                'day' => ucfirst(Minutes::dayName($session->day)),
-                'range' => WeekGrid::range(Clock::of($session->starts_at), Clock::of($session->ends_at)),
-                'kind' => $session->kind->label(),
-                'virtual' => $session->kind === SessionKind::Virtual,
-                'room' => $session->room?->code,
-                'updated_at' => (string) $session->updated_at?->getTimestamp(),
-            ])->all(),
-            'editReason' => $editReason,
-            'canEdit' => $editReason === null,
-            'panels' => $panels,
-            'days' => array_map(fn (array $day): array => ['id' => (string) $day['day'], 'name' => $day['name']], $grid->days),
-            'starts' => array_map(fn (array $block): array => ['id' => $block['starts_at'], 'name' => WeekGrid::clock($block['starts_at'])], $grid->blocks),
-            'ends' => array_map(fn (array $block): array => ['id' => $block['ends_at'], 'name' => WeekGrid::clock($block['ends_at'])], $grid->blocks),
-            'kinds' => [['id' => 'teoria', 'name' => 'Teoría'], ['id' => 'practica', 'name' => 'Práctica'], ['id' => 'virtual', 'name' => 'Virtual']],
+            'canCapacity' => $gate->allows('setCapacity', $group),
+            'canSpace' => $gate->allows('setSpace', $group->subject),
+            'fits' => $smallest === null ? null : ['seats' => $smallest->capacity, 'room' => $smallest->code],
+            'spaces' => [[RequiredSpace::Aula, 'o-building-office'], [RequiredSpace::SalaComputo, 'o-computer-desktop'], [RequiredSpace::Laboratorio, 'o-beaker']],
             'assignReason' => $assignReason,
             'canAssign' => $assignReason === null,
             'canRank' => $canRank,
             'top' => $ranking === null ? [] : array_slice($ranking->eligible(), 0, 5),
+            'chosen' => $chosen,
+            'needsReason' => $this->removing || ($chosen !== null && $chosen['position'] !== 1),
+            'changes' => $changes === [] ? null : implode(' · ', $changes),
+            'dirty' => $schedule['dirty'] || $capacityChanged || $spaceChanged || $teacherChanged,
         ];
-    }
-
-    /**
-     * Por qué no se editan las sesiones: la carga que no lo acepta (LoadEditability) o quién sí las acomoda; null si sí.
-     */
-    private function editReason(Group $group, bool $allowed): ?string
-    {
-        if ($group->campus_id === null) {
-            return 'Esta modalidad no usa salones: sus sesiones se ven aquí y se cambian en Horarios.';
-        }
-
-        $blocked = app(LoadEditability::class)->blockedReasons([$group])[$group->id];
-
-        return $blocked ?? ($allowed ? null : 'Solo lectura: acomodan las sesiones el jefe o el jefe de proyecto docente del departamento.');
     }
 
     /**
@@ -442,65 +381,9 @@ new class extends Component
         };
     }
 
-    private function run(Group $group, Teacher $teacher, ?string $reason, AssignTeacher $action): void
+    private function resetTeacher(): void
     {
-        try {
-            $assignment = $action->handle($group, $teacher, auth()->user(), $reason);
-        } catch (ValidationException $e) {
-            $message = (string) collect($e->errors())->flatten()->first();
-
-            foreach ($e->errors() as $field => $messages) {
-                $this->addError($field === 'reason' ? 'reason' : 'assignment', (string) $messages[0]);
-            }
-
-            $this->error('No se asignó', e($message));
-
-            return;
-        }
-
-        $place = $assignment->ranking_position_at_assignment === null
-            ? 'Fuera del ranking'
-            : "Lugar {$assignment->ranking_position_at_assignment} de {$assignment->ranking_size_at_assignment}";
-
-        $this->pending = null;
-        $this->reason = '';
-        $this->dispatch('current-load-changed', groupId: $this->groupId);
-        $this->success(e("Asignaste a {$teacher->name}"), e("{$group->code}. {$place}."));
-    }
-
-    /**
-     * Las horas del formulario contra los bloques del perfil de la modalidad (más las que ya tiene la sesión), como el
-     * cajón de la sesión del editor.
-     */
-    private function validateTimes(Group $group, ?GroupSession $session): void
-    {
-        $grid = app(CurrentLoadQuery::class)->gridOf($group);
-
-        $this->validate([
-            'day' => ['required', Rule::in(array_map('strval', array_column($grid->days, 'day')))],
-            'startsAt' => ['required', Rule::in([...array_column($grid->blocks, 'starts_at'), ...($session === null ? [] : [Clock::of($session->starts_at)])])],
-            'endsAt' => ['required', Rule::in([...array_column($grid->blocks, 'ends_at'), ...($session === null ? [] : [Clock::of($session->ends_at)])])],
-            'kind' => ['required', Rule::enum(SessionKind::class)],
-        ], attributes: ['day' => 'día', 'startsAt' => 'inicio', 'endsAt' => 'fin', 'kind' => 'tipo']);
-    }
-
-    private function rejected(ValidationException $exception, string $title = 'No se guardó'): void
-    {
-        $message = (string) collect($exception->errors())->flatten()->first();
-        $this->addError('session', $message);
-        $this->error($title, e($message));
-    }
-
-    private function labelOf(GroupSession $session): string
-    {
-        $session->loadMissing(['group.subject' => fn ($query) => $query->withTrashed()]);
-
-        return "{$session->group->subject->code} · {$session->group->code}: ".Minutes::dayName($session->day).' '.WeekGrid::range(Clock::of($session->starts_at), Clock::of($session->ends_at)).'.';
-    }
-
-    private function resetForms(): void
-    {
-        $this->reset('editing', 'roomFor', 'adding', 'day', 'startsAt', 'endsAt', 'kind', 'reason', 'pending', 'unassigning', 'unassignReason');
+        $this->reset('newTeacher', 'removing', 'reason');
         $this->resetErrorBag();
     }
 
@@ -517,12 +400,5 @@ new class extends Component
         $this->authorize('create', [GroupTeacherAssignment::class, $group]);
 
         return $group;
-    }
-
-    private function sessionOrFail(CurrentLoadQuery $query, string $sessionId): GroupSession
-    {
-        $group = $this->groupOrFail($query, (string) $this->groupId);
-
-        return $query->sessionOrFail($group, $sessionId);
     }
 };

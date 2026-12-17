@@ -17,7 +17,7 @@ use Tests\Support\Staffing\AssignmentWorld;
 /*
 | GD-01 en «Validar la carga» del coordinador (tarea 1.120, confirmado el 8 de diciembre de 2026): cada grupo de la
 | carrera con materia de otro departamento se puede pasar a que lo imparta el departamento de la carrera, desde el cajón
-| «Departamento que imparte», mientras no tenga docente. La fila dice «Imparte: …» y se avisa a los dos jefes. Nombres
+| «Departamento que imparte», mientras no tenga docente. La fila dice «La imparte …» y se avisa a los dos jefes. Nombres
 | y claves ficticios.
 */
 
@@ -38,13 +38,13 @@ function teachingPage(User $user)
     return Livewire::actingAs($user)->test('staffing::pages.validation-career');
 }
 
-it('GD-01: la coordinadora pasa el grupo a Sistemas desde el cajón y la fila dice «Imparte: Sistemas y Computación»', function () {
+it('GD-01: la coordinadora pasa el grupo a Sistemas desde el cajón y la fila dice «La imparte Sistemas y Computación»', function () {
     Notification::fake();
     $jefeSistemas = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
     $jefeCea = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cea->id])->create();
 
     $page = teachingPage($this->coordinator)
-        ->assertDontSee('Imparte: Sistemas y Computación')
+        ->assertDontSee('La imparte Sistemas y Computación')
         ->call('openTeaching', $this->etica->id)
         ->assertSet('showTeaching', true)
         ->assertSet("teachingChoice.{$this->grupoG->id}", $this->cea->id)
@@ -54,7 +54,7 @@ it('GD-01: la coordinadora pasa el grupo a Sistemas desde el cajón y la fila di
         ->assertHasNoErrors();
 
     expect($this->grupoG->fresh()->teaching_department_id)->toBe($this->world->department->id);
-    $page->assertSee('Imparte: Sistemas y Computación');
+    $page->assertSee('La imparte Sistemas y Computación');
     Notification::assertSentTo([$jefeSistemas, $jefeCea], TeachingDepartmentChanged::class);
 });
 

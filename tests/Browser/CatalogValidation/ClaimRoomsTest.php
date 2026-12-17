@@ -35,7 +35,7 @@ it('el jefe reclama salones sin dueño desde su revisión y los ve por revisar',
         ->fill('username', 'jefe')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Validar catálogos"]')
         ->assertPathIs('/catalog-validation')

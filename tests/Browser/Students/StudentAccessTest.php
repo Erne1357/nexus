@@ -31,8 +31,10 @@ it('el alumno entra con su NIP corto, lo cambia aceptando el aviso de privacidad
         ->click('Entrar a Nexus')
         ->assertPathIs('/')
         ->assertSee('Alumno')
-        ->click('[data-menu-area="mi_espacio"] [data-menu-flip="icon"]')
-        ->assertPathIs('/resumen')
+        // MN-10: «Mi puesto» lleva al tablero del alumno.
+        ->click('@hare')
+        ->click('a[data-label="Mi puesto"]')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/my-record')
         ->assertSee('Daniela Ortiz Mendoza')
         ->assertSee('Ya no entras con tu NIP del SII')
