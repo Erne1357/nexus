@@ -27,10 +27,9 @@ use Illuminate\Database\Query\JoinClause;
  *
  * - careers(): las carreras que se ofrecen en el campus (aunque la carrera esté inactiva, CV20) (`career_campus` activa) y que el actor ve con
  *   «Ver los horarios» (SchedulingPermission::ScheduleView) en la modalidad de la página sobre la carrera: la modalidad
- *   (MS6, sin el campus), su departamento como unidad y ella misma. Además, como supuesto por confirmar, las carreras
- *   donde el actor ve algún grupo sin cancelar del periodo, la modalidad y el campus, aunque ya no se ofrezcan o estén
- *   inactivas: el jefe de un departamento que imparte en otras carreras (Ciencias Básicas) llega así a sus grupos, y
- *   ningún grupo se queda sin camino.
+ *   (MS6, sin el campus), su departamento como unidad y ella misma. Solo por puesto (D1, confirmado el 15 de
+ *   diciembre de 2026): el departamento que imparte en carreras ajenas (Ciencias Básicas) llega a esos grupos por la vista
+ *   «Por materia» (DepartmentSubjectsQuery), no por la carrera.
  * - plans(): los planes en uso de la carrera (activos o con alumnos activos, CV20) y, para que sus grupos tengan camino,
  *   los inactivos con grupos sin cancelar en el periodo y campus (`is_active` en falso). El vigente primero, luego los activos y luego los inactivos,
  *   cada bloque por clave. `is_priority` es `! is_current`: la marca «Plan anterior» (D8; «Prioridad» en «Choques y avance») de las retículas que no son la vigente.
@@ -144,9 +143,11 @@ final class PlanSemestersQuery
     }
 
     /**
-     * Las que se ofrecen en el campus y el actor ve por carrera en la modalidad de la página, más aquellas donde ve algún
-     * grupo del periodo, la modalidad y el campus; `career_campus` se lee una sola vez. La modalidad de la página entra a
-     * constrain() como columna con un join a su fila de `modalities`.
+     * Las que se ofrecen en el campus y el actor ve por su puesto en la modalidad de la página (D1, confirmado el 15 de
+     * diciembre de 2026): el coordinador la suya, el jefe y la JPD las de su departamento. Ya no entran las carreras donde
+     * su departamento solo imparte grupos: a esos se llega por la vista «Por materia» (DepartmentSubjectsQuery).
+     * `career_campus` se lee una sola vez. La modalidad de la página entra a constrain() como columna con un join a su
+     * fila de `modalities`.
      *
      * @return Builder<Career>
      */
@@ -163,14 +164,7 @@ final class PlanSemestersQuery
             ['modality' => 'page_modality.id', 'unit' => 'offered.department_id', 'career' => 'career_campus.career_id'],
         );
 
-        $byGroups = $actor->constrain(
-            Group::query()->active()->where('groups.term_id', $term->id)->where('groups.modality_id', $modality->id)->where('groups.campus_id', $campus->id)->select('groups.owner_career_id'),
-            SchedulingPermission::ScheduleView,
-            ['modality' => 'groups.modality_id', 'unit' => Group::teachingDepartmentIn(), 'career' => 'groups.owner_career_id'],
-        );
-
-        return Career::query()
-            ->where(fn (Builder $visible) => $visible->whereIn('careers.id', $byCareer)->orWhereIn('careers.id', $byGroups));
+        return Career::query()->whereIn('careers.id', $byCareer);
     }
 
     /**
