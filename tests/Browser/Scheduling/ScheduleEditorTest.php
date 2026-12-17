@@ -181,7 +181,7 @@ it('D3: al pasar sobre una celda ve los fantasmas de su hora en los días marcad
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->resize(1600, 900)
         ->navigate('/scheduling/editor?semestre=3&grupo='.$networks->id)
         ->waitForText('Horas colocadas')
@@ -231,7 +231,7 @@ it('muestra lunes a viernes sin scroll horizontal a 1280 con tres grupos a la mi
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/editor?semestre=3')
         ->waitForText('Horas colocadas');
 
@@ -344,7 +344,7 @@ it('D4: a 1280×720 el cajón del grupo deja ver su horario, el salón y «Guard
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->resize(1280, 720)
         ->navigate('/scheduling/editor?semestre=3')
         ->waitForText('Horas colocadas')
