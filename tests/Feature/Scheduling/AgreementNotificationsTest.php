@@ -4,6 +4,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Actions\Agreements\CancelAgreement;
+use App\Modules\AcademicLoad\Actions\Agreements\RequestRoomLoan;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Events\AgreementRejected;
@@ -31,9 +32,11 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Notifications\AgreementAnswered;
 use App\Modules\Scheduling\Notifications\AgreementReceived;
+use App\Modules\Scheduling\Notifications\AgreementText;
 use App\Modules\Scheduling\Notifications\LoanCancelled;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 // Estas pruebas piden préstamos de salón, apagados por omisión (tarea 1.53).
@@ -427,4 +430,42 @@ it('MS14 y M12: el aviso de un préstamo de otro campus abre Acuerdos en la moda
     expect($target->problem)->toBeNull()
         ->and(parse_url((string) $target->url, PHP_URL_PATH))->toBe(parse_url(route('scheduling.agreements'), PHP_URL_PATH))
         ->and($query)->toEqual(['acuerdo' => $loan->id, 'campus' => 'C1', 'modalidad' => 'PRES']);
+});
+
+it('D9: al pedir un préstamo de varios días, el dueño recibe un solo aviso con todos los días', function () {
+    $requestId = (string) Str::uuid7();
+    $actor = $this->jefeIi;
+    $request = fn (int $day) => app(RequestRoomLoan::class)->handle(
+        $this->term, modalityOf('PRES'), $this->campus, $this->ii, $this->group->id, $this->room, $day, '13:00', '14:00', $actor, $requestId,
+    );
+
+    $monday = null;
+    DB::transaction(function () use ($request, &$monday) {
+        $monday = $request(1);
+        $request(2);
+        $request(3);
+        $request(4);
+    });
+
+    $notices = $this->jefeSc->notifications()->where('type', AgreementReceived::class)->get();
+
+    expect($notices)->toHaveCount(1)
+        ->and(NotificationMessage::fromArray($notices->first()->data)->body)->toBe('LC-201 · Lu Ma Mi Ju 13:00–14:00')
+        ->and(NotificationMessage::fromArray($notices->first()->data)->parameters['acuerdo'])->toBe($monday->id);
+    expect($this->jefeIi->notifications()->where('type', AgreementReceived::class)->count())->toBe(0);
+});
+
+it('D9: el resumen del aviso solo junta los días del mismo salón y por decidir', function () {
+    $requestId = (string) Str::uuid7();
+    $make = fn (int $day, Room $room, AgreementStatus $status = AgreementStatus::Proposed) => InterdepartmentalAgreement::factory()->inStatus($status)->create([
+        'term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'group_id' => $this->group->id, 'room_id' => $room->id, 'request_id' => $requestId,
+        'day' => $day, 'starts_at' => '13:00', 'ends_at' => '14:00', 'from_department_id' => $this->ii->id, 'to_department_id' => $this->sc->id,
+    ]);
+    $other = Room::factory()->create(['building_id' => $this->room->building_id, 'department_id' => $this->sc->id, 'code' => 'LC-202']);
+    $monday = $make(1, $this->room);
+    $make(2, $this->room);
+    $make(3, $other);
+    $make(4, $this->room, AgreementStatus::Cancelled);
+
+    expect(AgreementText::requestSummary($monday))->toBe('LC-201 · Lu Ma 13:00–14:00');
 });

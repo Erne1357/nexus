@@ -21,6 +21,7 @@ use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -42,6 +43,9 @@ use Illuminate\Validation\ValidationException;
  *   AssignSessionRoom) eso detiene con el mensaje de RequestRoomLoan y no cambia nada; los huecos de las otras
  *   sesiones del grupo siguen la regla normal.
  *
+ * Todos los renglones que pide una llamada comparten `request_id` (D9: la solicitud de «Acuerdos»); quien llama para varios
+ * días (ReplaceGroupSessions, AssignSessionRoom::handleMany) pasa el mismo `$requestId` y el dueño recibe un solo aviso.
+ *
  * Un salón sin dueño o del mismo departamento no necesita préstamo: cancela lo vivo de ese grupo, salón y día. Cada
  * préstamo cancelado o pedido deja su bitácora y su evento (los de AcademicLoad); pedir y cancelar avisan al dueño,
  * uno por préstamo y después del commit (NotifyDeciderOnAgreementRequested, NotifyOwnerOnLoanCancelled; confirmado el 8
@@ -62,9 +66,9 @@ final class SyncSessionLoans
     /**
      * @throws ValidationException si el salón ya está prestado o pedido para otro grupo a la hora de `$strictFor`
      */
-    public function resync(Group $group, Room $room, int $day, User $actor, ?GroupSession $strictFor = null): LoanSyncResult
+    public function resync(Group $group, Room $room, int $day, User $actor, ?GroupSession $strictFor = null, ?string $requestId = null): LoanSyncResult
     {
-        return DB::transaction(function () use ($group, $room, $day, $actor, $strictFor): LoanSyncResult {
+        return DB::transaction(function () use ($group, $room, $day, $actor, $strictFor, $requestId): LoanSyncResult {
             $loans = $this->liveLoans($group, $room, $day);
 
             if (! RoomOwnership::needsLoan($room->department_id, $group)) {
@@ -102,7 +106,7 @@ final class SyncSessionLoans
                 $requests = $requests->filter(fn (array $gap): bool => $gap[2])->values();
             }
 
-            return $this->requestAll($group, $room, $day, $requests, $actor)->and(new LoanSyncResult(unavailable: $unavailable));
+            return $this->requestAll($group, $room, $day, $requests, $actor, $requestId ?? (string) Str::uuid7())->and(new LoanSyncResult(unavailable: $unavailable));
         });
     }
 
@@ -243,7 +247,7 @@ final class SyncSessionLoans
      *
      * @throws ValidationException
      */
-    private function requestAll(Group $group, Room $room, int $day, Collection $gaps, User $actor): LoanSyncResult
+    private function requestAll(Group $group, Room $room, int $day, Collection $gaps, User $actor, string $requestId): LoanSyncResult
     {
         if ($gaps->isEmpty()) {
             return new LoanSyncResult;
@@ -258,7 +262,7 @@ final class SyncSessionLoans
 
         foreach ($gaps as [$start, $end, $strict]) {
             try {
-                $this->request->handle($term, $modality, $campus, $from, $group->id, $room, $day, Minutes::format($start), Minutes::format($end), $actor);
+                $this->request->handle($term, $modality, $campus, $from, $group->id, $room, $day, Minutes::format($start), Minutes::format($end), $actor, $requestId);
                 $requested = true;
             } catch (ValidationException $exception) {
                 if ($strict || ! array_key_exists('room_id', $exception->errors())) {

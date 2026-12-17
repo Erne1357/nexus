@@ -1,6 +1,7 @@
 {{--
     Selectores del editor de horarios: Modalidad (solo con más de una, MS16; maqueta U2, opción A); Carrera; Retícula, un segmentado (con más de cinco se desplaza dentro de su caja, nunca la página) con la vigente («Vigente») y cada vieja
-    («Prioridad» y cuántos grupos tiene sin acomodar; «Inactiva» si el plan ya no está activo pero tiene grupos), o su
+    («Plan anterior», neutra con `o-archive-box`, y cuántos grupos tiene sin acomodar en `warning`; D8; «Inactiva» si el
+    plan ya no está activo pero tiene grupos), o su
     clave como texto si la carrera tiene una sola (un segmentado de una opción no elige nada); Semestre («Semestre 3 · 4
     sin acomodar»); el docente o el salón en esas vistas; Campus (un campus a la vez, con los grupos del semestre en cada
     uno; solo con más de uno), y «Ver por». El semestre, el docente o el salón y «Ver por» se
@@ -18,11 +19,26 @@
 <div class="flex flex-wrap items-end gap-x-4 gap-y-3" data-testid="editor-controls">
     <x-core::modality-scope :options="$modalityOptions" :selected="$shownModality->code" class="max-md:w-full md:w-56" />
 
+    @if ($view !== 'materia')
     <div class="max-md:w-full md:min-w-72">
         <x-select label="Carrera" wire:model.live="careerId" :options="$careerOptions" data-testid="editor-career" />
     </div>
+    @endif
 
-    @isset($plan)
+    @if ($view === 'materia')
+        <div class="flex grow flex-wrap items-end gap-x-4 gap-y-3 max-md:w-full">
+            @if ($campusOptions->count() > 1)
+                <fieldset class="fieldset min-w-0 py-0 max-md:w-full" data-testid="editor-campus">
+                    <legend class="fieldset-legend mb-0.5">Campus</legend>
+                    <x-core::campus-filter :options="$campusOptions" :selected="$campusCode" />
+                </fieldset>
+            @endif
+
+            @include('scheduling::editor.view-by')
+        </div>
+    @endif
+
+    @if (isset($plan) && $view !== 'materia')
         <fieldset class="fieldset min-w-0 max-w-full py-0 max-md:w-full">
             <legend class="fieldset-legend mb-0.5">Retícula</legend>
             @if (count($plans) === 1)
@@ -34,9 +50,9 @@
                     @if ($plans[0]['is_current'])
                         <x-core::status-badge tone="success" label="Vigente" />
                     @else
-                        <x-core::status-badge tone="warning" icon="o-exclamation-triangle" label="Prioridad" />
+                        <x-core::status-badge tone="neutral" icon="o-archive-box" label="Plan anterior" />
                         @if ($plans[0]['unscheduled'] > 0)
-                            <x-core::status-badge tone="warning" icon="" :label="(string) $plans[0]['unscheduled']" class="font-mono"><span class="sr-only"> {{ $plans[0]['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></x-core::status-badge>
+                            <x-core::status-badge tone="warning" icon="o-exclamation-triangle" :label="(string) $plans[0]['unscheduled']" class="font-mono"><span class="sr-only"> {{ $plans[0]['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></x-core::status-badge>
                         @endif
                     @endif
                 </div>
@@ -51,9 +67,9 @@
                         @if ($row['is_current'])
                             <x-core::status-badge tone="success" label="Vigente" />
                         @else
-                            <x-core::status-badge tone="warning" icon="o-exclamation-triangle" label="Prioridad" />
+                            <x-core::status-badge tone="neutral" icon="o-archive-box" label="Plan anterior" />
                             @if ($row['unscheduled'] > 0)
-                                <x-core::status-badge tone="warning" icon="" :label="(string) $row['unscheduled']" class="font-mono"><span class="sr-only"> {{ $row['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></x-core::status-badge>
+                                <x-core::status-badge tone="warning" icon="o-exclamation-triangle" :label="(string) $row['unscheduled']" class="font-mono"><span class="sr-only"> {{ $row['unscheduled'] === 1 ? 'grupo' : 'grupos' }} sin acomodar</span></x-core::status-badge>
                             @endif
                         @endif
                     </button>
@@ -87,14 +103,7 @@
             </fieldset>
         @endif
 
-        <fieldset class="fieldset py-0 max-md:w-full md:ms-auto">
-            <legend class="fieldset-legend mb-0.5">Ver por</legend>
-            <div class="join max-md:flex max-md:w-full" role="group" aria-label="Ver por">
-                @foreach (['semestre' => 'Semestre', 'docente' => 'Docente', 'salon' => 'Salón'] as $value => $label)
-                    <button type="button" wire:click="setView('{{ $value }}')" aria-pressed="{{ $view === $value ? 'true' : 'false' }}" @class([$segment]) data-testid="view-{{ $value }}">{{ $label }}</button>
-                @endforeach
-            </div>
-        </fieldset>
+        @include('scheduling::editor.view-by')
         </div>
-    @endisset
+    @endif
 </div>
