@@ -312,6 +312,10 @@ new #[Title('Validar la carga')] class extends Component
         $visible = $board->filtered($this->semestre, $this->segmento, $this->q);
         // LV-02: los enlaces de las materias a la vista se resuelven de una vez.
         $links->prime(EntityType::Subject, array_map(fn ($row): string => $row->subject->getKey(), $visible));
+        // D2 (1.227): el docente y el salón de cada grupo a la vista, solo lectura.
+        $visibleGroups = collect($visible)->flatMap(fn ($row): array => $row->groups);
+        $links->prime(EntityType::Teacher, $visibleGroups->map(fn (array $line): ?string => $line['group']->teacher_id)->all());
+        $links->prime(EntityType::Room, $visibleGroups->flatMap(fn (array $line): array => array_column($line['chips'], 'roomId'))->all());
         $board->validation?->loadMissing('validator');
 
         $departments = collect($board->subjects)->countBy(fn ($row): string => (string) $row->department->getKey());

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Core\Actions\UpdateSetting;
@@ -10,6 +11,8 @@ use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Models\LoadValidation;
@@ -55,7 +58,8 @@ it('VC-01: el coordinador de ISIC ve sus materias, grupos y lugares', function (
         ->assertDontSee('Redes de Computadoras');
 
     Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
-        ->assertSee('Validas lo que ves hoy: 1 materias, 2 grupos, 60 lugares, con 0 observaciones pendientes.');
+        ->assertSee('Validas lo que ves hoy, con 0 observaciones pendientes.')
+        ->assertSeeInOrder(['1', 'materias', '2', 'grupos', '60', 'lugares']);
 });
 
 it('VC-01: se abre con la carga oculta para todos', function () {
@@ -107,7 +111,7 @@ it('VC-02: agrega, edita y retira una observación desde el cajón', function ()
         ->and($observation->quantity)->toBe(2)
         ->and($observation->department_id)->toBe($this->world->department->id);
 
-    $page->assertSee('Validas lo que ves hoy: 1 materias, 2 grupos, 60 lugares, con 1 observación pendiente.')
+    $page->assertSee('Validas lo que ves hoy, con 1 observación pendiente.')
         ->call('editObservation', $observation->id)
         ->assertSet('kind', 'missing_group')
         ->set('kind', 'extra_group')
@@ -203,4 +207,63 @@ it('VC-01: una carrera fuera de su alcance en la dirección da 403 aunque tenga 
         ->create();
 
     $this->actingAs($both)->get(route('staffing.validation.career', ['carrera' => 'XXXX']))->assertForbidden();
+});
+
+it('1.227: la guía de la coordinadora no habla de la orden de selección', function () {
+    Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
+        ->assertSee('Revisa que la carga traiga lo que propusiste para tu carrera.')
+        ->assertSee('Validar no frena nada: los docentes siguen eligiendo grupos.')
+        ->assertDontSee('orden de selección');
+});
+
+it('D2 y VC-01: cada grupo muestra docente y salón de solo lectura, sin controles para cambiarlos', function () {
+    $this->pooB->update(['teacher_id' => $this->world->teacher('Ana Ruiz')->id]);
+    $this->pooB->sessions()->update(['room_id' => Room::factory()->for(Building::factory()->create(['campus_id' => $this->world->campus->id]))->create(['code' => 'LC-110'])->id]);
+
+    $page = Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
+        ->assertSeeInOrder(['Ana Ruiz', 'Sin docente'])
+        ->assertSee('LC-110')
+        ->assertSee('Sin salón');
+
+    $dom = domOf($page);
+    expect($dom->querySelectorAll('[data-subject] select, [data-subject] input, [data-testid="subject-groups"] button'))->toHaveCount(0);
+});
+
+it('1.227: las acciones de la materia van en el menú «Acciones»', function () {
+    $page = Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career');
+    $menu = textOf(domOf($page)->querySelector('[data-testid="subject-actions"]'));
+
+    expect($menu)->toContain('Dejar observación');
+    $page->assertSeeHtml('data-testid="subject-actions"')->call('openObservation', $this->poo->id)->assertSet('showObservation', true);
+});
+
+it('GD-01: la chapa dice qué departamento la imparte solo cuando difiere del de la materia', function () {
+    Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')->assertDontSeeHtml('data-testid="teaching-tag"');
+
+    $other = Department::factory()->create(['name' => 'Ciencias Básicas']);
+    $this->pooB->update(['teaching_department_id' => $other->id]);
+
+    Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
+        ->assertSeeHtml('data-testid="teaching-tag"')
+        ->assertSee('La imparte Ciencias Básicas (no '.$this->world->department->name.')');
+});
+
+it('«Falta una materia» está en el panel y abre el cajón', function () {
+    Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
+        ->assertSeeHtml('data-testid="validation-panel"')
+        ->call('openMissingSubject')
+        ->assertSet('showObservation', true)
+        ->assertSet('kind', 'missing_subject');
+});
+
+it('el panel se ve bien ya validada', function () {
+    LoadValidation::factory()->forCareer($this->isc)->create([
+        'term_id' => $this->world->term->id, 'modality_id' => modalityOf('PRES')->id, 'validated_by' => $this->coordinator->id,
+    ]);
+
+    Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
+        ->assertSeeText('Validada')
+        ->assertSeeText('por '.$this->coordinator->name)
+        ->assertSee('Validar de nuevo')
+        ->assertDontSee('Sin validar');
 });
