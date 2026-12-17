@@ -1,8 +1,10 @@
 <?php
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Position\PositionPanels;
 use App\Modules\Scheduling\Enums\GroupStatus;
@@ -41,7 +43,7 @@ beforeEach(function () {
 
 function loadPanelsFor(User $user, Role $role): array
 {
-    app(LoadValidationPanelsQuery::class)->forget();
+    app()->forgetScopedInstances();
     actingAsRole($user, $role);
     onCampusPage(test()->world->campus);
     $actor = app(Actor::class);
@@ -124,6 +126,35 @@ it('MN-12: «Observaciones atendidas» cuenta las atendidas de las que hizo la c
 
     expect($progress)->toHaveCount(1)
         ->and([$progress[0]->label, $progress[0]->value, $progress[0]->total])->toBe(['Observaciones atendidas', 1, 2]);
+});
+
+it('MN-12: «grupo cambió desde tu validación» cuenta también el grupo que salió de la carrera sin cancelarse', function () {
+    app(ValidateCareerLoad::class)->handle($this->coordinator, $this->world->term->id, $this->modality->id, $this->isc);
+    $isa = $this->world->career('ISA');
+    $this->b->update(['study_plan_id' => StudyPlan::factory()->create(['career_id' => $isa->id])->id, 'owner_career_id' => $isa->id]);
+
+    [$pending] = loadPanelsFor($this->coordinator, Role::Coordinador);
+
+    expect($pending)->toHaveCount(1)->and($pending[0]->count)->toBe(1);
+});
+
+it('MN-12: si la primera modalidad no tiene grupos, «Mi puesto» sigue con la siguiente que sí', function () {
+    Modality::factory()->create(['code' => 'AAA', 'is_active' => true]);
+
+    [$pending, $progress] = loadPanelsFor($this->jefe, Role::JefeDepartamento);
+
+    expect($pending[0]->params['modalidad'])->toBe('PRES')
+        ->and($pending[0]->count)->toBe(2)
+        ->and($progress[0]->total)->toBe(2);
+});
+
+it('MN-12: LoadValidationPanelsQuery se registra scoped: una instancia nueva por petición', function () {
+    $first = app(LoadValidationPanelsQuery::class);
+    expect(app(LoadValidationPanelsQuery::class))->toBe($first);
+
+    app()->forgetScopedInstances();
+
+    expect(app(LoadValidationPanelsQuery::class))->not->toBe($first);
 });
 
 it('MN-12: admin, Subdirección y directivo no ven nada de la validación de la carga', function (Role $role) {

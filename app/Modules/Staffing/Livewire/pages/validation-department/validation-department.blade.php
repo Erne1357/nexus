@@ -104,7 +104,7 @@
             @if ($subjectBatch > 0)
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-field border border-base-300 bg-base-200 px-3 py-2 text-sm" data-testid="subject-batch">
                     <span>Todos los grupos de esta lista son de la misma materia.</span>
-                    <button type="button" class="btn btn-outline btn-sm max-md:h-11" wire:click="markSubject" wire:loading.attr="disabled" wire:target="markSubject" data-testid="mark-subject"><x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Marcar revisados los {{ $subjectBatch }}</button>
+                    <button type="button" class="btn btn-outline btn-sm max-md:h-11" wire:click="markSubject" wire:loading.attr="disabled" wire:target="markSubject" data-testid="mark-subject"><x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />{{ $subjectBatchAgain ? 'Marcar de nuevo' : 'Marcar revisados' }} los {{ $subjectBatch }}</button>
                 </div>
             @endif
 

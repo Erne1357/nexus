@@ -8,6 +8,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\ScheduleConflict;
+use App\Modules\Scheduling\Rules\QuotaRules;
 use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
 use App\Modules\Staffing\Models\LoadGroupReview;
@@ -162,6 +163,38 @@ describe('guardar', function () {
             ->assertSet('show', true);
 
         expect($this->d->fresh()->capacity)->toBe(25)->and($this->poo->fresh()->required_space)->toBeNull();
+    });
+
+    it('HC-07: un cupo fuera de rango no deja escrito el horario: se rechaza antes de guardar nada', function () {
+        $out = (string) (QuotaRules::MAX_SEATS + 1);
+
+        foreach (['0', $out] as $capacity) {
+            loadDrawer($this->jefe)
+                ->set('rows.0.days', [2, 4])->set('rows.0.starts_at', '11:00')
+                ->set('capacity', $capacity)
+                ->call('save')
+                ->assertHasErrors('capacity')
+                ->assertNotDispatched('current-load-changed')
+                ->assertSet('show', true);
+        }
+
+        expect($this->d->sessions()->pluck('day')->sort()->values()->all())->toBe([1, 3])
+            ->and($this->d->fresh()->capacity)->toBe(25);
+    });
+
+    it('si el horario ya se guardó y el docente falla, el cajón avisa a la página que cambió', function () {
+        $this->world->load->update(['status' => LoadStatus::Draft]);
+
+        loadDrawer($this->jefe)
+            ->set('rows.0.starts_at', '11:00')
+            ->call('chooseTeacher', $this->teachers[0]->id)
+            ->call('save')
+            ->assertHasErrors('assignment')
+            ->assertDispatched('current-load-changed')
+            ->assertSet('show', true);
+
+        expect(substr((string) $this->d->sessions()->orderBy('day')->first()->starts_at, 0, 5))->toBe('11:00')
+            ->and($this->d->fresh()->teacher_id)->toBeNull();
     });
 
     it('descartar regresa el horario a lo guardado', function () {

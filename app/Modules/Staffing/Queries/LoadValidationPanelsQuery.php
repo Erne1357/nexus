@@ -13,9 +13,9 @@ use App\Modules\Staffing\Enums\StaffingPermission;
  * grupos por revisar, las observaciones de las coordinaciones por atender y los grupos que cambiaron después de
  * revisarlos, con «Grupos revisados» como medidor; de la coordinadora, validar la carga de su carrera o, si ya la
  * validó y cambió, avisarlo, con «Observaciones atendidas» como medidor. Reusa DepartmentLoadReviewQuery y
- * CareerLoadQuery. Sin periodo de carga, sin carga, o en otro puesto (admin, Subdirección, directivo), no devuelve nada.
+ * CareerLoadQuery. Sin periodo de carga, sin carga, sin nombramiento (el admin no tiene alcance) o en otro puesto (Subdirección, directivo), no devuelve nada.
  * Los dos paneles (pendientes y medidores) comparten lo leído: una lectura por usuario, puesto y periodo en la petición
- * (`scoped`, Octane; se olvida al terminar cada una).
+ * (binding `scoped` de Octane: se descarta al terminar cada petición).
  */
 final class LoadValidationPanelsQuery
 {
@@ -23,11 +23,6 @@ final class LoadValidationPanelsQuery
     private array $memo = [];
 
     public function __construct(private readonly DepartmentLoadReviewQuery $departments, private readonly CareerLoadQuery $careers) {}
-
-    public function forget(): void
-    {
-        $this->memo = [];
-    }
 
     /**
      * @return list<PendingWork>
@@ -54,7 +49,7 @@ final class LoadValidationPanelsQuery
         $role = $context->activeRole();
         $user = $context->user();
 
-        if ($term === null || $role === null || $user === null) {
+        if ($term === null || $role === null || $user === null || $context->heldScopes($role)->isEmpty()) {
             return ['pending' => [], 'progress' => []];
         }
 
@@ -66,7 +61,8 @@ final class LoadValidationPanelsQuery
     }
 
     /**
-     * Como la pantalla: el primer departamento que puede validar, en la primera modalidad donde tiene alguno.
+     * El primer departamento que puede validar y tiene grupos, en la primera modalidad (por clave) donde lo hay. Los
+     * departamentos o modalidades sin grupos se saltan; los enlaces llevan `depto` y `modalidad` explícitos.
      *
      * @return array{pending: list<PendingWork>, progress: list<ProgressMetric>}
      */
@@ -74,29 +70,25 @@ final class LoadValidationPanelsQuery
     {
         foreach ($context->modalities()->sortBy('code') as $modality) {
             /** @var Modality $modality */
-            $department = $this->departments->departmentsFor($context, $modality->getKey())->first();
+            foreach ($this->departments->departmentsFor($context, $modality->getKey()) as $department) {
+                $review = $this->departments->board($termId, $modality->getKey(), $department->getKey());
 
-            if ($department === null) {
-                continue;
+                if ($review->total() === 0) {
+                    continue;
+                }
+
+                $params = ['depto' => $department->code, 'modalidad' => $modality->code];
+                $route = 'staffing.validation.department';
+
+                return [
+                    'pending' => [
+                        new PendingWork(self::plural($review->missingCounts()['pending'], 'grupo por revisar', 'grupos por revisar'), $review->missingCounts()['pending'], $route, $params + ['revision' => 'por-revisar'], 'info', true),
+                        new PendingWork(self::plural($review->pendingObservations(), 'observación de coordinación por atender', 'observaciones de coordinación por atender'), $review->pendingObservations(), $route, $params + ['revision' => 'con-observacion'], 'warning'),
+                        new PendingWork(self::plural($review->changedCount(), 'grupo cambió después de revisarlo', 'grupos cambiaron después de revisarlos'), $review->changedCount(), $route, $params + ['revision' => 'cambiaron'], 'warning'),
+                    ],
+                    'progress' => [new ProgressMetric('Grupos revisados', $review->reviewed(), $review->total())],
+                ];
             }
-
-            $review = $this->departments->board($termId, $modality->getKey(), $department->getKey());
-
-            if ($review->total() === 0) {
-                return ['pending' => [], 'progress' => []];
-            }
-
-            $params = ['depto' => $department->code, 'modalidad' => $modality->code];
-            $route = 'staffing.validation.department';
-
-            return [
-                'pending' => [
-                    new PendingWork(self::plural($review->missingCounts()['pending'], 'grupo por revisar', 'grupos por revisar'), $review->missingCounts()['pending'], $route, $params + ['revision' => 'por-revisar'], 'info', true),
-                    new PendingWork(self::plural($review->pendingObservations(), 'observación de coordinación por atender', 'observaciones de coordinación por atender'), $review->pendingObservations(), $route, $params + ['revision' => 'con-observacion'], 'warning'),
-                    new PendingWork(self::plural($review->changedCount(), 'grupo cambió después de revisarlo', 'grupos cambiaron después de revisarlos'), $review->changedCount(), $route, $params + ['revision' => 'cambiaron'], 'warning'),
-                ],
-                'progress' => [new ProgressMetric('Grupos revisados', $review->reviewed(), $review->total())],
-            ];
         }
 
         return ['pending' => [], 'progress' => []];
@@ -130,8 +122,8 @@ final class LoadValidationPanelsQuery
                 if ($load->validation === null) {
                     $pending[] = new PendingWork("carga de {$career->code} por validar", 1, $route, $params, 'info', true);
                 } elseif ($load->changedSinceValidation()) {
-                    $changes = $load->validationChanges ?? ['changed' => [], 'added' => [], 'canceled' => []];
-                    $count = count($changes['changed']) + count($changes['added']) + count($changes['canceled']);
+                    $changes = $load->validationChanges ?? ['changed' => [], 'added' => [], 'canceled' => [], 'removed' => []];
+                    $count = count($changes['changed']) + count($changes['added']) + count($changes['canceled']) + count($changes['removed']);
                     $pending[] = new PendingWork(self::plural($count, 'grupo cambió desde tu validación', 'grupos cambiaron desde tu validación'), $count, $route, $params + ['segmento' => 'cambiaron'], 'warning');
                 }
             }

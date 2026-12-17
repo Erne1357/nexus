@@ -78,10 +78,10 @@ final class LoadChangesQuery
     }
 
     /**
-     * Lo que cambió desde la validación: grupos con cambios (con su detalle), grupos nuevos y grupos cancelados (con su texto).
+     * Lo que cambió desde la validación: grupos con cambios (con su detalle), grupos nuevos, grupos cancelados y grupos que salieron de la carga sin cancelarse —reasignados a otra carrera o departamento— (con su texto).
      *
      * @param  Collection<int|string, Group>  $groups  los grupos no cancelados que hoy cuenta la validación
-     * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}
+     * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>, removed: list<string>, removed_text: array<string, string>}
      */
     public function sinceValidation(LoadValidation $validation, Collection $groups): array
     {
@@ -96,7 +96,7 @@ final class LoadChangesQuery
     /**
      * @param  array<string, array<string, mixed>>  $before
      * @param  Collection<string, Group>  $groups
-     * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}
+     * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>, removed: list<string>, removed_text: array<string, string>}
      */
     private function againstSnapshot(array $before, Collection $groups, bool $career): array
     {
@@ -119,21 +119,25 @@ final class LoadChangesQuery
 
         $gone = array_values(array_diff(array_keys($before), $groups->keys()->all()));
         $canceled = $gone === [] ? [] : Group::query()->whereIn('groups.id', $gone)->where('groups.status', GroupStatus::Cancelled->value)->pluck('groups.id')->map(fn ($id): string => (string) $id)->all();
+        $removed = array_values(array_diff($gone, $canceled));
 
         return [
             'changed' => $changed,
             'added' => $added,
             'canceled' => $canceled,
             'canceled_text' => array_combine($canceled, array_map(fn (string $id): string => 'Se canceló el grupo '.($before[$id]['letter'] ?? ''), $canceled)) ?: [],
+            'removed' => $removed,
+            'removed_text' => array_combine($removed, array_map(fn (string $id): string => 'Salió de tu carga el grupo '.($before[$id]['letter'] ?? ''), $removed)) ?: [],
         ];
     }
 
     /**
-     * Sin huella: grupos creados después = nuevos; con entradas de bitácora después = cambiaron; cancelados después (su
-     * `updated_at` es posterior) del mismo periodo, modalidad y departamento o carrera.
+     * Sin huella: grupos creados después = nuevos; con entradas de bitácora después = cambiaron; cancelados después del mismo periodo, modalidad y departamento o carrera: existían al validar (`created_at` no es
+     * posterior) y su evento `cancelled` en la bitácora es posterior. Uno creado y cancelado después no cuenta, ni como nuevo
+     * ni como cancelado; uno cancelado desde antes tampoco, aunque algo le mueva `updated_at`.
      *
      * @param  Collection<string, Group>  $groups
-     * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}
+     * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>, removed: list<string>, removed_text: array<string, string>}
      */
     private function againstLog(LoadValidation $validation, Collection $groups, bool $career): array
     {
@@ -141,11 +145,20 @@ final class LoadChangesQuery
         $added = $groups->filter(fn (Group $group): bool => $group->created_at !== null && $group->created_at->greaterThan($since))->keys()->map(fn ($id): string => (string) $id)->all();
         $existing = $groups->except($added)->map(fn (): CarbonInterface => $since)->all();
 
-        $canceled = Group::query()
+        $cancelledSince = Activity::query()
+            ->where('subject_type', (new Group)->getMorphClass())
+            ->where('event', 'cancelled')
+            ->where('created_at', '>', $since)
+            ->pluck('subject_id')
+            ->map(fn ($id): string => (string) $id)
+            ->all();
+
+        $canceled = $cancelledSince === [] ? collect() : Group::query()
+            ->whereIn('groups.id', $cancelledSince)
+            ->where('groups.created_at', '<=', $since)
             ->where('groups.term_id', $validation->term_id)
             ->where('groups.modality_id', $validation->modality_id)
             ->where('groups.status', GroupStatus::Cancelled->value)
-            ->where('groups.updated_at', '>', $since)
             ->when(
                 $validation->scope === LoadValidationScope::Career,
                 fn ($query) => $query->where('groups.owner_career_id', $validation->career_id),
@@ -158,6 +171,8 @@ final class LoadChangesQuery
             'added' => $added,
             'canceled' => $canceled->map(fn (Group $group): string => (string) $group->getKey())->all(),
             'canceled_text' => $canceled->mapWithKeys(fn (Group $group): array => [(string) $group->getKey() => "Se canceló el grupo {$group->code}"])->all(),
+            'removed' => [],
+            'removed_text' => [],
         ];
     }
 

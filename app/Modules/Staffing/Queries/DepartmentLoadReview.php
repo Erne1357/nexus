@@ -21,7 +21,7 @@ final readonly class DepartmentLoadReview
      * @param  array<string, LoadValidation>  $careerValidations  la última de cada carrera con grupos aquí, por clave de carrera
      * @param  list<string>  $ownCareerCodes  las claves de las carreras del departamento (`Career::department_id`)
      * @param  array<string, list<string>>  $changes  VC-08: por id de grupo con marca, lo que cambió desde que se revisó
-     * @param  array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}|null  $validationChanges  VC-08: lo que cambió desde la validación vigente; null sin validación
+     * @param  array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>, removed: list<string>, removed_text: array<string, string>}|null  $validationChanges  VC-08: lo que cambió desde la validación vigente; null sin validación
      */
     public function __construct(
         public CurrentLoad $load,
@@ -130,7 +130,7 @@ final readonly class DepartmentLoadReview
             }
         }
 
-        foreach ($this->validationChanges['canceled_text'] as $text) {
+        foreach ([...$this->validationChanges['canceled_text'], ...$this->validationChanges['removed_text']] as $text) {
             $lines[] = ['label' => $text, 'details' => []];
         }
 
@@ -143,7 +143,7 @@ final readonly class DepartmentLoadReview
     public function changedSinceValidation(): bool
     {
         return $this->validationChanges !== null
-            && ($this->validationChanges['changed'] !== [] || $this->validationChanges['added'] !== [] || $this->validationChanges['canceled'] !== []);
+            && ($this->validationChanges['changed'] !== [] || $this->validationChanges['added'] !== [] || $this->validationChanges['canceled'] !== [] || $this->validationChanges['removed'] !== []);
     }
 
     public function pendingObservations(): int
@@ -227,8 +227,8 @@ final readonly class DepartmentLoadReview
     }
 
     /**
-     * Los grupos por revisar de la lista a la vista cuando toda ella es de una sola materia (el lote «Marcar revisados los
-     * N»); vacío si hay varias materias o nada por revisar.
+     * Los grupos por revisar o cuya marca cambió (VC-08) de la lista a la vista cuando toda ella es de una sola materia
+     * (el lote «Marcar revisados los N»); vacío si hay varias materias o nada por marcar.
      *
      * @return list<string>
      */
@@ -240,7 +240,27 @@ final readonly class DepartmentLoadReview
             return [];
         }
 
-        return $this->pendingIds($segment, $state, $career, $search);
+        $ids = [];
+
+        foreach ($rows as $row) {
+            $id = (string) $row['row']->group->getKey();
+
+            if ($row['mark'] === null || isset($this->changes[$id])) {
+                $ids[] = $id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Si todos esos grupos ya estaban revisados y cambiaron: el lote los marca de nuevo («Marcar de nuevo los N»).
+     *
+     * @param  list<string>  $ids
+     */
+    public function allChanged(array $ids): bool
+    {
+        return $ids !== [] && array_all($ids, fn (string $id): bool => isset($this->changes[$id]));
     }
 
     /**

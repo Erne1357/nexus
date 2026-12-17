@@ -302,6 +302,7 @@ new #[Title('Validar la carga')] class extends Component
         $rows = $board->rows($segment, $this->estado, $this->carrera, $this->q);
         $this->primeLinks($links, $rows);
         $counts = $board->segmentCounts();
+        $subjectBatchIds = $board->subjectBatchIds($segment, $this->estado, $this->carrera, $this->q);
         $segments = [];
 
         foreach (['por-revisar' => 'Por revisar', 'revisados' => 'Revisados', 'con-observacion' => 'Con observación', 'todos' => 'Todos'] as $id => $label) {
@@ -329,7 +330,8 @@ new #[Title('Validar la carga')] class extends Component
             'careerLines' => $careerLines,
             'careerGroups' => $board->careerGroups(),
             'missing' => $board->missingCounts(),
-            'subjectBatch' => count($board->subjectBatchIds($segment, $this->estado, $this->carrera, $this->q)),
+            'subjectBatch' => count($subjectBatchIds),
+            'subjectBatchAgain' => $board->allChanged($subjectBatchIds),
             'pendingGroups' => $board->total() - $board->reviewed(),
             'pendingObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => $observation->isPending())),
             'resolvedObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => ! $observation->isPending())),

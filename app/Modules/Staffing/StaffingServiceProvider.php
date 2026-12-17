@@ -113,7 +113,6 @@ use App\Modules\Staffing\Rules\RankingWindowSizes;
 use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -189,8 +188,6 @@ final class StaffingServiceProvider extends ModuleServiceProvider
 
         // IN-03 (1.85): el Resumen del docente es el tablero de Staffing (Core no lo conoce: lo pinta con HomePanels).
         $this->app->make(HomePanels::class)->register('docente', 'staffing::components.teacher-summary', 'Tus clases de hoy, tu carga y lo que necesita tu atención.');
-
-        Event::listen(RequestHandled::class, fn () => $this->app->make(LoadValidationPanelsQuery::class)->forget());
 
         foreach (self::REFRESH_LOADS_ON as $event) {
             Event::listen($event, QueueTeacherLoadRefresh::class);

@@ -331,6 +331,31 @@ it('1.225: el lote por materia marca solo los grupos visibles de una materia, de
         ->not->toContain($this->h->id, $foreign->id, $canceled->id);
 });
 
+it('VC-08: con «Cambiaron» y una materia sola, el lote marca de nuevo los grupos que cambiaron', function () {
+    $mark = fn () => app(MarkGroupsReviewed::class)->handle($this->proyecto, $this->world->term->id, modalityOf('PRES')->id, $this->world->department->id, [$this->b->id, $this->c->id]);
+    $mark();
+    $this->b->update(['capacity' => 35]);
+
+    departmentValidationPage($this->proyecto)
+        ->set('q', 'SCC-1013')->set('revision', 'cambiaron')
+        ->assertSeeText('Marcar de nuevo los 1')
+        ->call('markSubject');
+
+    expect(LoadGroupReview::query()->where('group_id', $this->b->id)->sole()->snapshot['capacity'])->toBe(35)
+        ->and(app(DepartmentLoadReviewQuery::class)->board($this->world->term->id, modalityOf('PRES')->id, $this->world->department->id)->changedCount())->toBe(0);
+});
+
+it('VC-08: con grupos por revisar y otros cambiados, el lote los marca todos y dice «Marcar revisados»', function () {
+    app(MarkGroupsReviewed::class)->handle($this->proyecto, $this->world->term->id, modalityOf('PRES')->id, $this->world->department->id, [$this->b->id]);
+    $this->b->update(['capacity' => 35]);
+
+    departmentValidationPage($this->proyecto)
+        ->set('q', 'SCC-1013')->set('revision', 'todos')
+        ->assertSeeText('Marcar revisados los 2')
+        ->call('markSubject')
+        ->assertSeeText('2 de 3 grupos revisados');
+});
+
 it('1.225: markSubject sin una materia sola a la vista no marca nada', function () {
     departmentValidationPage($this->proyecto)->call('markSubject');
 
