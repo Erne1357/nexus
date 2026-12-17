@@ -38,3 +38,15 @@ it('la jardinera es un polígono sin código del visor que se dibuja y se puede 
         ->and(MapElementKind::Planter->isDrawn())->toBeTrue()
         ->and(MapElementKind::Planter->deletable(null))->toBeTrue();
 });
+
+it('el área común es un polígono de afuera, con su propio código del visor, que se dibuja y se puede eliminar', function () {
+    expect(MapElementKind::CommonArea->value)->toBe('common_area')
+        ->and(MapElementKind::CommonArea->label())->toBe('Área común')
+        ->and(MapElementKind::CommonArea->legacyCode())->toBe(16)
+        ->and(MapElementKind::fromLegacyCode(16))->toBe(MapElementKind::CommonArea)
+        ->and(MapElementKind::CommonArea->shape())->toBe(MapShape::Polygon)
+        ->and(MapElementKind::CommonArea->isInterior())->toBeFalse()
+        ->and(MapElementKind::insideBuilding())->not->toContain(MapElementKind::CommonArea)
+        ->and(MapElementKind::CommonArea->isDrawn())->toBeTrue()
+        ->and(MapElementKind::CommonArea->deletable(null))->toBeTrue();
+});
