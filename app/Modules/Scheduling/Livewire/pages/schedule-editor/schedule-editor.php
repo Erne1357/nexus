@@ -9,9 +9,11 @@ use App\Modules\Core\Support\WeekGrid;
 use App\Modules\Scheduling\Actions\Sessions\PlaceGroupSession;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
 use App\Modules\Scheduling\Models\Group;
+use App\Modules\Scheduling\Queries\DepartmentSubjectsQuery;
 use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
 use App\Modules\Scheduling\Validation\Minutes;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -58,7 +60,7 @@ new #[Title('Horarios')] class extends Component
     use Toast;
     use WithModalityCampusFilter;
 
-    private const array VIEWS = ['semestre', 'docente', 'salon'];
+    private const array VIEWS = ['semestre', 'materia', 'docente', 'salon'];
 
     #[Url(as: 'carrera')]
     public string $careerId = '';
@@ -75,6 +77,13 @@ new #[Title('Horarios')] class extends Component
 
     #[Url(as: 'vista')]
     public string $view = 'semestre';
+
+    /** «Por materia» (D2): la materia abierta en la lista; '' ninguna. */
+    #[Url(as: 'materia')]
+    public string $subjectId = '';
+
+    /** «Por materia»: el buscador de materias por clave o nombre. */
+    public string $subjectSearch = '';
 
     #[Url(as: 'docente')]
     public string $teacherId = '';
@@ -139,9 +148,18 @@ new #[Title('Horarios')] class extends Component
             $entry = $editor->entryOf($context, $term, $campus, $modality, $editor->groupOrFail($term, $campus, $this->groupId));
             abort_if($entry === null, 403);
 
-            $this->careerId = $entry['career'];
-            $this->planId = $entry['plan'];
-            $this->semester = $entry['semester'];
+            if ($entry['view'] === 'subject') {
+                $this->view = 'materia';
+                $this->subjectId = $entry['subject'];
+            } else {
+                $this->careerId = $entry['career'];
+                $this->planId = $entry['plan'];
+                $this->semester = $entry['semester'];
+            }
+        } elseif ($this->view === 'semestre' && $this->careerId === '' && $editor->careers($context, $term, $campus, $modality) === []
+            && app(DepartmentSubjectsQuery::class)->subjects($context, $term, $campus, $modality) !== []) {
+            // D2: quien no tiene carreras propias pero su departamento imparte grupos (Ciencias Básicas) abre en «Materia».
+            $this->view = 'materia';
         }
     }
 
@@ -198,9 +216,25 @@ new #[Title('Horarios')] class extends Component
      */
     public function setView(string $view): void
     {
+        $before = $this->view;
         $this->view = in_array($view, self::VIEWS, true) ? $view : 'semestre';
 
-        if ($this->groupId !== '' && $this->view !== 'semestre') {
+        if ($this->groupId !== '' && $this->view === 'materia') {
+            [$term, $campus, $editor] = $this->context();
+            $this->subjectId = $editor->groupOrFail($term, $campus, $this->groupId)->subject_id;
+        } elseif ($this->groupId !== '' && $before === 'materia') {
+            // El grupo de «Por materia» puede ser de una carrera que no ves: la semana sigue en su carrera dueña si la ves.
+            [$term, $campus, $editor, $context, $modality] = $this->context();
+            $entry = $editor->entryOf($context, $term, $campus, $modality, $editor->groupOrFail($term, $campus, $this->groupId));
+
+            if ($entry !== null && $entry['view'] === 'semester') {
+                [$this->careerId, $this->planId, $this->semester] = [$entry['career'], $entry['plan'], $entry['semester']];
+            } else {
+                $this->groupId = '';
+            }
+        }
+
+        if ($this->groupId !== '' && in_array($this->view, ['docente', 'salon'], true)) {
             [$term, $campus, $editor, $context, $modality] = $this->context();
             $lens = $editor->lensOf($context, $term, $campus, $modality, $this->selection(), $this->groupId);
             $this->teacherId = $lens['teacher'] ?? $this->teacherId;
@@ -217,10 +251,28 @@ new #[Title('Horarios')] class extends Component
     {
         [$term, $campus, $editor, $context, $modality] = $this->context();
         $group = $editor->groupOrFail($term, $campus, $groupId);
+
+        if ($this->view === 'materia') {
+            // D2: en «Por materia» se elige un grupo que imparte el departamento (o de una carrera que ves) de cualquier carrera.
+            abort_unless(app(DepartmentSubjectsQuery::class)->teaches($context, $term, $campus, $modality, $group->id)
+                || in_array($group->owner_career_id, array_column($editor->careers($context, $term, $campus, $modality), 'id'), true), 403);
+            $this->groupId = $toggle && $this->groupId === $group->id ? '' : $group->id;
+
+            return;
+        }
+
         abort_unless($editor->inSemester($context, $term, $campus, $modality, $this->selection(), $group->id), 403);
 
         $this->groupId = $toggle && $this->groupId === $group->id ? '' : $group->id;
         $this->view = 'semestre';
+    }
+
+    /**
+     * «Por materia»: abre una materia de la lista (sus grupos en cualquier carrera); abrirla otra vez la cierra.
+     */
+    public function chooseSubject(string $subjectId): void
+    {
+        $this->subjectId = $this->subjectId === $subjectId ? '' : $subjectId;
     }
 
     public function clearSelection(): void
@@ -297,11 +349,19 @@ new #[Title('Horarios')] class extends Component
         [$term, $campus, $editor, $context, $modality] = $this->context();
         $data = $editor->editor($context, $term, $campus, $modality, [...$this->selection(), 'group' => $this->groupId, 'view' => $this->view, 'teacher' => $this->teacherId, 'room' => $this->roomId]);
 
+        if ($this->view === 'materia') {
+            $data = [...$this->byMaterial($context, $term, $campus, $modality), ...$data];
+        }
+
         if ($data['board'] !== null) {
-            $this->groupId = $this->view === 'semestre' && $data['selected'] === null ? '' : $this->groupId;
+            $this->groupId = in_array($this->view, ['semestre', 'materia'], true) && $data['selected'] === null ? '' : $this->groupId;
             $this->semester = (string) $data['semester'];
             $this->teacherId = $this->view === 'docente' ? ($data['person']['id'] ?? '') : $this->teacherId;
             $this->roomId = $this->view === 'salon' ? ($data['person']['id'] ?? '') : $this->roomId;
+        }
+
+        if ($this->view === 'materia' && $data['board'] === null) {
+            $this->groupId = '';
         }
 
         $days = isset($data['grid']) ? array_column($data['grid']->days, 'day') : [1];
@@ -323,11 +383,43 @@ new #[Title('Horarios')] class extends Component
     }
 
     /**
-     * @return array{career: string, plan: string, semester: string}
+     * @return array{career: string, plan: string, semester: string}|array{career: string, plan: string, semester: string, via: string}
      */
     private function selection(): array
     {
-        return ['career' => $this->careerId, 'plan' => $this->planId, 'semester' => $this->semester];
+        $selection = ['career' => $this->careerId, 'plan' => $this->planId, 'semester' => $this->semester];
+
+        // «Por materia»: la semana es el semestre de la carrera dueña del grupo elegido (D2), no una carrera elegida.
+        return $this->view === 'materia' ? [...$selection, 'via' => $this->groupId] : $selection;
+    }
+
+    /**
+     * «Por materia» (D2): la lista de materias del departamento con su buscador y, de la materia abierta, sus grupos en
+     * cualquier carrera. Con la semana vacía (sin grupo elegido) lo demás de la página queda en sus valores vacíos.
+     *
+     * @return array<string, mixed>
+     */
+    private function byMaterial(Actor $context, Term $term, Campus $campus, Modality $modality): array
+    {
+        $subjects = app(DepartmentSubjectsQuery::class);
+        $materiaGroups = [];
+
+        if ($this->subjectId !== '') {
+            try {
+                $materiaGroups = $subjects->groups($context, $term, $campus, $modality, $this->subjectId);
+            } catch (ModelNotFoundException) {
+                $this->subjectId = '';
+            }
+        }
+
+        $materias = $subjects->subjects($context, $term, $campus, $modality, $this->subjectSearch);
+
+        return [
+            'materias' => $materias,
+            'materiaGroups' => $materiaGroups,
+            'materiaGroupCount' => array_sum(array_column($materias, 'groups')),
+            'materiaUnscheduled' => array_sum(array_column($materias, 'unscheduled')),
+        ];
     }
 
     /**

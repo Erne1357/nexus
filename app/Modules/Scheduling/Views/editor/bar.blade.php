@@ -8,7 +8,7 @@
 @php
     $swatch = 'inline-grid h-5 w-5 shrink-0 place-items-center rounded-selector border';
 @endphp
-@if ($view === 'semestre' && $selected)
+@if (in_array($view, ['semestre', 'materia'], true) && $selected)
     @php($done = $selected['placed_hours'] >= $selected['required_hours'])
     <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-box border border-primary bg-base-100 px-3 py-2" data-testid="selection-bar">
         <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-medium">

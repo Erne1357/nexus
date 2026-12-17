@@ -719,13 +719,13 @@ describe('jefe del departamento de la materia', function () {
     it('coloca las sesiones de los grupos de su departamento, y los de otro departamento los ve de solo lectura', function () {
         $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cb->id])->create();
 
-        $page = editorAs($jefe)->call('pick', $this->calcGroup->id)->call('place', $this->calcGroup->id, 4, '13:00');
+        // D1/D2: sin carreras propias abre en «Por materia»; ahí elige los grupos que su departamento imparte.
+        $page = editorAs($jefe)->assertSet('view', 'materia')->call('pick', $this->calcGroup->id)->call('place', $this->calcGroup->id, 4, '13:00');
 
         expect(editorSessionsOf($this->calcGroup))->toBe(['4 13:00-14:00 teoria']);
 
-        $page->call('pick', $this->dataGroup->id)->assertSee('Solo lectura');
-
         $page->call('place', $this->dataGroup->id, 4, '13:00')->assertForbidden();
+        editorAs($jefe)->call('pick', $this->dataGroup->id)->assertForbidden();
     });
 
     it('asigna un salón desde el cajón de la sesión, el cajón vuelve a leer el validador y la semana lo muestra', function () {
@@ -735,7 +735,7 @@ describe('jefe del departamento de la materia', function () {
         $blockOf = fn (Testable $page) => domOf($page)->querySelector('[data-testid=week] [data-session="'.$session->id.'"]');
         $checksOf = fn (Testable $drawer): string => textOf(domOf($drawer)->querySelector('[aria-labelledby=session-checks-title]'));
 
-        $page = editorAs($jefe);
+        $page = editorAs($jefe)->call('pick', $this->calcGroup->id);
         $drawer = editorDrawerAs($jefe, SESSION_DRAWER)->dispatch('open-session', id: $session->id)
             ->assertSee('Salón actual')
             ->assertSee('Salones sugeridos')
@@ -843,7 +843,7 @@ describe('modalidad', function () {
     it('M1: un semestre que mezcla modalidades sigue la elegida en el select «Modalidad»', function () {
         modalityOf('EAD')->update(['is_active' => true]);
         $ead = editorGroup($this->calculus, 'E', ['modality_id' => modalityOf('EAD')->id]);
-        $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cb->id])->create();
+        $jefe = User::factory()->withRole(Role::Subdireccion)->create();
 
         $presencial = editorAs($jefe, ['carrera' => $this->isc->id, 'modalidad' => 'PRES'])
             ->assertSeeHtml('data-testid="modality-scope"');
@@ -1027,4 +1027,97 @@ it('no dispara consultas de más al pintar, elegir, colocar ni abrir un cajón, 
         ->and($place)->toBeLessThanOrEqual(110)
         ->and($openSession)->toBeLessThanOrEqual(43) // con la sección del salón y sus sugerencias (tarea 3.7)
         ->and($openGroup)->toBeLessThanOrEqual(20); // con el perfil de su modalidad y los campus a los que se puede cambiar (M8)
+});
+
+describe('Por materia (D1, D2)', function () {
+    beforeEach(function () {
+        $this->cbJefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cb->id])->create();
+    });
+
+    it('la vista Por materia lista las materias del departamento', function () {
+        $page = editorAs($this->cbJefe, ['vista' => 'materia'])->assertOk()
+            ->assertSee('Mis materias')
+            ->assertSee('ACF-0904')
+            ->assertSee('Cálculo Vectorial')
+            ->assertDontSee('AED-1026');
+
+        expect(textOf(domOf($page)->querySelector('[data-subject="'.$this->calculus->id.'"]')))->toContain('1 grupo')->toContain('1 sin horario');
+
+        $page->set('subjectSearch', 'zzz')->assertSee('Ninguna materia coincide')->assertDontSee('ACF-0904');
+        $page->set('subjectSearch', 'vectorial')->assertSee('ACF-0904');
+    });
+
+    it('abrir una materia muestra sus grupos en cualquier carrera, con su carrera, semestre y docente', function () {
+        $other = editorGroup($this->calculus, 'Z', ['owner_career_id' => $this->iind->id, 'study_plan_id' => StudyPlan::factory()->create(['career_id' => $this->iind->id])->id, 'semester' => 1]);
+
+        $page = editorAs($this->cbJefe, ['vista' => 'materia'])->call('chooseSubject', $this->calculus->id);
+        $groups = textOf(domOf($page)->querySelector('[data-testid=subject-groups]'));
+
+        expect($groups)->toContain('ACF-0904 · A')->toContain('ISC')->toContain('Semestre 3')
+            ->toContain('ACF-0904 · Z')->toContain('IIND')->toContain('Semestre 1')->toContain('Sin docente');
+
+        $page->call('chooseSubject', $this->calculus->id)->assertDontSeeHtml('data-testid="subject-groups"');
+    });
+
+    it('al elegir un grupo de carrera ajena muestra el semestre de su carrera dueña, con los demás grupos atenuados y el elegido editable (HC-03)', function () {
+        $dataSession = GroupSession::factory()->for($this->dataGroup)->on(1, '07:00', '09:00')->create();
+
+        $page = editorAs($this->cbJefe, ['vista' => 'materia'])->call('pick', $this->calcGroup->id);
+
+        expect($page->viewData('career')->code)->toBe('ISC')
+            ->and($page->viewData('selected')['id'])->toBe($this->calcGroup->id)
+            ->and($page->viewData('canPlace'))->toBeTrue()
+            ->and(array_column($page->viewData('groups'), 'id'))->toContain($this->dataGroup->id)
+            ->and(textOf(domOf($page)->querySelector('[data-testid=subject-context]')))->toContain('ISC')->toContain('Semestre 3')->toContain('HC-03')
+            ->and(domOf($page)->querySelector('[data-testid=week] [data-session="'.$dataSession->id.'"]'))->not->toBeNull();
+
+        $page->call('place', $this->calcGroup->id, 2, '09:00');
+
+        expect(editorSessionsOf($this->calcGroup))->toBe(['2 09:00-10:00 teoria']);
+    });
+
+    it('quien no tiene carreras propias abre en Por materia', function () {
+        editorAs($this->cbJefe)->assertSet('view', 'materia')->assertSee('Mis materias')->assertSeeHtml('data-testid="subject-prompt"');
+    });
+
+    it('quien tiene carreras propias abre en el semestre', function () {
+        editorAs($this->coordinator)->assertSet('view', 'semestre');
+    });
+
+    it('un enlace ?grupo= a una carrera ajena abre Por materia con el grupo, no un 403 (Review Focus 4)', function () {
+        $page = editorAs($this->cbJefe, ['grupo' => $this->calcGroup->id])->assertOk();
+
+        $page->assertSet('view', 'materia')->assertSet('subjectId', $this->calculus->id)->assertSet('groupId', $this->calcGroup->id);
+
+        expect($page->viewData('selected')['id'])->toBe($this->calcGroup->id)
+            ->and($page->viewData('career')->code)->toBe('ISC');
+    });
+
+    it('un enlace ?grupo= a un grupo de su propia carrera abre el semestre de siempre', function () {
+        editorAs($this->coordinator, ['grupo' => $this->calcGroup->id])->assertSet('view', 'semestre')->assertSet('careerId', $this->isc->id);
+    });
+
+    it('cambiar de Materia a Semestre con un grupo de carrera ajena lo suelta; si ves su carrera, la sigue', function () {
+        $page = editorAs($this->cbJefe, ['vista' => 'materia'])->call('pick', $this->calcGroup->id)->call('setView', 'semestre');
+        $page->assertSet('groupId', '');
+
+        $admin = User::factory()->admin()->create();
+        editorAs($admin, ['vista' => 'materia'])->call('pick', $this->calcGroup->id)->call('setView', 'semestre')
+            ->assertSet('careerId', $this->isc->id)->assertSet('groupId', $this->calcGroup->id);
+    });
+
+    it('negativa de alcance: otro departamento u otra carrera no ve las materias ni elige los grupos de Por materia', function () {
+        $sc = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
+
+        editorAs($sc, ['vista' => 'materia'])->assertDontSee('ACF-0904')->assertSee('AED-1026');
+        $iind = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $this->iind->id])->create();
+        editorAs($iind, ['vista' => 'materia'])->call('pick', $this->calcGroup->id)->assertForbidden();
+        editorAs($this->cbJefe, ['vista' => 'materia'])->call('pick', $this->dataGroup->id)->assertForbidden();
+        // Ni forzando el grupo por la URL se abre la semana de un grupo que no imparte ni ve.
+        editorAs($this->cbJefe, ['vista' => 'materia', 'grupo' => $this->dataGroup->id])->assertForbidden();
+    });
+
+    it('negativa de alcance: el docente no entra a Por materia', function () {
+        editorAs(User::factory()->withRole(Role::Docente)->create(), ['vista' => 'materia'])->assertForbidden();
+    });
 });
