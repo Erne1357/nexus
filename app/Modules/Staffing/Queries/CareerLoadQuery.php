@@ -68,6 +68,7 @@ final class CareerLoadQuery
                 'subject' => fn ($query) => $query->withTrashed(),
                 'department' => fn ($query) => $query->withTrashed(),
                 'teachingDepartment' => fn ($query) => $query->withTrashed(),
+                'teacher:id,name',
                 'sessions' => fn ($query) => $query->where('is_active', true)->with('room:id,code')->orderBy('day')->orderBy('starts_at'),
             ])
             ->get();
@@ -100,6 +101,7 @@ final class CareerLoadQuery
                             'starts_at' => $session->starts_at,
                             'ends_at' => $session->ends_at,
                             'room' => $session->room?->code,
+                            'room_id' => $session->room_id,
                             'virtual' => $session->kind === SessionKind::Virtual,
                         ])),
                     ])->all(),

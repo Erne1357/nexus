@@ -54,7 +54,7 @@ final readonly class CareerLoad
         $needle = self::fold(trim($search));
 
         return array_values(array_filter($this->subjects, function (CareerLoadSubject $subject) use ($semester, $segment, $needle): bool {
-            $codes = implode(' ', array_map(fn (array $row): string => $row['group']->code, $subject->groups));
+            $codes = implode(' ', array_map(fn (array $row): string => $row['group']->code.' '.$row['group']->teacher?->name, $subject->groups));
 
             return ($semester === '' || $semester === 'todos' || (string) $subject->semester === $semester)
                 && ($segment !== 'con-observacion' || $subject->observation !== null)
