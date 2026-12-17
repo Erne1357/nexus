@@ -103,6 +103,7 @@ use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
 use App\Modules\Staffing\Queries\HomeDestinationQuery;
+use App\Modules\Staffing\Queries\LoadValidationPanelsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
@@ -158,12 +159,27 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        // `scoped` (Octane): lo leído para «Mi puesto» vale para una petición.
+        $this->app->scoped(LoadValidationPanelsQuery::class);
         $this->app->bind(PendingPlacements::class, ChosenAlternativePlacementsQuery::class);
         $this->app->bind(TeacherWeeklyLoad::class, TeacherWeeklyLoadQuery::class);
         $this->app->bind(SelectionQueueMembership::class, SelectionQueueMembershipQuery::class);
         $this->app->bind(SelectionCsvHours::class, SelectionCsvHoursQuery::class);
         // SEL-23: el Inicio del docente en su orden de selección es la Oferta, no el mapa (Scheduling no importa Staffing).
         $this->app->bind(HomeDestination::class, HomeDestinationQuery::class);
+    }
+
+    /**
+     * «Mi puesto» (MN-12, tarea 1.229): el jefe y el JPD ven sus grupos por revisar, las observaciones de coordinación por
+     * atender y los grupos que cambiaron después de revisarlos, con «Grupos revisados»; la coordinadora, validar su
+     * carga o que cambió desde que la validó, con «Observaciones atendidas». LoadValidationPanelsQuery aplica el alcance.
+     */
+    public function positionPanels(): array
+    {
+        return [
+            'pending' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->pending($context)],
+            'progress' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->progress($context)],
+        ];
     }
 
     public function boot(): void
@@ -228,9 +244,11 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Carga por docente', 'staffing.teacher-loads', 'o-user-group', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::TeacherLoadView)),
             new NavigationItem('Validar la carga', 'staffing.validation.career', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu carrera y la validas cuando termines. Se abre con la carga en curso.',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationCareer)
                     && ! $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Validar la carga', 'staffing.validation.department', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu departamento y la validas cuando termines. Se abre con la carga en curso; mientras, consúltala en «Carga actual».',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Mi carga', 'staffing.my-load', 'o-calendar-days', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::MyLoadView)),
