@@ -13,13 +13,15 @@ use App\Modules\Staffing\Models\LoadValidation;
  */
 final readonly class DepartmentLoadReview
 {
-    public const array SEGMENTS = ['por-revisar', 'revisados', 'con-observacion', 'todos'];
+    public const array SEGMENTS = ['por-revisar', 'revisados', 'con-observacion', 'todos', 'cambiaron'];
 
     /**
      * @param  array<string, LoadGroupReview>  $marks  por id de grupo no cancelado, con quien revisó
      * @param  list<LoadObservation>  $observations  visibles (pendientes y atendidas) de este departamento
      * @param  array<string, LoadValidation>  $careerValidations  la última de cada carrera con grupos aquí, por clave de carrera
      * @param  list<string>  $ownCareerCodes  las claves de las carreras del departamento (`Career::department_id`)
+     * @param  array<string, list<string>>  $changes  VC-08: por id de grupo con marca, lo que cambió desde que se revisó
+     * @param  array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}|null  $validationChanges  VC-08: lo que cambió desde la validación vigente; null sin validación
      */
     public function __construct(
         public CurrentLoad $load,
@@ -28,6 +30,8 @@ final readonly class DepartmentLoadReview
         public array $careerValidations,
         public ?LoadValidation $validation,
         public array $ownCareerCodes = [],
+        public array $changes = [],
+        public ?array $validationChanges = null,
     ) {}
 
     public function total(): int
@@ -92,6 +96,56 @@ final readonly class DepartmentLoadReview
         return $out;
     }
 
+    /**
+     * VC-08: cuántos grupos revisados cambiaron después de su marca.
+     */
+    public function changedCount(): int
+    {
+        return count($this->changes);
+    }
+
+    /**
+     * VC-08: lo que cambió desde la validación vigente; vacío si no hay validación o todo sigue igual.
+     *
+     * @return list<array{label: string, details: list<string>}>
+     */
+    public function validationChangeLines(): array
+    {
+        if ($this->validationChanges === null) {
+            return [];
+        }
+
+        $lines = [];
+
+        foreach ($this->load->subjects as $subject) {
+            foreach ($subject->groups as $row) {
+                $id = (string) $row->group->getKey();
+                $label = $subject->subject->code.' · '.$row->group->code;
+
+                if (isset($this->validationChanges['changed'][$id])) {
+                    $lines[] = ['label' => $label, 'details' => $this->validationChanges['changed'][$id]];
+                } elseif (in_array($id, $this->validationChanges['added'], true)) {
+                    $lines[] = ['label' => $label, 'details' => ['Grupo nuevo']];
+                }
+            }
+        }
+
+        foreach ($this->validationChanges['canceled_text'] as $text) {
+            $lines[] = ['label' => $text, 'details' => []];
+        }
+
+        return $lines;
+    }
+
+    /**
+     * VC-08: si algo cambió desde la validación vigente.
+     */
+    public function changedSinceValidation(): bool
+    {
+        return $this->validationChanges !== null
+            && ($this->validationChanges['changed'] !== [] || $this->validationChanges['added'] !== [] || $this->validationChanges['canceled'] !== []);
+    }
+
     public function pendingObservations(): int
     {
         return count(array_filter($this->observations, fn (LoadObservation $observation): bool => $observation->isPending()));
@@ -137,7 +191,7 @@ final readonly class DepartmentLoadReview
      * Una fila por grupo: los filtros rápidos, la carrera y la búsqueda de «Carga actual» (CurrentLoad::filtered) y
      * después el segmento. `checks` es lo que Nexus ya sabe del grupo; vacío significa «Todo en orden».
      *
-     * @return list<array{subject: CurrentLoadSubject, row: CurrentLoadGroup, mark: ?LoadGroupReview, observation: ?LoadObservation, checks: list<array{tone: 'warning'|'error', label: string, rule?: string, message?: string}>}>
+     * @return list<array{subject: CurrentLoadSubject, row: CurrentLoadGroup, mark: ?LoadGroupReview, changes: ?list<string>, observation: ?LoadObservation, checks: list<array{tone: 'warning'|'error', label: string, rule?: string, message?: string}>}>
      */
     public function rows(string $segment, string $state, string $career, string $search): array
     {
@@ -151,6 +205,7 @@ final readonly class DepartmentLoadReview
                 $visible = match ($segment) {
                     'por-revisar' => $mark === null,
                     'revisados' => $mark !== null,
+                    'cambiaron' => isset($this->changes[$row->group->getKey()]),
                     'con-observacion' => $observation !== null,
                     default => true,
                 };
@@ -160,6 +215,7 @@ final readonly class DepartmentLoadReview
                         'subject' => $subject,
                         'row' => $row,
                         'mark' => $mark,
+                        'changes' => $this->changes[$row->group->getKey()] ?? null,
                         'observation' => $observation,
                         'checks' => $this->checks($subject, $row),
                     ];

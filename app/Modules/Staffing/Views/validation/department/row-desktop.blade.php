@@ -36,6 +36,7 @@
                 <x-core::status-badge tone="warning" icon="o-flag" :label="$line['observation']->career?->code.': '.$line['observation']->kind->label()" data-testid="observation-badge" />
             @endif
         </div>
+        @include('staffing::validation.department.changed')
     </td>
     <td class="@container">
         <div class="flex flex-col gap-1 text-sm @min-[280px]:flex-row @min-[280px]:flex-wrap @min-[280px]:items-center @min-[280px]:gap-x-4">

@@ -31,7 +31,7 @@ use Mary\Traits\Toast;
 /**
  * Validar la carga del departamento (tarea 1.94, VC-02 y VC-03; maqueta 2-depto-b «Tabla de revisión»): el jefe y el
  * JPD revisan grupo por grupo la carga actual de su departamento (marcan «revisado» uno, varios o con el teclado),
- * corrigen en el cajón del grupo (lo que corrigen queda revisado, VC-S3), atienden las observaciones de las
+ * corrigen en el cajón del grupo (lo que corrigen queda revisado, VC-S3; si el grupo cambia después de revisarlo dice «Cambió», VC-08), atienden las observaciones de las
  * coordinaciones y validan, con confirmación si quedan grupos sin revisar. Lee con DepartmentLoadReviewQuery y escribe
  * con las Actions de Staffing/Validation, que no autorizan: cada método vuelve a revisar el departamento con
  * DepartmentLoadReviewQuery::departmentsFor (StaffingPermission::LoadValidationDepartment con el departamento, en todos
@@ -141,16 +141,16 @@ new #[Title('Validar la carga')] class extends Component
 
     /**
      * Un enlace de «Lo que falta» del panel: deja a la vista justo esos grupos (todo el departamento, sin otros filtros).
-     * `pending` es «Por revisar»; los demás son los valores de `estado`. Tocarlo otra vez quita el filtro.
+     * `por-revisar` es «Por revisar» y `cambiaron` «Cambiaron después de revisarlos» (VC-08); los demás son los valores de `estado`. Tocarlo otra vez quita el filtro.
      */
     public function showMissing(string $key): void
     {
         $this->q = '';
         $this->carrera = '';
 
-        if ($key === 'por-revisar') {
+        if ($key === 'por-revisar' || $key === 'cambiaron') {
             $this->estado = 'todos';
-            $this->revision = 'por-revisar';
+            $this->revision = $this->revision === $key && $key === 'cambiaron' ? 'todos' : $key;
 
             return;
         }
@@ -220,17 +220,12 @@ new #[Title('Validar la carga')] class extends Component
         }
     }
 
-    /** VC-S3: el cajón del grupo guardó algo (horario, salón, cupo, espacio o docente): corregirlo lo deja revisado. */
+    /**
+     * El cajón del grupo guardó algo: la página solo se vuelve a pintar. Marcar el grupo revisado (VC-S3) y renovar su huella
+     * (VC-08) lo hace el propio cajón al guardar en modo revisión (`reviewing`), una sola vez.
+     */
     #[On('current-load-changed')]
-    public function corrected(?string $groupId = null): void
-    {
-        if ($groupId === null || $this->departmentId === null) {
-            return;
-        }
-
-        $this->authorizedScope(app(DepartmentLoadReviewQuery::class));
-        app(MarkGroupsReviewed::class)->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, $this->departmentId, [$groupId]);
-    }
+    public function refreshAfterDrawer(): void {}
 
     /** VC-02: abre «Marcar atendida» de una observación pendiente de este departamento. */
     public function openResolve(string $observationId, DepartmentLoadReviewQuery $query): void

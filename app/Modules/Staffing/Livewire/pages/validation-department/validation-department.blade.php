@@ -94,6 +94,13 @@
                 </p>
             @endif
 
+            @if ($activeSegment === 'cambiaron')
+                <p class="flex flex-wrap items-center gap-2 text-sm" data-testid="active-changed">
+                    <span class="text-neutral">Mostrando solo:</span>
+                    <button type="button" class="btn btn-sm max-md:h-11" wire:click="$set('revision', 'todos')" aria-label="Quitar el filtro Cambiaron después de revisarlos">Cambiaron después de revisarlos <x-icon name="o-x-mark" class="h-4 w-4" aria-hidden="true" /></button>
+                </p>
+            @endif
+
             @if ($subjectBatch > 0)
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-field border border-base-300 bg-base-200 px-3 py-2 text-sm" data-testid="subject-batch">
                     <span>Todos los grupos de esta lista son de la misma materia.</span>

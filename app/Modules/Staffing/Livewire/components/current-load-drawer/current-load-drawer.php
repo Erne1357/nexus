@@ -14,11 +14,13 @@ use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Actions\UnassignTeacher;
 use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
+use App\Modules\Staffing\Models\LoadGroupReview;
 use App\Modules\Staffing\Models\StaffingRanking;
 use App\Modules\Staffing\Queries\AssignmentBoardQuery;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
 use App\Modules\Staffing\Queries\GroupRankingQuery;
+use App\Modules\Staffing\Queries\LoadChangesQuery;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -309,6 +311,10 @@ new class extends Component
             $chosen = ['id' => $teacher->id, 'name' => $teacher->name, 'position' => $position, 'size' => $size];
         }
 
+        // VC-08: en modo revisión, lo que cambió en el grupo desde que se revisó.
+        $review = $this->reviewing ? LoadGroupReview::query()->where('group_id', $group->id)->first() : null;
+        $changes = $review === null ? [] : (app(LoadChangesQuery::class)->sinceReviews(collect([$review]), collect([$group]))[$group->id] ?? []);
+
         $capacityChanged = $this->capacity !== (string) $group->capacity;
         $spaceChanged = $this->space !== (string) $group->subject->required_space?->value;
         $teacherChanged = $this->removing || $this->newTeacher !== '';
@@ -328,6 +334,7 @@ new class extends Component
             'top' => $ranking === null ? [] : array_slice($ranking->eligible(), 0, 5),
             'chosen' => $chosen,
             'needsReason' => $this->removing || ($chosen !== null && $chosen['position'] !== 1),
+            'changes' => $changes === [] ? null : implode(' · ', $changes),
             'dirty' => $schedule['dirty'] || $capacityChanged || $spaceChanged || $teacherChanged,
         ];
     }

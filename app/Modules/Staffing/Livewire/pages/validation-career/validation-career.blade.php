@@ -3,7 +3,7 @@
     la carrera y la modalidad; la guía; los filtros en un renglón (segmentado «Todas» / «Con observación», semestre y búsqueda);
     un renglón por materia con sus grupos en sublíneas (horario con salón, docente y lugares, de solo lectura: D2) y el menú
     «Acciones ▾» («Dejar observación», «Cambiar quién la imparte»); a la derecha (arriba en el teléfono) el panel «Tu
-    validación» (`staffing::validation.career.panel`). La observación va en un cajón y la confirmación de validar en un modal
+    validación» (`staffing::validation.career.panel`). VC-08 (1.228): el segmento «Cambiaron» y la chapa «Cambió» de la materia y del grupo aparecen cuando algo cambió desde la validación. La observación va en un cajón y la confirmación de validar en un modal
     (ADR-0023). Todo sale de CareerLoadQuery; la materia, sus grupos y su menú son los parciales `staffing::validation.career.*`.
 --}}
 <div class="space-y-5" data-testid="validation-career-page">
@@ -43,6 +43,9 @@
                     <div role="group" aria-label="Segmento" class="join" data-testid="segments">
                         <button type="button" wire:click="$set('segmento', 'todas')" aria-pressed="{{ $segmento === 'todas' ? 'true' : 'false' }}" @class(['btn join-item h-10 min-h-10 text-[12.5px] max-md:h-11', 'btn-primary' => $segmento === 'todas', 'border-base-300 bg-base-100' => $segmento !== 'todas'])>Todas <span class="font-mono tabular-nums">{{ count($board->subjects) }}</span></button>
                         <button type="button" wire:click="$set('segmento', 'con-observacion')" aria-pressed="{{ $segmento === 'con-observacion' ? 'true' : 'false' }}" @class(['btn join-item h-10 min-h-10 text-[12.5px] max-md:h-11', 'btn-primary' => $segmento === 'con-observacion', 'border-base-300 bg-base-100' => $segmento !== 'con-observacion'])>Con observación <span class="font-mono tabular-nums">{{ $withObservation }}</span></button>
+                        @if ($changedSubjects > 0 || $segmento === 'cambiaron')
+                            <button type="button" wire:click="$set('segmento', 'cambiaron')" aria-pressed="{{ $segmento === 'cambiaron' ? 'true' : 'false' }}" data-testid="segment-cambiaron" @class(['btn join-item h-10 min-h-10 text-[12.5px] max-md:h-11', 'btn-primary' => $segmento === 'cambiaron', 'border-base-300 bg-base-100' => $segmento !== 'cambiaron'])>Cambiaron <span class="font-mono tabular-nums">{{ $changedSubjects }}</span></button>
+                        @endif
                     </div>
                     <div class="w-full min-w-0 md:w-44">
                         <x-select wire:model.live="semestre" :options="$semesterOptions" aria-label="Semestre" data-testid="semester" />

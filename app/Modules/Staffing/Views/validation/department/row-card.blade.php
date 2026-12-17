@@ -42,6 +42,7 @@
             <span class="inline-flex items-center gap-1 font-mono font-semibold tabular-nums" data-testid="card-capacity-{{ $group->code }}"><x-icon name="o-users" class="h-4 w-4" aria-hidden="true" />{{ $group->capacity }}<span class="font-sans font-normal">lugares</span></span>
             @include('staffing::validation.department.teacher')
         </div>
+        @include('staffing::validation.department.changed')
         @include('staffing::validation.department.checks', ['errorsOnly' => true])
         <div class="-ms-1 flex flex-wrap items-center gap-1 pt-1">
             @include('staffing::validation.department.review-mark', ['compact' => true])

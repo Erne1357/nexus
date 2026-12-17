@@ -5,7 +5,7 @@
     columna, «Horario» (los mismos campos del cajón del editor de horarios, `<x-scheduling::group-schedule-fields>`),
     «Cupo» (stepper, cuántos caben en su salón y de qué carrera es), «Espacio de la materia», «Docente» (el actual con
     «Quitar»; «Cambiar de docente» plegado con el ranking y la búsqueda; motivo de HC-16 o de quitar) y, si hay `$changes`
-    (lo llena la fila 1.228), la línea «Cambió …». Un pie fijo con «Cancelar» y un solo «Guardar» (en modo revisión,
+    (VC-08, fila 1.228: lo que cambió desde la última revisión), la línea «Cambió …». Un pie fijo con «Cancelar» y un solo «Guardar» (en modo revisión,
     «Guardar y marcar revisado»). Todo sale de las Queries y Actions del componente; aquí solo se pinta.
 --}}
 <div>
@@ -32,7 +32,7 @@
                 @endif
 
                 @isset($changes)
-                    <p class="mx-5 mt-4 flex items-start gap-2 text-sm text-warning" data-testid="load-drawer-changed"><x-icon name="o-pencil-square" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />Cambió {{ $changes }}</p>
+                    <p class="mx-5 mt-4 flex items-start gap-2 rounded-field bg-warning/15 px-3 py-2 text-sm text-base-content" data-testid="load-drawer-changed"><x-icon name="o-pencil-square" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Cambió desde la última revisión: {{ $changes }}</span></p>
                 @endisset
 
                 <div class="flex-1" data-testid="group-schedule">

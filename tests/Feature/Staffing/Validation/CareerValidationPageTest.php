@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
@@ -13,6 +14,9 @@ use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Scheduling\Enums\GroupStatus;
+use App\Modules\Scheduling\Models\Group;
+use App\Modules\Staffing\Actions\Validation\ValidateCareerLoad;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Models\LoadObservation;
 use App\Modules\Staffing\Models\LoadValidation;
@@ -266,4 +270,101 @@ it('el panel se ve bien ya validada', function () {
         ->assertSeeText('por '.$this->coordinator->name)
         ->assertSee('Validar de nuevo')
         ->assertDontSee('Sin validar');
+});
+
+describe('VC-08: «Cambió» después de validar', function () {
+    beforeEach(function () {
+        $this->validateCareer = fn () => app(ValidateCareerLoad::class)->handle($this->coordinator, $this->world->term->id, modalityOf('PRES')->id, $this->isc);
+        $this->page = fn (array $query = []) => Livewire::withQueryParams($query)->actingAs($this->coordinator)->test('staffing::pages.validation-career');
+    });
+
+    it('la validación guarda la huella de cada grupo de la carrera', function () {
+        $validation = ($this->validateCareer)();
+
+        expect(array_keys($validation->snapshot['groups']))->toEqualCanonicalizing([$this->pooB->id, $this->pooC->id]);
+    });
+
+    it('sin cambios no dice «Cambió» y el botón sigue en contorno', function () {
+        ($this->validateCareer)();
+
+        $page = ($this->page)()->assertDontSeeText('cambió desde entonces')->assertDontSeeHtml('data-testid="segment-cambiaron"');
+
+        expect(domOf($page)->querySelector('[data-testid="validate"]')?->getAttribute('class'))->toContain('btn-outline');
+    });
+
+    it('un grupo que cambió después de validar: chapa en la materia y el grupo con el detalle, segmento, panel y «Validar de nuevo» primario', function () {
+        ($this->validateCareer)();
+        $this->pooC->update(['capacity' => 40]);
+
+        $page = ($this->page)()
+            ->assertSeeText('Validada')
+            ->assertSeeText('cambió desde entonces')
+            ->assertSeeHtml('data-testid="subject-changed"')
+            ->assertSeeHtml('data-testid="group-changed"')
+            ->assertSeeText('Cupo 30 → 40')
+            ->assertSeeHtml('data-testid="segment-cambiaron"')
+            ->assertSeeHtml('data-testid="panel-changed-subjects"')
+            ->assertSeeText('sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.');
+
+        expect(domOf($page)->querySelector('[data-testid="validate"]')?->getAttribute('class'))->toContain('btn-primary');
+
+        $page->set('segmento', 'cambiaron')->assertSeeText('Programación Orientada a Objetos')->assertDontSeeText('Redes de Computadoras');
+    });
+
+    it('un cambio de docente, salón o espacio después de validar no marca a la coordinadora', function () {
+        ($this->validateCareer)();
+        $this->pooB->update(['teacher_id' => $this->world->teacher('Ana Pérez')->id]);
+        $this->poo->forceFill(['required_space' => RequiredSpace::Laboratorio])->save();
+
+        ($this->page)()->assertDontSeeText('cambió desde entonces')->assertDontSeeHtml('data-testid="subject-changed"');
+    });
+
+    it('el cambio de horario marca la materia; el grupo lleva solo el detalle, sin repetir la chapa', function () {
+        ($this->validateCareer)();
+        $this->pooC->sessions()->update(['starts_at' => '10:00', 'ends_at' => '11:00']);
+
+        $dom = domOf(($this->page)());
+
+        expect($dom->querySelectorAll('[data-testid="subject-changed"]'))->toHaveCount(1)
+            ->and($dom->querySelector('[data-testid="group-changed"]')?->textContent)->toContain('Horario')
+            ->and($dom->querySelectorAll('[data-testid="group-changed"] .badge'))->toHaveCount(0);
+    });
+
+    it('un grupo nuevo después de validar dice «Grupo nuevo» y uno cancelado, «Se canceló el grupo»', function () {
+        ($this->validateCareer)();
+        $this->world->group($this->poo, $this->isc, 'D', 2, [[2, '07:00', '08:00']]);
+        $this->pooB->update(['status' => GroupStatus::Cancelled]);
+
+        ($this->page)()
+            ->assertSeeText('Grupo nuevo')
+            ->assertSeeHtml('data-testid="panel-canceled"')
+            ->assertSeeText('Se canceló el grupo B');
+    });
+
+    it('cambiar y revertir deja la carga igual: no hay «Cambió»', function () {
+        ($this->validateCareer)();
+        $this->pooC->update(['capacity' => 40]);
+        $this->pooC->update(['capacity' => 30]);
+
+        ($this->page)()->assertDontSeeText('cambió desde entonces');
+    });
+
+    it('«Validar de nuevo» guarda otra validación con la huella de hoy y quita el aviso', function () {
+        ($this->validateCareer)();
+        $this->pooC->update(['capacity' => 40]);
+        $this->travel(1)->minutes();
+
+        ($this->page)()->call('validateLoad')->assertDontSeeText('cambió desde entonces');
+
+        expect(LoadValidation::query()->count())->toBe(2);
+    });
+
+    it('una validación vieja sin huella y sin entradas de bitácora no marca nada', function () {
+        Group::query()->update(['created_at' => now()->subDay()]);
+        $this->travelTo(now()->subHour());
+        LoadValidation::factory()->forCareer($this->isc)->create(['validated_by' => $this->coordinator->id, 'term_id' => $this->world->term->id, 'modality_id' => modalityOf('PRES')->id]);
+        $this->travelBack();
+
+        ($this->page)()->assertOk()->assertSeeText('Validada')->assertDontSeeText('cambió desde entonces');
+    });
 });
