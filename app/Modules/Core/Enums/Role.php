@@ -334,6 +334,23 @@ enum Role: string
     }
 
     /**
+     * Si el puesto es el perfil personal (docente o alumno): su menú lleva solo las entradas de lo suyo (MN-11).
+     */
+    public function isPersonalProfile(): bool
+    {
+        return $this === self::Docente || $this === self::Alumno;
+    }
+
+    /**
+     * Si el alcance del puesto es todo el instituto aunque su nombramiento lleve una unidad (la Subdirección Académica, la
+     * Dirección): el menú por puesto nombra su sección de unidad «Institución» (MN-10).
+     */
+    public function isInstitutional(): bool
+    {
+        return in_array($this, [self::Admin, self::Subdireccion, self::Directivo], true);
+    }
+
+    /**
      * Si el puesto es uno solo por unidad en cada fecha (AZ-S7, AZ-03): lo garantizan las exclusiones
      * `role_assignments_one_jefe`, `role_assignments_one_subdireccion` y `role_assignments_one_directivo`.
      */

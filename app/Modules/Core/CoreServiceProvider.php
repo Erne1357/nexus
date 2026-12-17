@@ -98,6 +98,7 @@ use App\Modules\Core\Models\TermStage;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Navigation\PositionMenu;
 use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
@@ -208,6 +209,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // carga de cada jefe y JPD (MN-06).
         $this->app->scoped(AcademicLoadVisibility::class);
         $this->app->scoped(DepartmentHeadFocus::class);
+        $this->app->scoped(PositionMenu::class);
 
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
