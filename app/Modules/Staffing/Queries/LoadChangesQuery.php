@@ -27,7 +27,7 @@ final class LoadChangesQuery
 
     /**
      * La categoría de cada evento de bitácora sobre un grupo. La coordinadora solo cuenta `group`, `schedule` y `capacity`
-     * (VC-08, supuesto por confirmar); lo que no está aquí no cuenta para ella.
+     * (VC-08, confirmado el 17 de diciembre de 2026); lo que no está aquí no cuenta para ella.
      *
      * @var array<string, string>
      */
