@@ -429,9 +429,9 @@ final class CoreServiceProvider extends ModuleServiceProvider
     {
         return [
             // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio. MN-12: quien no es admin lo
-            // abre desde «Mi puesto» de la columna del menú por puesto, y /resumen lo redirige allá.
+            // abre desde «Mi puesto» de la columna del menú por puesto, y /resumen lo redirige allá; con ese menú la entrada no sale (queda el admin).
             new NavigationItem('Resumen', 'core.summary', 'o-home', NavigationArea::MiEspacio,
-                visible: static fn (Actor $context): bool => $context->activeRole() !== null),
+                visible: static fn (Actor $context): bool => $context->activeRole() !== null && ! $context->activeRole()->usesPositionMenu()),
             new NavigationItem('Campus', 'core.campuses', 'o-building-office-2', NavigationArea::Administracion, group: NavigationGroup::Institucion,
                 ability: 'viewAny', arguments: [Campus::class]),
             new NavigationItem('Modalidades', 'core.modalities', 'o-squares-2x2', NavigationArea::Administracion, group: NavigationGroup::Institucion,

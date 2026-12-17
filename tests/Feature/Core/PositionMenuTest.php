@@ -225,3 +225,23 @@ it('MN-10: si los grupos de arriba no tienen entradas visibles, la sección sale
 
     $this->get(route('core.my-position'))->assertOk();
 });
+
+it('MN-12: «Resumen» no sale con el menú por puesto (lo cubre «Mi puesto») y el admin lo conserva', function (Role $role) {
+    $menu = positionMenuOf(User::factory()->withRole($role, ['campus_id' => $this->campus->id])->create(), $role);
+
+    expect(collect($menu)->flatMap(fn (array $section): array => entryLabels($section['entries']))->all())->not->toContain('Resumen');
+})->with([Role::Docente, Role::Alumno]);
+
+it('MN-12: el admin sigue viendo «Resumen» en su menú', function () {
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    actingAsRole($admin, Role::Admin);
+    $labels = [];
+
+    foreach (app(Navigation::class)->visibleByArea(app(Actor::class)) as $area) {
+        foreach ($area['groups'] as $group) {
+            array_push($labels, ...entryLabels($group['entries']));
+        }
+    }
+
+    expect($labels)->toContain('Resumen');
+});
