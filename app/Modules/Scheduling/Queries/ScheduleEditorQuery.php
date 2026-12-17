@@ -140,21 +140,22 @@ final class ScheduleEditorQuery
 
     /**
      * Dónde abrir un grupo que llega por `?grupo=`: su carrera dueña, retícula y semestre si el actor la ve; si no, la
-     * carrera con cupo que sí ve, en la retícula (la vigente primero) y el semestre donde está su materia. Null si no ve
-     * ninguna carrera donde está el grupo.
+     * carrera con cupo que sí ve, en la retícula (la vigente primero) y el semestre donde está su materia. Si no ve
+     * ninguna carrera donde está el grupo pero sí el grupo (lo imparte su departamento, D1/D2), «Por materia» con su
+     * materia. Null si no ve ni el grupo.
      *
-     * @return array{career: string, plan: string, semester: string}|null
+     * @return array{view: 'semester', career: string, plan: string, semester: string}|array{view: 'subject', subject: string}|null
      */
     public function entryOf(Actor $actor, Term $term, Campus $campus, Modality $modality, Group $group): ?array
     {
         $career = $this->visibleCareerOf($actor, $term, $campus, $modality, $group);
 
         if ($career === null) {
-            return null;
+            return $this->sees($actor, $term, $campus, $group) ? ['view' => 'subject', 'subject' => $group->subject_id] : null;
         }
 
         if ($career === $group->owner_career_id) {
-            return ['career' => $career, 'plan' => $group->study_plan_id, 'semester' => (string) $group->semester];
+            return ['view' => 'semester', 'career' => $career, 'plan' => $group->study_plan_id, 'semester' => (string) $group->semester];
         }
 
         $placement = StudyPlanSubject::query()
@@ -165,7 +166,7 @@ final class ScheduleEditorQuery
             ->orderByDesc('study_plans.is_current')
             ->first(['study_plan_subjects.study_plan_id', 'study_plan_subjects.semester']);
 
-        return ['career' => $career, 'plan' => (string) $placement?->study_plan_id, 'semester' => (string) $placement?->semester];
+        return ['view' => 'semester', 'career' => $career, 'plan' => (string) $placement?->study_plan_id, 'semester' => (string) $placement?->semester];
     }
 
     /**
@@ -190,7 +191,7 @@ final class ScheduleEditorQuery
     /**
      * La carrera, la retícula y el semestre de la selección, y el semestre del tablero; una vez por petición.
      *
-     * @param  array{career: string, plan: string, semester: string}  $selection
+     * @param  array{career: string, plan: string, semester: string, via?: string}  $selection  con `via` (el grupo elegido en «Por materia»), el semestre es el de su carrera dueña
      * @return array{message: ?string, career: ?Career, plans: list<array<string, mixed>>, plan: ?StudyPlan, semesters: list<array<string, mixed>>, semester: int, board: ?array<string, mixed>}
      */
     public function semester(Actor $actor, Term $term, Campus $campus, Modality $modality, array $selection): array
@@ -205,13 +206,13 @@ final class ScheduleEditorQuery
      * Con los grupos del semestre en cada campus de la modalidad (`campusCounts`, la cifra de cada botón de campus).
      *
      * @param  Modality  $modality  la de la página: sus grupos y la semana de un semestre sin grupos
-     * @param  array{career: string, plan: string, semester: string, group: string, view: string, teacher: string, room: string}  $selection
+     * @param  array{career: string, plan: string, semester: string, via?: string, group: string, view: string, teacher: string, room: string}  $selection
      * @return array<string, mixed>
      */
     public function editor(Actor $actor, Term $term, Campus $campus, Modality $modality, array $selection): array
     {
         $careers = $this->careers($actor, $term, $campus, $modality);
-        $semester = $this->semester($actor, $term, $campus, $modality, ['career' => $selection['career'], 'plan' => $selection['plan'], 'semester' => $selection['semester']]);
+        $semester = $this->semester($actor, $term, $campus, $modality, array_intersect_key($selection, array_flip(['career', 'plan', 'semester', 'via'])));
         $base = ['careers' => $careers, ...$semester];
 
         if ($semester['board'] === null) {
@@ -221,7 +222,7 @@ final class ScheduleEditorQuery
         $board = $semester['board'];
         $campusCounts = app(SemesterBoardQuery::class, ['validator' => $this->validator])->campusCounts($term, $modality, $semester['career'], $semester['plan'], $semester['semester']);
         $groups = array_column($board['groups'], null, 'id');
-        $selected = $selection['view'] === 'semestre' ? ($groups[$selection['group']] ?? null) : null;
+        $selected = in_array($selection['view'], ['semestre', 'materia'], true) ? ($groups[$selection['group']] ?? null) : null;
         $chains = array_flip(array_values(array_unique(array_map(fn (array $group): string => $group['subject']['id'], $board['groups']))));
         $teacherOptions = $this->teacherOptions($board['groups']);
         $roomOptions = $this->roomOptions($board['groups']);
@@ -485,6 +486,10 @@ final class ScheduleEditorQuery
         $careers = $this->careers($actor, $term, $campus, $modality);
         $empty = ['message' => null, 'career' => null, 'plans' => [], 'plan' => null, 'semesters' => [], 'semester' => 0, 'board' => null];
 
+        if (array_key_exists('via', $selection)) {
+            return $this->resolveViaGroup($actor, $term, $campus, $modality, $selection['via'], $careers) ?? $empty;
+        }
+
         if ($selection['career'] === '' && $careers === []) {
             return [...$empty, 'message' => 'Este campus no ofrece carreras cuyos horarios puedas ver.'];
         }
@@ -504,6 +509,33 @@ final class ScheduleEditorQuery
         $board = app(SemesterBoardQuery::class, ['validator' => $this->validator])->for($term, $campus, $modality, $career, $plan, $semester, $actor);
 
         return [...$empty, 'career' => $career, 'plans' => $plans, 'plan' => $plan, 'semesters' => $semesters, 'semester' => $semester, 'board' => $board];
+    }
+
+    /**
+     * El semestre de un grupo que se abre desde «Por materia» (D2): su carrera dueña, su retícula y su semestre, aunque el
+     * actor no vea esa carrera por puesto, si su departamento imparte el grupo (DepartmentSubjectsQuery::teaches) o ve la
+     * carrera. Sin grupo, o uno que no puede ver, no hay semana (null).
+     *
+     * @param  list<array{id: string, code: string, name: string}>  $careers
+     * @return array<string, mixed>|null
+     */
+    private function resolveViaGroup(Actor $actor, Term $term, Campus $campus, Modality $modality, string $groupId, array $careers): ?array
+    {
+        $group = $groupId === '' ? null : $this->groupInTerm($term, $groupId);
+
+        if ($group === null || $group->campus_id !== $campus->id || $group->modality_id !== $modality->id
+            || (! in_array($group->owner_career_id, array_column($careers, 'id'), true) && ! app(DepartmentSubjectsQuery::class)->teaches($actor, $term, $campus, $modality, $group->id))) {
+            return null;
+        }
+
+        $career = KeyLookup::findOrFail(Career::query()->withTrashed(), $group->owner_career_id);
+        $plans = $this->navigation->plans($career, $term, $campus, $modality);
+        $plan = $this->navigation->planOrFail($career, $group->study_plan_id, $term, $campus, $modality);
+        $semesters = $this->navigation->semesters($plan, $term, $campus, $modality);
+        $semester = (int) $group->semester;
+        $board = app(SemesterBoardQuery::class, ['validator' => $this->validator])->for($term, $campus, $modality, $career, $plan, $semester, $actor);
+
+        return ['message' => null, 'career' => $career, 'plans' => $plans, 'plan' => $plan, 'semesters' => $semesters, 'semester' => $semester, 'board' => $board];
     }
 
     /**

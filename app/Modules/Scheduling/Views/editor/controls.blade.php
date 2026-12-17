@@ -19,11 +19,26 @@
 <div class="flex flex-wrap items-end gap-x-4 gap-y-3" data-testid="editor-controls">
     <x-core::modality-scope :options="$modalityOptions" :selected="$shownModality->code" class="max-md:w-full md:w-56" />
 
+    @if ($view !== 'materia')
     <div class="max-md:w-full md:min-w-72">
         <x-select label="Carrera" wire:model.live="careerId" :options="$careerOptions" data-testid="editor-career" />
     </div>
+    @endif
 
-    @isset($plan)
+    @if ($view === 'materia')
+        <div class="flex grow flex-wrap items-end gap-x-4 gap-y-3 max-md:w-full">
+            @if ($campusOptions->count() > 1)
+                <fieldset class="fieldset min-w-0 py-0 max-md:w-full" data-testid="editor-campus">
+                    <legend class="fieldset-legend mb-0.5">Campus</legend>
+                    <x-core::campus-filter :options="$campusOptions" :selected="$campusCode" />
+                </fieldset>
+            @endif
+
+            @include('scheduling::editor.view-by')
+        </div>
+    @endif
+
+    @if (isset($plan) && $view !== 'materia')
         <fieldset class="fieldset min-w-0 max-w-full py-0 max-md:w-full">
             <legend class="fieldset-legend mb-0.5">Retícula</legend>
             @if (count($plans) === 1)
@@ -88,14 +103,7 @@
             </fieldset>
         @endif
 
-        <fieldset class="fieldset py-0 max-md:w-full md:ms-auto">
-            <legend class="fieldset-legend mb-0.5">Ver por</legend>
-            <div class="join max-md:flex max-md:w-full" role="group" aria-label="Ver por">
-                @foreach (['semestre' => 'Semestre', 'docente' => 'Docente', 'salon' => 'Salón'] as $value => $label)
-                    <button type="button" wire:click="setView('{{ $value }}')" aria-pressed="{{ $view === $value ? 'true' : 'false' }}" @class([$segment]) data-testid="view-{{ $value }}">{{ $label }}</button>
-                @endforeach
-            </div>
-        </fieldset>
+        @include('scheduling::editor.view-by')
         </div>
-    @endisset
+    @endif
 </div>
