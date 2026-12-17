@@ -202,6 +202,30 @@ final class ScheduleEditorQuery
     }
 
     /**
+     * El horario del grupo como lo edita su cajón (D4, «Cajón del grupo»): un renglón por horario, con las sesiones de
+     * las mismas horas, el mismo tipo y el mismo salón juntas y sus días en orden. Los renglones van por su primer día
+     * y su hora.
+     *
+     * @return list<array{days: list<int>, starts_at: string, ends_at: string, kind: string, room_id: ?string}>
+     */
+    public function scheduleRows(Group $group): array
+    {
+        $rows = [];
+
+        foreach ($group->sessions()->orderBy('day')->orderBy('starts_at')->get(['day', 'starts_at', 'ends_at', 'kind', 'room_id']) as $session) {
+            $snapshot = SessionRules::snapshot($session);
+            $key = implode('|', [$snapshot['starts_at'], $snapshot['ends_at'], $snapshot['kind'], $snapshot['room_id'] ?? '']);
+            $rows[$key] ??= ['days' => [], ...array_diff_key($snapshot, ['day' => true])];
+            $rows[$key]['days'][] = $session->day;
+        }
+
+        $rows = array_values($rows);
+        usort($rows, fn (array $a, array $b): int => [$a['days'][0], $a['starts_at']] <=> [$b['days'][0], $b['starts_at']]);
+
+        return $rows;
+    }
+
+    /**
      * patternDays() de un grupo del semestre con lo que el tablero ya leyó (SemesterBoardQuery), sin otra consulta: lo
      * que la página marca al elegirlo.
      *
