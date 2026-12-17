@@ -4,6 +4,7 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
@@ -142,4 +143,32 @@ it('exige las reglas del editor: HC-04 y la carga editable', function () {
 
     expect(fn () => replaceSessions([$this->a->id => [new SessionCandidate(1, '07:00', '08:00')]]))
         ->toThrow(ValidationException::class, 'no se editan horarios');
+});
+
+it('D9: asignar un salón ajeno a un grupo de lunes a jueves pide 4 renglones con el mismo request_id', function () {
+    roomLoans();
+    $owner = Department::factory()->create(['code' => 'CB']);
+    $foreign = Room::factory()->create(['building_id' => $this->room->building_id, 'department_id' => $owner->id, 'code' => 'CB-705']);
+
+    replaceSessions([$this->a->id => array_map(fn (int $day): SessionCandidate => new SessionCandidate($day, '13:00', '14:00', $foreign->id), [1, 2, 3, 4])]);
+
+    $loans = InterdepartmentalAgreement::query()->where('group_id', $this->a->id)->orderBy('day')->get();
+
+    expect($loans)->toHaveCount(4)
+        ->and($loans->pluck('day')->all())->toBe([1, 2, 3, 4])
+        ->and($loans->pluck('request_id')->unique())->toHaveCount(1)
+        ->and($loans->first()->request_id)->not->toBeNull();
+});
+
+it('D9: dos corridas distintas piden solicitudes distintas', function () {
+    roomLoans();
+    $owner = Department::factory()->create(['code' => 'CB']);
+    $foreign = Room::factory()->create(['building_id' => $this->room->building_id, 'department_id' => $owner->id, 'code' => 'CB-705']);
+
+    replaceSessions([$this->a->id => [new SessionCandidate(1, '13:00', '14:00', $foreign->id)]]);
+    replaceSessions([$this->a->id => [new SessionCandidate(1, '13:00', '14:00', $foreign->id), new SessionCandidate(2, '13:00', '14:00', $foreign->id)]]);
+
+    $byDay = InterdepartmentalAgreement::query()->where('group_id', $this->a->id)->live()->orderBy('day')->get();
+
+    expect($byDay)->toHaveCount(2);
 });

@@ -26,6 +26,7 @@ use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\AgreementsInboxQuery;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /*
 | AgreementsInboxQuery (tareas 3.6 y 3.7): la lista de la pantalla Acuerdos en tres grupos, con el alcance del actor
@@ -367,4 +368,88 @@ it('HC-11, RC-01: con HC-11 en Avisa la lista ya no marca como imposible el pré
     $blocked = app(AgreementsInboxQuery::class)->blocked(agreementsInboxOf($jefe, $this->term, $this->campus)['decide']);
 
     expect(array_keys($blocked))->toBe([$taken->id]);
+});
+
+/**
+ * Los días de una solicitud: un préstamo por día del mismo grupo y salón.
+ *
+ * @param  list<int>  $days
+ * @return list<InterdepartmentalAgreement>
+ */
+function requestDays(Department $from, Department $to, array $days, ?string $requestId, array $attributes = []): array
+{
+    $first = loanOf($from, $to, ['day' => array_shift($days), 'starts_at' => '13:00', 'ends_at' => '14:00', 'request_id' => $requestId, ...$attributes]);
+    $rest = array_map(fn (int $day): InterdepartmentalAgreement => $first->replicate(['id'])->forceFill(['day' => $day]), $days);
+
+    foreach ($rest as $loan) {
+        $loan->save();
+    }
+
+    return [$first, ...$rest];
+}
+
+it('D9: la bandeja da una tarjeta por solicitud con un día por renglón, no cuatro tarjetas', function () {
+    [$monday, , , $thursday] = requestDays($this->ii, $this->sc, [1, 2, 3, 4], (string) Str::uuid7());
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['when'])->toBe('Lu Ma Mi Ju 13:00–14:00')
+        ->and(array_column($rows[0]['days'], 'day'))->toBe([1, 2, 3, 4])
+        ->and(array_column($rows[0]['days'], 'id'))->toContain($monday->id, $thursday->id)
+        ->and($rows[0]['status'])->toBe(AgreementStatus::Proposed);
+});
+
+it('Review Focus 5: los préstamos de antes, sin request_id, del mismo grupo y salón se agrupan igual', function () {
+    requestDays($this->ii, $this->sc, [1, 3], null);
+    loanOf($this->ii, $this->sc); // otro grupo y salón: su propia tarjeta
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
+
+    expect($rows)->toHaveCount(2)
+        ->and(collect($rows)->map(fn (array $row): int => count($row['days']))->sort()->values()->all())->toBe([1, 2]);
+});
+
+it('D9: aceptar el lunes y rechazar el jueves deja cada día con su estado; la tarjeta sigue por decidir mientras haya un día pendiente', function () {
+    [$monday, $tuesday, , $thursday] = requestDays($this->ii, $this->sc, [1, 2, 3, 4], (string) Str::uuid7());
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+    $monday->forceFill(['status' => AgreementStatus::Accepted, 'decided_by' => $jefe->id, 'decided_at' => now()])->save();
+    $thursday->forceFill(['status' => AgreementStatus::Rejected, 'comment' => 'Hay clase.', 'decided_by' => $jefe->id, 'decided_at' => now()])->save();
+
+    $inbox = agreementsInboxOf($jefe, $this->term, $this->campus);
+    $states = collect($inbox['decide'][0]['days'])->mapWithKeys(fn (array $day): array => [$day['day'] => $day['status']])->all();
+
+    expect($inbox['decide'])->toHaveCount(1)->and($inbox['done'])->toBeEmpty()
+        ->and($states)->toBe([1 => AgreementStatus::Accepted, 2 => AgreementStatus::Proposed, 3 => AgreementStatus::Proposed, 4 => AgreementStatus::Rejected]);
+
+    $tuesday->forceFill(['status' => AgreementStatus::Accepted, 'decided_by' => $jefe->id, 'decided_at' => now()])->save();
+    InterdepartmentalAgreement::query()->where('request_id', $monday->request_id)->where('status', AgreementStatus::Proposed->value)
+        ->update(['status' => AgreementStatus::Accepted->value, 'decided_by' => $jefe->id, 'decided_at' => now()]);
+
+    $inbox = agreementsInboxOf($jefe, $this->term, $this->campus);
+
+    expect($inbox['decide'])->toBeEmpty()->and($inbox['done'])->toHaveCount(1)->and($inbox['done'][0]['status'])->toBe(AgreementStatus::Accepted);
+});
+
+it('HC-02: blocked() revisa cada día de la solicitud y lo da por el id de ese día', function () {
+    [$monday, $tuesday] = requestDays($this->ii, $this->sc, [1, 2], (string) Str::uuid7());
+    $other = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => Subject::factory()->create(['code' => 'ACF-0902'])->id, 'code' => '1B']);
+    GroupSession::factory()->for($other)->on(2, '13:00', '14:00')->inRoom($tuesday->room)->create();
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $blocked = app(AgreementsInboxQuery::class)->blocked(agreementsInboxOf($jefe, $this->term, $this->campus)['decide']);
+
+    expect(array_keys($blocked))->toBe([$tuesday->id])->and($blocked)->not->toHaveKey($monday->id)
+        ->and($blocked[$tuesday->id]['rule'])->toBe('HC-02');
+});
+
+it('D9: el alcance de la solicitud no cambia: otro departamento no la ve', function () {
+    requestDays($this->ii, $this->sc, [1, 2], (string) Str::uuid7());
+    $outsider = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->cb->id])->create();
+
+    $inbox = agreementsInboxOf($outsider, $this->term, $this->campus);
+
+    expect($inbox['decide'])->toBeEmpty()->and($inbox['sent'])->toBeEmpty()->and($inbox['done'])->toBeEmpty();
 });
