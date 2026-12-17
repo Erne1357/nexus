@@ -47,7 +47,7 @@ it('M6, M7: la coordinadora de C2 cambia su columna, ve la de C1 bloqueada y env
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/academic-load/proposal?vista=tabla')
         ->assertSee('Se ofrece en C1 y C2')
         ->assertSeeIn('@proposal-scope', 'C1 lo captura Héctor Villalobos Ríos.')
@@ -109,7 +109,7 @@ function proposalPerModalityVolume(object $test): void
 
 function signInForProposal(string $username)
 {
-    return visit('/login')->fill('username', $username)->fill('password', 'password')->press('Entrar')->assertPathIs('/');
+    return visit('/login')->fill('username', $username)->fill('password', 'password')->press('Entrar')->assertPathIs('/mi-puesto');
 }
 
 it('capturas de la propuesta por modalidad: C2 con C1 de solo lectura, sin campus, una columna y enviada', function () {

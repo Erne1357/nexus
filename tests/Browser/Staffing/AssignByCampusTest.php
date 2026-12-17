@@ -31,7 +31,7 @@ it('MS6: un jefe de proyecto docente de C2 ve los grupos de C1 y asigna solo en 
         ->fill('username', '19110077')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/staffing/assign?estado=todos')
         ->assertSee('Asignación docente')
         ->assertSee('Asignas solo los grupos de C2; los de C1 son de consulta.')

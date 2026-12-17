@@ -386,6 +386,13 @@ document.addEventListener('alpine:init', () => {
         setMenu(open) {
             const menu = document.getElementById('nexus-menu');
 
+            // El menú por puesto en escritorio es una columna siempre abierta: pedirlo (liebre, Ctrl K) solo lleva al buscador.
+            if (open && menu?.hasAttribute('data-position') && !menu.hasAttribute('data-bare') && !isTablet() && !isPhone()) {
+                this.focusSearch();
+
+                return;
+            }
+
             // Nunca dos movimientos encimados: lo que se pida mientras uno corre, se hace al terminar.
             if (this.busy) {
                 this.queued = open;
@@ -741,7 +748,7 @@ document.addEventListener('alpine:init', () => {
         filterMenu(query) {
             const menu = document.getElementById('nexus-menu');
 
-            if (!menu) {
+            if (!menu || menu.hasAttribute('data-position')) {
                 return;
             }
 
@@ -846,6 +853,11 @@ document.addEventListener('alpine:init', () => {
 
             if (search) {
                 search.value = '';
+
+                // El buscador del menú por puesto lleva su propio estado (positionSearch): se le avisa.
+                if (search.closest('[data-position]')) {
+                    search.dispatchEvent(new Event('input'));
+                }
             }
 
             this.filterMenu('');
@@ -878,6 +890,39 @@ document.addEventListener('alpine:init', () => {
             }, delay);
 
             this.timers.push(timer);
+        },
+    }));
+});
+
+/*
+| positionSearch: el buscador del menú por puesto (core::components.position-navigation). Filtra en el navegador las
+| entradas por su nombre (data-e), sin importar mayúsculas ni acentos; las secciones y los grupos sin resultados se
+| ocultan, «Otras etapas» se abre mientras hay texto y vuelve a como estaba al borrarlo, y Enter abre la primera que queda.
+*/
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('positionSearch', () => ({
+        query: '',
+
+        searching() {
+            return this.query.trim() !== '';
+        },
+
+        matches(label) {
+            return !this.searching() || normalize(label).includes(normalize(this.query.trim()));
+        },
+
+        /** Si dentro de ese elemento queda alguna entrada que coincide. */
+        hasMatch(root) {
+            return !this.searching() || [...root.querySelectorAll('[data-e]')].some((entry) => this.matches(entry.dataset.e));
+        },
+
+        /** «Otras etapas» se abre al buscar y, al borrar, vuelve a como la dejó la página. */
+        syncFold(details) {
+            details.open = this.searching() || details.dataset.open === '1';
+        },
+
+        openFirst() {
+            [...this.$root.querySelectorAll('a[data-e]')].find((link) => this.matches(link.dataset.e) && isRendered(link))?.click();
         },
     }));
 });

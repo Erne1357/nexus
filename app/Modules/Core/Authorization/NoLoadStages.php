@@ -19,4 +19,6 @@ final class NoLoadStages implements LoadStages
     {
         return [];
     }
+
+    public function forget(): void {}
 }

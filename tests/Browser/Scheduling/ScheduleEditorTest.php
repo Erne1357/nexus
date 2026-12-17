@@ -65,7 +65,7 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         // Con 72rem o más de área, la bandeja va en su columna (a 1280 se abre encima de la semana: ver la prueba de D5).
         ->resize(1600, 900)
         ->click('@hare')
@@ -181,7 +181,7 @@ it('D3: al pasar sobre una celda ve los fantasmas de su hora en los días marcad
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->resize(1600, 900)
         ->navigate('/scheduling/editor?semestre=3&grupo='.$networks->id)
         ->waitForText('Horas colocadas')
@@ -231,7 +231,7 @@ it('muestra lunes a viernes sin scroll horizontal a 1280 con tres grupos a la mi
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/editor?semestre=3')
         ->waitForText('Horas colocadas');
 
@@ -321,7 +321,7 @@ it('con cinco retículas el segmentado se desplaza dentro de su caja: la página
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/editor')
         ->waitForText('Grupos del semestre')
         ->assertPresent('@plan-strip');
@@ -344,7 +344,7 @@ it('D4: a 1280×720 el cajón del grupo deja ver su horario, el salón y «Guard
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->resize(1280, 720)
         ->navigate('/scheduling/editor?semestre=3')
         ->waitForText('Horas colocadas')

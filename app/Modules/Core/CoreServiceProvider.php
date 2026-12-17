@@ -5,10 +5,12 @@ namespace App\Modules\Core;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\AuthorizationSnapshots;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\DefaultScopeLabels;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Authorization\LoadStages;
+use App\Modules\Core\Authorization\NoCurrentLoadMoment;
 use App\Modules\Core\Authorization\NoLoadStages;
 use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\PermissionGrantRules;
@@ -96,10 +98,12 @@ use App\Modules\Core\Models\TermStage;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Navigation\PositionMenu;
 use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Policies\ActivityPolicy;
+use App\Modules\Core\Position\PositionPanels;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
@@ -206,6 +210,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // carga de cada jefe y JPD (MN-06).
         $this->app->scoped(AcademicLoadVisibility::class);
         $this->app->scoped(DepartmentHeadFocus::class);
+        $this->app->scoped(PositionMenu::class);
 
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
@@ -219,6 +224,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las closures de «Mi puesto» de todos los módulos, sin resultados guardados.
+        $this->app->singleton(PositionPanels::class, fn (Application $app): PositionPanels => PositionPanels::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
@@ -240,6 +250,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Sin estado: las etapas de la carga del jefe y del JPD (MN-06). AcademicLoad lo reemplaza con sus cargas.
         $this->app->bindIf(LoadStages::class, NoLoadStages::class);
+        $this->app->bindIf(CurrentLoadMoment::class, NoCurrentLoadMoment::class);
 
         // Singleton porque es inmutable: los parámetros que declaran los módulos, sin valores ni nada de la petición.
         $this->app->singleton(SettingRegistry::class, fn (Application $app): SettingRegistry => SettingRegistry::fromModules(
@@ -417,7 +428,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function navigation(): array
     {
         return [
-            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio.
+            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio. MN-12: quien no es admin lo
+            // abre desde «Mi puesto» de la columna del menú por puesto, y /resumen lo redirige allá.
             new NavigationItem('Resumen', 'core.summary', 'o-home', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->activeRole() !== null),
             new NavigationItem('Campus', 'core.campuses', 'o-building-office-2', NavigationArea::Administracion, group: NavigationGroup::Institucion,

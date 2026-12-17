@@ -26,7 +26,7 @@ it('HC-16: el jefe asigna al primer lugar y luego al segundo con un motivo', fun
         ->fill('username', '19110049')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/staffing/assign')
         ->assertSee('Asignación docente')
         ->assertSee('Programación Orientada a Objetos')

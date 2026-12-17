@@ -38,7 +38,7 @@ function signInToImports(string $username)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs($username === 'admin' ? '/' : '/mi-puesto')
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 
@@ -107,8 +107,9 @@ it('un coordinador no ve la entrada Importaciones en el menú', function () {
     signInToImports('19110001')
         ->assertVisible('#nexus-menu [data-menu-home]')
         ->click('@hare')
-        ->assertVisible('[data-menu-area="carga_academica"] [data-menu-flip="name"]')
+        // MN-10: el menú por puesto no tiene áreas; se afirma que no hay entrada de importaciones ni de administración.
+        ->assertVisible('#nexus-menu a[data-label="Mapa del campus"]')
         ->assertDontSeeIn('[aria-label="Navegación principal"]', 'Importaciones')
-        ->assertNotPresent('[data-menu-area="administracion"]')
+        ->assertMissing('#nexus-menu a[data-label="Importaciones"]')
         ->assertNoJavaScriptErrors();
 });

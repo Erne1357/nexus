@@ -37,4 +37,21 @@ interface ScopeLabels
      * @return list<array{id: string, code: string, name: string, careers: list<array{id: string, code: string, name: string}>}>
      */
     public function careerGroups(?string $campusId): array;
+
+    /**
+     * El departamento de cada carrera pedida, sin las borradas: el mismo id que su unidad del organigrama (el equipo de
+     * «Mi puesto», MN-12).
+     *
+     * @param  list<string>  $careerIds
+     * @return array<string, string> id de carrera → id de departamento
+     */
+    public function careerDepartments(array $careerIds): array;
+
+    /**
+     * Las carreras, sin las borradas, de los departamentos pedidos.
+     *
+     * @param  list<string>  $departmentIds
+     * @return list<string> ids de carrera
+     */
+    public function departmentCareers(array $departmentIds): array;
 }

@@ -21,7 +21,7 @@ it('el jefe busca alternativas, elige la A y la aprueba', function () {
         ->fill('username', 'jefe-sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/staffing/change-requests?solicitud='.$request->id)
         ->assertSeeIn('[data-testid="request-impact"]', 'Impacto y alternativas')
         ->assertSeeIn('[data-testid="approve-blocked"]', 'No se puede aprobar')

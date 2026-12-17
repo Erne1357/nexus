@@ -28,6 +28,16 @@ final class AcademicScopeLabels implements ScopeLabels
         return $careerIds === [] ? [] : Career::withTrashed()->whereKey($careerIds)->pluck('name', 'id')->all();
     }
 
+    public function careerDepartments(array $careerIds): array
+    {
+        return $careerIds === [] ? [] : Career::query()->whereKey($careerIds)->pluck('department_id', 'id')->all();
+    }
+
+    public function departmentCareers(array $departmentIds): array
+    {
+        return $departmentIds === [] ? [] : Career::query()->whereIn('department_id', $departmentIds)->pluck('id')->all();
+    }
+
     public function careerOptions(?string $campusId): array
     {
         return Career::query()
