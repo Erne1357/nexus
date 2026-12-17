@@ -36,7 +36,7 @@ function jpdInStaffing(): User
 it('MN-10: la JPD ve la columna por puesto y no la franja por áreas', function () {
     actingAsRole(jpdInStaffing(), Role::JefeProyectoDocente);
 
-    $page = domOf($this->get(route('core.summary'))->assertOk());
+    $page = domOf($this->get(route('core.my-position'))->assertOk());
     $nav = $page->getElementById('nexus-menu');
 
     expect($nav?->hasAttribute('data-position'))->toBeTrue()

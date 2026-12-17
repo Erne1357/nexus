@@ -30,7 +30,7 @@ it('«Por profesor»: el jefe pliega y despliega secciones, abre «Editar grupo�
         ->fill('username', '19110070')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/staffing/carga-actual')
         ->assertSee('Agrupar')
         ->click('[data-testid="view-teacher"]')

@@ -28,7 +28,7 @@ it('sin WebGL el Inicio dice en español por qué no hay mapa, qué hacer y el d
     $page->fill('username', '19110003')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/')
         ->wait(2)
         ->assertSee('No se pudo mostrar el mapa en 3D en este navegador.')

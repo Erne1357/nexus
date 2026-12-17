@@ -428,7 +428,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function navigation(): array
     {
         return [
-            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio.
+            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio. MN-12: quien no es admin lo
+            // abre desde «Mi puesto» de la columna del menú por puesto, y /resumen lo redirige allá.
             new NavigationItem('Resumen', 'core.summary', 'o-home', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->activeRole() !== null),
             new NavigationItem('Campus', 'core.campuses', 'o-building-office-2', NavigationArea::Administracion, group: NavigationGroup::Institucion,

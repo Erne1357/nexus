@@ -49,7 +49,7 @@ function newPasswordForNotice(array $extra = []): array
 
 it('AC-12: el alumno que entra con su NIP del SII va directo a cambiarlo', function () {
     $this->actingAs(nipStudentForNotice())
-        ->get(route('core.summary'))
+        ->get(route('core.my-position'))
         ->assertRedirect(route('user-password.edit'));
 });
 
@@ -57,7 +57,7 @@ it('AC-12: con el NIP del SII, una petición JSON o de Livewire recibe 403', fun
     $student = nipStudentForNotice();
 
     $this->actingAs($student)->getJson(route('core.summary'))->assertForbidden()->assertJsonPath('message', 'Cambia tu contraseña para continuar.');
-    $this->actingAs($student)->withHeader('X-Livewire', 'true')->get(route('core.summary'))->assertForbidden();
+    $this->actingAs($student)->withHeader('X-Livewire', 'true')->get(route('core.my-position'))->assertForbidden();
 });
 
 it('AC-12: al entrar con el NIP del SII la credencial no va a la banda y la siguiente página es el cambio', function () {
@@ -133,7 +133,7 @@ it('AC-22: con la casilla cambia el NIP por una propia, guarda la aceptación co
         ->assertSee('Tu contraseña se actualizó.')
         ->assertSee('Entrar a Nexus');
 
-    $this->get(route('core.summary'))->assertOk();
+    $this->get(route('core.my-position'))->assertOk();
 });
 
 it('AC-22: el personal que cambia su contraseña en el primer acceso también ve el aviso y lo acepta con la casilla', function () {
@@ -158,7 +158,7 @@ it('AC-22: el personal que cambia su contraseña en el primer acceso también ve
 
 it('AC-22: el alumno con contraseña propia que no ha aceptado el aviso va a la pantalla del aviso', function () {
     $this->actingAs(ownPasswordStudentForNotice())
-        ->get(route('core.summary'))
+        ->get(route('core.my-position'))
         ->assertRedirect(route('privacy-notice.accept'));
 });
 
@@ -166,7 +166,7 @@ it('AC-22: sin aceptar el aviso, una petición JSON o de Livewire recibe 403', f
     $student = ownPasswordStudentForNotice();
 
     $this->actingAs($student)->getJson(route('core.summary'))->assertForbidden()->assertJsonPath('message', 'Acepta el aviso de privacidad para continuar.');
-    $this->actingAs($student)->withHeader('X-Livewire', 'true')->get(route('core.summary'))->assertForbidden();
+    $this->actingAs($student)->withHeader('X-Livewire', 'true')->get(route('core.my-position'))->assertForbidden();
 });
 
 it('AC-22: sin aceptar el aviso puede leer la página pública, cambiar su contraseña y salir', function () {
@@ -197,9 +197,9 @@ it('AC-22: la pantalla del aviso muestra el simplificado, el enlace al integral,
 it('AC-22: «Acepto» guarda la aceptación vigente, deja la bitácora y sigue a la página que había pedido', function () {
     $student = ownPasswordStudentForNotice();
 
-    $this->actingAs($student)->get(route('core.summary'))->assertRedirect(route('privacy-notice.accept'));
+    $this->actingAs($student)->get(route('core.my-position'))->assertRedirect(route('privacy-notice.accept'));
 
-    $this->post(route('privacy-notice.accept.store'))->assertRedirect(route('core.summary'));
+    $this->post(route('privacy-notice.accept.store'))->assertRedirect(route('core.my-position'));
 
     $student->refresh();
 
@@ -207,33 +207,34 @@ it('AC-22: «Acepto» guarda la aceptación vigente, deja la bitácora y sigue a
         ->and($student->privacy_notice_accepted_at)->not->toBeNull()
         ->and(activitySince()->where('event', 'privacy-notice-accepted')->where('subject_id', $student->id)->count())->toBe(1);
 
-    $this->get(route('core.summary'))->assertOk();
+    $this->get(route('core.my-position'))->assertOk();
     $this->get(route('privacy-notice.accept'))->assertRedirect(route('home'));
 });
 
 it('AC-22: el alumno que aceptó la versión vigente pasa sin detenerse', function () {
     $this->actingAs(User::factory()->withRole(Role::Alumno)->create())
-        ->get(route('core.summary'))
+        ->get(route('core.my-position'))
         ->assertOk();
 });
 
 it('AC-22: una versión nueva del aviso pide aceptarlo otra vez', function () {
     $student = User::factory()->withRole(Role::Alumno)->create(['privacy_notice_version' => '2025-01-01', 'privacy_notice_accepted_at' => now()->subYear()]);
 
-    $this->actingAs($student)->get(route('core.summary'))->assertRedirect(route('privacy-notice.accept'));
+    $this->actingAs($student)->get(route('core.my-position'))->assertRedirect(route('privacy-notice.accept'));
 });
 
 it('AC-22: el personal que no ha aceptado el aviso también va a la pantalla del aviso y, al aceptarlo, sigue sin detenerse', function (User $user) {
-    $this->actingAs($user)->get(route('core.summary'))->assertRedirect(route('privacy-notice.accept'));
+    $this->actingAs($user)->get(route('core.my-position'))->assertRedirect(route('privacy-notice.accept'));
     $this->actingAs($user)->getJson(route('core.summary'))->assertForbidden();
     $this->actingAs($user)->get(route('privacy-notice.accept'))->assertOk()->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO');
 
-    $this->actingAs($user)->post(route('privacy-notice.accept.store'))->assertRedirect(route('core.summary'));
+    $this->actingAs($user)->post(route('privacy-notice.accept.store'))->assertRedirect(route('core.my-position'));
 
     expect($user->refresh()->privacy_notice_version)->toBe(PrivacyNotice::VERSION)
         ->and(activitySince()->where('event', 'privacy-notice-accepted')->where('subject_id', $user->id)->count())->toBe(1);
 
-    $this->actingAs($user)->get(route('core.summary'))->assertOk();
+    // Ya no lo detiene el aviso (MN-12: el Resumen de quien no es admin redirige a «Mi puesto», que abre).
+    expect($this->actingAs($user)->get(route('core.summary'))->headers->get('Location'))->not->toBe(route('privacy-notice.accept'));
     $this->actingAs($user)->get(route('privacy-notice.accept'))->assertRedirect(route('home'));
 })->with([
     'docente' => fn (): User => User::factory()->withRole(Role::Docente)->withoutPrivacyNotice()->create(),

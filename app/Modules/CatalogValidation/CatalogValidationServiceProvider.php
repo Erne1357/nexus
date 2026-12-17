@@ -20,7 +20,9 @@ use App\Modules\CatalogValidation\Listeners\ReportValidationHomeCard;
 use App\Modules\CatalogValidation\Listeners\StartTeachersReviewOnFacultyCapture;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
+use App\Modules\CatalogValidation\Queries\CatalogReviewQuery;
 use App\Modules\CatalogValidation\Queries\OpenValidationQuery;
+use App\Modules\CatalogValidation\Queries\ReviewOwner;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Demo\DemoCheck;
@@ -37,6 +39,8 @@ use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Position\PendingWork;
+use App\Modules\Core\Position\ProgressMetric;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Events\AdscriptionChanged;
 use App\Modules\Faculty\Events\AvailabilityChanged;
@@ -106,6 +110,60 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
             new NavigationItem('Avance de validación', 'catalog-validation.progress', 'o-chart-bar-square', NavigationArea::Academico, group: NavigationGroup::Validacion, whyUnavailable: $validationOpen,
                 visible: static fn (Actor $context): bool => $context->allowsAny(CatalogValidationPermission::ProgressView)),
         ];
+    }
+
+    /**
+     * «Mi puesto» del jefe que valida (MN-12): lo que le falta validar en sus departamentos (o en Servicios Escolares,
+     * CV15) como pendiente principal hacia «Validar catálogos», y «Catálogos validados» como medidor. Solo con la
+     * validación del periodo de carga abierta; quien no valida (Subdirección, directivo, admin) no ve ninguno.
+     */
+    public function positionPanels(): array
+    {
+        return [
+            'pending' => [
+                static function (Actor $context): array {
+                    $left = array_sum(array_map(fn (array $row): int => $row['pending'], self::validationRows($context)));
+
+                    return $left === 0 ? [] : [new PendingWork('catálogos por validar', $left, 'catalog-validation.review', tone: 'info', primary: true)];
+                },
+            ],
+            'progress' => [
+                static function (Actor $context): array {
+                    $rows = self::validationRows($context);
+                    $total = array_sum(array_map(fn (array $row): int => $row['total'], $rows));
+
+                    return $total === 0 ? [] : [new ProgressMetric('Catálogos validados', $total - array_sum(array_map(fn (array $row): int => $row['pending'], $rows)), $total)];
+                },
+            ],
+        ];
+    }
+
+    /**
+     * Por cada revisión que el puesto activo valida en el periodo de carga: los catálogos abiertos y los que faltan.
+     *
+     * @return list<array{total: int, pending: int}>
+     */
+    private static function validationRows(Actor $context): array
+    {
+        $term = $context->loadTerm();
+
+        if ($term === null || ! $context->allowsAny(CatalogValidationPermission::ReviewValidate)) {
+            return [];
+        }
+
+        $reviews = app(CatalogReviewQuery::class);
+        $opened = $reviews->openedCatalogs($term);
+        $active = $reviews->activeOwners()->pluck('id')->all();
+
+        return $reviews->ownersFor($context)
+            ->filter(fn (ReviewOwner $owner): bool => in_array($owner->id, $active, true)
+                && CatalogReviewQuery::allowsOn($context, CatalogValidationPermission::ReviewValidate, $owner->id))
+            ->map(fn (ReviewOwner $owner): array => [
+                'total' => count(array_filter($owner->catalogs(), fn ($catalog): bool => in_array($catalog, $opened, true))),
+                'pending' => count($reviews->pendingOf($term, $owner)),
+            ])
+            ->values()
+            ->all();
     }
 
     public function permissions(): array

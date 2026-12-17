@@ -40,7 +40,7 @@ new class extends Component
     }
 
     /**
-     * Cambia al otro puesto desde la ficha (SwitchRole) y lleva al Resumen; «Mi puesto» lo reemplaza con la fila 1.203.
+     * Cambia al otro puesto desde la ficha (SwitchRole) y lleva a «Mi puesto» (MN-12).
      */
     public function switchTo(string $role, SwitchRole $switchRole, Actor $context): void
     {
@@ -57,7 +57,7 @@ new class extends Component
             return;
         }
 
-        $this->redirect(route('core.summary'));
+        $this->redirect(route('core.my-position'));
     }
 
     /**
@@ -100,8 +100,8 @@ new class extends Component
             'position' => $position,
             'unit' => $unit,
             'switch' => $switch,
-            'myPosition' => ['href' => route('core.summary'), 'current' => $this->route === 'core.summary'],
-            // SEL-23: mientras el Inicio del docente lleva a la Oferta, el mapa se abre con `?mapa=1`.
+            'myPosition' => ['href' => route('core.my-position'), 'current' => $this->route === 'core.my-position'],
+            // SEL-23: con el Inicio llevando a otra pantalla (la Oferta del docente en su orden), el mapa se pide con ?mapa=1.
             'map' => ['href' => $destination->urlFor($context) === null ? route('home') : route('home', [HomeDestination::MAP_QUERY => 1]), 'current' => $this->route === 'home'],
             // MN-07: en el mapa del campus el menú queda en la franja también en escritorio; la liebre abre la columna encima.
             'bare' => $this->route === 'home',

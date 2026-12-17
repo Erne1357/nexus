@@ -44,18 +44,18 @@ it('el Inicio es el mapa del campus para cada puesto, con sus datos embebidos', 
         ->assertSee('Mapa del campus');
 })->with([Role::Docente, Role::JefeDepartamento, Role::Alumno]);
 
-it('lo que era el Inicio queda como Resumen en Mi espacio', function () {
+it('lo que era el Inicio queda como Mi puesto (MN-12)', function () {
     $user = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create(['name' => 'Ana López']);
 
     actingAsRole($user, Role::Docente)
-        ->get(route('core.summary'))
+        ->get(route('core.my-position'))
         ->assertOk()
         ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.');
 
     actingAsRole($user, Role::Docente)
         ->get('/')
-        ->assertSee(route('core.summary'), false)
-        ->assertSee('Resumen');
+        ->assertSee(route('core.my-position'), false)
+        ->assertSee('Mi puesto');
 });
 
 it('con la bandera en false no carga el visor 3D y muestra el marcador estático', function () {
