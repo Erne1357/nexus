@@ -235,7 +235,7 @@ describe('coordinador de la carrera dueña', function () {
             ->and($block?->getAttribute('aria-label'))->toStartWith('ACF-0904 · A, martes 7:00–8:00');
     });
 
-    it('D5: las columnas de los días se reparten el ancho por sus carriles, sin un mínimo que desborde la caja', function () {
+    it('D5: los días tienen el mismo ancho y cada uno reparte el suyo entre sus carriles', function () {
         foreach (['B', 'C'] as $code) {
             GroupSession::factory()->for(editorGroup($this->calculus, $code))->on(1, '13:00', '14:00')->create();
         }
@@ -243,7 +243,7 @@ describe('coordinador de la carrera dueña', function () {
 
         $grid = domOf(editorAs($this->coordinator))->querySelector('[data-testid=week] [role=group][style*="--cols"]');
 
-        expect($grid?->getAttribute('style'))->toContain('--cols: minmax(0,3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)')
+        expect($grid?->getAttribute('style'))->toContain('--cols: minmax(calc(3*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr)')
             ->toContain('--units: 7');
     });
 
