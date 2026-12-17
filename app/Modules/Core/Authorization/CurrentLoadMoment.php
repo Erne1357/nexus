@@ -14,4 +14,10 @@ interface CurrentLoadMoment
      * o no tiene cargas en su alcance.
      */
     public function of(Actor $context): ?LoadMoment;
+
+    /**
+     * Olvida lo que recordó en esta petición: un cambio de estado de una carga a mitad de la petición (o de una prueba)
+     * tiene que verse en la siguiente lectura. AcademicLoadVisibility::forget() lo llama.
+     */
+    public function forget(): void;
 }

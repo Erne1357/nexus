@@ -11,4 +11,6 @@ final class NoCurrentLoadMoment implements CurrentLoadMoment
     {
         return null;
     }
+
+    public function forget(): void {}
 }
