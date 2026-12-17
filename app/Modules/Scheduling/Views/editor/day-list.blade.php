@@ -2,8 +2,8 @@
     La semana en celular (menos de 768 px): los días del perfil en botones («L», «M», «Mi»…, con sus horas ocupadas) y
     la lista de horas de cada día; el navegador muestra la del día elegido (`day` de `scheduleEditor`, en `?dia=`), sin
     ir al servidor. Cada hora lleva las sesiones que empiezan en ella. Con un grupo elegido, toda hora donde el grupo no
-    tiene sesión dice si cabe («Cabe · colocar una hora»), si choca (también sobre la sesión de otro grupo) o si no se
-    puede, y tocarla coloca; sin grupo, las horas que una sesión cubre no llevan renglón y las libres dicen «Libre» o la
+    tiene sesión dice si cabe («Cabe · colocar una hora»), si se guarda con aviso («Aviso: …»), si choca (también sobre
+    la sesión de otro grupo) o si no se puede, y tocarla coloca; sin grupo, las horas que una sesión cubre no llevan renglón y las libres dicen «Libre» o la
     disponibilidad del docente o el bloqueo del salón.
 --}}
 @php
@@ -38,14 +38,14 @@
                         @if ($cell && $canPlace && $cell['state'] !== 'blocked')
                             <button type="button" wire:click="place('{{ $selected['id'] }}', {{ $day['day'] }}, '{{ $row['block']['starts_at'] }}')"
                                 @class(['flex h-11 w-full min-w-0 items-center gap-2 rounded-field px-2.5 text-left font-medium', $fills[$cell['state']]])
-                                aria-label="Colocar {{ $title }} el {{ mb_strtolower($day['name']) }} a las {{ $row['block']['label'] }}{{ $cell['state'] === 'clash' ? ', con choque '.$cell['why'] : '' }}">
-                                <x-icon :name="$cell['state'] === 'fits' ? 'o-plus' : 'o-exclamation-triangle'" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="truncate">{{ $cell['state'] === 'fits' ? 'Cabe · colocar una hora' : 'Choca: '.$cell['why'] }}</span>
+                                aria-label="Colocar {{ $title }} el {{ mb_strtolower($day['name']) }} a las {{ $row['block']['label'] }}{{ match ($cell['state']) { 'warns' => ', con aviso: '.$cell['why'], 'clash' => ', con choque: '.$cell['why'], default => '' } }}">
+                                <x-icon :name="match ($cell['state']) { 'fits' => 'o-plus', 'warns' => 'o-exclamation-triangle', default => 'o-x-circle' }" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span class="truncate">{{ match ($cell['state']) { 'fits' => 'Cabe · colocar una hora', 'warns' => 'Aviso: '.$cell['why'], default => 'Choca: '.$cell['why'] } }}</span>
                             </button>
                         @elseif ($cell)
                             <div @class(['flex h-11 min-w-0 items-center gap-2 rounded-field px-2.5', $fills[$cell['state']]])>
-                                <x-icon :name="match ($cell['state']) { 'fits' => 'o-plus', 'clash' => 'o-exclamation-triangle', default => 'o-no-symbol' }" class="h-4 w-4 shrink-0" aria-hidden="true" />
-                                <span class="truncate">{{ match ($cell['state']) { 'fits' => 'Cabe', 'clash' => 'Choca: '.$cell['why'], default => 'No se puede: '.$cell['why'] } }}</span>
+                                <x-icon :name="match ($cell['state']) { 'fits' => 'o-plus', 'warns' => 'o-exclamation-triangle', 'clash' => 'o-x-circle', default => 'o-no-symbol' }" class="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span class="truncate">{{ match ($cell['state']) { 'fits' => 'Cabe', 'warns' => 'Aviso: '.$cell['why'], 'clash' => 'Choca: '.$cell['why'], default => 'No se puede: '.$cell['why'] } }}</span>
                             </div>
                         @elseif ($row['items'] === [] && $row['band'])
                             <div @class(['flex h-11 min-w-0 items-center gap-2 rounded-field px-2.5', $row['band']['kind'] === 'preferred' ? $fills['preferred'] : $fills['blocked']])>

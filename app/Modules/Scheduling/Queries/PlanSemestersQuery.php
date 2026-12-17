@@ -33,7 +33,7 @@ use Illuminate\Database\Query\JoinClause;
  *   ningún grupo se queda sin camino.
  * - plans(): los planes en uso de la carrera (activos o con alumnos activos, CV20) y, para que sus grupos tengan camino,
  *   los inactivos con grupos sin cancelar en el periodo y campus (`is_active` en falso). El vigente primero, luego los activos y luego los inactivos,
- *   cada bloque por clave. `is_priority` es `! is_current`: la marca «Prioridad» de las retículas que no son la vigente.
+ *   cada bloque por clave. `is_priority` es `! is_current`: la marca «Plan anterior» (D8; «Prioridad» en «Choques y avance») de las retículas que no son la vigente.
  *   Con cuántos grupos tienen en el periodo y campus y cuántos tienen horas sin acomodar.
  * - semesters(): los semestres de un plan, del 1 al último, con los mismos conteos.
  *

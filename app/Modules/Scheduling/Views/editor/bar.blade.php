@@ -1,6 +1,6 @@
 {{--
     La barra sobre la semana. En la vista por semestre, con un grupo elegido: su color, «CLAVE · grupo», su materia, sus
-    horas, la leyenda de las celdas («Cabe», «Choca: se guarda con choque», como avisa al colocar, y «No se puede») y, si no se puede acomodar, el motivo, una sola vez;
+    horas, la leyenda de las celdas («Cabe», «Aviso: se guarda con aviso», «Choca: se guarda con choque», como avisa al colocar, y «No se puede») y, si no se puede acomodar, el motivo, una sola vez;
     a la derecha «Editar cupos y sesiones» o «Ver cupos y sesiones» (su cajón) y «Quitar selección» (o Esc). Por docente: el docente, «Semana en todos los campus»
     y la leyenda de su disponibilidad. Por salón: el salón y la leyenda de sus bloqueos. Sin docente o salón que
     mostrar, lo dice.
@@ -19,7 +19,8 @@
         </span>
         <span class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-neutral">
             <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} border-dashed border-success bg-success/15 text-success" aria-hidden="true"><x-icon name="o-plus" class="h-3.5 w-3.5" /></span>Cabe</span>
-            <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} border-error text-error {{ $fills['clash'] }}" aria-hidden="true"><x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" /></span>Choca: se guarda con choque</span>
+            <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} text-warning {{ $fills['warns'] }}" aria-hidden="true"><x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" /></span>Aviso: se guarda con aviso</span>
+            <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} border-error text-error {{ $fills['clash'] }}" aria-hidden="true"><x-icon name="o-x-circle" class="h-3.5 w-3.5" /></span>Choca: se guarda con choque</span>
             <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} border-base-300 text-secondary-muted {{ $fills['blocked'] }}" aria-hidden="true"><x-icon name="o-no-symbol" class="h-3.5 w-3.5" /></span>No se puede</span>
         </span>
         @if ($editReason)

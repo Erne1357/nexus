@@ -4,11 +4,13 @@
     - Con `?solicitud=`, la franja «Por colocar» (scheduling::editor.pending, tarea 8.7) debajo del encabezado.
     - Encabezado: «Horarios» con el periodo, y el resumen (la modalidad con una sola y el campus con uno solo, la
       retícula, los grupos, las horas colocadas y las insignias de choques y avisos, que llevan al panel).
-    - Selectores (maqueta U2, opción A): Modalidad (con más de una), Carrera, Retícula (la vigente con «Vigente», las viejas con «Prioridad» y sus grupos sin acomodar),
+    - Selectores (maqueta U2, opción A): Modalidad (con más de una), Carrera, Retícula (la vigente con «Vigente», las viejas con «Plan anterior» y sus grupos sin acomodar),
       Semestre, Docente o Salón según la vista,
       Campus (un campus a la vez, con su cuenta) y «Ver por». Un aviso por retícula vieja con grupos sin acomodar.
-    - Desde 1200 px, a la izquierda y pegada arriba, la bandeja de grupos por materia y «Choques del semestre»; antes,
-      arriba y abajo de la semana, plegables. A la derecha, la barra del grupo elegido (o del docente o salón) y la
+    - Desde 1200 px, a la izquierda y pegada arriba, la bandeja de grupos por materia y «Choques del semestre», que se
+      pliegan a una tira (scheduling::editor.tray-strip; `openTray`/`closeTray`, D5) para darle ancho a la semana: con
+      el área del editor de 72rem o más van en su columna y quien edita las pliega; más angosta empiezan plegadas y se
+      abren encima de la semana. Antes de 1200 px, arriba y abajo de la semana, plegables. A la derecha, la barra del grupo elegido (o del docente o salón) y la
       semana (scheduling::editor.week); bajo 768 px, la lista de horas de un día (scheduling::editor.day-list).
     - Los cajones de la sesión y del grupo, componentes aparte (scheduling::components.session-drawer y .group-drawer)
       que se abren con `$dispatchTo` sin volver a pintar la página.
@@ -56,11 +58,11 @@
                 <span>Retícula <span class="font-mono text-base-content">{{ $plan->code }}</span></span>
                 <span>Grupos <span class="font-mono text-base-content">{{ count($groups) }}</span></span>
                 <span>Horas colocadas <span class="text-base-content"><span class="font-mono">{{ $placedHours }}</span> de <span class="font-mono">{{ $requiredHours }}</span></span></span>
-                <a href="#choques" class="rounded-selector focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="hard-count">
+                <a href="#choques" x-on:click="if (! document.getElementById('choques')?.offsetParent) { openTray() }" class="rounded-selector focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="hard-count">
                     <x-core::status-badge :tone="$hardCount > 0 ? 'error' : 'success'" :label="$hardCount === 1 ? '1 choque' : $hardCount.' choques'" />
                 </a>
                 @if ($softCount > 0)
-                    <a href="#choques" class="rounded-selector focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                    <a href="#choques" x-on:click="if (! document.getElementById('choques')?.offsetParent) { openTray() }" class="rounded-selector focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
                         <x-core::status-badge tone="warning" icon="o-exclamation-triangle" :label="$softCount === 1 ? '1 aviso' : $softCount.' avisos'" />
                     </a>
                 @endif
@@ -90,19 +92,24 @@
             </div>
         @endforeach
 
-        <div class="grid items-start gap-4 desktop:grid-cols-[18.25rem_minmax(0,1fr)]">
+        <div class="@container/editor" data-editor-area>
+        <div class="group/editor grid items-start gap-4 desktop:grid-cols-[2.5rem_minmax(0,1fr)] desktop:@min-[72rem]/editor:grid-cols-[18.25rem_minmax(0,1fr)] desktop:@min-[72rem]/editor:data-[tray=folded]:grid-cols-[2.5rem_minmax(0,1fr)]"
+            @if ($view === 'semestre') x-bind:data-tray="trayOver ? 'over' : (trayFolded ? 'folded' : null)" @endif>
             @if ($view === 'semestre')
-                <div class="contents desktop:sticky desktop:top-[calc(var(--shell-top)+1rem)] desktop:order-1 desktop:flex desktop:max-h-[calc(100dvh-var(--shell-top)-2rem)] desktop:flex-col desktop:gap-3">
+                @include('scheduling::editor.tray-strip')
+                <div class="contents desktop:sticky desktop:top-[calc(var(--shell-top)+1rem)] desktop:col-start-1 desktop:row-start-1 desktop:hidden desktop:max-h-[calc(100dvh-var(--shell-top)-2rem)] desktop:flex-col desktop:gap-3 desktop:@min-[72rem]/editor:flex desktop:@min-[72rem]/editor:group-data-[tray=folded]/editor:hidden desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:z-20 desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:flex desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:w-[19rem] desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:rounded-box desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:bg-base-200 desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:p-1.5 desktop:@max-[72rem]/editor:group-data-[tray=over]/editor:shadow-float"
+                    x-on:click.outside="if (trayOver && ! $event.target.closest('[data-tray-unfold]')) { trayOver = false }" data-testid="tray-column">
                     @include('scheduling::editor.tray')
                     @include('scheduling::editor.conflicts')
                 </div>
             @endif
 
-            <div @class(['order-2 grid min-w-0 content-start gap-2.5', 'desktop:col-span-2' => $view !== 'semestre'])>
+            <div @class(['order-2 grid min-w-0 content-start gap-2.5', 'desktop:col-span-2' => $view !== 'semestre', 'desktop:col-start-2 desktop:row-start-1' => $view === 'semestre'])>
                 @include('scheduling::editor.bar')
                 @include('scheduling::editor.week')
                 @include('scheduling::editor.day-list')
             </div>
+        </div>
         </div>
     @endif
 

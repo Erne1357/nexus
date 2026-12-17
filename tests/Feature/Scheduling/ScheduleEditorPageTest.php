@@ -22,6 +22,7 @@ use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherAvailability;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Jobs\RecomputeScheduleConflicts;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
@@ -133,7 +134,7 @@ function editorSessionsOf(Group $group): array
 }
 
 describe('coordinador de la carrera dueña', function () {
-    it('ve la carrera, la retícula vigente y el semestre con sus grupos por materia, y la retícula vieja como prioridad', function () {
+    it('ve la carrera, la retícula vigente y el semestre con sus grupos por materia, y la retícula vieja como plan anterior', function () {
         $page = editorAs($this->coordinator)
             ->assertOk()
             ->assertSee('Horarios')
@@ -141,7 +142,7 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSee('Campus II')
             ->assertSee('ISIC-2010-224')
             ->assertSee('Vigente')
-            ->assertSee('Prioridad')
+            ->assertSee('Plan anterior')
             ->assertSee('0 choques');
 
         $tray = domOf($page)->querySelector('[data-testid=tray]');
@@ -149,6 +150,32 @@ describe('coordinador de la carrera dueña', function () {
         expect(textOf(domOf($page)->querySelector('[data-testid=editor-facts]')))->toContain('Horas colocadas 0 de 5')
             ->and(textOf($tray))->toContain('ACF-0904', 'Cálculo Vectorial', 'ACF-0904 · A', 'Sin docente', '0 de 2 h', 'AED-1026 · B', '0 de 3 h')
             ->and(textOf(domOf($page)->querySelector('[data-testid=editor-semester]')))->toContain('Semestre 3 · 2 sin acomodar');
+    });
+
+    it('D8: llama «Plan anterior» a la retícula no vigente, y no «Prioridad»', function () {
+        $plan = domOf(editorAs($this->coordinator))->querySelector('[data-testid="plan-ISIC-2004-296"]');
+
+        expect(textOf($plan))->toContain('ISIC-2004-296', 'Plan anterior')->not->toContain('Prioridad');
+
+        editorAs($this->coordinator)->assertSee('Plan anterior')->assertDontSee('Prioridad');
+    });
+
+    it('D8: el aviso dice primero el texto y deja la clave de la regla al final (HC-24)', function () {
+        $teacher = Teacher::factory()->create(['name' => 'Ana Pérez']);
+        TeacherPosition::factory()->for($teacher)->tiempoCompleto()->create();
+        $this->calcGroup->update(['teacher_id' => $teacher->id]);
+        Group::factory()->count(3)->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'teacher_id' => $teacher->id]);
+
+        $notice = domOf(editorAs($this->coordinator))->querySelector('[data-testid=conflicts] [data-conflict="HC-24"]');
+
+        expect(textOf($notice?->querySelector('p')))->toStartWith('Ana Pérez imparte 4 materias distintas')->toEndWith('· HC-24');
+    });
+
+    it('D8: el docente del cajón del grupo dice quién lo asigna y en qué pantalla', function () {
+        editorDrawerAs($this->coordinator, GROUP_DRAWER)
+            ->dispatch('open-group', id: $this->calcGroup->id)
+            ->assertSee('Lo asignan el jefe o la JPD en Asignación docente')
+            ->assertDontSee('Lo asigna Asignación docente');
     });
 
     it('la bandeja es una sola parada de tabulación: la pieza elegida o la primera, con los botones del cajón fuera del Tab', function () {
@@ -190,11 +217,34 @@ describe('coordinador de la carrera dueña', function () {
 
         expect(editorSessionsOf($this->calcGroup))->toBe(['1 07:00-08:00 teoria'])
             ->and(lastToastOf($page))->toMatchArray(['type' => 'warning', 'title' => 'Colocada con choque'])
-            ->and(lastToastOf($page)['description'])->toContain('HC-09', 'Ana Pérez no está disponible');
+            ->and(lastToastOf($page)['description'])->toContain('Ana Pérez no está disponible')->toEndWith(' · HC-09');
 
         $page->call('place', $this->calcGroup->id, 3, '07:00');
 
         expect(lastToastOf($page))->toMatchArray(['type' => 'success', 'title' => 'Sesión colocada']);
+    });
+
+    it('D5: la sesión de la semana trae su clave completa y la corta para el carril estrecho, y su detalle en el motivo', function () {
+        $session = GroupSession::factory()->for($this->calcGroup)->on(2, '07:00', '08:00')->create();
+
+        $block = domOf(editorAs($this->coordinator))->querySelector('[data-testid=week] [data-session="'.$session->id.'"]');
+
+        expect(textOf($block?->querySelector('[data-title=full]')))->toBe('ACF-0904 · A')
+            ->and(textOf($block?->querySelector('[data-title=short]')))->toBe('0904 · A')
+            ->and($block?->getAttribute('data-why'))->toBe($block?->getAttribute('aria-label'))
+            ->and($block?->getAttribute('aria-label'))->toStartWith('ACF-0904 · A, martes 7:00–8:00');
+    });
+
+    it('D5: los días tienen el mismo ancho y cada uno reparte el suyo entre sus carriles', function () {
+        foreach (['B', 'C'] as $code) {
+            GroupSession::factory()->for(editorGroup($this->calculus, $code))->on(1, '13:00', '14:00')->create();
+        }
+        GroupSession::factory()->for($this->calcGroup)->on(1, '13:00', '14:00')->create();
+
+        $grid = domOf(editorAs($this->coordinator))->querySelector('[data-testid=week] [role=group][style*="--cols"]');
+
+        expect($grid?->getAttribute('style'))->toContain('--cols: minmax(calc(3*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr) minmax(calc(1*var(--lane-min)),1fr)')
+            ->toContain('--units: 7');
     });
 
     it('con un grupo elegido, las sesiones de los demás grupos quedan bajo las celdas y fuera de las flechas', function () {
@@ -281,7 +331,7 @@ describe('coordinador de la carrera dueña', function () {
 
         $page = editorAs($this->coordinator);
 
-        expect(textOf(domOf($page)->querySelector('[data-testid="plan-ISIC-1993-001"]')))->toContain('Inactiva', 'Prioridad');
+        expect(textOf(domOf($page)->querySelector('[data-testid="plan-ISIC-1993-001"]')))->toContain('Inactiva', 'Plan anterior');
 
         $page->call('choosePlan', $retired->id)->assertOk()->assertSet('semester', '2')->assertSee('ACF-0902 · R');
     });
@@ -304,7 +354,7 @@ describe('coordinador de la carrera dueña', function () {
             ->and($dom->querySelector('[data-testid="plan-ISIC-2005-001"]')->getAttribute('class'))->toContain('shrink-0');
     });
 
-    it('con una sola retícula la muestra como texto y, si es vieja, con «Prioridad» y sus grupos sin acomodar', function () {
+    it('con una sola retícula la muestra como texto y, si es vieja, con «Plan anterior» y sus grupos sin acomodar', function () {
         view()->share('errors', new ViewErrorBag);
         $html = view('scheduling::editor.controls', [
             'careers' => [['id' => $this->isc->id, 'code' => 'ISC', 'name' => 'Ingeniería en Sistemas Computacionales']],
@@ -317,7 +367,7 @@ describe('coordinador de la carrera dueña', function () {
         $plan = domOf($html)->querySelector('[data-testid="plan-ISIC-2004-296"]');
 
         expect($plan?->tagName)->toBe('DIV')
-            ->and(textOf($plan))->toContain('ISIC-2004-296', 'Prioridad', '2 grupos sin acomodar');
+            ->and(textOf($plan))->toContain('ISIC-2004-296', 'Plan anterior', '2 grupos sin acomodar');
     });
 
     it('avisa de la retícula vieja con grupos sin acomodar y la abre con «Ir»', function () {
@@ -333,6 +383,25 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSee('ACF-0901 · V');
     });
 
+    it('D7: la celda que solo agrega una regla en Avisa (HC-03) dice «Aviso» con su motivo y coloca como la que cabe', function () {
+        RuleSetting::factory()->create(['rule' => 'HC-03', 'state' => RuleState::Warns]);
+        GroupSession::factory()->for($this->dataGroup)->on(2, '09:00', '10:00')->create();
+
+        $page = editorAs($this->coordinator)->call('pick', $this->calcGroup->id);
+        $cell = domOf($page)->querySelector('[data-testid=week] [data-cell="2|09:00"]');
+
+        expect($cell?->tagName)->toBe('BUTTON')
+            ->and($cell?->getAttribute('data-fit'))->toBe('warns')
+            ->and($cell?->getAttribute('aria-disabled'))->toBeNull()
+            ->and($cell?->getAttribute('wire:click'))->toBe("place('{$this->calcGroup->id}', 2, '09:00')")
+            ->and($cell?->getAttribute('data-why'))->toStartWith('Aviso: Se empalma con Estructura de Datos, grupo B')->toEndWith(' · HC-03')
+            ->and(textOf(domOf($page)->querySelector('[data-testid=selection-bar]')))->toContain('Aviso: se guarda con aviso');
+
+        $page->call('place', $this->calcGroup->id, 2, '09:00');
+
+        expect(editorSessionsOf($this->calcGroup))->toBe(['2 09:00-10:00 teoria']);
+    });
+
     it('HC-01: la celda donde el docente ya da clase es un botón deshabilitado con su motivo que deja tocar las sesiones de abajo, y colocar ahí muestra el error y no escribe', function () {
         $teacher = Teacher::factory()->create(['name' => 'Ana Pérez']);
         $this->calcGroup->update(['teacher_id' => $teacher->id]);
@@ -346,7 +415,7 @@ describe('coordinador de la carrera dueña', function () {
         expect($cell?->getAttribute('data-fit'))->toBe('blocked')
             ->and($cell?->getAttribute('aria-disabled'))->toBe('true')
             ->and($cell?->hasAttribute('wire:click'))->toBeFalse()
-            ->and($cell?->getAttribute('data-why'))->toStartWith('No se puede: HC-01')
+            ->and($cell?->getAttribute('data-why'))->toStartWith('No se puede: Ana Pérez ya da Química')->toEndWith(' · HC-01')
             ->and(explode(' ', (string) $cell?->getAttribute('class')))->toContain('pointer-events-none')
             ->and(explode(' ', (string) $cell?->querySelector('[data-why-target]')?->getAttribute('class')))->toContain('pointer-events-auto')
             ->and(textOf(domOf($page)->getElementById((string) $cell?->getAttribute('aria-describedby'))))->toContain('HC-01', 'Ana Pérez ya da Química');
@@ -447,7 +516,7 @@ describe('coordinador de la carrera dueña', function () {
             ->assertSet('show', true)
             ->assertSee('Cálculo Vectorial')
             ->assertSee('CB · Ciencias Básicas')
-            ->assertSee('Lo asigna Asignación docente')
+            ->assertSee('Lo asignan el jefe o la JPD en Asignación docente')
             ->assertSeeText('2 de 2 h')
             ->assertSee('Cupos por carrera');
     });
@@ -584,7 +653,8 @@ describe('coordinador de la carrera dueña', function () {
         $block = $dom->querySelector('[data-testid=week] [data-session="'.$early->id.'"]');
 
         expect($block?->getAttribute('style'))->toContain('--top: 0;', '--span: 2;')
-            ->and(textOf($dom->querySelector('[data-testid=week]')))->toContain('Sábado 2 h ocupadas', '6:00')
+            ->and(textOf($dom->querySelector('[data-testid=week] [data-day-head="6"]')))->toContain('Sábado', '2 h ocupadas')
+            ->and(textOf($dom->querySelector('[data-testid=week]')))->toContain('6:00')
             ->and(textOf($block))->toContain('Campus I');
     });
 });

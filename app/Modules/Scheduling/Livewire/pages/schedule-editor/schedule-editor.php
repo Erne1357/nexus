@@ -268,7 +268,7 @@ new #[Title('Horarios')] class extends Component
         $clash = $editor->firstNewHard($before, $result->validation->violations());
 
         if ($clash !== null) {
-            $this->warning('Colocada con choque', e("{$where} · {$clash->rule} · {$clash->message}"));
+            $this->warning('Colocada con choque', e("{$where} · {$clash->message} · {$clash->rule}"));
         } else {
             $this->success('Sesión colocada', e("{$where} · {$hours} de {$placement['required']} h"));
         }

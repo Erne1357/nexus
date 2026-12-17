@@ -22,12 +22,13 @@ final readonly class WeekGrid
     ];
 
     /**
-     * Los rellenos de las celdas y bandas, con utilidades de los tokens: cabe en `success/10` con borde punteado; choca
-     * en rayas `error`; no se puede, no disponible y bloqueado en las rayas `neutral` de la disponibilidad; preferido
-     * en `success/15`.
+     * Los rellenos de las celdas y bandas, con utilidades de los tokens: cabe en `success/10` con borde punteado; aviso
+     * (D7) en rayas `warning` con borde `warning/45`; choca en rayas `error`; no se puede, no disponible y bloqueado en
+     * las rayas `neutral` de la disponibilidad; preferido en `success/15`.
      */
     public const array FILLS = [
         'fits' => 'border border-dashed border-success/55 bg-success/10 text-success',
+        'warns' => 'border border-warning/45 bg-[image:repeating-linear-gradient(135deg,color-mix(in_oklab,var(--color-warning)_14%,transparent)_0_5px,transparent_5px_10px)] text-warning',
         'clash' => 'bg-[image:repeating-linear-gradient(135deg,color-mix(in_oklab,var(--color-error)_18%,transparent)_0_3px,transparent_3px_8px)] text-error',
         'blocked' => 'bg-[image:repeating-linear-gradient(135deg,color-mix(in_oklab,var(--color-neutral)_9%,var(--color-base-100))_0_5px,color-mix(in_oklab,var(--color-neutral)_20%,var(--color-base-100))_5px_10px)] text-secondary-muted',
         'preferred' => 'bg-success/15 text-success',
@@ -203,15 +204,19 @@ final readonly class WeekGrid
     }
 
     /**
-     * Dónde cabe el grupo elegido, por día y bloque (GroupFitQuery): `fits` (cabe), `clash` (choca con una regla que
-     * se guarda marcada), `blocked` (rompe una de `$unsaveable`, que la base no guarda) u `own` (el grupo ya tiene
-     * sesión ahí, o no se edita); null sin grupo elegido.
+     * Dónde cabe el grupo elegido, por día y bloque (GroupFitQuery): `fits` (cabe), `warns` (cabe, pero agrega una regla
+     * en Avisa y se guarda con aviso; D7), `clash` (choca con una regla que se guarda marcada), `blocked` (rompe una de
+     * `$unsaveable`, que la base no guarda) u `own` (el grupo ya tiene sesión ahí, o no se edita); null sin grupo
+     * elegido. `rules` y `why` explican el estado: las reglas duras de la celda o, en `warns`, las que avisan; el motivo
+     * dice primero el mensaje y deja las claves al final («Se empalma con … · HC-03», D8). `busy` dice si la celda
+     * queda sobre una sesión de `$laid` (lay()): ahí su marca solo lleva el icono, en el canal del día (D6).
      *
-     * @param  array<string, array{fits: bool, rules: list<string>, messages: list<string>}>|null  $fit
+     * @param  array<string, array{fits: bool, rules: list<string>, messages: list<string>, warns?: list<string>, warnMessages?: list<string>}>|null  $fit
      * @param  list<string>  $unsaveable
-     * @return array<int, list<array{key: string, starts_at: string, ends_at: string, state: string, rules: list<string>, why: string}>>|null
+     * @param  array<int, list<array{top: float, span: float}>>  $laid
+     * @return array<int, list<array{key: string, starts_at: string, ends_at: string, state: string, rules: list<string>, why: string, busy: bool}>>|null
      */
-    public function cells(?array $fit, array $unsaveable): ?array
+    public function cells(?array $fit, array $unsaveable, array $laid = []): ?array
     {
         if ($fit === null) {
             return null;
@@ -220,21 +225,25 @@ final readonly class WeekGrid
         $cells = [];
 
         foreach ($this->days as $day) {
-            foreach ($this->blocks as $block) {
+            foreach ($this->blocks as $index => $block) {
                 $key = "{$day['day']}|{$block['starts_at']}";
                 $cell = $fit[$key] ?? null;
+                $state = match (true) {
+                    $cell === null => 'own',
+                    $cell['fits'] && ($cell['warns'] ?? []) !== [] => 'warns',
+                    $cell['fits'] => 'fits',
+                    array_intersect($cell['rules'], $unsaveable) !== [] => 'blocked',
+                    default => 'clash',
+                };
+                [$rules, $messages] = $state === 'warns' ? [$cell['warns'], $cell['warnMessages'] ?? []] : [$cell['rules'] ?? [], $cell['messages'] ?? []];
                 $cells[$day['day']][] = [
                     'key' => $key,
                     'starts_at' => $block['starts_at'],
                     'ends_at' => $block['ends_at'],
-                    'state' => match (true) {
-                        $cell === null => 'own',
-                        $cell['fits'] => 'fits',
-                        array_intersect($cell['rules'], $unsaveable) !== [] => 'blocked',
-                        default => 'clash',
-                    },
-                    'rules' => $cell['rules'] ?? [],
-                    'why' => $cell === null ? '' : implode(' ', $cell['rules']).($cell['messages'] !== [] ? ' · '.implode(' ', $cell['messages']) : ''),
+                    'state' => $state,
+                    'rules' => $rules,
+                    'why' => implode(' · ', array_filter([implode(' ', $messages), implode(' ', $rules)], fn (string $part): bool => $part !== '')),
+                    'busy' => array_any($laid[$day['day']] ?? [], fn (array $item): bool => $item['top'] < $index + 1 && $index < $item['top'] + $item['span']),
                 ];
             }
         }
@@ -254,7 +263,7 @@ final readonly class WeekGrid
     {
         foreach ($this->days as $day) {
             foreach ($cells[$day['day']] ?? [] as $cell) {
-                if ($canPlace && in_array($cell['state'], ['fits', 'clash'], true)) {
+                if ($canPlace && in_array($cell['state'], ['fits', 'warns', 'clash'], true)) {
                     return 'cell:'.$cell['key'];
                 }
             }
