@@ -10,6 +10,9 @@ use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Scheduling\Enums\GroupStatus;
+use App\Modules\Scheduling\Models\Group;
+use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
+use App\Modules\Staffing\Actions\Validation\ValidateDepartmentLoad;
 use App\Modules\Staffing\Enums\LoadObservationKind;
 use App\Modules\Staffing\Models\LoadGroupReview;
 use App\Modules\Staffing\Models\LoadObservation;
@@ -160,12 +163,12 @@ it('VC-03: no marca un grupo de otro departamento', function () {
     expect(LoadGroupReview::query()->count())->toBe(0);
 });
 
-it('VC-S3: guardar en el cajón deja el grupo revisado', function () {
+it('VC-S3: el evento del cajón solo vuelve a pintar la página; marcar revisado lo hace el cajón, una vez', function () {
     departmentValidationPage($this->proyecto)
         ->dispatch('current-load-changed', groupId: $this->b->id)
-        ->assertSeeText('1 de 3 grupos revisados');
+        ->assertSeeText('0 de 3 grupos revisados');
 
-    expect(LoadGroupReview::query()->where('group_id', $this->b->id)->exists())->toBeTrue();
+    expect(LoadGroupReview::query()->count())->toBe(0);
 });
 
 it('VC-02: marca atendida una observación de la coordinación', function () {
@@ -225,13 +228,12 @@ it('el menú le muestra «Validar la carga» al jefe y al JPD, no al coordinador
         ->and(departmentValidationMenuOf($this->coordinator))->toBe(['Validar la carga|staffing.validation.career']);
 });
 
-it('VC-S3: un grupo de otro departamento no queda revisado por el cajón ni se marcan ids ajenos', function () {
+it('VC-S3: no se marcan ids de otro departamento ni inválidos', function () {
     $cea = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias de la Tierra']);
     $calculo = $this->world->subject('ACF-0901', 'Cálculo Diferencial', $cea);
     $foreign = $this->world->group($calculo, $this->isc, 'Z', 1);
 
     departmentValidationPage($this->proyecto)
-        ->dispatch('current-load-changed', groupId: $foreign->id)
         ->call('markSelected', [$foreign->id, 'no-es-un-id', 42]);
 
     expect(LoadGroupReview::query()->count())->toBe(0);
@@ -346,4 +348,87 @@ it('1.225: «Validar la carga» lleva ayuda para la página de no disponible', f
         ->first(fn (NavigationItem $item): bool => $item->route === 'staffing.validation.department');
 
     expect(($item->unavailableMessage)(app(Actor::class)))->toContain('departamento');
+});
+
+describe('VC-08: «Cambió» después de revisar o validar', function () {
+    beforeEach(function () {
+        $this->mark = fn (...$groups) => app(MarkGroupsReviewed::class)->handle($this->proyecto, $this->world->term->id, modalityOf('PRES')->id, $this->world->department->id, array_map(fn ($group) => $group->id, $groups));
+    });
+
+    it('un grupo revisado que cambió dice «Cambió» con el detalle, sigue contando como revisado y se puede volver a marcar', function () {
+        ($this->mark)($this->b);
+        $this->b->update(['capacity' => 35]);
+
+        departmentValidationPage($this->proyecto, ['revision' => 'todos'])
+            ->assertSeeText('1 de 3 grupos revisados')
+            ->assertSeeHtml('data-testid="changed-B"')
+            ->assertSeeText('Cupo 30 → 35')
+            ->assertSeeHtml('data-testid="panel-missing-changed"')
+            ->assertSeeText('Cambiaron después de revisarlos')
+            ->call('setReviewed', $this->b->id, true)
+            ->assertDontSeeHtml('data-testid="changed-B"')
+            ->assertDontSeeHtml('data-testid="panel-missing-changed"')
+            ->assertSeeText('1 de 3 grupos revisados');
+    });
+
+    it('el enlace del panel muestra solo los que cambiaron', function () {
+        ($this->mark)($this->b, $this->h);
+        $this->b->update(['capacity' => 35]);
+
+        departmentValidationPage($this->proyecto)
+            ->call('showMissing', 'cambiaron')
+            ->assertSet('revision', 'cambiaron')
+            ->assertSeeHtml('data-testid="active-changed"')
+            ->assertSeeHtml('data-testid="changed-B"')
+            ->assertSeeText('Programación Orientada a Objetos')
+            ->assertDontSeeText('Redes de Computadoras');
+    });
+
+    it('validada y luego cambiada: «Validada el … · cambió desde entonces», el detalle y «Validar de nuevo» primario; validar de nuevo lo limpia', function () {
+        foreach ([$this->b, $this->c, $this->h] as $group) {
+            ($this->mark)($group);
+        }
+
+        $validate = fn () => app(ValidateDepartmentLoad::class)->handle($this->proyecto, $this->world->term->id, modalityOf('PRES')->id, $this->world->department);
+        $validate();
+        $this->c->update(['capacity' => 40]);
+
+        $page = departmentValidationPage($this->proyecto)
+            ->assertSeeText('cambió desde entonces')
+            ->assertSeeHtml('data-testid="validation-changes"')
+            ->assertSeeText('SCC-1013 · C')
+            ->assertSeeText('Cupo 30 → 40')
+            ->assertSeeText('sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.');
+
+        expect(domOf($page)->querySelector('[data-testid="validate"]')?->getAttribute('class'))->toContain('btn-primary');
+
+        $this->travel(1)->minutes();
+        $page->call('validateLoad')->assertDontSeeText('cambió desde entonces');
+        expect(LoadValidation::query()->count())->toBe(2);
+    });
+
+    it('una marca y una validación viejas, sin huella y sin entradas de bitácora, no marcan nada ni revientan', function () {
+        Group::query()->update(['created_at' => now()->subDay()]);
+        $this->travelTo(now()->subHour());
+        LoadGroupReview::factory()->create(['group_id' => $this->b->id, 'reviewed_by' => $this->proyecto->id]);
+        LoadValidation::factory()->forDepartment($this->world->department)->create(['validated_by' => $this->proyecto->id, 'term_id' => $this->world->term->id, 'modality_id' => modalityOf('PRES')->id]);
+        $this->travelBack();
+
+        departmentValidationPage($this->proyecto)
+            ->assertOk()
+            ->assertSeeText('Validada')
+            ->assertDontSeeText('cambió desde entonces')
+            ->assertDontSeeHtml('data-testid="changed-B"');
+    });
+
+    it('con la bitácora: una marca vieja con una entrada posterior sobre el grupo dice «Cambió» con la descripción', function () {
+        $this->travelTo(now()->subHour());
+        LoadGroupReview::factory()->create(['group_id' => $this->b->id, 'reviewed_by' => $this->proyecto->id]);
+        $this->travelBack();
+        activity()->performedOn($this->b)->log('Cambió el salón de L de 701 a 702');
+
+        departmentValidationPage($this->proyecto, ['revision' => 'todos'])
+            ->assertSeeHtml('data-testid="changed-B"')
+            ->assertSeeText('Cambió el salón de L de 701 a 702');
+    });
 });

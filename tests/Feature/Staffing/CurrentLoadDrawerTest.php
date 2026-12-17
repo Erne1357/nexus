@@ -8,6 +8,7 @@ use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Models\ScheduleConflict;
+use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
 use App\Modules\Staffing\Models\LoadGroupReview;
 use Livewire\Features\SupportTesting\Testable;
@@ -65,6 +66,29 @@ describe('apertura', function () {
         $jefeCb = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $cb->id])->create();
 
         loadDrawer($jefeCb, open: false)->call('open', $this->d->id)->assertForbidden();
+    });
+
+    it('VC-08: en revisión, un grupo revisado que cambió dice «Cambió desde la última revisión»; sin cambios o sin revisión no dice nada', function () {
+        app(MarkGroupsReviewed::class)->handle($this->jefe, $this->world->term->id, modalityOf('PRES')->id, $this->world->department->id, [$this->d->id]);
+
+        loadDrawer($this->jefe, reviewing: true)->assertDontSeeHtml('data-testid="load-drawer-changed"');
+
+        $this->d->update(['capacity' => 35]);
+
+        loadDrawer($this->jefe, reviewing: true)->assertSeeHtml('data-testid="load-drawer-changed"')->assertSeeText('Cambió desde la última revisión: Cupo 25 → 35');
+        loadDrawer($this->jefe)->assertDontSeeHtml('data-testid="load-drawer-changed"');
+    });
+
+    it('VC-08: guardar en revisión un grupo que cambió renueva la marca y su huella, una sola vez', function () {
+        $mark = fn () => app(MarkGroupsReviewed::class)->handle($this->jefe, $this->world->term->id, modalityOf('PRES')->id, $this->world->department->id, [$this->d->id]);
+        $mark();
+        $this->d->update(['capacity' => 35]);
+
+        loadDrawer($this->jefe, reviewing: true)->call('save');
+
+        $review = LoadGroupReview::query()->where('group_id', $this->d->id)->sole();
+        expect($review->snapshot['capacity'])->toBe(35)
+            ->and($mark())->toBe(0);
     });
 
     it('el pie dice «Guardar y marcar revisado» en revisión y solo «Guardar» en Carga actual', function () {

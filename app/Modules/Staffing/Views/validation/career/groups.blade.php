@@ -3,7 +3,7 @@
     materia: letra, horario con su salón, docente y lugares. Docente y salón son de solo lectura (D2, confirmado el 17 de
     diciembre de 2026): si algo falta, la coordinadora deja una observación desde «Acciones». LV-01: el grupo con docente va en
     la superficie «asignado». Con container queries: en ancho amplio es una retícula de cuatro columnas; en angosto, un
-    renglón que baja. `$row` es un CareerLoadSubject.
+    renglón que baja. VC-08: un grupo que cambió o es nuevo desde la validación lleva su detalle bajo el docente. `$row` es un CareerLoadSubject; `$board`, el CareerLoad.
 --}}
 <div class="@container mt-2 grid gap-1" data-testid="subject-groups">
     @foreach ($row->groups as $line)
@@ -20,6 +20,9 @@
             </span>
             <span class="text-end font-mono text-[13px] tabular-nums @xl:order-last"><b>{{ $group->capacity }}</b><span class="text-neutral"> lug.</span></span>
             <span class="col-start-2 col-end-4 min-w-0 @xl:col-auto" data-testid="group-teacher"><x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" /></span>
+            @if ($changes = $board->changeOf((string) $group->getKey()))
+                <span class="col-span-full flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]" data-testid="group-changed"><x-core::status-badge tone="warning" icon="o-arrow-path" label="Cambió" /><span class="text-base-content/85">{{ implode(' · ', $changes) }}</span></span>
+            @endif
         </div>
     @endforeach
 </div>

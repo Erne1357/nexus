@@ -4,12 +4,14 @@
     (cada renglón es un enlace que filtra la tabla), las observaciones de las coordinaciones con «Ver grupos» y «Marcar
     atendida», la línea de las validaciones de carrera y, fijo al pie, el botón de validar (secundario mientras falten grupos,
     VC-03, y primario al terminar) y «Revisar por docente». Todo sale de DepartmentLoadReview; lo recibe de la página:
-    `$board`, `$missing`, `$pendingObservations`, `$resolvedObservations`, `$careerLines`, `$reviewByTeacher` y `$stamp`.
+    `$board`, `$missing`, `$pendingObservations`, `$resolvedObservations`, `$careerLines`, `$reviewByTeacher` y `$stamp`. VC-08 (1.228): si la carga cambió desde la validación, la insignia dice «Validada el <fecha> · cambió desde entonces» con el detalle plegado y el botón es «Validar de nuevo» primario; «Cambiaron después de revisarlos» es otro enlace de «Lo que falta».
 --}}
 @php($total = $board->total())
 @php($reviewed = $board->reviewed())
 @php($validation = $board->validation)
 @php($pendingGroups = $missing['pending'])
+@php($changedSince = $validation !== null && $board->changedSinceValidation())
+@php($changedReviews = $board->changedCount())
 @php($lines = [
     'por-revisar' => ['key' => 'pending', 'label' => 'Por revisar', 'icon' => 'o-clipboard-document-list', 'tone' => 'text-base-content'],
     'sin_docente' => ['key' => 'no_teacher', 'label' => 'Sin docente', 'icon' => 'o-user-plus', 'tone' => 'text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]'],
@@ -21,14 +23,25 @@
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <h2 class="text-base font-bold">Tu validación</h2>
             @if ($validation)
-                <p class="flex w-full items-start gap-1.5 rounded-field bg-success/10 px-2.5 py-1.5 text-sm text-success" data-testid="validation-status">
-                    <x-icon name="o-check-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span class="min-w-0"><b class="font-semibold">Validada</b> el {{ $stamp($validation->validated_at) }}<span class="block text-base-content/80">por {{ $validation->validator?->name ?? 'Sin nombre' }}</span></span>
+                <p @class(['flex w-full items-start gap-1.5 rounded-field px-2.5 py-1.5 text-sm', 'bg-success/10 text-success' => ! $changedSince, 'bg-warning/15 text-base-content' => $changedSince]) data-testid="validation-status" @if ($changedSince) data-changed @endif>
+                    <x-icon :name="$changedSince ? 'o-arrow-path' : 'o-check-circle'" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span class="min-w-0"><b class="font-semibold">Validada</b> el {{ $stamp($validation->validated_at) }}@if ($changedSince) · <b class="font-semibold">cambió desde entonces</b>@endif<span class="block text-base-content/80">por {{ $validation->validator?->name ?? 'Sin nombre' }}</span></span>
                 </p>
             @else
                 <x-core::status-badge tone="neutral" label="Sin validar" data-testid="validation-status" />
             @endif
         </div>
+
+        @if ($changedSince)
+            <details class="text-sm" data-testid="validation-changes">
+                <summary class="cursor-pointer py-1 font-medium max-md:min-h-11">Qué cambió desde la validación ({{ count($board->validationChangeLines()) }})</summary>
+                <ul class="mt-1 space-y-1 text-[12.5px] text-neutral">
+                    @foreach ($board->validationChangeLines() as $line)
+                        <li><b class="font-mono text-base-content">{{ $line['label'] }}</b>@if ($line['details'] !== []): {{ implode(' · ', $line['details']) }}@endif</li>
+                    @endforeach
+                </ul>
+            </details>
+        @endif
 
         <div class="space-y-1.5" data-testid="review-progress">
             <p><b class="font-mono text-lg tabular-nums">{{ $reviewed }}</b> de <b class="font-mono text-lg tabular-nums">{{ $total }}</b> grupos revisados</p>
@@ -48,6 +61,15 @@
                         </button>
                     </li>
                 @endforeach
+                @if ($changedReviews > 0)
+                    <li>
+                        <button type="button" wire:click="showMissing('cambiaron')" data-testid="panel-missing-changed" aria-label="Cambiaron después de revisarlos: {{ $changedReviews }}. Mostrar en la tabla" class="flex min-h-9 w-full items-center gap-2.5 rounded-field px-2 py-1.5 text-start text-sm hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary max-md:min-h-11">
+                            <x-icon name="o-arrow-path" class="h-5 w-5 shrink-0 text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]" aria-hidden="true" />
+                            <span class="min-w-0 flex-1">Cambiaron después de revisarlos</span>
+                            <span class="font-mono font-bold tabular-nums text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]">{{ $changedReviews }}</span>
+                        </button>
+                    </li>
+                @endif
             </ul>
         </section>
 
@@ -123,7 +145,12 @@
             <x-button :label="'Validar con '.$pendingGroups.' sin revisar…'" class="btn-outline w-full whitespace-nowrap px-2 max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
         @else
             <x-button :label="$validation ? 'Validar de nuevo' : 'Validar la carga'" icon="o-check" class="btn-primary w-full max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
-            <p class="text-sm text-neutral" data-testid="validate-note">Todo revisado. Si después cambia algo, la validación se queda y se te dice qué cambió.</p>
+            @if (! $changedSince)
+                <p class="text-sm text-neutral" data-testid="validate-note">Todo revisado. Si después cambia algo, la validación se queda y se te dice qué cambió.</p>
+            @endif
+        @endif
+        @if ($changedSince)
+            <p class="text-sm text-neutral" data-testid="validate-note">La validación del {{ $validation->validated_at->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM') }} sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.</p>
         @endif
         @if ($reviewByTeacher)
             <a href="{{ $reviewByTeacher }}" wire:navigate class="flex min-h-9 items-center justify-center gap-1.5 text-sm font-semibold underline underline-offset-4 max-md:min-h-11" data-testid="review-by-teacher">Revisar por docente <x-icon name="o-arrow-right" class="h-4 w-4" aria-hidden="true" /></a>

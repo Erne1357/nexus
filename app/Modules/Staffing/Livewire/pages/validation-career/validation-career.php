@@ -54,7 +54,7 @@ new #[Title('Validar la carga')] class extends Component
     #[Url(as: 'q')]
     public string $q = '';
 
-    /** 'todas' o 'con-observacion'. */
+    /** 'todas', 'con-observacion' o 'cambiaron' (VC-08: con un grupo que cambió desde la validación). */
     #[Url(as: 'segmento')]
     public string $segmento = 'todas';
 
@@ -123,7 +123,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function updatedSegmento(): void
     {
-        $this->segmento = $this->segmento === 'con-observacion' ? 'con-observacion' : 'todas';
+        $this->segmento = in_array($this->segmento, ['con-observacion', 'cambiaron'], true) ? $this->segmento : 'todas';
     }
 
     /** VC-02: abre el cajón para observar una materia de la carga, o uno de sus grupos. */
@@ -338,6 +338,7 @@ new #[Title('Validar la carga')] class extends Component
             'board' => $board,
             'visible' => $visible,
             'majorityDepartment' => $departments->sortDesc()->keys()->first(),
+            'changedSubjects' => $board->changedSubjects(),
             'withObservation' => count(array_filter($board->subjects, fn ($row): bool => $row->observation !== null)),
             'semesterOptions' => $semesters->map(fn (int $semester): array => ['id' => (string) $semester, 'name' => "Semestre {$semester}"])->prepend(['id' => '', 'name' => 'Todos los semestres'])->all(),
             'missing' => $missing,
