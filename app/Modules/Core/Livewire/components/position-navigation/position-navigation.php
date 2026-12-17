@@ -1,8 +1,11 @@
 <?php
 
+use App\Modules\Core\Actions\SwitchRole;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Navigation\PositionMenu;
 use App\Modules\Core\Queries\RoleSummaryQuery;
+use Illuminate\Auth\Access\AuthorizationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -12,7 +15,9 @@ use Livewire\Component;
  * plegada por etapa: «Ahora: …», el cierre y «Otras etapas» con su cifra, abierta si la pantalla actual está dentro. En
  * tableta es una franja de 64 px con el icono y el nombre de cada sección; en el celular, la hoja que abre la liebre. Abrir
  * y cerrar lo hace nexusShell (resources/js/app.js); buscar, el Alpine del propio menú. Con una sola sección o con la
- * personal no hay encabezado. El admin y quien no tiene puesto activo usan core::components.navigation.
+ * personal no hay encabezado. La ficha lleva «Cambiar a <otro puesto>» con dos puestos (switchTo) y «Cambiar de puesto»
+ * con tres o más, que abre el selector de la credencial (MN-11); los perfiles van separados: lo personal solo sale con el
+ * perfil de docente o alumno. El admin y quien no tiene puesto activo usan core::components.navigation.
  */
 new class extends Component
 {
@@ -28,13 +33,46 @@ new class extends Component
     }
 
     /**
-     * @return array{position: string, unit: ?string, myPosition: array{href: string, current: bool}, map: array{href: string, current: bool}, sections: list<array<string, mixed>>, headings: bool, bare: bool}
+     * Cambia al otro puesto desde la ficha (SwitchRole) y lleva al Resumen; «Mi puesto» lo reemplaza con la fila 1.203.
+     */
+    public function switchTo(string $role, SwitchRole $switchRole, Actor $context): void
+    {
+        // Solo entre los puestos que tiene: el nombre no se convierte con el enum.
+        $target = collect($context->heldRoles())->first(fn (Role $held): bool => $held->value === $role);
+
+        if ($target === null) {
+            return;
+        }
+
+        try {
+            $switchRole->handle($target);
+        } catch (AuthorizationException) {
+            return;
+        }
+
+        $this->redirect(route('core.summary'));
+    }
+
+    /**
+     * @return array{position: string, unit: ?string, switch: ?array{mode: string, role: ?string, name: ?string}, myPosition: array{href: string, current: bool}, map: array{href: string, current: bool}, sections: list<array<string, mixed>>, headings: bool, bare: bool}
      */
     public function with(PositionMenu $menu, Actor $context, RoleSummaryQuery $summaries): array
     {
         $role = $context->activeRole();
         $summary = $role === null ? '' : ($summaries->forHeldRoles($context)[$role->value] ?? $role->label());
         [$position, $unit] = array_pad(explode(' · ', $summary, 2), 2, null);
+
+        $held = $context->heldRoles();
+        $others = array_values(array_filter($held, fn (Role $held): bool => $held !== $role));
+        $switch = match (true) {
+            count($held) < 2 => null,
+            count($held) === 2 && $others !== [] => [
+                'mode' => 'direct',
+                'role' => $others[0]->value,
+                'name' => explode(' · ', $summaries->forHeldRoles($context)[$others[0]->value] ?? $others[0]->label(), 2)[0],
+            ],
+            default => ['mode' => 'selector', 'role' => null, 'name' => null],
+        };
 
         $scopeKind = $menu->scopeKind($context);
 
@@ -54,6 +92,7 @@ new class extends Component
         return [
             'position' => $position,
             'unit' => $unit,
+            'switch' => $switch,
             'myPosition' => ['href' => route('core.summary'), 'current' => $this->route === 'core.summary'],
             'map' => ['href' => route('home'), 'current' => $this->route === 'home'],
             // MN-07: en el mapa del campus el menú queda en la franja también en escritorio; la liebre abre la columna encima.
