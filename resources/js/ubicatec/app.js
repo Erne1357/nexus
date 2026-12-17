@@ -286,6 +286,8 @@ function computeRoute(bid,sid){S.door=null;S.steps=null;if(!bid||!S.route){route
 // ---------- etiquetas ----------
 const labelsEl=$('#labels');const LBL={};
 for(const b of D.BUILDINGS){const el=document.createElement('div');el.className='ut-lbl';el.innerHTML=`<span class="ut-dot">${esc(b.code)}</span><span class="ut-occ"></span><span class="ut-nm">${esc(b.name)}</span>`;labelsEl.appendChild(el);LBL[b.id]=el}
+// Las áreas comunes llevan su nombre a la vista, con la misma etiqueta que los salones de una planta abierta.
+const GL=D.GROUNDS.filter(g=>g.kind===16&&g.name).map(g=>{const el=document.createElement('div');el.className='ut-rl';el.textContent=g.name;labelsEl.appendChild(el);return{el,v:new THREE.Vector3(g.c[0],(g.h||.06)+1.5,g.c[1])}});
 const pinEl=document.createElement('div');pinEl.id='pin';pinEl.textContent='Usted está aquí';labelsEl.appendChild(pinEl);
 let RL=[];
 function buildRoomLabels(){RL.forEach(r=>r.el.remove());RL=[];if(!S.open)return;
@@ -353,6 +355,7 @@ function loop(now){if(!alive)return;rafId=requestAnimationFrame(loop);
   for(const id in BLD){const st=BLD[id],el=LBL[id];v3.copy(st.center);v3.y=st.H+4;v3.project(camera);if(v3.z>1||(S.open===id)){el.style.opacity=0;continue}
     el.style.transform=`translate(${(v3.x*.5+.5)*w-12}px,${(-v3.y*.5+.5)*h-12}px)`;el.style.opacity='';const f=HL.focus.get(id);el.classList.toggle('ut-on',!!f||HL.sel===id);if(f){el.style.setProperty('--c',f);el.style.setProperty('--on',onC(f))}else{el.style.removeProperty('--c');el.style.removeProperty('--on')}
     el.classList.toggle('ut-sel',HL.sel===id);el.classList.toggle('ut-dim',!!any&&!f&&HL.sel!==id&&HL.hover!==id||(!!S.open));el.classList.toggle('ut-show',HL.sel===id||HL.hover===id||!!HL.hoverSet?.has(id))}
+  for(const r of GL){v3.copy(r.v).project(camera);r.el.style.opacity=v3.z>1||S.open?0:1;r.el.style.transform=`translate(-50%,-50%) translate(${(v3.x*.5+.5)*w}px,${(-v3.y*.5+.5)*h}px)`}
   if(RL.length){const dist=camera.position.distanceTo(controls.target);const placed=[];const order=RL.slice().sort((a,b)=>(b.s.id===S.selRoom)-(a.s.id===S.selRoom)||b.area-a.area);for(const r of order){v3.copy(r.v).project(camera);const x=(v3.x*.5+.5)*w,y=(-v3.y*.5+.5)*h;let show=r.s.id===S.selRoom||r.area*(260/Math.max(60,dist))**2>14||dist<70;if(show){r.bw??=r.el.offsetWidth||40;r.bh??=r.el.offsetHeight||16;const bx=[x-r.bw/2-2,y-r.bh/2-2,x+r.bw/2+2,y+r.bh/2+2];if(r.s.id!==S.selRoom&&placed.some(q=>bx[0]<q[2]&&bx[2]>q[0]&&bx[1]<q[3]&&bx[3]>q[1]))show=false;else placed.push(bx)}r.el.style.opacity=show?1:0;r.el.style.transform=`translate(-50%,-50%) translate(${x}px,${y}px)`}}
   v3.copy(pin.position).setY(PIN_LIFT+14).project(camera);pinEl.style.transform=`translate(${(v3.x*.5+.5)*w+8}px,${(-v3.y*.5+.5)*h-8}px)`;
   const az=Math.atan2(camera.position.x-controls.target.x,camera.position.z-controls.target.z);const nd=$('#compass .ut-nd'),nl=$('#compass .ut-nl');nd.style.transform=`rotate(${-az}rad)`;nl.style.transform=`translate(${Math.sin(-az)*11}px,${-Math.cos(-az)*11}px)`;}
