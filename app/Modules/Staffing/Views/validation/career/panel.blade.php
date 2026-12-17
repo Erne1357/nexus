@@ -35,7 +35,7 @@
                 <ul class="-mx-2">
                     <li>
                         <button type="button" wire:click="$set('segmento', 'cambiaron')" data-testid="panel-changed-subjects" aria-label="Materias que cambiaron: {{ $changedSubjects }}. Mostrar en la lista" class="flex min-h-9 w-full items-center gap-2.5 rounded-field px-2 py-1.5 text-start text-sm hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary max-md:min-h-11">
-                            <x-icon name="o-arrow-path" class="h-5 w-5 shrink-0 text-warning-content" aria-hidden="true" />
+                            <x-icon name="o-arrow-path" class="h-5 w-5 shrink-0 text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]" aria-hidden="true" />
                             <span class="min-w-0 flex-1">Materias que cambiaron</span>
                             <span class="font-mono font-bold tabular-nums">{{ $changedSubjects }}</span>
                         </button>

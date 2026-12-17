@@ -182,3 +182,47 @@ it('VC-08: una validación vieja sin huella y sin entradas posteriores no marca 
 
     expect(($this->changes)()->sinceValidation($validation, ($this->fresh)($this->a, $this->b)))->toBe(['changed' => [], 'added' => [], 'canceled' => [], 'canceled_text' => []]);
 });
+
+it('VC-08: un cambio de docente o de salón después de validar NO marca a la coordinadora y SÍ al departamento (huella)', function () {
+    $career = LoadValidation::factory()->forCareer($this->isc)->create(['validated_by' => $this->user->id, 'term_id' => $this->world->term->id, 'modality_id' => $this->modality->id, 'validated_at' => now()]);
+    $career->update(['snapshot' => ['groups' => [$this->a->id => GroupFingerprint::of($this->a), $this->b->id => GroupFingerprint::of($this->b)]]]);
+    $department = ($this->validate)();
+
+    $teacher = $this->world->teacher('Ana Pérez');
+    $this->a->update(['teacher_id' => $teacher->id]);
+    $this->poo->forceFill(['required_space' => RequiredSpace::Laboratorio])->save();
+    $groups = ($this->fresh)($this->a, $this->b);
+
+    expect(($this->changes)()->sinceValidation($career->fresh(), $groups)['changed'])->toBe([])
+        ->and(($this->changes)()->sinceValidation($department->fresh(), $groups)['changed'])->toHaveKey($this->a->id);
+
+    $this->a->update(['capacity' => 35]);
+
+    expect(($this->changes)()->sinceValidation($career->fresh(), ($this->fresh)($this->a))['changed'])->toBe([$this->a->id => ['Cupo 30 → 35']]);
+});
+
+it('VC-08: con la bitácora, la coordinadora solo cuenta grupo, horario y cupo según el evento; el departamento todo', function () {
+    Group::query()->update(['created_at' => now()->subDay()]);
+    $at = now()->subHour();
+    $career = LoadValidation::factory()->forCareer($this->isc)->create(['validated_by' => $this->user->id, 'term_id' => $this->world->term->id, 'modality_id' => $this->modality->id, 'validated_at' => $at, 'snapshot' => null]);
+    $department = LoadValidation::factory()->forDepartment($this->world->department)->create(['validated_by' => $this->user->id, 'term_id' => $this->world->term->id, 'modality_id' => $this->modality->id, 'validated_at' => $at, 'snapshot' => null]);
+    activity()->performedOn($this->a)->event('teacher_assigned')->log('Asignó a Ana');
+    activity()->performedOn($this->a)->event('session_room_assigned')->log('Cambió el salón');
+    activity()->performedOn($this->a)->event('updated')->log('Algo sin clasificar');
+    activity()->performedOn($this->b)->event('capacity_updated')->log('Cambió la capacidad del grupo B de 30 a 35');
+    $groups = ($this->fresh)($this->a, $this->b);
+
+    expect(($this->changes)()->sinceValidation($career, $groups)['changed'])->toBe([$this->b->id => ['Cambió la capacidad del grupo B de 30 a 35']])
+        ->and(array_keys(($this->changes)()->sinceValidation($department, $groups)['changed']))->toEqualCanonicalizing([$this->a->id, $this->b->id]);
+});
+
+it('VC-08: con muchas entradas de bitácora cita las 2 más recientes y «y N cambios más»', function () {
+    Group::query()->update(['created_at' => now()->subDay()]);
+    $mark = ($this->review)($this->a, null, now()->subHour());
+    foreach (['uno', 'dos', 'tres', 'cuatro'] as $i => $text) {
+        $this->travel(1)->seconds();
+        activity()->performedOn($this->a)->log($text);
+    }
+
+    expect(($this->changes)()->sinceReviews(collect([$mark]), ($this->fresh)($this->a)))->toBe([$this->a->id => ['cuatro', 'tres', 'y 2 cambios más']]);
+});

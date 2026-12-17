@@ -22,8 +22,24 @@ use Spatie\Activitylog\Models\Activity;
  */
 final class LoadChangesQuery
 {
-    /** Cuántas entradas de bitácora se citan por grupo cuando no hay huella. */
-    private const int LOGGED_DETAILS = 4;
+    /** Cuántas entradas de bitácora (las más recientes) se citan por grupo cuando no hay huella. */
+    private const int LOGGED_DETAILS = 2;
+
+    /**
+     * La categoría de cada evento de bitácora sobre un grupo. La coordinadora solo cuenta `group`, `schedule` y `capacity`
+     * (VC-08, supuesto por confirmar); lo que no está aquí no cuenta para ella.
+     *
+     * @var array<string, string>
+     */
+    private const array EVENT_CATEGORY = [
+        'sessions_replaced' => 'schedule', 'session_placed' => 'schedule', 'session_updated' => 'schedule', 'session_removed' => 'schedule',
+        'capacity_updated' => 'capacity', 'quotas_updated' => 'capacity',
+        'session_room_assigned' => 'room', 'room_dropped_no_loans' => 'room',
+        'teacher_assigned' => 'teacher', 'teacher_unassigned' => 'teacher',
+        'cancelled' => 'group', 'created' => 'group',
+    ];
+
+    private const array CAREER_CATEGORIES = ['group', 'schedule', 'capacity'];
 
     /**
      * Los grupos revisados que cambiaron desde su marca, con el detalle de cada uno.
@@ -72,7 +88,9 @@ final class LoadChangesQuery
         $groups = collect($groups->all())->keyBy(fn (Group $group): string => (string) $group->getKey());
         $snapshot = $validation->snapshot['groups'] ?? null;
 
-        return is_array($snapshot) ? $this->againstSnapshot($snapshot, $groups) : $this->againstLog($validation, $groups);
+        $career = $validation->scope === LoadValidationScope::Career;
+
+        return is_array($snapshot) ? $this->againstSnapshot($snapshot, $groups, $career) : $this->againstLog($validation, $groups, $career);
     }
 
     /**
@@ -80,7 +98,7 @@ final class LoadChangesQuery
      * @param  Collection<string, Group>  $groups
      * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}
      */
-    private function againstSnapshot(array $before, Collection $groups): array
+    private function againstSnapshot(array $before, Collection $groups, bool $career): array
     {
         $changed = [];
         $added = [];
@@ -92,7 +110,7 @@ final class LoadChangesQuery
                 continue;
             }
 
-            $diff = GroupFingerprint::diff($before[$id], GroupFingerprint::of($group));
+            $diff = GroupFingerprint::diff($before[$id], GroupFingerprint::of($group), $career);
 
             if ($diff !== []) {
                 $changed[(string) $id] = $diff;
@@ -117,7 +135,7 @@ final class LoadChangesQuery
      * @param  Collection<string, Group>  $groups
      * @return array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}
      */
-    private function againstLog(LoadValidation $validation, Collection $groups): array
+    private function againstLog(LoadValidation $validation, Collection $groups, bool $career): array
     {
         $since = $validation->validated_at;
         $added = $groups->filter(fn (Group $group): bool => $group->created_at !== null && $group->created_at->greaterThan($since))->keys()->map(fn ($id): string => (string) $id)->all();
@@ -136,7 +154,7 @@ final class LoadChangesQuery
             ->get(['groups.id', 'groups.code']);
 
         return [
-            'changed' => $this->logged($existing),
+            'changed' => $this->logged($existing, $career),
             'added' => $added,
             'canceled' => $canceled->map(fn (Group $group): string => (string) $group->getKey())->all(),
             'canceled_text' => $canceled->mapWithKeys(fn (Group $group): array => [(string) $group->getKey() => "Se canceló el grupo {$group->code}"])->all(),
@@ -146,10 +164,12 @@ final class LoadChangesQuery
     /**
      * Las entradas de bitácora sobre cada grupo con fecha posterior a la que se le da, con su descripción.
      *
+     * Con `$career` solo las de categoría grupo, horario o cupo. Se citan las más recientes y «y N cambios más».
+     *
      * @param  array<string, CarbonInterface>  $since  id del grupo => desde cuándo
      * @return array<string, list<string>>
      */
-    private function logged(array $since): array
+    private function logged(array $since, bool $career = false): array
     {
         if ($since === []) {
             return [];
@@ -161,20 +181,27 @@ final class LoadChangesQuery
             ->where('created_at', '>', min($since))
             ->orderBy('created_at')
             ->orderBy('id')
-            ->get(['subject_id', 'description', 'created_at']);
+            ->get(['subject_id', 'description', 'event', 'created_at']);
 
-        $details = [];
+        $all = [];
 
         foreach ($entries as $entry) {
             $id = (string) $entry->subject_id;
+            $category = self::EVENT_CATEGORY[(string) $entry->event] ?? null;
 
-            if (! isset($since[$id]) || ! $entry->created_at->greaterThan($since[$id]) || in_array($entry->description, $details[$id] ?? [], true)) {
+            if (! isset($since[$id]) || ! $entry->created_at->greaterThan($since[$id]) || ($career && ! in_array($category, self::CAREER_CATEGORIES, true))) {
                 continue;
             }
 
-            if (count($details[$id] ?? []) < self::LOGGED_DETAILS) {
-                $details[$id][] = (string) $entry->description;
-            }
+            $all[$id] = array_values(array_unique([...($all[$id] ?? []), (string) $entry->description]));
+        }
+
+        $details = [];
+
+        foreach ($all as $id => $descriptions) {
+            $recent = array_reverse(array_slice($descriptions, -self::LOGGED_DETAILS));
+            $more = count($descriptions) - count($recent);
+            $details[$id] = $more > 0 ? [...$recent, "y {$more} ".($more === 1 ? 'cambio más' : 'cambios más')] : $recent;
         }
 
         return $details;

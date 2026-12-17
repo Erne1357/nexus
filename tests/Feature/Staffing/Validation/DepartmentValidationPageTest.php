@@ -371,6 +371,17 @@ describe('VC-08: «Cambió» después de revisar o validar', function () {
             ->assertSeeText('1 de 3 grupos revisados');
     });
 
+    it('la chapa «Cambió» va solo en «Revisión»; bajo la materia queda el texto del detalle', function () {
+        ($this->mark)($this->b);
+        $this->b->update(['capacity' => 35]);
+
+        $dom = domOf(departmentValidationPage($this->proyecto, ['revision' => 'todos']));
+
+        expect($dom->querySelector('[data-testid="changed-B"]'))->not->toBeNull()
+            ->and($dom->querySelector('[data-testid="group-changed-B"]')?->textContent)->toContain('Cupo 30 → 35')
+            ->and($dom->querySelectorAll('[data-testid="group-changed-B"] .badge'))->toHaveCount(0);
+    });
+
     it('el enlace del panel muestra solo los que cambiaron', function () {
         ($this->mark)($this->b, $this->h);
         $this->b->update(['capacity' => 35]);

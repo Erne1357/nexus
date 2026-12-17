@@ -47,12 +47,13 @@ final class GroupFingerprint
 
     /**
      * Lo que cambió de `$before` a `$after`, uno por renglón; vacío si son iguales. Un grupo que se canceló solo dice eso.
+     * Con `$career` (la coordinadora, VC-08) solo cuentan el grupo, el horario y el cupo: no el salón, el docente ni el espacio.
      *
      * @param  array<string, mixed>  $before
      * @param  array<string, mixed>  $after
      * @return list<string>
      */
-    public static function diff(array $before, array $after): array
+    public static function diff(array $before, array $after, bool $career = false): array
     {
         $letter = (string) ($after['letter'] ?? $before['letter'] ?? '');
 
@@ -74,7 +75,7 @@ final class GroupFingerprint
 
         $rooms = fn (array $state): string => implode(', ', array_values(array_unique(array_filter(array_column($state['sessions'] ?? [], 'room'))))) ?: 'Sin salón';
 
-        if ($rooms($before) !== $rooms($after)) {
+        if (! $career && $rooms($before) !== $rooms($after)) {
             $changes[] = 'Salón '.$rooms($before).' → '.$rooms($after);
         }
 
@@ -82,11 +83,11 @@ final class GroupFingerprint
             $changes[] = 'Cupo '.($before['capacity'] ?? '—').' → '.($after['capacity'] ?? '—');
         }
 
-        if (($before['teacher_id'] ?? null) !== ($after['teacher_id'] ?? null)) {
+        if (! $career && ($before['teacher_id'] ?? null) !== ($after['teacher_id'] ?? null)) {
             $changes[] = 'Docente '.($before['teacher'] ?? 'Sin docente').' → '.($after['teacher'] ?? 'Sin docente');
         }
 
-        if (($before['space'] ?? null) !== ($after['space'] ?? null)) {
+        if (! $career && ($before['space'] ?? null) !== ($after['space'] ?? null)) {
             $changes[] = 'Espacio '.($before['space'] ?? 'Sin marcar').' → '.($after['space'] ?? 'Sin marcar');
         }
 

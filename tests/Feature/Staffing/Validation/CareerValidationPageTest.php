@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
@@ -308,6 +309,25 @@ describe('VC-08: «Cambió» después de validar', function () {
         expect(domOf($page)->querySelector('[data-testid="validate"]')?->getAttribute('class'))->toContain('btn-primary');
 
         $page->set('segmento', 'cambiaron')->assertSeeText('Programación Orientada a Objetos')->assertDontSeeText('Redes de Computadoras');
+    });
+
+    it('un cambio de docente, salón o espacio después de validar no marca a la coordinadora', function () {
+        ($this->validateCareer)();
+        $this->pooB->update(['teacher_id' => $this->world->teacher('Ana Pérez')->id]);
+        $this->poo->forceFill(['required_space' => RequiredSpace::Laboratorio])->save();
+
+        ($this->page)()->assertDontSeeText('cambió desde entonces')->assertDontSeeHtml('data-testid="subject-changed"');
+    });
+
+    it('el cambio de horario marca la materia; el grupo lleva solo el detalle, sin repetir la chapa', function () {
+        ($this->validateCareer)();
+        $this->pooC->sessions()->update(['starts_at' => '10:00', 'ends_at' => '11:00']);
+
+        $dom = domOf(($this->page)());
+
+        expect($dom->querySelectorAll('[data-testid="subject-changed"]'))->toHaveCount(1)
+            ->and($dom->querySelector('[data-testid="group-changed"]')?->textContent)->toContain('Horario')
+            ->and($dom->querySelectorAll('[data-testid="group-changed"] .badge'))->toHaveCount(0);
     });
 
     it('un grupo nuevo después de validar dice «Grupo nuevo» y uno cancelado, «Se canceló el grupo»', function () {
