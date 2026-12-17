@@ -197,10 +197,20 @@ final class ScheduleEditorQuery
     public function patternDays(Group $group): array
     {
         $placement = $this->placement($group);
-        $missing = (int) ceil(max(0, $placement['required'] * 60 - $placement['minutes']) / 60);
-        $days = $this->validator->stateFor($group->term_id, $group->modality_id)->profile($group->modality_id)->days;
 
-        return array_slice(array_values(array_diff($days, $group->sessions->pluck('day')->all())), 0, $missing);
+        return $this->pattern($group->term_id, $group->modality_id, $placement['required'] * 60 - $placement['minutes'], $group->sessions->pluck('day')->all());
+    }
+
+    /**
+     * patternDays() de un grupo del semestre con lo que el tablero ya leyó (SemesterBoardQuery), sin otra consulta: lo
+     * que la página marca al elegirlo.
+     *
+     * @param  array<string, mixed>  $group
+     * @return list<int>
+     */
+    public function patternDaysOf(Term $term, array $group): array
+    {
+        return $this->pattern($term->id, $group['modality_id'], (int) round(($group['required_hours'] - $group['placed_hours']) * 60), array_column($group['sessions'], 'day'));
     }
 
     /**
@@ -551,6 +561,19 @@ final class ScheduleEditorQuery
         $board = app(SemesterBoardQuery::class, ['validator' => $this->validator])->for($term, $campus, $modality, $career, $plan, $semester, $actor);
 
         return ['message' => null, 'career' => $career, 'plans' => $plans, 'plan' => $plan, 'semesters' => $semesters, 'semester' => $semester, 'board' => $board];
+    }
+
+    /**
+     * Los primeros días del perfil de la modalidad sin sesión del grupo, uno por hora que le falta (PS-01, PS-03).
+     *
+     * @param  list<int>  $taken  los días donde el grupo ya tiene sesión
+     * @return list<int>
+     */
+    private function pattern(string $termId, string $modalityId, int $missingMinutes, array $taken): array
+    {
+        $days = $this->validator->stateFor($termId, $modalityId)->profile($modalityId)->days;
+
+        return array_slice(array_values(array_diff($days, $taken)), 0, (int) ceil(max(0, $missingMinutes) / 60));
     }
 
     /**

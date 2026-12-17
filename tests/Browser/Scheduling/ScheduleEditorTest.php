@@ -16,8 +16,9 @@ use App\Modules\Scheduling\Models\GroupSession;
 
 /*
 | Editor de horarios en el navegador (tarea 3.5, maqueta A): el coordinador entra por el menú, elige el semestre,
-| acomoda las horas de tres grupos tocando las celdas donde caben (el último con el teclado: flechas, Enter y Esc) y
-| queda con «0 choques»; recorre la bandeja con las flechas (una sola parada; con Ctrl son del navegador) y salta a
+| acomoda las horas de tres grupos tocando una celda donde caben, que los coloca en los días de su patrón (D3; el
+| último con el teclado: flechas, Enter y Esc) y queda con «0 choques»; al pasar sobre una celda ve los fantasmas de su
+| hora en los días marcados; recorre la bandeja con las flechas (una sola parada; con Ctrl son del navegador) y salta a
 | la semana con «Ir a la semana»; cambia la hora en el cajón de una sesión y la descarta sin ir al servidor; pasa del
 | cajón de una sesión al de su grupo y, al cerrarlo, el foco regresa a la sesión; en celular cambia de día y recorre
 | la tira de la bandeja con izquierda y derecha.
@@ -73,17 +74,17 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         ->select('@editor-semester', '3')
         ->waitForText('AED-1026 · A');
 
-    foreach ([['ACF-0904', ['1|07:00', '1|08:00']], ['AED-1026', ['1|09:00', '1|10:00']]] as [$code, $cells]) {
+    // Grupos de 2 h: el patrón marca lunes y martes, y un clic coloca los dos a esa hora.
+    foreach ([['ACF-0904', '1|07:00'], ['AED-1026', '1|09:00']] as [$code, $cell]) {
         $page->click('[data-group="'.$this->groups[$code]->id.'"]')
             ->assertSeeIn('@selection-bar', "{$code} · A")
-            ->click('[data-testid=week] [data-cell="'.$cells[0].'"]')
-            ->assertSeeIn('@selection-bar', '1 de 2 h')
-            ->click('[data-testid=week] [data-cell="'.$cells[1].'"]')
+            ->assertAttribute('[data-testid=pattern-days] button[aria-label="Lunes"]', 'aria-pressed', 'true')
+            ->click('[data-testid=week] [data-cell="'.$cell.'"]')
             ->assertSeeIn('@selection-bar', '2 de 2 h');
     }
 
-    // Las flechas no caen en las sesiones que quedan bajo las celdas (el lunes de dos carriles); Enter coloca y el
-    // foco queda en la sesión que resultó (keep()).
+    // Las flechas no caen en las sesiones que quedan bajo las celdas (el lunes de dos carriles); Enter coloca en los
+    // días marcados y el foco queda en la sesión que resultó en el día de la celda (keep()).
     $page->click('[data-group="'.$this->groups['SCC-1005']->id.'"]')
         ->assertSeeIn('@selection-bar', 'SCC-1005 · A')
         ->keys('[data-testid=week] [data-cell="1|07:00"]', 'ArrowRight')
@@ -91,14 +92,12 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         ->keys('[data-testid=week] [data-cell="2|07:00"]', 'ArrowDown')
         ->assertScript('document.activeElement.dataset.cell', '2|08:00')
         ->keys('[data-testid=week] [data-cell="2|08:00"]', 'Enter')
-        ->assertSeeIn('@selection-bar', '1 de 2 h');
+        ->assertSeeIn('@selection-bar', '2 de 2 h');
 
-    $placed = GroupSession::query()->where('group_id', $this->groups['SCC-1005']->id)->value('id');
+    $placed = GroupSession::query()->where('group_id', $this->groups['SCC-1005']->id)->where('day', 2)->value('id');
 
     $page->assertScript('document.activeElement?.dataset.session', $placed)
-        ->keys('[data-testid=week] [data-cell="2|07:00"]', 'Enter')
-        ->assertSeeIn('@selection-bar', '2 de 2 h')
-        ->keys('[data-testid=week] [aria-label^="SCC-1005 · A"]', 'Escape')
+        ->keys('[data-testid=week] [data-session="'.$placed.'"]', 'Escape')
         ->assertMissing('@selection-bar')
         ->assertSeeIn('@hard-count', '0 choques')
         ->assertSee('Sin choques en este semestre');
@@ -145,7 +144,8 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
     // En celular, cambiar de día es del navegador.
     $page->resize(390, 900)
         ->click('[data-testid=day-list] button[aria-label^="Martes"]')
-        ->assertSeeIn('[data-testid=day-list] [data-day="2"]', 'SCC-1005 · A')
+        // La clave del grupo sigue a su hora (8:00 → B), así que solo se busca la materia.
+        ->assertSeeIn('[data-testid=day-list] [data-day="2"]', 'SCC-1005 · ')
         ->assertVisible('[data-group="'.$first.'"]')
         ->keys('[data-group="'.$first.'"]', 'ArrowRight')
         ->assertScript("document.activeElement.hasAttribute('data-group') && document.activeElement.dataset.group !== '{$first}'", true)
@@ -156,9 +156,52 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
     $sessions = fn (string $code): array => GroupSession::query()->where('group_id', $this->groups[$code]->id)->get()
         ->map(fn (GroupSession $session): string => $session->day.' '.substr($session->starts_at, 0, 5).'-'.substr($session->ends_at, 0, 5))->all();
 
-    expect($sessions('ACF-0904'))->toBe(['1 07:00-09:00'])
-        ->and($sessions('AED-1026'))->toBe(['1 09:00-11:00'])
-        ->and($sessions('SCC-1005'))->toBe(['2 07:00-09:00']);
+    expect($sessions('ACF-0904'))->toBe(['1 07:00-08:00', '2 07:00-08:00'])
+        ->and($sessions('AED-1026'))->toBe(['1 09:00-10:00', '2 09:00-10:00'])
+        ->and($sessions('SCC-1005'))->toBe(['1 08:00-09:00', '2 08:00-09:00']);
+});
+
+it('D3: al pasar sobre una celda ve los fantasmas de su hora en los días marcados y Enter coloca el patrón', function () {
+    $subject = Subject::factory()->create(['code' => 'SCD-1021', 'name' => 'Redes de Computadoras', 'department_id' => $this->career->department_id, 'theory_hours' => 4, 'practice_hours' => 0]);
+    placeInPlan($this->plan, $subject, 3);
+    $networks = Group::factory()->create([
+        'term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $subject->id, 'owner_career_id' => $this->career->id,
+        'study_plan_id' => $this->plan->id, 'semester' => 3, 'code' => 'C',
+    ]);
+    $ghosts = "[...document.querySelectorAll('#editor-week [data-ghost]')].filter((ghost) => ghost.offsetParent !== null).map((ghost) => ghost.closest('[data-cell]').dataset.cell).join(' ')";
+
+    $page = visit('/login')
+        ->fill('username', '19110005')
+        ->fill('password', 'password')
+        ->press('Entrar')
+        ->assertPathIs('/')
+        ->resize(1600, 900)
+        ->navigate('/scheduling/editor?semestre=3&grupo='.$networks->id)
+        ->waitForText('Horas colocadas')
+        ->assertSeeIn('@selection-bar', 'SCD-1021 · C')
+        ->assertAttribute('[data-testid=pattern-days] button[aria-label="Jueves"]', 'aria-pressed', 'true')
+        ->assertAttribute('[data-testid=pattern-days] button[aria-label="Viernes"]', 'aria-pressed', 'false')
+        ->assertScript($ghosts, '')
+        ->hover('[data-testid=week] [data-cell="1|10:00"]')
+        ->assertScript($ghosts, '1|10:00 2|10:00 3|10:00 4|10:00')
+        ->assertScript("document.querySelector('#editor-week [data-hour=\"10:00\"]').hasAttribute('data-lit')", true)
+        // Con el viernes marcado, el fantasma también va el viernes; el chip lo dice con aria-pressed.
+        ->click('[data-testid=pattern-days] button[aria-label="Viernes"]')
+        ->assertAttribute('[data-testid=pattern-days] button[aria-label="Viernes"]', 'aria-pressed', 'true')
+        ->hover('[data-testid=week] [data-cell="2|10:00"]')
+        ->assertScript($ghosts, '1|10:00 2|10:00 3|10:00 4|10:00 5|10:00')
+        ->click('[data-testid=pattern-days] button[aria-label="Viernes"]')
+        ->assertAttribute('[data-testid=pattern-days] button[aria-label="Viernes"]', 'aria-pressed', 'false')
+        // Con el teclado: el foco en una celda ilumina su hora y Enter coloca en los días marcados.
+        ->keys('[data-testid=week] [data-cell="3|09:00"]', 'ArrowDown')
+        ->assertScript('document.activeElement.dataset.cell', '3|10:00')
+        ->assertScript($ghosts, '1|10:00 2|10:00 3|10:00 4|10:00')
+        ->keys('[data-testid=week] [data-cell="3|10:00"]', 'Enter')
+        ->assertSeeIn('@selection-bar', '4 de 4 h')
+        ->assertNoJavaScriptErrors();
+
+    expect($networks->sessions()->orderBy('day')->get()->map(fn (GroupSession $session): string => $session->day.' '.substr($session->starts_at, 0, 5))->all())
+        ->toBe(['1 10:00', '2 10:00', '3 10:00', '4 10:00']);
 });
 
 it('muestra lunes a viernes sin scroll horizontal a 1280 con tres grupos a la misma hora (D5, D6)', function () {

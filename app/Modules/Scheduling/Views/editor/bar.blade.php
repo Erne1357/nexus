@@ -1,6 +1,8 @@
 {{--
     La barra sobre la semana. En la vista por semestre, con un grupo elegido: su color, «CLAVE · grupo», su materia, sus
-    horas, la leyenda de las celdas («Cabe», «Aviso: se guarda con aviso», «Choca: se guarda con choque», como avisa al colocar, y «No se puede») y, si no se puede acomodar, el motivo, una sola vez;
+    horas, a quien lo acomoda los chips «Días» (D3, «Colocar por patrón»: un botón por día del perfil, L M Mi J V y Sá,
+    con su nombre completo y `aria-pressed`; los marca el patrón y toggleDay() los prende y apaga) con lo que hace tocar una
+    hora, la leyenda de las celdas («Cabe», «Aviso: se guarda con aviso», «Choca: se guarda con choque», como avisa al colocar, y «No se puede») y, si no se puede acomodar, el motivo, una sola vez;
     a la derecha «Editar cupos y sesiones» o «Ver cupos y sesiones» (su cajón) y «Quitar selección» (o Esc). Por docente: el docente, «Semana en todos los campus»
     y la leyenda de su disponibilidad. Por salón: el salón y la leyenda de sus bloqueos. Sin docente o salón que
     mostrar, lo dice.
@@ -17,6 +19,19 @@
             <span>{{ $selected['subject']['name'] }}</span>
             <span @class(['whitespace-nowrap', 'text-success' => $done, 'text-warning' => ! $done])><span class="font-mono">{{ $selected['placed_hours'] }}</span> de <span class="font-mono">{{ $selected['required_hours'] }}</span> h</span>
         </span>
+        @if ($canPlace)
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="pattern-days">
+                <span class="text-sm font-medium" id="pattern-days-label">Días</span>
+                <span class="flex gap-1" role="group" aria-labelledby="pattern-days-label">
+                    @foreach ($grid->days as $day)
+                        <button type="button" wire:click="toggleDay({{ $day['day'] }})" aria-pressed="{{ in_array($day['day'], $patternDays, true) ? 'true' : 'false' }}"
+                            aria-label="{{ $day['name'] }}" title="{{ $day['name'] }}"
+                            class="btn btn-sm min-w-9 px-1.5 font-bold shadow-none aria-pressed:btn-primary not-aria-pressed:border-base-300 not-aria-pressed:bg-base-100 max-md:h-11 max-md:min-w-11">{{ $day['day'] === 6 ? 'Sá' : $day['short'] }}</button>
+                    @endforeach
+                </span>
+                <span class="text-[13px] text-neutral" data-testid="pattern-hint">{{ $patternDays === [] ? 'Marca los días donde va el grupo' : 'Toca una hora: se coloca '.$patternLabel }}</span>
+            </span>
+        @endif
         <span class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-neutral">
             <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} border-dashed border-success bg-success/15 text-success" aria-hidden="true"><x-icon name="o-plus" class="h-3.5 w-3.5" /></span>Cabe</span>
             <span class="inline-flex items-center gap-1.5"><span class="{{ $swatch }} text-warning {{ $fills['warns'] }}" aria-hidden="true"><x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" /></span>Aviso: se guarda con aviso</span>

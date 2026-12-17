@@ -1482,6 +1482,9 @@ document.addEventListener('alpine:init', () => {
 | - El motivo de una celda que choca o no se puede (data-why) se ve junto a ella con el foco o bajo el puntero (tip,
 |   `position: fixed` para que la caja de la semana no lo recorte), se mueve con ella al desplazar y, cuando Livewire
 |   vuelve a pintar, se acomoda o se esconde si la celda ya no está (MutationObserver).
+| - D3, «Colocar por patrón»: con el foco o el puntero en una celda que coloca, su hora se ilumina en los días marcados
+|   en la barra (`patternDays`): el fantasma de la celda de esa hora en cada uno (data-ghost con data-on) y la hora en
+|   la columna de horas (data-lit). Enter o el clic colocan en todos (placePattern).
 | - Las flechas no se tocan con Alt, Ctrl o Cmd (Alt+← es «atrás»).
 | - La bandeja desde 1200 px (D5): si el área del editor mide 72rem o más, va en su columna y se pliega a una tira
 |   (foldTray), elección que se recuerda en el navegador (localStorage); más angosta, empieza en la tira y se abre
@@ -1608,6 +1611,25 @@ document.addEventListener('alpine:init', () => {
                 top: above ? rect.top - 4 : rect.bottom + 4,
                 above,
             };
+        },
+
+        /**
+         * D3: ilumina la hora de la celda que coloca con el foco o bajo el puntero en los días marcados (`patternDays`);
+         * cualquier otro destino (una celda que no se puede, una sesión, fuera de la semana) la apaga. Lee la semana cada
+         * vez, así que sigue a Livewire cuando vuelve a pintar.
+         */
+        preview(event) {
+            const week = document.getElementById('editor-week');
+            const cell = event.target?.closest?.('#editor-week button[data-cell]:not([aria-disabled=true])');
+            const time = cell ? cell.dataset.cell.split('|')[1] : '';
+            const days = (this.$wire.patternDays ?? []).map(String);
+
+            week?.querySelectorAll('[data-ghost]').forEach((ghost) => {
+                const [day, at] = ghost.closest('[data-cell]').dataset.cell.split('|');
+
+                ghost.toggleAttribute('data-on', at === time && days.includes(day));
+            });
+            week?.querySelectorAll('[data-hour]').forEach((hour) => hour.toggleAttribute('data-lit', time !== '' && hour.dataset.hour === time));
         },
 
         remember(event) {
