@@ -178,14 +178,29 @@ final class ScheduleEditorQuery
     public function placement(Group $group): array
     {
         $group->load(['subject' => fn (Relation $query) => $query->withTrashed(), 'sessions']);
-        $theory = $group->sessions->filter(fn (GroupSession $session): bool => $session->kind === SessionKind::Teoria)->sum('minutes');
 
         return [
             'label' => "{$group->subject->code} · {$group->code}",
-            'kind' => $group->subject->practice_hours > 0 && $theory >= $group->subject->theory_hours * 60 ? SessionKind::Practica : SessionKind::Teoria,
+            'kind' => SessionRules::nextKind($group),
             'minutes' => (int) $group->sessions->sum('minutes'),
             'required' => $group->subject->theory_hours + $group->subject->practice_hours,
         ];
+    }
+
+    /**
+     * Los días que la barra marca para colocar el grupo por patrón (D3; PS-01 y PS-03): los primeros días del perfil de
+     * su modalidad sin sesión del grupo, una hora por día, tantos como horas le faltan (a lo más, los días del perfil).
+     * Un grupo con todas sus horas no marca ninguno.
+     *
+     * @return list<int>
+     */
+    public function patternDays(Group $group): array
+    {
+        $placement = $this->placement($group);
+        $missing = (int) ceil(max(0, $placement['required'] * 60 - $placement['minutes']) / 60);
+        $days = $this->validator->stateFor($group->term_id, $group->modality_id)->profile($group->modality_id)->days;
+
+        return array_slice(array_values(array_diff($days, $group->sessions->pluck('day')->all())), 0, $missing);
     }
 
     /**
