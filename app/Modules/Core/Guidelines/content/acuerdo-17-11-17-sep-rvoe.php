@@ -25,6 +25,7 @@ return [
                     'rules' => [],
                     'explanation' => 'La retícula de Nexus guarda clave, horas, créditos, seriación y el tipo de salón que pide cada materia, para asignar bien los espacios. Aún no vigila las 50 horas semanales del alumno.',
                     'verdict' => 'not_covered',
+                    'issue' => 1252,
                 ],
             ],
         ],

@@ -51,6 +51,7 @@ return [
                     'rules' => [],
                     'explanation' => 'Nexus pide avance de créditos y servicio social acreditado para avanzar a Residencia, pero no es aún un control completo de egreso.',
                     'verdict' => 'not_covered',
+                    'issue' => 1251,
                 ],
             ],
         ],

@@ -38,6 +38,7 @@ return [
                     'rules' => ['PL-02', 'HC-01', 'HC-09'],
                     'explanation' => 'Nexus ya sabe que la tutoría ocupa el horario del docente pero no le resta de sus horas frente a grupo. Falta la lista de tutores por periodo y la asignación de alumnos según compatibilidad de horarios.',
                     'verdict' => 'not_covered',
+                    'issue' => 1248,
                 ],
             ],
         ],
