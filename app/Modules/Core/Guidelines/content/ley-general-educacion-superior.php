@@ -103,6 +103,7 @@ return [
                     'rules' => [],
                     'explanation' => 'Nexus no evalúa ni acredita programas; este artículo no le pide ninguna función.',
                     'verdict' => 'not_covered',
+                    'issue' => 1247,
                 ],
             ],
         ],
