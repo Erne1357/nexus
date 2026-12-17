@@ -105,12 +105,17 @@ function sportField(g){const o=obb(g.poly);const P=(a,b)=>[o.c[0]+o.u[0]*a+o.v[0
       const kd=Math.min(5.8,(a1-a0)*.2),kw=Math.min(2.45,hb*.35);fill(a0,-kw,a0+kd,kw,MT.llave,.1,'llave');fill(a1-kd,-kw,a1,kw,MT.llave,.1,'llave')}}
   else if(g.sport==='american_football'){extrude(g.poly,.08,MT.cancha,0,'americano_'+g.id);const ez=Math.min(9,hu*.1);fill(-hu+1,-hv+1,-hu+1+ez,hv-1,MT.endzone,.08,'zona_anotacion');fill(hu-1-ez,-hv+1,hu-1,hv-1,MT.endzone,.08,'zona_anotacion');
     const st=(2*hu-2-2*ez)/10;for(let i=0;i<10;i++)if(i%2)fill(-hu+1+ez+i*st,-hv+1,-hu+1+ez+(i+1)*st,hv-1,MT.pasto2,.085,'franja');for(let i=0;i<=10;i++)L(-hu+1+ez+i*st,-hv+1,-hu+1+ez+i*st,hv-1,.25);box(-hu+1,-hv+1,hu-1,hv-1)}
-  else if(g.sport==='baseball'){extrude(g.poly,.08,MT.cancha,0,'baseball_'+g.id);const s=Math.min(1,hv/34);const side=27.4*s,dg=side*Math.SQRT2;const hx=-hu+side*.55;
-    const dia=[[hx,0],[hx+dg/2,dg/2],[hx+dg,0],[hx+dg/2,-dg/2]].map(([a,b])=>P(a,b));
-    const infield=[];for(let k=0;k<=24;k++){const t=-Math.PI/4+k/24*Math.PI/2;infield.push(P(hx+Math.cos(t)*dg*1.25,Math.sin(t)*dg*1.25))}infield.push(P(hx,0));
-    extrude(infield,.03,MT.tierra,.08,'cuadro_interior');extrude(offsetPoly(dia.slice(),-.5),.02,MT.cancha,.11,'pasto_interior');discAt(P(hx+dg*.5,0),2.6*s,MT.tierra,.135,'monticulo');
-    dia.forEach((p,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(1.2,.12,1.2),MT.linea);b.position.set(p[0],.16,p[1]);b.rotation.y=Math.PI/4;b.name='base_'+i;root.add(b)});
-    const fl=Math.min(hv-1,(hu*2-side)*Math.SQRT1_2);L(hx,0,hx+fl,fl,.25);L(hx,0,hx+fl,-fl,.25)}
+  else if(g.sport==='baseball'){extrude(g.poly,.08,MT.cancha,0,'baseball_'+g.id);
+    // El home va en la esquina donde se juntan las dos rectas largas (las líneas de foul) y el diamante abre por su bisectriz hacia el jardín.
+    const n=g.poly.length,len=(p,q)=>Math.hypot(q[0]-p[0],q[1]-p[1]);let hi=0,R=-1;for(let i=0;i<n;i++){const m=Math.min(len(g.poly[i],g.poly[(i+n-1)%n]),len(g.poly[i],g.poly[(i+1)%n]));if(m>R){R=m;hi=i}}
+    const H=g.poly[hi],e=q=>{const l=len(H,q);return[(q[0]-H[0])/l,(q[1]-H[1])/l]},ea=e(g.poly[(hi+n-1)%n]),eb=e(g.poly[(hi+1)%n]),dl=Math.hypot(ea[0]+eb[0],ea[1]+eb[1]),d=[(ea[0]+eb[0])/dl,(ea[1]+eb[1])/dl],nr=[-d[1],d[0]];
+    const Q=(a,b)=>[H[0]+d[0]*a+nr[0]*b,H[1]+d[1]*a+nr[1]*b],LQ=(a0,b0,a1,b1,w=.3)=>strip3(Q(a0,b0),Q(a1,b1),w,MT.linea,Y,'linea_'+g.id);
+    const s=Math.min(1,R/100),side=27.4*s,dg=side*Math.SQRT2,hx=side*.4;
+    const dia=[[hx,0],[hx+dg/2,dg/2],[hx+dg,0],[hx+dg/2,-dg/2]].map(([a,b])=>Q(a,b));
+    const infield=[];for(let k=0;k<=24;k++){const t=-Math.PI/4+k/24*Math.PI/2;infield.push(Q(hx+Math.cos(t)*dg*1.25,Math.sin(t)*dg*1.25))}infield.push(Q(hx,0));
+    extrude(infield,.03,MT.tierra,.08,'cuadro_interior');extrude(offsetPoly(dia.slice(),-.5),.02,MT.cancha,.11,'pasto_interior');discAt(Q(hx+dg*.5,0),2.6*s,MT.tierra,.135,'monticulo');
+    dia.forEach((p,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(1.2,.12,1.2),MT.linea);b.position.set(p[0],.16,p[1]);b.rotation.y=Math.PI/4-Math.atan2(d[1],d[0]);b.name='base_'+i;root.add(b)});
+    const fl=(R-hx-1)*Math.SQRT1_2;LQ(hx,0,hx+fl,fl,.25);LQ(hx,0,hx+fl,-fl,.25)}
   else if(g.sport==='volleyball'){extrude(g.poly,.08,MT.arena,0,'voleibol_'+g.id);box(-hu+1,-hv+1,hu-1,hv-1);L(0,-hv+.5,0,hv-.5,.4)}
   else{const tw=7;extrude(rrect(o,hu+tw,hv+tw,hv*.9),.07,MT.pista,0,'pista_atletismo');[2.4,4.8].forEach(dd=>{const sh=shapeOf(rrect(o,hu+dd+.12,hv+dd+.12,hv*.9)),hole=shapeOf(rrect(o,hu+dd-.12,hv+dd-.12,hv*.9));sh.holes.push(hole);const me=new THREE.Mesh(new THREE.ShapeGeometry(sh,4),MT.linea);me.rotation.x=-Math.PI/2;me.position.y=.075;me.name='carril';root.add(me)});
     extrude(rrect(o,hu+.4,hv+.4,hv*.75),.08,MT.cancha,0,'futbol_'+g.id);for(let i=0;i<12;i++)if(i%2)fill(-hu+1+i*(2*hu-2)/12,-hv+1,-hu+1+(i+1)*(2*hu-2)/12,hv-1,MT.pasto2,.08,'franja');
