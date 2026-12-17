@@ -69,7 +69,7 @@ function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o
 // terreno y centro: los trae la publicación
 const hullOut=D.TERRAIN,Hc=D.CENTER;
 extrude(hullOut,1,MT.base,-1,'terreno');extrude(offsetPoly(hullOut,-3),.98,MT.borde,-1.0,'acera');
-MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');
+MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');MT.arena=mat('arena','#E6D3A3');
 D.GREENS.forEach((p,i)=>extrude(p,.02,MT.pasto,0,'area_verde_'+i));
 // Jardineras (MP-14): un prisma de 0.4 m por cada una, todas en dos mallas, `jardineras` (la tapa, de pasto) y `jardineras_borde` (el borde, de guarnición). Son dos porque mergeGeoms no conserva los grupos de material de la extrusión (0, las tapas; 1, los lados); sin jardineras no se crea ninguna. PL es lo que contesta la sonda window.UbicaTec.planters(): cuántas se dibujaron y cuántas celdas bloquean en la cuadrícula de navegación (abajo).
 const PL={count:0,blockedCells:0};
@@ -111,11 +111,12 @@ function sportField(g){const o=obb(g.poly);const P=(a,b)=>[o.c[0]+o.u[0]*a+o.v[0
     extrude(infield,.03,MT.tierra,.08,'cuadro_interior');extrude(offsetPoly(dia.slice(),-.5),.02,MT.cancha,.11,'pasto_interior');discAt(P(hx+dg*.5,0),2.6*s,MT.tierra,.135,'monticulo');
     dia.forEach((p,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(1.2,.12,1.2),MT.linea);b.position.set(p[0],.16,p[1]);b.rotation.y=Math.PI/4;b.name='base_'+i;root.add(b)});
     const fl=Math.min(hv-1,(hu*2-side)*Math.SQRT1_2);L(hx,0,hx+fl,fl,.25);L(hx,0,hx+fl,-fl,.25)}
+  else if(g.sport==='volleyball'){extrude(g.poly,.08,MT.arena,0,'voleibol_'+g.id);box(-hu+1,-hv+1,hu-1,hv-1);L(0,-hv+.5,0,hv-.5,.4)}
   else{const tw=7;extrude(rrect(o,hu+tw,hv+tw,hv*.9),.07,MT.pista,0,'pista_atletismo');[2.4,4.8].forEach(dd=>{const sh=shapeOf(rrect(o,hu+dd+.12,hv+dd+.12,hv*.9)),hole=shapeOf(rrect(o,hu+dd-.12,hv+dd-.12,hv*.9));sh.holes.push(hole);const me=new THREE.Mesh(new THREE.ShapeGeometry(sh,4),MT.linea);me.rotation.x=-Math.PI/2;me.position.y=.075;me.name='carril';root.add(me)});
     extrude(rrect(o,hu+.4,hv+.4,hv*.75),.08,MT.cancha,0,'futbol_'+g.id);for(let i=0;i<12;i++)if(i%2)fill(-hu+1+i*(2*hu-2)/12,-hv+1,-hu+1+(i+1)*(2*hu-2)/12,hv-1,MT.pasto2,.08,'franja');
     box(-hu+1,-hv+1,hu-1,hv-1);L(0,-hv+1,0,hv-1);ringAt(P(0,0),Math.min(9.15,hv*.3),.3,MT.linea,Y,'circulo_central');const pd=Math.min(16.5,hu*.16),pw=Math.min(20,hv*.6);box(-hu+1,-pw,-hu+1+pd,pw);box(hu-1-pd,-pw,hu-1,pw);box(-hu+1,-pw*.45,-hu+1+pd*.33,pw*.45);box(hu-1-pd*.33,-pw*.45,hu-1,pw*.45)}}
 D.GROUNDS.filter(g=>g.kind===15).forEach(sportField);
-{const L={pasto:1,estac:2,plaza:2,guarnicion:3,camino:5,cancha:3,pista:3,duela:3,pasto2:5,endzone:5,tierra:5,llave:5,linea:8};for(const [k,v] of Object.entries(L))if(MT[k]){MT[k].polygonOffset=true;MT[k].polygonOffsetFactor=-v;MT[k].polygonOffsetUnits=-v*2}}
+{const L={pasto:1,estac:2,plaza:2,guarnicion:3,camino:5,cancha:3,pista:3,duela:3,arena:3,pasto2:5,endzone:5,tierra:5,llave:5,linea:8};for(const [k,v] of Object.entries(L))if(MT[k]){MT[k].polygonOffset=true;MT[k].polygonOffsetFactor=-v;MT[k].polygonOffsetUnits=-v*2}}
 
 // edificios
 const BLD={};const pickB=[];

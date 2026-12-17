@@ -618,6 +618,16 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
             ->and(MapElement::query()->where('kind', MapElementKind::Court)->sole()->attributes['sport'])->toBe('basketball');
     });
 
+    it('una cancha de voleibol se guarda con su deporte', function () {
+        $at = fn (array $meters): array => collect($meters)->map(fn (array $m): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$m)))->all();
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => null, 'parentId' => null])
+            ->set('form.kind', 'court')->set('form.name', 'Canchas de Volleyball')->set('form.sport', 'volleyball')
+            ->set('form.points', $at([[200, 100], [216, 100], [216, 108], [200, 108]]))->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::Court)->sole()->attributes['sport'])->toBe('volleyball');
+    });
+
     it('una entrada lejos de su edificio y un andador demasiado angosto son errores en su campo', function () {
         $building = MapElement::factory()->for($this->campus)->building()->create();
         $at = fn (array $meters): array => collect($meters)->map(fn (array $m): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$m)))->all();

@@ -36,7 +36,7 @@ final class MapElementRules
     public const array CATEGORIES = ['Salones' => 'Salones', 'Departamentos' => 'Departamentos', 'Laboratorios' => 'Laboratorios',
         'Administrativo' => 'Administrativo', 'Servicios' => 'Servicios', 'Deportes' => 'Deportes', 'Comida' => 'Comida'];
 
-    public const array SPORTS = ['soccer' => 'Fútbol', 'american_football' => 'Fútbol americano', 'baseball' => 'Béisbol', 'basketball' => 'Basquetbol'];
+    public const array SPORTS = ['soccer' => 'Fútbol', 'american_football' => 'Fútbol americano', 'baseball' => 'Béisbol', 'basketball' => 'Basquetbol', 'volleyball' => 'Voleibol'];
 
     public const array STALLS = ['normal' => 'Normal', 'accessible' => 'Discapacitados', 'motorcycle' => 'Motos'];
 
