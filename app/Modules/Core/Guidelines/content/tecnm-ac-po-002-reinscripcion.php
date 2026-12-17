@@ -38,6 +38,7 @@ return [
                     'rules' => [],
                     'explanation' => 'El calendario del periodo ya vive en Nexus con ventanas por etapa. Falta añadir la ventana de reinscripción para que el calendario difundido la incluya.',
                     'verdict' => 'not_covered',
+                    'issue' => 1250,
                 ],
             ],
         ],

@@ -38,6 +38,7 @@ return [
                     'rules' => [],
                     'explanation' => 'Nexus calcula el porcentaje de créditos aprobados contra el total del plan y no deja ver como cursable el servicio social antes del 70 %, como pide el reglamento. Todavía no genera el documento de comprobación.',
                     'verdict' => 'not_covered',
+                    'issue' => 1247,
                 ],
             ],
         ],

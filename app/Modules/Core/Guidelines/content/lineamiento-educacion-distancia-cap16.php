@@ -38,6 +38,7 @@ return [
                     'rules' => ['TP-01', 'TP-03'],
                     'explanation' => 'Los periodos de Nexus son semestrales y cada modalidad tiene su calendario. La dosificación trimestral de la carga del alumno no se modela por ahora.',
                     'verdict' => 'not_covered',
+                    'issue' => 1248,
                 ],
             ],
         ],
