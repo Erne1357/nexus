@@ -18,15 +18,21 @@ use Illuminate\Support\Str;
  * Filtro de vigencia (supuesto por confirmar, decisión de interfaz; R14): «Vigentes» = confirmada + probable;
  * «Por confirmar» = dudosa + toda copia no oficial (la vigencia probable va en «Vigentes», con su insignia); «Sustituidos» = sustituido. Un documento puede caer en
  * dos filtros, así que las cifras cuentan documentos por filtro y no suman al total.
+ *
+ * «Solo pendientes» (1.210) deja los documentos con algún artículo pendiente (`GuidelineArticle::isPending()`) y, en el
+ * detalle, solo esos artículos; se combina con la búsqueda y la vigencia.
  */
 final class GuidelinesTabQuery
 {
     public const array VALIDITY_FILTERS = ['current', 'to_confirm', 'superseded'];
 
+    /** Dónde vive el issue que da seguimiento a un artículo pendiente (el repositorio es público). */
+    public const string ISSUES_URL = 'https://github.com/Erne1357/nexus/issues/';
+
     /**
-     * @return array{groups: list<array{department: string, documents: list<array<string, mixed>>}>, counts: array{all: int, current: int, toConfirm: int, superseded: int}}
+     * @return array{groups: list<array{department: string, documents: list<array<string, mixed>>}>, counts: array{all: int, current: int, toConfirm: int, superseded: int, pending: int}}
      */
-    public function list(string $search = '', string $validity = ''): array
+    public function list(string $search = '', string $validity = '', bool $onlyPending = false): array
     {
         $needle = $this->normalize($search);
         $matching = array_values(array_filter(
@@ -39,11 +45,16 @@ final class GuidelinesTabQuery
             'current' => count(array_filter($matching, fn (GuidelineDocument $d): bool => $this->inFilter($d, 'current'))),
             'toConfirm' => count(array_filter($matching, fn (GuidelineDocument $d): bool => $this->inFilter($d, 'to_confirm'))),
             'superseded' => count(array_filter($matching, fn (GuidelineDocument $d): bool => $this->inFilter($d, 'superseded'))),
+            'pending' => count(array_filter($matching, fn (GuidelineDocument $d): bool => $this->pendingCount($d) > 0)),
         ];
 
         $groups = [];
         foreach ($matching as $document) {
             if ($validity !== '' && ! $this->inFilter($document, $validity)) {
+                continue;
+            }
+
+            if ($onlyPending && $this->pendingCount($document) === 0) {
                 continue;
             }
 
@@ -57,11 +68,12 @@ final class GuidelinesTabQuery
 
     /**
      * El documento con sus artículos; `$openArticle` (ancla, id o referencia) lo marca abierto con su «¿Por qué
-     * Nexus…?». Null si el documento no existe.
+     * Nexus…?». Con `$onlyPending` deja solo los artículos pendientes; las cifras por veredicto cuentan todos. Null si
+     * el documento no existe.
      *
      * @return array<string, mixed>|null
      */
-    public function detail(string $documentId, ?string $openArticle = null): ?array
+    public function detail(string $documentId, ?string $openArticle = null, bool $onlyPending = false): ?array
     {
         $document = GuidelineCatalog::document($documentId);
 
@@ -79,6 +91,11 @@ final class GuidelinesTabQuery
         foreach ($document->articles as $article) {
             $verdict = $article->verdict();
             $verdicts[$verdict->value]++;
+
+            if ($onlyPending && ! $article->isPending()) {
+                continue;
+            }
+
             $articles[] = $this->articleRow($article, $article->id === $openId);
         }
 
@@ -134,6 +151,7 @@ final class GuidelinesTabQuery
             'validity' => $document->validity,
             'supersededBy' => $document->supersededBy,
             'articleCount' => count($document->articles),
+            'pendingCount' => $this->pendingCount($document),
             'department' => $document->departments[0] ?? 'Dirección',
         ];
     }
@@ -150,6 +168,8 @@ final class GuidelinesTabQuery
                 'verdict' => $application->verdict,
                 'decidedOn' => $application->decidedOn,
                 'decision' => $application->decision,
+                'issue' => $application->issue,
+                'issueUrl' => $application->issue === null ? null : self::ISSUES_URL.$application->issue,
                 'rules' => array_map(fn (string $id): array => ['id' => $id, 'known' => ConflictRuleCatalog::has($id)], $application->rules),
             ];
         }
@@ -165,6 +185,16 @@ final class GuidelinesTabQuery
             'applications' => $applications,
             'open' => $open,
         ];
+    }
+
+    /** Artículos pendientes de un documento; uno sustituido no tiene, porque sus artículos ya no se aplican. */
+    private function pendingCount(GuidelineDocument $document): int
+    {
+        if ($document->validity === GuidelineValidity::Superseded) {
+            return 0;
+        }
+
+        return count(array_filter($document->articles, fn (GuidelineArticle $article): bool => $article->isPending()));
     }
 
     private function inFilter(GuidelineDocument $document, string $filter): bool
