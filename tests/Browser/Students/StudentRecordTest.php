@@ -37,7 +37,7 @@ it('el coordinador abre la ficha de un alumno desde el listado y pasa al kárdex
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students')
         ->assertSee('Daniela Ortiz Mendoza')
         ->click('@show-24111234')
@@ -63,7 +63,7 @@ it('al tocar una materia resalta su cadena y la barra de selección dice qué pi
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students/'.$student->id.'?tab=reticula')
         ->assertScript("document.querySelector('[data-testid=selection-bar]').offsetHeight", 0)
         ->assertScript("document.querySelector('[data-testid=chain-info]').textContent.trim()", '')
@@ -111,7 +111,7 @@ it('a 1440 px todos los mosaicos miden lo mismo, los de un renglón se alinean e
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students/'.$student->id.'?tab=reticula')
         ->resize(1440, 900)
         ->assertSee('Aprendizaje Profundo')
@@ -146,7 +146,7 @@ it('la retícula de nueve semestres cabe sin desplazarse desde 1366 px; más ang
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students/'.$student->id.'?tab=reticula')
         ->assertSee('Cálculo Integral');
 
@@ -169,7 +169,7 @@ it('la retícula del alumno con nueve semestres no desborda la página en 390, 7
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students/'.$student->id.'?tab=reticula')
         ->assertSee('Cálculo Integral');
 
@@ -187,7 +187,7 @@ it('el listado de alumnos no desborda y «Ver ficha» queda en una línea con no
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students')
         ->assertSee('Fernanda Holguín Meza');
 
@@ -215,7 +215,7 @@ it('en celular la leyenda de cadenas va plegada y se abre con un toque; en escri
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students/'.$student->id.'?tab=reticula')
         ->resize(390, 900)
         ->assertSeeIn($toggle, 'Cadenas de seriación (')
@@ -244,7 +244,7 @@ it('al volver de la ficha por «Alumnos», la lista regresa al punto del scroll 
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/students')
         ->assertSee('24120024');
     $page->script('document.querySelector("[data-testid=show-24120024]").scrollIntoView({ block: "center" })');
