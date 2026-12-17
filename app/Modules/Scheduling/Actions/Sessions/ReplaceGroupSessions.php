@@ -319,7 +319,7 @@ final class ReplaceGroupSessions
     private function resyncLoans(Group $group, array $plan, User $actor): LoanSyncResult
     {
         $touched = [];
-        $requestId = (string) Str::uuid7();
+        $requestIds = [];
 
         foreach ($plan['remove'] as $session) {
             if ($session->room_id !== null) {
@@ -337,7 +337,7 @@ final class ReplaceGroupSessions
         $result = new LoanSyncResult;
 
         foreach ($touched as [$roomId, $day]) {
-            $result = $result->and($this->loans->resync($group, Room::withTrashed()->findOrFail($roomId), $day, $actor, requestId: $requestId));
+            $result = $result->and($this->loans->resync($group, Room::withTrashed()->findOrFail($roomId), $day, $actor, requestId: $requestIds[$roomId] ??= (string) Str::uuid7()));
         }
 
         return $result;

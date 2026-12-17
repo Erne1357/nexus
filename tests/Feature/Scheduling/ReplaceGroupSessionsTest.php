@@ -3,6 +3,7 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Models\Campus;
@@ -171,4 +172,25 @@ it('D9: dos corridas distintas piden solicitudes distintas', function () {
     $byDay = InterdepartmentalAgreement::query()->where('group_id', $this->a->id)->live()->orderBy('day')->get();
 
     expect($byDay)->toHaveCount(2);
+});
+
+it('D9: un grupo con salones de dos departamentos pide una solicitud por salón y avisa a cada dueño', function () {
+    roomLoans();
+    Event::fake([AgreementRequested::class]);
+    $one = Room::factory()->create(['building_id' => $this->room->building_id, 'department_id' => Department::factory()->create(['code' => 'CB'])->id, 'code' => 'CB-1']);
+    $two = Room::factory()->create(['building_id' => $this->room->building_id, 'department_id' => Department::factory()->create(['code' => 'IND'])->id, 'code' => 'IND-1']);
+
+    replaceSessions([$this->a->id => [
+        new SessionCandidate(1, '13:00', '14:00', $one->id), new SessionCandidate(2, '13:00', '14:00', $one->id),
+        new SessionCandidate(1, '15:00', '16:00', $two->id), new SessionCandidate(2, '15:00', '16:00', $two->id),
+    ]]);
+
+    $loans = InterdepartmentalAgreement::query()->where('group_id', $this->a->id)->get();
+
+    expect($loans)->toHaveCount(4)
+        ->and($loans->pluck('request_id')->unique())->toHaveCount(2)
+        ->and($loans->groupBy('room_id')->map(fn ($rows) => $rows->pluck('request_id')->unique()->count())->all())->each->toBe(1);
+    Event::assertDispatchedTimes(AgreementRequested::class, 2);
+    Event::assertDispatched(AgreementRequested::class, fn ($e) => $e->agreement->to_department_id === $one->department_id);
+    Event::assertDispatched(AgreementRequested::class, fn ($e) => $e->agreement->to_department_id === $two->department_id);
 });

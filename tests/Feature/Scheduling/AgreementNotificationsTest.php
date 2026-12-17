@@ -32,6 +32,7 @@ use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Notifications\AgreementAnswered;
 use App\Modules\Scheduling\Notifications\AgreementReceived;
+use App\Modules\Scheduling\Notifications\AgreementText;
 use App\Modules\Scheduling\Notifications\LoanCancelled;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -452,4 +453,19 @@ it('D9: al pedir un préstamo de varios días, el dueño recibe un solo aviso co
         ->and(NotificationMessage::fromArray($notices->first()->data)->body)->toBe('LC-201 · Lu Ma Mi Ju 13:00–14:00')
         ->and(NotificationMessage::fromArray($notices->first()->data)->parameters['acuerdo'])->toBe($monday->id);
     expect($this->jefeIi->notifications()->where('type', AgreementReceived::class)->count())->toBe(0);
+});
+
+it('D9: el resumen del aviso solo junta los días del mismo salón y por decidir', function () {
+    $requestId = (string) Str::uuid7();
+    $make = fn (int $day, Room $room, AgreementStatus $status = AgreementStatus::Proposed) => InterdepartmentalAgreement::factory()->inStatus($status)->create([
+        'term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'group_id' => $this->group->id, 'room_id' => $room->id, 'request_id' => $requestId,
+        'day' => $day, 'starts_at' => '13:00', 'ends_at' => '14:00', 'from_department_id' => $this->ii->id, 'to_department_id' => $this->sc->id,
+    ]);
+    $other = Room::factory()->create(['building_id' => $this->room->building_id, 'department_id' => $this->sc->id, 'code' => 'LC-202']);
+    $monday = $make(1, $this->room);
+    $make(2, $this->room);
+    $make(3, $other);
+    $make(4, $this->room, AgreementStatus::Cancelled);
+
+    expect(AgreementText::requestSummary($monday))->toBe('LC-201 · Lu Ma 13:00–14:00');
 });

@@ -112,10 +112,10 @@ final class AssignSessionRoom
 
             $this->validator->forget();
             $changed = false;
-            $requestId = (string) Str::uuid7();
+            $requestIds = [];
 
             foreach ($rooms as $sessionId => $room) {
-                $changed = $this->assign($group, $sessions[$sessionId], $room, $actor, $importing, $requestId) !== null || $changed;
+                $changed = $this->assign($group, $sessions[$sessionId], $room, $actor, $importing, $requestIds) !== null || $changed;
             }
 
             if ($changed) {
@@ -142,7 +142,7 @@ final class AssignSessionRoom
      *
      * @throws ValidationException
      */
-    private function assign(Group $group, GroupSession $session, ?Room $room, User $actor, bool $importing = false, ?string $requestId = null): ?LoanSyncResult
+    private function assign(Group $group, GroupSession $session, ?Room $room, User $actor, bool $importing = false, array &$requestIds = []): ?LoanSyncResult
     {
         $old = SessionRules::snapshot($session);
 
@@ -175,7 +175,7 @@ final class AssignSessionRoom
             $this->loans->resync($group, $previous, $session->day, $actor);
         }
 
-        $loans = $room === null ? new LoanSyncResult : $this->loans->resync($group, $room, $session->day, $actor, strictFor: $session, requestId: $requestId);
+        $loans = $room === null ? new LoanSyncResult : $this->loans->resync($group, $room, $session->day, $actor, strictFor: $session, requestId: $requestIds[$room->id] ??= (string) Str::uuid7());
 
         $session->refresh();
 

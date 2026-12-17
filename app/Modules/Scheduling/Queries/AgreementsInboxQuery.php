@@ -209,7 +209,9 @@ final class AgreementsInboxQuery
             ->where('term_id', $agreement->term_id)
             ->when(
                 $agreement->request_id !== null,
-                fn (Builder $query) => $query->where('request_id', $agreement->request_id),
+                fn (Builder $query) => $query->where('request_id', $agreement->request_id)
+                    ->where('room_id', $agreement->room_id)
+                    ->where('to_department_id', $agreement->to_department_id),
                 fn (Builder $query) => $query->whereNull('request_id')
                     ->where('group_id', $agreement->group_id)
                     ->where('room_id', $agreement->room_id)
@@ -238,7 +240,7 @@ final class AgreementsInboxQuery
 
         foreach ($rows as $row) {
             $key = $row['kind'] !== AgreementKind::RoomLoan ? 'one|'.$row['id']
-                : ($row['request_id'] !== null ? 'req|'.$row['request_id'] : 'old|'.implode('|', [$row['group']['id'] ?? '', $row['room_id'], $row['from']['id'], $row['to']['id']]));
+                : ($row['request_id'] !== null ? 'req|'.implode('|', [$row['request_id'], $row['room_id'], $row['to']['id']]) : 'old|'.implode('|', [$row['group']['id'] ?? '', $row['room_id'], $row['from']['id'], $row['to']['id']]));
             $groups[$key][] = $row;
         }
 

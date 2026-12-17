@@ -453,3 +453,15 @@ it('D9: el alcance de la solicitud no cambia: otro departamento no la ve', funct
 
     expect($inbox['decide'])->toBeEmpty()->and($inbox['sent'])->toBeEmpty()->and($inbox['done'])->toBeEmpty();
 });
+
+it('D9: dos salones con el mismo request_id no se juntan en una tarjeta', function () {
+    $requestId = (string) Str::uuid7();
+    [$a] = requestDays($this->ii, $this->sc, [1], $requestId);
+    $b = $a->replicate(['id'])->forceFill(['room_id' => Room::factory()->create(['building_id' => $this->building->id, 'department_id' => $this->sc->id])->id]);
+    $b->save();
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
+
+    expect($rows)->toHaveCount(2)->and(app(AgreementsInboxQuery::class)->request($a)->pluck('id')->all())->toBe([$a->id]);
+});

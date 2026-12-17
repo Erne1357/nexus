@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Notifications;
 
 use App\Modules\AcademicLoad\Enums\AgreementKind;
+use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Scheduling\Validation\Minutes;
 
@@ -39,7 +40,7 @@ final class AgreementText
         }
 
         $agreement->loadMissing(['room' => fn ($room) => $room->withTrashed()]);
-        $days = InterdepartmentalAgreement::query()->where('request_id', $agreement->request_id)->orderBy('day')->orderBy('starts_at')->get();
+        $days = InterdepartmentalAgreement::query()->where('request_id', $agreement->request_id)->where('room_id', $agreement->room_id)->where('status', AgreementStatus::Proposed->value)->orderBy('day')->orderBy('starts_at')->get();
 
         return "{$agreement->room?->code} · ".self::when($days->map(fn (InterdepartmentalAgreement $day): array => [
             'day' => (int) $day->day, 'hours' => Minutes::labelOf($day->starts_at).'–'.Minutes::labelOf($day->ends_at),
