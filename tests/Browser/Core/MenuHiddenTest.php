@@ -115,7 +115,9 @@ it('el coordinador no ve nada de la carga ni ninguna marca: de Carga académica,
         ->click('@hare')
         ->assertVisible('a[data-label="Horarios publicados"]')
         ->assertMissing('a[data-label="Propuesta de carrera"]')
-        ->assertScript('[...document.querySelectorAll(\'[data-menu-area="carga_academica"] a[data-menu-entry]\')].map((a) => a.dataset.label).join()', 'Horarios publicados')
+        // MN-10: el menú por puesto ya no tiene áreas; lo que el coordinador no debe ver de la carga se afirma por entrada.
+        ->assertMissing('a[data-label="Cierre de la carga"]')
+        ->assertMissing('a[data-label="Choques y avance"]')
         ->assertNotPresent('[data-menu-badge]')
         ->assertNotPresent('[data-why]')
         ->assertNoJavaScriptErrors();

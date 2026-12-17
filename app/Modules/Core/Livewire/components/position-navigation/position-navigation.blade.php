@@ -31,7 +31,7 @@
                 <x-icon name="o-identification" class="w-[18px] h-[18px]" />
                 <span>Mi puesto</span>
             </a>
-            <a href="{{ $map['href'] }}" wire:navigate @if ($map['current']) aria-current="page" @endif class="{{ $railClass }}">
+            <a href="{{ $map['href'] }}" wire:navigate @if ($bare) data-menu-home @endif @if ($map['current']) aria-current="page" @endif class="{{ $railClass }}">
                 <x-icon name="o-map" class="w-[18px] h-[18px]" />
                 <span>Mapa del campus</span>
             </a>
@@ -79,10 +79,10 @@
             </div>
 
             <div class="contents">
-                <a href="{{ $myPosition['href'] }}" wire:navigate data-e="Mi puesto" x-show="matches($el.dataset.e)" @if ($myPosition['current']) aria-current="page" @endif class="{{ $entryClass }}">
+                <a href="{{ $myPosition['href'] }}" wire:navigate data-e="Mi puesto" data-label="Mi puesto" x-show="matches($el.dataset.e)" @if ($myPosition['current']) aria-current="page" @endif class="{{ $entryClass }}">
                     <span>Mi puesto</span>
                 </a>
-                <a href="{{ $map['href'] }}" wire:navigate data-e="Mapa del campus" x-show="matches($el.dataset.e)" @if ($map['current']) aria-current="page" @endif class="{{ $entryClass }}">
+                <a href="{{ $map['href'] }}" wire:navigate data-e="Mapa del campus" data-label="Mapa del campus" @if (! $bare) data-menu-home @endif x-show="matches($el.dataset.e)" @if ($map['current']) aria-current="page" @endif class="{{ $entryClass }}">
                     <span>Mapa del campus</span>
                     <x-icon name="o-map" class="ms-auto w-4 h-4 text-neutral" />
                 </a>
@@ -114,7 +114,7 @@
                         <a
                             href="{{ route($entry->item->route) }}"
                             wire:navigate
-                            data-e="{{ $entry->item->label }}"
+                            data-e="{{ $entry->item->label }}" data-label="{{ $entry->item->label }}"
                             x-show="matches($el.dataset.e)"
                             @if ($route !== null && $entry->item->owns($route)) aria-current="{{ $entry->item->route === $route ? 'page' : 'true' }}" @endif
                             class="{{ $entryClass }}"
@@ -145,7 +145,7 @@
                                         <a
                                             href="{{ route($entry->item->route) }}"
                                             wire:navigate
-                                            data-e="{{ $entry->item->label }}"
+                                            data-e="{{ $entry->item->label }}" data-label="{{ $entry->item->label }}"
                                             x-show="matches($el.dataset.e)"
                                             @if ($route !== null && $entry->item->owns($route)) aria-current="{{ $entry->item->route === $route ? 'page' : 'true' }}" @endif
                                             class="{{ $entryClass }}"
