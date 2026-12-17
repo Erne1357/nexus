@@ -41,9 +41,9 @@
                         </button>
                     </li>
                 </ul>
-                @if ($board->validationChanges['canceled_text'] !== [])
+                @if ($board->validationChanges['canceled_text'] !== [] || $board->validationChanges['removed_text'] !== [])
                     <ul class="space-y-0.5 text-sm text-neutral" data-testid="panel-canceled">
-                        @foreach ($board->validationChanges['canceled_text'] as $text)
+                        @foreach ([...$board->validationChanges['canceled_text'], ...$board->validationChanges['removed_text']] as $text)
                             <li class="flex items-start gap-1.5"><x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{ $text }}</li>
                         @endforeach
                     </ul>

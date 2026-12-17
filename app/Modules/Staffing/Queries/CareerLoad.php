@@ -18,7 +18,7 @@ final readonly class CareerLoad
     /**
      * @param  list<CareerLoadSubject>  $subjects  por semestre más bajo y nombre
      * @param  list<LoadObservation>  $observations  visibles, la más reciente primero
-     * @param  array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>}|null  $validationChanges  VC-08: lo que cambió desde la validación vigente; null sin validación
+     * @param  array{changed: array<string, list<string>>, added: list<string>, canceled: list<string>, canceled_text: array<string, string>, removed: list<string>, removed_text: array<string, string>}|null  $validationChanges  VC-08: lo que cambió desde la validación vigente; null sin validación
      */
     public function __construct(
         public Term $term,
@@ -82,7 +82,7 @@ final readonly class CareerLoad
     public function changedSinceValidation(): bool
     {
         return $this->validationChanges !== null
-            && ($this->validationChanges['changed'] !== [] || $this->validationChanges['added'] !== [] || $this->validationChanges['canceled'] !== []);
+            && ($this->validationChanges['changed'] !== [] || $this->validationChanges['added'] !== [] || $this->validationChanges['canceled'] !== [] || $this->validationChanges['removed'] !== []);
     }
 
     public function pendingObservations(): int

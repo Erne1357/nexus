@@ -10,6 +10,7 @@ use App\Modules\Scheduling\Actions\SetGroupCapacity;
 use App\Modules\Scheduling\Livewire\Concerns\EditsGroupSchedule;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
+use App\Modules\Scheduling\Rules\QuotaRules;
 use App\Modules\Staffing\Actions\AssignTeacher;
 use App\Modules\Staffing\Actions\UnassignTeacher;
 use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
@@ -188,6 +189,12 @@ new class extends Component
             }
 
             $capacity = (int) trim($this->capacity);
+
+            if ($capacity < 1 || $capacity > QuotaRules::MAX_SEATS) {
+                $this->addError('capacity', 'La capacidad va de 1 a '.QuotaRules::MAX_SEATS.' lugares.');
+
+                return;
+            }
         }
 
         $space = $this->space !== '' && $this->space !== (string) $group->subject->required_space?->value ? RequiredSpace::tryFrom($this->space) : null;
@@ -221,6 +228,8 @@ new class extends Component
             abort_unless(app(DepartmentLoadReviewQuery::class)->departmentsFor($context, $this->modalityId)->contains(fn ($department): bool => $department->getKey() === $this->departmentId), 403);
         }
 
+        $wrote = false;
+
         // 1. Horario: si el validador lo rechaza (HC-01, HC-02) no se guarda nada más.
         if ($this->rows !== $this->saved['rows'] || ($this->roomId !== '' && $this->roomId !== $this->saved['roomId'])) {
             $result = $this->saveSchedule($group, $replace, $context);
@@ -228,6 +237,8 @@ new class extends Component
             if ($result === null) {
                 return;
             }
+
+            $wrote = true;
         }
 
         // 2. Cupo.
@@ -236,14 +247,18 @@ new class extends Component
                 $setCapacity->handle($group, $capacity, $user);
             } catch (ValidationException $exception) {
                 $this->addError('capacity', (string) collect($exception->errors())->flatten()->first());
+                $this->dispatchIfWrote($wrote, $group);
 
                 return;
             }
+
+            $wrote = true;
         }
 
         // 3. Espacio de la materia.
         if ($space !== null) {
             $setSpace->handle($group->subject, $space, $user);
+            $wrote = true;
         }
 
         // 4. Docente.
@@ -257,6 +272,7 @@ new class extends Component
             $message = (string) collect($exception->errors())->flatten()->first();
             $this->addError('assignment', $message);
             $this->error('No se guardó el docente', e($message));
+            $this->dispatchIfWrote($wrote, $group);
 
             return;
         }
@@ -269,6 +285,14 @@ new class extends Component
         $this->dispatch('current-load-changed', groupId: $group->id);
         $this->success($this->reviewing ? 'Grupo guardado y revisado' : 'Grupo guardado', e("{$group->subject->code} · {$group->code}"));
         $this->show = false;
+    }
+
+    /** Un paso anterior ya escribió: la página debe recargar aunque el cajón se quede abierto con el error. */
+    private function dispatchIfWrote(bool $wrote, Group $group): void
+    {
+        if ($wrote) {
+            $this->dispatch('current-load-changed', groupId: $group->id);
+        }
     }
 
     /**

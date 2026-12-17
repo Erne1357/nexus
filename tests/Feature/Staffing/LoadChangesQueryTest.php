@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -125,6 +126,8 @@ it('VC-08: la validación guarda la huella de cada grupo y dice cambios, grupos 
         'added' => [$new->id],
         'canceled' => [$this->b->id],
         'canceled_text' => [$this->b->id => 'Se canceló el grupo B'],
+        'removed' => [],
+        'removed_text' => [],
     ])->and($board->changedSinceValidation())->toBeTrue();
 });
 
@@ -155,6 +158,7 @@ it('VC-08: una validación vieja sin huella usa la bitácora, los grupos nuevos 
     activity()->performedOn($this->a)->log('Cambió el salón de L de CC-01 a CC-02');
     $new = $this->world->group($this->poo, $this->isc, 'C', 2, [[4, '07:00', '08:00']]);
     $this->b->update(['status' => GroupStatus::Cancelled]);
+    activity()->performedOn($this->b)->event('cancelled')->log('Canceló el grupo B');
 
     $result = ($this->changes)()->sinceValidation($validation, ($this->fresh)($this->a, $new));
 
@@ -163,6 +167,8 @@ it('VC-08: una validación vieja sin huella usa la bitácora, los grupos nuevos 
         'added' => [$new->id],
         'canceled' => [$this->b->id],
         'canceled_text' => [$this->b->id => 'Se canceló el grupo B'],
+        'removed' => [],
+        'removed_text' => [],
     ]);
 });
 
@@ -180,7 +186,7 @@ it('VC-08: una validación vieja sin huella y sin entradas posteriores no marca 
     ]);
     $this->a->sessions()->update(['starts_at' => '10:00', 'ends_at' => '11:00']); // sin Action no hay entrada de bitácora
 
-    expect(($this->changes)()->sinceValidation($validation, ($this->fresh)($this->a, $this->b)))->toBe(['changed' => [], 'added' => [], 'canceled' => [], 'canceled_text' => []]);
+    expect(($this->changes)()->sinceValidation($validation, ($this->fresh)($this->a, $this->b)))->toBe(['changed' => [], 'added' => [], 'canceled' => [], 'canceled_text' => [], 'removed' => [], 'removed_text' => []]);
 });
 
 it('VC-08: un cambio de docente o de salón después de validar NO marca a la coordinadora y SÍ al departamento (huella)', function () {
@@ -225,4 +231,44 @@ it('VC-08: con muchas entradas de bitácora cita las 2 más recientes y «y N ca
     }
 
     expect(($this->changes)()->sinceReviews(collect([$mark]), ($this->fresh)($this->a)))->toBe([$this->a->id => ['cuatro', 'tres', 'y 2 cambios más']]);
+});
+
+it('VC-08: sin huella, un grupo creado y cancelado después de validar no cuenta, ni como nuevo ni como cancelado', function () {
+    Group::query()->update(['created_at' => now()->subDay()]);
+    $validation = LoadValidation::factory()->create([
+        'term_id' => $this->world->term->id, 'modality_id' => $this->modality->id, 'scope' => 'department', 'career_id' => null,
+        'department_id' => $this->world->department->id, 'validated_by' => $this->user->id, 'validated_at' => now()->subHour(), 'snapshot' => null,
+    ]);
+    $ghost = $this->world->group($this->poo, $this->isc, 'C', 2, [[4, '07:00', '08:00']]);
+    $ghost->update(['status' => GroupStatus::Cancelled]);
+    activity()->performedOn($ghost)->event('cancelled')->log('Canceló el grupo C');
+
+    expect(($this->changes)()->sinceValidation($validation, ($this->fresh)($this->a, $this->b)))
+        ->toMatchArray(['added' => [], 'canceled' => [], 'canceled_text' => []]);
+});
+
+it('VC-08: sin huella, un grupo cancelado desde antes de validar no cuenta aunque algo mueva su updated_at', function () {
+    Group::query()->update(['created_at' => now()->subDay()]);
+    $this->b->update(['status' => GroupStatus::Cancelled]);
+    activity()->performedOn($this->b)->event('cancelled')->log('Canceló el grupo B');
+    $validation = LoadValidation::factory()->create([
+        'term_id' => $this->world->term->id, 'modality_id' => $this->modality->id, 'scope' => 'department', 'career_id' => null,
+        'department_id' => $this->world->department->id, 'validated_by' => $this->user->id, 'validated_at' => now()->addMinute(), 'snapshot' => null,
+    ]);
+    $this->travel(5)->minutes();
+    $this->b->touch();
+
+    expect(($this->changes)()->sinceValidation($validation, ($this->fresh)($this->a)))->toMatchArray(['canceled' => [], 'canceled_text' => []]);
+});
+
+it('VC-08: con huella, un grupo que salió de la carga sin cancelarse (reasignado) dice «Salió de tu carga»', function () {
+    $validation = ($this->validate)();
+    $other = $this->world->career('ISA');
+    $this->b->update(['study_plan_id' => StudyPlan::factory()->create(['career_id' => $other->id])->id, 'owner_career_id' => $other->id]);
+
+    $result = ($this->changes)()->sinceValidation($validation->fresh(), ($this->fresh)($this->a));
+
+    expect($result['removed'])->toBe([$this->b->id])
+        ->and($result['removed_text'])->toBe([$this->b->id => 'Salió de tu carga el grupo B'])
+        ->and($result['canceled'])->toBe([]);
 });

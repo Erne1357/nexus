@@ -103,6 +103,7 @@ use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
 use App\Modules\Staffing\Queries\HomeDestinationQuery;
+use App\Modules\Staffing\Queries\LoadValidationPanelsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
@@ -158,12 +159,27 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        // `scoped` (Octane): lo leído para «Mi puesto» vale para una petición.
+        $this->app->scoped(LoadValidationPanelsQuery::class);
         $this->app->bind(PendingPlacements::class, ChosenAlternativePlacementsQuery::class);
         $this->app->bind(TeacherWeeklyLoad::class, TeacherWeeklyLoadQuery::class);
         $this->app->bind(SelectionQueueMembership::class, SelectionQueueMembershipQuery::class);
         $this->app->bind(SelectionCsvHours::class, SelectionCsvHoursQuery::class);
         // SEL-23: el Inicio del docente en su orden de selección es la Oferta, no el mapa (Scheduling no importa Staffing).
         $this->app->bind(HomeDestination::class, HomeDestinationQuery::class);
+    }
+
+    /**
+     * «Mi puesto» (MN-12, tarea 1.229): el jefe y el JPD ven sus grupos por revisar, las observaciones de coordinación por
+     * atender y los grupos que cambiaron después de revisarlos, con «Grupos revisados»; la coordinadora, validar su
+     * carga o que cambió desde que la validó, con «Observaciones atendidas». LoadValidationPanelsQuery aplica el alcance.
+     */
+    public function positionPanels(): array
+    {
+        return [
+            'pending' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->pending($context)],
+            'progress' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->progress($context)],
+        ];
     }
 
     public function boot(): void
