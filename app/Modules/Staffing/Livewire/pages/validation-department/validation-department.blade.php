@@ -62,7 +62,7 @@
                     @endforeach
                 </div>
                 @if ($careerGroups['own'] !== [] || $careerGroups['others'] !== [])
-                    <select wire:model.live="carrera" aria-label="Carrera" class="select h-10 w-full max-md:h-11 md:w-36 md:min-w-0" data-testid="career-filter">
+                    <select wire:model.live="carrera" aria-label="Carrera" class="select h-10 w-full max-md:h-11 md:w-32 md:min-w-0" data-testid="career-filter">
                         <option value="">Carrera: todas</option>
                         @if ($careerGroups['own'] !== [])
                             <optgroup label="De tu departamento">
@@ -80,9 +80,9 @@
                         @endif
                     </select>
                 @endif
-                {{-- A 1280 px el panel se come el ancho: la búsqueda se pliega a una lupa y se abre al tocarla (o si ya hay texto). --}}
-                <button type="button" class="btn btn-square h-10 border-base-300 bg-base-100 max-md:hidden min-[1440px]:hidden" x-show="! search" x-on:click="search = true; $nextTick(() => $refs.q.querySelector('input').focus())" aria-label="Buscar grupo, materia o docente" data-testid="search-toggle"><x-icon name="o-magnifying-glass" class="h-5 w-5" aria-hidden="true" /></button>
-                <div class="w-full md:w-56 min-[1440px]:w-64" x-ref="q" x-bind:class="search ? '' : 'md:max-[1439px]:hidden'">
+                {{-- Hasta 1365 px el panel se come el ancho: la búsqueda se pliega a una lupa y se abre al tocarla (o si ya hay texto). --}}
+                <button type="button" class="btn btn-square h-10 border-base-300 bg-base-100 max-md:hidden min-[1366px]:hidden" x-show="! search" x-on:click="search = true; $nextTick(() => $refs.q.querySelector('input').focus())" aria-label="Buscar grupo, materia o docente" data-testid="search-toggle"><x-icon name="o-magnifying-glass" class="h-5 w-5" aria-hidden="true" /></button>
+                <div class="w-full md:min-w-28 md:flex-1 min-[1440px]:min-w-48" x-ref="q" x-bind:class="search ? '' : 'md:max-[1365px]:hidden'">
                     <x-input wire:model.live.debounce.300ms="q" icon="o-magnifying-glass" placeholder="Grupo, materia o docente" aria-label="Buscar grupo, materia o docente" clearable data-testid="search" />
                 </div>
             </div>
@@ -117,16 +117,17 @@
                     </div>
                 @else
                     <div class="overflow-x-auto max-lg:hidden">
-                        <table class="table [&_td]:px-2 [&_td]:py-2.5 [&_th]:px-2" data-testid="validation-table">
+                        <table class="table table-fixed [&_td]:px-2 [&_td]:py-1 [&_th]:px-2" data-testid="validation-table">
+                            <colgroup><col class="w-10"><col class="w-[37%]"><col class="w-[25%] min-[1700px]:w-[32%]"><col class="w-14"><col></colgroup>
                             <thead class="bg-secondary/40 text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">
                                 <tr>
-                                    <th class="w-1">
+                                    <th>
                                         @if ($pendingIds !== [])
                                             <input type="checkbox" class="checkbox checkbox-sm" aria-label="Elegir los {{ count($pendingIds) }} por revisar de esta lista" data-testid="select-page" x-bind:checked="allPageChosen()" x-on:change="choosePage($el.checked)">
                                         @endif
                                     </th>
                                     <th>Grupo y materia</th>
-                                    <th>Horario · salón · docente</th>
+                                    <th>Horario y docente</th>
                                     <th class="text-end">Cupo</th>
                                     <th>Revisión</th>
                                 </tr>

@@ -87,8 +87,8 @@ describe('departamento', function () {
             ->and($row->querySelector('[data-row-enter]')->getAttribute('wire:click'))->toContain('open-load-group')
             ->and(textOf($free->querySelector('[data-testid="no-teacher"]')))->toBe('Sin docente')
             ->and($free->querySelector('[data-testid="no-teacher"]')->hasAttribute('data-missing'))->toBeTrue()
-            ->and(textOf($free->querySelector('[data-testid="group-sessions"] [data-missing]')))->toBe('Sin salón')
-            ->and(textOf($dom->querySelector('tr[data-row="'.$this->unscheduled->id.'"] [data-testid="group-sessions"] [data-missing]')))->toBe('Sin horario')
+            ->and(textOf($free->querySelector('[data-testid="group-checks"] [data-missing]')))->toBe('Sin salón')
+            ->and(textOf($dom->querySelector('tr[data-row="'.$this->unscheduled->id.'"] [data-testid="group-checks"] [data-missing]')))->toBe('Sin horario')
             ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 

@@ -121,6 +121,20 @@ final readonly class CurrentLoad
         return $sections;
     }
 
+    /** Cuántos campus distintos tienen grupos en la carga (el chip de campus solo se pinta si son varios). */
+    public function campusCount(): int
+    {
+        $campuses = [];
+
+        foreach ($this->subjects as $subject) {
+            foreach ($subject->groups as $row) {
+                $campuses[$row->group->campus_id] = true;
+            }
+        }
+
+        return count($campuses);
+    }
+
     /**
      * @return array<string, string> clave de carrera → nombre, de los grupos de la carga
      */

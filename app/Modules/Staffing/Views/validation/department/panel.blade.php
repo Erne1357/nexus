@@ -90,17 +90,34 @@
         @endif
 
         @if ($careerLines !== [])
-            <p class="text-[12.5px] leading-relaxed text-neutral" data-testid="career-validations">
-                @foreach ($careerLines as $code => $careerValidation)
-                    {{ $loop->first ? '' : ' · ' }}<b class="text-base-content">{{ $code }}</b> {{ $careerValidation ? 'validó el '.$stamp($careerValidation->validated_at) : 'sin validar' }}
-                @endforeach
-            </p>
+            @php($ownLines = array_intersect_key($careerLines, array_flip($board->ownCareerCodes)))
+            @php($otherLines = array_diff_key($careerLines, $ownLines))
+            <div class="space-y-1.5 text-[12.5px] leading-relaxed text-neutral" data-testid="career-validations">
+                @if ($ownLines !== [])
+                    <p>
+                        @foreach ($ownLines as $code => $careerValidation)
+                            {{ $loop->first ? '' : ' · ' }}<b class="text-base-content">{{ $code }}</b> {{ $careerValidation ? 'validó el '.$stamp($careerValidation->validated_at) : 'sin validar' }}
+                        @endforeach
+                    </p>
+                @endif
+                @if ($otherLines !== [])
+                    @php($otherValidated = count(array_filter($otherLines)))
+                    <details data-testid="other-career-validations">
+                        <summary class="cursor-pointer max-md:min-h-11">Otras {{ count($otherLines) }} {{ count($otherLines) === 1 ? 'carrera' : 'carreras' }}: {{ $otherValidated === 0 ? 'ninguna validó' : $otherValidated.($otherValidated === 1 ? ' validó' : ' validaron') }}</summary>
+                        <p class="mt-1">
+                            @foreach ($otherLines as $code => $careerValidation)
+                                {{ $loop->first ? '' : ' · ' }}<b class="text-base-content">{{ $code }}</b> {{ $careerValidation ? 'validó el '.$stamp($careerValidation->validated_at) : 'sin validar' }}
+                            @endforeach
+                        </p>
+                    </details>
+                @endif
+            </div>
         @endif
     </div>
 
     <div class="shrink-0 space-y-2.5 border-t border-base-300 p-4">
         @if ($pendingGroups > 0)
-            <x-button :label="'Validar con '.$pendingGroups.' sin revisar…'" icon="o-check" class="btn-outline w-full max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
+            <x-button :label="'Validar con '.$pendingGroups.' sin revisar…'" class="btn-outline w-full whitespace-nowrap px-2 max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
         @else
             <x-button :label="$validation ? 'Validar de nuevo' : 'Validar la carga'" icon="o-check" class="btn-primary w-full max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
             <p class="text-sm text-neutral" data-testid="validate-note">Todo revisado. Si después cambia algo, la validación se queda y se te dice qué cambió.</p>

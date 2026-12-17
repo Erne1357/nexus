@@ -9,8 +9,8 @@
         <x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Marcar revisado
     </button>
 @else
-    <span class="inline-flex flex-col items-start gap-0.5" data-testid="reviewed-{{ $group->code }}">
-        <span class="inline-flex items-center gap-1.5">
+    <span class="inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-0.5" data-testid="reviewed-{{ $group->code }}">
+        <span class="inline-flex items-center gap-1">
             <x-core::status-badge tone="success" label="Revisado" />
             <button type="button" @class(['btn btn-ghost btn-xs btn-square', 'max-md:h-11 max-md:w-11' => $compact]) wire:click="setReviewed('{{ $group->id }}', false)" aria-label="Quitar la marca del grupo {{ $group->code }} de {{ $subject->code }}" title="Quitar la marca"><x-icon name="o-arrow-uturn-left" class="h-4 w-4" aria-hidden="true" /></button>
         </span>

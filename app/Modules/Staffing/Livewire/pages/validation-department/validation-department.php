@@ -393,6 +393,7 @@ new #[Title('Validar la carga')] class extends Component
             'pendingObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => $observation->isPending())),
             'resolvedObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => ! $observation->isPending())),
             'activeSegment' => $segment,
+            'multiCampus' => $board->load->campusCount() > 1,
             'estateLabels' => ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'],
             'semesterCounts' => collect($rows)->countBy(fn (array $line): string => (string) ($line['row']->group->semester ?? 'none'))->all(),
             'reviewByTeacher' => $this->reviewByTeacherLink($board),
