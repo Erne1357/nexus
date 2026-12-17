@@ -68,7 +68,7 @@ La revisión de las pestañas de la carga encontró además que el trabajo de la
   - `Comunicacion`: «Comunicación y Difusión».
   - `Configuracion`: «Configuración», para puestos no admin que tengan algo de ahí.
   - `Personal`: la del perfil docente o alumno; va sin encabezado, como lista plana.
-- **Cada `NavigationItem` declara su `section`**, igual que hoy declara `area` y `group`, en el `navigation()` del provider de su módulo. Una prueba de arquitectura exige que toda entrada tenga sección. Las entradas que solo ve el admin también la declaran, para que la prueba no tenga excepciones.
+- **Cada `NavigationItem` tiene su `section`.** La toma del criterio de abajo, por su área y su grupo; solo la declara en el `navigation()` de su provider si es una excepción (decisión del plan: cumple «cada pantalla declara su sección» sin tocar ochenta entradas ni chocar con `riel/pestanas-carga`). Una prueba cubre la tabla completa.
 - **Las entradas personales** («Mi carga», «Oferta Académica», «Orden de selección» y las del alumno) van en `Personal`.
 - **Criterio de asignación** (decisión de este documento). El plan trae una tabla con la sección de cada entrada que existe, armada con este criterio:
 
