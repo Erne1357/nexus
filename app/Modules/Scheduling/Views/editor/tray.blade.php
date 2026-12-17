@@ -94,10 +94,10 @@
                                     </span>
                                 @endif
                             </button>
-                            @php($quotaVerb = $group['can']['manageQuotas'] ? 'Editar' : 'Ver')
+                            @php($quotaVerb = ($group['can']['editSessions'] || $group['can']['manageQuotas']) ? 'Editar' : 'Ver')
                             <x-button :icon="$group['can']['manageQuotas'] ? 'o-pencil-square' : 'o-eye'" class="btn-ghost btn-xs btn-square absolute right-1 bottom-1"
                                 wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $group['id'] }}' })" data-opener data-tray-item data-group-drawer tabindex="-1"
-                                aria-label="{{ $quotaVerb }} cupos y sesiones de {{ $group['subject']['code'] }} · {{ $group['code'] }}" title="{{ $quotaVerb }} cupos y sesiones" />
+                                aria-label="{{ $quotaVerb }} el grupo {{ $group['subject']['code'] }} · {{ $group['code'] }}" title="{{ $quotaVerb }} el grupo" />
                         </div>
                     @endforeach
                 </div>

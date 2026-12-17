@@ -11,7 +11,8 @@
     celdas (`--gutter`, D6). Una sesión con choque duro lleva borde `error` y una insignia por regla: el color nunca va solo. La del
     grupo elegido lleva el anillo `primary`; las demás se atenúan mientras se coloca: pierden el tinte y su franja se
     aclara, pero el texto conserva su contraste (nunca `opacity`). La que no es del semestre va en
-    gris con borde punteado y no se abre.
+    gris con borde punteado y no se abre. Las demás abren el cajón de su grupo con su día desplegado en «Cambiar un
+    día» (D4); al cerrarlo, el foco regresa a ella (`data-opener`).
 
     En la cuadrícula se coloca con `--top`, `--span`, `--lane` y `--lanes` (renglones de 3.25rem) y lleva lo que leen
     las flechas de `scheduleEditor`: `data-nav`, su lugar (`data-x`, `data-r0`, `data-r1`) y `tabindex` (una sola
@@ -64,7 +65,7 @@
 @endphp
 
 @if ($item['open'])
-    <button type="button" wire:click="$dispatchTo('scheduling::components.session-drawer', 'open-session', { id: '{{ $item['id'] }}' })" data-opener {{ $attributes }}>
+    <button type="button" wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $item['group_id'] }}', day: {{ $item['day'] }} })" data-opener {{ $attributes }}>
 @else
     <div {{ $attributes }}>
 @endif

@@ -3,7 +3,7 @@
     horas, a quien lo acomoda los chips «Días» (D3, «Colocar por patrón»: un botón por día del perfil, L M Mi J V y Sá,
     con su nombre completo y `aria-pressed`; los marca el patrón y toggleDay() los prende y apaga) con lo que hace tocar una
     hora, la leyenda de las celdas («Cabe», «Aviso: se guarda con aviso», «Choca: se guarda con choque», como avisa al colocar, y «No se puede») y, si no se puede acomodar, el motivo, una sola vez;
-    a la derecha «Editar cupos y sesiones» o «Ver cupos y sesiones» (su cajón) y «Quitar selección» (o Esc). Por docente: el docente, «Semana en todos los campus»
+    a la derecha «Editar el grupo» o «Ver el grupo» (su cajón: horario, salón y cupos) y «Quitar selección» (o Esc). Por docente: el docente, «Semana en todos los campus»
     y la leyenda de su disponibilidad. Por salón: el salón y la leyenda de sus bloqueos. Sin docente o salón que
     mostrar, lo dice.
 --}}
@@ -42,7 +42,7 @@
             <span class="flex basis-full items-center gap-1.5 text-sm text-neutral" data-testid="edit-reason"><x-icon name="o-lock-closed" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ $editReason }}</span>
         @endif
         <span class="ms-auto flex gap-1.5">
-            <x-button :label="($selected['can']['manageQuotas'] ? 'Editar' : 'Ver').' cupos y sesiones'" :icon="$selected['can']['manageQuotas'] ? 'o-pencil-square' : 'o-eye'" class="btn-ghost btn-sm"
+            <x-button :label="(($selected['can']['editSessions'] || $selected['can']['manageQuotas']) ? 'Editar' : 'Ver').' el grupo'" :icon="($selected['can']['editSessions'] || $selected['can']['manageQuotas']) ? 'o-pencil-square' : 'o-eye'" class="btn-ghost btn-sm"
                 wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $selected['id'] }}' })" data-opener />
             <x-button label="Quitar selección" icon="o-x-mark" class="btn-outline btn-sm" wire:click="clearSelection" data-testid="clear-selection" />
         </span>
