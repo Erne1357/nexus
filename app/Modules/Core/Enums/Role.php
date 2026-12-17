@@ -92,7 +92,7 @@ enum Role: string
             self::Directivo => 'Consultas en modo lectura todo lo académico del Tec.',
             self::JefeDepartamento => 'Validas los catálogos de tu departamento, asignas docentes y salones a los grupos de sus materias y cierras su carga.',
             self::JefeProyectoDocente => 'Junto con el jefe de departamento, asignas docentes a los grupos de tu modalidad según la prioridad de base; si tu nombramiento es de un campus, solo los de ese campus.',
-            self::Coordinador => 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y armas la propuesta de horarios por semestre; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.',
+            self::Coordinador => 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y revisas que los horarios y la carga cubran a tus alumnos; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.',
             self::Personal => 'Trabajas en Nexus lo que tu área tiene a su cargo.',
             self::Docente => 'Consultas tu propia carga: los grupos que impartes y sus horarios.',
             self::Alumno => 'Consultas tus datos escolares en «Mis datos», y ahí mismo puedes cambiar tu contraseña cuando quieras.',

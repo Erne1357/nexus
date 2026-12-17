@@ -52,7 +52,7 @@ it('una persona con dos puestos cambia de perfil y ve menú e Inicio distintos',
     $page->click('[data-testid="role-switcher"] input[value="coordinador"]')
         ->assertPathIs('/')
         ->navigate('/resumen')
-        ->assertSeeIn('[data-testid="role-block"]', 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y armas la propuesta de horarios por semestre; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.')
+        ->assertSeeIn('[data-testid="role-block"]', 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y revisas que los horarios y la carga cubran a tus alumnos; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.')
         ->assertPathIs('/resumen')
         ->assertSeeIn('[data-testid="role-block"]', 'Coordinador de carrera')
         ->assertDontSeeIn('[data-testid="role-block"]', 'Jefe de departamento académico')
