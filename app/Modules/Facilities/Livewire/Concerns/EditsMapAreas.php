@@ -21,7 +21,7 @@ use Illuminate\Validation\Rule;
 trait EditsMapAreas
 {
     /** Los tipos que un alta ofrece: el terreno nunca. */
-    private const array NEW_AREA_KINDS = [MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green, MapElementKind::Planter];
+    private const array NEW_AREA_KINDS = [MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green, MapElementKind::Planter, MapElementKind::CommonArea];
 
     /**
      * @return array<string, mixed> lo que describe `tab()` en el componente
