@@ -153,6 +153,7 @@ it('VC-03: usa un número fijo de consultas sin importar los grupos', function (
     ScheduleConflict::factory()->forGroup($first)->create();
     ($this->mark)($first);
     ($this->observe)($this->poo);
+    $count(); // calienta la configuración de reglas, que se carga una sola vez
     $few = $count();
     foreach (['B', 'C', 'D', 'E'] as $code) {
         $group = $this->world->group($this->redes, $this->itic, $code, 5, [[2, '10:00', '11:00']]);

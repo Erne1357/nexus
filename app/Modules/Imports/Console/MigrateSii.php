@@ -113,7 +113,7 @@ final class MigrateSii extends Command
     private function importer(): ?User
     {
         $username = (string) $this->option('user');
-        $user = $username === '' ? null : User::query()->where('username', $username)->first();
+        $user = $username === '' ? null : User::query()->whereUsername($username)->first();
 
         if ($user === null) {
             $this->components->error('Indica con --user el username de un usuario que exista.');

@@ -212,7 +212,7 @@
                                                 <tr>
                                                     <th scope="row" class="font-medium">{{ $rowLabel }}</th>
                                                     @foreach ($entry['terms'] as $term)
-                                                        <td class="text-end font-mono tabular-nums">@if ($term[$key] === null)<span class="text-neutral/70" aria-hidden="true">–</span><span class="sr-only">Sin dato</span>@else{{ $term[$key] }}@endif</td>
+                                                        <td class="text-end font-mono tabular-nums">@if ($term[$key] === null)<span class="text-neutral" aria-hidden="true">–</span><span class="sr-only">Sin dato</span>@else{{ $term[$key] }}@endif</td>
                                                     @endforeach
                                                 </tr>
                                             @endforeach

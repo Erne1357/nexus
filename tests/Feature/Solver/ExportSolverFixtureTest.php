@@ -6,7 +6,9 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -103,3 +105,35 @@ it('--path no acepta una carpeta fuera del proyecto ni dentro de tests', functio
         ->expectsOutputToContain('La carpeta de --path debe estar dentro de storage/app.')
         ->assertExitCode(2);
 })->with(['/tmp/fuera', 'tests/Fixtures/solver/v1', 'storage/app/../../tests']);
+
+it('contrato v2: el fixture lleva los estados de los choques y las excepciones de departamento con fichas, nunca con llaves', function () {
+    $term = Term::factory()->create(['code' => '20271', 'starts_on' => '2027-01-18']);
+    $campus = Campus::factory()->create(['code' => 'S1']);
+    $sistemas = Department::factory()->create(['code' => 'SIS']);
+    $career = Career::factory()->create(['department_id' => $sistemas->id]);
+    $plan = StudyPlan::factory()->create(['career_id' => $career->id]);
+    exportFixtureGroup($term, $campus, Subject::factory()->create(['department_id' => $sistemas->id, 'code' => 'SCC-1010', 'theory_hours' => 2, 'practice_hours' => 0]), $career, $plan);
+    RuleSetting::factory()->create(['rule' => 'HC-09', 'department_id' => null, 'state' => RuleState::Warns]);
+    RuleSetting::factory()->forDepartment($sistemas->id)->create(['rule' => 'HC-09', 'state' => RuleState::Off]);
+    RuleSetting::factory()->forDepartment($sistemas->id)->create(['rule' => 'HC-04', 'state' => RuleState::Warns]);
+
+    $written = null;
+    File::partialMock()->shouldReceive('ensureDirectoryExists')->andReturnNull();
+    File::partialMock()->shouldReceive('put')->once()->andReturnUsing(function (string $path, string $contents) use (&$written): int {
+        $written = $contents;
+
+        return strlen($contents);
+    });
+
+    $this->artisan('solver:export-fixture', ['term' => '20271', 'modality' => 'PRES', 'department_code' => 'SIS', 'name' => 'prueba-v2'])->assertSuccessful();
+
+    $data = json_decode((string) $written, true, flags: JSON_THROW_ON_ERROR);
+    $department = $data['groups'][0]['department_id'];
+
+    expect($data['version'])->toBe(2)
+        ->and($data['rule_states']['HC-09'])->toBe('warns')
+        ->and($data['department_rule_states'][$department]['HC-09'])->toBe('off')
+        ->and($data['outer_window'])->toBe(['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]])
+        ->and((string) $written)->not->toMatch('/[0-9a-f]{8}-[0-9a-f]{4}-/')
+        ->and(SolverInput::fromArray($data)->rules()->stateOf('HC-09', [$department])->value)->toBe('off');
+});

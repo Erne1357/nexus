@@ -1,6 +1,6 @@
 {{--
     El detalle de la solicitud elegida (staffing::pages.change-requests, maqueta A): el grupo, el estado y, en un renglón,
-    el docente de hoy del grupo, quién la pidió (si fue la coordinación), la materia, la carrera dueña y el campus de hoy de su grupo (M8);
+    el docente de hoy del grupo (ficha lila con enlace, LV-02; el encabezado en la superficie «asignado» si lo tiene, LV-01), quién la pidió (si fue la coordinación), la materia, la carrera dueña y el campus de hoy de su grupo (M8);
     la foto de las sesiones
     al pedirla contra lo que se propone; el motivo; el historial (pidió, aprobó o rechazó con su comentario, aplicó) y,
     en un pie pegado abajo del panel, lo que le toca a quien lo ve: decidir (el jefe), aplicar (el coordinador si es de
@@ -18,10 +18,15 @@
     $when = fn ($date) => $date?->timezone($tz)->translatedFormat('j M Y, H:i');
 @endphp
 <div class="@container flex min-h-full flex-col" data-testid="request-detail-body">
-    <header class="space-y-3 border-b border-base-300 px-5 py-4">
+    {{-- LV-01: el grupo con docente lleva la superficie «asignado» en el encabezado. --}}
+    <header @class([
+        'space-y-3 border-b border-base-300 py-4 pe-5',
+        'ps-5' => $group->teacher_id === null,
+        'ps-6 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $group->teacher_id !== null,
+    ]) @if ($group->teacher_id !== null) data-assigned @endif>
         <button type="button" wire:click="back" class="btn btn-ghost btn-sm -ms-2 lg:hidden max-md:h-11 max-md:min-h-11" data-testid="request-back"><x-icon name="o-chevron-left" class="h-4 w-4" aria-hidden="true" />Solicitudes</button>
         <h2 class="text-xl font-bold leading-tight" tabindex="-1" data-testid="request-detail-title">
-            {{ $group->subject->name }} · <span class="font-mono">{{ $group->code }}</span>
+            <x-core::subject-link :id="$group->subject_id" :name="$group->subject->name" /> · <span class="font-mono">{{ $group->code }}</span>
         </h2>
         <div class="flex flex-wrap items-center gap-2">
             <x-core::status-badge :tone="$request->status->tone()" :label="$request->status->label()" :icon="$request->status->icon()" data-testid="request-status" />
@@ -31,12 +36,12 @@
             <span class="text-sm text-neutral">Pedida el <span class="tabular-nums">{{ $when($request->created_at) }}</span></span>
         </div>
         <dl class="flex flex-wrap gap-x-5 gap-y-1 text-sm" data-testid="request-facts">
-            <div class="flex gap-1.5"><dt class="text-neutral">Docente</dt><dd class="font-semibold" data-testid="request-teacher">{{ $group->teacher?->name ?? 'Sin docente' }}</dd></div>
+            <div class="flex gap-1.5"><dt class="text-neutral">Docente</dt><dd data-testid="request-teacher"><x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" /></dd></div>
             @if ($byCoordination)
                 <div class="flex gap-1.5"><dt class="text-neutral">Pidió</dt><dd data-testid="request-requester">{{ $request->requestedBy?->name }}@unless (str_starts_with((string) $request->requestedBy?->name, 'Coordinación'))<span class="text-neutral"> · coordinación de {{ $career?->code }}</span>@endunless</dd></div>
             @endif
             <div class="flex gap-1.5"><dt class="text-neutral">Materia</dt><dd class="font-mono">{{ $group->subject->code }}</dd></div>
-            <div class="flex min-w-0 gap-1.5"><dt class="shrink-0 text-neutral">Carrera dueña</dt><dd class="min-w-0"><span class="font-mono font-semibold">{{ $career?->code }}</span> {{ $career?->name }}</dd></div>
+            <div class="flex min-w-0 gap-1.5"><dt class="shrink-0 text-neutral">Carrera dueña</dt><dd class="inline-flex min-w-0 items-center gap-1.5"><x-core::career-tag :code="$career?->code" :name="$career?->name" /> {{ $career?->name }}</dd></div>
             @if ($group->campus !== null)
                 <div class="flex items-center gap-1.5"><dt class="text-neutral">Campus</dt><dd class="inline-flex items-center gap-1.5">@if ($multiCampus)<x-core::campus-tag :campus="$group->campus" decorative />@endif{{ $group->campus->name }}</dd></div>
             @endif

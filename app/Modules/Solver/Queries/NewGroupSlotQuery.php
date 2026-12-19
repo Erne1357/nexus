@@ -79,7 +79,7 @@ final class NewGroupSlotQuery
         $started = $clock();
 
         if (! Group::query()->active()->where('term_id', $load->term_id)->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id)->where('campus_id', $spec->campusId)->exists()) {
+            ->taughtBy($load->department_id)->where('campus_id', $spec->campusId)->exists()) {
             return new NewGroupPlacement([], reasons: ["La carga no tiene grupos en {$spec->campusCode}, así que el motor no ve sus salones: ábrelo en Horarios."]);
         }
 
@@ -190,7 +190,7 @@ final class NewGroupSlotQuery
         return $groups
             ->filter(fn (Group $group): bool => ! isset($included[$group->id]) && $group->subject_id !== $spec->subjectId && $perSubject[$group->subject_id] === 1)
             ->map(fn (Group $group): GroupInput => new GroupInput(
-                $group->id, $spec->campusCode, $group->subject->code, $group->department_id, $group->owner_career_id, $group->study_plan_id,
+                $group->id, $spec->campusCode, $group->subject->code, $group->teachingDepartmentId(), $group->owner_career_id, $group->study_plan_id,
                 $group->semester, $group->subject->theory_hours + $group->subject->practice_hours, $group->subject->practice_hours,
                 $group->subject->needs_lab, max(1, $group->capacity), null, [$spec->cohortKey()],
                 $group->sessions->map(fn (GroupSession $session): SessionSlot => new SessionSlot(
@@ -252,6 +252,7 @@ final class NewGroupSlotQuery
             $input->version, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, $input->timeLimitSeconds,
             $input->scope, $input->travelMinutes, $input->weeklyHoursTolerance, $input->groups, $input->teachers, $rooms,
             $input->agreements, $input->subjectRoomDefaults, $input->hardRules, $input->softWeights, $input->options,
+            $input->hintSessions, $input->ruleSettings, $input->outerWindow,
         );
     }
 
@@ -273,6 +274,7 @@ final class NewGroupSlotQuery
             $input->version, $input->runId, $input->termCode, $input->modalityCode, $input->campuses, self::TIME_LIMIT_SECONDS,
             $input->scope, $input->travelMinutes, $input->weeklyHoursTolerance, [...$fixed, ...$mates, $virtual], $input->teachers, $input->rooms,
             $input->agreements, $input->subjectRoomDefaults, $input->hardRules, $input->softWeights, $input->options,
+            $input->hintSessions, $input->ruleSettings, $input->outerWindow,
         );
     }
 

@@ -2,6 +2,8 @@
 
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\Selection\ConfirmPriorChoiceHours;
@@ -65,7 +67,8 @@ use Mary\Traits\Toast;
  * usa el mismo modal como «Confirmar mi carga» (SEL-14, FinishMyLoad::confirm). Se refresca cada 5 s. Al tocar una ficha se abre el
  * drawer del grupo (`staffing::components.selection-group-drawer`), que toma, suelta o, para quien tiene
  * `staffing.teacher.assign` sobre el grupo, asigna a mano. El docente sale siempre del usuario de la sesión. Filtros:
- * materia en `?q=` y «Todos · Libres · Míos» en `?grupos=`. Con varias selecciones a la vista, `?depto=` elige.
+ * materia en `?q=` y «Mis grupos de {periodo}», «Grupos libres» y «Todos los grupos» en `?grupos=` (sin elegir: el
+ * docente con algún grupo en el horario, los suyos; los demás, todos). Con varias selecciones a la vista, `?depto=` elige.
  */
 new #[Title('Oferta Académica')] class extends Component
 {
@@ -95,9 +98,12 @@ new #[Title('Oferta Académica')] class extends Component
     #[Url(as: 'estado')]
     public string $state = 'todos';
 
-    /** En el horario de selección: 'todos', 'libres' o 'mios'. */
-    #[Url(as: 'grupos')]
-    public string $picks = 'todos';
+    /**
+     * En el horario de selección: 'mios', 'libres' o 'todos'; '' sin elegir, y se resuelve una sola vez al pintar el
+     * horario por primera vez (selectionView), igual que un «mios» que al abrir saldría vacío.
+     */
+    #[Url(as: 'grupos', except: '')]
+    public string $picks = '';
 
     #[Locked]
     public ?string $groupId = null;
@@ -128,12 +134,16 @@ new #[Title('Oferta Académica')] class extends Component
     /** Si ve su lugar en el ranking (SEL-21), una vez por petición. */
     private ?bool $rankingMemo = null;
 
+    /** Si esta petición abre la página (mount): solo entonces se revisa el «mios» que trae la URL. */
+    private bool $opening = false;
+
     public function mount(Actor $context): void
     {
         abort_unless($context->allowsAny(StaffingPermission::OfferView) || $context->allowsAny(StaffingPermission::SelectionView), 403);
 
         $this->updatedState();
         $this->updatedPicks();
+        $this->opening = true;
     }
 
     public function updatedState(): void
@@ -143,7 +153,7 @@ new #[Title('Oferta Académica')] class extends Component
 
     public function updatedPicks(): void
     {
-        $this->picks = in_array($this->picks, self::PICK_FILTERS, true) ? $this->picks : 'todos';
+        $this->picks = in_array($this->picks, self::PICK_FILTERS, true) ? $this->picks : '';
     }
 
     public function updatedShowFinish(): void
@@ -257,12 +267,16 @@ new #[Title('Oferta Académica')] class extends Component
         $this->reset('search', 'semester', 'state');
     }
 
-    public function with(Actor $context, TeacherOfferQuery $query, SelectionTimetableQuery $timetable, SelectionOrderQuery $order, PriorChoiceHoursQuery $priorHours): array
+    public function with(Actor $context, TeacherOfferQuery $query, SelectionTimetableQuery $timetable, SelectionOrderQuery $order, PriorChoiceHoursQuery $priorHours, EntityLinkUrls $links): array
     {
         $selection = $this->selection($context, $timetable);
 
         if ($selection !== null) {
-            return $this->selectionView($selection, $timetable, $order, $context, $priorHours);
+            $view = $this->selectionView($selection, $timetable, $order, $context, $priorHours);
+            // LV-02: el orden nombra a los docentes de la cola; su ficha se enlaza si quien mira la puede abrir.
+            $links->prime(EntityType::Teacher, array_column($view['order'], 'teacher_id'));
+
+            return $view;
         }
 
         $user = $context->user();
@@ -291,6 +305,10 @@ new #[Title('Oferta Académica')] class extends Component
             'sin' => array_values(array_filter($matching, fn (array $group): bool => ! $group['taken'])),
         ] + ($showRanking ? ['top' => array_values(array_filter($matching, fn (array $group): bool => $group['top']))] : []);
         $selected = $this->groupId === null ? null : collect($all)->firstWhere('id', $this->groupId);
+        $visible = $byState[$this->state] ?? $byState['todos'];
+        // LV-02: la materia de cada renglón y, en el panel, la materia y los salones del grupo abierto.
+        $links->prime(EntityType::Subject, [...array_column($visible, 'subject_id'), $selected['subject_id'] ?? null]);
+        $links->prime(EntityType::Room, array_column($selected['room_refs'] ?? [], 'id'));
 
         return [
             'selection' => null,
@@ -300,7 +318,7 @@ new #[Title('Oferta Académica')] class extends Component
             'departments' => $departments,
             'current' => $current,
             'groups' => $groups,
-            'visible' => $byState[$this->state] ?? $byState['todos'],
+            'visible' => $visible,
             'semesters' => array_values(array_unique(array_column($groups, 'semester'))),
             'counts' => array_map(count(...), $byState),
             'mine' => count(array_filter($groups, fn (array $group): bool => $group['is_mine'])),
@@ -389,8 +407,8 @@ new #[Title('Oferta Académica')] class extends Component
             return $assignable[$key] ??= Gate::allows('create', [GroupTeacherAssignment::class, new Group(['modality_id' => $modality, 'campus_id' => $campus, 'department_id' => $department])]);
         };
         $canAssign = fn (array $card): bool => $canAssignIn($card['modality_id'], $card['campus_id'], $card['department_id']);
-        // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente ve «Asignado».
-        $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->department_id));
+        // SEL-05: el nombre de quien tiene un grupo solo sale para quien asigna; el docente en la cola ve «Asignada» (o «Elección previa»).
+        $data = $timetable->forTeacher($selection, $teacher, $now, $entry, fn (Group $group): bool => $canAssignIn($group->modality_id, $group->campus_id, $group->teachingDepartmentId()));
 
         $needle = self::fold($this->search);
         $matches = fn (array $card): bool => $needle === '' || str_contains(self::fold("{$card['subject_name']} {$card['subject_code']} {$card['group_code']}"), $needle);
@@ -399,9 +417,18 @@ new #[Title('Oferta Académica')] class extends Component
             'libres' => fn (array $card): bool => ! $card['taken'],
             'mios' => fn (array $card): bool => $card['mine'],
         ];
+        $strips = SelectionTimetableQuery::strips($data);
+        $own = in_array(true, array_column($strips, 'mine'), true);
+        // Una sola vez (ni el refresco ni tomar o soltar un grupo lo mueven): sin elegir, o al abrir con un «mios» que hoy
+        // saldría vacío (una pestaña de ayer), quien tiene grupos en el horario ve los suyos y los demás, la jefatura
+        // incluida, todos: el horario nunca abre vacío y el grupo que toma se queda a la vista. Quien deja de verla como
+        // docente (la selección terminó y es jefatura, decisión 8) ya no tiene «Mis grupos de …»: pasa a todos.
+        if ($this->picks === '' || ($this->opening && $this->picks === 'mios' && ! $own) || ($teacher === null && $this->picks === 'mios')) {
+            $this->picks = $own ? 'mios' : 'todos';
+        }
         $strips = array_map(fn (array $strip): array => $strip + [
             'visible' => array_values(array_filter($strip['groups'], fn (array $card): bool => $matches($card) && $filters[$this->picks]($card))),
-        ], SelectionTimetableQuery::strips($data));
+        ], $strips);
         $all = collect($strips)->flatMap(fn (array $strip): array => $strip['groups'])->filter($matches)->unique('group_id');
         $strips = array_map(fn (array $strip): array => ['visible' => array_map(fn (array $card): array => $card + ['can_assign' => $canAssign($card)], $strip['visible'])] + $strip, $strips);
         $turn = $data['turn'];
@@ -411,13 +438,18 @@ new #[Title('Oferta Académica')] class extends Component
             'teacher' => $teacher,
             'data' => $data,
             'strips' => $strips,
+            // El valor recién resuelto: las propiedades públicas llegan a la vista antes de with().
+            'picks' => $this->picks,
             'pickCounts' => array_map(fn (Closure $filter): int => $all->filter($filter)->count(), $filters),
             'shown' => array_sum(array_map(fn (array $strip): int => count($strip['visible']), $strips)),
             'assigns' => collect($strips)->flatMap(fn (array $strip): array => $strip['visible'])->contains('can_assign', true),
             'bar' => $this->turnBar($selection, $entry !== null, $turn, $data, $now),
             'band' => $entry === null ? null : LoadBand::classify($data['my_hours'], $data['base_hours'], $data['administrative_hours'] !== null),
             'prior' => $entry?->isPriorChoice() ? ($priorHours->forSelection($selection, collect([$entry]))[$entry->getKey()] ?? null) : null,
-            'order' => $this->showOrder ? $order->forSelection($selection, $now) : [],
+            // SEL-27: lo carga el jefe (si además trae elección previa, gana la elección previa).
+            'headLoaded' => $entry?->isLoadedByHead() ?? false,
+            // El drawer lista solo a quienes tienen turno: ni elección previa (SEL-16) ni «Lo carga el jefe» (SEL-27).
+            'order' => $this->showOrder ? array_values(array_filter($order->forSelection($selection, $context, $now), fn (array $row): bool => ! $row['prior'] && ! $row['head'])) : [],
         ];
     }
 
@@ -458,7 +490,7 @@ new #[Title('Oferta Académica')] class extends Component
             'ends_at' => $turn['ends_at'],
             'ends_ms' => $endsAt?->getTimestampMs(),
             'now_ms' => $now->getTimestampMs(),
-            'left' => $left === null ? null : intdiv($left, 60).':'.str_pad((string) ($left % 60), 2, '0', STR_PAD_LEFT),
+            'left' => $left === null ? null : self::countdown($left),
             'mine_day' => $mySlot === null ? null : $mySlot->isoFormat('dddd D'),
             'mine_time' => $mySlot === null ? null : $mySlot->format('G:i').($mySlotEnds === null ? '' : '–'.$mySlotEnds->format('G:i')),
             'mine_in' => $mySlot === null || $mySlot->lessThanOrEqualTo($now) ? null : self::minutesFrom($now, $mySlot),
@@ -480,6 +512,18 @@ new #[Title('Oferta Académica')] class extends Component
      * Cuánto falta para su turno, como se dice: hoy, «en 43 min» o «en 2 h 10 min»; el día siguiente, «mañana» (la hora
      * va justo arriba); después, «en 3 días», por días de calendario.
      */
+    /**
+     * La cuenta regresiva del turno: «15:00» en minutos y segundos; desde una hora, con las horas («19:46:01»). La
+     * barra la sigue en el navegador con la misma forma.
+     */
+    private static function countdown(int $seconds): string
+    {
+        $hours = intdiv($seconds, 3600);
+        $minutes = intdiv($seconds % 3600, 60);
+
+        return $hours > 0 ? sprintf('%d:%02d:%02d', $hours, $minutes, $seconds % 60) : sprintf('%d:%02d', $minutes, $seconds % 60);
+    }
+
     private static function minutesFrom(CarbonImmutable $now, CarbonImmutable $then): string
     {
         $days = (int) round($now->startOfDay()->diffInDays($then->setTimezone($now->getTimezone())->startOfDay()));

@@ -64,16 +64,16 @@
                         Para cerrar
                         @if ($closing->blockers === null)
                         @elseif ($missing > 0)
-                            <span @class(['badge badge-sm badge-soft font-mono tabular-nums', 'badge-error' => $closing->hasHardConflicts(), 'badge-warning' => ! $closing->hasHardConflicts()])>{{ $closing->missingGroups() > 0 ? $closing->missingGroups() : $closing->procedures() }}<span class="sr-only">: {{ mb_strtolower($closing->missingLabel()) }}</span></span>
+                            <x-core::status-badge :tone="$closing->hasHardConflicts() ? 'error' : 'warning'" icon="" :label="$closing->missingGroups() > 0 ? $closing->missingGroups() : $closing->procedures()" class="font-mono tabular-nums"><span class="sr-only">: {{ mb_strtolower($closing->missingLabel()) }}</span></x-core::status-badge>
                         @else
                             <x-icon name="o-check-circle" class="h-4 w-4 text-success" aria-hidden="true" /><span class="sr-only">sin faltantes</span>
                         @endif
                     </button>
                     <button type="button" role="tab" class="tab flex-nowrap gap-2 whitespace-nowrap max-md:h-11 max-sm:px-2.5" x-bind:class="tab === 'justificaciones' && 'tab-active font-semibold'" x-bind:aria-selected="tab === 'justificaciones'" x-on:click="tab = 'justificaciones'" data-testid="drawer-tab-justifications">
-                        Justificaciones <span @class(['badge badge-sm badge-soft font-mono tabular-nums', 'badge-warning' => $closing->pendingJustifications() > 0, 'badge-neutral' => $closing->pendingJustifications() === 0])>{{ $closing->justifiedCount() }}/{{ count($closing->items) }}</span>
+                        Justificaciones <x-core::status-badge :tone="$closing->pendingJustifications() > 0 ? 'warning' : 'neutral'" icon="" :label="$closing->justifiedCount().'/'.count($closing->items)" class="font-mono tabular-nums" />
                     </button>
                     <button type="button" role="tab" class="tab flex-nowrap gap-2 whitespace-nowrap max-md:h-11 max-sm:px-2.5" x-bind:class="tab === 'historial' && 'tab-active font-semibold'" x-bind:aria-selected="tab === 'historial'" x-on:click="tab = 'historial'" data-testid="drawer-tab-history">
-                        Historial <span class="badge badge-sm badge-soft badge-neutral font-mono tabular-nums">{{ count($closing->history) }}</span>
+                        Historial <x-core::status-badge tone="neutral" icon="" :label="count($closing->history)" class="font-mono tabular-nums" />
                     </button>
                 </div>
             </div>

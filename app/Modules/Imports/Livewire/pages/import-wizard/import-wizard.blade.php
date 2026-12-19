@@ -1,7 +1,9 @@
 @use('App\Modules\Imports\Enums\BatchStatus')
 
 <div>
-    <x-header title="Importaciones" subtitle="Importa una exportación del SII: sube el archivo, revisa cada fila y aplica." separator progress-indicator />
+    <x-header title="Importaciones" separator progress-indicator>
+        <x-slot:subtitle class="text-neutral!">Importa una exportación del SII: sube el archivo, revisa cada fila y aplica.</x-slot:subtitle>
+    </x-header>
 
     <x-steps wire:model="step" steps-color="step-primary" stepper-classes="w-full mb-6">
         <x-step step="1" text="Archivo">

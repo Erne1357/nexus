@@ -1,0 +1,11 @@
+{
+    "feasible": true,
+    "must_schedule": [
+        "g1",
+        "g2"
+    ],
+    "may_leave_unscheduled": [],
+    "max_soft_score": null,
+    "min_warnings": 1,
+    "notes": "Dos grupos de 4 h en una jornada de 07:00 a 09:00; el docente de g1 no está disponible en toda la jornada y HC-09 está en Avisa: la instancia solo cabe cometiendo el aviso (RC-01)."
+}

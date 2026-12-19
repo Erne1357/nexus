@@ -3,6 +3,8 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
@@ -538,7 +540,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(Actor $context, ChangeRequestsQuery $query, ChangeAlternativesQuery $alternatives): array
+    public function with(Actor $context, ChangeRequestsQuery $query, ChangeAlternativesQuery $alternatives, EntityLinkUrls $links): array
     {
         $termId = (string) $context->loadTerm()?->id;
         $modality = $this->modalityId === null ? null : $this->modalityOptions()->first(fn (Modality $option): bool => $option->getKey() === $this->modalityId);
@@ -569,6 +571,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $selected?->group->loadMissing(['teacher' => fn ($teacher) => $teacher->withTrashed()->select('id', 'name')]);
         $view = $selected !== null && ($selected->status->isOpen() || ChangeAlternatives::chosen($selected->alternatives) !== null) ? $alternatives->for($selected, $this->alternative) : null;
         $chosen = $view['chosen'] ?? null;
+        $this->primeLinks($links, $selected, $view);
         $computing = $selected !== null && $selected->status === ChangeRequestStatus::Pending && ($view['status'] ?? null) === ChangeAlternativesStatus::Computing->value;
         $this->pollingRequestId = $computing ? $selected->id : null;
         $this->pollingQueued = $computing ? $view['queued'] : null;
@@ -593,6 +596,24 @@ new #[Title('Solicitudes de cambio')] class extends Component
             'termName' => $context->loadTerm()?->name,
             ...$requesting,
         ];
+    }
+
+    /**
+     * LV-02: resuelve de una vez a qué docentes y materias del detalle (el grupo de la solicitud y los de la cadena de
+     * movimientos de la opción a la vista) puede ir quien mira.
+     *
+     * @param  array<string, mixed>|null  $view
+     */
+    private function primeLinks(EntityLinkUrls $links, ?ChangeRequest $selected, ?array $view): void
+    {
+        if ($selected === null) {
+            return;
+        }
+
+        $chain = $view['selected']['chain'] ?? [];
+
+        $links->prime(EntityType::Teacher, [$selected->group->teacher_id, ...array_column($chain, 'teacher_id')]);
+        $links->prime(EntityType::Subject, [$selected->group->subject_id]);
     }
 
     /**

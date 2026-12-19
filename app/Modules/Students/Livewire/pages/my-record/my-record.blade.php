@@ -7,7 +7,9 @@
     «Credencial»: su credencial de alumno con la plantilla del ITCJ, su foto y el QR verificable (AC-20, tarea 1.27).
 --}}
 <div class="space-y-5">
-    <x-header title="Mis datos" subtitle="Tus datos escolares, tu retícula, tu kárdex y tu credencial." separator />
+    <x-header title="Mis datos" separator>
+        <x-slot:subtitle class="text-neutral!">Tus datos escolares, tu retícula, tu kárdex y tu credencial.</x-slot:subtitle>
+    </x-header>
 
     <div role="tablist" class="tabs tabs-border">
         @foreach (['datos' => 'Mis datos', 'reticula' => 'Retícula', 'kardex' => 'Kárdex', 'credencial' => 'Credencial'] as $key => $label)

@@ -5,6 +5,8 @@ use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Queries\CareerProposalQuery;
 use App\Modules\AcademicLoad\Queries\DepartmentInboxQuery;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Queries\KeyLookup;
@@ -258,7 +260,7 @@ new #[Title('Paralelos')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(ParallelsQuery $query): array
+    public function with(ParallelsQuery $query, EntityLinkUrls $links): array
     {
         $scope = $this->scopeViewData();
         $params = array_filter(['modalidad' => $scope['shownModality']->code, 'depto' => $this->department, 'campus' => $scope['shownCampus']?->code]);
@@ -276,6 +278,10 @@ new #[Title('Paralelos')] class extends Component
         $draft = $row === null ? null : ParallelDraft::of($row, $this->full, $this->mixed);
         $canArrange = Gate::allows('arrange', [Parallels::class, $parallels->modality, $parallels->department]);
         $count = fn (string $state): int => count(array_filter($states, fn (array $rowState): bool => $rowState['key'] === $state));
+        $visible = $this->visible($joinable, $states);
+        // LV-02: la materia de cada renglón y el docente de los grupos que no se pueden cancelar, preguntados una sola vez.
+        $links->prime(EntityType::Subject, array_map(fn (ParallelSubject $subject): string => $subject->subject->getKey(), [...$visible, ...($row === null ? [] : [$row])]));
+        $links->prime(EntityType::Teacher, $draft === null ? [] : array_map(fn (ParallelExisting $group): ?string => $group->teacherId, $draft->blocked));
 
         return [
             ...$scope,
@@ -289,7 +295,7 @@ new #[Title('Paralelos')] class extends Component
             'filterCounts' => ['' => count($joinable), 'por-armar' => $count('por-armar'), 'pendientes' => $count('pendientes'), 'armadas' => $count('armadas')],
             'pendingCount' => $count('por-armar'),
             'states' => $states,
-            'visible' => $this->visible($joinable, $states),
+            'visible' => $visible,
             'nothing' => $parallels->nothingToJoin($campusId),
             'canArrange' => $canArrange,
             'row' => $row,

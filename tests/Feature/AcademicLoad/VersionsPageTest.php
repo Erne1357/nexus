@@ -15,12 +15,14 @@ use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Support\AssignedSurface;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -234,10 +236,23 @@ describe('la línea y la versión elegida', function () {
 
         expect($sections)->toBe(['changes-added', 'changes-cancelled', 'changes-quota', 'changes-career_quotas']);
 
-        $page->assertSeeInOrder(['Nuevos', 'ACF-0905 · C', 'Ecuaciones Diferenciales', 'J 11:00–13:00 en E-03 · Ana Ruiz Varela · ISC, IND'])
-            ->assertSeeInOrder(['Cancelados', 'ACF-0904 · B', 'Cálculo Vectorial', 'Tenía M 7:00–9:00 en D-14 · Jorge Esparza Luna · ISC'])
-            ->assertSeeInOrder(['Cupo', 'ACF-0902 · A', 'Cálculo Integral', '35', 'pasa a', '45'])
-            ->assertSeeInOrder(['Cupos por carrera', 'ACF-0902 · A', 'ISC 35', 'pasa a', 'ISC 45']);
+        $page->assertSeeInOrder(['Nuevos', 'Ecuaciones Diferenciales', 'ACF-0905', 'J 11:00–13:00 en E-03 · Ana Ruiz Varela · ISC, IND'])
+            ->assertSeeInOrder(['Cancelados', 'Cálculo Vectorial', 'ACF-0904', 'Tenía M 7:00–9:00 en D-14 · Jorge Esparza Luna · ISC'])
+            ->assertSeeInOrder(['Cupo', 'Cálculo Integral', 'ACF-0902', '35', 'pasa a', '45'])
+            ->assertSeeInOrder(['Cupos por carrera', 'Cálculo Integral', 'ACF-0902', 'ISC 35', 'pasa a', 'ISC 45']);
+    });
+
+    it('LV-01 y LV-02: el grupo nuevo con docente va «asignado» (el cancelado ya no) y los docentes afectados salen como su ficha', function () {
+        $page = versionsPageAs($this->jefe)->call('openAffected');
+        $dom = domOf($page);
+        $added = $dom->querySelector('[data-testid="changes-added"] li');
+        $cancelled = $dom->querySelector('[data-testid="changes-cancelled"] li');
+
+        expect($added->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and($added->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and($cancelled->getAttribute('class'))->not->toContain('bg-assigned')
+            ->and($dom->querySelectorAll('[data-testid="affected-teachers"] [data-entity="teacher"]')->length)->toBeGreaterThan(0)
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
     it('una versión de antes de la tarea 8.4 se compara al leerla y su motivo se deduce', function () {
@@ -247,7 +262,7 @@ describe('la línea y la versión elegida', function () {
         expect(trim($reason->textContent))->toBe('Corrección')
             ->and($reason->getAttribute('title'))->toBe('Deducido: se publicó antes de que Nexus guardara el motivo.');
 
-        $page->assertSeeInOrder(['Salón', 'ACF-0902 · A', 'D-14 (L 7:00–9:00)', 'pasa a', 'E-05'])
+        $page->assertSeeInOrder(['Salón', 'Cálculo Integral', 'ACF-0902', 'D-14 (L 7:00–9:00)', 'pasa a', 'E-05'])
             ->assertSee('Reabierta por Héctor Salinas Ruiz el 1 jun 2027: «El edificio D cierra por obra»')
             ->assertSeeInOrder(['Afectados', '1', 'docente', '1', 'carrera', '0', 'departamentos'])
             ->assertSee('Se publicó antes de que Nexus avisara las republicaciones: nadie recibió aviso.')

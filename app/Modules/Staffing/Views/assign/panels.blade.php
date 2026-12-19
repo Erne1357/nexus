@@ -3,7 +3,8 @@
     filtros, pegados arriba y con su propio desplazamiento desde lg; a la derecha el grupo elegido
     (staffing::assign.group-panel). Los filtros caben en la columna: la rejilla es de una columna `minmax(0, 1fr)`, así
     que la búsqueda y los selects no la ensanchan, y el filtro de estado va en su forma compacta. Debajo de lg la lista
-    ocupa el ancho, el elegido no se pinta (no hay panel abierto) y el grupo se abre como hoja a pantalla completa.
+    ocupa el ancho, el elegido no se pinta (no hay panel abierto) y el grupo se abre como hoja a pantalla completa. Cada grupo con docente
+    va en la superficie «asignado» (LV-01).
 --}}
 <div class="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-5 2xl:grid-cols-[22rem_minmax(0,1fr)]" data-testid="assign-panels">
     <section class="min-w-0 overflow-hidden rounded-box border border-base-300 bg-base-100 lg:sticky lg:top-[calc(var(--shell-top)+1.25rem)] lg:flex lg:max-h-[calc(100dvh-var(--shell-top)-2.5rem)] lg:flex-col"
@@ -24,7 +25,8 @@
             @forelse ($visible as $row)
                 @php($group = $row->group)
                 @php($isSelected = $selected !== null && $selected->group->id === $group->id)
-                <li wire:key="item-{{ $group->id }}">
+                {{-- LV-01: el grupo con docente va en la superficie «asignado». --}}
+                <li wire:key="item-{{ $group->id }}" @class([\App\Modules\Core\Support\AssignedSurface::SURFACE => $row->hasTeacher()]) @if ($row->hasTeacher()) data-assigned @endif>
                     <button type="button" wire:click="pick('{{ $group->id }}')" aria-current="{{ $isSelected ? 'true' : 'false' }}" data-group-item="{{ $group->id }}"
                         class="group grid min-h-15 w-full cursor-pointer grid-cols-[2.75rem_minmax(0,1fr)] items-start gap-x-2.5 px-3.5 py-2.5 text-left hover:bg-base-200 lg:aria-[current=true]:bg-secondary lg:aria-[current=true]:text-secondary-content">
                         <span class="grid justify-items-start gap-1">
@@ -37,15 +39,15 @@
                             <span class="line-clamp-2 font-semibold leading-tight">{{ $group->subject?->name }}</span>
                             <span class="truncate text-[12.5px] text-neutral lg:group-aria-[current=true]:text-secondary-muted">{{ $group->ownerCareer?->code }} · Sem. {{ $group->semester }} · <span class="font-mono">{{ $row->schedule }}</span></span>
                             @if ($row->hasTeacher())
-                                <span class="flex min-w-0 items-baseline gap-2 text-[12.5px]">
-                                    <x-icon name="o-check-circle" class="h-3.5 w-3.5 shrink-0 self-center text-success" aria-hidden="true" />
-                                    <span class="truncate font-medium" title="{{ $group->teacher?->name }}">{{ $group->teacher?->name }}</span>
+                                <span class="flex min-w-0 items-center gap-2 text-[12.5px]">
+                                    {{-- Dentro de un botón: la ficha sin enlace (LV-02); el enlace va en el panel del grupo. --}}
+                                    <x-core::teacher-link :id="$group->teacher_id" :name="$group->teacher?->name" :link="false" />
                                     @if ($row->assignment?->ranking_position_at_assignment !== null)
                                         <span class="ms-auto shrink-0 whitespace-nowrap font-mono text-xs text-neutral lg:group-aria-[current=true]:text-secondary-muted"><span class="sr-only">lugar </span>{{ $row->assignment->ranking_position_at_assignment }} de {{ $row->assignment->ranking_size_at_assignment }}</span>
                                     @endif
                                 </span>
                             @else
-                                <span><x-core::status-badge tone="warning" label="Sin docente" icon="o-clock" /></span>
+                                <span><x-core::missing-chip label="Sin docente" /></span>
                             @endif
                         </span>
                     </button>

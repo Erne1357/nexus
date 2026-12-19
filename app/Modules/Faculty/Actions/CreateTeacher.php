@@ -3,6 +3,7 @@
 namespace App\Modules\Faculty\Actions;
 
 use App\Modules\Academic\Models\Department;
+use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Events\TeacherCreated;
 use App\Modules\Faculty\Models\Teacher;
@@ -40,13 +41,13 @@ final class CreateTeacher
      *
      * @throws ValidationException
      */
-    public function handle(array $data, Department $department): Teacher
+    public function handle(array $data, Department $department, ?User $actor = null): Teacher
     {
         $number = $this->rules->normalizeRfc($data['rfc']);
         $name = $this->rules->name($data['name']);
         $degree = $this->rules->degree($data['degree'] ?? null);
 
-        return DB::transaction(function () use ($data, $department, $number, $name, $degree): Teacher {
+        return DB::transaction(function () use ($data, $department, $number, $name, $degree, $actor): Teacher {
             $this->rules->ensureRfcIsFree($number);
 
             try {
@@ -64,6 +65,7 @@ final class CreateTeacher
 
             activity()
                 ->performedOn($teacher)
+                ->causedBy($actor)
                 ->event(ActivityEvent::Created)
                 ->withChanges(['attributes' => $this->rules->logged($teacher, self::FIELDS)])
                 ->log("Dio de alta al docente {$teacher->rfc}");

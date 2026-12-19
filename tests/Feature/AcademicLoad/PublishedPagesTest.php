@@ -132,7 +132,7 @@ describe('inicio', function () {
             ->set('teacherSearch', 'rios')
             ->assertSee('Laura Ríos Medina')
             ->assertSeeHtml(route('published.teacher', ['periodo' => '20271', 'modalidad' => 'pres', 'campus' => 'C2', 'docente' => $this->laura['id']]))
-            ->set('teacherSearch', 'zzz')
+            ->set('teacherSearch', 'zz-sin-coincidencia')
             ->assertSee('Ningún docente coincide');
     });
 

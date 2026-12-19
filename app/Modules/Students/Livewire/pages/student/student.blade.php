@@ -99,24 +99,8 @@
                             <button type="button" class="btn btn-ghost btn-sm btn-square ms-auto max-md:size-11" wire:click="closePhoto" aria-label="Cerrar"><x-icon name="o-x-mark" class="h-5 w-5" aria-hidden="true" /></button>
                         </header>
                         <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-                            <x-file label="Foto nueva" name="photo" wire:model="photo" accept="image/jpeg,image/png,image/webp" hint="jpg, png o webp de hasta 10 MB. La foto anterior se conserva." data-testid="photo-input" />
-                            @error('photo')
-                                <p class="text-sm text-error" data-testid="photo-error">{{ $message }}</p>
-                            @enderror
-                            <div class="grid grid-cols-2 gap-4">
-                                @if ($photoUrl !== null)
-                                    <figure class="space-y-1.5">
-                                        <img src="{{ $photoUrl }}" alt="Foto actual" class="aspect-3/4 w-full rounded-box border border-base-300 bg-base-200 object-cover object-top" />
-                                        <figcaption class="text-xs text-neutral">Actual</figcaption>
-                                    </figure>
-                                @endif
-                                @if ($preview !== null)
-                                    <figure class="space-y-1.5" data-testid="photo-preview">
-                                        <img src="{{ $preview }}" alt="Vista previa del recorte" class="aspect-3/4 w-full rounded-box border border-base-300 bg-base-200 object-cover object-top" />
-                                        <figcaption class="text-xs text-neutral">Así se verá: recorte 3:4, centrado y pegado arriba.</figcaption>
-                                    </figure>
-                                @endif
-                            </div>
+                            <x-core::photo-input label="Foto nueva" hint="JPG, PNG o WebP, hasta 10 MB. El nombre del archivo no importa: se guarda con el número de control del alumno. La foto anterior se conserva." wire:model="photo" data-testid="photo-input" />
+                            <x-core::photo-preview :current="$photoUrl" :preview="$preview" current-alt="Foto actual del alumno" />
                         </div>
                         <footer class="flex flex-wrap justify-end gap-2 border-t border-base-300 px-5 py-3">
                             <x-button label="Cancelar" wire:click="closePhoto" />

@@ -55,7 +55,7 @@ it('con la demo: acepta una de verdad con los choques recalculados, las listas s
         ->and($heuristic->filter(fn (SolverRun $run): bool => SolverRunsDemoSeeder::reachedDeadline($run))->count())->toBe(0);
 
     // El jefe de SC abre su lista de la heurística, vigente, con los estados de su carga.
-    $jefe = User::query()->where('username', 'jefe.sc')->sole();
+    $jefe = User::query()->whereUsername('jefe.sc')->sole();
     $opened = app(SolverRunsQuery::class)->forDepartment($term, $pres, Department::query()->where('code', SolverRunsDemoSeeder::MAIN_DEPARTMENT)->sole(), $jefe)[0]['run'];
 
     expect($opened->engine)->toBe('heuristic')->and($opened->status)->toBe(SolverRunStatus::Done);

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Faculty\Livewire\Concerns;
 
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 use Illuminate\Support\Facades\Gate;
 
@@ -10,10 +11,35 @@ use Illuminate\Support\Facades\Gate;
  * en «Editar datos» de la ficha, con su campo en el parcial `faculty::teachers.institutional-email-field`: quién lo
  * cambia lo decide TeacherPolicy (`updateInstitutionalEmail`) y la forma, UpdateTeacher (TeacherRules). Si no cambió,
  * no se pregunta: quien no lo puede cambiar guarda los demás datos.
+ *
+ * El campo lleva el dominio institucional fijo (`@dominio`, confirmado el 8 de diciembre de 2026): quien captura escribe
+ * solo la parte antes de la arroba y, si pega el correo completo del dominio, se le quita el dominio; otro dominio se
+ * deja para que TeacherRules lo rechace una vez. `$institutional_email` guarda esa parte local.
  */
 trait EditsInstitutionalEmail
 {
     public string $institutional_email = '';
+
+    protected function institutionalDomain(): string
+    {
+        return (string) config('nexus.institutional_email_domain');
+    }
+
+    /**
+     * Carga el campo con el correo del docente sin su dominio (que el campo muestra fijo).
+     */
+    protected function fillInstitutionalEmail(Teacher $teacher): void
+    {
+        $this->institutional_email = EmailAddress::localPart($teacher->institutional_email, $this->institutionalDomain());
+    }
+
+    /**
+     * Pegar el correo completo del dominio institucional deja solo la parte local.
+     */
+    public function updatedInstitutionalEmail(string $value): void
+    {
+        $this->institutional_email = EmailAddress::localPart($value, $this->institutionalDomain());
+    }
 
     /**
      * Por qué no puede cambiar el correo institucional, o null si puede: de un docente con otro puesto, solo el admin;
@@ -36,7 +62,7 @@ trait EditsInstitutionalEmail
      */
     protected function institutionalEmailChange(Teacher $teacher): ?array
     {
-        if (mb_strtolower(trim($this->institutional_email)) === (string) $teacher->institutional_email) {
+        if (EmailAddress::complete($this->institutional_email, $this->institutionalDomain()) === (string) $teacher->institutional_email) {
             return [];
         }
 

@@ -203,7 +203,7 @@ final class ChangeRequestsQuery
             ->orWhere(fn (Builder $clause) => $context->constrain($clause->whereRaw('true'), StaffingPermission::ChangeRequestView, $unit))
             ->orWhere(fn (Builder $clause) => $context->constrain($clause->whereRaw('true'), StaffingPermission::ChangeRequestDecide, $unit))
             ->orWhere(fn (Builder $clause) => $clause->where('kind', ChangeRequestKind::Room)->whereIn('group_id', $groups(StaffingPermission::ChangeRequestApplyRoom, [
-                'modality' => 'groups.modality_id', 'campus' => 'groups.campus_id', 'unit' => 'groups.department_id',
+                'modality' => 'groups.modality_id', 'campus' => 'groups.campus_id', 'unit' => Group::teachingDepartmentIn(),
             ])))
             ->orWhere(fn (Builder $clause) => $clause->where('kind', ChangeRequestKind::Schedule)->whereIn('group_id', $groups(StaffingPermission::ChangeRequestApplySchedule, [
                 'modality' => 'groups.modality_id', 'campus' => 'groups.campus_id', 'career' => 'groups.owner_career_id',
@@ -223,7 +223,7 @@ final class ChangeRequestsQuery
             ->whereExists(fn (QueryBuilder $load) => $load->select(DB::raw(1))->from('academic_loads')
                 ->whereColumn('academic_loads.term_id', 'groups.term_id')
                 ->whereColumn('academic_loads.modality_id', 'groups.modality_id')
-                ->whereColumn('academic_loads.department_id', 'groups.department_id')
+                ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->whereIn('academic_loads.status', [LoadStatus::Staffing->value, LoadStatus::Adjusting->value]));
 
         return $context->constrain($groups, StaffingPermission::ChangeRequestRequest, ['modality' => 'groups.modality_id', 'campus' => 'groups.campus_id', 'career' => 'groups.owner_career_id']);

@@ -1,7 +1,8 @@
 {{--
-    El drawer de un docente (staffing::pages.teacher-loads): sus cifras (frente a grupo con su banda, otra modalidad,
+    El drawer de un docente (staffing::pages.teacher-loads): su nombre (enlace a su ficha, LV-02), sus cifras (frente a grupo con su banda, otra modalidad,
     asignadas y restantes), el aviso de HC-08 si pasa su banda (tarea 1.50: oficio de conformidad pendiente, o aceptado
-    por el docente con la casilla), sus grupos por campus y su semana de lunes a viernes de 7 a 21 h, con el campus por
+    por el docente con la casilla), la revisión de la jefatura (VC-07: estado, quién y cuándo, su estado en la selección
+    viva y «Marcar revisada» / «Quitar revisión» para quien puede), sus grupos por campus (cada uno en la superficie «asignado», LV-01, con su materia enlazada al catálogo) y su semana de lunes a viernes de 7 a 21 h, con el campus por
     color. `close()` es del x-drawer.
 --}}
 @php
@@ -17,7 +18,7 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <p class="font-mono text-[15px] font-semibold">{{ $row->rfc !== '' ? $row->rfc : 'Sin RFC' }} · {{ implode(' + ', $row->positionLabels) ?: 'Sin plaza' }}</p>
-            <h2 id="teacher-drawer-title" class="mt-0.5 text-xl font-bold leading-tight">{{ $row->name }}</h2>
+            <h2 id="teacher-drawer-title" class="mt-0.5 text-xl font-bold leading-tight"><x-core::entity-link type="teacher" :id="$row->teacherId" :label="$row->name" /></h2>
             <p class="mt-2 flex flex-wrap gap-1.5">
                 @if ($status === 'over')
                     <x-core::status-badge tone="warning" icon="o-document-text" :label="'Excede +'.$row->excessHours().' h'" />
@@ -64,7 +65,7 @@
                 $extraState = $row->extraHours->state;
             @endphp
             <section class="space-y-3 rounded-box border border-base-300 p-4" aria-labelledby="extra-title" data-testid="drawer-extra">
-                <h3 id="extra-title" class="font-semibold">Horas extra · honorarios</h3>
+                <h3 id="extra-title" class="font-semibold">{{ $extraState->value === 'oficio' ? 'Horas de más · oficio de conformidad' : 'Horas extra · honorarios' }}</h3>
                 <p class="flex items-start gap-2 text-sm" data-testid="drawer-extra-label">
                     <x-icon :name="$extraState->value === 'authorized' ? 'o-check-circle' : 'o-document-text'" :class="'mt-0.5 h-4 w-4 shrink-0 '.match ($extraState->value) { 'pending' => 'text-warning', 'authorized' => 'text-success', default => 'text-neutral' }" aria-hidden="true" />
                     <span>{{ $row->extraLabel() }}</span>
@@ -81,6 +82,32 @@
             </section>
         @endif
 
+        {{-- VC-07: la revisión de su carga para este departamento; marcarla no detiene el cierre ni avisa a nadie. --}}
+        <section class="space-y-3 rounded-box border border-base-300 p-4" aria-labelledby="review-title" data-testid="drawer-review">
+            <div class="flex flex-wrap items-center gap-2">
+                <h3 id="review-title" class="font-semibold">Revisión de la jefatura</h3>
+                <x-core::status-badge :tone="$reviewState->tone()" :label="$reviewState->label()" />
+            </div>
+            @if ($review !== null)
+                <p class="text-sm text-neutral">Revisada por {{ $review->reviewer?->name ?? 'Sin nombre' }} · {{ $review->reviewed_at->timezone(config('app.timezone'))->locale('es')->isoFormat('D MMM, HH:mm') }}</p>
+            @endif
+            @if ($selectionStatus !== null)
+                <p class="text-sm text-neutral" data-testid="review-selection">En la orden de selección: <span class="text-base-content">{{ $selectionStatus }}</span></p>
+            @endif
+            @if ($canReview)
+                <div class="flex flex-wrap gap-2">
+                    @if ($reviewState->needsReview())
+                        <x-button label="Marcar revisada" icon="o-check" class="btn-primary btn-sm max-md:min-h-11" wire:click="markReviewed" spinner="markReviewed" data-testid="review-mark" />
+                    @endif
+                    @if ($review !== null)
+                        <x-button label="Quitar revisión" class="btn-outline btn-sm max-md:min-h-11" wire:click="unmarkReviewed" spinner="unmarkReviewed" data-testid="review-unmark" />
+                    @endif
+                </div>
+            @else
+                <p class="text-xs text-neutral">La marcan el jefe del departamento o el jefe de proyecto docente.</p>
+            @endif
+        </section>
+
         @forelse ($byCampus as $code => $groups)
             <section aria-labelledby="campus-{{ $code }}" data-testid="drawer-campus-{{ $code }}">
                 <h3 id="campus-{{ $code }}" class="mb-2 flex items-center gap-2 font-semibold">
@@ -88,11 +115,12 @@
                     <span class="badge badge-sm badge-neutral badge-soft font-mono">{{ $groups->sum('hours') }} h</span>
                     <span class="badge badge-sm badge-neutral badge-soft font-mono">{{ $groups->count() }} {{ $groups->count() === 1 ? 'grupo' : 'grupos' }}</span>
                 </h3>
-                <ul class="divide-y divide-base-300 rounded-box border border-base-300">
+                {{-- LV-01: todo grupo del docente tiene docente, así que va en la superficie «asignado». --}}
+                <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300">
                     @foreach ($groups as $group)
-                        <li class="flex items-center gap-3 px-3 py-2">
-                            <span class="w-14 shrink-0 font-mono text-[15px] font-semibold">{{ $group['code'] }}</span>
-                            <span class="min-w-0 flex-1"><span class="block truncate font-medium">{{ $group['subject'] }}</span><span class="font-mono text-xs text-neutral">{{ $group['subject_code'] }}</span></span>
+                        <li class="flex items-center gap-3 py-2 pe-3 ps-4 {{ \App\Modules\Core\Support\AssignedSurface::SURFACE }}" data-assigned data-group="{{ $group['id'] ?? '' }}">
+                            <x-core::group-ref class="shrink-0" :subject-code="$group['subject_code']" :group-code="$group['code']" :assigned="true" />
+                            <span class="min-w-0 flex-1 truncate"><x-core::subject-link :id="$group['subject_id'] ?? null" :name="$group['subject']" /></span>
                             @if ($group['counts_teacher_hours'] ?? true)
                                 <span class="font-mono text-sm tabular-nums">{{ $group['hours'] }} h</span>
                             @else

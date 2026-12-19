@@ -3,6 +3,7 @@
 namespace App\Modules\Faculty;
 
 use App\Modules\Academic\Events\DepartmentDeleting;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
@@ -10,6 +11,10 @@ use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityType;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
@@ -18,6 +23,8 @@ use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Faculty\Console\DeriveQualificationsCommand;
 use App\Modules\Faculty\Database\Seeders\FacultyDemoSeeder;
 use App\Modules\Faculty\Database\Seeders\TeacherCaptureDemoSeeder;
+use App\Modules\Faculty\DataOperations\ExternalLoad;
+use App\Modules\Faculty\DataOperations\TeacherRecord;
 use App\Modules\Faculty\Enums\AvailabilityKind;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Enums\PositionKind;
@@ -35,8 +42,10 @@ use App\Modules\Faculty\Queries\NoSelectionQueueMembership;
 use App\Modules\Faculty\Queries\NoTeacherWeeklyLoad;
 use App\Modules\Faculty\Queries\SelectionCsvHours;
 use App\Modules\Faculty\Queries\SelectionQueueMembership;
+use App\Modules\Faculty\Queries\TeacherLinksQuery;
 use App\Modules\Faculty\Queries\TeacherUnitAdscriptions;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -80,6 +89,12 @@ final class FacultyServiceProvider extends ModuleServiceProvider
         $this->app->make(PersonMailAddresses::class)->extend(
             static fn (User $user): ?string => Teacher::query()->where('user_id', $user->getKey())->value('institutional_email'),
         );
+
+        // LV-02: el nombre de un docente en la carga enlaza a su ficha si quien mira la puede abrir. Core no conoce a Faculty.
+        $this->app->make(EntityLinks::class)->register(
+            EntityType::Teacher,
+            static fn (array $ids, User $user): array => app(TeacherLinksQuery::class)->urls($ids, $user),
+        );
     }
 
     public function navigation(): array
@@ -93,6 +108,11 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     public function permissions(): array
     {
         return [FacultyPermission::class];
+    }
+
+    public function settings(): array
+    {
+        return [HeadLoadsByPosition::definition()];
     }
 
     /**
@@ -184,10 +204,43 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     public function activityAttributes(): array
     {
         return [
-            Teacher::class => ['rfc' => 'RFC', 'degree' => ['Grado', TeacherDegree::class], 'hired_on' => 'Fecha de contratación'],
+            Teacher::class => ['rfc' => 'RFC', 'degree' => ['Grado', TeacherDegree::class], 'hired_on' => 'Fecha de contratación',
+                // SEL-27: las tres lecturas de la ficha, también la nula.
+                'loaded_by_head' => ['Orden de selección', ['null' => 'Según su plaza', 'true' => 'Lo carga el jefe', 'false' => 'Elige en su turno']]],
             TeacherAvailability::class => ['kind' => ['Tipo de disponibilidad', AvailabilityKind::class]],
             TeacherPosition::class => ['kind' => ['Tipo de plaza', PositionKind::class], 'base_hours' => 'Horas base'],
             TeacherSubjectQualification::class => ['level' => ['Nivel', QualificationLevel::class]],
+        ];
+    }
+
+    /**
+     * Los tipos de operación de paquetes de datos de Faculty (ADR-0042).
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [ExternalLoad::class, TeacherRecord::class];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'faculty.invitation_on_email_change',
+                module: 'faculty',
+                area: 'Acceso y cuenta',
+                name: 'Nueva invitación al cambiar el correo institucional',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se cambia el correo institucional de un docente que ya había sido invitado (AC-07): se le manda una invitación nueva y la anterior queda sin efecto.',
+                recipients: 'El docente, a su nuevo correo institucional.',
+                whenOff: 'No sale el correo. Al cambiar el correo se deja sin efecto la invitación pendiente y el docente queda «Pendiente»; invitarlo a mano depende de otros envíos: el administrador necesita «Invitación de acceso a mano» (core.access_invitation) encendido, y la jefatura además «Invitación al validar el catálogo» (catalog_validation.teacher_invitation).',
+                rules: ['AC-07', 'CE-01'],
+                subject: 'Tu acceso a Nexus',
+            ),
         ];
     }
 }

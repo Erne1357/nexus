@@ -2,7 +2,9 @@
 
 namespace App\Modules\Staffing\Notifications;
 
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Staffing\Rules\SelectionSlots;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -11,15 +13,30 @@ use Illuminate\Notifications\Messages\MailMessage;
  * Llega al docente cuando se publica la selección de su departamento: le dice el día y la hora de su turno (SEL-11), por
  * la campana y por correo (diseño 6.9). Lleva a «Oferta», donde elige.
  */
-final class SelectionTurnPublished extends SelectionTeacherNotice
+final class SelectionTurnPublished extends SelectionTeacherNotice implements HasMailDispatch
 {
+    public const string PUBLISHED = 'staffing.selection_turn_published';
+
+    public const string CHANGED = 'staffing.selection_turn_changed';
+
+    /** La llave del envío: al publicar la orden (por omisión) o cuando cambia el turno. Con valor por omisión por la cola de la versión anterior. */
+    private string $dispatch = 'staffing.selection_turn_published';
+
     public function __construct(
         private readonly string $termId,
         private readonly string $modalityId,
         private readonly string $department,
         private readonly CarbonImmutable $startsAt,
         private readonly CarbonImmutable $endsAt,
-    ) {}
+        string $dispatch = self::PUBLISHED,
+    ) {
+        $this->dispatch = $dispatch;
+    }
+
+    public function mailDispatch(): string
+    {
+        return $this->dispatch;
+    }
 
     public static function typeKey(): string
     {
@@ -47,6 +64,7 @@ final class SelectionTurnPublished extends SelectionTeacherNotice
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject('Tu turno de selección de carga: '.$this->day())
             ->greeting(self::greetingFor($notifiable))
             ->line("Ya se publicó el orden de selección de carga de {$this->department}.")

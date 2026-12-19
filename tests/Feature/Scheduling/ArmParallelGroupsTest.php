@@ -8,9 +8,14 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Models\ProposalPackage;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\RuleSetting;
+use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Parallels\ArmParallelGroups;
 use App\Modules\Scheduling\Actions\Parallels\ParallelArrangement;
 use App\Modules\Scheduling\Enums\GroupStatus;
@@ -131,6 +136,30 @@ it('HC-07: los cupos de un grupo no pasan su capacidad', function () {
 
     expect(armParallelsErrors([['ISIC' => 30, 'IIND' => 10]]))->toBe(['groups.0' => ['HC-07: los cupos del grupo 1 suman 40 y es de 35 lugares.']])
         ->and(armedSeats($isic1))->toBe(['ISIC' => 35]);
+});
+
+it('HC-07, RC-01: con Avisa o Apagado armar paralelos guarda cupos sobre la capacidad (el trigger de la base no lo rechaza)', function (RuleState $state) {
+    [$isic1] = $this->world->groupsOf($this->world->request($this->isic, 30, 1));
+    $this->world->request($this->iind, 10, 1);
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+
+    armParallels([['ISIC' => 30, 'IIND' => 10]]);
+
+    expect(armedSeats($isic1))->toEqual(['ISIC' => 30, 'IIND' => 10]);
+})->with([RuleState::Warns, RuleState::Off]);
+
+it('HC-07, RC-01: con Bloquea y sobrecupo de 10 % caben 38 en un grupo de 35 y 39 se rechaza', function () {
+    [$isic1] = $this->world->groupsOf($this->world->request($this->isic, 30, 1));
+    $this->world->request($this->iind, 10, 1);
+    Setting::query()->create(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'scheduling.quota_overbooking_pct', 'value' => 10]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(armParallelsErrors([['ISIC' => 30, 'IIND' => 9]]))->toBe(['groups.0' => ['HC-07: los cupos del grupo 1 suman 39 y es de 38 lugares.']]);
+
+    armParallels([['ISIC' => 30, 'IIND' => 8]]);
+
+    expect(armedSeats($isic1))->toEqual(['ISIC' => 30, 'IIND' => 8]);
 });
 
 it('con la carga fuera de propuesta, asignación o ajustes no arma', function () {

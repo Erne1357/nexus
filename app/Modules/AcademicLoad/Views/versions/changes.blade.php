@@ -48,14 +48,11 @@
                             @php
                                 $group = $row['group'];
                             @endphp
-                            <li class="grid gap-0.5 border-b border-dashed border-base-300 py-2 last:border-b-0">
-                                <p class="flex min-w-0 items-center gap-2">
-                                    <span class="font-mono text-[13px] font-semibold whitespace-nowrap">{{ $group['subject_code'] }} · {{ $group['code'] }}</span>
-                                    @if ($multiCampus && $group['campus'] !== null)
-                                        <x-core::campus-tag :campus="$campuses[$group['campus']] ?? (object) ['code' => $group['campus'], 'name' => $group['campus']]" />
-                                    @endif
-                                    <span class="min-w-0 truncate text-[13.5px]" title="{{ $group['subject_name'] }}">{{ $group['subject_name'] }}</span>
-                                </p>
+                            @php($assigned = $group['assigned'] && $section['kind'] !== 'cancelled')
+                            {{-- LV-01: el grupo con docente va en la superficie «asignado» (un grupo cancelado ya no). --}}
+                            <li @class(['grid gap-0.5 border-b border-dashed border-base-300 py-2 pe-2 last:border-b-0', 'ps-0' => ! $assigned, 'ps-3 '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $assigned])>
+                                <x-core::group-ref :subject-code="$group['subject_code']" :group-code="$group['code']" :subject="$group['subject_name']" :subject-id="$group['subject_id']"
+                                    :campus="$multiCampus && $group['campus'] !== null ? ($campuses[$group['campus']] ?? (object) ['code' => $group['campus'], 'name' => $group['campus']]) : null" :assigned="$assigned" />
                                 @if ($row['detail'] !== null)
                                     <p class="text-[13px] text-neutral">{{ $row['detail'] }}</p>
                                 @else

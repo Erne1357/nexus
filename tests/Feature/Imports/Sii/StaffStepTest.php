@@ -98,7 +98,7 @@ it('nunca crea un usuario por una cuenta de área del SII', function () {
 
     ($this->run)();
 
-    expect(User::query()->where('username', 'cuentaarea1')->exists())->toBeFalse()
+    expect(User::query()->whereUsername('cuentaarea1')->exists())->toBeFalse()
         ->and(User::query()->count())->toBe(0);
 });
 

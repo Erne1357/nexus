@@ -64,9 +64,9 @@ beforeEach(function () {
 
     $this->term = Term::query()->where('code', '20271')->firstOrFail();
     $this->c2 = Campus::query()->where('code', 'C2')->firstOrFail();
-    $this->actingAs(User::query()->where('username', 'admin')->firstOrFail());
+    $this->actingAs(User::query()->whereUsername('admin')->firstOrFail());
     app(OpenTerm::class)->handle($this->term, modalityOf('PRES'));
-    app(OpenCatalogValidation::class)->handle($this->term, Catalog::cases(), User::query()->where('username', 'admin')->firstOrFail());
+    app(OpenCatalogValidation::class)->handle($this->term, Catalog::cases(), User::query()->whereUsername('admin')->firstOrFail());
 
     // Las de materias, planes y carreras son de Servicios Escolares, sin departamento, y sirven a todos (CV15).
     CatalogReview::query()

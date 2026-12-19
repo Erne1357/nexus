@@ -26,7 +26,7 @@ final class CreateStaffUser
     public function handle(string $username, string $name, ?string $email = null): User
     {
         return DB::transaction(function () use ($username, $name, $email): User {
-            if (User::where('username', $username)->exists()) {
+            if (User::query()->whereUsername($username)->exists()) {
                 throw $this->usernameTaken();
             }
 

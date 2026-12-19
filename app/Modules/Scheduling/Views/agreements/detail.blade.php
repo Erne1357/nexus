@@ -4,6 +4,10 @@
     la del grupo en un grupo compartido) y quién lo pidió; al pie, fijas, las acciones. Lo que el actor no puede hacer
     queda deshabilitado con su motivo escrito en la franja (`aria-describedby`), no solo en un tooltip.
 
+    Una solicitud de préstamo de varios días (D9) es una tarjeta: debajo de la franja, un renglón por día con su estado
+    (icono y texto, nunca solo color), su motivo si no se puede aceptar y «Aceptar» / «Rechazar…» por día; al pie,
+    «Aceptar todos los días» (los días que no se pueden aceptar se quedan por decidir con su motivo).
+
     Al rechazar, el motivo va primero, arriba de todo, y recibe el foco; Esc vuelve.
 --}}
 @php
@@ -23,6 +27,10 @@
     $reasoning = $proposed && $rejecting && $canDecide;
     $label = 'block text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral';
     $placement = $detail['placement'] ?? null;
+    // D9: una solicitud de varios días lleva un chip por día con su estado y su Aceptar / Rechazar.
+    $days = $detail['days'] ?? [];
+    $multi = $isLoan && count($days) > 1;
+    $pendingDays = count(array_filter($days, fn (array $day): bool => $day['status'] === $statuses::Proposed));
 @endphp
 <div class="flex min-h-0 flex-1 flex-col" data-testid="agreement-detail" x-data="{ text: '' }" x-effect="if (! $wire.rejecting) { text = '' }">
     <div class="grid gap-2 border-b border-base-300 px-6 pt-[18px] pb-3.5 max-lg:px-4">
@@ -64,6 +72,10 @@
         @else
             @php
                 [$noteTone, $noteIconName, $noteIconColor] = match (true) {
+                    $multi && $proposed && $canDecide && $acceptBlock !== null => ['bg-error/10', 'o-x-circle', 'text-error'],
+                    $multi && $proposed && $canDecide => ['bg-info/10', 'o-information-circle', 'text-info'],
+                    $multi && $proposed => ['bg-base-200', 'o-clock', 'text-neutral'],
+                    $multi => ['bg-base-200', 'o-calendar-days', 'text-neutral'],
                     $detail['status'] === $statuses::Accepted => ['bg-success/10', 'o-check-circle', 'text-success'],
                     $detail['status'] === $statuses::Rejected => ['bg-error/10', 'o-x-circle', 'text-error'],
                     $detail['status'] === $statuses::Cancelled => ['bg-base-200', 'o-minus-circle', 'text-neutral'],
@@ -76,7 +88,17 @@
                 data-testid="{{ $canDecide && $acceptBlock !== null && $proposed ? 'agreement-block' : 'agreement-note' }}">
                 <x-icon :name="$noteIconName" @class(['mt-0.5 h-[18px] w-[18px] shrink-0', $noteIconColor]) aria-hidden="true" />
                 <div class="min-w-0">
-                    @if ($detail['status'] === $statuses::Accepted)
+                    @if ($multi)
+                        @if (! $proposed)
+                            <b class="font-medium">Ya se decidió cada día.</b> Mira abajo cómo quedó cada uno.
+                        @elseif ($canDecide && $acceptBlock !== null)
+                            <b class="font-medium">No se puede aceptar.</b> {{ $acceptBlock }}
+                        @elseif ($canDecide)
+                            {{ $pendingDays }} de {{ count($days) }} {{ count($days) === 1 ? 'día' : 'días' }} por decidir. Acepta o rechaza cada día, o acepta todos. Si rechazas un día, la sesión de ese día se queda sin salón.
+                        @else
+                            @if ($mine)<b class="font-medium">Enviado.</b>@endif {{ $reason }}
+                        @endif
+                    @elseif ($detail['status'] === $statuses::Accepted)
                         <b class="font-medium">Aceptado por {{ $detail['decided_by'] }}</b> · <span class="font-mono">{{ $date($detail['decided_at']) }}</span>
                     @elseif ($detail['status'] === $statuses::Rejected)
                         <b class="font-medium">Rechazado por {{ $detail['decided_by'] }}</b> · <span class="font-mono">{{ $date($detail['decided_at']) }}</span>
@@ -100,16 +122,63 @@
             </section>
         @endif
 
+        @if ($multi)
+            <section class="border-b border-base-300 px-6 py-4 max-lg:px-4" aria-labelledby="agreement-days-title" data-testid="agreement-days">
+                <h3 id="agreement-days-title" class="mb-2 text-sm font-bold">Días de la solicitud</h3>
+                <ul class="grid gap-1.5">
+                    @foreach ($days as $day)
+                        @php
+                            $dayProposed = $day['status'] === $statuses::Proposed;
+                            [$dayTone, $dayLabel, $dayIcon] = $dayProposed
+                                ? ($canDecide ? ['warning', 'Por decidir', 'o-clock'] : ['info', 'Enviado', 'o-paper-airplane'])
+                                : [$day['status']->tone(), $day['status']->label(), $day['status']->icon()];
+                            $dayClash = $dayProposed && $canDecide ? ($blocked[$day['id']] ?? null) : null;
+                            $open = $day['id'] === $detail['id'];
+                        @endphp
+                        <li wire:key="day-{{ $day['id'] }}" data-testid="agreement-day" data-day="{{ $day['day'] }}" @class(['flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-box border px-3 py-2', 'border-primary bg-base-200' => $open, 'border-base-300' => ! $open])>
+                            <x-core::status-badge :tone="$dayTone" :label="$dayLabel" :icon="$dayIcon" class="h-6 text-xs" data-testid="agreement-day-status" />
+                            <button type="button" wire:click="pick('{{ $day['id'] }}')" aria-pressed="{{ $open ? 'true' : 'false' }}" title="Ver este día en la semana"
+                                class="min-h-9 cursor-pointer text-start font-medium hover:underline max-md:min-h-11" data-testid="agreement-day-pick">
+                                {{ $day['day_name'] }} <span class="font-mono">{{ $day['hours'] }}</span>
+                            </button>
+                            @if ($day['status'] === $statuses::Rejected && $day['comment'] !== null)
+                                <span class="text-sm text-neutral">Motivo: {{ $day['comment'] }}</span>
+                            @endif
+                            @if ($dayProposed && $canDecide)
+                                <span class="ms-auto flex gap-2">
+                                    <x-button label="Rechazar…" class="btn-outline btn-error btn-sm max-md:h-11 max-md:min-h-11" wire:click="confirmReject('{{ $day['id'] }}')" data-testid="agreement-day-reject" />
+                                    <x-button label="Aceptar" icon="o-check" class="btn-primary btn-sm max-md:h-11 max-md:min-h-11" wire:click="accept('{{ $day['id'] }}')" spinner="accept" :disabled="$dayClash !== null"
+                                        :aria-describedby="$dayClash === null ? null : 'day-block-'.$day['id']" data-testid="agreement-day-accept" />
+                                </span>
+                            @endif
+                            @if ($dayClash !== null)
+                                <p id="day-block-{{ $day['id'] }}" class="flex basis-full items-start gap-1.5 text-sm text-error" data-testid="agreement-day-block">
+                                    <x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                                    {{ $dayClash['rule'] === 'HC-11' ? "El salón está bloqueado de {$dayClash['starts_at']} a {$dayClash['ends_at']} ({$dayClash['label']}, HC-11)." : "{$dayClash['label']} ocupa el salón de {$dayClash['starts_at']} a {$dayClash['ends_at']} (HC-02)." }}
+                                </p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         <div class="grid content-start gap-x-8 gap-y-[18px] px-6 py-[18px] max-lg:px-4 min-[1880px]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] min-[1880px]:grid-rows-[auto_1fr]">
             <dl @class(['grid grid-cols-2 gap-x-4 gap-y-3.5 min-[1880px]:col-start-1 min-[1880px]:row-start-1 min-[1880px]:grid-cols-2!', 'md:grid-cols-4' => $isLoan, 'md:grid-cols-3' => ! $isLoan]) data-testid="agreement-facts">
                 @if ($isLoan)
-                    <div><dt class="{{ $label }}">Salón</dt><dd class="font-mono font-medium">{{ $detail['room'] }}</dd></div>
+                    <div><dt class="{{ $label }}">Salón</dt><dd class="font-medium"><x-core::room-link :id="$detail['room_id']" :code="$detail['room']" /></dd></div>
                     <div><dt class="{{ $label }}">Grupo</dt><dd class="font-mono font-medium">{{ $group }}</dd></div>
-                    <div><dt class="{{ $label }}">Día</dt><dd class="font-medium">{{ $detail['day_name'] }}</dd></div>
-                    <div><dt class="{{ $label }}">Horas</dt><dd class="font-mono font-medium">{{ $detail['hours'] }}</dd></div>
+                    @if ($multi)
+                        <div class="col-span-2"><dt class="{{ $label }}">Días</dt><dd class="font-mono font-medium">{{ $detail['when'] }}</dd></div>
+                    @else
+                        <div><dt class="{{ $label }}">Día</dt><dd class="font-medium">{{ $detail['day_name'] }}</dd></div>
+                        <div><dt class="{{ $label }}">Horas</dt><dd class="font-mono font-medium">{{ $detail['hours'] }}</dd></div>
+                    @endif
                 @else
-                    <div class="max-md:col-span-2"><dt class="{{ $label }}">Materia</dt><dd class="font-medium">{{ $detail['group']['subject_name'] ?? '—' }}</dd></div>
-                    <div><dt class="{{ $label }}">Grupo</dt><dd class="font-mono font-medium">{{ $group }}</dd>
+                    <div class="max-md:col-span-2"><dt class="{{ $label }}">Materia</dt><dd class="font-medium">@if ($detail['group'] !== null)<x-core::subject-link :id="$detail['group']['subject_id']" :name="$detail['group']['subject_name']" />@else—@endif</dd></div>
+                    <div><dt class="{{ $label }}">Grupo</dt>
+                        {{-- LV-01: con docente, la clave del grupo va en el lila de «asignado» y su ficha acompaña. --}}
+                        <dd class="grid justify-items-start gap-1 font-medium"><span @class(['font-mono', \App\Modules\Core\Support\AssignedSurface::KEY => ($detail['group']['teacher_id'] ?? null) !== null])>{{ $group }}</span>@if ($detail['group'] !== null)<x-core::teacher-link :id="$detail['group']['teacher_id']" :name="$detail['group']['teacher_name']" />@endif</dd>
                         @if ($placement !== null)<dd class="text-sm text-neutral">Semestre {{ $placement['semester'] }} de {{ $placement['owner'] }} · <span class="whitespace-nowrap font-mono">{{ $placement['plan'] }}</span></dd>@endif
                     </div>
                     <div><dt class="{{ $label }}">Lugares</dt><dd class="font-mono font-medium">{{ $detail['seats'] }}</dd><dd class="text-sm text-neutral">para <span class="font-mono">{{ $detail['career']['code'] }}</span></dd></div>
@@ -153,12 +222,19 @@
                 <x-button label="Confirmar rechazo" class="btn-error max-md:h-11 max-md:min-h-11" wire:click="reject('{{ $detail['id'] }}')" spinner="reject" x-bind:disabled="! text.trim()" data-testid="agreement-reject-confirm" />
             @else
                 @if ($canCancel)
-                    <x-button label="Cancelar solicitud" icon="o-x-mark" class="btn-ghost mr-auto max-md:h-11 max-md:min-h-11 max-md:mr-0" wire:click="cancel('{{ $detail['id'] }}')" x-confirm="Ya no habrá nada que decidir." data-confirm-title="¿Cancelar la solicitud?" data-confirm-button="Cancelar solicitud" data-confirm-tone="error" spinner="cancel" data-testid="agreement-cancel" />
+                    <x-button label="Cancelar solicitud" icon="o-x-mark" class="btn-ghost mr-auto max-md:h-11 max-md:min-h-11 max-md:mr-0" wire:click="cancel('{{ $detail['id'] }}')" :x-confirm="$multi ? 'Se cancelan los '.$pendingDays.' días por decidir. Ya no habrá nada que decidir.' : 'Ya no habrá nada que decidir.'" data-confirm-title="¿Cancelar la solicitud?" data-confirm-button="Cancelar solicitud" data-confirm-tone="error" spinner="cancel" data-testid="agreement-cancel" />
                 @endif
-                <x-button label="Rechazar…" class="btn-outline btn-error max-md:h-11 max-md:min-h-11" wire:click="confirmReject('{{ $detail['id'] }}')" :disabled="! $canDecide"
-                    :aria-describedby="$canDecide ? null : 'agreement-reason'" data-testid="agreement-reject" />
-                <x-button label="Aceptar" icon="o-check" class="btn-primary max-md:h-11 max-md:min-h-11" wire:click="accept('{{ $detail['id'] }}')" spinner="accept" :disabled="! $canDecide || $acceptBlock !== null"
-                    :aria-describedby="$canDecide && $acceptBlock === null ? null : 'agreement-reason'" data-testid="agreement-accept" />
+                @if ($multi)
+                    @if ($canDecide)
+                        <x-button label="Aceptar todos los días" icon="o-check" class="btn-primary max-md:h-11 max-md:min-h-11" wire:click="acceptAll('{{ $detail['id'] }}')" spinner="acceptAll" :disabled="$acceptBlock !== null"
+                            :aria-describedby="$acceptBlock === null ? null : 'agreement-reason'" data-testid="agreement-accept-all" />
+                    @endif
+                @else
+                    <x-button label="Rechazar…" class="btn-outline btn-error max-md:h-11 max-md:min-h-11" wire:click="confirmReject('{{ $detail['id'] }}')" :disabled="! $canDecide"
+                        :aria-describedby="$canDecide ? null : 'agreement-reason'" data-testid="agreement-reject" />
+                    <x-button label="Aceptar" icon="o-check" class="btn-primary max-md:h-11 max-md:min-h-11" wire:click="accept('{{ $detail['id'] }}')" spinner="accept" :disabled="! $canDecide || $acceptBlock !== null"
+                        :aria-describedby="$canDecide && $acceptBlock === null ? null : 'agreement-reason'" data-testid="agreement-accept" />
+                @endif
             @endif
         </div>
     @endif

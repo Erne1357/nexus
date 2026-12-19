@@ -3,6 +3,7 @@
 use App\Modules\Core\Models\Term;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Faculty\Queries\TeacherTeachingHoursQuery;
 use App\Modules\Staffing\Queries\TeachingTargetQuery;
@@ -67,4 +68,21 @@ it('PL-03: quien tiene plaza de apoyo no usa el CSV (sin banda) y se identifica 
 
     expect(app(TeachingTargetQuery::class)->forTerm($this->term, $ids))->toBe([$support->id => 0, $mixed->id => 0, $career->id => 22])
         ->and(app(TeachingTargetQuery::class)->administrativeForTerm($this->term, array_keys($ids)))->toBe([$support->id => 36, $mixed->id => 36]);
+});
+
+it('SEL-31: el objetivo de la selección es sin sus horas en otra modalidad u otro departamento del periodo, nunca abajo de 0', function () {
+    $twoDepartments = Teacher::factory()->create();
+    $mostlyElsewhere = Teacher::factory()->create();
+    $none = Teacher::factory()->create();
+    TeacherPosition::factory()->for($twoDepartments)->tiempoCompleto()->create();
+    TeacherExternalLoad::factory()->for($twoDepartments)->create(['term_id' => $this->term->id, 'source' => 'Ciencias Básicas', 'hours' => 6]);
+    TeacherExternalLoad::factory()->for($twoDepartments)->create(['term_id' => $this->term->id, 'source' => 'Industrial', 'hours' => 4]);
+    TeacherExternalLoad::factory()->for($twoDepartments)->create(['term_id' => $this->term->id, 'source' => 'Quitada', 'hours' => 3])->delete();
+    TeacherExternalLoad::factory()->for($twoDepartments)->create(['term_id' => Term::factory()->create()->id, 'source' => 'Otro periodo', 'hours' => 5]);
+    TeacherPosition::factory()->for($mostlyElsewhere)->asignatura(6)->create();
+    TeacherExternalLoad::factory()->for($mostlyElsewhere)->create(['term_id' => $this->term->id, 'source' => 'Industrial', 'hours' => 9]);
+    TeacherPosition::factory()->for($none)->tiempoCompleto()->create();
+    $ids = [$twoDepartments->id => 40, $mostlyElsewhere->id => 6, $none->id => 40];
+
+    expect(app(TeachingTargetQuery::class)->forTerm($this->term, $ids))->toBe([$twoDepartments->id => 12, $mostlyElsewhere->id => 0, $none->id => 22]);
 });

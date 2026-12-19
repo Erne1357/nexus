@@ -20,6 +20,8 @@ function campusPlaceTables(): array
     return [
         'buildings' => 'el campus donde está el edificio',
         'rooms' => 'el campus donde está el salón (copia del edificio, para la llave compuesta con el grupo)',
+        'map_elements' => 'el campus donde está el elemento del mapa (un edificio, un espacio, un andador…)',
+        'map_publications' => 'el campus cuyo mapa se publicó',
         'subject_room_defaults' => 'el salón sugerido de una materia en cada campus',
         'career_campus' => 'dónde se ofrece la carrera (HC-13, MS5)',
         'students' => 'el campus donde estudia el alumno (MS10)',

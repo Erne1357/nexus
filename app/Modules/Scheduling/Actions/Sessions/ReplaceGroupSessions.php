@@ -15,6 +15,7 @@ use App\Modules\Scheduling\Validation\SessionCandidate;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -133,7 +134,7 @@ final class ReplaceGroupSessions
             throw ValidationException::withMessages(['session' => 'Uno de los grupos ya no existe.']);
         }
 
-        foreach ($groups->unique(fn (Group $group): string => "{$group->term_id}|{$group->modality_id}|{$group->department_id}") as $group) {
+        foreach ($groups->unique(fn (Group $group): string => "{$group->term_id}|{$group->modality_id}|{$group->teachingDepartmentId()}") as $group) {
             $this->editability->lockLoad($group);
         }
 
@@ -318,6 +319,7 @@ final class ReplaceGroupSessions
     private function resyncLoans(Group $group, array $plan, User $actor): LoanSyncResult
     {
         $touched = [];
+        $requestIds = [];
 
         foreach ($plan['remove'] as $session) {
             if ($session->room_id !== null) {
@@ -335,7 +337,7 @@ final class ReplaceGroupSessions
         $result = new LoanSyncResult;
 
         foreach ($touched as [$roomId, $day]) {
-            $result = $result->and($this->loans->resync($group, Room::withTrashed()->findOrFail($roomId), $day, $actor));
+            $result = $result->and($this->loans->resync($group, Room::withTrashed()->findOrFail($roomId), $day, $actor, requestId: $requestIds[$roomId] ??= (string) Str::uuid7()));
         }
 
         return $result;

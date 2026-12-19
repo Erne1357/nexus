@@ -40,7 +40,7 @@ final class PasswordUpdateResponse implements PasswordUpdateResponseContract
         $response = redirect()->route('user-password.edit')->with('status', Fortify::PASSWORD_UPDATED);
 
         if ($this->wasForcedChange($request) && $request->hasSession()) {
-            $response->with(self::CONTINUE_TO, $request->session()->pull('url.intended', Fortify::redirects('password-update')));
+            $response->with(self::CONTINUE_TO, url($request->session()->pull('url.intended', Fortify::redirects('password-update'))));
         }
 
         return $response;

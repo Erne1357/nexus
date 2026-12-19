@@ -19,7 +19,7 @@ final class StaffingRankingPolicy
     {
         return $this->actor($user)->allows(StaffingPermission::RankingView, Target::of(
             modality: $group->modality_id,
-            unit: $group->department_id,
+            unit: $group->teachingDepartmentId(),
         ));
     }
 }

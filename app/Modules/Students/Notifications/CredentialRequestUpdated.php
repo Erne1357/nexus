@@ -3,10 +3,12 @@
 namespace App\Modules\Students\Notifications;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\InstitutionalMail;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\RoutesMailAddress;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Students\Models\CredentialRequest;
 use App\Modules\Students\Rules\CredentialRequestRules;
 use App\Modules\Students\Rules\InstitutionalEmail;
@@ -21,7 +23,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * personal (CE-01). La campana se guarda en el
  * momento (conexión `sync`) y el correo sale de la cola, después del commit.
  */
-final class CredentialRequestUpdated extends NexusNotification implements RoutesMailAddress, ShouldQueue
+final class CredentialRequestUpdated extends NexusNotification implements HasMailDispatch, RoutesMailAddress, ShouldQueue
 {
     use Queueable;
 
@@ -43,6 +45,13 @@ final class CredentialRequestUpdated extends NexusNotification implements Routes
         self::DELIVERED => 'Tu solicitud de credencial se entregó',
         self::REJECTED => 'Rechazaron tu solicitud de credencial',
     ];
+
+    public const string DISPATCH = 'students.credential_request';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
 
     public static function typeKey(): string
     {
@@ -111,6 +120,7 @@ final class CredentialRequestUpdated extends NexusNotification implements Routes
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject(self::TITLES[$this->change])
             ->greeting("Hola, {$notifiable->name}")
             ->line($this->detail())

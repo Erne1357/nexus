@@ -43,7 +43,7 @@
                 @foreach ($option['hard'] as $rule)
                     <li class="rounded-field border border-error/40 bg-error/10 px-3.5 py-3" data-testid="impact-rule">
                         <div class="flex items-start gap-2">
-                            <span class="badge badge-error badge-soft h-6.5 shrink-0 font-mono font-medium">{{ $rule['rule'] }}</span>
+                            <x-core::status-badge tone="error" :label="$rule['rule']" class="shrink-0 font-mono" />
                             <div class="min-w-0 space-y-0.5 text-sm">
                                 @foreach ($rule['messages'] as $message)
                                     <p class="break-words">{{ $message }}</p>
@@ -67,13 +67,15 @@
         <h4 class="{{ $cap }}">{{ $isPedido ? 'Lo que se mueve' : 'Cadena de movimientos' }}</h4>
         <ol class="grid gap-3.5" data-testid="alternative-chain">
             @foreach ($option['chain'] as $row)
-                <li class="{{ \Illuminate\Support\Arr::toCssClasses(['relative min-w-0 ps-[22px]', $row['color'] === null ? '[--chain:var(--color-neutral)]' : $chains[$row['color'] % count($chains)]]) }}">
-                    <span class="absolute start-0 top-1 h-3 w-3 rounded-[4px] border-[1.5px] border-(--chain) bg-[color-mix(in_oklab,var(--chain)_18%,var(--color-base-100))]" aria-hidden="true"></span>
+                @php($assigned = ($row['teacher_id'] ?? null) !== null)
+                {{-- LV-01: el grupo con docente va en la superficie «asignado»; el cuadro de su materia (`--chain`) se corre 12 px por el riel. --}}
+                <li class="{{ \Illuminate\Support\Arr::toCssClasses(['relative min-w-0', 'ps-[22px]' => ! $assigned, 'rounded-field py-2 pe-3 ps-[38px] '.\App\Modules\Core\Support\AssignedSurface::SURFACE => $assigned, $row['color'] === null ? '[--chain:var(--color-neutral)]' : $chains[$row['color'] % count($chains)]]) }}" @if ($assigned) data-assigned @endif>
+                    <span @class(['absolute h-3 w-3 rounded-[4px] border-[1.5px] border-(--chain) bg-[color-mix(in_oklab,var(--chain)_18%,var(--color-base-100))]', 'start-0 top-1' => ! $assigned, 'start-3.5 top-3' => $assigned]) aria-hidden="true"></span>
                     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
                         <span class="font-mono font-semibold whitespace-nowrap [word-spacing:-0.25em]">{{ $row['label'] }}</span>
                         <span>{{ $row['subject'] }}</span>
                         @if ($row['teacher'])
-                            <span class="text-neutral">· {{ $row['teacher'] }}</span>
+                            <x-core::teacher-link :id="$row['teacher_id'] ?? null" :name="$row['teacher']" />
                         @endif
                     </div>
                     <p @class(['text-[12.5px]', 'text-info' => $row['requested'], 'text-warning' => ! $row['requested']])>{{ $row['requested'] ? 'El grupo de la solicitud' : 'Se mueve para hacerle lugar' }}</p>

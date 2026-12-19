@@ -29,7 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 #[Fillable([
     'term_id', 'campus_id', 'modality_id', 'kind', 'from_department_id', 'to_department_id', 'group_id', 'room_id', 'day', 'starts_at',
-    'ends_at', 'career_id', 'max_seats', 'status', 'comment', 'requested_by', 'decided_by', 'decided_at', 'cancelled_by', 'cancelled_at',
+    'ends_at', 'request_id', 'career_id', 'max_seats', 'status', 'comment', 'requested_by', 'decided_by', 'decided_at', 'cancelled_by', 'cancelled_at',
 ])]
 #[UseFactory(InterdepartmentalAgreementFactory::class)]
 class InterdepartmentalAgreement extends Model

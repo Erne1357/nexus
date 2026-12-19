@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Queries;
 
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\AgreementKind;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
@@ -14,10 +15,12 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\TextSearch;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Agreements\CancelRoomLoan;
 use App\Modules\Scheduling\Actions\Agreements\RejectRoomLoan;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Notifications\AgreementText;
 use App\Modules\Scheduling\Rules\RoomLoanFree;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,6 +54,7 @@ final class AgreementsInboxQuery
         private readonly RoomScheduleQuery $rooms,
         private readonly RoomLoanFree $free,
         private readonly AgreementPlaceQuery $place,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -67,7 +71,7 @@ final class AgreementsInboxQuery
             ->when(trim($search) !== '', fn (Builder $query) => $this->search($query, trim($search), $term, $modality))
             ->get();
 
-        $rows = $this->rows($agreements);
+        $rows = $this->collapse($this->rows($agreements));
         $deciders = [];
         $requesters = [];
         $grouped = [self::DECIDE => [], self::SENT => [], self::DONE => []];
@@ -99,15 +103,28 @@ final class AgreementsInboxQuery
     /**
      * Los préstamos propuestos de una lista que no se pueden aceptar porque su bloque empalma con la sesión de otro
      * grupo (HC-02) o con un bloqueo del salón (HC-11), con lo que lo ocupa: la revisión de AcceptRoomLoan
-     * (RoomLoanFree), en dos consultas para toda la lista. Los grupos compartidos no entran.
+     * (RoomLoanFree), en dos consultas para toda la lista. Los grupos compartidos no entran. Cada día por decidir de una solicitud
+     * cuenta aparte: lo devuelve por el id de ese día (en un préstamo de un solo día, el del renglón).
      *
      * @param  list<array<string, mixed>>  $rows
      * @return array<string, array{day: int, starts_at: string, ends_at: string, label: string, rule: string}>
      */
     public function blocked(array $rows): array
     {
-        $loans = array_values(array_filter($rows, fn (array $row): bool => $row['kind'] === AgreementKind::RoomLoan
-            && $row['status'] === AgreementStatus::Proposed && $row['room_id'] !== null && $row['day'] !== null));
+        $loans = [];
+
+        foreach ($rows as $row) {
+            if ($row['kind'] !== AgreementKind::RoomLoan || $row['room_id'] === null) {
+                continue;
+            }
+
+            // D9: una solicitud trae un día por renglón; se revisa cada día por decidir.
+            foreach (($row['days'] ?? []) === [] ? [$row] : $row['days'] as $day) {
+                if ($day['status'] === AgreementStatus::Proposed && $day['day'] !== null) {
+                    $loans[] = [...$row, ...$day];
+                }
+            }
+        }
 
         if ($loans === []) {
             return [];
@@ -119,8 +136,14 @@ final class AgreementsInboxQuery
         );
         $blocked = [];
 
+        $config = app(RuleConfig::class);
+
         foreach ($loans as $loan) {
-            $clash = $this->free->clash([...$loan, 'group_id' => $loan['group']['id'] ?? null], $busy);
+            // HC-11 (RC-01, S8): el bloqueo solo cuenta con Bloquea para los dos departamentos del acuerdo.
+            $slots = $config->blocks('HC-11', [$loan['to']['id'], $loan['from']['id']])
+                ? $busy
+                : array_values(array_filter($busy, fn (array $slot): bool => $slot['rule'] !== 'HC-11'));
+            $clash = $this->free->clash([...$loan, 'group_id' => $loan['group']['id'] ?? null], $slots);
 
             if ($clash !== null) {
                 $blocked[$loan['id']] = ['day' => $clash['day'], 'starts_at' => $clash['starts_at'], 'ends_at' => $clash['ends_at'], 'label' => $clash['label'], 'rule' => $clash['rule']];
@@ -166,7 +189,94 @@ final class AgreementsInboxQuery
      */
     public function row(InterdepartmentalAgreement $agreement): array
     {
-        return $this->rows(new EloquentCollection([$agreement]))[0];
+        return $this->collapse($this->rows($this->request($agreement)), $agreement->getKey())[0];
+    }
+
+    /**
+     * Los renglones de la solicitud de un préstamo (D9): los que comparten su `request_id` o, en los de antes, los del
+     * mismo grupo, salón y departamentos sin `request_id`. Un grupo compartido va solo.
+     *
+     * @return EloquentCollection<int, InterdepartmentalAgreement>
+     */
+    public function request(InterdepartmentalAgreement $agreement): EloquentCollection
+    {
+        if ($agreement->kind !== AgreementKind::RoomLoan) {
+            return new EloquentCollection([$agreement]);
+        }
+
+        return InterdepartmentalAgreement::query()
+            ->where('kind', AgreementKind::RoomLoan->value)
+            ->where('term_id', $agreement->term_id)
+            ->when(
+                $agreement->request_id !== null,
+                fn (Builder $query) => $query->where('request_id', $agreement->request_id)
+                    ->where('room_id', $agreement->room_id)
+                    ->where('to_department_id', $agreement->to_department_id),
+                fn (Builder $query) => $query->whereNull('request_id')
+                    ->where('group_id', $agreement->group_id)
+                    ->where('room_id', $agreement->room_id)
+                    ->where('from_department_id', $agreement->from_department_id)
+                    ->where('to_department_id', $agreement->to_department_id),
+            )
+            ->orderBy('day')
+            ->orderBy('starts_at')
+            ->get();
+    }
+
+    /**
+     * Junta en un renglón los días de una misma solicitud de préstamo (D9, «Acuerdos entre departamentos»): los que
+     * comparten `request_id` y, los de antes del cambio (sin él), los del mismo grupo, salón y departamentos. El renglón
+     * lleva la solicitud entera: `days` (un elemento por día con su estado), `when` («Lu Ma Mi Ju 13:00–14:00»),
+     * `request_key` y el `status` de la solicitud (por decidir mientras algún día lo esté). El renglón representante es
+     * el `$prefer` si está en la solicitud o, si no, el primer día por decidir; por eso un renglón de un solo día queda
+     * como era. Los grupos compartidos no se juntan.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function collapse(array $rows, ?string $prefer = null): array
+    {
+        $groups = [];
+
+        foreach ($rows as $row) {
+            $key = $row['kind'] !== AgreementKind::RoomLoan ? 'one|'.$row['id']
+                : ($row['request_id'] !== null ? 'req|'.implode('|', [$row['request_id'], $row['room_id'], $row['to']['id']]) : 'old|'.implode('|', [$row['group']['id'] ?? '', $row['room_id'], $row['from']['id'], $row['to']['id']]));
+            $groups[$key][] = $row;
+        }
+
+        $out = [];
+
+        foreach ($groups as $key => $members) {
+            usort($members, fn (array $a, array $b): int => [$a['day'], $a['starts_at'], $a['id']] <=> [$b['day'], $b['starts_at'], $b['id']]);
+            $proposed = array_values(array_filter($members, fn (array $member): bool => $member['status'] === AgreementStatus::Proposed));
+            $chosen = collect($members)->first(fn (array $member): bool => $member['id'] === $prefer) ?? $proposed[0] ?? $members[0];
+            $isLoan = $chosen['kind'] === AgreementKind::RoomLoan;
+
+            $status = $proposed !== [] ? AgreementStatus::Proposed : $chosen['status'];
+
+            if ($proposed === []) {
+                $status = collect([AgreementStatus::Accepted, AgreementStatus::Rejected])->first(fn (AgreementStatus $wanted): bool => collect($members)->contains(fn (array $member): bool => $member['status'] === $wanted)) ?? $chosen['status'];
+            }
+
+            $sortKeys = array_column($proposed !== [] ? $proposed : $members, 'sortKey');
+
+            $out[] = [
+                ...$chosen,
+                'status' => $status,
+                'sortKey' => $proposed !== [] ? min($sortKeys) : max($sortKeys),
+                'requested_at' => collect($members)->pluck('requested_at')->filter()->min() ?? $chosen['requested_at'],
+                'request_key' => $key,
+                'days' => $isLoan ? array_map(fn (array $member): array => [
+                    'id' => $member['id'], 'day' => $member['day'], 'day_name' => $member['day_name'], 'day_short' => $member['day_short'],
+                    'starts_at' => $member['starts_at'], 'ends_at' => $member['ends_at'], 'hours' => $member['hours'], 'status' => $member['status'],
+                    'comment' => $member['comment'], 'decided_by' => $member['decided_by'], 'decided_at' => $member['decided_at'],
+                    'cancelled_by' => $member['cancelled_by'], 'cancelled_at' => $member['cancelled_at'], 'room_cleared' => $member['room_cleared'],
+                ], $members) : [],
+                'when' => $isLoan ? AgreementText::when(array_map(fn (array $member): array => ['day' => $member['day'], 'hours' => $member['hours']], $members)) : null,
+            ];
+        }
+
+        return $out;
     }
 
     /**
@@ -248,7 +358,7 @@ final class AgreementsInboxQuery
         ]);
         $groups = Group::query()
             ->whereIn('id', $agreements->pluck('group_id')->filter()->all())
-            ->with(['subject' => $trashed, 'campus' => $trashed])
+            ->with(['subject' => $trashed, 'campus' => $trashed, 'teacher' => $trashed])
             ->get()
             ->keyBy('id');
 
@@ -268,6 +378,7 @@ final class AgreementsInboxQuery
 
             return [
                 'id' => $agreement->getKey(),
+                'request_id' => $agreement->request_id,
                 'kind' => $agreement->kind,
                 'status' => $agreement->status,
                 'room' => $agreement->room?->code,
@@ -283,8 +394,11 @@ final class AgreementsInboxQuery
                 'group' => $group === null ? null : [
                     'id' => $group->getKey(),
                     'code' => $group->code,
+                    'subject_id' => $group->subject_id,
                     'subject_code' => $group->subject->code,
                     'subject_name' => $group->subject->name,
+                    'teacher_id' => $group->teacher_id,
+                    'teacher_name' => $group->teacher?->name,
                     'label' => "{$group->subject->code} {$group->code}",
                 ],
                 'from' => ['id' => $agreement->from_department_id, 'code' => $agreement->fromDepartment->code, 'name' => $agreement->fromDepartment->name],
@@ -364,6 +478,7 @@ final class AgreementsInboxQuery
                 'ends_at' => Minutes::clock($session->ends_at),
                 'hours' => Minutes::labelOf($session->starts_at).'–'.Minutes::labelOf($session->ends_at),
                 'room' => $session->room?->code,
+                'room_id' => $session->room_id,
             ])
             ->all();
 
@@ -372,7 +487,7 @@ final class AgreementsInboxQuery
 
     /**
      * Dónde está el grupo: su semestre y el plan de la carrera dueña, y los semestres en que la carrera del cupo lleva
-     * la materia en sus planes vigentes (activos y sin borrar), del plan actual al más viejo.
+     * la materia en sus planes vigentes (en uso y sin borrar, CV20), del plan actual al más viejo.
      *
      * @return array{semester: int, plan: string, owner: string, career: list<array{plan: string, semester: int}>}
      */
@@ -381,7 +496,7 @@ final class AgreementsInboxQuery
         $career = $agreement->career_id === null ? [] : StudyPlanSubject::query()
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->where('study_plans.career_id', $agreement->career_id)
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->query())
             ->whereNull('study_plans.deleted_at')
             ->where('study_plan_subjects.subject_id', $group->subject_id)
             ->orderByDesc('study_plans.is_current')

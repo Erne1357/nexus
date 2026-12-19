@@ -78,7 +78,7 @@ final class PasswordResetTokens
      */
     public function userFor(string $username, #[SensitiveParameter] string $token): ?User
     {
-        $user = User::query()->where('username', $username)->first();
+        $user = User::query()->whereUsername($username)->first();
 
         return $this->opens($user, $token) ? $user : null;
     }

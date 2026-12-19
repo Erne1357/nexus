@@ -5,6 +5,7 @@ namespace App\Modules\Academic\Models;
 use App\Modules\Academic\Database\Factories\SubjectFactory;
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Enums\SubjectKind;
+use App\Modules\Academic\Rules\SubjectNameKey;
 use App\Modules\Academic\Rules\SubjectTeacherHours;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Materia global, con el departamento que la imparte. `code` es la clave natural. Su posición y su
  * seriación son de cada plan. `kind` puede venir vacío: la exportación del SII no lo trae. `counts_teacher_hours` dice
  * si sus horas cuentan en la carga del docente (PL-02; en falso las tutorías): `teacher_hours` son las que le cuenta.
+ * `name_key` es la llave de su nombre normalizado (EXP-02, SubjectNameKey): se escribe sola al poner el nombre.
  */
 #[Fillable(['code', 'name', 'department_id', 'theory_hours', 'practice_hours', 'credits', 'kind', 'needs_lab', 'required_space', 'counts_teacher_hours', 'is_active'])]
 #[UseFactory(SubjectFactory::class)]
@@ -44,6 +46,17 @@ class Subject extends Model
             'counts_teacher_hours' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    /**
+     * Poner el nombre pone también su llave normalizada (EXP-02), así la mantienen las Actions de Materia y las
+     * importaciones sin repetirlo.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::set(fn (string $value): array => ['name' => $value, 'name_key' => SubjectNameKey::of($value)]);
     }
 
     /**

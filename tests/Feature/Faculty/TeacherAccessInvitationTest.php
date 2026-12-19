@@ -30,6 +30,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation', 'faculty.invitation_on_email_change');
     invitationsOnValidation();
     Notification::fake();
     $this->sc = Department::factory()->create(['code' => 'SC']);
@@ -61,7 +63,12 @@ describe('correo institucional', function () {
     it('AC-06: solo acepta el dominio institucional configurado', function (string $email) {
         expect(fn () => app(UpdateTeacher::class)->handle($this->teacher, ['institutional_email' => $email]))
             ->toThrow(ValidationException::class, 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.');
-    })->with(['ana@itcj.edu.mx', 'ana@gmail.com', 'ana@cdjuarez.tecnm.mx.evil.test', 'no-es-correo']);
+    })->with(['ana@itcj.edu.mx', 'ana@gmail.com', 'ana@cdjuarez.tecnm.mx.evil.test']);
+
+    it('AC-06: lo que no es un correo dice qué va antes de la arroba', function () {
+        expect(fn () => app(UpdateTeacher::class)->handle($this->teacher, ['institutional_email' => 'no es correo']))
+            ->toThrow(ValidationException::class, 'Antes de @cdjuarez.tecnm.mx solo van letras');
+    });
 
     it('AC-06: el dominio sale de la configuración', function () {
         config(['nexus.institutional_email_domain' => 'otro.tecnm.mx']);

@@ -171,24 +171,8 @@
                     @if ($open && $canManagePhotos)
                         <form wire:submit="savePhoto" class="space-y-3" data-testid="photo-form">
                             <h3 class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">Foto</h3>
-                            <x-file label="{{ $currentPhoto === null ? 'Subir foto' : 'Cambiar foto' }}" name="photo" wire:model="photo" accept="image/jpeg,image/png,image/webp" hint="jpg, png o webp de hasta 10 MB." data-testid="photo-input" />
-                            @error('photo')
-                                <p class="text-sm text-error" data-testid="photo-error">{{ $message }}</p>
-                            @enderror
-                            <div class="grid grid-cols-2 gap-4">
-                                @if ($currentPhoto !== null)
-                                    <figure class="space-y-1.5">
-                                        <img src="{{ $currentPhoto }}" alt="Foto actual de {{ $student->name }}" class="aspect-3/4 w-full rounded-box border border-base-300 bg-base-200 object-cover object-top" />
-                                        <figcaption class="text-xs text-neutral">Actual</figcaption>
-                                    </figure>
-                                @endif
-                                @if ($preview !== null)
-                                    <figure class="space-y-1.5" data-testid="photo-preview">
-                                        <img src="{{ $preview }}" alt="Vista previa del recorte" class="aspect-3/4 w-full rounded-box border border-base-300 bg-base-200 object-cover object-top" />
-                                        <figcaption class="text-xs text-neutral">Así se verá: recorte 3:4.</figcaption>
-                                    </figure>
-                                @endif
-                            </div>
+                            <x-core::photo-input label="{{ $currentPhoto === null ? 'Subir foto' : 'Cambiar foto' }}" hint="JPG, PNG o WebP, hasta 10 MB. El nombre del archivo no importa: se guarda con el número de control del alumno." wire:model="photo" data-testid="photo-input" />
+                            <x-core::photo-preview :current="$currentPhoto" :preview="$preview" current-alt="Foto actual del alumno" />
                             @if ($photo !== null)
                                 <x-button label="Guardar foto" type="submit" icon="o-check" class="btn-sm" spinner="savePhoto" data-testid="photo-save" />
                             @endif

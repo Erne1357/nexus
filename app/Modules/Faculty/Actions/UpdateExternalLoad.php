@@ -2,6 +2,7 @@
 
 namespace App\Modules\Faculty\Actions;
 
+use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Events\ExternalLoadChanged;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Rules\ExternalLoadRules;
@@ -27,9 +28,9 @@ final class UpdateExternalLoad
      *
      * @throws ValidationException
      */
-    public function handle(TeacherExternalLoad $load, array $data): TeacherExternalLoad
+    public function handle(TeacherExternalLoad $load, array $data, ?User $actor = null): TeacherExternalLoad
     {
-        return DB::transaction(function () use ($load, $data): TeacherExternalLoad {
+        return DB::transaction(function () use ($load, $data, $actor): TeacherExternalLoad {
             $locked = TeacherExternalLoad::query()->lockForUpdate()->find($load->getKey())
                 ?? throw ValidationException::withMessages(['load' => 'Esas horas ya se quitaron.']);
 
@@ -56,7 +57,7 @@ final class UpdateExternalLoad
             }
 
             if ($clash !== null) {
-                return $this->restoreInstead($locked, $clash, $new, $old);
+                return $this->restoreInstead($locked, $clash, $new, $old, $actor);
             }
 
             $locked->forceFill(Arr::only($new, $changed))->save();
@@ -64,12 +65,13 @@ final class UpdateExternalLoad
 
             activity()
                 ->performedOn($locked)
+                ->causedBy($actor)
                 ->event(ActivityEvent::Updated)
                 ->withChanges(['attributes' => Arr::only($new, $changed), 'old' => Arr::only($old, $changed)])
                 ->withProperties(['teacher_id' => $locked->teacher_id, 'term_id' => $locked->term_id])
                 ->log('Cambió carga académica en otra modalidad del docente');
 
-            ExternalLoadChanged::dispatch($locked, auth()->user());
+            ExternalLoadChanged::dispatch($locked, $actor ?? auth()->user());
 
             return $load;
         });
@@ -82,7 +84,7 @@ final class UpdateExternalLoad
      * @param  array{source: string, hours: int, notes: ?string}  $new
      * @param  array{source: string, hours: int, notes: ?string}  $old
      */
-    private function restoreInstead(TeacherExternalLoad $edited, TeacherExternalLoad $removed, array $new, array $old): TeacherExternalLoad
+    private function restoreInstead(TeacherExternalLoad $edited, TeacherExternalLoad $removed, array $new, array $old, ?User $actor): TeacherExternalLoad
     {
         $before = $this->rules->logged($removed);
         $edited->delete();
@@ -92,6 +94,7 @@ final class UpdateExternalLoad
 
         activity()
             ->performedOn($edited)
+            ->causedBy($actor)
             ->event(ActivityEvent::Deleted)
             ->withChanges(['old' => $old])
             ->withProperties(['teacher_id' => $edited->teacher_id, 'term_id' => $edited->term_id])
@@ -99,13 +102,14 @@ final class UpdateExternalLoad
 
         activity()
             ->performedOn($removed)
+            ->causedBy($actor)
             ->event(ActivityEvent::Created)
             ->withChanges(['attributes' => $new, 'old' => $before])
             ->withProperties(['teacher_id' => $removed->teacher_id, 'term_id' => $removed->term_id])
             ->log('Restauró carga académica en otra modalidad del docente');
 
-        ExternalLoadChanged::dispatch($edited, auth()->user());
-        ExternalLoadChanged::dispatch($removed, auth()->user());
+        ExternalLoadChanged::dispatch($edited, $actor ?? auth()->user());
+        ExternalLoadChanged::dispatch($removed, $actor ?? auth()->user());
 
         return $removed;
     }

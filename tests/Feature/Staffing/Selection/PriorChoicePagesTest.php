@@ -1,18 +1,22 @@
 <?php
 
+use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Staffing\Actions\RecordPriorChoice;
 use App\Modules\Staffing\Enums\SelectionEntryStatus;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Queries\SelectionMonitorQuery;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 use Tests\Support\Staffing\SelectionWorld;
 
 /*
-| SEL-16 en las pantallas (tarea 1.41): la lista de la orden (drawer del docente), el monitor y la vista previa del
-| admin muestran aparte, arriba, a quien tiene elección previa, con sus horas y sin turno. Otro departamento no los ve.
+| SEL-16 en las pantallas (tarea 1.41): el monitor y la vista previa del admin muestran aparte, arriba, a quien tiene
+| elección previa, con sus horas y sin turno; el drawer de la orden del docente lista solo a quienes tienen turno
+| (decisión del usuario del 10 de diciembre de 2026). Otro departamento no los ve.
 */
 
 beforeEach(function () {
@@ -29,16 +33,16 @@ beforeEach(function () {
     $this->world->entryOf($this->espera)->update($espera);
 });
 
-it('SEL-16: el drawer de la orden los muestra aparte, arriba, con sus horas y sin turno', function () {
+it('SEL-16: el drawer de la orden no lista a quien tiene elección previa: solo a quienes tienen turno', function () {
+    // Tampoco con el detalle de los compañeros encendido (SEL-26): no es cuestión de permiso.
+    app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(SelectionOrderPeersVisibility::SETTING), true);
     $page = Livewire::actingAs($this->espera->user)->test('staffing::pages.offer')->set('showOrder', true);
 
-    $html = preg_replace('/\s+/u', ' ', strip_tags($page->html()));
-
-    expect($html)->toContain('Elección previa · ya traen sus grupos, sin turno')
-        ->toContain('Docente Previo')
-        ->toContain('5 h')
-        ->toContain('Sin turno');
-    expect(strpos($html, 'Elección previa · ya traen'))->toBeLessThan(strpos($html, 'Docente Espera'));
+    expect(textOf(domOf($page->html())->querySelector('[data-testid="selection-order"]')))
+        ->toContain('Docente Espera')
+        ->toContain('1 docente · turnos')
+        ->not->toContain('Docente Previo')
+        ->not->toContain('lección previa');
 });
 
 it('SEL-16: el monitor del admin los lista aparte y no los cuenta como turnos', function () {
@@ -56,7 +60,7 @@ it('SEL-16: el monitor del admin los lista aparte y no los cuenta como turnos', 
 
     $html = preg_replace('/\s+/u', ' ', strip_tags(Livewire::actingAs($this->espera->user)->test('staffing::pages.offer')->set('showOrder', true)->html()));
 
-    expect($html)->toContain('lugar 1 de 1')->not->toContain('de 2');
+    expect($html)->toContain('lugar 1 de 1')->not->toMatch('/\bde 2\b/u');
 });
 
 it('SEL-16: la vista previa del paso 6 los muestra bajo «Elección previa»', function () {

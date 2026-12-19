@@ -3,7 +3,9 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Scheduling\Models\Group;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -77,6 +79,24 @@ describe('la lista', function () {
 
         $list->set('search', $noRoom->code);
         expect(closingListedCodes($list))->toBe([$noRoom->code]);
+    });
+
+    it('LV-01, LV-02 y LV-03: el grupo con docente al que solo le falta el salón va «asignado» con su ficha; lo que falta, en el faltante único', function () {
+        $noTeacher = $this->world->group(teacher: false);
+        $noRoom = $this->world->group(withRoom: false);
+
+        $dom = domOf(closingJustifications($this->jefe));
+        $assigned = $dom->querySelector('[data-code="'.$noRoom->code.'"]');
+        $missing = $dom->querySelector('[data-code="'.$noTeacher->code.'"]');
+
+        expect($assigned->hasAttribute('data-assigned'))->toBeTrue()
+            ->and($assigned->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and($assigned->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and($assigned->querySelector('[data-entity="teacher"]'))->not->toBeNull()
+            ->and(textOf($assigned->querySelector('[data-missing]')))->toBe('Sin salón · 1 sesión')
+            ->and($missing->hasAttribute('data-assigned'))->toBeFalse()
+            ->and(textOf($missing->querySelector('[data-missing]')))->toBe('Sin docente')
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
     it('muestra de 50 en 50', function () {

@@ -103,3 +103,15 @@ it('1.59: un grupo sin sesiones de otro departamento aparece en su sección y la
         ->and(array_sum(array_column($week['departments'], 'hours')))->toBe($week['hours'])
         ->and($bare->sessions()->count())->toBe(0);
 });
+
+it('GD-01: un grupo de materia de otro departamento que imparte el suyo cae en la sección del que lo imparte', function () {
+    $other = Department::factory()->create(['code' => 'CEA', 'name' => 'Ciencias Económico Administrativas']);
+    $subject = Subject::factory()->create(['department_id' => $other->id, 'theory_hours' => 3, 'practice_hours' => 0]);
+    $group = Group::factory()->create(['term_id' => $this->next->id, 'campus_id' => $this->campus->id, 'subject_id' => $subject->id, 'teaching_department_id' => $this->dept->id, 'code' => 'G', 'teacher_id' => $this->teacher->id]);
+    GroupSession::factory()->on(3, '09:00', '12:00')->create(['group_id' => $group->id, 'room_id' => $this->room->id]);
+
+    $week = app(TeacherWeeklyLoad::class)->forTeacher($this->teacher)['next'];
+
+    expect(array_column($week['departments'], 'name'))->toBe([$this->dept->name])
+        ->and($week['departments'][0])->toMatchArray(['home' => true, 'hours' => 3]);
+});

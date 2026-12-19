@@ -52,6 +52,7 @@ use App\Modules\AcademicLoad\Notifications\ReanalysisAvailable;
 use App\Modules\AcademicLoad\Policies\DemandBoardPolicy;
 use App\Modules\AcademicLoad\Policies\ForecastEvaluationPolicy;
 use App\Modules\AcademicLoad\Policies\PublishedExportPolicy;
+use App\Modules\AcademicLoad\Queries\CurrentLoadMomentQuery;
 use App\Modules\AcademicLoad\Queries\DemandBoard;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\AcademicLoad\Queries\LoadStagesQuery;
@@ -65,6 +66,7 @@ use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\CatalogValidation\Events\CatalogReviewReopening;
 use App\Modules\CatalogValidation\Events\LoadStatusesRequested;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -76,6 +78,8 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\ModalityDeactivating;
 use App\Modules\Core\Events\TermOpened;
 use App\Modules\Core\Events\TermOpeningPreviewing;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
@@ -94,6 +98,7 @@ use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -136,7 +141,11 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        // `scoped` (Octane): lo leído vale para una petición, y se olvida al terminar cada una, también sin Octane.
+        $this->app->scoped(LoadStagesQuery::class);
+        $this->app->scoped(CurrentLoadMomentQuery::class);
         $this->app->bind(LoadStages::class, LoadStagesQuery::class);
+        $this->app->bind(CurrentLoadMoment::class, CurrentLoadMomentQuery::class);
     }
 
     public function boot(): void
@@ -152,6 +161,11 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
         Event::listen(CareerProposalSubmitted::class, NotifyDepartmentsOnProposalSubmitted::class);
         Event::listen(CareerProposalReturned::class, NotifyCoordinatorsOnProposalReturned::class);
         Event::listen(LoadTransitioned::class, NotifyOnLoadClosingTransition::class);
+        // Lo que el menú leyó de los estados (etapas y momento) no vale ya: al terminar la petición, o si la carga cambió de estado en ella.
+        Event::listen([RequestHandled::class, LoadTransitioned::class], function (): void {
+            $this->app->make(LoadStagesQuery::class)->forget();
+            $this->app->make(CurrentLoadMomentQuery::class)->forget();
+        });
         Event::listen(DemandForecastsComputed::class, SyncProposalsOnForecastsComputed::class);
         Event::listen(DemandForecastsComputed::class, NotifyReanalysisAvailableOnForecastsComputed::class);
         Event::listen(LoadTransitioned::class, RecordGroupHistoryOnPublication::class);
@@ -616,6 +630,28 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
             CareerProposal::class => ['status' => ['Estado de la propuesta', ProposalReviewStatus::class], 'submitted_at' => 'Enviada', 'submitted_by' => 'Enviada por'],
             ForecastEvaluation::class => ['status' => ['Estado de la evaluación', ForecastEvaluationStatus::class], 'method' => 'Versión de la fórmula', 'history_terms' => 'Semestres de historia'],
             InterdepartmentalAgreement::class => ['status' => ['Estado', AgreementStatus::class], 'kind' => ['Tipo de acuerdo', AgreementKind::class], 'max_seats' => 'Cupo máximo', 'from_department_id' => 'Departamento que da', 'to_department_id' => 'Departamento que recibe', 'cancelled_at' => 'Cancelado', 'cancelled_by' => 'Cancelado por'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'academic_load.republished',
+                module: 'academic_load',
+                area: 'Carga académica',
+                name: 'Carga republicada',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la versión N (N ≥ 2) de una carga con «Publicar versión N».',
+                recipients: 'Los docentes afectados, las coordinaciones de las carreras afectadas y las jefaturas de otros departamentos con grupos compartidos o salones prestados (a su correo de puesto).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-02', 'MN-05'],
+                subject: 'Cambiaron tus grupos en la carga de {depto} / La carga de {depto} cambió grupos de {carrera} / La carga de {depto} cambió préstamos de salón o grupos compartidos de {departamento}',
+                buttons: ['Publicar versión N'],
+            ),
         ];
     }
 }

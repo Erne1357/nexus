@@ -5,6 +5,7 @@ namespace App\Modules\Staffing\Queries;
 use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Queries\ConfirmedRoomsQuery;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -12,6 +13,8 @@ use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Rules\RoomEligibility;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,12 +22,16 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * Los salones que un docente puede elegir para un grupo durante la selección (tarea 1.33, SEL-01 a SEL-04).
  *
- * SEL-01: salones activos del campus del grupo, del departamento de la selección y confirmados en su revisión de salones
- * validada del periodo (ConfirmedRoomsQuery; los sin dueño ya no se ofrecen, tarea 1.53), sin bloqueo y sin otro
- * grupo del periodo en **todas** las sesiones del grupo. La ocupación y los bloqueos salen de una consulta cada una,
+ * SEL-01: salones activos del campus del grupo, del departamento que imparte el grupo (GD-01, RoomOwnership::ownerOf:
+ * sus salones propios, que no piden préstamo HC-10; enmienda confirmada el 8 de diciembre de 2026) y confirmados en la
+ * revisión de salones validada del periodo de ese departamento (ConfirmedRoomsQuery; los sin dueño ya no se ofrecen,
+ * tarea 1.53), sin bloqueo en Bloquea (HC-11 en Avisa o Apagado no lo quita; RC-01) y sin otro
+ * grupo del periodo en **todas** las sesiones del grupo. PickSelectionGroup::ensureRoom pregunta aquí mismo: lo que se
+ * ofrece en verde es lo que la Action acepta. Un salón de otro departamento (el de la selección, si el grupo es de una
+ * carga de apoyo que no imparte, o un tercero) no se ofrece. La ocupación y los bloqueos salen de una consulta cada una,
  * sin importar cuántos salones haya. El tipo, la capacidad y la reserva de salas los decide `RoomEligibility`.
  *
- * @phpstan-type Option array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string}
+ * @phpstan-type Option array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string, notice?: string}
  */
 final class SelectionRoomOptionsQuery
 {
@@ -32,11 +39,11 @@ final class SelectionRoomOptionsQuery
 
     /**
      * Los salones que el jefe o el JPD pueden ponerle al grupo a mano durante la selección (diseño 6.14): sin el filtro
-     * de SEL-02 a SEL-04, todos los activos del campus del grupo que son del departamento de la selección o no tienen
-     * dueño, de cualquier tipo (intencional: el usuario, 26 de noviembre de 2026, restringió solo lo que elige el docente, SEL-01 de
-     * forGroup; el jefe sigue pudiendo ofrecer salones sin dueño o aún sin confirmar). `recommended` son los elegibles de forGroup(); `others`, el resto, con el motivo por el
-     * que no se recomiendan si lo hay (ocupado, otro tipo, no cabe…). Las reglas de hoy (HC-02 duro; HC-05, HC-06 y
-     * HC-11 como aviso) las aplica AssignSessionRoom al guardar. Sin sesiones presenciales no hay salón que poner.
+     * de SEL-02 a SEL-04, todos los activos del campus del grupo, del departamento que lo imparte y confirmados en su
+     * revisión de salones (SEL-01, decisión del usuario del 4 de diciembre de 2026: ni sin dueño ni sin validar), de
+     * cualquier tipo. `recommended` son los elegibles de forGroup(); `others`, el resto, con el motivo por el que no se
+     * recomiendan si lo hay (ocupado, otro tipo, no cabe…). Las reglas de hoy (HC-02 duro; HC-05, HC-06 y
+     * HC-11 según su estado, RC-01) las aplica AssignSessionRoom al guardar. Sin sesiones presenciales no hay salón que poner.
      *
      * @return array{recommended: list<Option>, others: list<array{id: string, code: string, building: ?string, type: string, capacity: int, map_key: ?string, reason: ?string}>}
      */
@@ -50,12 +57,15 @@ final class SelectionRoomOptionsQuery
 
         $recommended = array_column($options['eligible'], 'id');
         $reasons = array_column($options['rejected'], 'reason', 'id');
+        $owner = RoomOwnership::ownerOf($group);
+        $confirmed = $this->confirmed->ids($selection->term_id, $owner, keepLastValidation: $selection->status->isLive()) ?? [];
 
         $others = Room::query()
             ->where('campus_id', $group->campus_id)
             ->where('is_active', true)
             ->whereNotIn('id', $recommended)
-            ->where(fn (Builder $query) => $query->whereNull('department_id')->orWhere('department_id', $selection->department_id))
+            ->where('department_id', $owner)
+            ->whereIn('id', $confirmed)
             ->with('building')
             ->orderBy('code')
             ->get()
@@ -80,7 +90,8 @@ final class SelectionRoomOptionsQuery
      */
     public function forGroup(Selection $selection, Group $group): array
     {
-        $confirmed = $this->confirmed->ids($selection->term_id, $selection->department_id, keepLastValidation: $selection->status->isLive());
+        $owner = RoomOwnership::ownerOf($group);
+        $confirmed = $this->confirmed->ids($selection->term_id, $owner, keepLastValidation: $selection->status->isLive());
         $validated = $confirmed !== null;
         $confirmed ??= [];
         $sessions = GroupSession::query()
@@ -92,7 +103,7 @@ final class SelectionRoomOptionsQuery
             ->where('campus_id', $group->campus_id)
             ->where('is_active', true)
             ->whereIn('type', [RoomType::Aula->value, RoomType::Laboratorio->value, RoomType::SalaComputo->value])
-            ->where('department_id', $selection->department_id)
+            ->where('department_id', $owner)
             ->whereIn('id', $confirmed)
             ->with('building')
             ->orderBy('code')
@@ -116,7 +127,11 @@ final class SelectionRoomOptionsQuery
             'blocked' => isset($blocked[$room->id]),
         ])->all();
 
-        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked));
+        // RC-01, S8: el estado de HC-05 y HC-11 sale del departamento que imparte el grupo y del dueño del salón (el mismo).
+        $config = app(RuleConfig::class);
+        $departments = array_values(array_filter([$group->teachingDepartmentId(), $owner]));
+        $softened = ['HC-05' => $config->stateFor('HC-05', $departments), 'HC-11' => $config->stateFor('HC-11', $departments)];
+        $result = RoomEligibility::evaluate($need, $group->capacity, $rows, $this->saleReserve($selection, $group, $sessions->all(), $rooms->all(), $busy, $blocked), $softened, ConflictParameters::roomOverbookingPct($config));
         $byId = $rooms->keyBy('id');
 
         $option = fn (string $id): array => [
@@ -129,7 +144,7 @@ final class SelectionRoomOptionsQuery
         ];
 
         return [
-            'eligible' => array_map($option, $result['eligible']),
+            'eligible' => array_map(fn (string $id): array => $option($id) + (isset($result['notices'][$id]) ? ['notice' => $result['notices'][$id]] : []), $result['eligible']),
             'rejected' => array_values(array_map(fn (string $id, string $reason): array => $option($id) + ['reason' => $reason], array_keys($result['rejected']), $result['rejected'])),
             'validated' => $validated,
         ];
@@ -229,7 +244,7 @@ final class SelectionRoomOptionsQuery
                 ->join('academic_loads', 'academic_loads.id', '=', 'staffing_selection_loads.academic_load_id')
                 ->whereColumn('academic_loads.term_id', 'groups.term_id')
                 ->whereColumn('academic_loads.modality_id', 'groups.modality_id')
-                ->whereColumn('academic_loads.department_id', 'groups.department_id')
+                ->whereRaw('academic_loads.department_id = '.Group::TEACHING_DEPARTMENT)
                 ->where('staffing_selection_loads.selection_id', $selection->id))
             ->where(fn (Builder $query) => $query->where(function (Builder $any) use ($sessions): void {
                 foreach ($sessions as $session) {

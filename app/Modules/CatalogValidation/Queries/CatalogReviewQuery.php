@@ -379,11 +379,13 @@ final class CatalogReviewQuery
 
         if ($previous !== null) {
             $previousIds = array_flip(array_column($previous, 'id'));
-            $activeIds = array_flip(array_column($active, 'id'));
+            // CV3: las altas y bajas se miden contra todo el catálogo; en Materias, no solo las que hoy no tienen lugar.
+            $catalogActive = array_values(array_filter($this->contents->catalogRecords($review), fn (array $record): bool => $record['is_active']));
+            $activeIds = array_flip(array_column($catalogActive, 'id'));
 
             $added = array_values(array_map(
                 fn (array $record): array => ['id' => $record['id'], 'code' => $record['code'], 'name' => $record['name']],
-                array_filter($active, fn (array $record): bool => ! isset($previousIds[$record['id']])),
+                array_filter($catalogActive, fn (array $record): bool => ! isset($previousIds[$record['id']])),
             ));
             $removed = array_values(array_filter($previous, fn (array $record): bool => ! isset($activeIds[$record['id']])));
         }

@@ -50,7 +50,7 @@ function boardTeacher(string $name, ?string $kind, ?Department $department = nul
     $teacher = Teacher::factory()->adscribedTo($department ?? test()->sc)->create(['name' => $name]);
 
     if ($kind !== null) {
-        TeacherPosition::factory()->for($teacher)->{$kind}()->create();
+        TeacherPosition::factory()->for($teacher)->{$kind}(...($kind === 'asignatura' ? [12] : []))->create();
     }
 
     return $teacher;
@@ -66,7 +66,8 @@ function teacherLoadsGroup(Teacher $teacher, Campus $campus, int $hours, string 
 
 function boardSeed(): array
 {
-    $over = boardTeacher('Olga Excedida', 'medioTiempo');
+    // A2: solo una plaza de asignatura (12 h, banda de 10 a 14) pasa a honorarios.
+    $over = boardTeacher('Olga Excedida', 'asignatura');
     teacherLoadsGroup($over, test()->c2, 15, 'A1');
     teacherLoadsGroup($over, test()->c1, 8, 'A2');
     $none = boardTeacher('Nora Sinclase', 'tiempoCompleto');
@@ -123,6 +124,19 @@ describe('mosaicos', function () {
             ->assertSee('Ene-Jun 2027');
     });
 
+    it('LV-02: el nombre del docente en el mosaico es la ficha lila sin enlace (el mosaico es un botón) y el cajón enlaza su ficha', function () {
+        boardSeed();
+        $dom = domOf(loadsPage()->html());
+        $tile = $dom->querySelector('[data-testid=tile]');
+        $chip = $tile->querySelector('[data-entity="teacher"]');
+
+        expect($chip)->not->toBeNull()
+            ->and($chip->tagName)->toBe('SPAN')
+            ->and($chip->getAttribute('class'))->toContain('text-assigned-content')
+            ->and($chip->getAttribute('title'))->not->toBe('')
+            ->and($tile->querySelector('a'))->toBeNull();
+    });
+
     it('HC-08: las horas de más llevan «+», nunca un signo menos', function () {
         boardSeed();
         $html = loadsPage()->html();
@@ -173,7 +187,7 @@ describe('mosaicos', function () {
         loadsPage()->set('search', 'pablo')->assertSee('Pablo Libre')->assertDontSee('Olga Excedida');
         loadsPage()->set('search', 'palp8001')->assertSee('Pablo Libre')->assertDontSee('Olga Excedida');
         loadsPage()->set('plaza', 'honorarios')->assertSee('Hugo Honorarios')->assertDontSee('Pablo Libre');
-        loadsPage()->set('search', 'zzz')->assertSeeHtml('data-testid="loads-no-match"');
+        loadsPage()->set('search', 'zz-sin-coincidencia')->assertSeeHtml('data-testid="loads-no-match"');
     });
 
     it('un docente de otro departamento o inactivo no sale', function () {
@@ -369,7 +383,7 @@ describe('TeacherLoadsBoardQuery', function () {
         $row = collect($board->rows)->firstWhere('teacherId', $seed['over']->id);
 
         expect($board->pending)->toBe(1)
-            ->and($row->positionLabels)->toBe(['MT'])
+            ->and($row->positionLabels)->toBe(['Asig. 12 h'])
             ->and($row->hoursByCampus)->toBe(['C1' => 8, 'C2' => 15])
             ->and($board->totals()['over'])->toBe(1);
     });
@@ -400,6 +414,16 @@ describe('horas extra y honorarios (PL-04, tarea 1.81)', function () {
             ->assertDontSeeHtml('data-testid="extra-authorize"')
             ->call('decideExtra', 'authorized')
             ->assertForbidden();
+    });
+
+    it('A2, HC-08: el drawer de un docente de carrera que pasa su banda pide oficio de conformidad y no habla de honorarios', function () {
+        $carrera = boardTeacher('Carla Carrera', 'tiempoCompleto');
+        teacherLoadsGroup($carrera, test()->c2, 26, 'K1');
+        app(RefreshTeacherTermLoads::class)->handle(test()->term);
+
+        loadsPage()->call('open', $carrera->id)
+            ->assertSeeText('Pasa su banda, requiere oficio de conformidad')
+            ->assertDontSeeText('quedan como honorarios');
     });
 
     it('PL-04: quien tiene jefatura aparece sin honorarios y sin botones de autorizar', function () {

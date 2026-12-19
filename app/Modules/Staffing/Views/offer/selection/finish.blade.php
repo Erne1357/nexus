@@ -22,9 +22,9 @@
 <x-modal wire:model="showFinish" :title="$confirming ? '¿Confirmar tu carga?' : '¿Terminar tu carga?'" box-class="max-w-xl" data-testid="selection-finish-modal">
     <div class="space-y-3">
         @if ($administrative !== null)
-            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }} · plaza administrativa: <b class="font-mono">{{ $administrative }}</b> h ({{ $hours + $administrative }} de {{ $cap }} h).</p>
+            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }}, y <b class="font-mono">{{ $administrative }}</b> h de plaza administrativa ({{ $hours + $administrative }} de {{ $cap }} h).</p>
         @else
-            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }} · frente a grupo: <b class="font-mono">{{ $base }}</b> h ({{ $low }} a {{ $high }}).</p>
+            <p>Llevas <b class="font-mono">{{ $hours }}</b> h en {{ count($groups) }} {{ count($groups) === 1 ? 'grupo' : 'grupos' }}, de <b class="font-mono">{{ $base }}</b> h frente a grupo ({{ $low }} a {{ $high }}).</p>
         @endif
 
         @if ($groups !== [])
@@ -53,7 +53,11 @@
                 <div>
                     <p class="font-semibold">{{ $band === 'under' ? 'Te faltan '.($low - $hours).' h para tu margen' : 'Pasas tu margen por '.($hours - $high).' h' }}</p>
                     @if ($band === 'over')
-                        <p data-testid="selection-finish-extra">Te pasas de tus horas de nombramiento: {{ $hours - $high }} h extra quedan a consideración de tu jefe de departamento como honorarios.</p>
+                        @if ($data['career_plaza'] ?? false)
+                            <p data-testid="selection-finish-extra">Pasas tu banda por {{ $hours - $high }} h: requiere oficio de conformidad.</p>
+                        @else
+                            <p data-testid="selection-finish-extra">Te pasas de tus horas de nombramiento: {{ $hours - $high }} h extra quedan a consideración de tu jefe de departamento como honorarios.</p>
+                        @endif
                     @else
                         <p>Es responsabilidad del docente cubrir sus horas frente a grupo de acuerdo con su plaza.</p>
                     @endif

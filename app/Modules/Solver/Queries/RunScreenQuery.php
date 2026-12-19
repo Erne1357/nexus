@@ -75,7 +75,7 @@ final class RunScreenQuery
         $groups = Group::query()->active()
             ->where('groups.term_id', $term->id)
             ->where('groups.modality_id', $modality->id)
-            ->when($department !== null, fn ($query) => $query->where('groups.department_id', $department->id))
+            ->when($department !== null, fn ($query) => $query->taughtBy($department->id))
             ->when($career !== null, fn ($query) => $query->where('groups.owner_career_id', $career->id));
 
         return [

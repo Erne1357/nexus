@@ -5,6 +5,7 @@ namespace App\Modules\Faculty\Actions;
 use App\Modules\Core\Actions\CancelAccessInvitation;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Events\TeacherUpdated;
@@ -17,8 +18,9 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Enums\ActivityEvent;
 
 /**
- * Cambia los datos de un docente: nombre, correo, correo institucional (AC-06), grado y fecha de ingreso, solo las
- * claves que recibe. Quién puede lo decide TeacherPolicy (`update`) antes de llamarla. Hace cumplir las mismas reglas
+ * Cambia los datos de un docente: nombre, correo, correo institucional (AC-06), grado, fecha de ingreso y quién lo carga
+ * en el orden de selección (SEL-27: nulo «Según su plaza», `true` «Lo carga el jefe», `false` «Elige en su turno»), solo
+ * las claves que recibe. Quién puede lo decide TeacherPolicy (`update`) antes de llamarla. Hace cumplir las mismas reglas
  * que CreateTeacher (TeacherRules). Si su usuario ya tenía una invitación de acceso y sigue sin contraseña, cambiar el
  * correo institucional la manda de nuevo al correo nuevo, así que el enlace anterior deja de servir; borrarlo, o
  * cambiarlo a un docente inactivo o que ya tiene otro puesto, la deja sin efecto (AC-07, supuesto por confirmar). Va
@@ -35,7 +37,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
 final class UpdateTeacher
 {
     /** Lo que se edita y se registra en la bitácora. */
-    public const array FIELDS = ['name', 'email', 'institutional_email', 'degree', 'hired_on'];
+    public const array FIELDS = ['name', 'email', 'institutional_email', 'degree', 'hired_on', 'loaded_by_head'];
 
     public function __construct(
         private readonly TeacherRules $rules,
@@ -45,7 +47,7 @@ final class UpdateTeacher
     ) {}
 
     /**
-     * @param  array{name?: string, email?: ?string, institutional_email?: ?string, degree?: TeacherDegree|string|null, hired_on?: ?string}  $data
+     * @param  array{name?: string, email?: ?string, institutional_email?: ?string, degree?: TeacherDegree|string|null, hired_on?: ?string, loaded_by_head?: ?bool}  $data
      * @param  User|null  $actor  quien hace el cambio; sin él, el de la sesión (una importación corre en la cola, sin
      *                            sesión, y lo pasa)
      *
@@ -73,6 +75,10 @@ final class UpdateTeacher
             if (array_key_exists($field, $data)) {
                 $data[$field] = $this->rules->optional($data[$field]);
             }
+        }
+
+        if (array_key_exists('loaded_by_head', $data) && $data['loaded_by_head'] !== null) {
+            $data['loaded_by_head'] = (bool) $data['loaded_by_head'];
         }
 
         return DB::transaction(function () use ($teacher, $data, $actor): Teacher {
@@ -123,7 +129,8 @@ final class UpdateTeacher
     /**
      * La invitación de acceso del usuario del docente tras cambiar su correo institucional: de nuevo al correo nuevo, o
      * sin efecto si ya no tiene correo o está inactivo. Sin usuario, con contraseña o sin invitación, nada. Un correo
-     * que ya es de otro usuario sale como error del correo institucional.
+     * que ya es de otro usuario sale como error del correo institucional. Con el envío `faculty.invitation_on_email_change`
+     * apagado no se manda otra: se deja sin efecto la pendiente (CancelAccessInvitation), supuesto por confirmar.
      *
      * @throws ValidationException
      */
@@ -141,8 +148,16 @@ final class UpdateTeacher
             return;
         }
 
+        // AC-07 (supuesto por confirmar, D2): con su envío apagado la invitación no se vuelve a mandar. Reescribirla dejaría
+        // `access_invited_at` y «Invitó…» sin correo; se deja sin efecto la pendiente y el docente queda «Pendiente».
+        if (! MailDispatches::enabled('faculty.invitation_on_email_change')) {
+            $this->cancelAccessInvitation->handle($user, $actor);
+
+            return;
+        }
+
         try {
-            $this->sendAccessInvitation->handle($user, $teacher->institutional_email, $actor);
+            $this->sendAccessInvitation->handle($user, $teacher->institutional_email, $actor, dispatch: 'faculty.invitation_on_email_change');
         } catch (ValidationException $exception) {
             throw ValidationException::withMessages(['institutional_email' => (string) collect($exception->errors())->flatten()->first()]);
         }

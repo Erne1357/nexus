@@ -37,7 +37,7 @@
                         @if ($conflict['rule'] === 'HC-10')
                             <x-core::status-badge tone="warning" :label="$conflict['label'].' · '.$conflict['rule']" :icon="$current['state']['pending'] ? 'o-clock' : 'o-arrows-right-left'" />
                         @else
-                            <x-core::status-badge tone="error" :label="$conflict['label'].' · '.$conflict['rule']" />
+                            <x-core::status-badge :tone="$conflict['hard'] ? 'error' : 'warning'" :label="$conflict['label'].' · '.$conflict['rule']" />
                         @endif
                     @empty
                         <x-core::status-badge tone="success" label="Asignado" />
@@ -50,7 +50,7 @@
                     <p class="text-sm break-words"><b class="font-mono">{{ $conflict['rule'] }}</b> {{ $conflict['message'] }}</p>
                 @endforeach
             @else
-                <div><x-core::status-badge tone="warning" label="Sin salón" icon="o-exclamation-triangle" /></div>
+                <div><x-core::missing-chip label="Sin salón" /></div>
             @endif
         </div>
     </div>

@@ -324,6 +324,38 @@ describe('recordar', function () {
     });
 });
 
+describe('recordar con su envío apagado (D2, 1.161)', function () {
+    it('Recordar con su envío apagado avisa solo por la campana, lo dice y deja el botón activo con su aviso', function () {
+        Notification::fake();
+
+        $page = progressPage();
+        $dom = domOf($page);
+
+        expect($dom->querySelector('[data-testid="remind-all"]')->hasAttribute('disabled'))->toBeFalse()
+            ->and(textOf($dom->querySelector('[data-testid="remind-off"]')))->toContain('Envío apagado en Correos y colas');
+
+        $page->call('remind', $this->sis->id);
+
+        Notification::assertSentTo($this->jefeSis, CatalogReviewsPending::class, fn (CatalogReviewsPending $notice, array $channels): bool => in_array('database', $channels, true));
+        expect(lastToastOf($page)['title'])->toBe('Se avisó a 1 jefe')
+            ->and(lastToastOf($page)['description'])->toContain('Recordatorio enviado solo por la campana: el envío de correo está apagado.')
+            ->and(Activity::query()->where('event', 'reminded')->count())->toBe(1);
+    });
+
+    it('con su envío encendido no sale el aviso ni la advertencia', function () {
+        Notification::fake();
+        mailDispatchOn('catalog_validation.reminder');
+
+        $page = progressPage();
+
+        expect(domOf($page)->querySelector('[data-testid="remind-off"]'))->toBeNull();
+
+        $page->call('remind', $this->sis->id);
+
+        expect(lastToastOf($page)['description'])->not->toContain('solo por la campana');
+    });
+});
+
 describe('drawer', function () {
     it('muestra los catálogos con quién y cuándo validó y las observaciones abiertas, también los de Servicios Escolares (CV15)', function () {
         CatalogReview::query()->whereNull('department_id')->where('catalog', Catalog::Careers)->update(['status' => ReviewStatus::Validated, 'validated_by' => $this->jefeSis->id, 'validated_at' => now()]);

@@ -3,9 +3,15 @@
     derecha, `max-w-xl`). Encabezado con la clave, la materia y su horario; los datos en cuatro casillas (horas, lugares,
     espacio y días); quién lo tiene; los avisos (fuera de tu experiencia académica, choque, solo consulta). En su turno y con el grupo
     libre: «Con este grupo llevarías…» y el salón en pestañas Lista y Mapa; al pie, «Tomar en 704». Si es suyo y está en
-    su turno, «Soltar grupo». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
+    su turno, «Eliminar selección». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
+    Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
+    para quien asigna, quien lo tiene es `x-core::teacher-link`. Para el docente de la cola ($inQueue) el cajón dice lo
+    mismo que su ficha (excepción de LV-01): el grupo de otro docente en azul `info/45` con «Asignada» o «Elección
+    previa», sin nombre (SEL-05), y el suyo en lila fuerte con «Tu grupo». La jefatura sigue con LV-01: «Asignado» o
+    quien lo tiene, en lila con el riel. Los ids los prepara la clase (prime).
 --}}
+@use('App\Modules\Core\Support\AssignedSurface')
 @use('App\Modules\Scheduling\Validation\Minutes')
 @use('App\Modules\Staffing\Rules\AdministrativeCap')
 @use('App\Modules\Staffing\Rules\LoadBand')
@@ -35,10 +41,11 @@
                                 <span class="text-xl font-bold">Asignar</span>
                             @endif
                             <span class="font-mono text-xl font-semibold">{{ $code }}</span>
-                            <span class="block text-lg font-bold">{{ $card['subject_name'] }}</span>
+                            <span class="block text-lg font-bold"><x-core::subject-link :id="$card['subject_id']" :name="$card['subject_name']" /></span>
                         </h2>
                         <p class="mt-1 text-sm text-neutral">
-                            {{ $card['schedule'] }}@if ($card['semester']) · semestre {{ $card['semester'] }}@endif @if ($card['department']) · materia de {{ $card['department'] }}@endif
+                            <span class="block">{{ $card['schedule'] }}</span>
+                            {{ ucfirst(implode(', ', array_filter([$card['semester'] ? 'semestre '.$card['semester'] : null, $card['department'] ? 'materia de '.$card['department'] : null]))) }}
                         </p>
                     </div>
                     <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:h-11 max-md:w-11" @click="close()" aria-label="Cerrar el panel" />
@@ -77,10 +84,21 @@
                     </dl>
 
                     @if ($card['taken'] && ! $card['mine'])
-                        <p class="flex items-center gap-2 text-sm" data-testid="selection-owner">
-                            <x-icon name="o-lock-closed" class="h-4 w-4 text-neutral" aria-hidden="true" />
-                            <span>@if ($card['teacher'] !== null){{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }} <b>{{ $card['teacher'] }}</b>@else<span class="badge badge-neutral badge-sm font-semibold" data-testid="selection-taken">Asignado</span> Este grupo ya fue asignado@endif@if ($card['rooms'] !== []) · salón <b class="font-mono">{{ implode(', ', $card['rooms']) }}</b>@endif.@if ($assigning) Si lo asignas a otro, se le quita.@endif</span>
-                        </p>
+                        <div class="{{ $inQueue ? 'bg-info/45' : AssignedSurface::SURFACE }} flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-field border {{ $inQueue ? 'border-info text-base-content' : AssignedSurface::BORDER }} py-2.5 {{ $inQueue ? 'ps-3' : 'ps-5' }} pe-3 text-sm" data-testid="selection-owner">
+                            @if ($card['teacher'] !== null)
+                                <span>{{ $assigning ? 'Hoy lo tiene' : 'Lo tiene' }}</span>
+                                <x-core::teacher-link :id="$card['teacher_id']" :name="$card['teacher']" />
+                            @else
+                                @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'Asignada'] : []))
+                                <span>{{ ($card['prior'] ?? false) ? 'Su docente lo trae por elección previa' : 'Este grupo ya fue asignado' }}</span>
+                            @endif
+                            @foreach ($card['room_refs'] ?? [] as $room)
+                                <span class="inline-flex items-center gap-1">@if ($loop->first)<span class="{{ $inQueue ? 'text-base-content' : 'text-neutral' }}">salón</span>@endif<span><x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last),@endif</span></span>
+                            @endforeach
+                            @if ($assigning)
+                                <span class="basis-full">Si lo asignas a otro, se le quita.</span>
+                            @endif
+                        </div>
                     @endif
 
                     @if ($unassigning)
@@ -97,29 +115,35 @@
                         @enderror
                     @elseif (! $assigning)
                         @if ($card['mine'])
-                            <div role="note" class="alert alert-info alert-soft items-start text-sm">
-                                <x-icon name="o-check-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
+                            <div role="note" class="{{ $inQueue ? 'border-2 border-s-8 border-assigned-border bg-assigned-border/30 ps-3 text-assigned-content' : AssignedSurface::SURFACE.' border '.AssignedSurface::BORDER.' ps-5' }} flex items-start gap-2.5 rounded-field py-2.5 pe-3 text-sm" data-testid="selection-mine">
+                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'] + ($inQueue ? ['markLabel' => 'Tu grupo'] : []))
                                 <div>
-                                    <p class="font-semibold">Es tuyo</p>
+                                    <p class="font-semibold">Es tuyo{{ ($card['prior'] ?? false) ? ' por elección previa' : '' }}</p>
                                     <p>
-                                        @if ($card['rooms'] === [])
+                                        @if (($card['room_refs'] ?? []) === [])
                                             Salón: <b>sin salón</b>; lo asigna la jefatura.
                                         @else
-                                            Salón: <b class="font-mono">{{ implode(', ', $card['rooms']) }}</b>.
+                                            Salón: @foreach ($card['room_refs'] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last), @endif @endforeach.
                                         @endif
                                         @if ($releasable)
-                                            Lo puedes soltar mientras dure tu turno.
+                                            Puedes eliminar esta selección mientras dure tu turno.
                                         @endif
                                     </p>
                                 </div>
                             </div>
+                        @endif
+                        @if ($entry !== null && $card['in_profile'] && ($card['profile_via'] ?? null) !== null && (! $card['taken'] || $card['mine']))
+                            <p class="flex items-center gap-1.5 text-sm text-neutral" data-testid="selection-profile-via">
+                                <x-icon name="o-academic-cap" class="h-4 w-4" aria-hidden="true" />En tu experiencia académica por equivalencia con <b class="font-mono">{{ $card['profile_via'] }}</b>
+                            </p>
                         @endif
                         @if ($entry !== null && ! $card['in_profile'] && (! $card['taken'] || $card['mine']))
                             <div role="note" class="alert alert-warning alert-soft items-start text-sm" data-testid="selection-out-of-profile">
                                 <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
                                     <p class="font-semibold">Fuera de tu experiencia académica</p>
-                                    <p>No está en tu experiencia académica ni en tu historial. Puedes tomarla; queda en tu historial.</p>
+                                    {{-- SEL-27: a quien carga el jefe no se le invita a tomar ni a soltar nada. --}}
+                                    <p>No está en tu experiencia académica ni en tu historial.@unless ($entry->isLoadedByHead()) Puedes tomarla; queda en tu historial.@endunless</p>
                                 </div>
                             </div>
                         @endif
@@ -127,8 +151,10 @@
                             <div role="note" class="alert alert-error alert-soft items-start text-sm" data-testid="selection-clash">
                                 <x-icon name="o-x-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
-                                    <p class="font-semibold">Choca con tu {{ $card['clash_with'] }}</p>
-                                    <p>Suéltalo para tomar este.</p>
+                                    <p class="font-semibold">Se empalma con tu {{ $card['clash_with'] }}</p>
+                                    @unless ($entry?->isLoadedByHead())
+                                        <p>Elimina esa selección para tomar este.</p>
+                                    @endunless
                                 </div>
                             </div>
                         @endif
@@ -140,6 +166,8 @@
                                     <p>
                                         @if ($finished)
                                             La selección terminó: solo tu jefe de departamento o el JPD cambian los grupos.
+                                        @elseif ($entry->isLoadedByHead())
+                                            Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.
                                         @elseif ($entry->closed_at !== null)
                                             Ya cerraste tu carga: solo tu jefe de departamento o el JPD la cambian.
                                         @elseif ($mySlot !== null && $mySlot->isFuture())
@@ -158,12 +186,12 @@
                             @if ($hours['administrative'] !== null)
                                 <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                     <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h · plaza administrativa: <b class="font-mono">{{ $hours['administrative'] }}</b> h (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()) · <b class="text-error">pasas el tope: no puedes tomarlo</b>@endif</span>
+                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, y <b class="font-mono">{{ $hours['administrative'] }}</b> h de plaza administrativa (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()). <b class="text-error">Pasas el tope: no puedes tomarlo</b>@endif</span>
                                 </p>
                             @else
                             <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                 <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h · frente a grupo: <b class="font-mono">{{ $hours['base'] }}</b> h ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
+                                <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, de <b class="font-mono">{{ $hours['base'] }}</b> h frente a grupo ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
                                     <b @class(['text-success' => $band === 'within', 'text-warning' => $band !== 'within'])>{{ match ($band) {
                                         'under' => 'te faltan de '.($hours['base'] - 2 - $after).' a '.($hours['base'] + 2 - $after).' h',
                                         'over' => 'pasas tu margen por '.($after - $hours['base'] - 2).' h',
@@ -211,7 +239,7 @@
                                 :disabled="! $changesTeacher && ! $changesRoom" data-testid="selection-assign" />
                         </div>
                     @elseif ($pickable)
-                        <p class="mb-2 text-sm text-neutral">Queda a tu nombre; lo puedes soltar mientras dure tu turno.</p>
+                        <p class="mb-2 text-sm text-neutral">Queda a tu nombre; puedes eliminar esta selección mientras dure tu turno.</p>
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             @if ($canAssign)
                                 <x-button label="Asignar a…" icon="o-user-plus" class="btn-ghost me-auto max-md:h-11" wire:click="$set('mode', 'assign')" />
@@ -222,7 +250,7 @@
                     @else
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             @if ($releasable)
-                                <x-button label="Soltar grupo" icon="o-minus-circle" class="btn-ghost me-auto text-error max-md:h-11" wire:click="release" spinner="release" data-testid="selection-release" />
+                                <x-button label="Eliminar selección" icon="o-minus-circle" class="btn-ghost me-auto text-error max-md:h-11" wire:click="release" spinner="release" data-testid="selection-release" />
                             @endif
                             @if ($canAssign)
                                 <x-button label="Asignar a…" icon="o-user-plus" class="btn-ghost max-md:h-11" wire:click="$set('mode', 'assign')" />

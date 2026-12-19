@@ -8,6 +8,7 @@ use App\Modules\Scheduling\Events\ScheduleConflictsSynced;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
+use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Scheduling\Validation\Violation;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,11 @@ use Illuminate\Support\Facades\DB;
  *
  * Es una tabla derivada, como `student_progress`: no deja bitácora (la bitácora es de las escrituras de las personas,
  * que ya la dejan). Corre en una transacción, con la carga bloqueada por un candado de transacción por periodo y
- * modalidad para que dos recálculos no se encimen, y avisa con ScheduleConflictsSynced después del commit.
+ * modalidad para que dos recálculos no se encimen, y avisa con ScheduleConflictsSynced y guarda la hora del recálculo
+ * (stampKey) después del commit.
+ *
+ * RC-05: los choques de los grupos de una carga publicada (con la foto de su configuración) ni se recalculan ni se
+ * resuelven: se quedan como se publicaron. Una carga reabierta o en re-análisis toma la configuración viva (C12).
  */
 final class SyncScheduleConflicts
 {
@@ -37,14 +42,16 @@ final class SyncScheduleConflicts
             DB::select('select pg_advisory_xact_lock(hashtext(?))', ["schedule_conflicts:{$term->id}:{$modality->id}"]);
 
             $this->validator->forget();
-            $violations = $this->validator->validateLoad($term, $modality)->violations();
+            // RC-05: lo congelado no se recalcula; el estado se lee una vez y de él salen las violaciones y qué grupos son de una carga publicada.
+            $state = $this->validator->stateFor($term->id, $modality->id);
+            $violations = $this->validator->validate($state, ValidationScope::load($state, $modality->id))->violations();
             $groups = Group::query()->where('term_id', $term->id)->where('modality_id', $modality->id)
-                ->get(['id', 'campus_id', 'department_id', 'owner_career_id'])->keyBy('id');
+                ->get(['id', 'campus_id', 'department_id', 'teaching_department_id', 'owner_career_id'])->keyBy('id');
 
             $found = [];
 
             foreach ($violations as $violation) {
-                if ($violation->groupId === null || ! $groups->has($violation->groupId)) {
+                if ($violation->groupId === null || ! $groups->has($violation->groupId) || $state->isFrozen($violation->groupId)) {
                     continue;
                 }
 
@@ -52,7 +59,8 @@ final class SyncScheduleConflicts
             }
 
             $open = ScheduleConflict::query()->open()->where('term_id', $term->id)->where('modality_id', $modality->id)
-                ->lockForUpdate()->get();
+                ->lockForUpdate()->get()
+                ->reject(fn (ScheduleConflict $conflict): bool => $conflict->group_id !== null && $state->isFrozen($conflict->group_id));
 
             $kept = 0;
             $resolved = 0;
@@ -83,7 +91,7 @@ final class SyncScheduleConflicts
                     'term_id' => $term->id,
                     'campus_id' => $group->campus_id,
                     'modality_id' => $modality->id,
-                    'department_id' => $group->department_id,
+                    'department_id' => $group->teachingDepartmentId(),
                     'career_id' => $group->owner_career_id,
                     'group_id' => $group->id,
                     'rule' => $violation->rule,
@@ -95,7 +103,9 @@ final class SyncScheduleConflicts
                 ]);
             }
 
-            Cache::forever(self::stampKey($term->id, $modality->id), now()->toIso8601String());
+            // Al confirmar, como el aviso: si una transacción que lo envuelve se revierte, la hora no queda en la caché.
+            $stamp = now()->toIso8601String();
+            DB::afterCommit(fn () => Cache::forever(self::stampKey($term->id, $modality->id), $stamp));
             ScheduleConflictsSynced::dispatch($term->id, $modality->id);
 
             return ['opened' => count($found), 'kept' => $kept, 'resolved' => $resolved];

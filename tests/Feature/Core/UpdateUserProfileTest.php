@@ -75,7 +75,14 @@ it('CF-S3: el correo debe ser del dominio institucional', function (string $emai
 
     expect($this->rosa->fresh()->email)->toBe('rosa.ruiz@cdjuarez.tecnm.mx')
         ->and(activitySince()->count())->toBe(0);
-})->with(['rosa@gmail.com', 'rosa@itcj.edu.mx', 'rosa@sub.cdjuarez.tecnm.mx', 'no-es-correo']);
+})->with(['rosa@gmail.com', 'rosa@itcj.edu.mx', 'rosa@sub.cdjuarez.tecnm.mx']);
+
+it('CF-S3: lo que no es un correo antes de la arroba dice qué se escribe ahí', function () {
+    expect(fn () => updateProfile($this->rosa, ['email' => 'no es correo']))
+        ->toThrow(ValidationException::class, 'Antes de @cdjuarez.tecnm.mx solo van letras');
+
+    expect($this->rosa->fresh()->email)->toBe('rosa.ruiz@cdjuarez.tecnm.mx');
+});
 
 it('CF-S3: el correo es único sin importar mayúsculas', function () {
     User::factory()->create(['email' => 'Beto.Bravo@cdjuarez.tecnm.mx']);
@@ -87,7 +94,7 @@ it('CF-S3: el correo es único sin importar mayúsculas', function () {
 });
 
 it('CF-S3: si otra sesión toma el correo entre la revisión y la escritura, es el mismo error', function () {
-    User::updating(fn () => DB::table('users')->insert(['username' => 'otra-sesion', 'name' => 'Otra', 'email' => 'GANA@cdjuarez.tecnm.mx']));
+    User::updating(fn () => DB::table('users')->insert(['username' => 'OTRA-SESION', 'name' => 'Otra', 'email' => 'GANA@cdjuarez.tecnm.mx']));
 
     expect(fn () => updateProfile($this->rosa, ['email' => 'gana@cdjuarez.tecnm.mx']))
         ->toThrow(ValidationException::class, 'Otro usuario ya tiene el correo gana@cdjuarez.tecnm.mx.');

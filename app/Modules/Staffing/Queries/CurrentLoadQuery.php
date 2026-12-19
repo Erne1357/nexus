@@ -8,6 +8,7 @@ use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
@@ -18,6 +19,8 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
+use App\Modules\Scheduling\Queries\LoadRuleConfigs;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Staffing\Rules\SessionChips;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -76,7 +79,12 @@ final class CurrentLoadQuery
             ->get(['group_id', 'rule', 'message'])
             ->groupBy('group_id');
 
-        $rows = $groups->map(function (Group $group) use ($conflicts, $profile): CurrentLoadGroup {
+        // HC-23 (RC-05, C9): una carga publicada se lee con la foto de su versión vigente, no con la configuración viva.
+        $config = app(LoadRuleConfigs::class)->forDepartments($termId, $modalityId, [$departmentId])[$departmentId];
+        $maxRooms = ConflictParameters::maxDistinctRooms($config); // HC-23 (RC-01), el mismo límite que el tablero.
+        $mixedOn = $config->stateFor('HC-23', [$departmentId]) !== RuleState::Off;
+
+        $rows = $groups->map(function (Group $group) use ($conflicts, $profile, $maxRooms, $mixedOn): CurrentLoadGroup {
             $sessions = $group->sessions;
 
             return new CurrentLoadGroup(
@@ -86,10 +94,12 @@ final class CurrentLoadQuery
                     'starts_at' => $session->starts_at,
                     'ends_at' => $session->ends_at,
                     'room' => $session->room?->code,
+                    'room_id' => $session->room_id,
                     'virtual' => $session->kind === SessionKind::Virtual,
                 ])),
                 unscheduled: $profile->usesTimeBlocks && $sessions->isEmpty(),
                 withoutRoom: $profile->usesRooms && $sessions->contains(fn ($session): bool => $session->room_id === null && $session->kind !== SessionKind::Virtual),
+                mixedRooms: $mixedOn && $profile->usesRooms && $sessions->whereNotNull('room_id')->pluck('room_id')->unique()->count() > $maxRooms,
                 conflicts: $conflicts->get($group->id, collect())->map(fn (ScheduleConflict $conflict): array => ['rule' => $conflict->rule, 'message' => $conflict->message])->values()->all(),
             );
         });
@@ -132,7 +142,7 @@ final class CurrentLoadQuery
      */
     public function loadOf(Group $group): ?AcademicLoad
     {
-        return AcademicLoad::query()->ofDepartment($group->term_id, $group->modality_id, $group->department_id)->first();
+        return AcademicLoad::query()->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId())->first();
     }
 
     /**
@@ -176,7 +186,7 @@ final class CurrentLoadQuery
         return Group::query()->active()
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
-            ->where('groups.department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->when($campusId !== null, fn (Builder $query) => $query->where('groups.campus_id', $campusId));
     }
 

@@ -17,7 +17,7 @@ use PDOException;
 
 /**
  * La regla de «grupo editable» del editor de horarios (3.5) y de los cupos (3.6): el grupo no está cancelado y
- * la carga de su departamento en su modalidad y periodo (M1; AcademicLoad::ofDepartment) está en borrador (solo horario, salón y cupos;
+ * la carga del departamento que lo imparte (GD-01) en su modalidad y periodo (M1; AcademicLoad::ofDepartment) está en borrador (solo horario, salón y cupos;
  * SCHEDULE_EDITABLE, confirmado el 26 de noviembre de 2026), propuesta, asignación,
  * ajustes o re-análisis ("Aprobaciones y permisos"; en re-análisis, fase 8, tarea 8.1, la carga se edita con el validador
  * como en ajustes y la última versión publicada sigue intacta y pública). Un grupo sin fila de carga no se edita (supuesto por confirmar, lo más
@@ -47,7 +47,7 @@ final class LoadEditability
      */
     public function lockLoad(Group $group): ?AcademicLoad
     {
-        return $this->lockLoadOf($group->term_id, $group->modality_id, $group->department_id);
+        return $this->lockLoadOf($group->term_id, $group->modality_id, $group->teachingDepartmentId());
     }
 
     /**
@@ -67,9 +67,9 @@ final class LoadEditability
      *
      * @throws ValidationException
      */
-    public function ensureLoad(string $termId, string $modalityId, string $departmentId, string $what, string $key): void
+    public function ensureLoad(string $termId, string $modalityId, string $departmentId, string $what, string $key, bool $draft = false): void
     {
-        $reason = $this->loadReason($this->lockLoadOf($termId, $modalityId, $departmentId)?->status, $departmentId, $modalityId, $what);
+        $reason = $this->loadReason($this->lockLoadOf($termId, $modalityId, $departmentId)?->status, $departmentId, $modalityId, $what, $draft);
 
         if ($reason !== null) {
             throw ValidationException::withMessages([$key => $reason]);
@@ -102,7 +102,7 @@ final class LoadEditability
             throw ValidationException::withMessages([$key => "El grupo {$group->code} está cancelado: no se editan {$what}."]);
         }
 
-        $reason = $this->loadReason($this->lockLoad($group)?->status, $group->department_id, $group->modality_id, $what, $draft);
+        $reason = $this->loadReason($this->lockLoad($group)?->status, $group->teachingDepartmentId(), $group->modality_id, $what, $draft);
 
         if ($reason !== null) {
             throw ValidationException::withMessages([$key => $reason]);
@@ -120,13 +120,13 @@ final class LoadEditability
     public function blockedReasons(iterable $groups, string $what = 'horarios'): array
     {
         $groups = collect($groups)->values();
-        $key = fn (Group|AcademicLoad $row): string => $row->term_id.'|'.$row->modality_id.'|'.$row->department_id;
+        $key = fn (Group|AcademicLoad $row): string => $row->term_id.'|'.$row->modality_id.'|'.($row instanceof Group ? $row->teachingDepartmentId() : $row->department_id);
         $tuples = $groups->reject(fn (Group $group): bool => $group->status === GroupStatus::Cancelled)->unique($key)->values();
 
         $statuses = $tuples->isEmpty() ? collect() : AcademicLoad::query()
             ->where(function (Builder $query) use ($tuples): void {
                 foreach ($tuples as $group) {
-                    $query->orWhere(fn (Builder $tuple) => $tuple->ofDepartment($group->term_id, $group->modality_id, $group->department_id));
+                    $query->orWhere(fn (Builder $tuple) => $tuple->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId()));
                 }
             })
             ->get(['term_id', 'modality_id', 'department_id', 'status'])
@@ -146,10 +146,10 @@ final class LoadEditability
                 return [$group->id => null];
             }
 
-            $departments ??= Department::withTrashed()->whereIn('id', $tuples->pluck('department_id')->unique()->all())->pluck('name', 'id');
+            $departments ??= Department::withTrashed()->whereIn('id', $tuples->map(fn (Group $tuple): string => $tuple->teachingDepartmentId())->unique()->values()->all())->pluck('name', 'id');
             $modalities ??= Modality::withTrashed()->whereIn('id', $tuples->pluck('modality_id')->unique()->all())->pluck('name', 'id');
 
-            return [$group->id => self::reason($status, $departments[$group->department_id] ?? null, $modalities[$group->modality_id] ?? null, $what)];
+            return [$group->id => self::reason($status, $departments[$group->teachingDepartmentId()] ?? null, $modalities[$group->modality_id] ?? null, $what)];
         })->all();
     }
 

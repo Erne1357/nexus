@@ -11,6 +11,7 @@ use App\Modules\Core\Enums\NavigationGroup;
 it('MN-01: declara los grupos en el orden del menú', function () {
     expect(array_map(fn (NavigationGroup $group): string => $group->value, NavigationGroup::cases()))->toBe([
         'validacion',
+        'experiencia',
         'propuesta',
         'horarios',
         'asignacion',
@@ -27,6 +28,7 @@ it('MN-01: cada grupo vive en un área y se nombra en español', function (Navig
         ->and($group->label())->toBe($label);
 })->with([
     'validación' => [NavigationGroup::Validacion, NavigationArea::Academico, 'Validación'],
+    'experiencia académica' => [NavigationGroup::Experiencia, NavigationArea::Academico, 'Experiencia académica'],
     'propuesta' => [NavigationGroup::Propuesta, NavigationArea::CargaAcademica, 'Propuesta'],
     'horarios' => [NavigationGroup::Horarios, NavigationArea::CargaAcademica, 'Horarios'],
     'asignación' => [NavigationGroup::Asignacion, NavigationArea::CargaAcademica, 'Asignación'],

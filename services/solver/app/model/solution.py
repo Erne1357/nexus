@@ -168,6 +168,10 @@ def _practice_by_day(
             (day for day, room_id in rooms.items() if room_id is not None and data.is_practice_space(room_id)),
             key=lambda day: (day not in lab_days, day not in had_practice, day),
         )
+        if sum(units[day] for day in days) < left:
+            # HC-06 en Avisa: la práctica que no alcanza espacio de práctica se completa con los demás días, como sin
+            # laboratorio, para no perder horas de práctica.
+            days += sorted((day for day in units if day not in days), key=lambda day: (day not in had_practice, -day))
     else:
         left = practice_units(group, grid, sum(units.values()))
         days = sorted(units, key=lambda day: (day not in had_practice, -day))

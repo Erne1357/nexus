@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Constraints\TypicalStudentSchedule;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ValidationScope;
@@ -197,4 +199,78 @@ it('HC-03: un par que es alumno tipo por plan y misma instancia de paquete se re
 
     expect($violations)->toHaveCount(2)
         ->and(array_map(fn (Violation $violation): ?string => $violation->groupId, $violations))->toBe(['A', 'B']);
+});
+
+function typicalStudentConfig(array $params): RuleConfig
+{
+    return RuleConfig::fromSnapshot(['version' => RuleConfig::SNAPSHOT_VERSION, 'params' => $params]);
+}
+
+it('HC-03: con «solo grupos únicos» en no, un empalme se reporta aunque la materia tenga otro grupo sin empalme', function () {
+    $build = fn (bool $uniqueOnly) => States::builder()
+        ->ruleConfig(typicalStudentConfig([ConflictParameters::TYPICAL_STUDENT_UNIQUE_ONLY_SETTING => $uniqueOnly]))
+        ->subject(States::subject('CAL', 'Cálculo'))
+        ->subject(States::subject('QUI', 'Química'))
+        ->group(States::group('A1', subject: 'CAL', semester: 1))
+        ->group(States::group('A2', subject: 'CAL', semester: 1))
+        ->group(States::group('B1', subject: 'QUI', semester: 1))
+        ->session('A1', 1, '07:00', '09:00')
+        ->session('A2', 2, '07:00', '09:00')
+        ->session('B1', 1, '08:00', '10:00')
+        ->build();
+
+    $scope = fn (ScheduleState $state): ValidationScope => ValidationScope::groups('A1', 'B1');
+    $with = $build(true);
+    $without = $build(false);
+    $violations = typicalStudentViolations($without, $scope($without));
+
+    expect(typicalStudentViolations($with, $scope($with)))->toBe([])
+        ->and(array_map(fn (Violation $violation): ?string => $violation->groupId, $violations))->toBe(['A1', 'B1'])
+        ->and($violations[0]->related)->toMatchArray(['other_group_id' => 'B1'])
+        ->and($violations[0]->message)->toContain('aunque su materia tiene otros grupos');
+});
+
+it('HC-03: con «incluye paquetes de primer semestre» en no, los grupos de un mismo paquete que se empalman no dan choque', function () {
+    $build = fn (bool $packages) => States::builder()
+        ->ruleConfig(typicalStudentConfig([ConflictParameters::TYPICAL_STUDENT_PACKAGES_SETTING => $packages]))
+        ->group(States::group('A', subject: 'CAL', semester: 2, package: 'PK1', packageNumber: 1))
+        ->group(States::group('B', subject: 'QUI', semester: 3, package: 'PK1', packageNumber: 1))
+        ->session('A', 1, '08:00', '10:00')
+        ->session('B', 1, '09:00', '11:00')
+        ->build();
+
+    $on = $build(true);
+    $off = $build(false);
+
+    expect(typicalStudentViolations($on, ValidationScope::groups('A', 'B')))->toHaveCount(2)
+        ->and(typicalStudentViolations($off, ValidationScope::groups('A', 'B')))->toBe([]);
+});
+
+it('HC-03: un semestre con cargas de configuración distinta usa la más estricta, sin importar el orden de los grupos', function () {
+    $strict = typicalStudentConfig([ConflictParameters::TYPICAL_STUDENT_UNIQUE_ONLY_SETTING => false]);
+    $lenient = typicalStudentConfig([ConflictParameters::TYPICAL_STUDENT_UNIQUE_ONLY_SETTING => true]);
+    $build = fn (array $order) => (function () use ($strict, $lenient, $order) {
+        $builder = States::builder()
+            ->load('PRES', 'D1', 'L1', $lenient)
+            ->load('PRES', 'D2', 'L2', $strict)
+            ->subject(States::subject('CAL', 'Cálculo'))
+            ->subject(States::subject('QUI', 'Química'));
+        $groups = [
+            'A1' => States::group('A1', subject: 'CAL', semester: 1, department: 'D1'),
+            'A2' => States::group('A2', subject: 'CAL', semester: 1, department: 'D1'),
+            'B1' => States::group('B1', subject: 'QUI', semester: 1, department: 'D2'),
+        ];
+
+        foreach ($order as $id) {
+            $builder->group($groups[$id]);
+        }
+
+        return $builder->session('A1', 1, '07:00', '09:00')->session('A2', 2, '07:00', '09:00')->session('B1', 1, '08:00', '10:00')->build();
+    })();
+
+    foreach ([['A1', 'A2', 'B1'], ['B1', 'A1', 'A2']] as $order) {
+        $state = $build($order);
+
+        expect(array_map(fn (Violation $violation): ?string => $violation->groupId, typicalStudentViolations($state, ValidationScope::groups('A1', 'B1'))))->toBe(['A1', 'B1']);
+    }
 });

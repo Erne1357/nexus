@@ -25,7 +25,7 @@ use App\Modules\Staffing\Models\ChangeRequest;
 
 it('en la demo mezclada agrega una pendiente con choque duro y sus alternativas listas, una sola vez', function () {
     app(DemoRunner::class)->run(DemoCheckpoint::Rooms, DemoContext::for(DemoVolume::Demo));
-    $this->actingAs(User::query()->where('username', 'admin')->sole());
+    $this->actingAs(User::query()->whereUsername('admin')->sole());
 
     $seed = fn () => app(ChangeRequestsDemoSeeder::class)->setContainer(app())->__invoke(['mode' => 'showcase']);
     $seed();

@@ -2,6 +2,8 @@
 
 namespace App\Modules\Core\Notifications;
 
+use App\Modules\Core\Support\EmailAddress;
+
 /**
  * Qué es un correo institucional (CE-01, confirmado el 26 de noviembre de 2026): una dirección válida cuyo dominio, sin
  * importar mayúsculas, es uno de la lista `nexus.institutional_email_domains` (por omisión solo `cdjuarez.tecnm.mx`;
@@ -33,7 +35,7 @@ final class InstitutionalMail
     {
         $email = mb_strtolower(trim((string) $email));
 
-        if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        if ($email === '' || ! EmailAddress::isValid($email)) {
             return false;
         }
 

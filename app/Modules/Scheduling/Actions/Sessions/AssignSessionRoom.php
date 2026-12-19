@@ -7,6 +7,7 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Models\Group;
@@ -18,6 +19,7 @@ use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\SessionCandidate;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -110,9 +112,10 @@ final class AssignSessionRoom
 
             $this->validator->forget();
             $changed = false;
+            $requestIds = [];
 
             foreach ($rooms as $sessionId => $room) {
-                $changed = $this->assign($group, $sessions[$sessionId], $room, $actor, $importing) !== null || $changed;
+                $changed = $this->assign($group, $sessions[$sessionId], $room, $actor, $importing, $requestIds) !== null || $changed;
             }
 
             if ($changed) {
@@ -139,7 +142,7 @@ final class AssignSessionRoom
      *
      * @throws ValidationException
      */
-    private function assign(Group $group, GroupSession $session, ?Room $room, User $actor, bool $importing = false): ?LoanSyncResult
+    private function assign(Group $group, GroupSession $session, ?Room $room, User $actor, bool $importing = false, array &$requestIds = []): ?LoanSyncResult
     {
         $old = SessionRules::snapshot($session);
 
@@ -157,7 +160,7 @@ final class AssignSessionRoom
             $this->ensureNotLoanedToOthers($group, $session, $room);
             $this->rules->ensureNoOverlaps($this->validator->checkSession($group, new SessionCandidate(
                 $session->day, $old['starts_at'], $old['ends_at'], $room->id, $session->kind, $session->id,
-            )), $session->id, ['HC-02']);
+            )), $session->id, 'HC-02');
         }
 
         $previous = $session->room_id === null ? null : Room::withTrashed()->findOrFail($session->room_id);
@@ -172,7 +175,7 @@ final class AssignSessionRoom
             $this->loans->resync($group, $previous, $session->day, $actor);
         }
 
-        $loans = $room === null ? new LoanSyncResult : $this->loans->resync($group, $room, $session->day, $actor, strictFor: $session);
+        $loans = $room === null ? new LoanSyncResult : $this->loans->resync($group, $room, $session->day, $actor, strictFor: $session, requestId: $requestIds[$room->id] ??= (string) Str::uuid7());
 
         $session->refresh();
 
@@ -195,6 +198,11 @@ final class AssignSessionRoom
      */
     private function ensureNotLoanedToOthers(Group $group, GroupSession $session, Room $room): void
     {
+        // RC-01 y S8: solo con Bloquea; cuentan el departamento que imparte el grupo y el dueño del salón.
+        if (! app(RuleConfig::class)->blocks('HC-10', array_values(array_filter([$group->teachingDepartmentId(), $room->department_id])))) {
+            return;
+        }
+
         $loan = InterdepartmentalAgreement::query()
             ->where('kind', AgreementKind::RoomLoan->value)
             ->where('term_id', $group->term_id)

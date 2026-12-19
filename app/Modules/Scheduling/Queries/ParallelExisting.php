@@ -25,6 +25,7 @@ final readonly class ParallelExisting
         public int $minutes,
         public array $quotas,
         public ?string $vetoed = null,
+        public ?string $teacherId = null,
     ) {}
 
     public function hasTeacher(): bool

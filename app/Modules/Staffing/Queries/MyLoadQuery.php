@@ -85,10 +85,12 @@ final class MyLoadQuery
                     'group_code' => $group['code'],
                     'subject_name' => $group['subject_name'],
                     'subject_code' => $group['subject_code'],
+                    'subject_id' => $group['subject_id'] ?? null,
                     'campus_code' => $group['campus_code'],
                     'campus_name' => $group['campus_name'],
                     'counts_teacher_hours' => $group['counts_teacher_hours'] ?? true,
                     'room' => $session['room'],
+                    'room_id' => $session['room_id'] ?? null,
                     'kind' => $session['kind'],
                     'time' => $session['time'],
                     'start' => $session['start'],
@@ -184,7 +186,7 @@ final class MyLoadQuery
             ->where('teacher_id', $teacher->id)
             ->with(['subject:id,code,name,theory_hours,practice_hours,counts_teacher_hours', 'campus:id,code,name', 'department:id,name', 'sessions' => fn ($sessions) => $sessions->with('room:id,code')])
             ->get()
-            ->reject(fn (Group $group): bool => $published->isPublished($group->modality_id, $group->department_id));
+            ->reject(fn (Group $group): bool => $published->isPublished($group->modality_id, $group->teachingDepartmentId()));
 
         $publishedGroups = $published->teacher($teacher->id);
         // PL-02: la versión publicada no guarda si la materia cuenta en la carga del docente; se lee de la materia de hoy.
@@ -234,6 +236,7 @@ final class MyLoadQuery
         return [
             'id' => $group->id,
             'code' => $group->code,
+            'subject_id' => $group->subject->id,
             'subject_code' => $group->subject->code,
             'subject_name' => $group->subject->name,
             'campus_code' => $group->campus->code,
@@ -243,7 +246,7 @@ final class MyLoadQuery
             'counts_teacher_hours' => (bool) $group->subject->counts_teacher_hours,
             'schedule' => SessionLabels::schedule($group->sessions),
             'sessions' => $group->sessions
-                ->map(fn (GroupSession $session): array => self::session($session->day, (string) $session->starts_at, (string) $session->ends_at, $session->room?->code, $session->kind->value))
+                ->map(fn (GroupSession $session): array => self::session($session->day, (string) $session->starts_at, (string) $session->ends_at, $session->room?->code, $session->kind->value, $session->room?->id))
                 ->values()
                 ->all(),
             'published' => null,
@@ -258,6 +261,7 @@ final class MyLoadQuery
         return [
             'id' => $group->id,
             'code' => $group->code,
+            'subject_id' => $group->subject['id'] ?? null,
             'subject_code' => $group->subject['code'],
             'subject_name' => $group->subject['name'],
             'campus_code' => $campus?->code ?? ($group->campus['code'] ?? ''),
@@ -266,15 +270,15 @@ final class MyLoadQuery
             'hours' => SubjectTeacherHours::of((int) $group->subject['theory_hours'], (int) $group->subject['practice_hours'], $countsTeacherHours),
             'counts_teacher_hours' => $countsTeacherHours,
             'schedule' => SessionLabels::published($group->sessions),
-            'sessions' => array_map(fn (PublishedSession $session): array => self::session($session->day, $session->startsAt, $session->endsAt, $session->room['code'] ?? null, $session->kind), $group->sessions),
+            'sessions' => array_map(fn (PublishedSession $session): array => self::session($session->day, $session->startsAt, $session->endsAt, $session->room['code'] ?? null, $session->kind, $session->room['id'] ?? null), $group->sessions),
             'published' => ['version' => $group->version, 'at' => $group->publishedAt],
         ];
     }
 
     /**
-     * @return array{day: int, start: int, end: int, time: string, room: ?string, kind: string}
+     * @return array{day: int, start: int, end: int, time: string, room: ?string, room_id: ?string, kind: string}
      */
-    private static function session(int $day, string $startsAt, string $endsAt, ?string $room, string $kind): array
+    private static function session(int $day, string $startsAt, string $endsAt, ?string $room, string $kind, ?string $roomId = null): array
     {
         return [
             'day' => $day,
@@ -282,6 +286,8 @@ final class MyLoadQuery
             'end' => Minutes::of($endsAt),
             'time' => SessionLabels::span($startsAt, $endsAt),
             'room' => $room,
+            // El id del salón para enlazarlo al mapa (LV-02); el horario del SII no lo trae.
+            'room_id' => $roomId,
             'kind' => $kind,
         ];
     }
@@ -291,7 +297,7 @@ final class MyLoadQuery
      * (PL-03: con plaza administrativa no hay banda, solo el tope duro de 42 h, HC-22; HC-08, que desde la tarea 1.50 se mide contra las horas frente a grupo: el límite es el tope de su banda o lo que
      * autorizó su casilla, SEL-12). `over_band` y `accepted` dicen si pasa su banda y si su casilla lo cubre.
      *
-     * @return array{no_plaza: bool, extra: int, extra_state: string, extra_label: ?string, base: int, teaching: int, band_from: int, band_to: int, band_limit: int, honorarios_cap: ?int, limit: int, tolerance: int, external: int, assigned: int, remaining: int, administrative: ?int, administrative_cap: ?int, over_band: bool, accepted: bool, sources: list<array{source: string, hours: int}>}
+     * @return array{no_plaza: bool, honorarios_eligible: bool, extra: int, extra_state: string, extra_label: ?string, base: int, teaching: int, band_from: int, band_to: int, band_limit: int, honorarios_cap: ?int, limit: int, tolerance: int, external: int, assigned: int, remaining: int, administrative: ?int, administrative_cap: ?int, over_band: bool, accepted: bool, sources: list<array{source: string, hours: int}>}
      */
     private function hours(Teacher $teacher, Term $term, ScheduleState $state, int $assigned): array
     {
@@ -310,14 +316,18 @@ final class MyLoadQuery
         // PL-04: las horas extra de ahora (de lo que ve) y su estado: por autorizar, autorizadas, no autorizadas o jefatura.
         $extra = $limit['extra_hours'] ?? 0;
         $extraStatus = $administrative === null && $extra > 0
-            ? $this->extraHours->forTerm($term, [$teacher->id], [$teacher->id => $extra], [$teacher->id => $teacher->user_id])[$teacher->id]
+            ? $this->extraHours->forTerm($term, [$teacher->id], [$teacher->id => $extra], [$teacher->id => $teacher->user_id], [$teacher->id => $limit['honorarios_eligible'] ?? true])[$teacher->id]
             : ExtraHoursStatus::none();
 
         return [
             'no_plaza' => $administrative === null && ($limit['no_plaza'] ?? false),
             'extra' => $extra,
+            'honorarios_eligible' => $limit['honorarios_eligible'] ?? true,
             'extra_state' => $extraStatus->state->value,
-            'extra_label' => $extraStatus->hasExtra() ? $extraStatus->label() : null,
+            // A2: quien tiene plaza de carrera y pasa su banda no tiene horas de honorarios: pide oficio de conformidad.
+            'extra_label' => $extraStatus->hasExtra() ? $extraStatus->label()
+                : (($limit['honorarios_eligible'] ?? true) === false && $administrative === null && $overBand && ! ($limit['allowance_hours'] !== null && $total <= $limit['allowance_hours'])
+                    ? TeacherHourLimit::extraLabel($total - $limit['band_limit'], 'oficio') : null),
             'base' => $limit['base_hours'],
             'teaching' => $limit['teaching_hours'],
             'band_from' => $limit['band_from'],

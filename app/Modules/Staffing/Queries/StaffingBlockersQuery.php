@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Lo que hoy impediría pasar la carga de un departamento a asignación docente, para que la asignación deshabilite
  * «Pasar a asignación docente» con su motivo en lugar de dejar que el jefe choque con el veto (tarea 3.9). Hace la
  * misma cuenta que el veto de Scheduling (BlockStaffingWithHardConflicts, docs/proceso/proceso-propuesto.md): los grupos
- * del departamento con choques duros, con el validador sobre la foto de ahora de la modalidad de la carga (una sola
+ * del departamento con choques en Bloquea (severidad dura, RC-01; los que están en Avisa no cuentan), con el validador sobre la foto de ahora de la modalidad de la carga (una sola
  * validación con los grupos de todos sus campus; olvida la que tuviera, es scoped), y,
  * en una modalidad con bloques de tiempo, los grupos no cancelados sin sesiones (de todos los campus de la carga, M1). El
  * veto sigue siendo quien decide al
@@ -50,7 +50,8 @@ final class StaffingBlockersQuery
     }
 
     /**
-     * Los grupos de la carga: los del departamento en su modalidad y periodo, de todos los campus (M1).
+     * Los grupos de la carga: los que imparte el departamento (GD-01) en su modalidad y periodo, de todos los campus
+     * (M1); el mismo filtro que el veto.
      *
      * @return Builder<Group>
      */
@@ -59,7 +60,7 @@ final class StaffingBlockersQuery
         return Group::query()
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id);
+            ->taughtBy($load->department_id);
     }
 
     private function unscheduled(AcademicLoad $load): int

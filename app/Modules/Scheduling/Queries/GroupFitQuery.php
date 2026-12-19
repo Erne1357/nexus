@@ -18,7 +18,8 @@ use App\Modules\Scheduling\Validation\Violation;
  *
  * Una celda cabe si la candidata no agrega violaciones duras: las que el grupo ya tenía sin ella (validateGroup()) no
  * cuentan, ni las de sus totales (HC-12, las horas semanales del grupo), que una celda sola no cumple ni rompe. Así
- * HC-08 (horas del docente) no marca celdas y HC-01, HC-03 y HC-09 sí. Un grupo que no se edita (cancelado, o con la
+ * HC-08 (horas del docente) no marca celdas y HC-01, HC-03 y HC-09 sí. Con las mismas exclusiones, las blandas nuevas
+ * (una regla en Avisa, RC-01) van aparte en `warns`: la celda cabe, pero se guarda con aviso (D7, estado «Aviso»). Un grupo que no se edita (cancelado, o con la
  * carga fuera de propuesta, asignación o ajustes; LoadEditability::blockedReasons()) y una modalidad sin bloques de
  * tiempo no tienen celdas.
  *
@@ -27,16 +28,13 @@ use App\Modules\Scheduling\Validation\Violation;
  */
 final class GroupFitQuery
 {
-    /** Reglas sobre los totales del grupo, que no dicen si una celda cabe. */
-    private const array TOTAL_RULES = ['HC-12'];
-
     public function __construct(
         private readonly ScheduleValidator $validator,
         private readonly LoadEditability $editability,
     ) {}
 
     /**
-     * @return array<string, array{day: int, starts_at: string, ends_at: string, fits: bool, rules: list<string>, messages: list<string>}> por «día|HH:MM»
+     * @return array<string, array{day: int, starts_at: string, ends_at: string, fits: bool, rules: list<string>, messages: list<string>, warns: list<string>, warnMessages: list<string>}> por «día|HH:MM»
      */
     public function for(Group $group): array
     {
@@ -75,21 +73,45 @@ final class GroupFitQuery
         $cells = [];
 
         foreach ($this->validator->checkSessions($group, $candidates) as $key => $result) {
-            $new = array_values(array_filter($result->violations(), fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard
-                && ! isset($before[$violation->key()])
-                && ! in_array($violation->rule, self::TOTAL_RULES, true)));
+            $hard = $this->newOf($result->violations(), ConflictSeverity::Hard, $before);
+            $soft = $this->newOf($result->violations(), ConflictSeverity::Soft, $before);
             $candidate = $candidates[$key];
 
             $cells[$key] = [
                 'day' => $candidate->day,
                 'starts_at' => $candidate->startsAt,
                 'ends_at' => $candidate->endsAt,
-                'fits' => $new === [],
-                'rules' => array_values(array_unique(array_map(fn (Violation $violation): string => $violation->rule, $new))),
-                'messages' => array_map(fn (Violation $violation): string => $violation->message, $new),
+                'fits' => $hard === [],
+                'rules' => self::rulesOf($hard),
+                'messages' => array_map(fn (Violation $violation): string => $violation->message, $hard),
+                'warns' => self::rulesOf($soft),
+                'warnMessages' => array_map(fn (Violation $violation): string => $violation->message, $soft),
             ];
         }
 
         return $cells;
+    }
+
+    /**
+     * Las violaciones de esa gravedad que agrega la candidata: sin las que el grupo ya tenía y sin las de sus totales.
+     *
+     * @param  list<Violation>  $violations
+     * @param  array<string, true>  $before
+     * @return list<Violation>
+     */
+    private function newOf(array $violations, ConflictSeverity $severity, array $before): array
+    {
+        return array_values(array_filter($violations, fn (Violation $violation): bool => $violation->severity === $severity
+            && ! isset($before[$violation->key()])
+            && ! in_array($violation->rule, ScheduleValidator::totalRules(), true)));
+    }
+
+    /**
+     * @param  list<Violation>  $violations
+     * @return list<string>
+     */
+    private static function rulesOf(array $violations): array
+    {
+        return array_values(array_unique(array_map(fn (Violation $violation): string => $violation->rule, $violations)));
     }
 }

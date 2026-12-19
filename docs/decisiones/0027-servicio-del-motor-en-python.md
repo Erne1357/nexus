@@ -16,6 +16,7 @@ La fase 7 sustituye la heurística en PHP por un modelo de optimización con CP-
    | `fastapi` | 0.163.2 | La API asíncrona de corridas (`/solve`, `/runs/{id}`, `/health`) |
    | `uvicorn` | 0.54.0 | El servidor ASGI |
    | `pydantic` | 2.14.3 | Los modelos del contrato JSON v1, con las mismas reglas que los DTOs de PHP |
+   | `opentelemetry-api` | 1.45.3 | Transitiva de FastAPI, fijada el 4 de diciembre de 2026: la 1.46.0 cambió la firma de `get_logger` y con `fastapi` 0.163.2 toda petición falla con `TypeError`. Se quita al subir `fastapi` |
 
    Solo de desarrollo y pruebas (etapa `dev` de la imagen): `pytest` 9.2.0, `httpx2` 2.16.2 (cliente de `TestClient`; Starlette deja de recomendar `httpx`) y `ruff` 0.17.5 (lint y formato).
 4. **La API es de verdad asíncrona**: `POST /solve` valida, encola en un hilo de trabajo del servicio y responde `202`; el estado se consulta con `GET /runs/{id}`. Se usan hilos y no procesos porque CP-SAT suelta el GIL mientras resuelve. Las corridas viven en memoria con un límite de simultáneas (`SOLVER_MAX_CONCURRENT_RUNS`); el registro duradero sigue siendo `solver_runs`.
@@ -24,7 +25,7 @@ La fase 7 sustituye la heurística en PHP por un modelo de optimización con CP-
 
 ## Consecuencias
 - Un segundo lenguaje, con su propio lint (`ruff`), sus pruebas (`pytest`) y su imagen; el CI debe correrlos (tarea 7.12) y la documentación de despliegue lo cubre (`docs/operacion`).
-- Las dependencias transitivas (numpy, pandas, protobuf, etc., que trae OR-Tools) no se fijan por separado; si hace falta reproducibilidad total se agrega un archivo de bloqueo en una tarea aparte.
+- Las dependencias transitivas (numpy, pandas, protobuf, etc., que trae OR-Tools) no se fijan por separado; si hace falta reproducibilidad total se agrega un archivo de bloqueo en una tarea aparte. La excepción es `opentelemetry-api` (tabla anterior): una versión nueva rompió el servicio sin que cambiara una línea del repositorio.
 - La imagen pesa varios cientos de MB por OR-Tools y sus dependencias; es un contenedor más con CPU y memoria acotadas en compose (2 CPU y 2 GB por defecto).
 - Un reinicio del servicio pierde las corridas en curso: PHP las marca `failed` por tiempo de espera y se relanzan.
 

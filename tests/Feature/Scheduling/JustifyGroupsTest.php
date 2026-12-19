@@ -129,3 +129,14 @@ it('justifica hasta 200 grupos por vez', function () {
 
     expect(justifyGroupsOf([], ids: array_slice($ids, 0, 200))['justified'])->toBe([$group->id]);
 });
+
+it('GD-01: un grupo de su materia que imparte otro departamento se salta con el nombre del que lo imparte', function () {
+    $own = $this->world->group(teacher: false);
+    $taught = $this->world->group(teacher: false);
+    $taught->update(['teaching_department_id' => Department::factory()->create(['code' => 'EE', 'name' => 'Eléctrica y Electrónica'])->id]);
+
+    $result = justifyGroupsOf([$own, $taught]);
+
+    expect($result['justified'])->toBe([$own->id])
+        ->and($result['skipped'])->toBe([['code' => $taught->code, 'reason' => 'Lo justifica quien cierra la carga de Eléctrica y Electrónica.']]);
+});

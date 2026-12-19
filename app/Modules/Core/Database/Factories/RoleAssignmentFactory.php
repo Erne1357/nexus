@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Factories\Attributes\UseModel;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Nombramiento de docente, de todo el Tec (sin campus ni unidad), vigente desde hace un mes y sin fecha de fin. Para un
+ * Nombramiento de docente, de todo el Tec (sin campus ni unidad), vigente desde el 1 de enero de 2020 y sin fecha de fin.
+ * La fecha es fija a propósito: con «hace un mes», una prueba que viaja a una fecha pasada dejaba el puesto sin vigencia
+ * en cuanto la fecha real se alejaba más de un mes de ella, y fallaba sola. Para un
  * usuario con nombramiento de otro puesto usa UserFactory::withRole(). Un puesto que pide modalidad (coordinador y jefe
  * de proyecto docente, AZ-S17) va en Presencial (`PRES`, la siembra la migración del catálogo) si no se le da otra.
  *
@@ -37,7 +39,7 @@ class RoleAssignmentFactory extends Factory
                     ? Modality::withTrashed()->where('code', 'PRES')->value('id')
                     : null;
             },
-            'valid_from' => today()->subMonth()->toDateString(),
+            'valid_from' => '2020-01-01',
             'valid_to' => null,
         ];
     }

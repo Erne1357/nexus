@@ -6,6 +6,8 @@ use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityCampusFilter;
 use App\Modules\Scheduling\Queries\ReanalysisBoardQuery;
 use App\Modules\Scheduling\Queries\ReanalysisLoadsQuery;
@@ -187,7 +189,7 @@ new #[Title('Re-análisis de la carga')] class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(Actor $context, ReanalysisLoadsQuery $query, ReanalysisStateQuery $states, ReanalysisBoardQuery $boards): array
+    public function with(Actor $context, ReanalysisLoadsQuery $query, ReanalysisStateQuery $states, ReanalysisBoardQuery $boards, EntityLinkUrls $links): array
     {
         $scope = $this->loadId === null ? [] : $this->scopeViewData();
         $empty = ['load' => null, 'state' => null, 'board' => null, 'careerIds' => null, 'careerCodes' => '', 'abilities' => [], 'closingUrl' => null];
@@ -208,6 +210,11 @@ new #[Title('Re-análisis de la carga')] class extends Component
             'campus' => $scope['shownCampus']?->getKey(),
             'search' => $this->search,
         ]) : null;
+
+        if ($board !== null) {
+            // LV-02: la materia de cada bloque y las del detalle de lo que ya cambió, preguntadas una sola vez.
+            $links->prime(EntityType::Subject, [...array_map(fn ($block): string => $block->subjectId, $board->blocks), ...array_column($board->changes['entries'] ?? [], 'subjectId')]);
+        }
 
         return [
             ...$scope,

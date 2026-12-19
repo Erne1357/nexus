@@ -21,21 +21,49 @@ use Illuminate\Notifications\AnonymousNotifiable;
  * dentro de su transacción, y si se revierte no sale nada. La campana se guarda al confirmar (conexión `sync`); el correo
  * va por la cola (Microsoft Graph, unos 25 por minuto). No son avisos de la carga (AcademicLoadNotice): llevan a
  * «Oferta», que siempre se ve, así que el correo sale aunque el admin tenga oculta la carga académica.
+ *
+ * CE-03: el correo de cada uno sale solo con su envío encendido (`mailDispatch()` de cada hija; SkipDisabledMailDispatch
+ * lo decide al mandar, así que lo que se mandó apagado no se reenvía al encenderlo). La campana sale siempre.
  */
 abstract class SelectionNotice extends NexusNotification implements RoutesMailAddress, ShouldQueueAfterCommit
 {
     use Queueable;
 
     /**
+     * La selección que manda el aviso, guardada en la campana como `data.selection_id` (ofSelection()), para que
+     * ResetSelectionToDraft borre solo las campanas de esa selección. Protegida y con valor por omisión: un aviso en cola
+     * de antes se lee igual, sin id.
+     */
+    protected ?string $sentBySelection = null;
+
+    public function ofSelection(string $selectionId): static
+    {
+        $this->sentBySelection = $selectionId;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toDatabase(object $notifiable): array
+    {
+        return [...parent::toDatabase($notifiable), ...($this->sentBySelection === null ? [] : ['selection_id' => $this->sentBySelection])];
+    }
+
+    /**
+     * Los canales de toda la familia, también los del aviso de puesto (CE-02, positionChannels()): ninguna hija los
+     * cambia. Si el correo sale lo decide su envío al mandar (CE-03), no este método.
+     *
      * @return list<string>
      */
-    public function via(object $notifiable): array
+    final public function via(object $notifiable): array
     {
-        if ($notifiable instanceof AnonymousNotifiable) {
-            return ['mail'];
-        }
-
-        return $notifiable instanceof User && $this->mailAddressFor($notifiable) !== null ? ['database', 'mail'] : ['database'];
+        return $this->positionChannels() ?? match (true) {
+            $notifiable instanceof AnonymousNotifiable => ['mail'],
+            $notifiable instanceof User && $this->mailAddressFor($notifiable) !== null => ['database', 'mail'],
+            default => ['database'],
+        };
     }
 
     public function mailAddressFor(User $user): ?string

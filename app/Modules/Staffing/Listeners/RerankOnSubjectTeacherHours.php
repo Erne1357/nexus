@@ -31,7 +31,7 @@ final class RerankOnSubjectTeacherHours
 
         Group::query()->where('subject_id', $event->subject->getKey())->whereIn('term_id', $terms)
             ->where('status', '<>', GroupStatus::Cancelled->value)
-            ->get(['id', 'term_id', 'modality_id', 'department_id', 'teacher_id'])
+            ->get(['id', 'term_id', 'modality_id', 'department_id', 'teaching_department_id', 'teacher_id'])
             ->each(fn (Group $group) => $this->queue->forGroup($group, [$group->teacher_id]));
     }
 }

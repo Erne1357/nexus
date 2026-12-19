@@ -71,7 +71,8 @@ final class UpdateSubject
             }
 
             $subject->fill($data);
-            $changed = array_keys($subject->getDirty());
+            // `name_key` sigue al nombre (EXP-02): no es un campo que se edite ni se registre aparte.
+            $changed = array_values(array_intersect(array_keys($subject->getDirty()), self::FIELDS));
 
             if ($changed === []) {
                 return $subject;

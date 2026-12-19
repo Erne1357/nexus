@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherHourAllowance;
@@ -256,7 +257,7 @@ it('SEL-16: la lista de la orden los marca aparte, sin turno ni empate, con las 
     $espera = $world->teacher(name: 'Docente Espera', position: 1, slotStartsAt: CarbonImmutable::now()->addDay());
     markPrior($world, $previo, [$world->group('A', [[1, '09:00', '10:00']])]);
 
-    $rows = collect(app(SelectionOrderQuery::class)->forSelection($world->selection))->keyBy('name');
+    $rows = collect(app(SelectionOrderQuery::class)->forSelection($world->selection, app(Actor::class)->forUser($world->admin)))->keyBy('name');
 
     expect($rows['Docente Previo'])
         ->prior->toBeTrue()
@@ -288,7 +289,7 @@ it('SEL-16: la orden mide la base de Nexus de quien tiene elección previa sin v
     // Así la carga SelectionTimetableQuery para la pantalla «Oferta»: el periodo sin `starts_on`.
     $selection = Selection::query()->with('term:id,code,name')->findOrFail($world->selection->getKey());
 
-    $rows = collect(app(SelectionOrderQuery::class)->forSelection($selection))->keyBy('name');
+    $rows = collect(app(SelectionOrderQuery::class)->forSelection($selection, app(Actor::class)->forUser($world->admin)))->keyBy('name');
 
     expect($rows['Docente Previo Fuera'])->prior->toBeTrue()->hours->toBe(5);
 });

@@ -64,10 +64,10 @@ final class DemoCatalog
     public static function staff(): EloquentCollection
     {
         return User::query()
-            ->where(fn ($query) => $query->where('username', 'subdir')
-                ->orWhere('username', 'like', 'jefe.%')
-                ->orWhere('username', 'like', 'jpd.%')
-                ->orWhere('username', 'like', 'coord.%'))
+            ->where(fn ($query) => $query->whereUsername('subdir')
+                ->orWhere('username', 'like', 'JEFE.%')
+                ->orWhere('username', 'like', 'JPD.%')
+                ->orWhere('username', 'like', 'COORD.%'))
             ->get();
     }
 

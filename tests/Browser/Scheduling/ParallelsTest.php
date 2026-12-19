@@ -27,7 +27,7 @@ it('el jefe abre Paralelos desde la bandeja, mueve esperados entre mixtos y arma
         ->fill('username', '19110004')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/academic-load/inbox')
         ->click('@tab-parallels')
         ->assertPathIs('/scheduling/parallels')
@@ -64,7 +64,7 @@ it('E-09: a 320, 375 y 390 px el filtro de estado muestra cada opción completa 
         ->fill('username', '19110004')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/parallels')
         ->assertSeeIn('@parallels-filter-pendientes', 'Pendientes');
 

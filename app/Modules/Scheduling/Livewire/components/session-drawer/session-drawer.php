@@ -2,6 +2,8 @@
 
 use App\Modules\AcademicLoad\Rules\AgreementSettings;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Support\WeekGrid;
@@ -183,6 +185,21 @@ new class extends Component
         $this->panel = null;
         $this->dispatch('schedule-changed');
         $this->success('Sesión quitada', e($label));
+    }
+
+    /**
+     * LV-02: la materia y el docente del encabezado enlazan si quien mira puede abrirlos; sus ids se resuelven juntos.
+     *
+     * @return array<string, mixed>
+     */
+    public function with(EntityLinkUrls $links): array
+    {
+        if ($this->panel !== null) {
+            $links->prime(EntityType::Subject, [$this->panel['group']['subject_id']]);
+            $links->prime(EntityType::Teacher, [$this->panel['group']['teacher_id']]);
+        }
+
+        return [];
     }
 
     /**

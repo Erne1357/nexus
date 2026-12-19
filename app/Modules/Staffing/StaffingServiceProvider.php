@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing;
 
+use App\Modules\Academic\Events\SubjectEquivalenceChanged;
 use App\Modules\Academic\Events\SubjectUpdated;
 use App\Modules\AcademicLoad\Database\Seeders\ReanalysisDemoSeeder;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
@@ -10,18 +11,26 @@ use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Enums\ConflictRuleFamily;
+use App\Modules\Core\Enums\ConflictRuleKind;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Queries\HomeDestination;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Core\Support\HomePanels;
@@ -45,6 +54,8 @@ use App\Modules\Scheduling\Events\GroupsCancelling;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentMoved;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Queries\ClosingBlockersQuery;
 use App\Modules\Scheduling\Queries\PendingPlacements;
@@ -59,6 +70,12 @@ use App\Modules\Staffing\Database\Seeders\LoadClosingDemoSeeder;
 use App\Modules\Staffing\Database\Seeders\ReanalysisRepublicationDemoSeeder;
 use App\Modules\Staffing\Database\Seeders\StaffingDemoSeeder;
 use App\Modules\Staffing\Database\Seeders\StaffingSupplyDemoSeeder;
+use App\Modules\Staffing\DataOperations\GroupTeacher;
+use App\Modules\Staffing\DataOperations\PriorChoiceState;
+use App\Modules\Staffing\DataOperations\RecomputeTerm;
+use App\Modules\Staffing\DataOperations\SelectionAccessHold;
+use App\Modules\Staffing\DataOperations\SelectionDraft;
+use App\Modules\Staffing\DataOperations\SelectionFixedOrder;
 use App\Modules\Staffing\Enums\ChangeRequestKind;
 use App\Modules\Staffing\Enums\ChangeRequestStatus;
 use App\Modules\Staffing\Enums\StaffingPermission;
@@ -66,11 +83,14 @@ use App\Modules\Staffing\Listeners\BlockCancellingWithOpenChangeRequests;
 use App\Modules\Staffing\Listeners\BlockClosingWithPendingChangeRequests;
 use App\Modules\Staffing\Listeners\BlockReturnWithApprovedChangeRequests;
 use App\Modules\Staffing\Listeners\FollowGroupMovedToCampus;
+use App\Modules\Staffing\Listeners\FollowTeachingDepartmentOfGroup;
 use App\Modules\Staffing\Listeners\QueueTeacherLoadRefresh;
 use App\Modules\Staffing\Listeners\RerankOnFacultyChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupChange;
 use App\Modules\Staffing\Listeners\RerankOnGroupsCreated;
+use App\Modules\Staffing\Listeners\RerankOnSubjectEquivalence;
 use App\Modules\Staffing\Listeners\RerankOnSubjectTeacherHours;
+use App\Modules\Staffing\Listeners\RerankOnTeachingDepartmentChange;
 use App\Modules\Staffing\Models\ChangeRequest;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
 use App\Modules\Staffing\Models\LoadObservation;
@@ -82,16 +102,19 @@ use App\Modules\Staffing\Policies\ChangeRequestPolicy;
 use App\Modules\Staffing\Policies\LoadObservationPolicy;
 use App\Modules\Staffing\Policies\SelectionPolicy;
 use App\Modules\Staffing\Queries\ChosenAlternativePlacementsQuery;
+use App\Modules\Staffing\Queries\HomeDestinationQuery;
+use App\Modules\Staffing\Queries\LoadValidationPanelsQuery;
 use App\Modules\Staffing\Queries\SelectionCsvHoursQuery;
 use App\Modules\Staffing\Queries\SelectionQueueMembershipQuery;
 use App\Modules\Staffing\Queries\SelectionTimetableQuery;
 use App\Modules\Staffing\Queries\TeacherWeeklyLoadQuery;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Staffing\Rules\RankingWindowSizes;
+use App\Modules\Staffing\Rules\SelectionOrderPeersVisibility;
+use App\Modules\Staffing\Rules\SelectionSlotMinutes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Módulo Staffing: ranking docente y asignación de docentes a los grupos (docs/dominio/modelo-de-datos.md,
@@ -136,10 +159,27 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        // `scoped` (Octane): lo leído para «Mi puesto» vale para una petición.
+        $this->app->scoped(LoadValidationPanelsQuery::class);
         $this->app->bind(PendingPlacements::class, ChosenAlternativePlacementsQuery::class);
         $this->app->bind(TeacherWeeklyLoad::class, TeacherWeeklyLoadQuery::class);
         $this->app->bind(SelectionQueueMembership::class, SelectionQueueMembershipQuery::class);
         $this->app->bind(SelectionCsvHours::class, SelectionCsvHoursQuery::class);
+        // SEL-23: el Inicio del docente en su orden de selección es la Oferta, no el mapa (Scheduling no importa Staffing).
+        $this->app->bind(HomeDestination::class, HomeDestinationQuery::class);
+    }
+
+    /**
+     * «Mi puesto» (MN-12, tarea 1.229): el jefe y el JPD ven sus grupos por revisar, las observaciones de coordinación por
+     * atender y los grupos que cambiaron después de revisarlos, con «Grupos revisados»; la coordinadora, validar su
+     * carga o que cambió desde que la validó, con «Observaciones atendidas». LoadValidationPanelsQuery aplica el alcance.
+     */
+    public function positionPanels(): array
+    {
+        return [
+            'pending' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->pending($context)],
+            'progress' => [static fn (Actor $context): array => app(LoadValidationPanelsQuery::class)->progress($context)],
+        ];
     }
 
     public function boot(): void
@@ -162,12 +202,15 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         Event::listen(GroupsCancelling::class, BlockCancellingWithOpenChangeRequests::class);
         Event::listen(GroupsCreated::class, RerankOnGroupsCreated::class);
         Event::listen(GroupMovedToCampus::class, FollowGroupMovedToCampus::class);
+        Event::listen(GroupTeachingDepartmentMoved::class, FollowTeachingDepartmentOfGroup::class);
+        Event::listen(GroupTeachingDepartmentChanged::class, RerankOnTeachingDepartmentChange::class);
         Event::listen([GroupScheduleChanged::class, GroupCancelled::class, GroupTeacherChanged::class], RerankOnGroupChange::class);
         Event::listen([
             PositionChanged::class, ExternalLoadChanged::class, AvailabilityChanged::class, QualificationChanged::class,
             AdscriptionChanged::class, TeacherUpdated::class, TeacherAccessChanged::class, TeachingHoursChanged::class,
         ], RerankOnFacultyChange::class);
         Event::listen(SubjectUpdated::class, RerankOnSubjectTeacherHours::class);
+        Event::listen(SubjectEquivalenceChanged::class, RerankOnSubjectEquivalence::class);
     }
 
     /**
@@ -187,13 +230,9 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         // MN-02: la misma closure en todos los módulos que la usan, así el menú consulta una vez.
         $loadInProgress = LoadProgressQuery::menuCondition();
-        $selectionOnScreen = static function (Actor $context): ?string {
-            $gate = Gate::forUser($context->user());
-
-            return app(SelectionTimetableQuery::class)->onScreen($context->loadTerm())->contains(fn (Selection $selection): bool => $gate->allows('view', $selection))
-                ? null
-                : 'No hay una orden de selección de tu departamento';
-        };
+        $selectionOnScreen = static fn (Actor $context): ?string => app(SelectionTimetableQuery::class)->hasOneInViewFor($context)
+            ? null
+            : 'No hay una orden de selección de tu departamento';
 
         return [
             new NavigationItem('Carga actual', 'staffing.current-load', 'o-table-cells', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, order: -1, whyUnavailable: $loadInProgress,
@@ -205,18 +244,18 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Carga por docente', 'staffing.teacher-loads', 'o-user-group', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::TeacherLoadView)),
             new NavigationItem('Validar la carga', 'staffing.validation.career', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu carrera y la validas cuando termines. Se abre con la carga en curso.',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationCareer)
                     && ! $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Validar la carga', 'staffing.validation.department', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu departamento y la validas cuando termines. Se abre con la carga en curso; mientras, consúltala en «Carga actual».',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Mi carga', 'staffing.my-load', 'o-calendar-days', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::MyLoadView)),
             new NavigationItem('Oferta Académica', 'staffing.offer', 'o-squares-2x2', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::OfferView)),
             new NavigationItem('Orden de selección', 'staffing.offer', 'o-queue-list', NavigationArea::MiEspacio, whyUnavailable: $selectionOnScreen,
-                visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::SelectionView)
-                    && ! $context->allowsAny(StaffingPermission::OfferView)
-                    && ! $context->allowsAny(StaffingPermission::SelectionManage)),
+                visible: static fn (Actor $context): bool => app(SelectionTimetableQuery::class)->isLinkFor($context)),
             new NavigationItem('Solicitudes de cambio', 'staffing.change-requests', 'o-arrow-path-rounded-square', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::ChangeRequestView)
                     || $context->allowsAny(StaffingPermission::ChangeRequestDecide)
@@ -243,6 +282,17 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     public function permissions(): array
     {
         return [StaffingPermission::class];
+    }
+
+    /**
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Asignación docente: la orden de selección a borrador,
+     * la elección previa, el docente de un grupo y el recálculo de las tablas derivadas del periodo.
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [SelectionDraft::class, SelectionFixedOrder::class, SelectionAccessHold::class, PriorChoiceState::class, GroupTeacher::class, RecomputeTerm::class];
     }
 
     /**
@@ -276,8 +326,11 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 help: 'Cuántos semestres hacia atrás promedia el ranking la evaluación docente.',
                 type: SettingType::Integer, default: RankingWindowSizes::DEFAULT_EVALUATION, rules: ['min:1', 'max:20'], unit: 'semestres'),
             new SettingDefinition('staffing.extra_hours_tolerance', ...$module, label: 'Horas de más que se toleran',
-                help: 'Cuántas horas semanales, además de las 2 de la banda del reglamento, puede tener un docente por encima de sus horas frente a grupo antes de que Nexus avise que se pasó.',
+                help: 'Aplica a la banda de los docentes de carrera. Cuántas horas semanales, además de las 2 de la banda del reglamento, puede tener un docente por encima de sus horas frente a grupo antes de que Nexus avise que se pasó.',
                 type: SettingType::Integer, default: 0, rules: ['min:0', 'max:40'], unit: 'horas'),
+            new SettingDefinition('staffing.hours_over_appointment_before_honorarios', ...$module, label: 'Horas sobre el nombramiento antes de honorarios',
+                help: 'Solo para docentes de plaza de asignatura: pasadas estas horas sobre su nombramiento, el exceso va a honorarios por aprobar. Un docente de carrera que se pasa de su banda no pasa a honorarios: requiere oficio de conformidad.',
+                type: SettingType::Integer, default: 2, rules: ['min:0', 'max:10'], unit: 'horas'),
             new SettingDefinition('staffing.honorarios_max_hours', ...$module, label: 'Tope de horas de un docente por honorarios',
                 help: 'Las horas semanales máximas de quien da clases por honorarios. Sin valor, se usa su banda de horas frente a grupo más la tolerancia.',
                 type: SettingType::Integer, default: null, rules: ['min:1', 'max:40'], unit: 'horas', nullable: true),
@@ -291,6 +344,8 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 help: 'El tiempo que necesita un docente entre dos clases seguidas en campus distintos. Con menos, Nexus avisa del traslado (no bloquea).',
                 type: SettingType::Integer, default: CampusTravel::DEFAULT_MINUTES, rules: ['min:0', 'max:240'], unit: 'minutos'),
             OfferRankingVisibility::definition(),
+            SelectionOrderPeersVisibility::definition(),
+            SelectionSlotMinutes::definition(),
         ];
     }
 
@@ -418,7 +473,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                     ->whereExists(Group::query()->active()->selectRaw('1')
                         ->whereColumn('groups.term_id', 'academic_loads.term_id')
                         ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-                        ->whereColumn('groups.department_id', 'academic_loads.department_id')
+                        ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
                         ->whereIn('groups.campus_id', Campus::query()->whereIn('code', $demo->campuses)->select('id'))
                         ->whereIn('groups.modality_id', Modality::query()->whereIn('code', $demo->volume->modalities())->select('id'))
                         ->toBase())
@@ -444,10 +499,10 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 return $teachers === $loads ? true : "{$teachers} docentes con grupos y {$loads} cargas por docente con grupos.";
             }),
             // HC-08 es aviso desde la tarea 1.50: cuenta el que pasa también lo autorizado (oficio pendiente), que la demo no deja.
-            new DemoCheck(DemoCheckpoint::since(DemoCheckpoint::Rooms), 'Cero choques duros de docente (HC-01, HC-09) ni horas de más sin oficio (HC-08)', fn (DemoContext $demo): true|string => ($hard = DB::table('schedule_conflicts')
+            new DemoCheck(DemoCheckpoint::since(DemoCheckpoint::Rooms), 'Cero choques duros de docente (HC-01, HC-09, HC-22) ni horas de más sin oficio (HC-08)', fn (DemoContext $demo): true|string => ($hard = DB::table('schedule_conflicts')
                 ->where('term_id', $demo->term()->getKey())->whereIn('campus_id', Campus::query()->whereIn('code', $demo->campuses)->select('id'))
                 ->whereIn('group_id', Group::query()->whereIn('modality_id', Modality::query()->whereIn('code', $demo->volume->modalities())->select('id'))->select('id'))
-                ->where(fn ($query) => $query->where(fn ($hard) => $hard->where('severity', 'hard')->whereIn('rule', ['HC-01', 'HC-09']))
+                ->where(fn ($query) => $query->where(fn ($hard) => $hard->where('severity', 'hard')->whereIn('rule', ConflictRuleCatalog::idsOf(ConflictRuleFamily::Teachers, ConflictRuleKind::Hard, RuleState::Blocks)))
                     ->orWhere(fn ($hours) => $hours->where('rule', 'HC-08')->whereRaw("(related->>'remaining_hours')::int < 0")))
                 ->whereNull('resolved_at')->count()) === 0
                 ? true
@@ -494,7 +549,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             ->whereExists(Group::query()->active()->selectRaw('1')
                 ->whereColumn('groups.term_id', 'academic_loads.term_id')
                 ->whereColumn('groups.modality_id', 'academic_loads.modality_id')
-                ->whereColumn('groups.department_id', 'academic_loads.department_id')
+                ->whereRaw(Group::TEACHING_DEPARTMENT.' = academic_loads.department_id')
                 ->toBase(), not: ! $withGroups);
         $groups = fn (DemoContext $demo): Builder => Group::query()->active()->where('term_id', $demo->term()->getKey())
             ->whereIn('campus_id', Campus::query()->whereIn('code', $demo->campuses)->select('id'))
@@ -530,6 +585,163 @@ final class StaffingServiceProvider extends ModuleServiceProvider
     {
         return [
             ChangeRequest::class => ['status' => ['Estado de la solicitud', ChangeRequestStatus::class], 'kind' => ['Tipo de solicitud', ChangeRequestKind::class], 'current' => 'Valor actual', 'proposed' => 'Valor propuesto', 'decision_comment' => 'Comentario de la decisión'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'staffing.selection_invitation',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Invitación al publicar la orden de selección',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la orden de selección: cada docente de la cola sin acceso y sin invitación vigente recibe la suya (SEL-13).',
+                recipients: 'El docente de la cola, a su correo institucional o, si su departamento no validó su catálogo, al personal (SEL-13, CE-01).',
+                whenOff: 'No sale el correo. Los docentes no reciben su invitación al publicar la orden; el botón del monitor de la selección solo manda correo si «Invitación de acceso a mano» (core.access_invitation) está encendido.',
+                rules: ['CE-01', 'SEL-13'],
+                subject: 'Tu acceso a Nexus',
+            ),
+            new MailDispatch(
+                key: 'staffing.change_alternative_moves_group',
+                module: 'staffing',
+                area: 'Solicitudes de cambio',
+                name: 'Grupo movido por una alternativa',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'La jefatura aprueba una solicitud de cambio con una alternativa del motor que mueve un grupo de otra carrera.',
+                recipients: 'La coordinación dueña del grupo movido, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-02', 'MN-05'],
+                subject: 'Se mueve el grupo {grupo} de {carrera}',
+                buttons: ['Aprobar con la alternativa X'],
+            ),
+            new MailDispatch(
+                key: 'staffing.change_moved_teacher_groups',
+                module: 'staffing',
+                area: 'Solicitudes de cambio',
+                name: 'Cambió el horario de tus grupos',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se aplica la alternativa de una solicitud de cambio y con ella cambia el horario de grupos del docente.',
+                recipients: 'Los docentes cuyos grupos cambiaron.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                subject: 'Cambió el horario de tu grupo {grupo} / Cambió el horario de {n} de tus grupos',
+                buttons: ['Aplicar la alternativa X'],
+            ),
+            new MailDispatch(
+                key: 'staffing.teacher_assignment_changed',
+                module: 'staffing',
+                area: 'Asignación docente',
+                name: 'Cambió tu asignación de grupos',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'La jefatura asigna, quita o reemplaza al docente de un grupo (VC-06).',
+                recipients: 'El docente.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['VC-06'],
+                subject: 'Te asignaron el grupo {grupo} / Te quitaron el grupo {grupo}',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_turn_published',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Tu turno de selección',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la orden de selección: cada docente de la cola recibe su día y hora (SEL-11).',
+                recipients: 'El docente de la cola, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-11', 'SEL-15'],
+                subject: 'Tu turno de selección de carga: {día}',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_turn_changed',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Cambió tu turno de selección',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se cambia, devuelve, alarga o intercambia un turno de la orden de selección (SEL-25, SEL-28, SEL-29, SEL-34).',
+                recipients: 'El docente cuyo turno cambió, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-15', 'SEL-25', 'SEL-28', 'SEL-29', 'SEL-34'],
+                subject: 'Tu turno de selección de carga: {día}',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_turn_starting',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Tu turno está por empezar',
+                kind: MailDispatchKind::Scheduled,
+                trigger: 'El reloj lo manda 10 minutos antes y al empezar el turno del docente (SEL-09).',
+                recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-09', 'SEL-15'],
+                schedule: 'Cada minuto',
+                subject: 'Tu turno empieza en 10 minutos / Empieza tu turno de selección',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_extra_round',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Turno en la ronda extra',
+                kind: MailDispatchKind::Scheduled,
+                trigger: 'El reloj lo manda al armar la ronda extra para quien no cerró su carga (SEL-09).',
+                recipients: 'El docente que no cerró su carga, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-09', 'SEL-15'],
+                schedule: 'Cada minuto',
+                subject: 'Tienes un turno en la ronda extra de selección',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_finished_pending',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Selección terminada con pendientes',
+                kind: MailDispatchKind::Scheduled,
+                trigger: 'El reloj lo manda cuando la selección termina con docentes sin resolver.',
+                recipients: 'El jefe y el JPD del departamento, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                schedule: 'Cada minuto',
+                subject: 'Terminó la selección de {depto}: {n} sin resolver',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_cancelled',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Selección cancelada',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'La jefatura cancela la selección.',
+                recipients: 'Los docentes de la cola, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-11', 'SEL-15'],
+                subject: 'Se canceló la selección de carga de {depto}',
+                buttons: ['Cancelar la selección'],
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_prior_choice_hours',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Confirma tus horas',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Se publica la orden de selección y el docente con elección previa tiene grupos que pasan de sus horas base (SEL-16).',
+                recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['SEL-15', 'SEL-16'],
+                subject: 'Confirma tus horas de carga',
+            ),
+            new MailDispatch(
+                key: 'staffing.selection_access_held',
+                module: 'staffing',
+                area: 'Orden de selección',
+                name: 'Corrección del acceso a la selección',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador aplica el paquete de datos staffing.selection_access_hold (SEL-32), que retiene el acceso hasta poco antes del turno.',
+                recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
+                whenOff: 'No sale el correo; la campana sí llega. El paquete quita el acceso igual y su reporte dice que el aviso llegó solo por la campana.',
+                rules: ['CE-03', 'SEL-15', 'SEL-32'],
+                subject: 'Corrección: tu acceso a Nexus para la selección de carga',
+            ),
         ];
     }
 }

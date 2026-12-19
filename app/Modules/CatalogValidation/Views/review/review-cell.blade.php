@@ -7,8 +7,17 @@
 --}}
 @php($mark = $marks[$record->id] ?? null)
 @php($code = $record->code ?? $record->rfc)
-@if ($mark === null && ! $record->is_active)
+{{-- RE12: un plan exigido (con alumnos activos) se revisa aunque esté desactivado. --}}
+@if ($mark === null && ! $record->is_active && ! ($planRows[$record->id]['required'] ?? false))
     <span class="text-[12.5px] text-neutral">Inactivo: no se revisa</span>
+@elseif ($mark === null && $current['canMark'] && ($planRows[$record->id]['pending'] ?? 0) > 0)
+    {{-- RE5: un plan con materias por colocar no se marca. --}}
+    <span class="inline-flex flex-col items-start gap-0.5">
+        <button type="button" class="btn btn-outline btn-sm max-md:h-11" disabled aria-disabled="true" aria-describedby="pending-why-{{ $record->id }}-{{ $inTable ? 't' : 'c' }}" @if ($inTable) data-testid="mark-{{ $code }}" @endif>
+            <x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Marcar revisado
+        </button>
+        <span id="pending-why-{{ $record->id }}-{{ $inTable ? 't' : 'c' }}" class="text-[12.5px] text-warning">Tiene {{ $planRows[$record->id]['pending'] }} por colocar</span>
+    </span>
 @elseif ($mark === null && $current['canMark'])
     <button type="button" class="btn btn-outline btn-sm max-md:h-11" wire:click="setReviewed('{{ $record->id }}', true)" x-on:click="forget('{{ $record->id }}')" wire:loading.attr="disabled" wire:target="setReviewed('{{ $record->id }}', true)" aria-label="Marcar {{ $code }} como revisado" @if ($inTable) data-testid="mark-{{ $code }}" @endif>
         <x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Marcar revisado

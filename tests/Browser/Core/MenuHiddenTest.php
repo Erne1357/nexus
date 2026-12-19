@@ -30,7 +30,7 @@ function signInToHiddenMenu(string $username, int $width = 1440)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs($username === 'admin' ? '/' : '/mi-puesto')
         ->assertScript('window.Alpine?.$data(document.body).menuOpen === false');
 }
 
@@ -81,13 +81,13 @@ it('el admin ve lo oculto con su insignia y su motivo, y el aviso en la pantalla
         ->keys('a[data-label="Asignación docente"]', 'Escape')
         ->assertScript('document.body.dataset.menu', 'closed');
 
-    // El buscador deja lo que coincide con sus marcas: el grupo sigue oculto, por todas sus entradas, aunque solo
-    // quede una, y esa sigue sin insignia porque la lleva el encabezado.
+    // El buscador deja lo que coincide con sus marcas. Horarios ya no está oculto entero («Reglas de la carga» es
+    // de configuración y siempre se ve, RC-04): el encabezado no lleva insignia y la entrada oculta la lleva ella.
     $page->click('@hare')
         ->type('#nexus-menu-search', 'choques')
-        ->assertSeeIn('[data-menu-group="horarios"] [data-menu-badge]', 'Oculto')
+        ->assertNotPresent('[data-menu-group="horarios"] [data-menu-badge]')
         ->assertVisible('a[data-label="Choques y avance"]')
-        ->assertNotPresent('a[data-label="Choques y avance"] [data-menu-badge]')
+        ->assertSeeIn('a[data-label="Choques y avance"] [data-menu-badge]', 'Oculta')
         ->assertMissing('a[data-label="Validación de catálogos"]')
         ->assertNoJavaScriptErrors();
 });
@@ -97,7 +97,8 @@ it('en la hoja del celular, el admin lee el motivo bajo el área, el grupo y la 
         ->click('@hare')
         ->assertVisible('a[data-label="Avance de validación"] + [data-menu-note]')
         ->assertSeeIn('a[data-label="Avance de validación"] + [data-menu-note]', 'No hay validación abierta en Ene-Jun 2027')
-        ->assertSeeIn('[data-menu-group="horarios"] + [data-menu-note]', 'No hay carga en curso en Ene-Jun 2027')
+        ->assertNotPresent('[data-menu-group="horarios"] + [data-menu-note]')
+        ->assertSeeIn('a[data-label="Choques y avance"] + [data-menu-note]', 'No hay carga en curso en Ene-Jun 2027')
         ->assertSeeIn('a[data-label="Cierre de la carga"] + [data-menu-note]', 'No hay carga en curso en Ene-Jun 2027')
         ->assertSeeIn('a[data-label="Cierre de la carga"] [data-menu-badge]', 'Oculta')
         ->type('#nexus-menu-search', 'cierre de')
@@ -114,7 +115,9 @@ it('el coordinador no ve nada de la carga ni ninguna marca: de Carga académica,
         ->click('@hare')
         ->assertVisible('a[data-label="Horarios publicados"]')
         ->assertMissing('a[data-label="Propuesta de carrera"]')
-        ->assertScript('[...document.querySelectorAll(\'[data-menu-area="carga_academica"] a[data-menu-entry]\')].map((a) => a.dataset.label).join()', 'Horarios publicados')
+        // MN-10: el menú por puesto ya no tiene áreas; lo que el coordinador no debe ver de la carga se afirma por entrada.
+        ->assertMissing('a[data-label="Cierre de la carga"]')
+        ->assertMissing('a[data-label="Choques y avance"]')
         ->assertNotPresent('[data-menu-badge]')
         ->assertNotPresent('[data-why]')
         ->assertNoJavaScriptErrors();

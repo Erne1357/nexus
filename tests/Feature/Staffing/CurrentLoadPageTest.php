@@ -6,12 +6,16 @@ use App\Modules\Core\Actions\UpdateSetting;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Settings\SettingRegistry;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Staffing\Queries\CurrentLoadQuery;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +106,7 @@ describe('lista', function () {
             return count(DB::getQueryLog());
         })->call($this);
 
+        $count(); // calienta RuleConfig (HC-23), que carga sus reglas una sola vez por solicitud
         $small = $count();
 
         foreach (range(1, 40) as $n) {
@@ -175,6 +180,18 @@ describe('edición', function () {
 describe('alcance', function () {
     beforeEach(function () {
         $this->cb = Department::factory()->create(['code' => 'CB', 'name' => 'Ciencias Básicas']);
+    });
+
+    it('HC-23: el aviso «Salones distintos» lo ve quien ve la carga y no el jefe de otro departamento', function () {
+        $other = Room::factory()->for($this->room->building)->create(['code' => '705']);
+        $this->g->sessions()->update(['room_id' => $this->room->id]);
+        GroupSession::factory()->for($this->g)->inRoom($other)->on(4, '13:00', '15:00')->create();
+        $jefeCb = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->cb->id])->create();
+
+        currentLoadPage($this->jefe)->assertSeeHtml('data-testid="mixed-rooms"')->assertSeeText('Salones distintos');
+        currentLoadPage($this->proyecto)->assertSeeHtml('data-testid="mixed-rooms"');
+        currentLoadPage($jefeCb)->assertDontSeeHtml('data-testid="mixed-rooms"')->assertDontSeeHtml('data-subject="SCC-1013"');
+        currentLoadPage($jefeCb, ['depto' => 'SC'])->assertForbidden();
     });
 
     it('el jefe de otro departamento no ve ni edita la carga de este', function () {
@@ -258,5 +275,183 @@ describe('revisión del riel', function () {
         app(Actor::class)->refresh();
 
         $page->call('refreshed')->assertForbidden();
+    });
+});
+
+describe('lenguaje de la carga (tarea 1.121)', function () {
+    it('LV-01: el grupo con docente va en la superficie «asignado» y su clave en lila; el que no tiene, no', function () {
+        $dom = domOf(currentLoadPage($this->jefe));
+        $assigned = $dom->querySelector('[data-group="'.$this->g->id.'"]');
+        $free = $dom->querySelector('[data-group="'.$this->d->id.'"]');
+
+        expect($assigned->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and($assigned->hasAttribute('data-assigned'))->toBeTrue()
+            ->and($assigned->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and(textOf($assigned->querySelector('[data-group-key]')))->toBe('SCC-1013 · grupo G')
+            ->and($free->getAttribute('class'))->not->toContain('bg-assigned')
+            ->and($free->hasAttribute('data-assigned'))->toBeFalse();
+    });
+
+    it('LV-02 y LV-03: el docente es la ficha enlazada a su ficha, la materia enlaza al catálogo y lo que falta va en el faltante único', function () {
+        // El jefe solo ve en el catálogo las materias de retículas activas (SEL-19); solo esas enlazan.
+        placeInActivePlan($this->poo);
+        $dom = domOf(currentLoadPage($this->jefe));
+        $teacher = $dom->querySelector('[data-group="'.$this->g->id.'"] a[data-entity="teacher"]');
+
+        expect($teacher->getAttribute('href'))->toBe(route('faculty.teachers.show', $this->teacher->id))
+            ->and(textOf($teacher))->toBe('Ana Ruiz')
+            ->and(textOf($dom->querySelector('[data-group="'.$this->d->id.'"] [data-testid="no-teacher"]')))->toBe('Sin docente')
+            ->and($dom->querySelector('[data-group="'.$this->d->id.'"] [data-testid="no-teacher"]')->hasAttribute('data-missing'))->toBeTrue()
+            ->and(textOf($dom->querySelector('[data-group="'.$this->g->id.'"] [data-missing]')))->toBe('Sin salón')
+            ->and($dom->querySelector('[data-subject="SCC-1013"] a[data-entity="subject"]')?->getAttribute('href'))->toBe(route('academic.subjects', ['q' => 'SCC-1013']))
+            ->and($dom->querySelector('[data-testid="space-SCC-1013"] ~ [data-testid="space-unmarked"]')?->hasAttribute('data-missing'))->toBeTrue()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+    });
+
+    it('LV-02: el salón que está en el mapa enlaza a Inicio con el salón abierto', function () {
+        $this->room->building->update(['map_key' => 'edificio-7']);
+        $this->room->update(['map_key' => 'aula-703']);
+
+        $room = domOf(currentLoadPage($this->jefe))->querySelector('[data-group="'.$this->d->id.'"] a[data-entity="room"]');
+
+        expect($room->getAttribute('href'))->toBe(route('home', ['lugar' => 's:aula-703']))
+            ->and(textOf($room))->toBe('703');
+    });
+
+    it('LV-02, alcance: el jefe ve como texto al docente de otro departamento (no puede abrir su ficha); el de otro departamento no ve la carga', function () {
+        $outsider = Teacher::factory()->adscribedTo(Department::factory()->create(['code' => 'CB2']))->create(['name' => 'Luis Paz']);
+        $this->d->update(['teacher_id' => $outsider->id]);
+
+        $dom = domOf(currentLoadPage($this->jefe));
+        $chip = $dom->querySelector('[data-group="'.$this->d->id.'"] [data-entity="teacher"]');
+
+        expect($chip->tagName)->toBe('SPAN')
+            ->and(textOf($chip))->toBe('Luis Paz')
+            ->and($dom->querySelector('[data-group="'.$this->d->id.'"] a[data-entity="teacher"]'))->toBeNull();
+
+        $jefeOtro = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create(['code' => 'OT'])->id])->create();
+        currentLoadPage($jefeOtro, ['depto' => 'SC'])->assertForbidden();
+    });
+});
+
+describe('créditos y vista «Por profesor»', function () {
+    beforeEach(function () {
+        $this->poo->update(['credits' => 5, 'theory_hours' => 3, 'practice_hours' => 2]);
+        $this->redes->update(['credits' => 1, 'theory_hours' => 1, 'practice_hours' => 0]);
+        $this->bea = $this->world->teacher('Beatriz Ávila');
+        $this->h->update(['teacher_id' => $this->bea->id]);
+    });
+
+    it('muestra los créditos junto a la clave de la materia', function () {
+        currentLoadPage($this->jefe)
+            ->assertSeeInOrder(['SCC-1013', '5 créditos', 'SCD-1021', '1 crédito'])
+            ->assertDontSeeText('1 créditos');
+    });
+
+    it('abre «Por materia» por omisión y cambia a «Por profesor» con ?vista=profesor', function () {
+        currentLoadPage($this->jefe)
+            ->assertDontSeeHtml('data-teacher-section')
+            ->assertSeeHtml('data-testid="view-subject"');
+
+        $page = currentLoadPage($this->jefe, ['vista' => 'profesor'])
+            ->assertSeeHtml('data-teacher-section')
+            ->assertSeeText('2 docentes con carga')
+            ->assertSeeText('1 grupo sin docente')
+            ->assertSeeInOrder(['Ana Ruiz', 'Beatriz Ávila', 'Sin docente'])
+            ->assertSeeText(['1 grupo', '5 créditos', '5 horas a la semana', '1 crédito', '1 hora a la semana']);
+
+        $dom = domOf($page);
+
+        expect($dom->querySelectorAll('[data-teacher-section]'))->toHaveCount(3)
+            ->and($dom->querySelector('[data-testid="view-teacher"]')->getAttribute('aria-pressed'))->toBe('true')
+            ->and($dom->querySelector('[data-testid="view-subject"]')->getAttribute('aria-pressed'))->toBe('false');
+    });
+
+    it('una vista desconocida cae en «Por materia»', function () {
+        $dom = domOf(currentLoadPage($this->jefe, ['vista' => 'otra']));
+
+        expect($dom->querySelectorAll('[data-teacher-section]'))->toHaveCount(0)
+            ->and($dom->querySelector('[data-testid="view-subject"]')->getAttribute('aria-pressed'))->toBe('true');
+    });
+
+    it('cambiar de vista conserva el filtro rápido y la búsqueda, y un valor desconocido cae en «Por materia»', function () {
+        $page = currentLoadPage($this->jefe)
+            ->set('state', 'sin_docente')->set('search', 'programacion')
+            ->set('view', 'profesor')
+            ->assertSet('view', 'profesor')->assertSet('state', 'sin_docente')->assertSet('search', 'programacion')
+            ->assertSeeHtml('data-teacher-section');
+
+        $page->set('view', 'otra')->assertSet('view', 'materia')->assertSet('state', 'sin_docente')->assertDontSeeHtml('data-teacher-section');
+    });
+
+    it('«Por profesor» respeta los filtros y la búsqueda, y las cuentas de los filtros no cambian', function () {
+        $chips = fn (Testable $page) => textOf(domOf($page)->querySelector('[data-testid="current-load-chips"]'));
+        $bySubject = currentLoadPage($this->jefe, ['estado' => 'sin_docente', 'q' => 'programacion']);
+        $page = currentLoadPage($this->jefe, ['vista' => 'profesor', 'estado' => 'sin_docente', 'q' => 'programacion']);
+
+        $page->assertSeeHtml('data-group="'.$this->d->id.'"')
+            ->assertDontSeeHtml('data-group="'.$this->g->id.'"')
+            ->assertDontSeeHtml('data-group="'.$this->h->id.'"')
+            ->assertSeeText('0 docentes con carga')
+            ->assertSeeText('1 grupo sin docente');
+
+        expect($chips($page))->toBe($chips($bySubject));
+    });
+
+    it('en «Por profesor» «Editar grupo» abre el mismo cajón y el cupo es solo texto', function () {
+        $page = currentLoadPage($this->jefe, ['vista' => 'profesor'])
+            ->assertSeeHtml('data-testid="open-group"')
+            ->assertSeeHtml("open-load-group', { id: '{$this->g->id}' }")
+            ->assertSeeText('Cupo 30')
+            ->assertDontSeeHtml('data-testid="capacity-G"')
+            ->assertDontSeeHtml('type="number"');
+
+        expect(domOf($page)->querySelectorAll('[data-teacher-section] input'))->toHaveCount(0);
+    });
+
+    it('LV-01: en «Por profesor» el grupo con docente va en la superficie «asignado» y el que no, no', function () {
+        $dom = domOf(currentLoadPage($this->jefe, ['vista' => 'profesor']));
+
+        expect($dom->querySelector('[data-group="'.$this->g->id.'"]')->hasAttribute('data-assigned'))->toBeTrue()
+            ->and($dom->querySelector('[data-group="'.$this->d->id.'"]')->hasAttribute('data-assigned'))->toBeFalse()
+            ->and($dom->querySelector('[data-teacher-section="sin-docente"] [data-missing]')->textContent)->toContain('Sin docente');
+    });
+
+    it('«Por profesor» no agrega consultas a la página', function () {
+        $count = function (array $query) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            currentLoadPage($this->jefe, $query);
+
+            return count(DB::getQueryLog());
+        };
+
+        $count(['vista' => 'profesor']); // calienta lo que se guarda entre cargas
+
+        foreach (range(1, 40) as $n) {
+            $subject = $this->world->subject("VOL-{$n}", "Materia {$n}");
+            $teacher = $this->world->teacher("Docente {$n}");
+            $this->world->group($subject, $this->isc, 'A', 3, [[1, '07:00', '08:00']], ['teacher_id' => $teacher->id]);
+        }
+
+        // Cada docente aporta lo suyo al resolver sus enlaces, igual que en la lista por materia: la cota es la de esa vista.
+        expect($count(['vista' => 'profesor']))->toBe($count([]));
+    });
+
+    it('«Por profesor»: el jefe de otro departamento, el coordinador y el docente no la abren; Subdirección la ve sin controles que escriban', function () {
+        $cb = Department::factory()->create(['code' => 'CB', 'name' => 'Ciencias Básicas']);
+        $jefeCb = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $cb->id])->create();
+        $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->world->campus->id, 'career_id' => $this->isc->id])->create();
+        $docente = User::factory()->withRole(Role::Docente)->create();
+
+        currentLoadPage($jefeCb, ['vista' => 'profesor', 'depto' => 'SC'])->assertForbidden();
+        currentLoadPage($jefeCb, ['vista' => 'profesor'])->assertDontSeeHtml('data-group="'.$this->d->id.'"');
+        currentLoadPage($coordinador, ['vista' => 'profesor'])->assertForbidden();
+        currentLoadPage($docente, ['vista' => 'profesor'])->assertForbidden();
+
+        $page = currentLoadPage(User::factory()->withRole(Role::Subdireccion)->create(), ['vista' => 'profesor', 'depto' => 'SC'])
+            ->assertOk()->assertSeeHtml('data-teacher-section');
+
+        expect(domOf($page)->querySelectorAll('[data-teacher-section] input, [data-teacher-section] [wire\\:click^="setSpace"], [data-teacher-section] [wire\\:change]'))->toHaveCount(0);
     });
 });

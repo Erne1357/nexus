@@ -18,6 +18,7 @@ final readonly class BoardCount
         public int $withoutRoom = 0,
         public int $missing = 0,
         public int $pending = 0,
+        public int $mixedRooms = 0,
     ) {}
 
     /**
@@ -33,6 +34,7 @@ final readonly class BoardCount
             withoutRoom: $statuses->where('withoutRoom', true)->count(),
             missing: $statuses->filter(fn (GroupBoardStatus $status): bool => $status->isMissing())->count(),
             pending: $statuses->filter(fn (GroupBoardStatus $status): bool => $status->isPending() && ! $status->hard)->count(),
+            mixedRooms: $statuses->where('mixedRooms', true)->count(),
         );
     }
 

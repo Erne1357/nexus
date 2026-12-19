@@ -30,7 +30,7 @@ it('el jefe de Servicios Escolares coloca una materia por validar en la retícul
         ->fill('username', 'sara.escolar')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/academic/plans')
         ->click('table [data-pending-plan="IIND-2004"]')
         ->assertPathIs('/academic/plans/'.$plan->id)

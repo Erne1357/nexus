@@ -44,3 +44,17 @@ it('SC-09 solo cuenta como aviso y una regla que no conoce no marca', function (
     expect(CandidateMarks::of(new ValidationResult([candidateViolation('SC-09'), candidateViolation('HC-05')])))->toBe([])
         ->and(CandidateMarks::of(new ValidationResult))->toBe([]);
 });
+
+it('HC-24: el aviso de más de 3 materias distintas solo marca al candidato, sin moverlo de bloque', function () {
+    $marks = CandidateMarks::of(new ValidationResult([candidateViolation('HC-24', hard: false)]));
+
+    expect($marks)->toBe(['materias_distintas'])
+        ->and(array_intersect($marks, [...array_values(CandidateMarks::FINAL_TIER), CandidateMarks::SUBJECT_CAP]))->toBe([]);
+});
+
+it('HC-24: con la regla en Bloquea baja al candidato al bloque final con la marca tope_materias', function () {
+    $marks = CandidateMarks::of(new ValidationResult([candidateViolation('HC-24', hard: true)]));
+
+    expect($marks)->toBe(['tope_materias'])
+        ->and(array_values(CandidateMarks::FINAL_TIER))->not->toContain('tope_materias');
+});

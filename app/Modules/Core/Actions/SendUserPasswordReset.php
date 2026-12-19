@@ -4,6 +4,7 @@ namespace App\Modules\Core\Actions;
 
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\PasswordResetLink;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\PasswordResetTokens;
 use Illuminate\Support\Facades\DB;
@@ -11,8 +12,9 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * «Restablecer contraseña» desde el panel (CF-08, confirmado el 14 de noviembre de 2026): el admin manda el enlace de
- * AC-16 al correo institucional del usuario; el admin nunca ve ni pone una contraseña. Es la base de
+ * «Restablecer y enviar por correo» desde el panel (CF-08, confirmado el 14 de noviembre de 2026): el admin manda el enlace de
+ * AC-16 al correo institucional del usuario; el admin nunca ve ni pone una contraseña (sin correo es CF-10,
+ * ResetUserPasswordToDefault). Es la base de
  * SendPasswordResetLink (las reglas de AC-16, los enlaces de PasswordResetTokens y el correo PasswordResetLink), pero
  * la dispara el admin: dice por qué no (UserAccountRules::resetBlocker(), o que ya se le mandó uno hace menos de un
  * minuto, AC-17) y la bitácora lleva quién lo pidió como causante, a qué correo va y nunca el token. El token lleva al
@@ -23,6 +25,9 @@ use Throwable;
  * el token no debe viajar en la cola (PasswordResetLink no es ShouldQueue). Si el correo falla, borra el token y deja
  * pasar el error, para que se pueda pedir otro; como la bitácora no se edita, deja otra entrada que dice que el correo no
  * salió. Devuelve el correo al que lo mandó.
+ *
+ * D2 (confirmada el 11 de diciembre de 2026): con su envío (`core.password_reset_admin`) apagado la rechaza antes de crear
+ * el token.
  */
 final class SendUserPasswordReset
 {
@@ -36,6 +41,8 @@ final class SendUserPasswordReset
      */
     public function handle(User $user, User $actor): string
     {
+        MailDispatches::ensureEnabled(PasswordResetLink::ADMIN);
+
         [$locked, $token] = DB::transaction(function () use ($user, $actor): array {
             $locked = User::query()->lockForUpdate()->findOrFail($user->getKey());
 
@@ -56,7 +63,7 @@ final class SendUserPasswordReset
         });
 
         try {
-            $locked->notify(new PasswordResetLink($locked->username, $locked->name, $this->tokens->url($locked, $token), $this->tokens->minutes()));
+            $locked->notify(new PasswordResetLink($locked->username, $locked->name, $this->tokens->url($locked, $token), $this->tokens->minutes(), PasswordResetLink::ADMIN));
         } catch (Throwable $exception) {
             $this->tokens->delete($locked);
 

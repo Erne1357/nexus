@@ -13,7 +13,34 @@ use App\Modules\Core\Models\MailConnection;
  */
 final readonly class MailConnectionQuery
 {
+    public const string NO_ACCOUNT = 'No hay cuenta de envío conectada';
+
     public function __construct(private MicrosoftGraph $graph) {}
+
+    /**
+     * CF-08: por qué hoy no sale ningún correo; nulo si puede salir. Solo cuenta con el transporte `microsoft-graph`
+     * (el único que necesita la cuenta conectada): sin conexión, o con una vencida, no hay cuenta de envío.
+     */
+    public function sendingBlocker(): ?string
+    {
+        if ((string) config('mail.default') !== 'microsoft-graph') {
+            return null;
+        }
+
+        $connection = $this->current();
+
+        return $connection === null || $connection->expired_at !== null ? self::NO_ACCOUNT : null;
+    }
+
+    /**
+     * ADR-0024 (punto 4): si el transporte del correo no lo manda de verdad sino que lo escribe completo en el log (`log`)
+     * o lo guarda en memoria (`array`). Con él, un correo no lleva secretos: el enlace de restablecer (PasswordResetLink)
+     * sale sin el enlace y las credenciales temporales (SendTemporaryCredentials, CF-11) no salen.
+     */
+    public static function keepsMailInClear(): bool
+    {
+        return in_array(config('mail.mailers.'.config('mail.default').'.transport'), ['log', 'array'], true);
+    }
 
     public function current(): ?MailConnection
     {

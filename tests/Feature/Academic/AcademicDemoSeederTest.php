@@ -10,6 +10,7 @@ use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Models\SubjectPrerequisite;
+use App\Modules\Academic\Rules\SubjectNameKey;
 use App\Modules\Core\Database\Seeders\DemoTermSeeder;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
@@ -88,4 +89,13 @@ it('no corre en producción', function () {
     expect(Department::withTrashed()->count())->toBe(0)
         ->and(User::query()->count())->toBe(0)
         ->and(Term::query()->count())->toBe(0);
+});
+
+it('EXP-02: el catálogo demo deja a cada materia, también las inactivas y las borradas, con la llave de su nombre', function () {
+    DemoCatalog::seed(['C2']);
+
+    $subjects = Subject::withTrashed()->get(['id', 'name', 'name_key']);
+
+    expect($subjects)->not->toBeEmpty()
+        ->and($subjects->filter(fn (Subject $subject): bool => $subject->name_key !== SubjectNameKey::of($subject->name))->pluck('name')->all())->toBe([]);
 });

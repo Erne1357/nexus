@@ -275,6 +275,7 @@
             "academic.subject.set_teacher_hours",
             "academic.subject.update",
             "academic.subject.view",
+            "academic.subject_equivalences.manage",
             "academic_load.agreement.decide",
             "academic_load.agreement.request",
             "academic_load.agreement.view",

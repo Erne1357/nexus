@@ -2,8 +2,12 @@
 
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Actions\SetRuleState;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Faculty\Models\TeacherPosition;
@@ -297,5 +301,72 @@ it('1.62: con la carga en borrador NO se asigna docente aunque sí se editen hor
     $errors = assignmentErrors(fn () => assignTeacher($this->group, $this->teachers[0], $this->actor));
 
     expect($errors['group'])->toBe(['La carga está en Borrador: los docentes se asignan en Asignación, Ajustes o Re-análisis.'])
+        ->and($this->group->fresh()->teacher_id)->toBeNull();
+});
+
+it('RC-01: HC-09 en Avisa deja asignar a un docente no disponible y lo reporta como aviso', function () {
+    TeacherAvailability::factory()->create(['teacher_id' => $this->teachers[0]->id, 'term_id' => $this->group->term_id, 'day' => 1, 'starts_at' => '10:00', 'ends_at' => '11:00']);
+    RuleSetting::factory()->create(['rule' => 'HC-09', 'state' => RuleState::Warns]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $assignment = assignTeacher($this->group, $this->teachers[0], $this->actor);
+    $validator = app(ScheduleValidator::class);
+    $validator->forget();
+    $soft = $validator->checkTeacher($this->group->fresh(), $this->teachers[0])->forRule('HC-09');
+
+    expect($assignment->teacher_id)->toBe($this->teachers[0]->id)
+        ->and($this->group->fresh()->teacher_id)->toBe($this->teachers[0]->id)
+        ->and($soft)->not->toBeEmpty();
+});
+
+it('HC-09 en Bloquea (de fábrica) impide asignarlo', function () {
+    TeacherAvailability::factory()->create(['teacher_id' => $this->teachers[0]->id, 'term_id' => $this->group->term_id, 'day' => 1, 'starts_at' => '10:00', 'ends_at' => '11:00']);
+
+    $errors = assignmentErrors(fn () => assignTeacher($this->group, $this->teachers[0], $this->actor));
+
+    expect($errors)->toHaveKey('teacher')
+        ->and($this->group->fresh()->teacher_id)->toBeNull();
+});
+
+it('RC-03 y HC-01: SetRuleState rechaza poner HC-01 en Avisa y la asignación sigue vetando el empalme', function () {
+    $rejected = assignmentErrors(fn () => app(SetRuleState::class)->handle($this->actor, 'HC-01', null, RuleState::Warns, 'Quiero probar que se puede.'));
+    app()->forgetInstance(RuleConfig::class);
+    $busy = Group::factory()->create(['term_id' => $this->group->term_id, 'campus_id' => $this->group->campus_id, 'teacher_id' => $this->teachers[0]->id, 'code' => 'F']);
+    GroupSession::factory()->for($busy)->on(1, '11:00', '13:00')->create();
+
+    $errors = assignmentErrors(fn () => assignTeacher($this->group, $this->teachers[0], $this->actor));
+
+    expect($rejected)->not->toBeEmpty()
+        ->and(RuleSetting::query()->where('rule', 'HC-01')->exists())->toBeFalse()
+        ->and($errors)->toHaveKey('teacher')
+        ->and($this->group->fresh()->teacher_id)->toBeNull();
+});
+
+/** Tres grupos de otras tantas materias distintas del docente en el periodo del grupo de la prueba. */
+function assignWithThreeSubjects(Teacher $teacher): void
+{
+    foreach (range(1, 3) as $ignored) {
+        Group::factory()->create(['term_id' => test()->group->term_id, 'campus_id' => test()->group->campus_id, 'teacher_id' => $teacher->id]);
+    }
+}
+
+it('HC-24: asignar un cuarto grupo de otra materia avisa y no impide asignar', function () {
+    assignWithThreeSubjects($this->teachers[0]);
+
+    [$assignment, $notice] = app(AssignTeacher::class)->handleWithNotice($this->group, $this->teachers[0], $this->actor);
+
+    expect($assignment->teacher_id)->toBe($this->teachers[0]->id)
+        ->and($notice)->toContain('4 materias distintas')->toContain('arts. 155 y 156')
+        ->and($this->group->fresh()->teacher_id)->toBe($this->teachers[0]->id);
+});
+
+it('HC-24: con la regla en Bloquea la asignación del cuarto grupo de otra materia se rechaza', function () {
+    assignWithThreeSubjects($this->teachers[0]);
+    app(SetRuleState::class)->handle($this->actor, 'HC-24', null, RuleState::Blocks, 'Prueba de la regla en Bloquea.');
+    app()->forgetInstance(RuleConfig::class);
+
+    $errors = assignmentErrors(fn () => assignTeacher($this->group, $this->teachers[0], $this->actor));
+
+    expect($errors)->toHaveKey('teacher')
         ->and($this->group->fresh()->teacher_id)->toBeNull();
 });

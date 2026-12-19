@@ -46,16 +46,26 @@ final class AppointRole
     ) {}
 
     /**
+     * `$permissionLimit` (CO-14, CO-15) son las claves de permiso de las pestañas que lleva el nombramiento; nulo es todo
+     * lo que el puesto concede. Solo el personal de área lo lleva: con otro puesto, ValidationException bajo `tabs`. Qué
+     * pestañas puede dar quien nombra lo revisa antes UnitTabRules::limitFor().
+     *
+     * @param  list<string>|null  $permissionLimit
+     *
      * @throws ValidationException
      */
-    public function handle(User $user, Role $role, ?Campus $campus, ?OrgUnit $unit, ?string $careerId, CarbonImmutable $from, ?CarbonImmutable $to = null, ?Modality $modality = null): RoleAssignment
+    public function handle(User $user, Role $role, ?Campus $campus, ?OrgUnit $unit, ?string $careerId, CarbonImmutable $from, ?CarbonImmutable $to = null, ?Modality $modality = null, ?array $permissionLimit = null): RoleAssignment
     {
         $validFrom = $from->toDateString();
         $validTo = $to?->toDateString();
 
+        if ($permissionLimit !== null && ($role !== Role::Personal || ! array_is_list($permissionLimit) || ! array_all($permissionLimit, fn (mixed $key): bool => is_string($key)))) {
+            throw ValidationException::withMessages(['tabs' => 'Solo el personal de área lleva pestañas.']);
+        }
+
         $this->ensureFits($role, $campus, $unit, $careerId, $modality, $validFrom, $validTo);
 
-        return DB::transaction(function () use ($user, $role, $campus, $unit, $careerId, $modality, $validFrom, $validTo): RoleAssignment {
+        return DB::transaction(function () use ($user, $role, $campus, $unit, $careerId, $modality, $validFrom, $validTo, $permissionLimit): RoleAssignment {
             $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $locked->is_active) {
@@ -87,6 +97,7 @@ final class AppointRole
                     'modality_id' => $modality?->getKey(),
                     'valid_from' => $validFrom,
                     'valid_to' => $validTo,
+                    'permission_limit' => $permissionLimit,
                 ]));
             } catch (QueryException $exception) {
                 throw $this->seatLost($exception, $locked, $role, $campus, $unit, $careerId, $modality) ?? $exception;
@@ -104,6 +115,7 @@ final class AppointRole
                     'modality_id' => $modality?->getKey(),
                     'valid_from' => $validFrom,
                     'valid_to' => $validTo,
+                    ...($permissionLimit === null ? [] : ['permission_limit' => $permissionLimit]),
                 ]])
                 ->log("Nombró a {$locked->name} como ".$this->labels->one($assignment)->summary);
 

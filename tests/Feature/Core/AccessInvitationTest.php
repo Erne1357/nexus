@@ -25,6 +25,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): la invitación del botón es del envío `core.access_invitation`.
+    mailDispatchOn('core.access_invitation');
     $this->admin = User::factory()->admin()->create();
     $this->user = User::factory()->create(['username' => 'ABCD800101XX1', 'name' => 'Ana Pérez', 'email' => null, 'password' => null, 'must_change_password' => true]);
 });
@@ -207,6 +209,17 @@ describe('aceptar', function () {
             ->and(json_encode([$log->attribute_changes, $log->properties]))->not->toContain('Propia-clave-2027');
 
         $this->get(route('home'))->assertOk();
+    });
+
+    it('AC-08: después de activar, cierra su sesión y vuelve a entrar con su usuario y la contraseña que eligió', function () {
+        $link = invitationLink($this->user);
+
+        $this->post($link, chosenPassword())->assertRedirect(route('home'));
+        $this->post(route('logout'))->assertRedirect();
+        $this->assertGuest();
+
+        $this->post(route('login'), ['username' => 'ABCD800101XX1', 'password' => 'Propia-clave-2027'])->assertSessionHasNoErrors();
+        $this->assertAuthenticatedAs($this->user->fresh());
     });
 
     it('AC-08: una contraseña débil, sin confirmar o igual a la por defecto regresa al formulario del mismo enlace y no habilita', function (Closure $input, string $field) {

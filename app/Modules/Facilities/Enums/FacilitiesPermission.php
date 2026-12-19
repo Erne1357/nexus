@@ -8,7 +8,7 @@ use App\Modules\Core\Authorization\ReadsByAction;
 use App\Modules\Core\Authorization\UnitApplicability;
 
 /**
- * Permisos del módulo Facilities: edificios y salones. La clave es `facilities.<recurso>.<accion>`.
+ * Permisos del módulo Facilities: edificios, salones y el mapa del campus. La clave es `facilities.<recurso>.<accion>`.
  */
 enum FacilitiesPermission: string implements Permission
 {
@@ -20,6 +20,7 @@ enum FacilitiesPermission: string implements Permission
     case RoomView = 'facilities.room.view';
     case RoomCreate = 'facilities.room.create';
     case RoomUpdate = 'facilities.room.update';
+    case MapEdit = 'facilities.map.edit';
 
     public function label(): string
     {
@@ -30,6 +31,7 @@ enum FacilitiesPermission: string implements Permission
             self::RoomView => 'Ver salones',
             self::RoomCreate => 'Dar de alta salones',
             self::RoomUpdate => 'Editar salones y sus bloqueos',
+            self::MapEdit => 'Editar y publicar el mapa del campus',
         };
     }
 

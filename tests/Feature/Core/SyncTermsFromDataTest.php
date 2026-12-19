@@ -90,3 +90,13 @@ it('el selector ofrece desde 2020 y el actual aunque sea anterior (TP-02)', func
 
     expect(app(TermQuery::class)->selectable()->pluck('code')->all())->toBe(['20211', '20201', '20193']);
 });
+
+it('TP-01: un periodo nuevo 20271 se da de alta con las fechas oficiales', function () {
+    kardexWith(['20271']);
+
+    $this->artisan('core:sync-terms-from-data')->assertSuccessful();
+
+    $term = Term::query()->where('code', '20271')->sole();
+    expect($term->starts_on->toDateString())->toBe('2027-01-25')
+        ->and($term->ends_on->toDateString())->toBe('2027-05-28');
+});

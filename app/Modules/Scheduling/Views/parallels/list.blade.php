@@ -48,7 +48,7 @@
                     <tr class="align-top" wire:key="parallels-row-{{ $key($subject) }}" data-testid="parallels-row-{{ $key($subject) }}">
                         <td class="min-w-44">
                             <span class="flex items-center gap-2"><span class="font-mono text-[15px] font-semibold leading-snug">{{ $subject->subject->code }}</span><x-core::campus-tag :campus="$subject->campus" class="desktop:hidden" /></span>
-                            <span class="flex items-center gap-1">{{ $subject->subject->name }}
+                            <span class="flex items-center gap-1"><x-core::subject-link :id="$subject->subject->id" :name="$subject->subject->name" />
                                 @if ($subject->subject->needs_lab)
                                     <x-icon name="o-beaker" class="h-3.5 w-3.5 text-neutral" aria-hidden="true" /><span class="sr-only">(lleva laboratorio)</span>
                                 @endif
@@ -109,7 +109,8 @@
                         <span class="flex items-center gap-2"><x-core::campus-tag :campus="$subject->campus" /><span class="font-mono text-[15px] font-semibold">{{ $subject->subject->code }}</span></span>
                         <x-core::status-badge :tone="$rowState['tone']" :label="$rowState['label']" :icon="$rowState['icon']" />
                     </span>
-                    <span>{{ $subject->subject->name }}</span>
+                    {{-- El renglón apilado es un botón: la materia va como texto (LV-02), sin un enlace dentro de otro control. --}}
+                    <span><x-core::subject-link :id="$subject->subject->id" :name="$subject->subject->name" :link="false" /></span>
                     <span class="flex flex-wrap gap-x-3 text-sm text-neutral">
                         <span>Piden <b class="font-mono font-semibold text-base-content">{{ $subject->requested() }}</b></span>
                         <span>bastan <b class="font-mono font-semibold text-base-content">{{ $subject->suggested() }}</b></span>

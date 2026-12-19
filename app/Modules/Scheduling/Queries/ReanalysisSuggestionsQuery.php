@@ -10,6 +10,7 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Queries\ReanalysisRow;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Demand\Rules\DemandSettings;
 use App\Modules\Demand\Rules\SuggestedGroups;
 use App\Modules\Facilities\Enums\RoomType;
@@ -19,12 +20,14 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\GroupCapacity;
 use App\Modules\Scheduling\Rules\Reanalysis\AdvisorGroup;
 use App\Modules\Scheduling\Rules\Reanalysis\AdvisorRoom;
 use App\Modules\Scheduling\Rules\Reanalysis\AdvisorSession;
 use App\Modules\Scheduling\Rules\Reanalysis\NewGroupBase;
 use App\Modules\Scheduling\Rules\ReanalysisAdvisor;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Validation\Minutes;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -60,7 +63,7 @@ final class ReanalysisSuggestionsQuery
             ->active()
             ->where('term_id', $load->term_id)
             ->where('modality_id', $load->modality_id)
-            ->where('department_id', $load->department_id)
+            ->taughtBy($load->department_id)
             ->where('subject_id', $block->subjectId)
             ->when($campusId === null, fn (Builder $query) => $query->whereNull('campus_id'), fn (Builder $query) => $query->where('campus_id', $campusId))
             ->with([
@@ -88,6 +91,8 @@ final class ReanalysisSuggestionsQuery
         $subject = Subject::withTrashed()->whereKey($block->subjectId)->firstOrFail();
         $larger = $this->largerRooms($load, $subject, $campusId, $groups);
 
+        // HC-05 (RC-01): el salón admite el sobrecupo permitido al subir la capacidad de un grupo.
+        $roomPct = ConflictParameters::roomOverbookingPct(app(RuleConfig::class));
         $advisorGroups = $groups->map(fn (Group $group): AdvisorGroup => new AdvisorGroup(
             id: $group->id,
             code: $group->code,
@@ -103,12 +108,15 @@ final class ReanalysisSuggestionsQuery
             ))->all(),
             held: (int) ($held[$group->id] ?? 0),
             teacherName: $group->teacher?->name,
+            teacherId: $group->teacher_id,
+            departmentId: $group->teachingDepartmentId(),
+            roomOverbookingPct: $roomPct,
         ))->all();
 
         $seats = AdvisorGroup::seatsByCareer($advisorGroups);
 
         return new ReanalysisSuggestions(
-            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId)),
+            suggestions: $this->advisor->advise($block->rows, $advisorGroups, $careerCodes, $settings, $this->opening($block, $subject, $campusId), app(RuleConfig::class)),
             groups: $advisorGroups,
             models: $groups->keyBy('id')->all(),
             seats: $seats,
@@ -138,6 +146,7 @@ final class ReanalysisSuggestionsQuery
         }
         $days = $roomed->flatMap(fn (Group $group) => $group->sessions->pluck('day'))->unique()->values()->all();
         $needsLab = (bool) $subject->needs_lab;
+        $config = app(RuleConfig::class); // HC-06 (RC-01): los tipos de espacio de práctica son un parámetro.
         $rooms = Room::query()
             ->where('campus_id', $campusId)
             ->where('is_active', true)
@@ -181,7 +190,7 @@ final class ReanalysisSuggestionsQuery
 
                 $larger[$session->id] = $rooms
                     ->filter(fn (Room $room): bool => $room->capacity > $session->room->capacity
-                        && ($practice ? $room->type->isPracticeSpace() : $room->type === RoomType::Aula)
+                        && ($practice ? ConflictParameters::isPracticeSpace($config, $room->type) : $room->type === RoomType::Aula)
                         && ! ($busy[$room->id] ?? collect())->contains(fn (object $row): bool => $row->id !== $session->id && $overlaps($row))
                         && ! ($blocks[$room->id] ?? collect())->contains($overlaps)
                         && ! ($loans[$room->id] ?? collect())->contains(fn (object $row): bool => $row->group_id !== $group->id && $overlaps($row)))
@@ -189,7 +198,7 @@ final class ReanalysisSuggestionsQuery
                         $room->id,
                         $room->code,
                         $room->capacity,
-                        $room->department_id !== null && $room->department_id !== $group->department_id ? ($room->department?->name ?? 'su departamento') : null,
+                        RoomOwnership::needsLoan($room->department_id, $group) ? ($room->department?->name ?? 'su departamento') : null,
                     ))
                     ->sort(fn (AdvisorRoom $a, AdvisorRoom $b): int => [$a->loanFrom !== null, $a->capacity, $a->code] <=> [$b->loanFrom !== null, $b->capacity, $b->code])
                     ->values()

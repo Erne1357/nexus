@@ -28,11 +28,12 @@
                     @php
                         $slot = $draft->slots[$index];
                     @endphp
-                    <li @class(['inline-flex items-center gap-1.5 rounded-field border px-2.5 py-1 text-sm', 'border-info/40 bg-info/10' => $slot->keeps, 'border-base-300 bg-base-100' => ! $slot->keeps]) wire:key="tile-{{ $index }}"
+                    {{-- LV-01: el grupo que se queda con docente va «asignado» (lila); sin docente, el tinte de «ya existe». --}}
+                    <li @class(['inline-flex items-center gap-1.5 rounded-field border px-2.5 py-1 text-sm', 'border-assigned-border/45 bg-assigned' => $slot->keeps?->hasTeacher(), 'border-info/40 bg-info/10' => $slot->keeps && ! $slot->keeps->hasTeacher(), 'border-base-300 bg-base-100' => ! $slot->keeps]) wire:key="tile-{{ $index }}"
                         title="{{ $slot->keeps ? 'Ya existe: grupo '.$slot->keeps->code.' de '.$draft->code($slot->ownerCareerId) : 'Nace nuevo, sin horario' }}" data-testid="parallels-slot-{{ $index }}">
                         <span class="font-mono font-semibold">{{ $draft->code($slot->ownerCareerId) }}</span>
                         @if ($slot->keeps)
-                            <span class="font-mono font-semibold">{{ $slot->keeps->code }}</span>
+                            <span @class(['font-mono font-semibold', \App\Modules\Core\Support\AssignedSurface::KEY => $slot->keeps->hasTeacher()])>{{ $slot->keeps->code }}</span>
                             @if ($slot->keeps->minutes > 0)
                                 <span class="text-neutral">· {{ $duration($slot->keeps->minutes) }}</span>
                             @endif
@@ -66,7 +67,7 @@
                         <p class="font-semibold">{{ $draft->slotName($index) }}</p>
                         <p class="text-[12.5px] text-neutral">
                             @if ($slot->keeps)
-                                Es el grupo <b class="font-mono text-base-content">{{ $slot->keeps->code }}</b> de {{ $draft->code($slot->keeps->ownerCareerId) }}{{ $slot->keeps->minutes > 0 ? ' · '.$duration($slot->keeps->minutes).' colocadas' : ' · sin horario' }}{{ $slot->keeps->hasTeacher() ? ' · con docente' : '' }}{{ $slot->keeps->vetoed !== null ? ' · con una solicitud de cambio abierta' : '' }}
+                                Es el grupo <b @class(['font-mono', 'text-base-content' => ! $slot->keeps->hasTeacher(), \App\Modules\Core\Support\AssignedSurface::KEY => $slot->keeps->hasTeacher()])>{{ $slot->keeps->code }}</b> de {{ $draft->code($slot->keeps->ownerCareerId) }}{{ $slot->keeps->minutes > 0 ? ' · '.$duration($slot->keeps->minutes).' colocadas' : ' · sin horario' }}{{ $slot->keeps->hasTeacher() ? ' · con docente' : '' }}{{ $slot->keeps->vetoed !== null ? ' · con una solicitud de cambio abierta' : '' }}
                             @else
                                 Nuevo, sin horario
                             @endif

@@ -15,7 +15,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
 
 /**
  * Pone la foto de la credencial de un alumno (CO-06, C1): la normaliza (3:4, 600×800), la guarda como
- * `<AAAA>/<número de control>.jpg` y mueve la anterior a `_anteriores/` sin borrarla. Deja bitácora sobre el alumno,
+ * `<AAAA>/<número de control>.jpg` (o `sin-anio/<número de control>.jpg` si el número no trae año, AC-20) y mueve la anterior a `_anteriores/` sin borrarla. Deja bitácora sobre el alumno,
  * «Cambió la foto de la credencial», sin la imagen, y avisa con StudentPhotoChanged al terminar. Quién puede lo decide
  * StudentPolicy::managePhotos.
  */
@@ -26,14 +26,10 @@ final class SetStudentPhoto
     /**
      * @param  UploadedFile|string  $file  el archivo subido o la ruta de uno en disco (el lote en ZIP)
      *
-     * @throws ValidationException si el número de control no trae el año de ingreso o la imagen no sirve
+     * @throws ValidationException si la imagen no sirve o el disco no deja guardarla
      */
     public function handle(Student $student, UploadedFile|string $file, User $by): void
     {
-        if (StudentPhotos::yearFolder($student->control_number) === null) {
-            throw ValidationException::withMessages(['photo' => 'Su número de control no trae el año de ingreso: no se le puede guardar la foto.']);
-        }
-
         $path = $file instanceof UploadedFile ? (string) $file->getRealPath() : $file;
 
         try {

@@ -1,17 +1,26 @@
 <?php
 
+use App\Modules\Academic\Models\Department;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\AcademicLoad\Models\LoadSnapshot;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Actions\SyncScheduleConflicts;
 use App\Modules\Scheduling\Events\ScheduleConflictsSynced;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 
@@ -152,4 +161,148 @@ it('schedule_conflicts.campus_id admite nulo: es el campus del grupo, un filtro 
         ->value('is_nullable');
 
     expect($nullable)->toBe('YES');
+});
+
+it('la hora del último recálculo se guarda al confirmar: si la transacción que lo envuelve se revierte, no queda', function () {
+    $key = SyncScheduleConflicts::stampKey($this->term->id, $this->modality->id);
+
+    try {
+        DB::transaction(function () use ($key): void {
+            syncConflicts();
+
+            expect(Cache::has($key))->toBeFalse();
+
+            throw new RuntimeException('se revierte');
+        });
+    } catch (RuntimeException) {
+    }
+
+    expect(Cache::has($key))->toBeFalse();
+
+    syncConflicts();
+
+    expect(Cache::has($key))->toBeTrue();
+});
+
+/** Una carga del grupo en el estado dado; con foto de configuración si es publicada y se da. */
+function loadOfGroup(Group $group, LoadStatus $status, ?array $ruleConfig = null): AcademicLoad
+{
+    $load = AcademicLoad::factory()->create([
+        'term_id' => test()->term->id, 'modality_id' => test()->modality->id, 'department_id' => $group->teachingDepartmentId(),
+        'status' => $status, 'current_version' => 1,
+    ]);
+
+    if ($ruleConfig !== null) {
+        LoadSnapshot::factory()->create(['academic_load_id' => $load->id, 'version' => 1, 'rule_config' => $ruleConfig]);
+    }
+
+    return $load;
+}
+
+function hoursGroup(): Group
+{
+    $group = syncGroup();
+    GroupSession::factory()->for($group)->on(1, '07:00', '11:00')->create();
+
+    return $group;
+}
+
+function openHoursConflict(Group $group): ScheduleConflict
+{
+    return ScheduleConflict::factory()->create(['term_id' => test()->term->id, 'group_id' => $group->id, 'modality_id' => test()->modality->id, 'campus_id' => test()->campus->id, 'rule' => 'HC-12', 'department_id' => $group->teachingDepartmentId()]);
+}
+
+it('RC-01, C7: HC-12 de fábrica se guarda como aviso y al apagarla se resuelve en las cargas vivas', function () {
+    hoursGroup();
+    syncConflicts();
+
+    expect(ScheduleConflict::query()->where('rule', 'HC-12')->sole()->severity->value)->toBe('soft');
+
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'department_id' => null, 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+    $counts = syncConflicts();
+
+    expect($counts['resolved'])->toBeGreaterThan(0)
+        ->and(ScheduleConflict::query()->where('rule', 'HC-12')->sole()->resolved_at)->not->toBeNull();
+});
+
+it('RC-01: una fila abierta de antes con severidad dura se actualiza a aviso con el estado de fábrica', function () {
+    $group = hoursGroup();
+    syncConflicts();
+    DB::table('schedule_conflicts')->where('rule', 'HC-12')->update(['severity' => 'hard']);
+
+    syncConflicts();
+
+    expect(ScheduleConflict::query()->where('rule', 'HC-12')->sole())->severity->value->toBe('soft')->resolved_at->toBeNull();
+});
+
+it('RC-05: no toca las filas de una carga publicada y sí recalcula las de una viva', function () {
+    $published = hoursGroup();
+    loadOfGroup($published, LoadStatus::Published, RuleConfig::factory()->snapshot());
+    $frozenRow = openHoursConflict($published);
+    $related = $frozenRow->related;
+    $severity = $frozenRow->severity;
+
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'department_id' => null, 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+    // La foto sigue con HC-12 en aviso; la fila viva de otro departamento se resuelve con la configuración nueva.
+    $live = syncGroup(['teaching_department_id' => Department::factory()->create()->id]);
+    GroupSession::factory()->for($live)->on(2, '07:00', '11:00')->create();
+    openHoursConflict($live);
+    loadOfGroup($live, LoadStatus::Staffing);
+
+    syncConflicts();
+
+    expect($frozenRow->fresh())->resolved_at->toBeNull()->related->toBe($related)->severity->toBe($severity)
+        ->and(ScheduleConflict::query()->where('group_id', $published->id)->count())->toBe(1)
+        ->and(ScheduleConflict::query()->where('group_id', $live->id)->where('rule', 'HC-12')->whereNull('resolved_at')->count())->toBe(0);
+});
+
+it('RC-05: un grupo de una carga publicada sin fila previa no abre filas nuevas aunque la configuración viva difiera de la foto', function () {
+    $published = hoursGroup();
+    $snapshot = RuleConfig::factory()->snapshot();
+    $snapshot['base']['HC-12'] = RuleState::Blocks->value;
+    loadOfGroup($published, LoadStatus::Published, $snapshot);
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'department_id' => null, 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $counts = syncConflicts();
+
+    expect($counts['opened'])->toBe(0)
+        ->and(ScheduleConflict::query()->where('group_id', $published->id)->count())->toBe(0);
+});
+
+it('RC-05, C12: una carga publicada que se reabre se recalcula con la configuración viva', function () {
+    $group = hoursGroup();
+    $load = loadOfGroup($group, LoadStatus::Published, RuleConfig::factory()->snapshot());
+    openHoursConflict($group);
+    RuleSetting::factory()->create(['rule' => 'HC-12', 'department_id' => null, 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+    syncConflicts();
+
+    expect(ScheduleConflict::query()->where('rule', 'HC-12')->sole()->resolved_at)->toBeNull();
+
+    $load->update(['status' => LoadStatus::Adjusting]);
+    syncConflicts();
+
+    expect(ScheduleConflict::query()->where('rule', 'HC-12')->sole()->resolved_at)->not->toBeNull();
+});
+
+it('HC-24: SyncScheduleConflicts guarda el aviso de las cuatro materias distintas como aviso y, con la regla en Bloquea, como choque duro', function () {
+    $teacher = Teacher::factory()->create();
+    TeacherPosition::factory()->for($teacher)->tiempoCompleto()->create();
+    collect(range(1, 4))->each(fn () => syncGroup(['teacher_id' => $teacher->id]));
+
+    syncConflicts();
+    $warned = ScheduleConflict::query()->where('rule', 'HC-24')->whereNull('resolved_at')->get();
+
+    RuleSetting::factory()->create(['rule' => 'HC-24', 'state' => RuleState::Blocks, 'department_id' => null]);
+    app()->forgetInstance(RuleConfig::class);
+    syncConflicts();
+    $blocked = ScheduleConflict::query()->where('rule', 'HC-24')->whereNull('resolved_at')->get();
+
+    expect($warned)->toHaveCount(4)
+        ->and($warned->pluck('severity.value')->unique()->all())->toBe(['soft'])
+        ->and($blocked)->toHaveCount(4)
+        ->and($blocked->pluck('severity.value')->unique()->all())->toBe(['hard']);
 });

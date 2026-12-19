@@ -221,7 +221,7 @@ final class ReanalysisRepublicationDemoSeeder extends Seeder
             DB::beginTransaction();
 
             try {
-                app(UnassignTeacher::class)->handle($group, $head, self::CANCEL_REASON);
+                app(UnassignTeacher::class)->handle($group, $head, self::CANCEL_REASON, notify: false);
                 $result = $changes->cancelGuarded($group, $head);
                 $result === true ? DB::commit() : DB::rollBack();
             } catch (Throwable $exception) {
@@ -366,7 +366,7 @@ final class ReanalysisRepublicationDemoSeeder extends Seeder
             }
 
             try {
-                app(AssignTeacher::class)->handle($group->fresh(), $teacher, $head, $reason);
+                app(AssignTeacher::class)->handle($group->fresh(), $teacher, $head, $reason, notify: false);
 
                 return true;
             } catch (ValidationException $exception) {

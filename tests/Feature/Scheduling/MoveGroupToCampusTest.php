@@ -10,9 +10,12 @@ use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Scheduling\Actions\MoveGroupToCampus;
@@ -283,4 +286,24 @@ it('MS25: un préstamo de salón vivo de otro grupo no detiene el cambio', funct
     InterdepartmentalAgreement::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->c2->id]);
 
     expect(moveGroup()->campus_id)->toBe($this->c1->id);
+});
+
+it('HC-13, RC-01: con Apagado cambia el grupo a un campus donde no se ofrece la carrera; el campus inactivo se sigue rechazando', function () {
+    CareerCampus::query()->where('campus_id', $this->c1->id)->update(['is_active' => false]);
+    RuleSetting::factory()->create(['rule' => 'HC-13', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(moveGroup()->campus_id)->toBe($this->c1->id);
+
+    $this->c2->update(['is_active' => false]);
+
+    expect(fn () => moveGroup($this->c2))->toThrow(ValidationException::class, 'Campus II está inactivo');
+});
+
+it('HC-13, RC-01: con Bloquea el campus sin la oferta se rechaza', function () {
+    CareerCampus::query()->where('campus_id', $this->c1->id)->update(['is_active' => false]);
+    RuleSetting::factory()->create(['rule' => 'HC-13', 'state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(fn () => moveGroup())->toThrow(ValidationException::class, '(HC-13)');
 });

@@ -3,6 +3,7 @@
 namespace App\Modules\Academic\Console;
 
 use App\Modules\Academic\Actions\MarkCurrentSpecialties;
+use App\Modules\Academic\Console\Concerns\ReadsCuratedSiiPlans;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Schema;
  */
 final class MarkCurrentSpecialtiesCommand extends Command
 {
+    use ReadsCuratedSiiPlans;
+
     protected $signature = 'academic:mark-current-specialties {--dry-run : Solo cuenta lo que cambiaría}';
 
     protected $description = 'Activa las especialidades más recientes de cada plan según el SII y desactiva las demás';
@@ -29,7 +32,7 @@ final class MarkCurrentSpecialtiesCommand extends Command
             return self::FAILURE;
         }
 
-        $planFor = $this->planFor();
+        $planFor = $this->curatedPlans();
 
         if ($planFor === []) {
             $this->error('No se encontró el curado de planes (planes.csv).');
@@ -72,36 +75,5 @@ final class MarkCurrentSpecialtiesCommand extends Command
         }
 
         return self::SUCCESS;
-    }
-
-    /**
-     * «carrera/retícula» del SII → clave del plan de Nexus, del curado.
-     *
-     * @return array<string, string>
-     */
-    private function planFor(): array
-    {
-        $path = app_path('Modules/Imports/Sii/Curated/planes.csv');
-        $stream = is_file($path) ? fopen($path, 'r') : false;
-
-        if ($stream === false) {
-            return [];
-        }
-
-        $header = fgetcsv($stream, escape: '') ?: [];
-        $map = [];
-
-        while (($values = fgetcsv($stream, escape: '')) !== false) {
-            if ($values === [null] || count($values) < count($header)) {
-                continue;
-            }
-
-            $row = array_combine($header, array_slice($values, 0, count($header)));
-            $map[trim($row['sii_carrera']).'/'.trim($row['sii_reticula'])] = trim($row['plan']);
-        }
-
-        fclose($stream);
-
-        return $map;
     }
 }

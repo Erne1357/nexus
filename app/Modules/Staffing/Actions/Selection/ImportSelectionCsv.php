@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  * docente activo, calcula su escalón, agrega al final (`appended`) a los docentes activos con adscripción al
  * departamento que el CSV no trae y recalcula el orden y los turnos. Un nombre sin empate, o dos renglones que empatan
  * con el mismo docente, quedan sin docente (`unresolved`) y bloquean publicar hasta resolverlos a mano. Un CSV sin
- * renglones válidos no toca la cola y devuelve sus errores.
+ * renglones válidos no toca la cola y devuelve sus errores. Con el orden fijo del departamento (SEL-22) no se importa.
  *
  * Toma primero el candado de la selección (`staffing_selection:{id}`) porque recalcula el orden.
  */
@@ -45,6 +45,11 @@ final class ImportSelectionCsv
 
             if ($selection->status !== SelectionStatus::Draft) {
                 throw ValidationException::withMessages(['status' => 'Solo se importa el CSV mientras la selección está en borrador.']);
+            }
+
+            // SEL-22: el orden fijo del departamento no sale del CSV; para volver al orden por criterios se vacía la cola.
+            if ($selection->hasFixedOrder()) {
+                throw ValidationException::withMessages(['status' => 'La selección tiene el orden fijo del departamento (SEL-22): el CSV no aplica. Para volver al orden por criterios, vacía su cola con un paquete de datos.']);
             }
 
             $before = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();

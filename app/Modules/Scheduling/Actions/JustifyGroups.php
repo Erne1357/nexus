@@ -51,7 +51,7 @@ final class JustifyGroups
         }
 
         $groups = Group::query()
-            ->with(['campus', 'department' => fn ($query) => $query->withTrashed()])
+            ->with(['campus', 'department' => fn ($query) => $query->withTrashed(), 'teachingDepartment' => fn ($query) => $query->withTrashed()])
             ->whereKey($groupIds)
             ->get()
             ->keyBy('id');
@@ -68,7 +68,7 @@ final class JustifyGroups
                 }
 
                 if (! Gate::forUser($actor)->allows('justify', $group)) {
-                    $skipped[] = ['code' => $group->code, 'reason' => "Lo justifica quien cierra la carga de {$group->department?->name}."];
+                    $skipped[] = ['code' => $group->code, 'reason' => 'Lo justifica quien cierra la carga de '.($group->teachingDepartment ?? $group->department)?->name.'.'];
 
                     continue;
                 }

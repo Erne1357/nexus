@@ -67,7 +67,7 @@ final class StaffStep implements SiiStep
             $d = $staff[$rfc] ?? null;
             $d2 = $staff2[$rfc] ?? null;
             $type = self::typeOf($d);
-            $existing = User::query()->where('username', $rfc)->first();
+            $existing = User::query()->whereUsername($rfc)->first();
             $untyped += $type === null ? 1 : 0;
 
             $name = $existing?->name ?? TeacherRoster::personName($d, $d2);

@@ -1,12 +1,11 @@
 <?php
 
-use App\Modules\Academic\Actions\SetSubjectRequiredSpace;
-use App\Modules\Academic\Enums\RequiredSpace;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Livewire\Concerns\WithModalityScope;
 use App\Modules\Core\Queries\KeyLookup;
-use App\Modules\Scheduling\Actions\SetGroupCapacity;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\Validation\MarkGroupsReviewed;
 use App\Modules\Staffing\Actions\Validation\ResolveLoadObservation;
@@ -14,12 +13,13 @@ use App\Modules\Staffing\Actions\Validation\UnmarkGroupReviewed;
 use App\Modules\Staffing\Actions\Validation\ValidateDepartmentLoad;
 use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\LoadObservation;
+use App\Modules\Staffing\Queries\ClosingStripQuery;
 use App\Modules\Staffing\Queries\CurrentLoad;
-use App\Modules\Staffing\Queries\CurrentLoadQuery;
+use App\Modules\Staffing\Queries\CurrentLoadGroup;
+use App\Modules\Staffing\Queries\CurrentLoadSubject;
 use App\Modules\Staffing\Queries\DepartmentLoadReview;
 use App\Modules\Staffing\Queries\DepartmentLoadReviewQuery;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -31,11 +31,11 @@ use Mary\Traits\Toast;
 /**
  * Validar la carga del departamento (tarea 1.94, VC-02 y VC-03; maqueta 2-depto-b «Tabla de revisión»): el jefe y el
  * JPD revisan grupo por grupo la carga actual de su departamento (marcan «revisado» uno, varios o con el teclado),
- * corrigen en el cajón del grupo (lo que corrigen queda revisado, VC-S3), atienden las observaciones de las
+ * corrigen en el cajón del grupo (lo que corrigen queda revisado, VC-S3; si el grupo cambia después de revisarlo dice «Cambió», VC-08), atienden las observaciones de las
  * coordinaciones y validan, con confirmación si quedan grupos sin revisar. Lee con DepartmentLoadReviewQuery y escribe
  * con las Actions de Staffing/Validation, que no autorizan: cada método vuelve a revisar el departamento con
  * DepartmentLoadReviewQuery::departmentsFor (StaffingPermission::LoadValidationDepartment con el departamento, en todos
- * sus campus, VC-S1). Cambiar el espacio de la materia y el cupo copia la autorización de «Carga actual». No se oculta
+ * sus campus, VC-S1). El espacio de la materia y el cupo se cambian en el cajón del grupo (`staffing::components.current-load-drawer`, 1.226). No se oculta
  * con la carga académica (VC-01) y validar no bloquea nada (VC-04).
  */
 new #[Title('Validar la carga')] class extends Component
@@ -64,13 +64,6 @@ new #[Title('Validar la carga')] class extends Component
 
     #[Url]
     public string $q = '';
-
-    /**
-     * El cupo escrito en cada grupo (id → texto).
-     *
-     * @var array<string, string>
-     */
-    public array $capacities = [];
 
     public bool $showValidate = false;
 
@@ -124,7 +117,7 @@ new #[Title('Validar la carga')] class extends Component
 
     public function updatedDepto(Actor $context, DepartmentLoadReviewQuery $query): void
     {
-        $this->reset('carrera', 'q', 'capacities', 'showValidate', 'showResolve', 'resolvingId', 'resolutionNote');
+        $this->reset('carrera', 'q', 'showValidate', 'showResolve', 'resolvingId', 'resolutionNote');
         $this->estado = 'todos';
         $this->resolveScope($context, $query);
     }
@@ -144,6 +137,47 @@ new #[Title('Validar la carga')] class extends Component
     {
         $this->estado = $this->estado === $state ? 'todos' : $state;
         $this->updatedEstado();
+    }
+
+    /**
+     * Un enlace de «Lo que falta» del panel: deja a la vista justo esos grupos (todo el departamento, sin otros filtros).
+     * `por-revisar` es «Por revisar» y `cambiaron` «Cambiaron después de revisarlos» (VC-08); los demás son los valores de `estado`. Tocarlo otra vez quita el filtro.
+     */
+    public function showMissing(string $key): void
+    {
+        $this->q = '';
+        $this->carrera = '';
+
+        if ($key === 'por-revisar' || $key === 'cambiaron') {
+            $this->estado = 'todos';
+            $this->revision = $this->revision === $key && $key === 'cambiaron' ? 'todos' : $key;
+
+            return;
+        }
+
+        $this->revision = 'todos';
+        $this->toggleEstado($key);
+    }
+
+    /**
+     * VC-03: «Marcar revisados los N» de una materia. Se vuelve a armar lo que la pantalla muestra: solo vale si todo lo
+     * visible es de una sola materia, y marca los grupos por revisar de esa lista (del departamento y no cancelados).
+     */
+    public function markSubject(DepartmentLoadReviewQuery $query, MarkGroupsReviewed $mark): void
+    {
+        $board = $this->board($query);
+        $segment = $this->revision === '' ? 'todos' : $this->revision;
+        $ids = $board->subjectBatchIds($segment, $this->estado, $this->carrera, $this->q);
+
+        if ($ids === []) {
+            return;
+        }
+
+        $count = $mark->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, (string) $this->departmentId, $ids);
+
+        if ($count > 0) {
+            $this->success($count === 1 ? 'Grupo marcado como revisado' : "{$count} grupos marcados como revisados");
+        }
     }
 
     /** «Ver grupos» de una observación: busca la materia y muestra todos sus grupos, revisados o no. */
@@ -186,60 +220,12 @@ new #[Title('Validar la carga')] class extends Component
         }
     }
 
-    /** VC-S3: el cajón del grupo guardó algo (horario, salón, cupo, espacio o docente): corregirlo lo deja revisado. */
+    /**
+     * El cajón del grupo guardó algo: la página solo se vuelve a pintar. Marcar el grupo revisado (VC-S3) y renovar su huella
+     * (VC-08) lo hace el propio cajón al guardar en modo revisión (`reviewing`), una sola vez.
+     */
     #[On('current-load-changed')]
-    public function corrected(?string $groupId = null): void
-    {
-        if ($groupId === null || $this->departmentId === null) {
-            return;
-        }
-
-        $this->authorizedScope(app(DepartmentLoadReviewQuery::class));
-        app(MarkGroupsReviewed::class)->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, $this->departmentId, [$groupId]);
-    }
-
-    /** Cambia el tipo de espacio de una materia (SEL-17), con la autorización de «Carga actual». */
-    public function setSpace(string $subjectId, string $space, CurrentLoadQuery $query, SetSubjectRequiredSpace $action, DepartmentLoadReviewQuery $scope): void
-    {
-        $this->authorizedScope($scope);
-        $subject = $query->subjectOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $subjectId);
-        $this->authorize('setSpace', $subject);
-
-        $choice = RequiredSpace::tryFrom($space);
-        abort_if($choice === null, 422);
-
-        $subject = $action->handle($subject, $choice, Auth::user());
-
-        $this->success('Tipo de espacio guardado', e("{$subject->code} · {$choice->label()}. Aplica a todos sus grupos."));
-    }
-
-    /** Guarda el cupo de un grupo (HC-05, HC-07; GroupPolicy::setCapacity, VC-05), con la autorización de «Carga actual». */
-    public function saveCapacity(string $groupId, CurrentLoadQuery $query, SetGroupCapacity $action, DepartmentLoadReviewQuery $scope): void
-    {
-        $this->authorizedScope($scope);
-        $group = $query->groupOrFail((string) $this->termId, (string) $this->modalityId, $this->departmentId, $groupId, null);
-        $this->authorize('setCapacity', $group);
-
-        $this->resetErrorBag("capacities.{$group->id}");
-        $value = trim((string) ($this->capacities[$group->id] ?? ''));
-
-        if (! ctype_digit($value)) {
-            $this->addError("capacities.{$group->id}", 'Escribe un número entero de lugares.');
-
-            return;
-        }
-
-        try {
-            $group = $action->handle($group, (int) $value, Auth::user());
-        } catch (ValidationException $e) {
-            $this->addError("capacities.{$group->id}", (string) collect($e->errors())->flatten()->first());
-
-            return;
-        }
-
-        $this->capacities[$group->id] = (string) $group->capacity;
-        $this->success('Cupo guardado', e("Grupo {$group->code}: {$group->capacity} lugares."));
-    }
+    public function refreshAfterDrawer(): void {}
 
     /** VC-02: abre «Marcar atendida» de una observación pendiente de este departamento. */
     public function openResolve(string $observationId, DepartmentLoadReviewQuery $query): void
@@ -302,7 +288,7 @@ new #[Title('Validar la carga')] class extends Component
         $this->success('Carga validada', 'Si después cambia, puedes volver a validar.');
     }
 
-    public function with(DepartmentLoadReviewQuery $query): array
+    public function with(DepartmentLoadReviewQuery $query, EntityLinkUrls $links): array
     {
         $scope = ['modalityOptions' => $this->modalityOptions(), 'shownModality' => $this->requiredModality()];
 
@@ -314,23 +300,19 @@ new #[Title('Validar la carga')] class extends Component
         $board = $this->board($query);
         $segment = $this->revision === '' ? 'todos' : $this->revision;
         $rows = $board->rows($segment, $this->estado, $this->carrera, $this->q);
-        $gate = Gate::forUser(Auth::user());
-        $spaceAllowed = [];
-        $manageAllowed = [];
-
-        foreach ($rows as $line) {
-            $spaceAllowed[$line['subject']->subject->getKey()] ??= $gate->allows('setSpace', $line['subject']->subject);
-            $manageAllowed[$line['row']->group->getKey()] = $gate->allows('setCapacity', $line['row']->group);
-            $this->capacities[$line['row']->group->getKey()] ??= (string) $line['row']->group->capacity;
-        }
-
-        $chips = ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'];
+        $this->primeLinks($links, $rows);
         $counts = $board->segmentCounts();
+        $subjectBatchIds = $board->subjectBatchIds($segment, $this->estado, $this->carrera, $this->q);
         $segments = [];
 
         foreach (['por-revisar' => 'Por revisar', 'revisados' => 'Revisados', 'con-observacion' => 'Con observación', 'todos' => 'Todos'] as $id => $label) {
             $segments[] = ['id' => $id, 'label' => $label, 'count' => $counts[$id]];
         }
+
+        // La tabla va por semestre (encabezados de la maqueta); dentro de cada uno, el orden de la carga.
+        $indexed = array_map(null, array_keys($rows), $rows);
+        usort($indexed, fn (array $a, array $b): int => [$a[1]['row']->group->semester ?? 99, $a[0]] <=> [$b[1]['row']->group->semester ?? 99, $b[0]]);
+        $rows = array_column($indexed, 1);
 
         $careerCodes = $board->load->careers();
         $careerLines = [];
@@ -343,19 +325,49 @@ new #[Title('Validar la carga')] class extends Component
             ...$scope,
             'board' => $board,
             'rows' => $rows,
-            'chips' => $chips,
             'segments' => $segments,
             'pendingIds' => array_slice($board->pendingIds($segment, $this->estado, $this->carrera, $this->q), 0, 500),
-            'spaceAllowed' => $spaceAllowed,
-            'manageAllowed' => $manageAllowed,
             'careerLines' => $careerLines,
-            'careerOptions' => collect($careerCodes)->map(fn ($name, $code): array => ['id' => $code, 'name' => $name])->values()->all(),
+            'careerGroups' => $board->careerGroups(),
+            'missing' => $board->missingCounts(),
+            'subjectBatch' => count($subjectBatchIds),
+            'subjectBatchAgain' => $board->allChanged($subjectBatchIds),
             'pendingGroups' => $board->total() - $board->reviewed(),
             'pendingObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => $observation->isPending())),
             'resolvedObservations' => array_values(array_filter($board->observations, fn (LoadObservation $observation): bool => ! $observation->isPending())),
-            'chipCounts' => collect($chips)->map(fn (string $label, string $key): int => $board->load->count($key))->all(),
             'activeSegment' => $segment,
+            'multiCampus' => $board->load->campusCount() > 1,
+            'estateLabels' => ['sin_docente' => 'Sin docente', 'sin_salon' => 'Sin salón', 'choque' => 'Con choque', 'sin_espacio' => 'Espacio sin marcar'],
+            'semesterCounts' => collect($rows)->countBy(fn (array $line): string => (string) ($line['row']->group->semester ?? 'none'))->all(),
+            'reviewByTeacher' => $this->reviewByTeacherLink($board),
         ];
+    }
+
+    /** El enlace «Revisar por docente» de la franja de cierre (VC-07), solo si esa persona puede usarlo; null si no. */
+    private function reviewByTeacherLink(DepartmentLoadReview $board): ?string
+    {
+        $load = $board->load->load;
+
+        if ($load === null) {
+            return null;
+        }
+
+        $strip = app(ClosingStripQuery::class)->of(app(Actor::class), $load);
+        $link = collect($strip['links'] ?? [])->firstWhere('label', 'Revisar por docente');
+
+        return $link === null ? null : route($link['route'], $link['query'] ?? []);
+    }
+
+    /**
+     * Prepara de una vez los enlaces de lo que se ve (LV-02): sin esto cada docente, salón y materia se resolvería solo.
+     *
+     * @param  list<array{subject: CurrentLoadSubject, row: CurrentLoadGroup}>  $rows
+     */
+    private function primeLinks(EntityLinkUrls $links, array $rows): void
+    {
+        $links->prime(EntityType::Subject, array_map(fn (array $line): string => $line['subject']->subject->getKey(), $rows));
+        $links->prime(EntityType::Teacher, array_map(fn (array $line): ?string => $line['row']->group->teacher_id, $rows));
+        $links->prime(EntityType::Room, array_merge(...array_map(fn (array $line): array => array_column($line['row']->chips, 'roomId'), $rows)));
     }
 
     /**
@@ -384,7 +396,7 @@ new #[Title('Validar la carga')] class extends Component
             Group::query()->active()
                 ->where('groups.term_id', $this->termId)
                 ->where('groups.modality_id', $this->modalityId)
-                ->where('groups.department_id', $this->departmentId),
+                ->taughtBy($this->departmentId),
             $id,
         );
 

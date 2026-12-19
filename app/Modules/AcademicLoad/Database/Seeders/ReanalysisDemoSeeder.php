@@ -193,8 +193,8 @@ final class ReanalysisDemoSeeder extends Seeder
     {
         $load->loadMissing('department');
 
-        return User::query()->where('username', 'jefe.'.Str::lower((string) $load->department?->code))->first()
-            ?? User::query()->where('username', 'admin')->firstOrFail();
+        return User::query()->whereUsername('jefe.'.Str::lower((string) $load->department?->code))->first()
+            ?? User::query()->whereUsername('admin')->firstOrFail();
     }
 
     /**
@@ -202,7 +202,7 @@ final class ReanalysisDemoSeeder extends Seeder
      */
     public static function subdireccion(): User
     {
-        return User::query()->where('username', 'subdir')->first() ?? User::query()->where('username', 'admin')->firstOrFail();
+        return User::query()->whereUsername('subdir')->first() ?? User::query()->whereUsername('admin')->firstOrFail();
     }
 
     /**
@@ -345,7 +345,7 @@ final class ReanalysisDemoSeeder extends Seeder
      */
     private function recordBatch(string $name, int $updated, int $rows): ImportBatch
     {
-        $admin = User::query()->where('username', 'admin')->firstOrFail();
+        $admin = User::query()->whereUsername('admin')->firstOrFail();
 
         return DB::transaction(function () use ($admin, $name, $updated, $rows): ImportBatch {
             $batch = new ImportBatch([

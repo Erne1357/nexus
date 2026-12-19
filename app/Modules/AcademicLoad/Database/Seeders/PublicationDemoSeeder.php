@@ -32,7 +32,7 @@ final class PublicationDemoSeeder extends Seeder
         $this->refuseProduction();
 
         $termModel = Term::query()->where('code', $term)->first() ?? throw new RuntimeException("El periodo {$term} no existe.");
-        $admin = User::query()->where('username', 'admin')->firstOrFail();
+        $admin = User::query()->whereUsername('admin')->firstOrFail();
 
         $loads = AcademicLoad::query()
             ->with(['department', 'modality'])
@@ -43,7 +43,7 @@ final class PublicationDemoSeeder extends Seeder
             ->sortBy(fn (AcademicLoad $load): string => $load->modality->code.$load->department->code);
 
         foreach ($loads as $load) {
-            $publisher = User::query()->where('username', 'jefe.'.Str::lower($load->department->code))->first() ?? $admin;
+            $publisher = User::query()->whereUsername('jefe.'.Str::lower($load->department->code))->first() ?? $admin;
             app(PublishLoad::class)->handle($load, $publisher, 'Primera publicación');
         }
 

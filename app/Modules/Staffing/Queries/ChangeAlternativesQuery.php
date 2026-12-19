@@ -374,6 +374,7 @@ final class ChangeAlternativesQuery
             'label' => ChangeAlternatives::label($group),
             'subject' => $group->subject?->name,
             'teacher' => $group->teacher?->name,
+            'teacher_id' => $group->teacher_id,
             'requested' => $requested,
             'color' => $colors[$group->id] ?? null,
             'moves' => array_values(array_map(fn (array $move): array => [
@@ -400,7 +401,7 @@ final class ChangeAlternativesQuery
         $colors = [];
         $subjects = [];
         $index = function (Group $group) use (&$subjects, $request): ?int {
-            if ($group->department_id !== $request->department_id) {
+            if ($group->teachingDepartmentId() !== $request->department_id) {
                 return null;
             }
 
@@ -436,7 +437,7 @@ final class ChangeAlternativesQuery
         $group = $request->group;
 
         return $this->cohorts[$group->id] ??= $group->study_plan_id === null ? collect([$group]) : Group::query()
-            ->with(['subject:id,code,name', 'department:id,code', 'sessions.room:id,code'])
+            ->with(['subject:id,code,name', 'department:id,code', 'teachingDepartment:id,code', 'sessions.room:id,code'])
             ->where('term_id', $group->term_id)
             ->where('modality_id', $group->modality_id)
             ->where('campus_id', $group->campus_id)
@@ -462,7 +463,8 @@ final class ChangeAlternativesQuery
         $items = [];
 
         foreach ($cohort as $member) {
-            $fixed = $member->department_id !== $request->department_id;
+            // GD-01: el que imparte el grupo decide si la solicitud lo puede mover.
+            $fixed = $member->teachingDepartmentId() !== $request->department_id;
             $base = [
                 'group_id' => $member->id,
                 'title' => $member->subject?->code ?? $member->code,
@@ -473,7 +475,7 @@ final class ChangeAlternativesQuery
             if (! isset($changes[$member->id])) {
                 foreach ($member->sessions as $session) {
                     $items[] = [...$base, ...self::slot($session->day, (string) $session->starts_at, (string) $session->ends_at), 'room' => $session->room?->code,
-                        'state' => $fixed ? 'fixed' : 'same', 'mark' => $fixed ? 'Fija · '.($member->department?->code ?? '') : null, 'prev' => null];
+                        'state' => $fixed ? 'fixed' : 'same', 'mark' => $fixed ? 'Fija · '.(($member->teachingDepartment ?? $member->department)?->code ?? '') : null, 'prev' => null];
                 }
 
                 continue;

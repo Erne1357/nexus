@@ -45,6 +45,45 @@ it('CO-06: Comunicación sube la foto de un alumno desde el drawer', function ()
     expect(Storage::disk('student_photos')->exists('2021/21111182.jpg'))->toBeTrue();
 });
 
+it('CO-06: el error de la foto sale una sola vez y el formato se dice antes de elegir', function () {
+    $html = Livewire::actingAs($this->head)->test('communication::pages.student-photos')
+        ->call('openPhoto', $this->ana->id)
+        ->assertSee('JPG, PNG o WebP, hasta 10 MB. El nombre del archivo no importa: se guarda con el número de control del alumno.')
+        ->set('photo', UploadedFile::fake()->create('ana.pdf', 10, 'application/pdf'))
+        ->call('savePhoto')
+        ->assertSeeHtml('data-testid="photo-error"')
+        ->html();
+
+    expect(substr_count($html, 'Solo jpg, png o webp.'))->toBe(1);
+});
+
+it('CO-06: la vista previa muestra «Nueva» a ancho completo sin foto actual y «Actual» y «Nueva» con ella', function () {
+    $page = Livewire::actingAs($this->head)->test('communication::pages.student-photos')
+        ->call('openPhoto', $this->ana->id)
+        ->set('photo', UploadedFile::fake()->image('ana.jpg', 700, 900))
+        ->assertSee('Nueva')->assertDontSeeHtml('data-testid="photo-current"')->assertDontSee('Así se verá');
+    expect($page->html())->toContain('grid-cols-1');
+
+    Storage::disk('student_photos')->put('2021/21111182.jpg', 'x');
+    Livewire::actingAs($this->head)->test('communication::pages.student-photos')
+        ->call('openPhoto', $this->ana->id)
+        ->set('photo', UploadedFile::fake()->image('ana.jpg', 700, 900))
+        ->assertSeeHtml('data-testid="photo-current"')->assertSeeHtml('data-testid="photo-preview"')->assertSee('Actual')->assertSee('Nueva');
+});
+
+it('CO-06: el drawer del ZIP dice cómo nombrar los archivos y el error del ZIP sale una sola vez', function () {
+    $html = Livewire::actingAs($this->head)->test('communication::pages.student-photos')
+        ->call('openZip')
+        ->assertSee('Un archivo por alumno, nombrado con su número de control (por ejemplo 21111182.jpg); el ZIP hasta 19 MB')
+        ->set('zip', UploadedFile::fake()->create('lote.txt', 5, 'text/plain'))
+        ->call('uploadZip')
+        ->assertSeeHtml('data-testid="zip-error"')
+        ->html();
+
+    expect(substr_count($html, 'data-testid="zip-error"'))->toBe(1)
+        ->and(preg_match_all('/text-error/', $html))->toBeLessThan(3);
+});
+
 it('CO-06: busca por número de control o nombre y filtra por foto y por vigentes', function () {
     Storage::disk('student_photos')->put('2021/21111182.jpg', 'x');
 

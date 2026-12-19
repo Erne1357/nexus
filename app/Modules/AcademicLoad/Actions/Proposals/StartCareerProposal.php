@@ -5,6 +5,7 @@ namespace App\Modules\AcademicLoad\Actions\Proposals;
 use App\Modules\Academic\Enums\SubjectKind;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\ProposalStatus;
 use App\Modules\AcademicLoad\Events\CareerProposalStarted;
 use App\Modules\AcademicLoad\Models\CareerProposal;
@@ -35,7 +36,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * en algún campus activo, leída con bloqueo compartido); si no, una ValidationException sobre `term` o `career`
  * (supuestos por confirmar). Crea la propuesta en borrador y, por cada columna (ProposalAvailability::columns: los
  * campus donde se ofrece la carrera, o una sin campus en una modalidad sin salones, MS5), una fila por cada materia
- * activa y sin borrar de la retícula de los planes activos y sin borrar de la carrera (HC-13), una sola vez por materia,
+ * activa y sin borrar de la retícula de los planes en uso y sin borrar de la carrera (HC-13, CV20), una sola vez por materia,
  * con el plan y el semestre del primer plan por clave. Cada fila lleva los alumnos posibles del momento en su campus:
  * los activos de la carrera, la modalidad y ese campus (EligibleStudentsQuery). Los esperados y los grupos nacen de la
  * proyección de Demand de esa materia y ese campus (DemandForecastsQuery::forCareer, leída una vez; tarea 5.5), que se
@@ -67,6 +68,7 @@ final class StartCareerProposal
         private readonly ProposalAvailability $availability,
         private readonly DemandForecastsQuery $forecasts,
         private readonly ProposalPackageRules $packageRules,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -203,7 +205,7 @@ final class StartCareerProposal
     }
 
     /**
-     * Las materias activas de la retícula de los planes activos de la carrera, sin lo borrado ni lo quitado de la
+     * Las materias activas de la retícula de los planes en uso de la carrera (CV20), sin lo borrado ni lo quitado de la
      * retícula, una vez cada una: la del primer plan por clave. Sin residencia, servicio social ni actividades
      * complementarias, que no abren grupos de clase, y sin las materias sin horas de clase, tengan o no capturado
      * su tipo, porque el SII no lo trae (confirmado el 2 de noviembre de 2026).
@@ -216,7 +218,7 @@ final class StartCareerProposal
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->join('subjects', 'subjects.id', '=', 'study_plan_subjects.subject_id')
             ->where('study_plans.career_id', $career->getKey())
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->query())
             ->whereNull('study_plans.deleted_at')
             ->where('subjects.is_active', true)
             ->whereNull('subjects.deleted_at')

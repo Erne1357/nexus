@@ -34,7 +34,7 @@ it('con Recordarme la siguiente visita muestra a la persona y pide solo la contr
     signInAndOut(remember: true)
         ->assertSee('María Ficticia Luna')
         ->assertVisible('[data-testid="login-photo"]')
-        ->assertScript("JSON.parse(localStorage.getItem('nexus.login.persona')).username", 'maria01')
+        ->assertScript("JSON.parse(localStorage.getItem('nexus.login.persona')).username", 'MARIA01')
         ->assertScript("document.querySelector('form [name=username]').offsetParent === null", true)
         ->assertScript("document.querySelector('form [name=remember]').checked", true)
         ->assertScript('document.activeElement.name', 'password')

@@ -19,6 +19,7 @@ use App\Modules\Core\Navigation\MenuEntry;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Notifications\AcademicLoadNotice;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Queries\PageTrailQuery;
@@ -28,6 +29,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Staffing\Notifications\ChangeAlternativeMovesCareerGroup;
 use App\Modules\Staffing\Notifications\ChangeRequestMovedTeacherGroups;
 use App\Modules\Staffing\Notifications\SelectionNotice;
+use App\Modules\Staffing\Notifications\TeacherAssignmentChanged;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -54,8 +56,14 @@ final class HiddenLoadNotice extends NexusNotification
 }
 
 /** Un aviso de la carga que sale por la campana y por correo, sin cola. */
-final class HiddenLoadMailNotice extends NexusNotification implements AcademicLoadNotice
+final class HiddenLoadMailNotice extends NexusNotification implements AcademicLoadNotice, HasMailDispatch
 {
+    /** Un envío de la carga, encendido en beforeEach (CE-03). */
+    public function mailDispatch(): string
+    {
+        return 'academic_load.republished';
+    }
+
     public function via(object $notifiable): array
     {
         return ['database', 'mail'];
@@ -73,8 +81,14 @@ final class HiddenLoadMailNotice extends NexusNotification implements AcademicLo
 }
 
 /** Un aviso al docente que lleva a «Mi carga» (siempre visible): sale por la campana y por correo aunque la carga esté oculta. */
-final class HiddenMyLoadMailNotice extends NexusNotification
+final class HiddenMyLoadMailNotice extends NexusNotification implements HasMailDispatch
 {
+    /** Un envío al docente, encendido en beforeEach (CE-03). */
+    public function mailDispatch(): string
+    {
+        return 'staffing.change_moved_teacher_groups';
+    }
+
     public function via(object $notifiable): array
     {
         return ['database', 'mail'];
@@ -93,6 +107,7 @@ final class HiddenMyLoadMailNotice extends NexusNotification
 
 beforeEach(function () {
     departmentHeadFocus(false);
+    mailDispatchOn('academic_load.republished', 'staffing.change_moved_teacher_groups');
     $this->campus = Campus::factory()->create(['code' => 'C2']);
     Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
     $this->admin = User::factory()->admin()->create();
@@ -568,9 +583,9 @@ describe('MN-05: la campana', function () {
             foreach (glob(app_path("Modules/{$module}/Notifications/*.php")) as $file) {
                 $class = "App\\Modules\\{$module}\\Notifications\\".basename($file, '.php');
 
-                // El aviso al docente lleva a «Mi carga», que siempre se ve: no es de la carga que se oculta. Los de la orden de
+                // Los avisos al docente (cambio de horario y VC-06) llevan a «Mi carga» u «Oferta», que siempre se ven: no son de la carga que se oculta. Los de la orden de
                 // selección (SelectionNotice) llevan a «Oferta», que tampoco se oculta (SelectionNoticesTest lo revisa).
-                if (method_exists($class, 'toMail') && ! is_subclass_of($class, AcademicLoadNotice::class) && $class !== ChangeRequestMovedTeacherGroups::class && ! is_subclass_of($class, SelectionNotice::class)) {
+                if (method_exists($class, 'toMail') && ! is_subclass_of($class, AcademicLoadNotice::class) && $class !== ChangeRequestMovedTeacherGroups::class && $class !== TeacherAssignmentChanged::class && ! is_subclass_of($class, SelectionNotice::class)) {
                     $unmarked[] = $class;
                 }
             }

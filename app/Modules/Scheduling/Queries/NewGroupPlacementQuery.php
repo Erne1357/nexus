@@ -4,12 +4,14 @@ namespace App\Modules\Scheduling\Queries;
 
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Events\NewGroupPlacementRequested;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Rules\Reanalysis\AdvisorRoom;
 use App\Modules\Scheduling\Rules\Reanalysis\NewGroupPlacement;
 use App\Modules\Scheduling\Rules\Reanalysis\NewGroupSpec;
@@ -74,12 +76,14 @@ final class NewGroupPlacementQuery
         $rooms = Room::query()
             ->where('campus_id', $spec->campusId)
             ->where('is_active', true)
-            ->where('capacity', '>=', $spec->capacity)
             ->whereKeyNot($current[0])
             ->where(fn (Builder $query) => $query->whereNull('department_id')->orWhere('department_id', $load->department_id))
             ->orderBy('capacity')
             ->orderBy('code')
             ->get(['id', 'code', 'capacity', 'type']);
+        // HC-05 con sobrecupo (RC-01): el salón cabe si su límite, no su capacidad cruda, alcanza al grupo.
+        $config = app(RuleConfig::class);
+        $rooms = $rooms->filter(fn (Room $room): bool => ConflictParameters::roomLimit($config, $room->capacity) >= $spec->capacity)->values();
         $busy = $this->occupancy($load, $spec->campusId, $rooms->modelKeys(), $placement);
 
         return $rooms
@@ -133,7 +137,7 @@ final class NewGroupPlacementQuery
      */
     private function fits(RoomType $type, array $session, bool $needsLab): bool
     {
-        return $session['kind'] === SessionKind::Practica->value && $needsLab ? $type->isPracticeSpace() : $type === RoomType::Aula;
+        return $session['kind'] === SessionKind::Practica->value && $needsLab ? ConflictParameters::isPracticeSpace(app(RuleConfig::class), $type) : $type === RoomType::Aula;
     }
 
     /**

@@ -1,7 +1,10 @@
 <?php
 
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Rules\Constraints\ModalityWindow;
+use App\Modules\Scheduling\Validation\RuleGate;
 use App\Modules\Scheduling\Validation\ScheduleState;
 use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Scheduling\Validation\Violation;
@@ -116,4 +119,61 @@ it('HC-04: la ventana es la de la modalidad del grupo: con sábado en su perfil,
 
     expect(modalityWindowViolationsIn($state, ValidationScope::groups('A')))->toBe([])
         ->and(modalityWindowViolationsIn($state, ValidationScope::groups('B')))->toHaveCount(1);
+});
+
+/**
+ * @return list<Violation>
+ */
+function gatedWindowViolations(ScheduleState $state): array
+{
+    return [...RuleGate::apply($state, (new ModalityWindow)->check($state, ValidationScope::groups('A')))];
+}
+
+function windowConfig(string $state): RuleConfig
+{
+    $snapshot = RuleConfig::factory()->snapshot();
+    $snapshot['base']['HC-04'] = $state;
+
+    return RuleConfig::fromSnapshot($snapshot);
+}
+
+it('C13: con HC-04 en Avisa, una sesión fuera de la ventana pero dentro de 7:00-22:00 lunes a viernes es aviso', function () {
+    $state = States::builder()
+        ->profile('PRES', ModalityProfile::fromArray(['day_start' => '07:00', 'day_end' => '14:00']))
+        ->group(States::group('A'))
+        ->session('A', 1, '15:00', '17:00')
+        ->ruleConfig(windowConfig('warns'))
+        ->build();
+
+    $violations = gatedWindowViolations($state);
+
+    expect($violations)->toHaveCount(1)
+        ->and($violations[0]->severity)->toBe(ConflictSeverity::Soft);
+});
+
+it('C13: con HC-04 apagado, salir de 7:00-22:00 sigue siendo choque duro con related.locked', function () {
+    $state = States::builder()
+        ->group(States::group('A'))
+        ->session('A', 1, '06:00', '08:00')
+        ->session('A', 6, '08:00', '10:00')
+        ->ruleConfig(windowConfig('off'))
+        ->build();
+
+    $violations = gatedWindowViolations($state);
+
+    expect($violations)->toHaveCount(2)
+        ->and($violations[0]->severity)->toBe(ConflictSeverity::Hard)
+        ->and($violations[0]->related['locked'])->toBeTrue()
+        ->and($violations[1]->severity)->toBe(ConflictSeverity::Hard);
+});
+
+it('C13: una modalidad cuya ventana trae sábado la conserva completa', function () {
+    $state = States::builder()
+        ->profile('PRES', ModalityProfile::fromArray(['days' => [1, 2, 3, 4, 5, 6]]))
+        ->group(States::group('A'))
+        ->session('A', 6, '09:00', '11:00')
+        ->ruleConfig(windowConfig('off'))
+        ->build();
+
+    expect(gatedWindowViolations($state))->toBe([]);
 });

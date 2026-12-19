@@ -23,7 +23,7 @@ final class DemoAdminPasswordSeeder extends Seeder
     {
         $this->refuseProduction();
 
-        User::query()->where('username', 'admin')->update([
+        User::query()->whereUsername('admin')->update([
             'password' => Hash::make(self::PASSWORD),
             'password_origin' => PasswordOrigin::User->value,
             'must_change_password' => false,

@@ -10,12 +10,12 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * AC-22 (supuesto por confirmar): mientras un alumno no haya aceptado la versión vigente del aviso de privacidad
- * (AccessRequirements::mustAcceptPrivacyNotice()), solo puede ver la pantalla «Aviso de privacidad» y aceptarlo, leer la
+ * AC-22: mientras un usuario, alumno o personal (decisión del usuario del 4 de diciembre de 2026), no haya aceptado la
+ * versión vigente del aviso de privacidad (AccessRequirements::mustAcceptPrivacyNotice()), solo puede ver la pantalla «Aviso de privacidad» y aceptarlo, leer la
  * página pública del aviso, cambiar su contraseña (que también lo pide) o cerrar sesión; a una petición JSON o de
  * Livewire le responde 403 en lugar de redirigir, como EnsurePasswordIsChanged. Va en el grupo `web` (bootstrap/app.php),
- * después de EnsurePasswordIsChanged: quien todavía entra con su NIP lo acepta al cambiarlo. Al personal y a los invitados
- * no les hace nada.
+ * después de EnsurePasswordIsChanged: quien todavía debe cambiar su contraseña lo acepta al cambiarla. A los invitados no
+ * les hace nada.
  */
 final class EnsurePrivacyNoticeAccepted
 {
@@ -31,7 +31,7 @@ final class EnsurePrivacyNoticeAccepted
     {
         $user = $request->user();
 
-        if ($user instanceof User && ! $request->routeIs(...self::ALLOWED_ROUTES) && app(AccessRequirements::class)->mustAcceptPrivacyNotice($user)) {
+        if ($user instanceof User && ! $request->routeIs(...self::ALLOWED_ROUTES) && AccessRequirements::mustAcceptPrivacyNotice($user)) {
             if ($request->expectsJson() || $request->hasHeader('X-Livewire')) {
                 return new JsonResponse(['message' => 'Acepta el aviso de privacidad para continuar.'], Response::HTTP_FORBIDDEN);
             }

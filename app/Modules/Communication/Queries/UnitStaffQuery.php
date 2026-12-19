@@ -9,6 +9,7 @@ use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Queries\KeyLookup;
 use App\Modules\Core\Queries\PeopleQuery;
+use App\Modules\Core\Queries\StaffUnitMembershipQuery;
 use App\Modules\Core\Queries\TextSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,13 +17,16 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
  * Lecturas de «Personal» (CO-02): la unidad de Comunicación y Difusión, sus nombramientos de «Personal de área» vigentes
- * o por empezar y la búsqueda de una persona del personal para nombrarla. Del personal es quien tiene la cuenta activa y
- * no es solo alumno (PeopleQuery::staffOnly(), la regla de la lista de «Personas y puestos», AC-15). Así un alumno no
- * sale en la búsqueda ni se elige con su id.
+ * o por empezar y las personas que se pueden nombrar. Del personal es quien tiene la cuenta activa y no es solo alumno
+ * (PeopleQuery::staffOnly(), la regla de la lista de «Personas y puestos», AC-15); para nombrar, además, adscrito a la
+ * unidad o a sus oficinas (CO-13). Así un alumno o alguien de otra unidad no sale en la lista ni se elige con su id.
  */
 final class UnitStaffQuery
 {
-    public function __construct(private readonly OrgTree $tree) {}
+    public function __construct(
+        private readonly OrgTree $tree,
+        private readonly StaffUnitMembershipQuery $memberships,
+    ) {}
 
     /**
      * El puesto que maneja la pantalla: «Personal de área» (CO-02). Ningún otro se nombra ni se termina ahí.
@@ -78,32 +82,49 @@ final class UnitStaffQuery
     }
 
     /**
-     * Las personas del personal cuyo nombre o usuario contiene `$term`, por nombre; sin término, ninguna.
+     * CO-02 y CO-13: las personas del personal adscritas a la unidad o a sus oficinas (StaffUnitMembershipQuery), por
+     * nombre, filtradas por nombre o usuario si hay `$term`. Cada una con `appointed` (ya tiene un nombramiento de
+     * «Personal de área» vigente o por empezar en la unidad: sale deshabilitada) y `office` (el nombre de su unidad de
+     * adscripción si no es la unidad misma, o null). Son pocas: se listan sin teclear.
      *
-     * @return Collection<int, User>
+     * @return list<array{user: User, appointed: bool, office: ?string}>
      */
-    public function search(string $term, int $limit = 8): Collection
+    public function candidates(OrgUnit $unit, string $term = ''): array
     {
-        if (trim($term) === '') {
-            return new Collection;
-        }
-
-        return $this->staff()
-            ->tap(fn (Builder $query) => TextSearch::apply($query, ['name', 'username'], $term))
+        $people = $this->adscribed($unit)
+            ->when(trim($term) !== '', fn (Builder $query) => TextSearch::apply($query, ['name', 'username'], $term))
             ->orderBy('name')
             ->orderBy('id')
-            ->limit($limit)
-            ->get();
+            ->get(['id', 'name', 'username']);
+
+        $ids = $people->modelKeys();
+        $appointed = $this->ofUnit($unit)->whereIn('user_id', $ids)->pluck('user_id')->all();
+        $units = $this->memberships->unitsWithin($unit, $ids);
+
+        return $people->map(fn (User $user): array => [
+            'user' => $user,
+            'appointed' => in_array($user->id, $appointed, true),
+            'office' => ($units[$user->id]['id'] ?? $unit->getKey()) === $unit->getKey() ? null : $units[$user->id]['name'],
+        ])->all();
     }
 
     /**
-     * La persona del personal con ese id; un alumno, una cuenta dada de baja o un id que no es uuid no existe.
+     * Cuántas personas del personal están adscritas a la unidad o a sus oficinas (CO-13).
+     */
+    public function adscribedCount(OrgUnit $unit): int
+    {
+        return $this->adscribed($unit)->count();
+    }
+
+    /**
+     * La persona del personal adscrita a la unidad o a sus oficinas con ese id (CO-02, CO-13); un alumno, una cuenta dada
+     * de baja, alguien de otra unidad o un id que no es uuid no existe.
      *
      * @throws ModelNotFoundException<User>
      */
-    public function findStaffOrFail(string $id): User
+    public function findStaffOrFail(OrgUnit $unit, string $id): User
     {
-        return KeyLookup::findOrFail($this->staff(), $id);
+        return KeyLookup::findOrFail($this->adscribed($unit), $id);
     }
 
     /**
@@ -126,6 +147,14 @@ final class UnitStaffQuery
             ->notEnded()
             ->where('role', $this->role())
             ->where('org_unit_id', $unit->getKey());
+    }
+
+    /**
+     * @return Builder<User>
+     */
+    private function adscribed(OrgUnit $unit): Builder
+    {
+        return $this->memberships->adscribedTo($this->staff(), $unit);
     }
 
     /**

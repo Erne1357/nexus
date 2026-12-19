@@ -9,11 +9,13 @@ use App\Modules\AcademicLoad\Rules\SnapshotDiffText;
 use App\Modules\CatalogValidation\Queries\HeadMailAddressQuery;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AcademicLoadNotice;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\PositionNotice;
 use App\Modules\Core\Notifications\PositionRef;
 use App\Modules\Core\Notifications\RoutesMailAddress;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\AnonymousNotifiable;
@@ -46,9 +48,16 @@ use Illuminate\Support\Str;
  * departamento compiten al puesto (PositionNotice): su correo va al buzón del nombramiento por el que lo recibe cada quien
  * y, sin buzón, espera; la campana llega igual. El aviso al docente es de persona.
  */
-final class LoadRepublished extends NexusNotification implements AcademicLoadNotice, PositionNotice, RoutesMailAddress, ShouldQueue
+final class LoadRepublished extends NexusNotification implements AcademicLoadNotice, HasMailDispatch, PositionNotice, RoutesMailAddress, ShouldQueue
 {
     use Queueable;
+
+    public const string DISPATCH = 'academic_load.republished';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
+    }
 
     public static function typeKey(): string
     {
@@ -147,6 +156,7 @@ final class LoadRepublished extends NexusNotification implements AcademicLoadNot
         $name = $notifiable instanceof User ? $notifiable->name : $this->recipientLabel;
 
         $mail = (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting("Hola, {$name}")
             ->line("Se publicó la versión {$this->version} de la carga de {$this->load->department->name} en {$this->load->modality->name}, {$this->load->term->name}{$this->reasonLabel()}.")

@@ -21,7 +21,7 @@ final class FollowGroupMovedToCampus
 
     public function handle(GroupMovedToCampus $event): void
     {
-        $departmentId = Group::query()->whereKey($event->groupId)->value('department_id');
+        $departmentId = Group::query()->whereKey($event->groupId)->first(['department_id', 'teaching_department_id'])?->teachingDepartmentId();
 
         if ($departmentId === null) {
             return;

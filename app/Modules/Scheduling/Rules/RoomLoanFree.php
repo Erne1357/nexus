@@ -22,13 +22,14 @@ final class RoomLoanFree
 {
     /**
      * Lo que ocupa esos salones en esos periodos: las sesiones activas (HC-02) y luego los bloqueos (HC-11), con su
-     * clave o su motivo. Con `$lock`, las sesiones se leen `for update` (solo sus filas) y los bloqueos `for share`.
+     * clave o su motivo. Con `$lock`, las sesiones se leen `for update` (solo sus filas) y los bloqueos `for share`. Con
+     * `$withBlocks` en falso (HC-11 en Avisa o Apagado, RC-01) los bloqueos del salón no cuentan; HC-02 siempre.
      *
      * @param  list<string>  $rooms
      * @param  list<string>  $terms
      * @return list<Slot>
      */
-    public function busy(array $rooms, array $terms, ?int $day = null, bool $lock = false): array
+    public function busy(array $rooms, array $terms, ?int $day = null, bool $lock = false, bool $withBlocks = true): array
     {
         if ($rooms === [] || $terms === []) {
             return [];
@@ -51,6 +52,10 @@ final class RoomLoanFree
                 'starts_at' => Minutes::clock($session->starts_at), 'ends_at' => Minutes::clock($session->ends_at),
                 'label' => "{$session->subject_code} {$session->group_code}", 'rule' => 'HC-02',
             ]);
+
+        if (! $withBlocks) {
+            return $sessions->all();
+        }
 
         $blocks = RoomBlock::query()
             ->whereIn('room_id', $rooms)
@@ -105,13 +110,13 @@ final class RoomLoanFree
      *
      * @return Slot|null
      */
-    public function clashFor(InterdepartmentalAgreement $agreement, bool $lock = false): ?array
+    public function clashFor(InterdepartmentalAgreement $agreement, bool $lock = false, bool $withBlocks = true): ?array
     {
         if ($agreement->room_id === null || $agreement->day === null) {
             return null;
         }
 
-        return $this->clash($this->loanOf($agreement), $this->busy([$agreement->room_id], [$agreement->term_id], (int) $agreement->day, $lock));
+        return $this->clash($this->loanOf($agreement), $this->busy([$agreement->room_id], [$agreement->term_id], (int) $agreement->day, $lock, $withBlocks));
     }
 
     /**

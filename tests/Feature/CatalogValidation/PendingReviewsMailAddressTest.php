@@ -26,6 +26,7 @@ use Symfony\Component\Mime\Address;
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx']);
+    mailDispatchOn('catalog_validation.opened', 'catalog_validation.reminder');
 
     $this->term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
     $this->sis = Department::factory()->create(['code' => 'SIS', 'name' => 'Sistemas y Computación']);

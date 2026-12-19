@@ -2,6 +2,7 @@
 
 namespace App\Modules\Academic\Actions;
 
+use App\Modules\Academic\Enums\CareerLevel;
 use App\Modules\Academic\Events\CareerUpdated;
 use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Rules\CareerRules;
@@ -12,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Enums\ActivityEvent;
 
 /**
- * Cambia la clave, el nombre, el departamento o el estado (activar o desactivar) de una carrera:
+ * Cambia la clave, el nombre, el departamento, el nivel o el estado (activar o desactivar) de una carrera:
  * solo las claves que recibe. Quién puede lo decide CareerPolicy antes de llamarla. Hace cumplir las
  * mismas reglas que CreateCareer (CareerRules); conservar la clave propia vale, y el departamento
  * solo se revisa si cambia (uno que se borró después de dar de alta la carrera no estorba).
@@ -24,24 +25,30 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  */
 final class UpdateCareer
 {
+    private const array FIELDS = ['code', 'name', 'department_id', 'is_active', 'level'];
+
     public function __construct(private readonly CareerRules $rules) {}
 
     /**
-     * @param  array{code?: string, name?: string, department_id?: string, is_active?: bool}  $data
+     * @param  array{code?: string, name?: string, department_id?: string, is_active?: bool, level?: CareerLevel|string|null}  $data
      *
      * @throws ValidationException
      */
     public function handle(Career $career, array $data): Career
     {
-        $data = Arr::only($data, ['code', 'name', 'department_id', 'is_active']);
+        $data = Arr::only($data, self::FIELDS);
 
         if (array_key_exists('code', $data)) {
             $data['code'] = $this->rules->normalizeCode($data['code']);
         }
 
+        if (array_key_exists('level', $data)) {
+            $data['level'] = $this->rules->level($data['level']);
+        }
+
         return DB::transaction(function () use ($career, $data): Career {
             $career->setRawAttributes($career->newQuery()->lockForUpdate()->findOrFail($career->getKey())->getAttributes(), sync: true);
-            $old = $career->only(['code', 'name', 'department_id', 'is_active']);
+            $old = $career->only(self::FIELDS);
 
             if (array_key_exists('code', $data)) {
                 $this->rules->ensureCodeIsFree($data['code'], $career);

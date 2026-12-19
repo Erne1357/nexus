@@ -157,6 +157,10 @@
                             @if ($appliedProblems->where('rule', '!=', 'HC-08')->isNotEmpty())
                                 <span data-testid="applied-input-problems"><b>Problemas de entrada por corregir:</b> {{ $appliedProblems->where('rule', '!=', 'HC-08')->map(fn ($problem) => $problem['rule'].' · '.$problem['message'])->implode('; ') }}.</span>
                             @endif
+                            @php($appliedWarnings = collect($decision['summary']['warnings'] ?? []))
+                            @if ($appliedWarnings->isNotEmpty())
+                                <span data-testid="applied-warnings"><b>Avisos al escribir:</b> {{ $appliedWarnings->map(fn ($warning) => $warning['rule'].' · '.$warning['message'])->implode('; ') }}.</span>
+                            @endif
                             @if ($appliedProblems->where('rule', 'HC-08')->isNotEmpty())
                                 <span data-testid="applied-hour-notices"><b>Horas de más (aviso, oficio pendiente):</b> {{ $appliedProblems->where('rule', 'HC-08')->pluck('message')->implode(' ') }}</span>
                             @endif

@@ -10,7 +10,7 @@
             <header class="z-10 rounded-t-box border-b border-base-300 bg-base-100 md:sticky md:top-(--shell-top)">
                 <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-t-box bg-secondary/40 px-4 py-2.5">
                     <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">Sem. {{ $section['semester'] }}</span>
-                    <h2 id="subject-{{ $subject->id }}" class="text-base font-bold leading-tight">{{ $subject->name }}</h2>
+                    <h2 id="subject-{{ $subject->id }}" class="text-base font-bold leading-tight"><x-core::subject-link :id="$subject->id" :name="$subject->name" /></h2>
                     <span class="whitespace-nowrap font-mono text-[12.5px] font-semibold text-secondary-muted">{{ $subject->code }}</span>
                     <span class="flex items-center gap-2 text-sm sm:ms-auto">
                         @if ($section['total'] <= 12)

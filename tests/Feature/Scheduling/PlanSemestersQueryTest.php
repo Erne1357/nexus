@@ -18,8 +18,8 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 /*
 | PlanSemestersQuery (tarea 3.5): la navegación del editor, carrera → retícula → semestre (confirmado el 7 de
 | noviembre de 2026). Las carreras son las que se ofrecen en el campus y el actor ve con «Ver los horarios»: el
-| coordinador la suya en su campus, el jefe las de su departamento y, como supuesto por confirmar, las carreras donde
-| su departamento tiene grupos en el periodo y campus; el admin y la Subdirección, todas. Cada retícula y semestre
+| coordinador la suya en su campus, el jefe y la JPD las de su departamento (D1, confirmado el 15 de diciembre de 2026;
+| los grupos de carreras ajenas se alcanzan en «Por materia»); el admin y la Subdirección, todas. Cada retícula y semestre
 | cuenta sus grupos y los que tienen horas sin acomodar.
 */
 
@@ -64,8 +64,8 @@ function plannerGroup(StudyPlan $plan, int $semester, int $hours = 5, array $att
     ]);
 }
 
-it('al admin y a la Subdirección les da las carreras activas que se ofrecen en el campus, por clave', function (Closure $user) {
-    expect(plannerCareersFor($user($this)))->toBe(['IIND', 'ISC']);
+it('al admin y a la Subdirección les da las carreras que se ofrecen en el campus, aunque la carrera esté inactiva (CV20), por clave', function (Closure $user) {
+    expect(plannerCareersFor($user($this)))->toBe(['IIND', 'IQUI', 'ISC']);
 })->with([
     'admin' => [fn () => User::factory()->admin()->create()],
     'subdirección' => [fn () => User::factory()->withRole(Role::Subdireccion)->create()],
@@ -87,29 +87,30 @@ it('al jefe, las carreras de su departamento; al de otro departamento, ninguna',
         ->and(plannerCareersFor($other))->toBe([]);
 });
 
-it('al jefe de un departamento que imparte en otra carrera, la carrera donde tiene grupos activos en el periodo y campus', function () {
-    $plan = StudyPlan::factory()->create(['career_id' => $this->isc->id]);
-    $calculo = Subject::factory()->create(['department_id' => $this->basicas->id]);
-    plannerGroup($plan, 1, attributes: ['subject_id' => $calculo->id]);
-    plannerGroup($plan, 1, attributes: ['subject_id' => $calculo->id, 'term_id' => Term::factory()->create()->id]);
-    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->basicas->id])->create();
+it('la JPD de un departamento solo ve sus carreras en el editor, no las que solo recibe sus grupos (D1)', function () {
+    $plan = StudyPlan::factory()->create(['career_id' => $this->iind->id]);
+    plannerGroup($plan, 1, attributes: ['subject_id' => Subject::factory()->create(['department_id' => $this->sistemas->id])->id]);
+    $jpd = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sistemas->id])->create();
 
-    expect(plannerCareersFor($jefe))->toBe(['ISC']);
-
-    Group::query()->update(['status' => 'cancelled']);
-
-    expect(plannerCareersFor($jefe))->toBe([]);
+    expect(plannerCareersFor($jpd))->toBe(['ISC']);
 });
 
-it('al jefe, una carrera donde su departamento tiene grupos aunque ya no se ofrezca en el campus, para llegar a ellos', function () {
-    $offering = CareerCampus::query()->where('career_id', $this->isc->id)->sole();
-    $offering->update(['is_active' => false]);
+it('al jefe de un departamento que solo imparte en carreras ajenas (Ciencias Básicas) no le da ninguna carrera: abre en Por materia (D1, D2)', function () {
     $plan = StudyPlan::factory()->create(['career_id' => $this->isc->id]);
     plannerGroup($plan, 1, attributes: ['subject_id' => Subject::factory()->create(['department_id' => $this->basicas->id])->id]);
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->basicas->id])->create();
 
-    expect(plannerCareersFor($jefe))->toBe(['ISC'])
-        ->and(plannerCareersFor(User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sistemas->id])->create()))->toBe([]);
+    expect(plannerCareersFor($jefe))->toBe([]);
+});
+
+it('la lista de carreras sigue el orden por clave de las carreras propias, no el orden global (D1)', function () {
+    $other = Career::factory()->create(['code' => 'AAA', 'department_id' => Department::factory()->create()->id]);
+    CareerCampus::factory()->create(['career_id' => $other->id, 'campus_id' => $this->campus->id]);
+    $own = Career::factory()->create(['code' => 'ZZZ', 'department_id' => $this->sistemas->id]);
+    CareerCampus::factory()->create(['career_id' => $own->id, 'campus_id' => $this->campus->id]);
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sistemas->id])->create();
+
+    expect(plannerCareersFor($jefe))->toBe(['ISC', 'ZZZ']);
 });
 
 it('al docente, ninguna', function () {

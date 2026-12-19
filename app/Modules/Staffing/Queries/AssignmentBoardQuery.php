@@ -178,7 +178,7 @@ final class AssignmentBoardQuery
         /** @var Group|null $group */
         $group = KeyLookup::find(Group::query()->where('term_id', $termId)->where('modality_id', $modalityId)->when($campusId !== null, fn (Builder $query) => $query->where('campus_id', $campusId)), $groupId);
 
-        return $group?->department_id;
+        return $group?->teachingDepartmentId();
     }
 
     /**
@@ -210,7 +210,7 @@ final class AssignmentBoardQuery
         return Group::query()->active()
             ->where('groups.term_id', $termId)
             ->where('groups.modality_id', $modalityId)
-            ->where('groups.department_id', $departmentId)
+            ->taughtBy($departmentId)
             ->when($campusId !== null, fn (Builder $query) => $query->where('groups.campus_id', $campusId));
     }
 

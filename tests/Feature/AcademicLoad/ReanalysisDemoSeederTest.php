@@ -103,7 +103,7 @@ it('retoma cada paso que se cayó a la mitad, deja cada caso con sus revisiones 
 
     expect($failures)->toBe([]);
 
-    $this->actingAs(User::query()->where('username', 'admin')->sole());
+    $this->actingAs(User::query()->whereUsername('admin')->sole());
     $demo = DemoContext::for(DemoVolume::Demo);
     $plan = app(DemoPlan::class);
     [$grades, $start, $changes, $republication] = $plan->stepsFor(DemoCheckpoint::ReanalysisCases);
@@ -175,7 +175,7 @@ it('retoma cada paso que se cayó a la mitad, deja cada caso con sus revisiones 
 
     $term = Term::query()->where('code', '20271')->sole();
     $modality = modalityOf('PRES');
-    $head = fn (string $code): User => User::query()->where('username', "jefe.{$code}")->sole();
+    $head = fn (string $code): User => User::query()->whereUsername("jefe.{$code}")->sole();
     $availability = app(ReanalysisAvailabilityQuery::class);
     $versions = fn (AcademicLoad $load): array => $load->snapshots()->orderBy('version')->pluck('reason', 'version')->map(fn (SnapshotReason $reason): string => $reason->value)->all();
 

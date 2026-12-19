@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
@@ -24,15 +25,14 @@ use Illuminate\Database\Query\JoinClause;
  * (reglas-de-negocio.md, "Editor de horarios"). Solo cuentan los grupos de esa modalidad: un semestre que mezcla
  * modalidades sigue la elegida.
  *
- * - careers(): las carreras activas que se ofrecen en el campus (`career_campus` activa) y que el actor ve con
+ * - careers(): las carreras que se ofrecen en el campus (aunque la carrera esté inactiva, CV20) (`career_campus` activa) y que el actor ve con
  *   «Ver los horarios» (SchedulingPermission::ScheduleView) en la modalidad de la página sobre la carrera: la modalidad
- *   (MS6, sin el campus), su departamento como unidad y ella misma. Además, como supuesto por confirmar, las carreras
- *   donde el actor ve algún grupo sin cancelar del periodo, la modalidad y el campus, aunque ya no se ofrezcan o estén
- *   inactivas: el jefe de un departamento que imparte en otras carreras (Ciencias Básicas) llega así a sus grupos, y
- *   ningún grupo se queda sin camino.
- * - plans(): los planes activos de la carrera y, para que sus grupos tengan camino, los inactivos con grupos sin
- *   cancelar en el periodo y campus (`is_active` en falso). El vigente primero, luego los activos y luego los inactivos,
- *   cada bloque por clave. `is_priority` es `! is_current`: la marca «Prioridad» de las retículas que no son la vigente.
+ *   (MS6, sin el campus), su departamento como unidad y ella misma. Solo por puesto (D1, confirmado el 15 de
+ *   diciembre de 2026): el departamento que imparte en carreras ajenas (Ciencias Básicas) llega a esos grupos por la vista
+ *   «Por materia» (DepartmentSubjectsQuery), no por la carrera.
+ * - plans(): los planes en uso de la carrera (activos o con alumnos activos, CV20) y, para que sus grupos tengan camino,
+ *   los inactivos con grupos sin cancelar en el periodo y campus (`is_active` en falso). El vigente primero, luego los activos y luego los inactivos,
+ *   cada bloque por clave. `is_priority` es `! is_current`: la marca «Plan anterior» (D8; «Prioridad» en «Choques y avance») de las retículas que no son la vigente.
  *   Con cuántos grupos tienen en el periodo y campus y cuántos tienen horas sin acomodar.
  * - semesters(): los semestres de un plan, del 1 al último, con los mismos conteos.
  *
@@ -41,6 +41,8 @@ use Illuminate\Database\Query\JoinClause;
  */
 final class PlanSemestersQuery
 {
+    public function __construct(private readonly StudyPlansInUseQuery $plansInUse) {}
+
     /**
      * @return list<array{id: string, code: string, name: string}>
      */
@@ -91,7 +93,7 @@ final class PlanSemestersQuery
     }
 
     /**
-     * Un plan de la carrera que plans() da: activo o, con el periodo, el campus y la modalidad, inactivo con grupos en
+     * Un plan de la carrera que plans() da: en uso (CV20) o, con el periodo, el campus y la modalidad, inactivo con grupos en
      * ellos. El id llega del cliente.
      */
     public function planOrFail(Career $career, string $planId, ?Term $term = null, ?Campus $campus = null, ?Modality $modality = null): StudyPlan
@@ -127,7 +129,7 @@ final class PlanSemestersQuery
     }
 
     /**
-     * Los planes activos de la carrera y, con periodo, campus y modalidad, los inactivos con grupos sin cancelar en ellos.
+     * Los planes en uso de la carrera (CV20) y, con periodo, campus y modalidad, los inactivos con grupos sin cancelar en ellos.
      *
      * @return Builder<StudyPlan>
      */
@@ -135,15 +137,17 @@ final class PlanSemestersQuery
     {
         return StudyPlan::query()
             ->where('career_id', $career->id)
-            ->where(fn (Builder $plans) => $plans->where('is_active', true)
+            ->where(fn (Builder $plans) => $plans->whereIn('id', $this->plansInUse->query())
                 ->when($term !== null && $campus !== null && $modality !== null, fn (Builder $withGroups) => $withGroups->orWhereIn('id', Group::query()->active()
                     ->where('term_id', $term?->id)->where('modality_id', $modality?->id)->where('campus_id', $campus?->id)->where('owner_career_id', $career->id)->select('study_plan_id'))));
     }
 
     /**
-     * Las que se ofrecen en el campus y el actor ve por carrera en la modalidad de la página, más aquellas donde ve algún
-     * grupo del periodo, la modalidad y el campus; `career_campus` se lee una sola vez. La modalidad de la página entra a
-     * constrain() como columna con un join a su fila de `modalities`.
+     * Las que se ofrecen en el campus y el actor ve por su puesto en la modalidad de la página (D1, confirmado el 15 de
+     * diciembre de 2026): el coordinador la suya, el jefe y la JPD las de su departamento. Ya no entran las carreras donde
+     * su departamento solo imparte grupos: a esos se llega por la vista «Por materia» (DepartmentSubjectsQuery).
+     * `career_campus` se lee una sola vez. La modalidad de la página entra a constrain() como columna con un join a su
+     * fila de `modalities`.
      *
      * @return Builder<Career>
      */
@@ -155,20 +159,12 @@ final class PlanSemestersQuery
                 ->join('modalities as page_modality', fn (JoinClause $join) => $join->where('page_modality.id', $modality->id))
                 ->where('career_campus.campus_id', $campus->id)
                 ->where('career_campus.is_active', true)
-                ->where('offered.is_active', true)
                 ->select('career_campus.career_id'),
             SchedulingPermission::ScheduleView,
             ['modality' => 'page_modality.id', 'unit' => 'offered.department_id', 'career' => 'career_campus.career_id'],
         );
 
-        $byGroups = $actor->constrain(
-            Group::query()->active()->where('groups.term_id', $term->id)->where('groups.modality_id', $modality->id)->where('groups.campus_id', $campus->id)->select('groups.owner_career_id'),
-            SchedulingPermission::ScheduleView,
-            ['modality' => 'groups.modality_id', 'unit' => 'groups.department_id', 'career' => 'groups.owner_career_id'],
-        );
-
-        return Career::query()
-            ->where(fn (Builder $visible) => $visible->whereIn('careers.id', $byCareer)->orWhereIn('careers.id', $byGroups));
+        return Career::query()->whereIn('careers.id', $byCareer);
     }
 
     /**

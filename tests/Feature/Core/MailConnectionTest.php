@@ -22,6 +22,7 @@ use Spatie\Activitylog\Models\Activity;
 beforeEach(function () {
     config(['services.microsoft_graph' => ['tenant_id' => 'tenant-prueba', 'client_id' => 'cliente-prueba', 'client_secret' => 'secreto-prueba']]);
     Http::preventStrayRequests();
+    mailDispatchOn('core.mail_test');
     $this->admin = User::factory()->admin()->create(['email' => 'admin@cdjuarez.tecnm.mx']);
 });
 

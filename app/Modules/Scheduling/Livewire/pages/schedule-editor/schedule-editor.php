@@ -6,12 +6,16 @@ use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Support\WeekGrid;
+use App\Modules\Scheduling\Actions\Sessions\PatternResult;
+use App\Modules\Scheduling\Actions\Sessions\PlaceGroupPattern;
 use App\Modules\Scheduling\Actions\Sessions\PlaceGroupSession;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
 use App\Modules\Scheduling\Models\Group;
+use App\Modules\Scheduling\Queries\DepartmentSubjectsQuery;
 use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
 use App\Modules\Scheduling\Validation\Minutes;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -25,7 +29,9 @@ use Mary\Traits\Toast;
  * DESIGN.md, "Editor de horarios"; reglas-de-negocio.md, "Editor de horarios"). Se trabaja una carrera, una de sus
  * retículas y un semestre del periodo y campus activos (fijos al abrir la página, como la disponibilidad): a la
  * izquierda la bandeja de grupos por materia y los choques del semestre; a la derecha la semana. Elegir un grupo pinta
- * dónde cabe y tocar una celda coloca un bloque (PlaceGroupSession). La semana también se ve por docente o por salón.
+ * dónde cabe y marca en la barra los días de su patrón (D3, «Colocar por patrón»: chips L M Mi J V que se prenden y
+ * apagan); tocar una celda coloca un bloque a esa hora en cada día marcado (PlaceGroupPattern). La semana también se ve
+ * por docente o por salón.
  * Todo lo que pinta sale de ScheduleEditorQuery, que memoriza por petición el semestre y el encaje.
  *
  * Los cajones son componentes aparte (`scheduling::components.session-drawer` y `.group-drawer`): abrirlos no vuelve a
@@ -58,7 +64,7 @@ new #[Title('Horarios')] class extends Component
     use Toast;
     use WithModalityCampusFilter;
 
-    private const array VIEWS = ['semestre', 'docente', 'salon'];
+    private const array VIEWS = ['semestre', 'materia', 'docente', 'salon'];
 
     #[Url(as: 'carrera')]
     public string $careerId = '';
@@ -75,6 +81,13 @@ new #[Title('Horarios')] class extends Component
 
     #[Url(as: 'vista')]
     public string $view = 'semestre';
+
+    /** «Por materia» (D2): la materia abierta en la lista; '' ninguna. */
+    #[Url(as: 'materia')]
+    public string $subjectId = '';
+
+    /** «Por materia»: el buscador de materias por clave o nombre. */
+    public string $subjectSearch = '';
 
     #[Url(as: 'docente')]
     public string $teacherId = '';
@@ -102,6 +115,19 @@ new #[Title('Horarios')] class extends Component
 
     #[Locked]
     public ?string $message = null;
+
+    /**
+     * D3: los días marcados en la barra para colocar el grupo elegido por patrón. Al elegir un grupo los marca su patrón
+     * (ScheduleEditorQuery::patternDays()); los cambian toggleDay() y placePattern().
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $patternDays = [];
+
+    /** El grupo de esos días: si el elegido cambia, with() los vuelve a marcar. */
+    #[Locked]
+    public string $patternFor = '';
 
     public function mount(Actor $context, ScheduleEditorQuery $editor): void
     {
@@ -139,9 +165,18 @@ new #[Title('Horarios')] class extends Component
             $entry = $editor->entryOf($context, $term, $campus, $modality, $editor->groupOrFail($term, $campus, $this->groupId));
             abort_if($entry === null, 403);
 
-            $this->careerId = $entry['career'];
-            $this->planId = $entry['plan'];
-            $this->semester = $entry['semester'];
+            if ($entry['view'] === 'subject') {
+                $this->view = 'materia';
+                $this->subjectId = $entry['subject'];
+            } else {
+                $this->careerId = $entry['career'];
+                $this->planId = $entry['plan'];
+                $this->semester = $entry['semester'];
+            }
+        } elseif ($this->view === 'semestre' && $this->careerId === '' && $editor->careers($context, $term, $campus, $modality) === []
+            && app(DepartmentSubjectsQuery::class)->subjects($context, $term, $campus, $modality) !== []) {
+            // D2: quien no tiene carreras propias pero su departamento imparte grupos (Ciencias Básicas) abre en «Materia».
+            $this->view = 'materia';
         }
     }
 
@@ -198,9 +233,25 @@ new #[Title('Horarios')] class extends Component
      */
     public function setView(string $view): void
     {
+        $before = $this->view;
         $this->view = in_array($view, self::VIEWS, true) ? $view : 'semestre';
 
-        if ($this->groupId !== '' && $this->view !== 'semestre') {
+        if ($this->groupId !== '' && $this->view === 'materia') {
+            [$term, $campus, $editor] = $this->context();
+            $this->subjectId = $editor->groupOrFail($term, $campus, $this->groupId)->subject_id;
+        } elseif ($this->groupId !== '' && $before === 'materia') {
+            // El grupo de «Por materia» puede ser de una carrera que no ves: la semana sigue en su carrera dueña si la ves.
+            [$term, $campus, $editor, $context, $modality] = $this->context();
+            $entry = $editor->entryOf($context, $term, $campus, $modality, $editor->groupOrFail($term, $campus, $this->groupId));
+
+            if ($entry !== null && $entry['view'] === 'semester') {
+                [$this->careerId, $this->planId, $this->semester] = [$entry['career'], $entry['plan'], $entry['semester']];
+            } else {
+                $this->groupId = '';
+            }
+        }
+
+        if ($this->groupId !== '' && in_array($this->view, ['docente', 'salon'], true)) {
             [$term, $campus, $editor, $context, $modality] = $this->context();
             $lens = $editor->lensOf($context, $term, $campus, $modality, $this->selection(), $this->groupId);
             $this->teacherId = $lens['teacher'] ?? $this->teacherId;
@@ -217,10 +268,28 @@ new #[Title('Horarios')] class extends Component
     {
         [$term, $campus, $editor, $context, $modality] = $this->context();
         $group = $editor->groupOrFail($term, $campus, $groupId);
+
+        if ($this->view === 'materia') {
+            // D2: en «Por materia» se elige un grupo que imparte el departamento (o de una carrera que ves) de cualquier carrera.
+            abort_unless(app(DepartmentSubjectsQuery::class)->teaches($context, $term, $campus, $modality, $group->id)
+                || in_array($group->owner_career_id, array_column($editor->careers($context, $term, $campus, $modality), 'id'), true), 403);
+            $this->groupId = $toggle && $this->groupId === $group->id ? '' : $group->id;
+
+            return;
+        }
+
         abort_unless($editor->inSemester($context, $term, $campus, $modality, $this->selection(), $group->id), 403);
 
         $this->groupId = $toggle && $this->groupId === $group->id ? '' : $group->id;
         $this->view = 'semestre';
+    }
+
+    /**
+     * «Por materia»: abre una materia de la lista (sus grupos en cualquier carrera); abrirla otra vez la cierra.
+     */
+    public function chooseSubject(string $subjectId): void
+    {
+        $this->subjectId = $this->subjectId === $subjectId ? '' : $subjectId;
     }
 
     public function clearSelection(): void
@@ -268,10 +337,94 @@ new #[Title('Horarios')] class extends Component
         $clash = $editor->firstNewHard($before, $result->validation->violations());
 
         if ($clash !== null) {
-            $this->warning('Colocada con choque', e("{$where} · {$clash->rule} · {$clash->message}"));
+            $this->warning('Colocada con choque', e("{$where} · {$clash->message} · {$clash->rule}"));
         } else {
             $this->success('Sesión colocada', e("{$where} · {$hours} de {$placement['required']} h"));
         }
+    }
+
+    /**
+     * D3: prende o apaga el chip de un día del patrón del grupo elegido; solo los días del perfil de su modalidad.
+     */
+    public function toggleDay(int $day): void
+    {
+        if ($this->groupId === '') {
+            return;
+        }
+
+        [$term, $campus, $editor] = $this->context();
+        $group = $editor->groupOrFail($term, $campus, $this->groupId);
+
+        if (! in_array($day, $group->modality()->withTrashed()->firstOrFail()->profile->days, true)) {
+            return;
+        }
+
+        $days = in_array($day, $this->patternDays, true) ? array_diff($this->patternDays, [$day]) : [...$this->patternDays, $day];
+        sort($days);
+        [$this->patternDays, $this->patternFor] = [array_values($days), $group->id];
+    }
+
+    /**
+     * D3: coloca el grupo a esa hora en cada día marcado, un bloque por día, teoría y luego práctica (PlaceGroupPattern).
+     * Los días que no se guardan (HC-01, HC-02, encimarse con el grupo) se saltan: el aviso dice cuáles y por qué y solo
+     * sus chips quedan marcados, para colocarlos a otra hora; si todo se colocó, los chips vuelven al patrón de lo que
+     * falta. Avisa el choque si el grupo rompe una regla dura que antes no rompía, aunque no nombre la sesión (HC-08).
+     * `$from` es el día de la celda tocada: el foco queda en la sesión que resultó ese día.
+     */
+    public function placePattern(string $groupId, string $startsAt, PlaceGroupPattern $place, int $from = 0): void
+    {
+        [$term, $campus, $editor, $context] = $this->context();
+        $group = $editor->groupOrFail($term, $campus, $groupId);
+        $this->authorize('editSessions', $group);
+
+        $block = collect(WeekGrid::of($group->modality()->withTrashed()->firstOrFail()->profile)->blocks)->firstWhere('starts_at', $startsAt);
+        $days = $group->id === $this->patternFor ? $this->patternDays : $editor->patternDays($group);
+
+        if ($block === null || $days === []) {
+            $this->error('No se colocó', e($block === null ? 'Esa hora no está en el horario de la modalidad.' : 'Marca en «Días» al menos un día para colocar el grupo.'));
+
+            return;
+        }
+
+        $placement = $editor->placement($group);
+        $before = $editor->hardSignatures($group);
+
+        try {
+            $result = $place->handle($group, $days, $block['starts_at'], $context->user());
+        } catch (ValidationException $exception) {
+            $this->error('No se colocó', e((string) collect($exception->errors())->flatten()->first()));
+
+            return;
+        }
+
+        $editor->forget();
+        $this->groupId = $group->id;
+        $this->patternFor = $group->id;
+        $this->patternDays = $result->skipped !== [] ? array_keys($result->skipped) : $editor->patternDays($group);
+
+        if ($result->placed === []) {
+            $this->error('No se colocó', e($this->skippedNote($result)));
+
+            return;
+        }
+
+        $this->dispatch('editor-placed', id: ($result->sessions[$from] ?? array_values($result->sessions)[0])->id);
+
+        $title = 'Colocado '.Minutes::dayList($result->placed).' a las '.$block['label'];
+        $clash = $result->validation === null ? null : $editor->firstNewHard($before, $result->validation->violations());
+        $notes = array_filter([
+            $result->skipped === [] ? null : $this->skippedNote($result).(count($result->skipped) === 1 ? ' Su chip sigue marcado para colocarlo a otra hora.' : ' Sus chips siguen marcados para colocarlos a otra hora.'),
+            $clash === null ? null : "Con choque: {$clash->message} · {$clash->rule}",
+        ]);
+
+        if ($notes !== []) {
+            $this->warning($title, e(implode(' ', $notes)));
+
+            return;
+        }
+
+        $hours = WeekGrid::hours($placement['minutes'] + count($result->placed) * (Minutes::of($block['ends_at']) - Minutes::of($block['starts_at'])));
+        $this->success($title, e("{$placement['label']} · {$hours} de {$placement['required']} h"));
     }
 
     /**
@@ -297,11 +450,26 @@ new #[Title('Horarios')] class extends Component
         [$term, $campus, $editor, $context, $modality] = $this->context();
         $data = $editor->editor($context, $term, $campus, $modality, [...$this->selection(), 'group' => $this->groupId, 'view' => $this->view, 'teacher' => $this->teacherId, 'room' => $this->roomId]);
 
+        if ($this->view === 'materia') {
+            $data = [...$this->byMaterial($context, $term, $campus, $modality), ...$data];
+        }
+
         if ($data['board'] !== null) {
-            $this->groupId = $this->view === 'semestre' && $data['selected'] === null ? '' : $this->groupId;
+            $this->groupId = in_array($this->view, ['semestre', 'materia'], true) && $data['selected'] === null ? '' : $this->groupId;
             $this->semester = (string) $data['semester'];
             $this->teacherId = $this->view === 'docente' ? ($data['person']['id'] ?? '') : $this->teacherId;
             $this->roomId = $this->view === 'salon' ? ($data['person']['id'] ?? '') : $this->roomId;
+        }
+
+        if ($this->view === 'materia' && $data['board'] === null) {
+            $this->groupId = '';
+        }
+
+        // D3: un grupo recién elegido marca su patrón; por docente o por salón el elegido sigue con sus días.
+        if (($data['selected'] ?? null) !== null && $this->patternFor !== $data['selected']['id']) {
+            [$this->patternDays, $this->patternFor] = [$editor->patternDaysOf($term, $data['selected']), $data['selected']['id']];
+        } elseif ($this->groupId === '') {
+            [$this->patternDays, $this->patternFor] = [[], ''];
         }
 
         $days = isset($data['grid']) ? array_column($data['grid']->days, 'day') : [1];
@@ -316,6 +484,9 @@ new #[Title('Horarios')] class extends Component
             'campusCode' => $campus->code,
             'firstDay' => $days[0],
             'mobileDay' => in_array((int) $this->day, $days, true) ? (int) $this->day : $days[0],
+            // Los días se pasan aquí: Livewire lee las propiedades para la vista antes de with(), que los acaba de marcar.
+            'patternDays' => $this->patternDays,
+            'patternLabel' => Minutes::dayList($this->patternDays),
             'chainClasses' => WeekGrid::CHAINS,
             'fills' => WeekGrid::FILLS,
             'placements' => $placements,
@@ -323,11 +494,66 @@ new #[Title('Horarios')] class extends Component
     }
 
     /**
-     * @return array{career: string, plan: string, semester: string}
+     * Por qué se saltaron días del patrón: «El jueves no: <mensaje>», un renglón por mensaje (los días con el mismo
+     * mensaje, juntos: «Lunes y martes no: …»); si todos se saltaron por lo mismo, solo el mensaje.
+     */
+    private function skippedNote(PatternResult $result): string
+    {
+        $byMessage = [];
+
+        foreach ($result->skipped as $day => $message) {
+            $byMessage[rtrim($message, '.').'.'][] = $day;
+        }
+
+        if ($result->placed === [] && count($byMessage) === 1) {
+            return array_key_first($byMessage);
+        }
+
+        return implode(' ', array_map(
+            fn (string $message, array $days): string => (count($days) === 1 ? 'El '.Minutes::dayList($days) : ucfirst(Minutes::dayList($days))).' no: '.$message,
+            array_keys($byMessage),
+            $byMessage,
+        ));
+    }
+
+    /**
+     * @return array{career: string, plan: string, semester: string}|array{career: string, plan: string, semester: string, via: string}
      */
     private function selection(): array
     {
-        return ['career' => $this->careerId, 'plan' => $this->planId, 'semester' => $this->semester];
+        $selection = ['career' => $this->careerId, 'plan' => $this->planId, 'semester' => $this->semester];
+
+        // «Por materia»: la semana es el semestre de la carrera dueña del grupo elegido (D2), no una carrera elegida.
+        return $this->view === 'materia' ? [...$selection, 'via' => $this->groupId] : $selection;
+    }
+
+    /**
+     * «Por materia» (D2): la lista de materias del departamento con su buscador y, de la materia abierta, sus grupos en
+     * cualquier carrera. Con la semana vacía (sin grupo elegido) lo demás de la página queda en sus valores vacíos.
+     *
+     * @return array<string, mixed>
+     */
+    private function byMaterial(Actor $context, Term $term, Campus $campus, Modality $modality): array
+    {
+        $subjects = app(DepartmentSubjectsQuery::class);
+        $materiaGroups = [];
+
+        if ($this->subjectId !== '') {
+            try {
+                $materiaGroups = $subjects->groups($context, $term, $campus, $modality, $this->subjectId);
+            } catch (ModelNotFoundException) {
+                $this->subjectId = '';
+            }
+        }
+
+        $materias = $subjects->subjects($context, $term, $campus, $modality, $this->subjectSearch);
+
+        return [
+            'materias' => $materias,
+            'materiaGroups' => $materiaGroups,
+            'materiaGroupCount' => array_sum(array_column($materias, 'groups')),
+            'materiaUnscheduled' => array_sum(array_column($materias, 'unscheduled')),
+        ];
     }
 
     /**

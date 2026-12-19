@@ -2,6 +2,8 @@
 
 namespace App\Modules\CatalogValidation\Rules;
 
+use App\Modules\Academic\Models\StudyPlan;
+use App\Modules\Academic\Queries\StudyPlanFactsQuery;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
@@ -17,7 +19,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class CatalogReviewRules
 {
-    public function __construct(private readonly CatalogContentsQuery $contents) {}
+    public function __construct(
+        private readonly CatalogContentsQuery $contents,
+        private readonly StudyPlanFactsQuery $planFacts,
+    ) {}
 
     /**
      * @throws ValidationException
@@ -107,5 +112,61 @@ final class CatalogReviewRules
             $unreviewed === 1 => 'Falta 1 registro por revisar.',
             default => "Faltan {$unreviewed} registros por revisar.",
         };
+    }
+
+    /**
+     * RE5 (tarea 1.166): en la revisión de Planes, un plan con materias por colocar sin resolver no se marca revisado;
+     * si uno de los ids lo tiene, ninguno cuenta. Cuenta con StudyPlanFactsQuery::pendingPlacements, la misma cifra que
+     * la lista de planes y la página del plan. En los demás catálogos no hace nada.
+     *
+     * @param  list<string>  $ids
+     *
+     * @throws ValidationException
+     */
+    public function ensureNothingToPlace(CatalogReview $review, array $ids): void
+    {
+        if ($review->catalog !== Catalog::StudyPlans || $ids === []) {
+            return;
+        }
+
+        $pending = $this->planFacts->pendingPlacements(array_values($ids));
+
+        if ($pending === []) {
+            return;
+        }
+
+        $planId = array_key_first($pending);
+        $total = $pending[$planId];
+        $code = StudyPlan::query()->whereKey($planId)->value('code');
+
+        throw ValidationException::withMessages(['records' => self::pendingPlacementsMessage((string) $code, $total)]);
+    }
+
+    /**
+     * El texto de RE5, el mismo en el error de MarkRecordsReviewed y en el motivo del botón «Marcar plan revisado» de la
+     * página del plan: el plan `$code` tiene `$total` materias por colocar.
+     */
+    public static function pendingPlacementsMessage(string $code, int $total): string
+    {
+        $materias = $total === 1 ? '1 materia por colocar' : "{$total} materias por colocar";
+
+        return "El plan {$code} tiene {$materias}: colócalas o descártalas antes de marcarlo revisado.";
+    }
+
+    /**
+     * RE6 (tarea 1.166): la retícula de un plan se edita desde la revisión de Planes y mientras no esté validada; ya
+     * validada, se reabre primero (CV5).
+     *
+     * @throws ValidationException
+     */
+    public function ensureGridEditable(CatalogReview $review): void
+    {
+        if ($review->catalog !== Catalog::StudyPlans) {
+            throw ValidationException::withMessages(['status' => 'La retícula se edita desde la revisión de Planes.']);
+        }
+
+        if ($review->status === ReviewStatus::Validated) {
+            throw ValidationException::withMessages(['status' => 'La revisión de Planes ya está validada: reábrela para editar la retícula.']);
+        }
     }
 }

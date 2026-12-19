@@ -201,7 +201,7 @@ final class SemesterBoardQuery
      */
     public static function editableCampusesElsewhere(Actor $actor, Group $group): array
     {
-        $target = fn (string $campus): Target => Target::of(modality: $group->modality_id, campus: $campus, unit: $group->department_id, career: $group->owner_career_id);
+        $target = fn (string $campus): Target => Target::of(modality: $group->modality_id, campus: $campus, unit: $group->teachingDepartmentId(), career: $group->owner_career_id);
 
         if ($actor->campuses()->isEmpty() || $actor->allows(SchedulingPermission::SessionEdit, $target($group->campus_id))) {
             return [];
@@ -245,8 +245,8 @@ final class SemesterBoardQuery
      */
     private static function abilities(Actor $actor, Group $group, ?string $blockedReason): array
     {
-        $read = Target::of(modality: $group->modality_id, unit: $group->department_id, career: $group->owner_career_id);
-        $target = Target::of(modality: $group->modality_id, campus: $group->campus_id, unit: $group->department_id, career: $group->owner_career_id);
+        $read = Target::of(modality: $group->modality_id, unit: $group->teachingDepartmentId(), career: $group->owner_career_id);
+        $target = Target::of(modality: $group->modality_id, campus: $group->campus_id, unit: $group->teachingDepartmentId(), career: $group->owner_career_id);
         $context = ! $actor->allows(SchedulingPermission::ScheduleView, $read);
         $open = ! $context && $blockedReason === null;
 

@@ -20,13 +20,16 @@ use App\Modules\Staffing\Models\SelectionEntry;
 use App\Modules\Staffing\Notifications\PriorChoiceHoursPending;
 use App\Modules\Staffing\Notifications\SelectionTurnPublished;
 use App\Modules\Staffing\Queries\PriorChoiceHoursQuery;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * SEL-11. Publica la selección: exige borrador, un docente en cada renglón, hora de inicio futura y que cada materia de
+ * SEL-11. Publica la selección: exige borrador, renglones del CSV (salvo con el orden fijo del departamento, SEL-22), un
+ * docente en cada renglón, hora de inicio futura y que cada materia de
  * los grupos de las cargas incluidas tenga revisado su tipo de espacio (`subjects.required_space` no nulo; confirmar un
  * aula guarda `aula`). En una transacción abre cada carga incluida a la asignación sin HC-14
  * (OpenLoadForSelection), deja la selección publicada y, ya confirmada, avisa a cada docente con cuenta su hora.
@@ -34,13 +37,15 @@ use Throwable;
  * Toma primero el candado de la selección (pg_advisory_xact_lock sobre `staffing_selection:{id}`), el mismo que usan
  * los turnos de los docentes y el reloj, antes de cualquier bloqueo de fila. Ya con el candado recalcula la cola
  * (RecomputeSelectionOrder): así entra al final quien se adscribió al departamento después del último CSV (SEL-10).
- * Ya confirmada, encola las invitaciones de acceso de la cola (InviteSelectionTeachersJob, SEL-13).
+ * Ya confirmada, encola las invitaciones de acceso de la cola (InviteSelectionTeachersJob, SEL-13); con su envío
+ * `staffing.selection_invitation` apagado (CE-03) el trabajo no invita a nadie.
  *
  * SEL-16: los renglones de elección previa (`prior_choice_at`, ya `done`) quedan cerrados al publicar, con `closed_at` y las horas de
  * sus grupos en las cargas incluidas (`closed_hours`); se autoriza el total de HC-08 en el periodo con la
  * justificación «Elección previa», igual que SEL-12 al terminar la carga. No reciben aviso de
- * turno (no tienen) pero sí la invitación de acceso. Si todos los de la cola son elección previa, la selección no
- * tiene turnos: se publica ya terminada (`finished_at`), sin pedir hora de inicio.
+ * turno (no tienen) pero sí la invitación de acceso. SEL-27: quien carga el jefe tampoco tiene turno ni aviso, y no
+ * recibe la invitación (InviteSelectionTeachers). Si nadie de la cola tiene turno (SelectionEntry::hasTurn), la
+ * selección se publica ya terminada (`finished_at`), sin pedir hora de inicio.
  */
 final class PublishSelection
 {
@@ -69,13 +74,18 @@ final class PublishSelection
                 throw ValidationException::withMessages(['status' => "La selección está {$selection->status->label()}: solo se publica un borrador."]);
             }
 
+            // La hora de la publicación, tomada antes de escribir nada: lo que se autoriza al publicar (SEL-16) queda en
+            // `published_at` o después, aunque el reloj avance y las fechas se guarden al segundo. ResetSelectionToDraft
+            // reconoce así lo que esta publicación autorizó.
+            $now = now();
+
             // La cola se congela con lo de este momento (SEL-10): un docente adscrito después del último CSV o de la
             // última programación entra al final. Si algo de abajo rechaza publicar, la transacción lo deshace.
             $this->recompute->handle($selection);
 
-            // SEL-16: si todos los de la cola son elección previa no hay turnos que correr: no se pide hora de inicio y la
+            // SEL-16 y SEL-27: si nadie de la cola tiene turno no hay turnos que correr: no se pide hora de inicio y la
             // selección termina de una vez, con sus renglones cerrados.
-            $withoutTurns = ! $selection->entries()->whereNull('prior_choice_at')->exists();
+            $withoutTurns = ! $selection->entries()->withTurn()->exists();
 
             $this->guard($selection, requireStart: ! $withoutTurns);
 
@@ -85,11 +95,11 @@ final class PublishSelection
                 $this->openLoad->handle($load, $actor);
             }
 
-            $pendingConfirmation = $this->closePriorChoices($selection, $actor);
+            $pendingConfirmation = $this->closePriorChoices($selection, $actor, $now);
 
             $selection->update($withoutTurns
-                ? ['status' => SelectionStatus::Finished, 'published_at' => now(), 'finished_at' => now()]
-                : ['status' => SelectionStatus::Published, 'published_at' => now()]);
+                ? ['status' => SelectionStatus::Finished, 'published_at' => $now, 'finished_at' => $now]
+                : ['status' => SelectionStatus::Published, 'published_at' => $now]);
 
             activity()
                 ->performedOn($selection)
@@ -103,7 +113,8 @@ final class PublishSelection
             return $selection;
         });
 
-        // SEL-13: los docentes de la cola sin acceso reciben su invitación, en la cola y ya confirmada la publicación.
+        // SEL-13: los docentes de la cola sin acceso reciben su invitación, en la cola y ya confirmada la publicación. Si
+        // su envío está apagado al correr el trabajo (CE-03), no invita a nadie y el admin invita desde el monitor.
         InviteSelectionTeachersJob::dispatch((string) $published->getKey(), (string) $actor->getKey());
 
         $department = (string) $published->department()->value('name');
@@ -115,19 +126,19 @@ final class PublishSelection
             }
 
             try {
-                $entry->teacher->user->notify(new PriorChoiceHoursPending($published->term_id, $published->modality_id, $department, $hours, $base));
+                $entry->teacher->user->notify((new PriorChoiceHoursPending($published->term_id, $published->modality_id, $department, $hours, $base))->ofSelection((string) $published->getKey()));
             } catch (Throwable $e) {
                 report($e);
             }
         }
 
-        foreach ($published->entries()->with('teacher.user')->get() as $entry) {
+        foreach ($published->entries()->withTurn()->with('teacher.user')->get() as $entry) {
             if ($entry->slot_starts_at === null || $entry->slot_ends_at === null || $entry->teacher?->user === null) {
                 continue;
             }
 
             try {
-                $entry->teacher->user->notify(new SelectionTurnPublished($published->term_id, $published->modality_id, $department, $entry->slot_starts_at, $entry->slot_ends_at));
+                $entry->teacher->user->notify((new SelectionTurnPublished($published->term_id, $published->modality_id, $department, $entry->slot_starts_at, $entry->slot_ends_at))->ofSelection((string) $published->getKey()));
             } catch (Throwable $e) {
                 report($e);
             }
@@ -143,7 +154,7 @@ final class PublishSelection
      *
      * @return Collection<int, array{entry: SelectionEntry, hours: int, base: int}> los renglones que deben confirmar
      */
-    private function closePriorChoices(Selection $selection, User $actor): Collection
+    private function closePriorChoices(Selection $selection, User $actor, CarbonInterface $now): Collection
     {
         $entries = $selection->entries()->with('teacher.user')->whereNotNull('prior_choice_at')->get();
 
@@ -161,7 +172,7 @@ final class PublishSelection
 
             $over = ($measured[$entry->getKey()]['band'] ?? null) === 'over';
             // La foto al publicar: quien queda arriba de la banda debe confirmar, pase lo que pase después con sus grupos.
-            $entry->update(['closed_at' => now(), 'closed_hours' => $taken, 'prior_choice_confirm_required_at' => $over ? now() : null]);
+            $entry->update(['closed_at' => $now, 'closed_hours' => $taken, 'prior_choice_confirm_required_at' => $over ? $now : null]);
 
             if ($over) {
                 $pending->push(['entry' => $entry, 'hours' => $taken, 'base' => $base]);
@@ -195,14 +206,27 @@ final class PublishSelection
         $reasons = [];
 
         if ($requireStart && ($selection->starts_at === null || ! $selection->starts_at->isFuture())) {
-            $reasons[] = 'La fecha de inicio debe estar en el futuro.';
+            $reasons[] = $selection->hasFixedOrder()
+                ? 'El primer turno del orden fijo ya pasó: vuelve a cargar el orden del departamento con fechas nuevas (SEL-22).'
+                : 'La fecha de inicio debe estar en el futuro.';
         }
 
-        if (! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
+        // SEL-22: con el orden fijo del departamento la cola no sale del CSV.
+        if (! $selection->hasFixedOrder() && ! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
             $reasons[] = 'La cola no tiene renglones del CSV: importa el CSV de criterios.';
         }
 
         $unresolved = $selection->entries()->whereNull('teacher_id')->count();
+
+        // SEL-27 con el orden fijo (SEL-22): quien tiene turno en el orden no puede tener en su ficha «Lo carga el jefe».
+        if ($selection->hasFixedOrder()) {
+            $listed = $selection->entries()->with('teacher:id,name')->withTurn()->whereNotNull('slot_starts_at')
+                ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('loaded_by_head', true))->orderBy('position')->get();
+
+            foreach ($listed as $entry) {
+                $reasons[] = "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».";
+            }
+        }
 
         if ($unresolved > 0) {
             $reasons[] = "Hay {$unresolved} nombres sin empatar con un docente: resuélvelos o descártalos.";
@@ -233,7 +257,8 @@ final class PublishSelection
 
     /**
      * @param  Collection<int, AcademicLoad>  $loads
-     * @return list<string> códigos de las materias de los grupos de las cargas con el tipo de espacio sin revisar
+     * @return list<string> códigos de las materias de los grupos de las cargas (los que imparte su departamento, GD-01)
+     *                      con el tipo de espacio sin revisar
      */
     private function unreviewedSubjects($loads): array
     {
@@ -246,7 +271,7 @@ final class PublishSelection
                 ->where(fn ($query) => $loads->each(fn (AcademicLoad $load) => $query->orWhere(fn ($pair) => $pair
                     ->where('term_id', $load->term_id)
                     ->where('modality_id', $load->modality_id)
-                    ->where('department_id', $load->department_id)))
+                    ->whereRaw(Group::TEACHING_DEPARTMENT.' = ?', [$load->department_id])))
                 )
                 ->select('subject_id'))
             ->orderBy('code')

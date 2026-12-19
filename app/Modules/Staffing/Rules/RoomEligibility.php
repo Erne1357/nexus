@@ -3,6 +3,7 @@
 namespace App\Modules\Staffing\Rules;
 
 use App\Modules\Academic\Enums\RequiredSpace;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Facilities\Enums\RoomType;
 
 /**
@@ -12,9 +13,12 @@ use App\Modules\Facilities\Enums\RoomType;
  * - **SEL-02, tipo.** Laboratorio solo en `laboratorio`; sala solo en `sala_computo`; aula o materia sin revisar, en
  *   `aula` y, solo con reserva (SEL-04), en `sala_computo`; nunca `laboratorio`. `taller` y `auditorio` nunca se
  *   ofrecen.
- * - **SEL-03, capacidad en salas y laboratorios.** Cupo ≤ capacidad ≤ cupo + 10. Si ningún salón libre cae en el
- *   rango, se ofrecen el o los libres de menor capacidad que aún alcance al cupo. En aulas basta capacidad ≥ cupo
- *   (HC-05).
+ * - **RC-01, estado de HC-05 y HC-11.** Bloquea rechaza («No le cabe el grupo», «Bloqueado»); Avisa ofrece el salón
+ *   al final con un aviso (`notices`); Apagado lo ignora. HC-02 (ocupado) rechaza siempre.
+ * - **SEL-03, capacidad en salas y laboratorios.** Basta capacidad ≥ cupo, como en aulas (HC-05). A una sala o un
+ *   laboratorio con más de cupo + 10 lugares le sobran: se puede elegir, va después de los del rango (el más chico
+ *   primero) y la pantalla lo marca con un aviso (`isOversized`; enmienda del 9 de diciembre de 2026: antes se
+ *   rechazaba).
  * - **SEL-04, reserva de salas.** `$saleReserveBySlot` trae, por «día|hora», las salas libres ofrecidas menos los
  *   grupos de sala pendientes a esa hora. Una materia sin requisito solo toma sala si queda al menos 1 en todas sus
  *   horas.
@@ -26,10 +30,16 @@ final class RoomEligibility
     /**
      * @param  list<array{id: string, code: string, type: RoomType, capacity: int, free: bool, blocked: bool}>  $rooms
      * @param  array<string, int>  $saleReserveBySlot
-     * @return array{eligible: list<string>, rejected: array<string, string>}
+     * @param  array<string, RuleState>  $softened  estado ya resuelto de `HC-05` (cupo) y `HC-11` (bloqueo); lo que falta cuenta como Bloquea (RC-01, S8)
+     * @param  int  $roomOverbookingPct  el sobrecupo permitido de HC-05 (RC-01): al salón le cabe ese porcentaje de más
+     * @return array{eligible: list<string>, rejected: array<string, string>, notices: array<string, string>}
      */
-    public static function evaluate(?RequiredSpace $need, int $capacity, array $rooms, array $saleReserveBySlot): array
+    public static function evaluate(?RequiredSpace $need, int $capacity, array $rooms, array $saleReserveBySlot, array $softened = [], int $roomOverbookingPct = 0): array
     {
+        $capacityState = $softened['HC-05'] ?? RuleState::Blocks;
+        $blockState = $softened['HC-11'] ?? RuleState::Blocks;
+        $warned = [];
+        $notices = [];
         $need ??= RequiredSpace::Aula;
         $reserved = $saleReserveBySlot !== [] && min($saleReserveBySlot) < 1;
         $eligible = [];
@@ -49,33 +59,37 @@ final class RoomEligibility
                 continue;
             }
 
-            if ($room['blocked']) {
+            // HC-02 (ocupado) rechaza siempre; HC-11 y HC-05 según su estado: Bloquea rechaza, Avisa ofrece al final, Apagado ignora.
+            $blocked = $room['blocked'] && $blockState !== RuleState::Off;
+            $tooSmall = intdiv($room['capacity'] * (100 + $roomOverbookingPct), 100) < $capacity && $capacityState !== RuleState::Off;
+
+            if ($blocked && $blockState === RuleState::Blocks) {
                 $rejected[$room['id']] = 'Bloqueado';
             } elseif (! $room['free']) {
                 $rejected[$room['id']] = 'Ocupado a esa hora';
-            } elseif ($room['capacity'] < $capacity) {
+            } elseif ($tooSmall && $capacityState === RuleState::Blocks) {
                 $rejected[$room['id']] = 'No le cabe el grupo';
-            } elseif ($room['type'] !== RoomType::Aula && $room['capacity'] > $capacity + self::CAPACITY_MARGIN) {
-                $rejected[$room['id']] = 'Le sobran más de 10 lugares';
+            } elseif ($blocked || $tooSmall) {
+                $warned[] = $room['id'];
+                $notices[$room['id']] = implode('; ', array_filter([$tooSmall ? 'No le cabe el grupo (aviso)' : null, $blocked ? 'Bloqueado (aviso)' : null]));
+            } elseif (self::isOversized($room['type'], $room['capacity'], $capacity)) {
                 $oversized[] = $room;
             } else {
                 $eligible[] = $room['id'];
             }
         }
 
-        if ($eligible === [] && $oversized !== []) {
-            // SEL-03: ninguno libre cae en el rango; se ofrecen los de menor capacidad que alcanza al cupo.
-            $smallest = min(array_column($oversized, 'capacity'));
+        usort($oversized, fn (array $a, array $b): int => $a['capacity'] <=> $b['capacity']);
 
-            foreach ($oversized as $room) {
-                if ($room['capacity'] === $smallest) {
-                    $eligible[] = $room['id'];
-                    unset($rejected[$room['id']]);
-                }
-            }
-        }
+        return ['eligible' => [...$eligible, ...array_column($oversized, 'id'), ...$warned], 'rejected' => $rejected, 'notices' => $notices];
+    }
 
-        return ['eligible' => $eligible, 'rejected' => $rejected];
+    /**
+     * SEL-03: a una sala o un laboratorio le sobran más de 10 lugares para ese cupo. Se puede elegir, con aviso.
+     */
+    public static function isOversized(RoomType $type, int $roomCapacity, int $capacity): bool
+    {
+        return $type !== RoomType::Aula && $roomCapacity > $capacity + self::CAPACITY_MARGIN;
     }
 
     /**

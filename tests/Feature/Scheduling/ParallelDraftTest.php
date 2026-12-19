@@ -32,7 +32,7 @@ beforeEach(function () {
 function parallelDraftArm(array $arrangement): void
 {
     $world = test()->world;
-    $jefe = User::query()->where('username', 'jefe-paralelos')->first()
+    $jefe = User::query()->whereUsername('jefe-paralelos')->first()
         ?? User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $world->department->id])->create(['username' => 'jefe-paralelos']);
 
     app(ArmParallelGroups::class)->handle($world->term, $world->modality, $world->department, $world->subject, $world->campus, $arrangement, $jefe);

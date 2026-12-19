@@ -5,6 +5,9 @@ namespace App\Modules\Faculty\Actions;
 use App\Modules\Core\Actions\InviteUser;
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Rules\MailDispatches;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\InvitationRelease;
 use App\Modules\Faculty\Queries\SelectionQueueMembership;
@@ -26,6 +29,10 @@ use Illuminate\Validation\ValidationException;
  * `byAdmin()` es la invitación del admin desde la ficha (CF-07, confirmado el 14 de noviembre de 2026): la de Core
  * (InviteUser) al correo institucional del docente, con el mismo bloqueo, aunque su usuario tenga otro puesto y aunque
  * su departamento todavía no valide el catálogo de docentes. Reemplaza a «Dar acceso» con la contraseña por defecto.
+ *
+ * D2 (confirmada el 11 de diciembre de 2026): `byAdmin()`, `resend()` y `resendToPersonal()` son botones que solo mandan el
+ * correo del envío `core.access_invitation`; con él apagado se rechazan sin escribir nada. La invitación que sale sola
+ * (`forSelection()`, AC-09) no se rechaza aquí: su correo lo corta su propio envío al mandar.
  */
 final class InviteTeacherAccess
 {
@@ -50,9 +57,9 @@ final class InviteTeacherAccess
     /**
      * @throws ValidationException
      */
-    public function handle(Teacher $teacher, ?User $actor = null, bool $unlessInvited = false): bool
+    public function handle(Teacher $teacher, ?User $actor = null, bool $unlessInvited = false, string $dispatch = AccessInvitation::MANUAL): bool
     {
-        return DB::transaction(function () use ($teacher, $actor, $unlessInvited): bool {
+        return DB::transaction(function () use ($teacher, $actor, $unlessInvited, $dispatch): bool {
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
 
@@ -68,7 +75,7 @@ final class InviteTeacherAccess
                 throw ValidationException::withMessages(['access' => $reason]);
             }
 
-            return $this->sendAccessInvitation->handle($user, $locked->institutional_email, $actor, $unlessInvited);
+            return $this->sendAccessInvitation->handle($user, $locked->institutional_email, $actor, $unlessInvited, dispatch: $dispatch);
         });
     }
 
@@ -80,23 +87,33 @@ final class InviteTeacherAccess
      */
     public function byAdmin(Teacher $teacher, User $actor): string
     {
+        MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
+
         return DB::transaction(function () use ($teacher, $actor): string {
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
 
-            $reason = match (true) {
-                ! $locked->is_active || $locked->trashed() => 'El docente está inactivo.',
-                $user === null => 'El docente no tiene usuario.',
-                $locked->institutional_email === null => 'Falta su correo institucional.',
-                default => null,
-            };
-
-            if ($reason !== null) {
+            if (($reason = self::adminBlocker($locked, $user)) !== null) {
                 throw ValidationException::withMessages(['access' => $reason]);
             }
 
             return $this->inviteUser->handle($user, $actor, $locked->institutional_email);
         });
+    }
+
+    /**
+     * Lo que revisa del docente lo que el admin le manda desde Faculty: su invitación (byAdmin(), CF-07) y sus credenciales
+     * temporales (SendTeacherCredentials, CF-11): activo y sin borrar, con usuario y con correo institucional; null si sí.
+     * Lo de su usuario lo revisa Core.
+     */
+    public static function adminBlocker(Teacher $teacher, ?User $user): ?string
+    {
+        return match (true) {
+            ! $teacher->is_active || $teacher->trashed() => 'El docente está inactivo.',
+            $user === null => 'El docente no tiene usuario.',
+            $teacher->institutional_email === null => 'Falta su correo institucional.',
+            default => null,
+        };
     }
 
     /**
@@ -113,7 +130,7 @@ final class InviteTeacherAccess
      */
     public function forSelection(Teacher $teacher, ?User $actor = null): ?string
     {
-        return $this->inviteForSelection($teacher, $actor, unlessInvited: true);
+        return $this->inviteForSelection($teacher, $actor, unlessInvited: true, dispatch: 'staffing.selection_invitation');
     }
 
     /**
@@ -127,6 +144,8 @@ final class InviteTeacherAccess
      */
     public function resendToPersonal(Teacher $teacher, User $actor): string
     {
+        MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
+
         if (self::usable($teacher->institutional_email) !== null) {
             throw ValidationException::withMessages(['access' => 'Tiene correo institucional: usa «Reenviar invitación».']);
         }
@@ -141,9 +160,9 @@ final class InviteTeacherAccess
     /**
      * @throws ValidationException
      */
-    private function inviteForSelection(Teacher $teacher, ?User $actor, bool $unlessInvited): ?string
+    private function inviteForSelection(Teacher $teacher, ?User $actor, bool $unlessInvited, string $dispatch = AccessInvitation::MANUAL): ?string
     {
-        return DB::transaction(function () use ($teacher, $actor, $unlessInvited): ?string {
+        return DB::transaction(function () use ($teacher, $actor, $unlessInvited, $dispatch): ?string {
             $locked = Teacher::withTrashed()->lockForUpdate()->findOrFail($teacher->getKey());
             $user = $locked->user_id === null ? null : $locked->user()->first();
             $institutional = self::usable($locked->institutional_email);
@@ -162,7 +181,7 @@ final class InviteTeacherAccess
                 throw ValidationException::withMessages(['access' => $reason]);
             }
 
-            return $this->sendAccessInvitation->handle($user, $email, $actor, $unlessInvited, personalMailRule: 'SEL-13') ? $email : null;
+            return $this->sendAccessInvitation->handle($user, $email, $actor, $unlessInvited, personalMailRule: 'SEL-13', dispatch: $dispatch) ? $email : null;
         });
     }
 
@@ -173,7 +192,7 @@ final class InviteTeacherAccess
     {
         $email = trim((string) $email);
 
-        return $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false ? $email : null;
+        return $email !== '' && EmailAddress::isValid($email) ? $email : null;
     }
 
     /**
@@ -184,6 +203,8 @@ final class InviteTeacherAccess
      */
     public function resend(Teacher $teacher, ?User $actor = null): bool
     {
+        MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
+
         if (! $this->releases->headsMayInvite()) {
             throw ValidationException::withMessages(['access' => self::ADMIN_ONLY]);
         }

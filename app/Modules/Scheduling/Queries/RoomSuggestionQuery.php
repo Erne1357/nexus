@@ -9,7 +9,9 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Queries\RoomLoansQuery;
 use App\Modules\AcademicLoad\Rules\AgreementSettings;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -17,14 +19,20 @@ use App\Modules\Facilities\Models\SubjectRoomDefault;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Scheduling\Rules\ConflictParameters;
+use App\Modules\Scheduling\Rules\RoomOwnership;
 use App\Modules\Scheduling\Rules\SessionRules;
 use App\Modules\Scheduling\Validation\Minutes;
+use App\Modules\Scheduling\Validation\SessionCandidate;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
- * Los salones que el cajón de la sesión ofrece (tarea 3.7, SC-03): los activos del campus del grupo, ordenados por un
- * puntaje con su desglose en motivos, y lo que pasaría con cada uno en esta sesión. Lee en un número fijo de
+ * Los salones que el cajón de la sesión ofrece (tarea 3.7, SC-03), y el del grupo para todos sus horarios a la vez
+ * (forSlots(), D4): los activos del campus del grupo, ordenados por un puntaje con su desglose en motivos, y lo que
+ * pasaría con cada uno en esta sesión. Lee en un número fijo de
  * consultas, sin importar cuántos salones tenga el campus. No decide quién lo ve ni quién asigna: eso es de la
  * pantalla (GroupPolicy::assignRoom).
  *
@@ -47,9 +55,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * Cada choque y cada «ocupado» trae una etiqueta corta para la insignia (`label`, `busy`) y el texto libre aparte
  * (`detail`, `busyDetail`), para que la pantalla lo parta en renglones y no desborde a 390 px.
  *
- * @phpstan-type Conflict array{rule: string, label: string, detail: ?string, message: string}
+ * @phpstan-type Conflict array{rule: string, hard: bool, label: string, detail: ?string, message: string}
  * @phpstan-type State array{free: bool, busy: ?string, busyDetail: ?string, busyNote: ?string, blocked: ?string, needsLoan: bool, covered: bool, pending: bool, tooSmall: bool, wrongType: bool}
- * @phpstan-type Row array{id: string, code: string, name: ?string, type: string, capacity: int, building: ?string, owner: array{code: string, name: string}|null, score: int, reasons: list<string>, state: State, conflicts: list<Conflict>, selectable: bool, current: bool}
+ * @phpstan-type Row array{id: string, code: string, name: ?string, type: string, capacity: int, building: ?string, owner: array{code: string, name: string}|null, score: int, reasons: list<string>, state: State, conflicts: list<Conflict>, selectable: bool, current: bool, freeDays?: list<int>, loanDays?: list<int>}
  */
 final class RoomSuggestionQuery
 {
@@ -94,8 +102,53 @@ final class RoomSuggestionQuery
     public function for(GroupSession $session, int $limit = 8, string $search = ''): array
     {
         $group = $session->group;
+        [$subject, $department, $rooms] = $this->base($group);
+        $currentRoom = $this->currentRoom($rooms, $session->room_id);
+        $context = $this->context($group, $subject, $session, $this->defaults($group), $this->history($group));
+
+        return $this->ranked($department, $rooms, $currentRoom, fn (Room $room): array => $this->row($room, $context), $limit, $search);
+    }
+
+    /**
+     * for() para varios horarios del grupo a la vez, sin guardar (D4, «Cajón del grupo»: un salón para todas sus
+     * sesiones): los mismos renglones, con lo de cada horario junto. Un salón está libre si lo está en todos
+     * (`freeDays`: los días en que sí); se elige solo si se puede elegir en todos; su puntaje (SC-03), sus motivos y su
+     * tipo son los del horario peor; «Ocupado el jueves» o «Apartado el lunes y el martes» dicen qué días lo impiden
+     * (con el detalle del primero); los choques van una vez por regla; y `loanDays` son los días cuyo préstamo (HC-10)
+     * falta. Las sesiones que el grupo ya tiene no lo ocupan: el cajón las reemplaza. El salón actual es el que traen
+     * todos los horarios, si es uno solo. Sin horarios no sugiere nada.
+     *
+     * @param  list<SessionCandidate>  $slots
+     * @return array{department: array{code: string, name: string}, current: Row|null, rooms: list<Row>, results: list<Row>, matched: list<string>}
+     */
+    public function forSlots(Group $group, array $slots, int $limit = 8, string $search = ''): array
+    {
+        [$subject, $department, $rooms] = $this->base($group);
+
+        if ($slots === []) {
+            return ['department' => $department, 'current' => null, 'rooms' => [], 'results' => [], 'matched' => []];
+        }
+
+        $roomIds = array_values(array_unique(array_map(fn (SessionCandidate $slot): ?string => $slot->roomId, $slots)));
+        $currentId = count($roomIds) === 1 ? $roomIds[0] : null;
+        $defaults = $this->defaults($group);
+        $history = $this->history($group);
+        $contexts = array_map(fn (SessionCandidate $slot): array => $this->context($group, $subject, (new GroupSession)->forceFill([
+            'group_id' => $group->id, 'day' => $slot->day, 'starts_at' => $slot->startsAt, 'ends_at' => $slot->endsAt, 'kind' => $slot->kind, 'room_id' => $currentId,
+        ]), $defaults, $history), $slots);
+
+        return $this->ranked($department, $rooms, $this->currentRoom($rooms, $currentId), fn (Room $room): array => $this->merged($room, $contexts), $limit, $search);
+    }
+
+    /**
+     * La materia, el departamento que imparte el grupo (el que asigna) y los salones activos del campus del grupo.
+     *
+     * @return array{0: Subject, 1: array{code: string, name: string}, 2: EloquentCollection<int, Room>}
+     */
+    private function base(Group $group): array
+    {
         $subject = Subject::withTrashed()->whereKey($group->subject_id)->firstOrFail(['id', 'code', 'needs_lab']);
-        $department = Department::withTrashed()->whereKey($group->department_id)->firstOrFail(['code', 'name']);
+        $department = Department::withTrashed()->whereKey($group->teachingDepartmentId())->firstOrFail(['code', 'name']);
         $withTrashed = fn (Relation $query) => $query->withTrashed();
 
         $rooms = Room::query()
@@ -104,26 +157,61 @@ final class RoomSuggestionQuery
             ->with(['building' => $withTrashed, 'department' => $withTrashed])
             ->get();
 
-        $currentRoom = $session->room_id === null ? null : $rooms->firstWhere('id', $session->room_id)
-            ?? Room::withTrashed()->whereKey($session->room_id)->with(['building' => $withTrashed, 'department' => $withTrashed])->first();
+        return [$subject, ['code' => $department->code, 'name' => $department->name], $rooms];
+    }
 
+    /**
+     * El salón actual, aunque ya no esté activo.
+     *
+     * @param  EloquentCollection<int, Room>  $rooms
+     */
+    private function currentRoom(EloquentCollection $rooms, ?string $roomId): ?Room
+    {
+        $withTrashed = fn (Relation $query) => $query->withTrashed();
+
+        return $roomId === null ? null : $rooms->firstWhere('id', $roomId)
+            ?? Room::withTrashed()->whereKey($roomId)->with(['building' => $withTrashed, 'department' => $withTrashed])->first();
+    }
+
+    /**
+     * Lo que row() necesita de una sesión (guardada o no): su materia, el puntaje que no depende de la hora y lo que
+     * ocupa, bloquea o presta cada salón a esa hora.
+     *
+     * @param  array<string, int>  $defaults
+     * @param  array<string, list<string>>  $history
+     * @return array<string, mixed>
+     */
+    private function context(Group $group, Subject $subject, GroupSession $session, array $defaults, array $history): array
+    {
         $loans = $this->loans($group, $session);
 
-        $context = [
+        return [
             'group' => $group,
             'subject' => $subject,
             'session' => $session,
-            'defaults' => $this->defaults($group),
-            'history' => $this->history($group),
+            'defaults' => $defaults,
+            'history' => $history,
             'building' => $this->previousBuilding($group, $session),
             'busy' => $this->busy($group, $session) + $loans['taken'],
             'blocks' => $this->blocks($group, $session),
             'loans' => $loans['own'],
         ];
+    }
 
+    /**
+     * Los salones ordenados por puntaje (a igual puntaje, por clave), sin los que pedirían un préstamo nuevo si los
+     * préstamos están apagados, y la búsqueda sobre ellos.
+     *
+     * @param  array{code: string, name: string}  $department
+     * @param  EloquentCollection<int, Room>  $rooms
+     * @param  Closure(Room): Row  $rowOf
+     * @return array{department: array{code: string, name: string}, current: Row|null, rooms: list<Row>, results: list<Row>, matched: list<string>}
+     */
+    private function ranked(array $department, EloquentCollection $rooms, ?Room $currentRoom, Closure $rowOf, int $limit, string $search): array
+    {
         $loansEnabled = null;
         $ranked = $rooms->toBase()
-            ->map(fn (Room $room): array => $this->row($room, $context))
+            ->map($rowOf)
             ->reject(function (array $row) use (&$loansEnabled): bool {
                 // El parámetro se lee una sola vez, y solo si algún salón pediría un préstamo nuevo.
                 return $row['state']['needsLoan'] && ! $row['state']['covered'] && ! ($loansEnabled ??= AgreementSettings::roomLoansEnabled());
@@ -135,11 +223,53 @@ final class RoomSuggestionQuery
             && (str_contains(mb_strtolower($row['code']), $needle) || str_contains(mb_strtolower((string) $row['name']), $needle));
 
         return [
-            'department' => ['code' => $department->code, 'name' => $department->name],
-            'current' => $currentRoom === null ? null : $this->row($currentRoom, $context),
+            'department' => $department,
+            'current' => $currentRoom === null ? null : $rowOf($currentRoom),
             'rooms' => $ranked->take($limit)->all(),
             'results' => $ranked->skip($limit)->filter($matches)->take($limit)->values()->all(),
             'matched' => $ranked->take($limit)->filter($matches)->pluck('id')->values()->all(),
+        ];
+    }
+
+    /**
+     * El renglón de un salón para varios horarios (forSlots()).
+     *
+     * @param  list<array<string, mixed>>  $contexts
+     * @return Row
+     */
+    private function merged(Room $room, array $contexts): array
+    {
+        $rows = array_map(fn (array $context): array => $this->row($room, $context), $contexts);
+        $worst = array_reduce($rows, fn (?array $carry, array $row): array => $carry === null || $row['score'] < $carry['score'] ? $row : $carry);
+        $busy = array_values(array_filter($rows, fn (array $row): bool => $row['state']['busy'] !== null));
+        $blocked = array_values(array_filter($rows, fn (array $row): bool => $row['state']['blocked'] !== null));
+        $days = fn (callable $keep): array => self::days(array_map(fn (array $context): int => $context['session']->day, array_values(array_filter($contexts, fn (array $context, int $index): bool => $keep($rows[$index]), ARRAY_FILTER_USE_BOTH))));
+        $conflicts = [];
+
+        foreach ($rows as $row) {
+            foreach ($row['conflicts'] as $conflict) {
+                $conflicts[$conflict['rule']] ??= $conflict;
+            }
+        }
+
+        return [
+            ...$worst,
+            'state' => [
+                ...$worst['state'],
+                'free' => array_all($rows, fn (array $row): bool => $row['state']['free']),
+                'busy' => $busy === [] ? null : $busy[0]['state']['busy'].' '.self::onDays($days(fn (array $row): bool => $row['state']['busy'] !== null)),
+                'busyDetail' => $busy[0]['state']['busyDetail'] ?? null,
+                'busyNote' => $busy[0]['state']['busyNote'] ?? null,
+                'blocked' => $blocked[0]['state']['blocked'] ?? null,
+                'covered' => array_all($rows, fn (array $row): bool => $row['state']['covered']),
+                'pending' => array_any($rows, fn (array $row): bool => $row['state']['pending']),
+                'wrongType' => array_any($rows, fn (array $row): bool => $row['state']['wrongType']),
+            ],
+            'conflicts' => array_values($conflicts),
+            'selectable' => array_all($rows, fn (array $row): bool => $row['selectable']),
+            'current' => $worst['current'],
+            'freeDays' => $days(fn (array $row): bool => $row['state']['free']),
+            'loanDays' => $days(fn (array $row): bool => $row['state']['needsLoan'] && ! $row['state']['covered']),
         ];
     }
 
@@ -156,6 +286,18 @@ final class RoomSuggestionQuery
         $reasons = [];
         $conflicts = [];
         $score = 0;
+        // RC-01 y S8: HC-05 y HC-06 hablan del grupo y se resuelven en el departamento que lo imparte; HC-10 y HC-11
+        // hablan del salón y suman a su dueño (manda el más estricto).
+        $config = app(RuleConfig::class);
+        $teaching = array_values(array_filter([$group->teachingDepartmentId()]));
+        $withOwner = array_values(array_filter([$group->teachingDepartmentId(), $room->department_id]));
+        $state = fn (string $rule): RuleState => $config->stateFor($rule, match ($rule) {
+            'HC-10', 'HC-11' => $withOwner,
+            default => $teaching,
+        });
+        // Apagado: ni la entrada ni la penalización; Avisa: entra con hard=false; Bloquea: hard=true.
+        $on = fn (string $rule): bool => $state($rule) !== RuleState::Off;
+        $hard = fn (string $rule): bool => $state($rule) === RuleState::Blocks;
 
         if (isset($context['defaults'][$room->id])) {
             $priority = $context['defaults'][$room->id];
@@ -170,14 +312,16 @@ final class RoomSuggestionQuery
         }
 
         $practiceSpace = $session->kind === SessionKind::Practica && $context['subject']->needs_lab;
-        $wrongType = $practiceSpace && ! $room->type->isPracticeSpace();
+        $isPracticeType = ConflictParameters::isPracticeSpace($config, $room->type);
+        $wrongType = $practiceSpace && ! $isPracticeType;
 
-        if (($practiceSpace && $room->type->isPracticeSpace()) || ($session->kind === SessionKind::Teoria && $room->type === RoomType::Aula)) {
+        if (($practiceSpace && $isPracticeType) || ($session->kind === SessionKind::Teoria && $room->type === RoomType::Aula)) {
             $score += self::TYPE_POINTS;
             $reasons[] = $room->type->label();
         }
 
-        $tooSmall = $room->capacity < $group->capacity;
+        // HC-05: el salón admite el sobrecupo permitido (`scheduling.room_capacity_overbooking_pct`; RC-01).
+        $tooSmall = ConflictParameters::roomLimit($config, $room->capacity) < $group->capacity;
 
         if ($tooSmall) {
             $reasons[] = "No cabe: {$group->capacity} de {$room->capacity}";
@@ -193,7 +337,7 @@ final class RoomSuggestionQuery
 
         $busy = $context['busy'][$room->id] ?? null;
         $block = $context['blocks'][$room->id] ?? null;
-        $needsLoan = $room->department_id !== null && $room->department_id !== $group->department_id;
+        $needsLoan = RoomOwnership::needsLoan($room->department_id, $group);
         $loans = $context['loans'][$room->id] ?? [];
         $accepted = array_map(fn (array $loan): array => [$loan['start'], $loan['end']], array_filter($loans, fn (array $loan): bool => $loan['accepted']));
         $covered = $needsLoan && RoomLoansQuery::uncovered($accepted, Minutes::of($session->starts_at), Minutes::of($session->ends_at)) === [];
@@ -204,27 +348,28 @@ final class RoomSuggestionQuery
             $score -= self::BUSY_PENALTY;
         }
 
-        if ($block !== null) {
+        if ($block !== null && $on('HC-11')) {
             $score -= self::BLOCKED_PENALTY;
-            $conflicts[] = ['rule' => 'HC-11', 'label' => 'Bloqueado', 'detail' => "{$block['reason']} · {$block['short']}", 'message' => "{$room->code} está bloqueado el {$block['when']}: {$block['reason']}."];
+            $conflicts[] = ['rule' => 'HC-11', 'hard' => $hard('HC-11'), 'label' => 'Bloqueado', 'detail' => "{$block['reason']} · {$block['short']}", 'message' => "{$room->code} está bloqueado el {$block['when']}: {$block['reason']}."];
         }
 
-        if ($wrongType) {
+        if ($wrongType && $on('HC-06')) {
             $score -= self::WRONG_TYPE_PENALTY;
             $type = $room->type->label();
-            $conflicts[] = ['rule' => 'HC-06', 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden laboratorio, taller o sala de cómputo."];
+            $conflicts[] = ['rule' => 'HC-06', 'hard' => $hard('HC-06'), 'label' => 'No sirve para práctica', 'detail' => null, 'message' => "{$room->code} es ".mb_strtolower($type).": las prácticas de {$context['subject']->code} piden ".ConflictParameters::practiceTypesPhrase($config).'.'];
         }
 
-        if ($tooSmall) {
+        if ($tooSmall && $on('HC-05')) {
             $score -= self::TOO_SMALL_PENALTY;
-            $conflicts[] = ['rule' => 'HC-05', 'label' => 'No cabe', 'detail' => null, 'message' => "{$subjectGroup} es de {$group->capacity} lugares y {$room->code} tiene {$room->capacity}."];
+            $conflicts[] = ['rule' => 'HC-05', 'hard' => $hard('HC-05'), 'label' => 'No cabe', 'detail' => null, 'message' => "{$subjectGroup} es de {$group->capacity} lugares y {$room->code} tiene {$room->capacity}."];
         }
 
-        if ($needsLoan && ! $covered) {
+        if ($needsLoan && ! $covered && $on('HC-10')) {
             $score -= self::LOAN_PENALTY;
             $owner = $room->department?->name;
             $conflicts[] = [
                 'rule' => 'HC-10',
+                'hard' => $hard('HC-10'),
                 'label' => $pending ? 'Préstamo pendiente' : 'Pide préstamo',
                 'detail' => "De {$owner}",
                 'message' => "{$room->code} es de {$owner}: el préstamo del ".SessionRules::describe($session).' '.($pending ? 'está' : 'queda').' pendiente hasta que su jefe lo acepte.',
@@ -341,7 +486,7 @@ final class RoomSuggestionQuery
             ->where('group_sessions.campus_id', $group->campus_id)
             ->where('group_sessions.is_active', true)
             ->whereNotNull('group_sessions.room_id')
-            ->whereKeyNot($session->id)
+            ->where('group_sessions.group_id', '<>', $group->id)
             ->orderBy('group_sessions.starts_at')
             ->toBase()
             ->get(['group_sessions.room_id', 'group_sessions.starts_at', 'group_sessions.ends_at', 'groups.code as group_code', 'subjects.code as subject_code'])
@@ -442,6 +587,30 @@ final class RoomSuggestionQuery
             ->where("{$table}.day", $session->day)
             ->where("{$table}.starts_at", '<', $session->ends_at)
             ->where("{$table}.ends_at", '>', $session->starts_at);
+    }
+
+    /**
+     * Los días sin repetir, en orden.
+     *
+     * @param  list<int>  $days
+     * @return list<int>
+     */
+    private static function days(array $days): array
+    {
+        $days = array_values(array_unique($days));
+        sort($days);
+
+        return $days;
+    }
+
+    /**
+     * «el jueves», «lunes y jueves», «lunes a miércoles».
+     *
+     * @param  list<int>  $days
+     */
+    private static function onDays(array $days): string
+    {
+        return count($days) === 1 ? 'el '.Minutes::dayName($days[0]) : Minutes::dayList($days);
     }
 
     /**

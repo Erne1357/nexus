@@ -12,6 +12,7 @@ use App\Modules\AcademicLoad\Events\AgreementRejected;
 use App\Modules\AcademicLoad\Events\AgreementRequested;
 use App\Modules\AcademicLoad\Events\LoadClosing;
 use App\Modules\AcademicLoad\Events\LoadSnapshotRequested;
+use App\Modules\AcademicLoad\Events\LoadTransitioned;
 use App\Modules\AcademicLoad\Events\LoadTransitioning;
 use App\Modules\AcademicLoad\Events\ProposalReviewAccepted;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
@@ -19,19 +20,30 @@ use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Enums\ConflictRuleFamily;
+use App\Modules\Core\Enums\ConflictRuleKind;
+use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\DemoCheckpoint;
 use App\Modules\Core\Enums\DemoVolume;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Events\RuleSettingsChanged;
+use App\Modules\Core\Events\SettingsUpdated;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Core\Settings\SettingType;
 use App\Modules\Facilities\Events\RoomBlockAdded;
@@ -49,6 +61,8 @@ use App\Modules\Scheduling\Console\SetGroupCodeCommand;
 use App\Modules\Scheduling\Database\Seeders\CleanScheduleDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\ReanalysisChangesDemoSeeder;
 use App\Modules\Scheduling\Database\Seeders\SchedulingAgreementsDemoSeeder;
+use App\Modules\Scheduling\DataOperations\GroupRoom;
+use App\Modules\Scheduling\DataOperations\GroupTeachingDepartment;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Enums\GroupStatus;
 use App\Modules\Scheduling\Enums\SchedulingPermission;
@@ -57,6 +71,7 @@ use App\Modules\Scheduling\Events\GroupCancelled;
 use App\Modules\Scheduling\Events\GroupScheduleChanged;
 use App\Modules\Scheduling\Events\GroupsCreated;
 use App\Modules\Scheduling\Events\GroupTeacherChanged;
+use App\Modules\Scheduling\Events\GroupTeachingDepartmentChanged;
 use App\Modules\Scheduling\Events\ParallelGroupsArranged;
 use App\Modules\Scheduling\Listeners\AssignCodeOnScheduleChange;
 use App\Modules\Scheduling\Listeners\BlockClosingWithPendingGroups;
@@ -65,6 +80,7 @@ use App\Modules\Scheduling\Listeners\ConfirmGroupsOnLoadClosing;
 use App\Modules\Scheduling\Listeners\CreateGroupsOnPartAccepted;
 use App\Modules\Scheduling\Listeners\NotifyCareersOnParallelGroupsArranged;
 use App\Modules\Scheduling\Listeners\NotifyDeciderOnAgreementRequested;
+use App\Modules\Scheduling\Listeners\NotifyHeadsOnTeachingDepartmentChanged;
 use App\Modules\Scheduling\Listeners\NotifyOwnerOnLoanCancelled;
 use App\Modules\Scheduling\Listeners\NotifyRequesterOnAgreementDecided;
 use App\Modules\Scheduling\Listeners\ProvideLoadSnapshot;
@@ -74,11 +90,15 @@ use App\Modules\Scheduling\Models\GroupQuota;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Scheduling\Policies\ParallelsPolicy;
+use App\Modules\Scheduling\Queries\DepartmentSubjectsQuery;
+use App\Modules\Scheduling\Queries\EditorUnavailableMessage;
 use App\Modules\Scheduling\Queries\NoPendingPlacements;
 use App\Modules\Scheduling\Queries\Parallels;
 use App\Modules\Scheduling\Queries\PendingPlacements;
 use App\Modules\Scheduling\Queries\ReanalysisLoadsQuery;
+use App\Modules\Scheduling\Queries\RoomLinksQuery;
 use App\Modules\Scheduling\Queries\ScheduleEditorQuery;
+use App\Modules\Scheduling\Rules\ConflictParameters;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Event;
@@ -106,6 +126,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         GroupScheduleChanged::class,
         GroupTeacherChanged::class,
         GroupCancelled::class,
+        GroupTeachingDepartmentChanged::class,
         RoomUpdated::class,
         RoomBlockAdded::class,
         RoomBlockRemoved::class,
@@ -116,6 +137,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         TeachingHoursChanged::class,
         ModalityUpdated::class,
         SubjectUpdated::class,
+        RuleSettingsChanged::class,
+        SettingsUpdated::class,
+        LoadTransitioned::class,
     ];
 
     /**
@@ -129,6 +153,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
 
         $this->app->scoped(ScheduleValidator::class);
         $this->app->scoped(ScheduleEditorQuery::class);
+        $this->app->scoped(DepartmentSubjectsQuery::class);
 
         // Lo que el editor muestra «por colocar» con `?solicitud=`; Staffing lo reemplaza con la alternativa elegida.
         $this->app->bindIf(PendingPlacements::class, NoPendingPlacements::class);
@@ -150,11 +175,18 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         Event::listen(LoadClosing::class, ConfirmGroupsOnLoadClosing::class);
         Event::listen(LoadSnapshotRequested::class, ProvideLoadSnapshot::class);
 
+        // LV-02: la clave de un salón en la carga enlaza a Inicio (el mapa del campus) con el salón abierto, si está en el mapa.
+        $this->app->make(EntityLinks::class)->register(
+            EntityType::Room,
+            static fn (array $ids, User $user): array => app(RoomLinksQuery::class)->urls($ids, $user),
+        );
+
         Event::listen(AgreementRequested::class, NotifyDeciderOnAgreementRequested::class);
         Event::listen(AgreementAccepted::class, NotifyRequesterOnAgreementDecided::class);
         Event::listen(AgreementRejected::class, NotifyRequesterOnAgreementDecided::class);
         Event::listen(AgreementCancelled::class, NotifyOwnerOnLoanCancelled::class);
         Event::listen(ParallelGroupsArranged::class, NotifyCareersOnParallelGroupsArranged::class);
+        Event::listen(GroupTeachingDepartmentChanged::class, NotifyHeadsOnTeachingDepartmentChanged::class);
 
         if ($this->app->runningInConsole()) {
             $this->commands([RecomputeConflicts::class, ImportLoadProjectionCommand::class, SetGroupCodeCommand::class]);
@@ -175,6 +207,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
 
         return [
             new NavigationItem('Horarios', 'scheduling.editor', 'o-calendar', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
+                unavailableMessage: static fn (Actor $context): ?string => app(EditorUnavailableMessage::class)($context),
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),
             new NavigationItem('Choques y avance', 'scheduling.conflicts', 'o-exclamation-triangle', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),
@@ -184,6 +217,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Re-análisis de la carga', 'scheduling.reanalysis', 'o-arrow-path', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 1,
                 whyUnavailable: ReanalysisLoadsQuery::menuCondition(),
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView) || $context->allowsAny(AcademicLoadPermission::ProposalView)),
+            // Es de configuración: no depende de la etapa de la carga (RC-04).
+            new NavigationItem('Reglas de la carga', 'scheduling.rules', 'o-adjustments-horizontal', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, order: 3,
+                visible: static fn (Actor $context): bool => $context->allowsAny(CorePermission::RuleView) || $context->allowsAny(CorePermission::GuidelineView)),
         ];
     }
 
@@ -196,12 +232,22 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
     }
 
     /**
+     * Los tipos de operación de los paquetes de datos (ADR-0042) de Horarios: el salón de un grupo y el departamento que lo imparte (GD-01).
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [GroupRoom::class, GroupTeachingDepartment::class];
+    }
+
+    /**
      * Quienes ven la carga ven los horarios y el tablero, y el coordinador los de su carrera, de toda la modalidad
      * aunque el puesto tenga un campus (MS6; confirmado el 7 de noviembre de 2026). Crear grupos y editar sesiones es del coordinador de la carrera dueña y del jefe del
      * departamento; asignar salón, repartir cupos y armar paralelos (tarea 8.8), del jefe del departamento que imparte.
      */
     /**
-     * El parámetro de `settings` que lee Horarios (CF-S7): la tolerancia de las horas semanales de un grupo (HC-12), que usan
+     * Los parámetros de `settings` que lee Horarios (CF-S7): la tolerancia de las horas semanales de un grupo (HC-12), que usan
      * las modalidades que no tienen la suya en su perfil.
      *
      * @return list<SettingDefinition>
@@ -212,6 +258,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new SettingDefinition('scheduling.weekly_hours_tolerance', 'scheduling', 'Horarios', label: 'Tolerancia de las horas semanales de un grupo',
                 help: 'Cuántos minutos de diferencia se aceptan entre las horas semanales que suman las sesiones de un grupo y las de su materia. La modalidad puede traer la suya en su perfil.',
                 type: SettingType::Integer, default: 0, rules: ['min:0'], unit: 'minutos'),
+            ...ConflictParameters::definitions(),
         ];
     }
 
@@ -304,8 +351,8 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         return [
             new DemoCheck([DemoCheckpoint::Reanalysis], 'Cada foto publicada tiene los grupos no cancelados de su carga', function (DemoContext $demo) use ($groups): true|string {
                 $live = $groups($demo)->where('status', '!=', GroupStatus::Cancelled->value)
-                    ->get(['id', 'modality_id', 'department_id'])
-                    ->groupBy(fn (Group $group): string => "{$group->modality_id}|{$group->department_id}")
+                    ->get(['id', 'modality_id', 'department_id', 'teaching_department_id'])
+                    ->groupBy(fn (Group $group): string => "{$group->modality_id}|{$group->teachingDepartmentId()}")
                     ->map(fn ($rows) => $rows->pluck('id')->sort()->values()->all());
                 $inDemo = fn (LoadSnapshot $snapshot): array => collect(SnapshotPayload::normalize($snapshot->payload)['groups'])
                     ->filter(fn (array $group): bool => in_array($group['campus']['code'] ?? null, $demo->campuses, true))->pluck('id')->sort()->values()->all();
@@ -358,7 +405,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
                 $roomless = GroupSession::query()->whereIn('group_id', $groups($demo)->where('status', '!=', GroupStatus::Cancelled->value)->select('id'))
                     ->whereNull('room_id')->where('kind', '!=', SessionKind::Virtual->value)->count();
                 $conflicts = ScheduleConflict::query()->whereIn('group_id', $groups($demo)->select('id'))
-                    ->whereIn('rule', ['HC-02', 'HC-05', 'HC-06', 'HC-10', 'HC-11'])->whereNull('resolved_at')->count();
+                    ->whereIn('rule', ConflictRuleCatalog::idsOf(ConflictRuleFamily::Rooms, ConflictRuleKind::Hard, RuleState::Blocks))->whereNull('resolved_at')->count();
 
                 return match (true) {
                     $roomless > 0 => "{$roomless} sesiones presenciales sin salón.",

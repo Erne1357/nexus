@@ -4,11 +4,14 @@ namespace App\Modules\Faculty\Queries;
 
 use App\Modules\Core\Actions\SendAccessInvitation;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Core\Rules\UserAccountRules;
 use App\Modules\Core\Support\AccessInvitationLink;
+use App\Modules\Core\Support\EmailAddress;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Faculty\Models\Teacher;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -23,6 +26,7 @@ final class TeacherAccessQuery
         private readonly InvitationRelease $releases,
         private readonly UserAccountRules $accounts,
         private readonly SelectionQueueMembership $selectionQueues,
+        private readonly MailConnectionQuery $mail,
     ) {}
 
     /**
@@ -34,7 +38,7 @@ final class TeacherAccessQuery
     {
         $personal = mb_strtolower(trim((string) $teacher->email));
 
-        if (trim((string) $teacher->institutional_email) !== '' || $personal === '' || filter_var($personal, FILTER_VALIDATE_EMAIL) === false
+        if (trim((string) $teacher->institutional_email) !== '' || $personal === '' || ! EmailAddress::isValid($personal)
             || ! $teacher->is_active || $teacher->trashed() || $teacher->user_id === null) {
             return null;
         }
@@ -107,20 +111,33 @@ final class TeacherAccessQuery
     {
         $user = $this->userOf($teacher);
 
-        return $user === null ? 'El docente no tiene usuario.' : $this->accounts->resetBlocker($user);
+        return $user === null ? 'El docente no tiene usuario.' : $this->accounts->resetBlocker($user) ?? $this->mail->sendingBlocker();
+    }
+
+    /**
+     * CF-10: por qué el admin no le restablece desde la ficha la contraseña a la por defecto, sin correo
+     * (ResetUserPasswordToDefault), o null si se puede.
+     */
+    public function resetDefaultBlocker(Teacher $teacher, User $actor): ?string
+    {
+        $user = $this->userOf($teacher);
+
+        return $user === null ? 'El docente no tiene usuario.' : $this->accounts->defaultResetBlocker($user, $actor);
     }
 
     /**
      * Los que se invitan al validar: usuario activo sin contraseña y sin otro puesto vigente o por empezar (a los jefes
      * los habilita el admin, AC-07), correo institucional y sin invitación vigente (nunca invitados, o con la invitación
-     * ya vencida). Con `$teacherId`, solo ese docente, si cumple.
+     * ya vencida). SEL-27: no el que carga el jefe al inicio del periodo de la revisión (`$termStart`), que no entra a
+     * Nexus; a ese se le invita a mano. Con `$teacherId`, solo ese docente, si cumple.
      *
      * @return Collection<int, Teacher>
      */
-    public function awaitingInvitation(string $departmentId, ?string $teacherId = null): Collection
+    public function awaitingInvitation(string $departmentId, CarbonInterface $termStart, ?string $teacherId = null): Collection
     {
         return $this->ofDepartment($departmentId)
             ->when($teacherId !== null, fn (Builder $query) => $query->whereKey($teacherId))
+            ->whereNotIn('teachers.id', Teacher::query()->loadedByHead($termStart)->select('teachers.id'))
             ->whereNotNull('institutional_email')
             ->whereHas('user', fn (Builder $user) => $user
                 ->whereNull('password')

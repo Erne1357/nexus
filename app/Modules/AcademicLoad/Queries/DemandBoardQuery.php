@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\AcademicLoadPermission;
 use App\Modules\AcademicLoad\Enums\DemandProposalState;
 use App\Modules\AcademicLoad\Enums\ProposalStatus;
@@ -52,6 +53,7 @@ final class DemandBoardQuery
         private readonly DemandForecastsQuery $forecasts,
         private readonly SubjectGroupHistoryQuery $groups,
         private readonly TermOccupancyQuery $occupancy,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -312,7 +314,8 @@ final class DemandBoardQuery
 
     /**
      * El semestre de cada materia en la retícula de cada carrera, por «<id de carrera>|<id de materia>»: el de su primer
-     * plan activo por clave, como la proyección (ForecastScopeQuery::subjectsFor). Una consulta.
+     * plan en uso por clave (CV20), como la proyección (ForecastScopeQuery::subjectsFor). Una consulta, con los planes en
+     * uso como subconsulta.
      *
      * @param  list<string>  $careerIds
      * @param  list<string>  $subjectIds
@@ -330,7 +333,7 @@ final class DemandBoardQuery
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->whereIn('study_plans.career_id', $careerIds)
             ->whereIn('study_plan_subjects.subject_id', $subjectIds)
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->query())
             ->whereNull('study_plans.deleted_at')
             ->orderBy('study_plans.code')
             ->orderBy('study_plan_subjects.semester')

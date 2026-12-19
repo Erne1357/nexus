@@ -80,6 +80,17 @@ it('CF-S5: los módulos declaran sus columnas y enums, y la aplicación los reú
         ->and($attributes->format('App\\Modules\\Facilities\\Models\\Room', 'type', 'laboratorio'))->not->toBe('laboratorio');
 });
 
+it('CF-S5 y SEL-27: la ficha del docente dice «Orden de selección» con sus tres lecturas, también la nula', function () {
+    $attributes = app(ActivityAttributes::class);
+    $teacher = 'App\\Modules\\Faculty\\Models\\Teacher';
+
+    expect($attributes->label($teacher, 'loaded_by_head'))->toBe('Orden de selección')
+        ->and($attributes->format($teacher, 'loaded_by_head', null))->toBe('Según su plaza')
+        ->and($attributes->format($teacher, 'loaded_by_head', true))->toBe('Lo carga el jefe')
+        ->and($attributes->format($teacher, 'loaded_by_head', false))->toBe('Elige en su turno')
+        ->and($attributes->format(null, 'x', null))->toBe('—');
+});
+
 it('CF-S5: una fecha que llega como ISO a medianoche de Ciudad Juárez sale sin hora', function () {
     expect(activityLabels()->format(null, 'valid_from', '2026-11-15T00:00:00-07:00'))->toBe('15/11/2026')
         ->and(activityLabels()->format(null, 'valid_from', '2026-11-15T07:00:00+00:00'))->toBe('15/11/2026')

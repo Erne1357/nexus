@@ -1,6 +1,9 @@
 <?php
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\Target;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\Sessions\AssignSessionRoom;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Staffing\Actions\AssignTeacher;
@@ -8,6 +11,7 @@ use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Actions\Selection\ReleaseSelectionGroup;
 use App\Modules\Staffing\Actions\UnassignTeacher;
 use App\Modules\Staffing\Enums\SelectionStatus;
+use App\Modules\Staffing\Enums\StaffingPermission;
 use App\Modules\Staffing\Models\GroupTeacherAssignment;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Queries\SelectionOrderQuery;
@@ -125,7 +129,7 @@ new class extends Component
         try {
             $action->handle($selection, $teacher, $group, $room, $user);
         } catch (ValidationException $e) {
-            $this->fail($e, 'No se tomó el grupo');
+            $this->fail($e, 'No se tomó el grupo', aliases: ['room_id' => 'room', 'session' => 'room']);
 
             return;
         }
@@ -147,20 +151,20 @@ new class extends Component
         try {
             $action->handle($selection, $teacher, $group, $user);
         } catch (ValidationException $e) {
-            $this->fail($e, 'No se soltó el grupo');
+            $this->fail($e, 'No se eliminó la selección');
 
             return;
         }
 
         $this->show = false;
-        $this->success('Soltaste '.self::label($group), 'Vuelve a quedar libre.');
+        $this->success('Eliminaste tu selección de '.self::label($group), 'Vuelve a quedar libre.');
         $this->dispatch('selection-changed');
     }
 
     /**
      * «Asignar a…»: la jefatura asigna a un docente de la cola y, si también asigna salones, le pone a todas las sesiones
      * no virtuales el salón que elija, sin el filtro de la selección (diseño 6.14): cualquiera activo del campus del
-     * grupo, del departamento o sin dueño (SelectionRoomOptionsQuery::forManager). AssignSessionRoom aplica las reglas
+     * grupo, del departamento y confirmado en su revisión de salones (SEL-01, SelectionRoomOptionsQuery::forManager). AssignSessionRoom aplica las reglas
      * de hoy: HC-02 lo rechaza; HC-05, HC-06 y HC-11 lo guardan y se dicen como aviso. Con el mismo docente solo cambia
      * el salón. Si el docente se asignó y el salón no, lo dice y deja el drawer abierto.
      */
@@ -189,7 +193,7 @@ new class extends Component
             $room = in_array($this->roomId, $offered, true) ? $timetable->room($this->roomId) : null;
 
             if ($room === null) {
-                $this->addError('roomId', 'Ese salón no es del campus del grupo ni del departamento.');
+                $this->addError('roomId', 'Ese salón no es del campus del grupo ni de los validados del departamento.');
 
                 return;
             }
@@ -281,7 +285,7 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns, SelectionRoomOptionsQuery $rooms, SelectionOrderQuery $order): array
+    public function with(Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns, SelectionRoomOptionsQuery $rooms, SelectionOrderQuery $order, EntityLinkUrls $links): array
     {
         $selection = $this->selection($timetable);
         $group = $this->show && $this->groupId !== null ? $timetable->group($selection, $this->groupId) : null;
@@ -294,7 +298,10 @@ new class extends Component
         $teacher = $timetable->activeTeacherOf($user);
         $entry = $teacher === null ? null : $timetable->entryOf($selection, $teacher);
         $canAssign = Gate::allows('create', [GroupTeacherAssignment::class, $group]);
-        // SEL-05: solo quien asigna ve el nombre de quien lo tiene; el docente ve «Asignado».
+        // Como la página (decisión 8): ya terminada, quien la ve como jefatura la ve con el lila de la jefatura (LV-01).
+        $managing = $selection->status === SelectionStatus::Finished
+            && $context->allows(StaffingPermission::SelectionView, Target::of(modality: $selection->modality_id, unit: $selection->department_id));
+        // SEL-05: solo quien asigna ve el nombre de quien lo tiene; el docente de la cola ve «Asignada».
         $card = $timetable->card($selection, $group, $entry === null ? null : $teacher, $canAssign);
         $inTurn = $entry !== null && $turns->isTurnOf($selection, $teacher, CarbonImmutable::now()) && Gate::allows('pickOwn', $selection);
         $pickable = $inTurn && ! $card['taken'] && ! $card['clashes'];
@@ -306,14 +313,16 @@ new class extends Component
         $managerRooms = $canAssignRoom ? $rooms->forManager($selection, $group) : ['recommended' => [], 'others' => []];
         $changesTeacher = $this->teacherId !== null && $this->teacherId !== $card['teacher_id'];
         $changesRoom = $canAssignRoom && $this->roomId !== null && $this->roomId !== '';
-        $candidates = $assigning ? $timetable->candidates($selection, $group, $order->forSelection($selection)) : [];
+        $candidates = $assigning ? $timetable->candidates($selection, $group, $order->forSelection($selection, $context)) : [];
         $needle = mb_strtolower(trim($this->teacherSearch));
+        $this->primeLinks($links, $card, $options);
 
         return [
             'card' => $card,
             'gone' => false,
             'selection' => $selection,
             'entry' => $entry,
+            'inQueue' => $entry !== null && ! $managing,
             'hours' => $entry === null ? null : $timetable->hoursOf($selection, $entry),
             'inTurn' => $inTurn,
             'pickable' => $pickable,
@@ -336,12 +345,15 @@ new class extends Component
     }
 
     /**
-     * Lo que rechazó la Action, en su campo y en un aviso.
+     * Lo que rechazó la Action, en su campo y en un aviso. `$aliases` lleva una llave de la Action al campo que la pinta
+     * (al tomar, los errores del salón y de la sesión van bajo «Salón»).
+     *
+     * @param  array<string, string>  $aliases
      */
-    private function fail(ValidationException $e, string $title, ?string $field = null): void
+    private function fail(ValidationException $e, string $title, ?string $field = null, array $aliases = []): void
     {
         foreach ($e->errors() as $key => $messages) {
-            $this->addError($field ?? $key, $messages[0]);
+            $this->addError($field ?? $aliases[$key] ?? $key, $messages[0]);
         }
 
         $this->error($title, e(collect($e->errors())->flatten()->first()));
@@ -350,6 +362,24 @@ new class extends Component
     /**
      * Si es el turno del docente de la sesión.
      */
+    /**
+     * Prepara de una vez los enlaces del drawer (LV-02): la materia, el docente (solo si se reveló, SEL-05) y los
+     * salones del grupo y de «No se pueden elegir» y el elegido.
+     *
+     * @param  array<string, mixed>  $card
+     * @param  array{eligible: list<array<string, mixed>>, rejected: list<array<string, mixed>>}  $options
+     */
+    private function primeLinks(EntityLinkUrls $links, array $card, array $options): void
+    {
+        $links->prime(EntityType::Subject, [$card['subject_id'] ?? null]);
+        $links->prime(EntityType::Teacher, [$card['teacher_id'] ?? null]);
+        $links->prime(EntityType::Room, [
+            ...array_column($card['room_refs'] ?? [], 'id'),
+            ...array_column($options['rejected'], 'id'),
+            ...array_column($options['eligible'], 'id'),
+        ]);
+    }
+
     private function inTurn(Selection $selection, Actor $context, SelectionTimetableQuery $timetable, SelectionTurnQuery $turns): bool
     {
         $user = $context->user();

@@ -2,12 +2,19 @@
 
 namespace App\Modules\Core;
 
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Permission;
+use App\Modules\Core\Authorization\UnitTab;
+use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
 use App\Modules\Core\Http\Middleware\TagModule;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Position\PendingWork;
+use App\Modules\Core\Position\ProgressMetric;
 use App\Modules\Core\Settings\SettingDefinition;
+use Closure;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -89,6 +96,19 @@ abstract class ModuleServiceProvider extends ServiceProvider
     public function navigation(): array
     {
         return [];
+    }
+
+    /**
+     * Lo que el módulo aporta a «Mi puesto»: `pending` (lo que le toca hoy a la persona) y `progress` (medidores de
+     * avance), cada uno una lista de closures que reciben el Actor del puesto activo y devuelven PendingWork o
+     * ProgressMetric. Cada closure aplica el alcance del puesto y devuelve una lista vacía si no le toca. Core las junta
+     * en el registro inmutable PositionPanels, que ordena y topa lo que se muestra.
+     *
+     * @return array{pending: list<Closure(Actor): iterable<PendingWork>>, progress: list<Closure(Actor): iterable<ProgressMetric>>}
+     */
+    public function positionPanels(): array
+    {
+        return ['pending' => [], 'progress' => []];
     }
 
     /**
@@ -198,12 +218,47 @@ abstract class ModuleServiceProvider extends ServiceProvider
     }
 
     /**
+     * Los envíos de correo que el módulo puede mandar, cada uno con su interruptor (apagado por omisión). Core los junta en
+     * el MailDispatchRegistry y la pantalla «Envíos de correo» los muestra por área (1.158).
+     *
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [];
+    }
+
+    /**
+     * Pestañas que la jefa de una unidad reparte entre su personal de área (CO-14): cada una, una entrada de su espacio
+     * de trabajo con los permisos que la hacen funcionar. Core las junta en el registro inmutable UnitTabs.
+     *
+     * @return list<UnitTab>
+     */
+    public function unitTabs(): array
+    {
+        return [];
+    }
+
+    /**
+     * Tipos de operación que el módulo aporta a los paquetes de datos (`php artisan data:apply`, ADR-0042): clases que
+     * implementan DataOperation, cada una con su tipo `modulo.recurso`. Core los junta en el registro inmutable
+     * DataOperationRegistry, que rechaza tipos repetidos o mal nombrados. Guía: docs/operacion/datos-produccion.md.
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [];
+    }
+
+    /**
      * Cómo muestra la bitácora (CF-S5) las columnas de los modelos del módulo: `modelo => [columna => etiqueta]`, o
-     * `[etiqueta, EnumClass]` si la columna guarda un enum con `label()`. La llave `'*'` vale para cualquier tipo de
+     * `[etiqueta, EnumClass]` si la columna guarda un enum con `label()`, o `[etiqueta, [valor en JSON => texto]]` para
+     * otros valores con nombre (`'null'`, `'true'`, `'false'`; por ejemplo `teachers.loaded_by_head`). La llave `'*'` vale para cualquier tipo de
      * registro; la de un modelo (su clase) gana cuando la columna cambia de sentido (`status`, `kind`). Lo que falte
      * sale con la columna y los guiones bajos como espacios (ActivityAttributes).
      *
-     * @return array<string, array<string, string|array{0: string, 1: class-string<\BackedEnum>}>>
+     * @return array<string, array<string, string|array{0: string, 1: class-string<\BackedEnum>|array<string, string>}>>
      */
     public function activityAttributes(): array
     {

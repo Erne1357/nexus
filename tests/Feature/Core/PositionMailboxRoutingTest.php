@@ -22,6 +22,7 @@ use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\PositionMailbox;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Notifications\AcademicLoadNotice;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NexusNotification;
 use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Notifications\PositionNotice;
@@ -43,9 +44,15 @@ use Symfony\Component\Mime\Address;
 | va a la campana y el correo espera hasta que el admin lo capture; entonces sale, uno por trabajo en la cola `bulk`.
 */
 
-class PositionProbeNotice extends NexusNotification implements PositionNotice
+class PositionProbeNotice extends NexusNotification implements HasMailDispatch, PositionNotice
 {
     public function __construct(public readonly bool $explode = false) {}
+
+    /** Un envío de puesto cualquiera, encendido en beforeEach (CE-03). */
+    public function mailDispatch(): string
+    {
+        return 'catalog_validation.opened';
+    }
 
     /**
      * @return list<string>
@@ -79,6 +86,7 @@ final class LoadPositionProbeNotice extends PositionProbeNotice implements Acade
 
 beforeEach(function () {
     config(['nexus.institutional_email_domain' => 'cdjuarez.tecnm.mx', 'nexus.institutional_email_domains' => ['cdjuarez.tecnm.mx']]);
+    mailDispatchOn('catalog_validation.opened');
     $this->unit = OrgUnit::factory()->create(['name' => 'Servicios Escolares de prueba']);
     $this->jefa = User::factory()->withRole(Role::JefeDepartamento, ['org_unit_id' => $this->unit->id])->create(['email' => 'ana.soto@cdjuarez.tecnm.mx']);
 });

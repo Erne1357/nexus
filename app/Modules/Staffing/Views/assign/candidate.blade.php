@@ -10,7 +10,7 @@
     <div class="grid gap-1.5">
         <p class="flex min-w-0 items-baseline gap-2">
             <span class="font-mono text-[15px] font-bold tabular-nums" title="Lugar {{ $candidate->rank }} de {{ $size }}"><span class="sr-only">Lugar </span>{{ $candidate->rank }}</span>
-            <span class="truncate font-semibold" title="{{ $candidate->teacherName }}">{{ $candidate->teacherName }}</span>
+            <span class="truncate font-semibold" title="{{ $candidate->teacherName }}"><x-core::entity-link type="teacher" :id="$candidate->teacherId" :label="$candidate->teacherName" /></span>
         </p>
         <p class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px]">
             @include('staffing::assign.teacher-tags', ['positions' => $candidate->positions, 'fromOther' => $candidate->fromOtherDepartment])

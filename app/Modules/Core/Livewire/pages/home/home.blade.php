@@ -1,5 +1,7 @@
 <div>
-    <x-header :title="$panel !== null ? 'Resumen' : 'Hola, '.$name" :subtitle="($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.'" separator />
+    <x-header :title="$panel !== null ? 'Resumen' : 'Hola, '.$name" separator>
+        <x-slot:subtitle class="text-neutral!">{{ ($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.' }}</x-slot:subtitle>
+    </x-header>
 
     @if ($panel !== null)
         {{-- AC-15 (1.67): el módulo dueño del puesto pone su panel (HomePanels); para el alumno, el tablero de Students. --}}

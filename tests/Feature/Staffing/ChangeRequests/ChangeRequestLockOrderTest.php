@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academic\Models\Department;
 use App\Modules\Staffing\Actions\ChangeRequests\ApproveChangeRequest;
 use App\Modules\Staffing\Actions\ChangeRequests\MarkChangeRequestApplied;
 use App\Modules\Staffing\Actions\ChangeRequests\RejectChangeRequest;
@@ -65,4 +66,21 @@ it('pedir un cambio toma modalidad, carga y grupo antes de crear la solicitud', 
     $tables = lockedTables(fn () => app(RequestChange::class)->handle($s['group'], $s['teacherUser'], ChangeRequestKind::Schedule, 'Otro día', 'Motivo'));
 
     expect(array_slice($tables, 0, 3))->toBe(['modalities', 'academic_loads', 'groups']);
+});
+
+it('GD-01: pedir un cambio toma la carga del departamento que imparte el grupo, no la del de su materia', function () {
+    $s = changeScenario();
+    $teaching = Department::factory()->create();
+    $s['group']->forceFill(['teaching_department_id' => $teaching->id])->save();
+    $s['load']->forceFill(['department_id' => $teaching->id])->save();
+    $bindings = [];
+    DB::listen(function ($query) use (&$bindings): void {
+        if (preg_match('/from "academic_loads".*for share/s', $query->sql)) {
+            $bindings[] = $query->bindings;
+        }
+    });
+
+    app(RequestChange::class)->handle($s['group'], $s['teacherUser'], ChangeRequestKind::Schedule, 'Otro día', 'Motivo');
+
+    expect($bindings[0] ?? [])->toContain($teaching->id)->not->toContain($s['group']->department_id);
 });

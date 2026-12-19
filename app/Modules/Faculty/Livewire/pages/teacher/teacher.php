@@ -3,6 +3,7 @@
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Actions\AppointRole;
 use App\Modules\Core\Actions\EndRoleAssignment;
+use App\Modules\Core\Actions\ResetUserPasswordToDefault;
 use App\Modules\Core\Actions\SendUserPasswordReset;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
@@ -11,12 +12,17 @@ use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Livewire\Concerns\ReturnsToValidation;
+use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Notifications\AccessInvitation;
+use App\Modules\Core\Notifications\PasswordResetLink;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\KeyLookup;
+use App\Modules\Core\Queries\MailConnectionQuery;
 use App\Modules\Core\Queries\PeopleQuery;
 use App\Modules\Core\Queries\PositionMailboxQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\PasswordResetTokens;
 use App\Modules\Faculty\Actions\AddExternalLoad;
 use App\Modules\Faculty\Actions\AddPosition;
@@ -47,7 +53,9 @@ use App\Modules\Faculty\Queries\TeacherQuery;
 use App\Modules\Faculty\Queries\TeacherRecord;
 use App\Modules\Faculty\Queries\TeacherRecordQuery;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
 use App\Modules\Faculty\Rules\PositionCategories;
+use App\Modules\Faculty\Rules\PositionRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -66,7 +74,7 @@ use Mary\Traits\Toast;
  * Carga muestra la semana del periodo en curso y la del siguiente cuando ya tiene grupos en Nexus (D-03,
  * TeacherWeeklyLoad). Disponibilidad muestra la del periodo activo, de solo lectura (AvailabilityGridQuery), y lleva al editor
  * (faculty::pages.teacher-availability). «Acciones» trae darlo de baja o reactivarlo y, según su acceso, «Enviar
- * invitación» o «Reenviar invitación» si su usuario no tiene contraseña o «Restablecer contraseña» por enlace si la
+ * invitación» o «Reenviar invitación» si su usuario no tiene contraseña o «Restablecer y enviar por correo» (o «Restablecer sin correo», CF-10) si la
  * tiene (CF-08, solo del admin). La invitación del admin (`core.user.invite`, CF-07) sale aunque tenga otro puesto o
  * su departamento no haya validado; la del jefe de su departamento sigue AC-07. Ninguna usa la contraseña por defecto.
  * Si el admin dio de baja su cuenta en el panel (CF-09), no se ofrece ninguna: «Se reactiva desde el panel», con el
@@ -84,6 +92,13 @@ new #[Title('Ficha del docente')] class extends Component
 
     /** Las pestañas de la ficha, en su orden. */
     private const array TABS = ['datos', 'plazas', 'carga', 'disponibilidad', 'perfil', 'historial'];
+
+    /** SEL-27: las tres lecturas de `teachers.loaded_by_head`, con su valor y su etiqueta. */
+    private const array LOADED_BY_HEAD = [
+        'position' => [null, 'Según su plaza'],
+        'head' => [true, 'Lo carga el jefe'],
+        'turn' => [false, 'Elige en su turno'],
+    ];
 
     /** El docente de la ficha. El navegador no lo puede cambiar. */
     #[Locked]
@@ -104,6 +119,9 @@ new #[Title('Ficha del docente')] class extends Component
 
     /** `Y-m-d`; '' es sin fecha. */
     public string $hired_on = '';
+
+    /** SEL-27, una llave de LOADED_BY_HEAD: quién lo carga en el orden de selección. */
+    public string $loaded_by_head = 'position';
 
     public bool $showRemoveAdscriptionModal = false;
 
@@ -285,6 +303,7 @@ new #[Title('Ficha del docente')] class extends Component
 
         return [
             'subjectOptions' => collect(),
+            'canSeeLog' => Gate::allows('viewAny', MailLog::class),
             ...$tabData,
             'canAppoint' => $canAppoint,
             'canSeeHeadships' => $canSeeHeadships,
@@ -301,6 +320,8 @@ new #[Title('Ficha del docente')] class extends Component
             'removing' => $removing,
             'removingWarning' => $removing === null ? '' : $this->removalWarning($record, $removing),
             'removingPosition' => $this->removingPositionId === null ? null : $record->positions->firstWhere('id', $this->removingPositionId),
+            'positionNotice' => $this->showPositionModal ? $this->positionNotice($this->kind, $this->base_hours) : null,
+            'positionNotices' => $this->positionNotices($record),
             'positionCounts' => $this->showPositionModal ? $this->positionCountsInTerm($record->term) : false,
             ...$this->accessActions($teacher, $record, $access),
             'canOpenPerson' => $record->user !== null && Gate::allows('reactivate', $record->user),
@@ -308,6 +329,9 @@ new #[Title('Ficha del docente')] class extends Component
             'institutionalDomain' => config('nexus.institutional_email_domain'),
             'institutionalEmailReason' => $this->showDataModal ? $this->institutionalEmailReason($teacher) : null,
             'positionMailboxes' => $this->showDataModal && $teacher->user !== null ? $mailboxes->forUser($teacher->user) : [],
+            'loadedByHeadOptions' => array_map(fn (string $id, array $reading): array => ['id' => $id, 'name' => $reading[1]], array_keys(self::LOADED_BY_HEAD), self::LOADED_BY_HEAD),
+            'canSetLoadedByHead' => $this->showDataModal && Gate::allows('managePositions', $teacher),
+            'headLoadsByPosition' => $this->showDataModal && HeadLoadsByPosition::enabled(),
             'departures' => $this->tab === 'datos' && $context->allows(FacultyPermission::TeacherDeactivate) ? $records->departures($teacher) : collect(),
             'canDeactivate' => Gate::allows('deactivate', $teacher),
             'deactivateReason' => $context->allows(FacultyPermission::TeacherDeactivate)
@@ -338,9 +362,10 @@ new #[Title('Ficha del docente')] class extends Component
         $this->resetValidation();
         $this->name = $teacher->name;
         $this->email = (string) $teacher->email;
-        $this->institutional_email = (string) $teacher->institutional_email;
+        $this->fillInstitutionalEmail($teacher);
         $this->degree = $teacher->degree?->value ?? '';
         $this->hired_on = $teacher->hired_on?->toDateString() ?? '';
+        $this->loaded_by_head = (string) array_search($teacher->loaded_by_head, array_map(fn (array $reading): ?bool => $reading[0], self::LOADED_BY_HEAD), true);
         $this->showDataModal = true;
     }
 
@@ -355,6 +380,7 @@ new #[Title('Ficha del docente')] class extends Component
             'institutional_email' => ['nullable', 'string', 'max:255'],
             'degree' => ['nullable', Rule::enum(TeacherDegree::class)],
             'hired_on' => ['nullable', 'date_format:Y-m-d'],
+            'loaded_by_head' => ['required', Rule::in(array_keys(self::LOADED_BY_HEAD))],
         ]);
         $institutionalEmail = $this->institutionalEmailChange($teacher);
 
@@ -368,6 +394,8 @@ new #[Title('Ficha del docente')] class extends Component
             'degree' => (string) $data['degree'],
             'hired_on' => (string) $data['hired_on'],
             ...$institutionalEmail,
+            // SEL-27: lo cambia quien administra sus plazas.
+            ...(Gate::allows('managePositions', $teacher) ? ['loaded_by_head' => self::LOADED_BY_HEAD[$data['loaded_by_head']][0]] : []),
         ]);
 
         $this->success('Datos actualizados', e("{$teacher->rfc} · {$teacher->name}"));
@@ -394,10 +422,11 @@ new #[Title('Ficha del docente')] class extends Component
     }
 
     /**
-     * «Restablecer contraseña» (CF-08): el enlace de AC-16 al correo de su usuario, como en «Personas y puestos»; solo
-     * el admin (`core.user.reset_password`). El resultado, o por qué no se pudo, en un toast.
+     * «Restablecer y enviar por correo» (CF-08): el enlace de AC-16 al correo de su usuario, como en «Personas y
+     * puestos»; solo el admin (`core.user.reset_password`). El resultado, o por qué no se pudo, en un toast; sin cuenta
+     * de envío conectada lo dice y manda a «Restablecer sin correo».
      */
-    public function resetPassword(TeacherQuery $teachers, SendUserPasswordReset $sendUserPasswordReset, PasswordResetTokens $tokens, Actor $context): void
+    public function resetPassword(TeacherQuery $teachers, SendUserPasswordReset $sendUserPasswordReset, PasswordResetTokens $tokens, Actor $context, MailConnectionQuery $mail): void
     {
         $teacher = $teachers->findOrFail($this->teacherId);
         $user = $teacher->user;
@@ -419,12 +448,49 @@ new #[Title('Ficha del docente')] class extends Component
             return;
         } catch (Throwable $exception) {
             report($exception);
-            $this->error('No se mandó el enlace', 'El correo no salió. Inténtalo otra vez en unos minutos.');
+            $this->error('No se mandó el enlace', e($mail->sendingBlocker() !== null
+                ? $mail->sendingBlocker().'. Usa «Restablecer sin correo».'
+                : 'El correo no salió. Inténtalo otra vez en unos minutos.'));
 
             return;
         }
 
         $this->success('Enlace enviado', e("Enlace enviado a {$email}. Vale {$tokens->minutes()} minutos."));
+    }
+
+    /**
+     * «Restablecer sin correo» (CF-10): la contraseña por defecto de su usuario, con cambio obligatorio y sin mandar
+     * ningún correo, como en «Personas y puestos»; solo el admin (`core.user.reset_password`). El admin no la ve. El
+     * resultado, o por qué no se pudo, en un toast.
+     */
+    public function resetPasswordToDefault(TeacherQuery $teachers, ResetUserPasswordToDefault $resetUserPasswordToDefault, Actor $context): void
+    {
+        $teacher = $teachers->findOrFail($this->teacherId);
+        $user = $teacher->user;
+
+        if ($user === null) {
+            abort_unless($context->allows(CorePermission::UserResetPassword), 403);
+            $this->error('No se restableció', 'El docente no tiene usuario.');
+
+            return;
+        }
+
+        $this->authorize('resetPassword', $user);
+
+        try {
+            $resetUserPasswordToDefault->handle($user, $context->user());
+        } catch (ValidationException $exception) {
+            $this->error('No se restableció', e((string) collect($exception->errors())->flatten()->first()));
+
+            return;
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->error('No se restableció', 'No se pudo poner la contraseña por defecto. Revisa la configuración e inténtalo otra vez.');
+
+            return;
+        }
+
+        $this->success('Contraseña restablecida', 'Se puso la contraseña por defecto; deberá cambiarla al entrar.');
     }
 
     /**
@@ -900,6 +966,7 @@ new #[Title('Ficha del docente')] class extends Component
             'institutional_email' => 'correo institucional',
             'degree' => 'grado',
             'hired_on' => 'fecha de ingreso',
+            'loaded_by_head' => 'orden de selección',
             'kind' => 'tipo de plaza',
             'base_hours' => 'horas base',
             'valid_from' => 'inicio de la vigencia',
@@ -981,7 +1048,8 @@ new #[Title('Ficha del docente')] class extends Component
     }
 
     /**
-     * Lo que «Acciones» ofrece sobre el acceso de su usuario: `resetReason` (CF-08) si tiene contraseña e `inviteReason`
+     * Lo que «Acciones» ofrece sobre el acceso de su usuario: `resetDefaultReason` (CF-10) si su cuenta está activa,
+     * `resetReason` (CF-08) si tiene contraseña e `inviteReason`
      * (CF-07, AC-07) si no, cada uno '' si se puede, el motivo si no y null si no se ofrece; `invited`, si ya tiene una
      * invitación, y `panelDeactivated`, si el admin dio de baja su cuenta en el panel (CF-09), y entonces no se ofrece
      * ninguno.
@@ -989,7 +1057,7 @@ new #[Title('Ficha del docente')] class extends Component
      * `personalInvite` es el correo personal al que se le puede reenviar la invitación (SEL-13: sin correo institucional
      * y en la cola de una orden de selección), o null.
      *
-     * @return array{resetReason: ?string, inviteReason: ?string, personalInvite: ?string, invited: bool, panelDeactivated: bool}
+     * @return array{resetReason: ?string, resetDefaultReason: ?string, inviteReason: ?string, personalInvite: ?string, invited: bool, panelDeactivated: bool, resetDispatchOff: bool, inviteDispatchOff: bool}
      */
     private function accessActions(Teacher $teacher, TeacherRecord $record, TeacherAccessQuery $access): array
     {
@@ -1002,11 +1070,17 @@ new #[Title('Ficha del docente')] class extends Component
             'resetReason' => $panelDeactivated || ! $hasPassword ? null : (Gate::allows('resetPassword', $user)
                 ? $access->resetBlocker($teacher) ?? ''
                 : 'Solo el administrador restablece contraseñas.'),
+            'resetDefaultReason' => $panelDeactivated || $user === null || ! $user->is_active ? null : (Gate::allows('resetPassword', $user)
+                ? $access->resetDefaultBlocker($teacher, auth()->user()) ?? ''
+                : 'Solo el administrador restablece contraseñas.'),
             'inviteReason' => $panelDeactivated || $hasPassword ? null : $this->inviteReason($teacher, $access, $invited),
             'personalInvite' => $panelDeactivated || $hasPassword || ! Gate::allows('inviteAccess', $teacher)
                 || (! $access->headsMayInvite() && ! ($user !== null && Gate::allows('invite', $user))) ? null : $access->personalInvitationEmail($teacher),
             'invited' => $invited,
             'panelDeactivated' => $panelDeactivated,
+            // D2: «Restablecer y enviar por correo» y las invitaciones solo mandan un correo; con su envío apagado salen deshabilitadas.
+            'resetDispatchOff' => ! MailDispatches::enabled(PasswordResetLink::ADMIN),
+            'inviteDispatchOff' => ! MailDispatches::enabled(AccessInvitation::MANUAL),
         ];
     }
 
@@ -1057,6 +1131,35 @@ new #[Title('Ficha del docente')] class extends Component
         $consequence = app(TeacherQuery::class)->removalConsequence($adscription, $record->adscriptions);
 
         return "¿Desasignar al docente {$record->teacher->rfc} de {$adscription->department?->name}? {$consequence} Queda en la bitácora.";
+    }
+
+    /**
+     * PL-05: el aviso de una plaza de asignatura de más de 19 h, o null si no pasa (solo avisa, no bloquea).
+     */
+    private function positionNotice(string $kind, int|string|null $hours): ?string
+    {
+        $kind = PositionKind::tryFrom($kind);
+        $hours = is_numeric($hours) ? (int) $hours : 0;
+
+        return $kind !== null && PositionRules::exceedsAssignmentLimit($kind, $hours) ? PositionRules::assignmentLimitNotice($hours) : null;
+    }
+
+    /**
+     * @return array<string, string> el aviso de cada plaza del docente que lo tiene, por id de plaza
+     */
+    private function positionNotices(TeacherRecord $record): array
+    {
+        $notices = [];
+
+        foreach ($record->positions as $position) {
+            $notice = $this->positionNotice($position->kind->value, $position->base_hours);
+
+            if ($notice !== null) {
+                $notices[$position->id] = $notice;
+            }
+        }
+
+        return $notices;
     }
 
     /**

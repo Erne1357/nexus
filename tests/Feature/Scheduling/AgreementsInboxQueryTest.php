@@ -11,9 +11,12 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
@@ -23,6 +26,7 @@ use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\AgreementsInboxQuery;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /*
 | AgreementsInboxQuery (tareas 3.6 y 3.7): la lista de la pantalla Acuerdos en tres grupos, con el alcance del actor
@@ -203,6 +207,7 @@ it('HC-02 y HC-11: marca en dos consultas los préstamos que no se pueden acepta
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
     $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
 
+    app(RuleConfig::class); // su lectura (2 consultas, una por petición) no es del préstamo
     DB::flushQueryLog();
     DB::enableQueryLog();
     $blocked = app(AgreementsInboxQuery::class)->blocked($rows);
@@ -274,7 +279,8 @@ it('el detalle de un grupo compartido trae sus sesiones, su semestre y plan, y d
     $share = shareOf($this->ii, $this->sc);
     $group = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'semester' => 3, 'code' => 'H12']);
     $share->update(['group_id' => $group->id]);
-    GroupSession::factory()->for($group)->on(1, '07:00', '09:00')->inRoom(Room::factory()->create(['building_id' => $this->building->id, 'code' => 'NII1']))->create();
+    $room = Room::factory()->create(['building_id' => $this->building->id, 'code' => 'NII1']);
+    GroupSession::factory()->for($group)->on(1, '07:00', '09:00')->inRoom($room)->create();
     GroupSession::factory()->for($group)->on(3, '07:00', '08:00')->create();
     $plan = StudyPlan::factory()->create(['career_id' => $share->career_id, 'code' => 'ISC-2010-224']);
     StudyPlanSubject::factory()->create(['study_plan_id' => $plan->id, 'subject_id' => $group->subject_id, 'semester' => 4]);
@@ -285,8 +291,8 @@ it('el detalle de un grupo compartido trae sus sesiones, su semestre y plan, y d
 
     expect($detail['week'])->toBeNull()
         ->and($detail['schedule']['sessions'])->toBe([
-            ['day' => 1, 'starts_at' => '07:00', 'ends_at' => '09:00', 'hours' => '7:00–9:00', 'room' => 'NII1'],
-            ['day' => 3, 'starts_at' => '07:00', 'ends_at' => '08:00', 'hours' => '7:00–8:00', 'room' => null],
+            ['day' => 1, 'starts_at' => '07:00', 'ends_at' => '09:00', 'hours' => '7:00–9:00', 'room' => 'NII1', 'room_id' => $room->id],
+            ['day' => 3, 'starts_at' => '07:00', 'ends_at' => '08:00', 'hours' => '7:00–8:00', 'room' => null, 'room_id' => null],
         ])
         ->and($detail['schedule']['days'])->toContain(1, 3, 5)
         ->and($detail['schedule']['hours'])->toContain(7, 8)
@@ -347,4 +353,115 @@ it('HC-02: el detalle marca el choque con una sesión de otro grupo', function (
     GroupSession::factory()->for($other)->on(2, '10:00', '12:00')->inRoom($loan->room)->create();
 
     expect(app(AgreementsInboxQuery::class)->detail($loan)['clash'])->toMatchArray(['day' => 2, 'label' => 'ACF-0901 1B', 'rule' => 'HC-02']);
+});
+
+it('HC-11, RC-01: con HC-11 en Avisa la lista ya no marca como imposible el préstamo que choca con un bloqueo; HC-02 sí', function () {
+    $taken = loanOf($this->ii, $this->sc, ['day' => 2, 'starts_at' => '09:00', 'ends_at' => '11:00']);
+    $other = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id]);
+    GroupSession::factory()->for($other)->on(2, '10:00', '12:00')->inRoom($taken->room)->create();
+    $locked = loanOf($this->ii, $this->sc, ['day' => 3, 'starts_at' => '07:00', 'ends_at' => '08:00']);
+    RoomBlock::factory()->create(['room_id' => $locked->room_id, 'term_id' => $this->term->id, 'day' => 3, 'starts_at' => '07:00', 'ends_at' => '09:00']);
+    RuleSetting::factory()->create(['rule' => 'HC-11', 'state' => RuleState::Warns]);
+    app()->forgetInstance(RuleConfig::class);
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $blocked = app(AgreementsInboxQuery::class)->blocked(agreementsInboxOf($jefe, $this->term, $this->campus)['decide']);
+
+    expect(array_keys($blocked))->toBe([$taken->id]);
+});
+
+/**
+ * Los días de una solicitud: un préstamo por día del mismo grupo y salón.
+ *
+ * @param  list<int>  $days
+ * @return list<InterdepartmentalAgreement>
+ */
+function requestDays(Department $from, Department $to, array $days, ?string $requestId, array $attributes = []): array
+{
+    $first = loanOf($from, $to, ['day' => array_shift($days), 'starts_at' => '13:00', 'ends_at' => '14:00', 'request_id' => $requestId, ...$attributes]);
+    $rest = array_map(fn (int $day): InterdepartmentalAgreement => $first->replicate(['id'])->forceFill(['day' => $day]), $days);
+
+    foreach ($rest as $loan) {
+        $loan->save();
+    }
+
+    return [$first, ...$rest];
+}
+
+it('D9: la bandeja da una tarjeta por solicitud con un día por renglón, no cuatro tarjetas', function () {
+    [$monday, , , $thursday] = requestDays($this->ii, $this->sc, [1, 2, 3, 4], (string) Str::uuid7());
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
+
+    expect($rows)->toHaveCount(1)
+        ->and($rows[0]['when'])->toBe('Lu Ma Mi Ju 13:00–14:00')
+        ->and(array_column($rows[0]['days'], 'day'))->toBe([1, 2, 3, 4])
+        ->and(array_column($rows[0]['days'], 'id'))->toContain($monday->id, $thursday->id)
+        ->and($rows[0]['status'])->toBe(AgreementStatus::Proposed);
+});
+
+it('Review Focus 5: los préstamos de antes, sin request_id, del mismo grupo y salón se agrupan igual', function () {
+    requestDays($this->ii, $this->sc, [1, 3], null);
+    loanOf($this->ii, $this->sc); // otro grupo y salón: su propia tarjeta
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
+
+    expect($rows)->toHaveCount(2)
+        ->and(collect($rows)->map(fn (array $row): int => count($row['days']))->sort()->values()->all())->toBe([1, 2]);
+});
+
+it('D9: aceptar el lunes y rechazar el jueves deja cada día con su estado; la tarjeta sigue por decidir mientras haya un día pendiente', function () {
+    [$monday, $tuesday, , $thursday] = requestDays($this->ii, $this->sc, [1, 2, 3, 4], (string) Str::uuid7());
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+    $monday->forceFill(['status' => AgreementStatus::Accepted, 'decided_by' => $jefe->id, 'decided_at' => now()])->save();
+    $thursday->forceFill(['status' => AgreementStatus::Rejected, 'comment' => 'Hay clase.', 'decided_by' => $jefe->id, 'decided_at' => now()])->save();
+
+    $inbox = agreementsInboxOf($jefe, $this->term, $this->campus);
+    $states = collect($inbox['decide'][0]['days'])->mapWithKeys(fn (array $day): array => [$day['day'] => $day['status']])->all();
+
+    expect($inbox['decide'])->toHaveCount(1)->and($inbox['done'])->toBeEmpty()
+        ->and($states)->toBe([1 => AgreementStatus::Accepted, 2 => AgreementStatus::Proposed, 3 => AgreementStatus::Proposed, 4 => AgreementStatus::Rejected]);
+
+    $tuesday->forceFill(['status' => AgreementStatus::Accepted, 'decided_by' => $jefe->id, 'decided_at' => now()])->save();
+    InterdepartmentalAgreement::query()->where('request_id', $monday->request_id)->where('status', AgreementStatus::Proposed->value)
+        ->update(['status' => AgreementStatus::Accepted->value, 'decided_by' => $jefe->id, 'decided_at' => now()]);
+
+    $inbox = agreementsInboxOf($jefe, $this->term, $this->campus);
+
+    expect($inbox['decide'])->toBeEmpty()->and($inbox['done'])->toHaveCount(1)->and($inbox['done'][0]['status'])->toBe(AgreementStatus::Accepted);
+});
+
+it('HC-02: blocked() revisa cada día de la solicitud y lo da por el id de ese día', function () {
+    [$monday, $tuesday] = requestDays($this->ii, $this->sc, [1, 2], (string) Str::uuid7());
+    $other = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => Subject::factory()->create(['code' => 'ACF-0902'])->id, 'code' => '1B']);
+    GroupSession::factory()->for($other)->on(2, '13:00', '14:00')->inRoom($tuesday->room)->create();
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $blocked = app(AgreementsInboxQuery::class)->blocked(agreementsInboxOf($jefe, $this->term, $this->campus)['decide']);
+
+    expect(array_keys($blocked))->toBe([$tuesday->id])->and($blocked)->not->toHaveKey($monday->id)
+        ->and($blocked[$tuesday->id]['rule'])->toBe('HC-02');
+});
+
+it('D9: el alcance de la solicitud no cambia: otro departamento no la ve', function () {
+    requestDays($this->ii, $this->sc, [1, 2], (string) Str::uuid7());
+    $outsider = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->cb->id])->create();
+
+    $inbox = agreementsInboxOf($outsider, $this->term, $this->campus);
+
+    expect($inbox['decide'])->toBeEmpty()->and($inbox['sent'])->toBeEmpty()->and($inbox['done'])->toBeEmpty();
+});
+
+it('D9: dos salones con el mismo request_id no se juntan en una tarjeta', function () {
+    $requestId = (string) Str::uuid7();
+    [$a] = requestDays($this->ii, $this->sc, [1], $requestId);
+    $b = $a->replicate(['id'])->forceFill(['room_id' => Room::factory()->create(['building_id' => $this->building->id, 'department_id' => $this->sc->id])->id]);
+    $b->save();
+    $jefe = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->sc->id])->create();
+
+    $rows = agreementsInboxOf($jefe, $this->term, $this->campus)['decide'];
+
+    expect($rows)->toHaveCount(2)->and(app(AgreementsInboxQuery::class)->request($a)->pluck('id')->all())->toBe([$a->id]);
 });

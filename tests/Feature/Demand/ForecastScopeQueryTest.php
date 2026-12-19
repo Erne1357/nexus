@@ -26,7 +26,7 @@ function scopeOffer(Career $career, Campus $campus, array $state = []): CareerCa
  */
 function scopeSubjectCodes(Career $career): array
 {
-    return (new ForecastScopeQuery)->subjectsFor($career)
+    return app(ForecastScopeQuery::class)->subjectsFor($career)
         ->map(fn (object $row): string => Subject::findOrFail($row->subject_id)->code)->all();
 }
 
@@ -38,7 +38,7 @@ it('lista las carreras con oferta activa en un campus activo, por clave', functi
     scopeOffer($b, $campus);
     scopeOffer($a, $campus);
 
-    expect((new ForecastScopeQuery)->careers()->pluck('code')->all())->toBe(['AAA', 'BBB']);
+    expect(app(ForecastScopeQuery::class)->careers()->pluck('code')->all())->toBe(['AAA', 'BBB']);
 });
 
 it('deja fuera la carrera con oferta inactiva, borrada o en un campus inactivo', function () {
@@ -53,10 +53,10 @@ it('deja fuera la carrera con oferta inactiva, borrada o en un campus inactivo',
     scopeOffer($gone, $campus)->delete();
     scopeOffer($closed, $inactiveCampus);
 
-    expect((new ForecastScopeQuery)->careers()->pluck('code')->all())->toBe(['OK']);
+    expect(app(ForecastScopeQuery::class)->careers()->pluck('code')->all())->toBe(['OK']);
 });
 
-it('deja fuera la carrera inactiva o borrada', function () {
+it('CV20: deja fuera la carrera borrada, pero no la inactiva que se sigue ofreciendo', function () {
     $campus = Campus::factory()->create();
     $inactive = Career::factory()->create(['code' => 'INA', 'is_active' => false]);
     $deleted = Career::factory()->create(['code' => 'DEL']);
@@ -64,7 +64,7 @@ it('deja fuera la carrera inactiva o borrada', function () {
     scopeOffer($deleted, $campus);
     $deleted->delete();
 
-    expect((new ForecastScopeQuery)->careers())->toBeEmpty();
+    expect(app(ForecastScopeQuery::class)->careers()->pluck('code')->all())->toBe(['INA']);
 });
 
 it('da un campus por columna en una modalidad con salones y una columna sin campus en una sin salones', function () {
@@ -79,7 +79,7 @@ it('da un campus por columna en una modalidad con salones y una columna sin camp
     scopeOffer($career, $other, ['is_active' => false]);
     $online = Modality::factory()->create(['code' => 'M901', 'settings' => ['uses_rooms' => false]]);
 
-    $query = new ForecastScopeQuery;
+    $query = app(ForecastScopeQuery::class);
 
     expect(array_map(fn (?Campus $campus): ?string => $campus?->code, $query->campusesFor(modalityOf('PRES'), $career)))->toBe(['C1', 'C2'])
         ->and($query->campusesFor($online, $career))->toBe([null]);
@@ -93,7 +93,7 @@ it('toma las materias activas de los planes activos, una vez cada una y del prim
     placeInPlan($second, $shared, 2);
     placeInPlan($first, $shared, 5);
 
-    $rows = (new ForecastScopeQuery)->subjectsFor($career);
+    $rows = app(ForecastScopeQuery::class)->subjectsFor($career);
 
     expect($rows)->toHaveCount(1)
         ->and($rows[0]->study_plan_id)->toBe($first->id)
@@ -139,7 +139,7 @@ it('trae el departamento de la materia y si la retícula la pone en una especial
     placeInPlan($plan, Subject::factory()->create(['code' => 'S-COMMON', 'department_id' => $department->id]), 1);
     placeInPlan($plan, Subject::factory()->create(['code' => 'S-SPEC', 'department_id' => $department->id]), 2, $specialty);
 
-    $rows = (new ForecastScopeQuery)->subjectsFor($career);
+    $rows = app(ForecastScopeQuery::class)->subjectsFor($career);
 
     expect($rows->pluck('is_specialty')->all())->toBe([false, true])
         ->and($rows->pluck('department_id')->unique()->all())->toBe([$department->id]);
@@ -157,7 +157,7 @@ it('DM-05: dice en qué semestre pone la materia el plan vigente de la carrera, 
     placeInPlan($old, $oldOnly, 1);
     placeInPlan($current, $currentOnly, 1);
 
-    $rows = (new ForecastScopeQuery)->subjectsFor($career)->keyBy(fn (object $row): string => Subject::findOrFail($row->subject_id)->code);
+    $rows = app(ForecastScopeQuery::class)->subjectsFor($career)->keyBy(fn (object $row): string => Subject::findOrFail($row->subject_id)->code);
 
     expect($rows['SHARED'])
         ->study_plan_id->toBe($old->id)

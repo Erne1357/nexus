@@ -17,6 +17,7 @@ enum RankingMark: string
     case NoHours = 'sin_horas';
     case Unavailable = 'no_disponible';
     case NoRoom = 'sin_cupo';
+    case SubjectCap = 'tope_materias';
 
     public function label(): string
     {
@@ -25,6 +26,7 @@ enum RankingMark: string
             self::NoHours => 'Con horas extra',
             self::Unavailable => 'No disponible',
             self::NoRoom => 'No le caben',
+            self::SubjectCap => 'Tope de materias',
         };
     }
 
@@ -35,6 +37,7 @@ enum RankingMark: string
             self::NoHours => StatusTone::Warning,
             self::Unavailable => StatusTone::Draft,
             self::NoRoom => StatusTone::Draft,
+            self::SubjectCap => StatusTone::Draft,
         };
     }
 
@@ -45,6 +48,7 @@ enum RankingMark: string
             self::NoHours => 'o-clock',
             self::Unavailable => 'o-no-symbol',
             self::NoRoom => 'o-no-symbol',
+            self::SubjectCap => 'o-no-symbol',
         };
     }
 

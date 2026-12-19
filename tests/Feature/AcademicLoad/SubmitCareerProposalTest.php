@@ -11,10 +11,13 @@ use App\Modules\AcademicLoad\Events\CareerProposalSubmitted;
 use App\Modules\AcademicLoad\Models\CareerProposal;
 use App\Modules\AcademicLoad\Models\ProposalItem;
 use App\Modules\AcademicLoad\Models\ProposalReview;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
@@ -328,6 +331,25 @@ it('HC-13: sí envía si la fila de ese campus va en cero grupos', function () {
     $c1 = Campus::factory()->create(['code' => 'C1']);
     proposalRowIn($this->cb, 1);
     ProposalItem::factory()->create(['career_proposal_id' => $this->proposal->id, 'campus_id' => $c1->id, 'subject_id' => Subject::factory()->create(['department_id' => $this->sc->id])->id, 'requested_groups' => 0]);
+
+    expect(submitProposal()->status)->toBe(ProposalStatus::Submitted);
+});
+
+it('HC-13, RC-01: con Apagado envía aunque la carrera ya no se ofrezca en ningún campus o en el campus pedido; el campus inactivo se sigue rechazando', function () {
+    $c1 = Campus::factory()->create(['code' => 'C1']);
+    $offer = CareerCampus::factory()->create(['career_id' => $this->proposal->career_id, 'campus_id' => $c1->id]);
+    proposalRowIn($this->cb, 1);
+    ProposalItem::factory()->create(['career_proposal_id' => $this->proposal->id, 'campus_id' => $c1->id, 'subject_id' => Subject::factory()->create(['department_id' => $this->sc->id])->id, 'requested_groups' => 2]);
+    $offer->update(['is_active' => false]);
+    RuleSetting::factory()->create(['rule' => 'HC-13', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    CareerCampus::query()->update(['is_active' => false]);
+    $c1->update(['is_active' => false]);
+
+    expect(submitErrors())->toBe(['career' => ['C1 está inactivo: deja en cero sus grupos de C1 para enviar.']]);
+
+    $c1->update(['is_active' => true]);
 
     expect(submitProposal()->status)->toBe(ProposalStatus::Submitted);
 });

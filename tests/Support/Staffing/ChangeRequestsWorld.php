@@ -98,7 +98,7 @@ final class ChangeRequestsWorld
         AcademicLoad::query()->where('term_id', $term->id)->where('modality_id', $modality->id)->whereIn('department_id', [$department('EE'), $department('MM')])
             ->update(['status' => LoadStatus::Published->value, 'current_version' => 1]);
         self::crossCampusTeacher($term);
-        test()->actingAs(User::query()->where('username', 'admin')->sole());
+        test()->actingAs(User::query()->whereUsername('admin')->sole());
 
         $sc = AcademicLoad::query()->ofDepartment($term->id, $modality->id, $department('SC'))->sole();
         $demo = DemoContext::for(DemoVolume::Demo);

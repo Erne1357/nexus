@@ -66,7 +66,7 @@ it('agrupa el diff por tipo, en orden, y deja fuera los tipos sin cambios', func
     expect(array_column($sections, 'kind'))->toBe(['added', 'cancelled', 'teacher', 'quota'])
         ->and(array_column($sections, 'label'))->toBe(['Nuevos', 'Cancelados', 'Docente', 'Cupo'])
         ->and($sections[0]['rows'][0])->toMatchArray([
-            'group' => ['code' => 'E', 'subject_code' => 'ACF-0902', 'subject_name' => 'Cálculo Integral', 'campus' => 'C2'],
+            'group' => ['code' => 'E', 'subject_code' => 'ACF-0902', 'subject_name' => 'Cálculo Integral', 'campus' => 'C2', 'subject_id' => 'sub-1', 'assigned' => true],
             'detail' => 'L Mi 7:00–8:00 en D-14 · M 7:00–9:00 sin salón · Ana Ruiz · ISC, IND',
         ])
         ->and($sections[1]['rows'][0]['detail'])->toBe('Tenía L Mi 7:00–8:00 en D-14 · M 7:00–9:00 sin salón · Por asignar · ISC, IND')

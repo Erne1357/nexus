@@ -94,6 +94,7 @@ final class AcademicLoadVisibility
         'scheduling.agreements',
         'scheduling.parallels',
         'scheduling.reanalysis',
+        'scheduling.rules',
         'staffing.current-load',
         'staffing.assign',
         'staffing.teacher-loads',
@@ -137,6 +138,8 @@ final class AcademicLoadVisibility
         'scheduling.agreements' => [Stage::Scheduling, Stage::Rooms],
         'scheduling.parallels' => [Stage::Proposal],
         'scheduling.reanalysis' => [Stage::Reanalysis],
+        // «Reglas de la carga» (1.184, supuesto por confirmar): es configuración y no depende de la etapa; hoy solo la abre el admin.
+        'scheduling.rules' => self::EVERY_STAGE,
         'staffing.assign' => [Stage::Staffing],
         'staffing.teacher-loads' => [Stage::Staffing],
         'staffing.change-requests' => [Stage::Staffing, Stage::Closing, Stage::Publication, Stage::Reanalysis],
@@ -267,6 +270,9 @@ final class AcademicLoadVisibility
         $this->headsByStage = null;
         $this->stages = [];
         $this->heads = [];
+        // Lo que recuerdan las etapas y el momento de la carga en la petición también se olvida (MN-06, MN-10).
+        $this->loadStages->forget();
+        app(CurrentLoadMoment::class)->forget();
     }
 
     /**

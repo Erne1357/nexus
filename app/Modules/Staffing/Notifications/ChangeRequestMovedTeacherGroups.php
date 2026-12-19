@@ -3,7 +3,9 @@
 namespace App\Modules\Staffing\Notifications;
 
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\HasMailDispatch;
 use App\Modules\Core\Notifications\NotificationMessage;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Str;
 
@@ -12,7 +14,7 @@ use Illuminate\Support\Str;
  * (decidido por el usuario el 18 de noviembre de 2026: se le avisa al aplicar, cuando la solicitud queda aplicada): los
  * de la cadena y el de la solicitud, una línea por grupo con de dónde a dónde. Lleva a «Mi carga».
  */
-final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice
+final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice implements HasMailDispatch
 {
     /**
      * @param  list<array{label: string, subject: ?string, from: string, to: string}>  $groups
@@ -25,6 +27,13 @@ final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice
         private readonly string $modalityId,
     ) {
         $this->afterCommit();
+    }
+
+    public const string DISPATCH = 'staffing.change_moved_teacher_groups';
+
+    public function mailDispatch(): string
+    {
+        return self::DISPATCH;
     }
 
     public static function typeKey(): string
@@ -63,6 +72,7 @@ final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice
     public function toMail(object $notifiable): MailMessage
     {
         $mail = (new MailMessage)
+            ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting($notifiable instanceof User ? "Hola, {$notifiable->name}" : 'Hola')
             ->line("Se aplicó la solicitud de cambio de {$this->requested} y con ella cambió el horario de ".(count($this->groups) === 1 ? 'tu grupo:' : 'tus grupos:'));

@@ -3,10 +3,13 @@
 namespace App\Modules\Scheduling\Queries;
 
 use App\Modules\Academic\Models\CareerCampus;
-use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\AcademicLoad\Enums\AgreementStatus;
+use App\Modules\AcademicLoad\Enums\LoadStatus;
+use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\AcademicLoad\Models\LoadSnapshot;
 use App\Modules\AcademicLoad\Queries\RoomLoansQuery;
 use App\Modules\Core\Enums\SettingScope;
 use App\Modules\Core\Models\Campus;
@@ -14,6 +17,7 @@ use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Faculty\Enums\AvailabilityKind;
@@ -41,6 +45,7 @@ use App\Modules\Scheduling\Validation\State\StateSession;
 use App\Modules\Scheduling\Validation\State\StateSubject;
 use App\Modules\Scheduling\Validation\State\StateTeacher;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Lee de la base el ScheduleState de un periodo visto desde una modalidad (tarea 3.2; M1: la carga es por departamento
@@ -58,7 +63,7 @@ use Illuminate\Database\Eloquent\Builder;
  *   no disponibles, si es de honorarios y sus horas autorizadas del periodo (`teacher_hour_allowances`, SEL-12);
  * - los perfiles de las modalidades (todas, borradas incluidas; una con perfil guardado inválido toma el perfil por
  *   omisión, ModalityProfile::DEFAULTS, para que un perfil roto no tumbe la foto de todas las modalidades:
- *   Modality::valid_profile), las claves de los campus, las carreras ofrecidas, los planes activos y los parámetros
+ *   Modality::valid_profile), las claves de los campus, las carreras ofrecidas, los planes en uso (CV20) y los parámetros
  *   `staffing.*` y `scheduling.*`;
  * - los préstamos de salón vivos (aceptados o propuestos) de esos campus, de RoomLoansQuery de AcademicLoad (HC-10).
  */
@@ -69,6 +74,7 @@ final class ScheduleStateQuery
     public function __construct(
         private readonly RoomLoansQuery $roomLoans,
         private readonly SelectionCsvHours $csvHours,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     /**
@@ -86,7 +92,7 @@ final class ScheduleStateQuery
                     ->where(fn (Builder $reason) => $reason->whereNotNull('teacher_id')
                         ->when($modalityId !== null, fn (Builder $rooms) => $rooms->orWhereExists(GroupSession::query()->toBase()
                             ->whereColumn('group_sessions.group_id', 'groups.id')->whereNotNull('group_sessions.room_id'))))))
-            ->get(['id', 'campus_id', 'modality_id', 'subject_id', 'department_id', 'owner_career_id', 'study_plan_id', 'semester', 'code', 'teacher_id', 'capacity', 'status', 'package_id', 'package_number']);
+            ->get(['id', 'campus_id', 'modality_id', 'subject_id', 'department_id', 'teaching_department_id', 'owner_career_id', 'study_plan_id', 'semester', 'code', 'teacher_id', 'capacity', 'status', 'package_id', 'package_number']);
 
         foreach ($groups as $group) {
             $builder->group(self::stateGroup($group));
@@ -140,8 +146,10 @@ final class ScheduleStateQuery
         CareerCampus::query()->where('is_active', true)->get(['career_id', 'campus_id'])
             ->each(fn (CareerCampus $offering) => $builder->offering($offering->career_id, $offering->campus_id));
 
-        StudyPlan::query()->where('is_active', true)->pluck('id')
-            ->each(fn (string $id) => $builder->activePlan($id));
+        // CV20: un plan inactivo con alumnos activos sigue en uso.
+        foreach ($this->plansInUse->ids() as $id) {
+            $builder->activePlan($id);
+        }
 
         Setting::query()->where('scope', SettingScope::Global)->whereNull('scope_id')
             ->where(function (Builder $query): void {
@@ -151,6 +159,8 @@ final class ScheduleStateQuery
             })
             ->get(['key', 'value'])
             ->each(fn (Setting $setting) => $builder->setting($setting->key, $setting->value));
+
+        $this->addRuleConfigs($builder, $term, $groups);
 
         return $builder->build();
     }
@@ -180,6 +190,10 @@ final class ScheduleStateQuery
             'kind' => $position->kind, 'base_hours' => $position->base_hours,
         ])));
         $honorarios = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind === PositionKind::Honorarios));
+        // A2: elegible a honorarios quien no tiene ninguna plaza vigente de carrera (supuesto por confirmar).
+        $career = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind->isCareer()));
+        // HC-24 (C10): el tope de materias distintas aplica con plaza de carrera o de asignatura vigente al inicio del periodo.
+        $limits = $positions->filter(fn ($plazas): bool => $plazas->contains(fn (TeacherPosition $position): bool => $position->kind->isCareer() || $position->kind === PositionKind::Asignatura));
         $csv = $this->csvHours->forTerm($term, $teacherIds);
 
         $external = TeacherExternalLoad::query()->where('term_id', $term->id)->whereIn('teacher_id', $teacherIds)
@@ -216,6 +230,8 @@ final class ScheduleStateQuery
                 ($administrative[$teacher->id] ?? null) !== null ? 0 : (($teaching[$teacher->id] ?? 0) > 0 ? $teaching[$teacher->id] : ($csv[$teacher->id] ?? 0)),
                 null,
                 $administrative[$teacher->id] ?? null,
+                ! $career->has($teacher->id),
+                $limits->has($teacher->id),
             ))
             ->all();
     }
@@ -255,6 +271,42 @@ final class ScheduleStateQuery
                 Minutes::of($block->starts_at), Minutes::of($block->ends_at), (string) $block->reason)));
     }
 
+    /**
+     * RC-05: la carga de cada grupo y su configuración de choques. Las publicadas traen la foto con que se publicaron (sin
+     * foto, la de fábrica: S9); las demás, y las reabiertas (C12), la viva. Una sola consulta de cargas y una de versiones.
+     *
+     * @param  Collection<int, Group>  $groups
+     */
+    private function addRuleConfigs(ScheduleStateBuilder $builder, Term $term, $groups): void
+    {
+        $builder->liveConfig(app(RuleConfig::class));
+
+        $pairs = $groups->map(fn (Group $group): string => $group->modality_id.'|'.$group->teachingDepartmentId())->unique()->all();
+
+        $loads = AcademicLoad::query()->where('term_id', $term->id)
+            ->whereIn('modality_id', $groups->pluck('modality_id')->unique()->all())
+            ->whereIn('department_id', $groups->map(fn (Group $group): string => $group->teachingDepartmentId())->unique()->all())
+            ->get(['id', 'modality_id', 'department_id', 'status', 'current_version'])
+            ->filter(fn (AcademicLoad $load): bool => in_array($load->modality_id.'|'.$load->department_id, $pairs, true));
+
+        $published = $loads->where('status', LoadStatus::Published);
+        $snapshots = $published->isEmpty() ? collect() : LoadSnapshot::query()
+            ->whereIn('academic_load_id', $published->pluck('id')->all())
+            ->get(['academic_load_id', 'version', 'rule_config'])
+            ->keyBy(fn (LoadSnapshot $snapshot): string => $snapshot->academic_load_id.'|'.$snapshot->version);
+
+        foreach ($loads as $load) {
+            $frozen = null;
+
+            if ($load->status === LoadStatus::Published) {
+                $photo = $snapshots->get($load->id.'|'.$load->current_version)?->rule_config;
+                $frozen = $photo === null ? RuleConfig::factory() : RuleConfig::fromSnapshot($photo);
+            }
+
+            $builder->load($load->modality_id, $load->department_id, $load->id, $frozen);
+        }
+    }
+
     private static function stateGroup(Group $group): StateGroup
     {
         return new StateGroup(
@@ -262,7 +314,7 @@ final class ScheduleStateQuery
             $group->campus_id,
             $group->modality_id,
             $group->subject_id,
-            $group->department_id,
+            $group->teachingDepartmentId(),
             $group->owner_career_id,
             $group->study_plan_id,
             $group->semester,

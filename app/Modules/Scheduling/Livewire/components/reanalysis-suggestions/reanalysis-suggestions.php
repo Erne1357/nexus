@@ -3,6 +3,8 @@
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Links\EntityLinkUrls;
+use App\Modules\Core\Links\EntityType;
 use App\Modules\Scheduling\Actions\ApplyReanalysisSuggestion;
 use App\Modules\Scheduling\Actions\ApplyReanalysisSuggestions;
 use App\Modules\Scheduling\Actions\OpenReanalysisGroup;
@@ -471,7 +473,7 @@ new class extends Component
     /**
      * @return array<string, mixed>
      */
-    public function with(Actor $context, ReanalysisLoadsQuery $loads, ReanalysisBoardQuery $boards, ReanalysisSuggestionsQuery $query): array
+    public function with(Actor $context, ReanalysisLoadsQuery $loads, ReanalysisBoardQuery $boards, ReanalysisSuggestionsQuery $query, EntityLinkUrls $links): array
     {
         $empty = ['block' => null, 'load' => null, 'suggestions' => [], 'advice' => null, 'adjustReason' => null, 'blocked' => [], 'discardedCount' => 0, 'placements' => [], 'choice' => null, 'assignUrls' => []];
 
@@ -487,6 +489,10 @@ new class extends Component
         }
 
         $advice = $this->suggestions($load, $block, $query);
+        // LV-02: la materia, el docente de cada grupo y su salón, preguntados una sola vez.
+        $links->prime(EntityType::Subject, [$block->subjectId]);
+        $links->prime(EntityType::Teacher, array_map(fn ($group): ?string => $group->teacherId, $advice->groups));
+        $links->prime(EntityType::Room, array_merge(...array_map(fn ($group): array => array_map(fn ($session): ?string => $session->room?->id, $group->sessions), $advice->groups)));
         $visible = array_values(array_filter($advice->suggestions, fn (ReanalysisSuggestion $suggestion): bool => ! in_array($this->discardKey($suggestion->key), $this->discarded, true)));
         $adjustReason = $this->adjustReason($load);
         $blocked = $this->blockedReasons($visible, $advice, $load);

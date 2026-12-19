@@ -10,6 +10,7 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
+use App\Modules\Faculty\Models\TeacherPosition;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
@@ -289,4 +290,23 @@ it('checkGroupSessions valida la propuesta completa: las sesiones que no aparece
     expect($clash->forRule('HC-01'))->toHaveCount(1)
         ->and($free->forRule('HC-01'))->toBe([])
         ->and(GroupSession::query()->where('group_id', $group->id)->count())->toBe(2);
+});
+
+it('HC-24: validateLoad reporta el aviso de un docente de carrera con cuatro materias distintas, uno por grupo', function () {
+    TeacherPosition::factory()->for($this->teacher)->tiempoCompleto()->create();
+    $groups = collect(range(1, 4))->map(fn () => validatorGroup(['teacher_id' => $this->teacher->id]));
+
+    $found = $this->validator->validateLoad($this->term, $this->modality)->forRule('HC-24');
+
+    expect($found)->toHaveCount(4)
+        ->and(array_map(fn (Violation $violation): ?string => $violation->groupId, $found))->toEqualCanonicalizing($groups->pluck('id')->all())
+        ->and($found[0]->severity)->toBe(ConflictSeverity::Soft)
+        ->and($found[0]->message)->toContain('Ana Pérez imparte 4 materias distintas');
+});
+
+it('HC-24: no aplica al docente con honorarios solos', function () {
+    TeacherPosition::factory()->for($this->teacher)->honorarios()->create();
+    collect(range(1, 4))->each(fn () => validatorGroup(['teacher_id' => $this->teacher->id]));
+
+    expect($this->validator->validateLoad($this->term, $this->modality)->forRule('HC-24'))->toBe([]);
 });

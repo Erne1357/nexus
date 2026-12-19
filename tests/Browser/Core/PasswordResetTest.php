@@ -4,6 +4,7 @@ use App\Modules\Core\Models\User;
 use Illuminate\Support\Facades\Password;
 
 it('AC-16 a AC-18: el personal pide el enlace desde la pantalla de acceso, elige una contraseña nueva con él y entra', function () {
+    mailDispatchOn('core.password_reset_self');
     $user = User::factory()->create([
         'username' => 'PEAA800101XX1',
         'email' => 'ana.perez@cdjuarez.tecnm.mx',

@@ -61,7 +61,7 @@ final class SetGroupCode
             }
 
             $published = AcademicLoad::query()
-                ->ofDepartment($group->term_id, $group->modality_id, $group->department_id)
+                ->ofDepartment($group->term_id, $group->modality_id, $group->teachingDepartmentId())
                 ->where('status', LoadStatus::Published)
                 ->exists();
 

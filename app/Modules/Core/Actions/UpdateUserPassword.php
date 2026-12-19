@@ -26,7 +26,7 @@ use Laravel\Fortify\Contracts\UpdatesUserPasswords;
  * y conforme a Password::defaults() (FortifyServiceProvider de Core). Rechaza también la contraseña
  * por defecto (DefaultPassword) como contraseña nueva. La contraseña actual de un alumno que sigue con el NIP del SII
  * acepta las dos formas de un NIP corto, como el login (AC-11). La nueva queda como **propia** (`password_origin =
- * user`, AC-12): una nueva corrida de la migración del SII ya no la pisa. El alumno que no ha aceptado el aviso de
+ * user`, AC-12): una nueva corrida de la migración del SII ya no la pisa. Quien no ha aceptado el aviso de
  * privacidad vigente lo acepta aquí (AC-22): sin la casilla `privacy_notice` no cambia nada, y con ella
  * AcceptPrivacyNotice lo guarda en la misma transacción, antes que la contraseña, para que el último guardado del
  * usuario sea el de la contraseña (PasswordUpdateResponse lo lee). Rota el remember token, así que ninguna cookie de
@@ -45,8 +45,7 @@ final class UpdateUserPassword implements UpdatesUserPasswords
      */
     public function update(User $user, array $input): void
     {
-        // Fortify la registra como singleton: lo que depende de la petición (Actor) se pide aquí, no en el constructor (Octane).
-        $acceptsNotice = app(AccessRequirements::class)->mustAcceptPrivacyNotice($user);
+        $acceptsNotice = AccessRequirements::mustAcceptPrivacyNotice($user);
 
         $validated = Validator::make($input, [
             'current_password' => ['required', 'string', $this->currentPassword($user)],

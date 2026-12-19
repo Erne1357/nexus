@@ -53,7 +53,7 @@ it('SEL-07: comparten turno solo con escalón, criterios y antigüedad iguales',
 
 it('SEL-06: TC con 4 fallas queda después de Asignatura sin fallas', function () {
     $ranked = SelectionOrder::rank([
-        selEntry('tc-fallas', 'csv', 4, 40.0, null),
+        selEntry('tc-fallas', 'csv', 4, 40.0, null, 'A', 4),
         selEntry('asig', 'csv', 3, 1.0, null),
     ]);
 
@@ -91,7 +91,7 @@ it('SEL-10: los nombres con acento se ordenan sin acentos en los empates', funct
 it('SEL-07: los docentes con puesto administrativo van antes que los demás, sin importar su escalón', function () {
     $ranked = SelectionOrder::rank([
         [...selEntry('tc', 'csv', 0, 30.0, null, 'A', 0), 'admin' => false],
-        [...selEntry('admin-bajo', 'csv', 4, 1.0, null, 'B', 2), 'admin' => true],
+        [...selEntry('admin-bajo', 'csv', 3, 1.0, null, 'B', 0), 'admin' => true],
         [...selEntry('admin-alto', 'csv', 1, 5.0, null, 'C', 0), 'admin' => true],
     ]);
 
@@ -117,4 +117,41 @@ it('SEL-07: el turno compartido exige los cuatro valores iguales, el puesto admi
     ]);
 
     expect(array_column($ranked, 'slot_index'))->toBe([0, 0, 1]);
+});
+
+it('SEL-06: quien falla al menos un criterio va al final de todo, después de los que no vienen en el CSV', function () {
+    $ranked = SelectionOrder::rank([
+        selEntry('tc-una-falla', 'csv', 1, 30.0, null, 'A', 1),
+        selEntry('agregado', 'appended', null, null, '2010-01-01', 'B'),
+        selEntry('asig-cumple', 'csv', 3, 1.0, null, 'C', 0),
+    ]);
+
+    expect(array_column($ranked, 'key'))->toBe(['asig-cumple', 'agregado', 'tc-una-falla']);
+});
+
+it('SEL-06: el puesto administrativo no salva de ir al final a quien falla un criterio', function () {
+    $ranked = SelectionOrder::rank([
+        [...selEntry('admin-falla', 'csv', 1, 30.0, null, 'A', 1), 'admin' => true],
+        [...selEntry('admin-cumple', 'csv', 3, 1.0, null, 'B', 0), 'admin' => true],
+        [...selEntry('cumple', 'csv', 3, 1.0, null, 'C', 0), 'admin' => false],
+        [...selEntry('agregado', 'appended', null, null, null, 'D'), 'admin' => false],
+    ]);
+
+    expect(array_column($ranked, 'key'))->toBe(['admin-cumple', 'cumple', 'agregado', 'admin-falla']);
+});
+
+it('SEL-06: al final se ordenan por escalón, criterios y antigüedad, y comparten turno sin importar el puesto', function () {
+    $ranked = SelectionOrder::rank([
+        [...selEntry('asig-2', 'csv', 5, 9.0, null, 'A', 2), 'admin' => false],
+        [...selEntry('tc-1-admin', 'csv', 1, 4.0, null, 'B', 1), 'admin' => true],
+        [...selEntry('tc-1', 'csv', 1, 4.0, null, 'C', 1), 'admin' => false],
+        [...selEntry('tc-1-senior', 'csv', 1, 20.0, null, 'D', 1), 'admin' => false],
+        [...selEntry('cumple', 'csv', 2, 1.0, null, 'E', 0), 'admin' => false],
+    ]);
+
+    expect(array_column($ranked, 'key'))->toBe(['cumple', 'tc-1-senior', 'tc-1-admin', 'tc-1', 'asig-2']);
+    $slots = array_column($ranked, 'slot_index', 'key');
+    expect($slots['tc-1-admin'])->toBe($slots['tc-1'])
+        ->and($slots['tc-1-senior'])->toBe($slots['cumple'] + 1)
+        ->and($slots['asig-2'])->toBe($slots['tc-1'] + 1);
 });

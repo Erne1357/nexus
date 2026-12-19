@@ -56,19 +56,19 @@ it('el camino del seeder masivo: el demo de Campus II y después los dos campus 
         ->and($offered('C1'))->toBe(12)
         ->and($offered('C2'))->toBe(6)
         ->and($scopes->countBy(fn (RoleAssignment $scope): string => "{$scope->user_id}|{$scope->role->value}|{$scope->campus_id}|{$scope->org_unit_id}|{$scope->career_id}")->max())->toBe(1)
-        ->and($named('/^subdir$/'))->toHaveCount(1)
-        ->and($named('/^jpd\.[a-z]+\.c1$/'))->toHaveCount(6)
-        ->and($named('/^jpd\.[a-z]+\.c2$/'))->toHaveCount(4)
-        ->and($named('/^coord\.[a-z]+\.c1$/'))->toHaveCount(12)
-        ->and($named('/^coord\.[a-z]+\.c2$/'))->toHaveCount(6)
+        ->and($named('/^subdir$/i'))->toHaveCount(1)
+        ->and($named('/^jpd\.[a-z]+\.c1$/i'))->toHaveCount(6)
+        ->and($named('/^jpd\.[a-z]+\.c2$/i'))->toHaveCount(4)
+        ->and($named('/^coord\.[a-z]+\.c1$/i'))->toHaveCount(12)
+        ->and($named('/^coord\.[a-z]+\.c2$/i'))->toHaveCount(6)
         // jefe.se es el de Servicios Escolares (CV15), que no tiene jefe de proyecto docente.
-        ->and($named('/^jefe\.[a-z]+$/')->pluck('username')->reject(fn (string $username): bool => $username === 'jefe.se')->map(fn (string $username): string => substr($username, 5))->sort()->values()->all())
-        ->toBe($named('/^jpd\./')->pluck('username')->map(fn (string $username): string => explode('.', $username)[1])->unique()->sort()->values()->all())
-        ->and($headed(Role::JefeDepartamento))->toEqualCanonicalizing($named('/^jefe\./')->pluck('username')->all())
-        ->and($headed(Role::JefeProyectoDocente))->toEqualCanonicalizing($named('/^jpd\./')->pluck('username')->all());
+        ->and($named('/^jefe\.[a-z]+$/i')->pluck('username')->reject(fn (string $username): bool => $username === 'JEFE.SE')->map(fn (string $username): string => substr($username, 5))->sort()->values()->all())
+        ->toBe($named('/^jpd\./i')->pluck('username')->map(fn (string $username): string => explode('.', $username)[1])->unique()->sort()->values()->all())
+        ->and($headed(Role::JefeDepartamento))->toEqualCanonicalizing($named('/^jefe\./i')->pluck('username')->all())
+        ->and($headed(Role::JefeProyectoDocente))->toEqualCanonicalizing($named('/^jpd\./i')->pluck('username')->all());
 
     foreach ($staff as $user) {
-        $role = $roleOf[strtok($user->username, '.')];
+        $role = $roleOf[strtolower(strtok($user->username, '.'))];
         $campus = in_array($role, [Role::Subdireccion, Role::JefeDepartamento], true) ? null : $campusIds[strtoupper(substr($user->username, -2))];
         $context = app(Actor::class)->forUser($user);
 
@@ -76,6 +76,6 @@ it('el camino del seeder masivo: el demo de Campus II y después los dos campus 
             ->and($context->heldScopes()->pluck('campus_id')->all())->toBe([$campus], "{$user->username} no tiene un solo alcance donde le toca.");
     }
 
-    expect(app(Actor::class)->forUser($staff->firstWhere('username', 'coord.ie.c1'))
+    expect(app(Actor::class)->forUser($staff->firstWhere('username', 'COORD.IE.C1'))
         ->allows(AcademicLoadPermission::ProposalView, Target::of(modality: modalityOf('PRES')->id, career: Career::query()->where('code', 'IELE')->value('id'))))->toBeTrue();
 });

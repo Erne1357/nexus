@@ -35,7 +35,7 @@ final class PositionMailboxesFromDepartmentsCommand extends Command
         $actor = null;
 
         if (($username = $this->option('user')) !== null) {
-            $actor = User::query()->where('username', $username)->first();
+            $actor = User::query()->whereUsername($username)->first();
 
             if ($actor === null) {
                 $this->error("No existe el usuario {$username}.");

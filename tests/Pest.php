@@ -17,24 +17,35 @@ use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
 use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
+use App\Modules\Core\Actions\GrantPositionPermission;
+use App\Modules\Core\Actions\UnassignPermissionSet;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\OrgTree;
+use App\Modules\Core\Authorization\Permission;
 use App\Modules\Core\Authorization\PermissionRegistry;
+use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\OrgUnitKind;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\MailDispatchState;
 use App\Modules\Core\Models\Modality;
 use App\Modules\Core\Models\ModalityProfile;
 use App\Modules\Core\Models\OrgUnit;
+use App\Modules\Core\Models\PermissionSet;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Navigation\MenuEntry;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Support\PrivacyNotice;
+use App\Modules\Facilities\Models\MapElement;
 use App\Modules\Facilities\Models\Room;
+use App\Modules\Facilities\Support\MapElementData;
+use App\Modules\Facilities\Support\MapProjection;
 use App\Modules\Staffing\Rules\OfferRankingVisibility;
 use App\Modules\Students\Models\Student;
 use Database\Seeders\DemoSeeder;
@@ -99,19 +110,35 @@ function departmentHeadFocus(bool $focused = true): void
 }
 
 /*
-| Validar el catálogo de docentes ya no invita por omisión (tarea 1.96, `catalog_validation.invite_on_validation`). Las
-| pruebas de AC-09 y AC-07 lo encienden con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el
-| comportamiento por omisión llama invitationsOnValidation(false).
+| CE-03 (D1 y D4, 11 de diciembre de 2026): cada envío de correo nace apagado, también en las pruebas. La que espera que
+| salga un correo enciende solo su envío con mailDispatchOn('modulo.nombre', …) y mailDispatchOff() lo apaga. Una llave
+| que ningún módulo declaró falla (MailDispatchRegistry::get), para que un error de dedo no deje la prueba en verde.
+*/
+function mailDispatchOn(string ...$keys): void
+{
+    foreach ($keys as $key) {
+        app(MailDispatchRegistry::class)->get($key);
+        MailDispatchState::query()->updateOrCreate(['key' => $key], ['enabled' => true]);
+    }
+}
+
+function mailDispatchOff(string ...$keys): void
+{
+    foreach ($keys as $key) {
+        app(MailDispatchRegistry::class)->get($key);
+        MailDispatchState::query()->updateOrCreate(['key' => $key], ['enabled' => false]);
+    }
+}
+
+/*
+| Validar el catálogo de docentes no invita mientras su envío esté apagado (AC-09, `catalog_validation.teacher_invitation`,
+| antes el parámetro `catalog_validation.invite_on_validation` de la tarea 1.96). Las pruebas de AC-09 y AC-07 lo encienden
+| con `beforeEach(fn () => invitationsOnValidation())`, y la que quiere el comportamiento por omisión llama
+| invitationsOnValidation(false).
 */
 function invitationsOnValidation(bool $enabled = true): void
 {
-    $key = TeacherAccessSettings::SETTING;
-
-    if ($enabled) {
-        Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => $key], ['value' => true]);
-    } else {
-        Setting::query()->where('key', $key)->delete();
-    }
+    $enabled ? mailDispatchOn(TeacherAccessSettings::DISPATCH) : mailDispatchOff(TeacherAccessSettings::DISPATCH);
 }
 
 /*
@@ -141,6 +168,9 @@ function offerRanking(bool $shown = true): void
 | petición se vacía, como en FPM u Octane; lo guardado ya está en el manejador.
 */
 pest()->beforeEach(function () {
+    // Cada prueba arranca con la espera de 5 s de Playwright; las del motor de dibujo del mapa la suben
+    // (mapEditorDrawing(), tests/Support/Facilities/MapEditorSupport.php). El límite es del proceso: aquí vuelve.
+    pest()->browser()->timeout(5_000);
     $this->withVite();
     app(Vite::class)->useHotFile(storage_path('framework/testing/vite-hot-ignorado'));
 
@@ -713,4 +743,79 @@ function settledStudentUser(User $user): User
     ])->save();
 
     return $user;
+}
+
+/**
+ * Los puntos [lat, lng] de un elemento del mapa del campus, proyectados a metros [x, z] con 2 decimales: como los
+ * dibuja el visor y como salen en la publicación.
+ *
+ * @return list<array{0: float, 1: float}>
+ */
+function mapMeters(MapElementData $element): array
+{
+    $projection = new MapProjection;
+
+    return array_map(
+        fn (array $point): array => array_map(fn (float $meters): float => round($meters, 2), $projection->toMeters(...$point)),
+        $element->points,
+    );
+}
+
+/**
+ * Los puntos de un elemento del borrador del mapa (el modelo), en metros [x, z] con 2 decimales; ver mapMeters().
+ *
+ * @return list<array{0: float, 1: float}>
+ */
+function mapMetersOf(MapElement $element): array
+{
+    return mapMeters(new MapElementData($element->kind, $element->key, points: $element->points));
+}
+
+/**
+ * Convierte puntos en metros [x, z] a pares [lat, lng], para escribir las pruebas del mapa en metros.
+ *
+ * @param  list<array{0: float|int, 1: float|int}>  $meters
+ * @return list<array{0: float, 1: float}>
+ */
+function mapLatLng(array $meters): array
+{
+    $projection = new MapProjection;
+
+    return array_map(fn (array $point): array => $projection->toLatLng(...$point), $meters);
+}
+
+/**
+ * Deja al puesto solo con esos permisos sueltos, sin su rol de fábrica: lo que el admin hace en «Puestos y permisos».
+ *
+ * @param  list<Permission>  $permissions
+ */
+function positionOnlyWith(Role $role, array $permissions): void
+{
+    app(UnassignPermissionSet::class)->handle($role, PermissionSet::query()->where('factory_role', $role->value)->sole());
+
+    foreach ($permissions as $permission) {
+        app(GrantPositionPermission::class)->handle($role, $permission);
+    }
+}
+
+/**
+ * Las entradas del área Comunicación y Difusión que ve `$user` en su menú.
+ *
+ * @return list<string>
+ */
+function communicationMenuOf(User $user): array
+{
+    test()->actingAs($user);
+
+    $labels = [];
+
+    foreach (app(Navigation::class)->visibleByArea(app(Actor::class)) as $area) {
+        if ($area['area'] === NavigationArea::Comunicacion) {
+            foreach ($area['groups'] as $group) {
+                array_push($labels, ...array_map(fn (MenuEntry $entry): string => $entry->item->label, $group['entries']));
+            }
+        }
+    }
+
+    return $labels;
 }

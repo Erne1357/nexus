@@ -17,10 +17,10 @@
                 <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-3.5" x-on:input="check($el)">
                     @csrf
                     <input type="hidden" name="token" value="{{ $token }}">
-                    <input type="hidden" name="username" value="{{ $username }}" autocomplete="username">
+                    <input type="text" name="username" value="{{ $username }}" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="sr-only">
 
-                    <x-password label="Nueva contraseña" name="password" error-field="password" autocomplete="new-password" right autofocus required />
-                    <x-password label="Confirma la nueva contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" right required />
+                    <x-password label="Nueva contraseña" name="password" error-field="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right autofocus required />
+                    <x-password label="Confirma la nueva contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
 
                     <x-core::password.requirements :requirements="\App\Modules\Core\Support\PasswordRequirements::forReset()" />
 

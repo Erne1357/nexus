@@ -138,3 +138,53 @@ it('SV-02: no cambia con la solución inicial sugerida (hint_sessions)', functio
     expect($with->hintSessions)->toHaveCount(1)
         ->and(InputFingerprint::of($with))->toBe(InputFingerprint::of(fingerprintInput()));
 });
+
+/**
+ * La misma entrada de los fixtures, en v2, con los estados de la base y un cambio opcional.
+ *
+ * @param  (callable(array<string, mixed>): array<string, mixed>)|null  $change
+ */
+function fingerprintInputV2(?callable $change = null): SolverInput
+{
+    return fingerprintInput(function (array $data) use ($change): array {
+        $data['version'] = 2;
+        $data['rule_states'] = ['HC-01' => 'blocks', 'HC-02' => 'blocks', 'HC-09' => 'blocks'];
+
+        return $change === null ? $data : $change($data);
+    });
+}
+
+it('SV-02: no cambia con los pesos de aviso (warn_weights)', function () {
+    $changed = fingerprintInputV2(function (array $data): array {
+        $data['warn_weights'] = ['HC-09' => 10];
+
+        return $data;
+    });
+
+    expect(InputFingerprint::of($changed))->toBe(InputFingerprint::of(fingerprintInputV2()));
+});
+
+it('SV-02 y RC-01: cambia cuando cambia un estado, una excepción de departamento, un parámetro o la ventana exterior', function (Closure $change) {
+    expect(InputFingerprint::of(fingerprintInputV2($change)))->not->toBe(InputFingerprint::of(fingerprintInputV2()));
+})->with([
+    'cambiar el estado de HC-09 en la base' => [function (array $data): array {
+        $data['rule_states']['HC-09'] = 'warns';
+
+        return $data;
+    }],
+    'agregar la excepción de un departamento (RC-02)' => [function (array $data): array {
+        $data['department_rule_states'] = ['d001' => ['HC-09' => 'off']];
+
+        return $data;
+    }],
+    'cambiar capacity_overage_percent (HC-05)' => [function (array $data): array {
+        $data['rule_params'] = ['capacity_overage_percent' => 10];
+
+        return $data;
+    }],
+    'agregar la ventana exterior (HC-04)' => [function (array $data): array {
+        $data['outer_window'] = ['day_start' => '07:00', 'day_end' => '22:00', 'days' => [1, 2, 3, 4, 5]];
+
+        return $data;
+    }],
+]);

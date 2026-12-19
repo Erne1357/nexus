@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * El enlace de la invitación de acceso (AC-08), para invitados. Abrirlo (GET) solo muestra el formulario «Activar mi
- * acceso» con la contraseña nueva y su confirmación, porque los filtros de correo abren los enlaces solos; la página no
+ * acceso» en la credencial de las pantallas de contraseña, con el nombre, el usuario, la contraseña nueva y su confirmación, porque los filtros de correo abren los enlaces solos; la página no
  * manda el enlace como Referer a ningún lado. Mandarlo (POST al mismo enlace firmado) llama a AcceptAccessInvitation:
  * si la contraseña no pasa, regresa al formulario del mismo enlace con los errores, sin guardar en la sesión lo escrito;
  * si pasa, cierra la sesión que hubiera abierta en esa computadora, inicia la del invitado con una sesión nueva y lo
@@ -33,7 +33,7 @@ final class AccessInvitationPage
         }
 
         return response()
-            ->view('core::auth.accept-access', ['username' => $invited->username, 'action' => $request->fullUrl()])
+            ->view('core::auth.accept-access', ['name' => $invited->name, 'username' => $invited->username, 'action' => $request->fullUrl()])
             ->header('Referrer-Policy', 'no-referrer');
     }
 
@@ -64,6 +64,6 @@ final class AccessInvitationPage
 
     private function closed(): Response
     {
-        return response()->view('core::auth.accept-access', ['username' => null, 'action' => null], Response::HTTP_FORBIDDEN);
+        return response()->view('core::auth.accept-access', ['name' => null, 'username' => null, 'action' => null], Response::HTTP_FORBIDDEN);
     }
 }

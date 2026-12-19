@@ -168,8 +168,8 @@ it('corre los pasos como admin y al terminar devuelve al usuario que había', fu
         $user = auth()->user()?->username;
     })])->run(DemoCheckpoint::Catalogs, DemoContext::for(DemoVolume::Demo));
 
-    expect($user)->toBe('admin')
-        ->and(auth()->user()?->username)->toBe('coord.prueba');
+    expect($user)->toBe('ADMIN')
+        ->and(auth()->user()?->username)->toBe('COORD.PRUEBA');
 });
 
 it('se niega en producción', function () {

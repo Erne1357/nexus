@@ -67,7 +67,7 @@ function mapFor(User $user, Role $role): array
 {
     test()->actingAs($user)->withSession([Actor::ACTIVE_ROLE => $role->value]);
 
-    return app(CampusMapQuery::class)->forActor(app(Actor::class));
+    return app(CampusMapQuery::class)->forActor(app(Actor::class), app(CampusMapQuery::class)->mapCampusId());
 }
 
 it('MP-04: el alumno ve solo las clases de los grupos que cursa y los docentes de su departamento y de sus clases', function () {

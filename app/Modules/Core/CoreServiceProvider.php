@@ -5,10 +5,12 @@ namespace App\Modules\Core;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\AuthorizationSnapshots;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\DefaultScopeLabels;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Authorization\LoadStages;
+use App\Modules\Core\Authorization\NoCurrentLoadMoment;
 use App\Modules\Core\Authorization\NoLoadStages;
 use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\PermissionGrantRules;
@@ -16,6 +18,10 @@ use App\Modules\Core\Authorization\PermissionRegistry;
 use App\Modules\Core\Authorization\RoleAccess;
 use App\Modules\Core\Authorization\ScopeLabels;
 use App\Modules\Core\Authorization\SessionTimeout;
+use App\Modules\Core\Authorization\UnitTabs;
+use App\Modules\Core\Console\ApplyDataPackageCommand;
+use App\Modules\Core\Console\ApplyOfficialTermDates;
+use App\Modules\Core\Console\ListDataOperationsCommand;
 use App\Modules\Core\Console\MigrationPlanCommand;
 use App\Modules\Core\Console\ProvisionStaffCommand;
 use App\Modules\Core\Console\SeedDemo;
@@ -28,6 +34,9 @@ use App\Modules\Core\Database\Seeders\DemoTermSeeder;
 use App\Modules\Core\Database\Seeders\OrgChartSeeder;
 use App\Modules\Core\Database\Seeders\TermHistorySeeder;
 use App\Modules\Core\Database\Seeders\TermOpeningDemoSeeder;
+use App\Modules\Core\DataOperations\AccessInvitationState;
+use App\Modules\Core\DataPackages\DataOperation;
+use App\Modules\Core\DataPackages\DataOperationRegistry;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
 use App\Modules\Core\Demo\DemoPlan;
@@ -40,6 +49,7 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\PasswordOrigin;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Enums\Stage;
 use App\Modules\Core\Enums\StageStatus;
 use App\Modules\Core\Enums\UserAccess;
@@ -51,6 +61,8 @@ use App\Modules\Core\Http\Controllers\HealthEndpoint;
 use App\Modules\Core\Http\Middleware\EnsureAcademicLoadIsVisible;
 use App\Modules\Core\Jobs\RecordQueueHeartbeat;
 use App\Modules\Core\Jobs\ReleaseHeldPositionMailsJob;
+use App\Modules\Core\Links\EntityLinks;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Listeners\ForgetAcademicLoadVisibility;
 use App\Modules\Core\Listeners\ForgetActiveRole;
 use App\Modules\Core\Listeners\ForgetDepartmentHeadFocus;
@@ -61,9 +73,13 @@ use App\Modules\Core\Listeners\HoldAcademicLoadMail;
 use App\Modules\Core\Listeners\HoldPositionMail;
 use App\Modules\Core\Listeners\LogFailedQueuedMail;
 use App\Modules\Core\Listeners\LogSentMail;
+use App\Modules\Core\Listeners\SkipDisabledMailDispatch;
 use App\Modules\Core\Listeners\StampActingAs;
 use App\Modules\Core\Livewire\ActiveRoleHook;
 use App\Modules\Core\Livewire\BlockViewDataCalls;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
+use App\Modules\Core\Mail\Dispatch\MailDispatchRegistry;
 use App\Modules\Core\Mail\MicrosoftGraphTransport;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\LoginNotice;
@@ -74,6 +90,7 @@ use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\PermissionSet;
 use App\Modules\Core\Models\PositionMailbox;
 use App\Modules\Core\Models\RoleAssignment;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
@@ -81,20 +98,27 @@ use App\Modules\Core\Models\TermStage;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Navigation\PositionMenu;
 use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Observability\LogJobOutcome;
 use App\Modules\Core\Observability\OperationMetrics;
 use App\Modules\Core\Policies\ActivityPolicy;
+use App\Modules\Core\Position\PositionPanels;
+use App\Modules\Core\Queries\HomeDestination;
+use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
+use App\Modules\Core\Queries\RuleConfigQuery;
 use App\Modules\Core\Queries\UnitAdscriptions;
 use App\Modules\Core\Settings\SettingRegistry;
 use App\Modules\Core\Support\ActivityAttributes;
 use App\Modules\Core\Support\ActivityProtectedProperties;
 use App\Modules\Core\Support\HomePanels;
 use App\Modules\Core\Support\QueueJobScope;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Core\View\Components\Drawer;
+use App\Modules\Core\View\Components\EntityLink;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
 use Closure;
@@ -166,6 +190,16 @@ final class CoreServiceProvider extends ModuleServiceProvider
         $this->app->scoped(OrgTree::class, fn (Application $app): OrgTree => new OrgTree($app['cache.store']));
         $this->app->scoped(DrawerIds::class);
 
+        // `scoped` por lo mismo: recuerda qué enlaces de entidad puede abrir quien mira en la petición en curso (LV-02).
+        $this->app->scoped(EntityLinkUrls::class);
+
+        // Singleton a propósito: las funciones de los enlaces de entidad (LV-02) las registran los módulos en boot() y son
+        // closures sin estado; lo de cada petición vive en EntityLinkUrls.
+        $this->app->singleton(EntityLinks::class);
+
+        // SEL-23: el Inicio es el mapa salvo que un módulo de la derecha (Staffing) diga otra pantalla de llegada.
+        $this->app->bindIf(HomeDestination::class, NoHomeDestination::class);
+
         // Singleton a propósito: las fuentes de fotos se registran una vez al arrancar (boot) y son closures sin estado;
         // nada de lo que guarda cambia por petición, así que es seguro con Octane.
         $this->app->singleton(CredentialPhotos::class);
@@ -189,6 +223,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // carga de cada jefe y JPD (MN-06).
         $this->app->scoped(AcademicLoadVisibility::class);
         $this->app->scoped(DepartmentHeadFocus::class);
+        $this->app->scoped(PositionMenu::class);
 
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
@@ -196,11 +231,25 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // `scoped`: contadores de consultas y de llamadas salientes de la petición en curso (la línea `request.done`).
         $this->app->scoped(OperationMetrics::class);
 
+        // `scoped`, no singleton: RuleConfig es inmutable pero refleja la base, y debe releerse en cada petición y en cada
+        // trabajo del worker (RC-01).
+        $this->app->scoped(RuleConfig::class, fn (Application $app): RuleConfig => $app->make(RuleConfigQuery::class)->current());
+
         // `scoped` por lo mismo: lee una vez por petición qué perfiles inician sesión (AC-21).
         $this->app->scoped(RoleAccess::class);
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las closures de «Mi puesto» de todos los módulos, sin resultados guardados.
+        $this->app->singleton(PositionPanels::class, fn (Application $app): PositionPanels => PositionPanels::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las pestañas del personal de área que declaran los módulos (CO-14).
+        $this->app->singleton(UnitTabs::class, fn (Application $app): UnitTabs => UnitTabs::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
@@ -217,9 +266,21 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Sin estado: las etapas de la carga del jefe y del JPD (MN-06). AcademicLoad lo reemplaza con sus cargas.
         $this->app->bindIf(LoadStages::class, NoLoadStages::class);
+        $this->app->bindIf(CurrentLoadMoment::class, NoCurrentLoadMoment::class);
 
         // Singleton porque es inmutable: los parámetros que declaran los módulos, sin valores ni nada de la petición.
         $this->app->singleton(SettingRegistry::class, fn (Application $app): SettingRegistry => SettingRegistry::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: los envíos de correo que declaran los módulos, sin el estado de sus interruptores.
+        $this->app->singleton(MailDispatchRegistry::class, fn (Application $app): MailDispatchRegistry => MailDispatchRegistry::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: los tipos de operación de los paquetes de datos que declaran los módulos (ADR-0042),
+        // solo nombres de clase. Cada operación se resuelve nueva con make().
+        $this->app->singleton(DataOperationRegistry::class, fn (Application $app): DataOperationRegistry => DataOperationRegistry::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
@@ -250,9 +311,12 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Blade::component(config('mary.prefix').'drawer', Drawer::class);
         // AC-25: el límite de inactividad de la sesión para el navegador, en el <head> del layout.
         Blade::component('session-timeout', SessionTimeoutMeta::class);
+        // LV-02: la base de los enlaces de la carga es una clase (resuelve el destino con EntityLinkUrls, sin consultas en
+        // Blade); los demás `x-core::*-link` son anónimos y la usan.
+        Blade::component('core::entity-link', EntityLink::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedDemo::class, SyncTermsFromData::class, MigrationPlanCommand::class, ProvisionStaffCommand::class]);
+            $this->commands([SeedDemo::class, SyncTermsFromData::class, ApplyOfficialTermDates::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);
         }
 
         // `/health` (tarea 1.31) fuera del grupo `web`: sin sesión, cookies ni throttle, para que un Valkey caído dé 503 y no 500.
@@ -307,6 +371,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetAcademicLoadVisibility::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetDepartmentHeadFocus::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetRoleAccess::class);
+        // CE-03: el correo sale solo si su envío está encendido (y el aviso dice de cuál es); va primero.
+        Event::listen(NotificationSending::class, SkipDisabledMailDispatch::class);
         Event::listen(NotificationSending::class, HoldAcademicLoadMail::class);
         // CE-02: el correo de un puesto sin buzón espera; va después de MN-05 y antes de la guardia de CE-01.
         Event::listen(NotificationSending::class, HoldPositionMail::class);
@@ -368,6 +434,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(Navigation::class);
             $app->make(PermissionRegistry::class);
             $app->make(SettingRegistry::class);
+            $app->make(MailDispatchRegistry::class);
+            $app->make(DataOperationRegistry::class);
         });
     }
 
@@ -402,6 +470,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
                 'validated_at' => 'Validado', 'validated_by' => 'Validado por', 'resolved_at' => 'Resuelto', 'resolved_by' => 'Resuelto por',
                 'resolution_note' => 'Nota de la resolución', 'follows_factory' => 'Sigue lo de fábrica',
             ],
+            RuleSetting::class => ['rule' => 'Regla', 'state' => ['Estado', RuleState::class]],
             Setting::class => ['key' => 'Parámetro', 'value' => 'Valor', 'scope' => 'Alcance', 'scope_id' => 'Alcance (registro)'],
             Term::class => ['code' => 'Clave', 'name' => 'Nombre', 'starts_on' => 'Inicio del periodo', 'ends_on' => 'Fin del periodo', 'is_current' => 'Periodo vigente'],
             TermStage::class => ['status' => ['Estado', StageStatus::class]],
@@ -434,7 +503,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function navigation(): array
     {
         return [
-            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio.
+            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio. MN-12: quien no es admin lo
+            // abre desde «Mi puesto» de la columna del menú por puesto, y /resumen lo redirige allá.
             new NavigationItem('Resumen', 'core.summary', 'o-home', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->activeRole() !== null),
             new NavigationItem('Campus', 'core.campuses', 'o-building-office-2', NavigationArea::Administracion, group: NavigationGroup::Institucion,
@@ -631,5 +701,99 @@ final class CoreServiceProvider extends ModuleServiceProvider
     private function demoModalityCodes(DemoContext $demo): array
     {
         return Modality::query()->whereIn('code', $demo->volume->modalities())->orderBy('code')->pluck('code')->all();
+    }
+
+    /**
+     * Los tipos de operación de paquetes de datos de Core (ADR-0042).
+     *
+     * @return list<class-string<DataOperation>>
+     */
+    public function dataOperations(): array
+    {
+        return [AccessInvitationState::class];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'core.access_invitation',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Invitación de acceso a mano',
+                kind: MailDispatchKind::Manual,
+                trigger: 'Alguien presiona un botón de invitación: «Enviar» o «Reenviar invitación» en la ficha de la persona y del docente, «Dar de alta», «Reactivar» o «Reenviar» en Invitaciones, o los del monitor de la selección.',
+                recipients: 'La persona, a su correo institucional; al personal solo cuando el docente de la cola de una selección no tiene institucional (SEL-13).',
+                whenOff: 'No sale el correo. Los botones «Enviar invitación», «Reenviar» y «Reenviar al correo personal» se ven deshabilitados y no invitan; «Dar de alta» y «Reactivar» sí se hacen y avisan que la invitación no salió.',
+                rules: ['AC-07', 'CE-01', 'CE-03', 'SEL-13'],
+                subject: 'Tu acceso a Nexus',
+                buttons: ['Enviar invitación', 'Reenviar invitación', 'Dar de alta', 'Reactivar', 'Reenviar', 'Reenviar al correo personal'],
+            ),
+            new MailDispatch(
+                key: 'core.password_reset_self',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: '«¿Olvidaste tu contraseña?»',
+                kind: MailDispatchKind::Manual,
+                trigger: 'La persona pide restablecer su contraseña desde el enlace de la pantalla de inicio de sesión.',
+                recipients: 'La persona, a su correo institucional.',
+                whenOff: 'No sale el correo. El enlace «¿Olvidaste tu contraseña?» se ve deshabilitado, la pantalla dice que por ahora no se puede restablecer por correo y no se crea ningún enlace.',
+                rules: ['AC-16', 'CE-01'],
+                subject: 'Restablece tu contraseña de Nexus',
+                buttons: ['¿Olvidaste tu contraseña?'],
+            ),
+            new MailDispatch(
+                key: 'core.password_reset_admin',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Restablecer y enviar por correo',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona el botón de restablecer y enviar por correo en la ficha de la persona o del docente.',
+                recipients: 'La persona, a su correo institucional.',
+                whenOff: 'No sale el correo. El botón «Restablecer y enviar por correo» se ve deshabilitado y no crea ningún enlace.',
+                rules: ['AC-16', 'CE-01'],
+                subject: 'Restablece tu contraseña de Nexus',
+                buttons: ['Restablecer y enviar por correo'],
+            ),
+            new MailDispatch(
+                key: 'core.temporary_credentials',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Enviar credenciales',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona «Enviar credenciales» (o «… a los de este día») en Turnos del día de la selección.',
+                recipients: 'El docente, a su correo institucional.',
+                whenOff: 'No sale el correo. Los botones «Enviar credenciales» se ven deshabilitados y no cambian la contraseña. Ojo: si se apaga con un correo ya en cola, ese correo se cancela, queda como fallido en el registro y Turnos del día avisa que hay que volver a enviar las credenciales.',
+                rules: ['CF-11', 'CE-01'],
+                subject: 'Tus datos para entrar a Nexus',
+                buttons: ['Enviar credenciales', 'Enviar credenciales a los de este día'],
+            ),
+            new MailDispatch(
+                key: 'core.email_changed',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Aviso de cambio de correo',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Alguien cambia el correo de una cuenta con «Editar datos».',
+                recipients: 'El correo anterior de la cuenta, para que el dueño sepa del cambio.',
+                whenOff: 'No sale el correo. El dueño de la cuenta no se entera del cambio de correo.',
+                subject: 'Cambió el correo de tu cuenta de Nexus',
+            ),
+            new MailDispatch(
+                key: 'core.mail_test',
+                module: 'core',
+                area: 'Acceso y cuenta',
+                name: 'Correo de prueba de la cuenta de envío',
+                kind: MailDispatchKind::Manual,
+                trigger: 'El administrador presiona «Enviar correo de prueba» en Configuración, Correos y colas de Nexus.',
+                recipients: 'El administrador que lo pidió.',
+                whenOff: 'No sale el correo. El botón «Enviar correo de prueba» se ve deshabilitado y no manda nada.',
+                subject: 'Correo de prueba de Nexus',
+                buttons: ['Enviar correo de prueba'],
+            ),
+        ];
     }
 }

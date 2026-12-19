@@ -5,6 +5,7 @@ namespace App\Modules\Core\Actions;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Models\HeldPositionMail;
 use App\Modules\Core\Notifications\NexusNotification;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Crypt;
 use RuntimeException;
@@ -17,6 +18,9 @@ use Throwable;
  * (RecordHeldPositionMail) y no se pierde ni se duplica.
  *
  * - Si el aviso es de la carga y la carga está oculta, lo regresa a la espera sin mandarlo (MN-05).
+ * - Si su envío está apagado (CE-03, MailDispatches::allowsMail), también lo regresa a la espera sin mandarlo: no se marca
+ *   entregado ni se descarta, y sale en una liberación posterior cuando lo enciendan, o lo descarta el admin (supuesto
+ *   por confirmar, 1.160).
  * - Si no se puede volver a armar (el cifrado o la clase ya no sirven), lo deja fallido: es permanente.
  * - Otro error (Microsoft no respondió, frenó…) se deja subir para que la cola reintente; cuando la cola se rinde,
  *   giveBack() lo regresa a la espera con un intento más, y al llegar a MAX_ATTEMPTS lo deja fallido.
@@ -51,6 +55,12 @@ final class DeliverHeldPositionMail
         if (! $notification instanceof Notification || $held->user === null) {
             $held->update(['released_at' => null, 'failed_at' => now()]);
             report($notification instanceof Throwable ? $notification : new RuntimeException("El correo en espera {$id} no se pudo volver a armar."));
+
+            return;
+        }
+
+        if (! MailDispatches::allowsMail($notification)) {
+            $held->update(['released_at' => null]);
 
             return;
         }

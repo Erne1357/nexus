@@ -12,7 +12,7 @@
         <div class="flex min-w-0 items-center gap-2">
             <span class="font-mono text-[15px] font-semibold tabular-nums">{{ $block->subjectCode }}</span>
             <x-core::campus-tag :campus="$block->campus" />
-            <h3 id="{{ $titleId }}" @class(['min-w-0', 'text-[15px] font-semibold' => $block->compact, 'text-base font-bold' => ! $block->compact])>{{ $block->subjectName }}</h3>
+            <h3 id="{{ $titleId }}" @class(['min-w-0', 'text-[15px] font-semibold' => $block->compact, 'text-base font-bold' => ! $block->compact])><x-core::subject-link :id="$block->subjectId" :name="$block->subjectName" /></h3>
         </div>
         <p class="flex min-w-0 flex-[1_1_auto] flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13.5px] text-neutral">
             <span><b class="font-mono font-semibold tabular-nums text-base-content">{{ number_format($block->expected) }}</b> esperados</span>

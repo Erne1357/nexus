@@ -4,8 +4,11 @@ namespace App\Modules\Faculty\Models;
 
 use App\Modules\Core\Models\User;
 use App\Modules\Faculty\Database\Factories\TeacherFactory;
+use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Enums\TeacherDeactivationReason;
 use App\Modules\Faculty\Enums\TeacherDegree;
+use App\Modules\Faculty\Rules\HeadLoadsByPosition;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -23,7 +26,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * quedarse sin ninguna y seguir activo); sus horas base, sus plazas. El usuario es opcional: algunos docentes son
  * solo registro para RH. Su correo institucional (AC-06) es al que va la invitación de acceso.
  */
-#[Fillable(['rfc', 'user_id', 'name', 'email', 'institutional_email', 'degree', 'hired_on', 'is_active'])]
+#[Fillable(['rfc', 'user_id', 'name', 'email', 'institutional_email', 'degree', 'hired_on', 'is_active', 'loaded_by_head'])]
 #[UseFactory(TeacherFactory::class)]
 class Teacher extends Model
 {
@@ -39,6 +42,7 @@ class Teacher extends Model
             'degree' => TeacherDegree::class,
             'hired_on' => 'immutable_date',
             'is_active' => 'boolean',
+            'loaded_by_head' => 'boolean',
             'deactivation_reason' => TeacherDeactivationReason::class,
         ];
     }
@@ -138,5 +142,23 @@ class Teacher extends Model
     protected function active(Builder $query): void
     {
         $query->where('is_active', true);
+    }
+
+    /**
+     * SEL-27: los que carga el jefe en el orden de selección: su ficha dice «Lo carga el jefe» (`loaded_by_head`) o, con
+     * el parámetro «Los de honorarios los carga el jefe» encendido (HeadLoadsByPosition, apagado por omisión), «Según su
+     * plaza» (nulo) y tiene plazas vigentes al inicio del periodo, todas de honorarios. Una sola consulta.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function loadedByHead(Builder $query, CarbonInterface $termStart): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('teachers.loaded_by_head', true)
+            ->when(HeadLoadsByPosition::enabled(), fn (Builder $query) => $query->orWhere(fn (Builder $byPosition) => $byPosition
+                ->whereNull('teachers.loaded_by_head')
+                ->whereHas('positions', fn (Builder $position) => $position->currentOn($termStart))
+                ->whereDoesntHave('positions', fn (Builder $position) => $position->currentOn($termStart)->where('kind', '!=', PositionKind::Honorarios->value)))));
     }
 }

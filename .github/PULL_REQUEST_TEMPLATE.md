@@ -18,7 +18,7 @@ Closes #
 
 ## Checklist
 
-- [ ] Pruebas escritas primero (TDD) y suite completa verde localmente
+- [ ] Pruebas escritas primero (TDD) y las de lo que toca el cambio en verde en local (la suite completa la corre el CI)
 - [ ] Cada regla HC/SC tocada tiene prueba con su id
 - [ ] Prueba negativa de alcance por rol (si hay pantalla)
 - [ ] Escrituras pasan por Actions con bitácora
@@ -26,4 +26,5 @@ Closes #
 - [ ] `docs/plan/fase-N.md` actualizado con este PR
 - [ ] `docs/dominio/modelo-de-datos.md` actualizado (si cambia el esquema)
 - [ ] `docs/decisiones/` actualizado (si agrega dependencia o cambia una decisión)
+- [ ] ¿Necesita datos en producción? → un tipo de paquete de datos o un importador, nunca los datos ([docs/operacion/datos-produccion.md](../docs/operacion/datos-produccion.md))
 - [ ] `/code-review` ejecutado y atendido

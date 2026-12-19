@@ -7,10 +7,14 @@ use App\Modules\Core\Enums\StaffType;
 use App\Modules\Core\Enums\UserAccess;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Queries\AppointmentsQuery;
 use App\Modules\Core\Queries\AssignmentLabels;
 use App\Modules\Core\Queries\PeopleQuery;
+use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Rules\UserAccountRules;
+use App\Modules\Core\Support\EmailAddress;
+use App\Modules\Core\Support\Username;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Session;
@@ -141,6 +145,14 @@ new #[Title('Personas y puestos')] class extends Component
         ];
     }
 
+    /**
+     * El campo lleva el dominio institucional fijo: pegar el correo completo del dominio deja solo la parte local.
+     */
+    public function updatedNewEmail(string $value): void
+    {
+        $this->newEmail = EmailAddress::localPart($value, (string) config('nexus.institutional_email_domain'));
+    }
+
     public function openCreate(): void
     {
         $this->authorize('viewAny', RoleAssignment::class);
@@ -157,14 +169,14 @@ new #[Title('Personas y puestos')] class extends Component
      * (CreateStaffUser); con correo, después del commit le llega la invitación (InviteUser,
      * CF-07) si quien la da de alta puede invitar (UserPolicy, `invite`), y la pantalla lleva a su ficha para nombrarlo.
      * Los errores de las reglas y de la Action salen junto a su campo; si la invitación no sale, el alta queda y el aviso
-     * dice por qué.
+     * dice por qué. D2: con el envío de la invitación apagado el alta se hace igual y el aviso dice que no se mandó.
      */
     public function createUser(CreateStaffUser $createStaffUser, InviteUser $inviteUser, UserAccountRules $rules): void
     {
         $this->authorize('viewAny', RoleAssignment::class);
         $this->authorize('create', User::class);
 
-        $this->newUsername = trim($this->newUsername);
+        $this->newUsername = Username::normalize($this->newUsername);
         $this->newName = trim($this->newName);
 
         $this->validate([
@@ -208,6 +220,12 @@ new #[Title('Personas y puestos')] class extends Component
 
         if (Gate::denies('invite', $user)) {
             $this->success('Usuario dado de alta', e("{$user->username} queda sin acceso: no puedes mandarle la invitación. Nómbralo en su ficha."), redirectTo: $redirectTo);
+
+            return;
+        }
+
+        if (! MailDispatches::enabled(AccessInvitation::MANUAL)) {
+            $this->warning('Usuario dado de alta', e("{$user->username} queda sin acceso: la invitación no se mandó porque su envío está apagado en Correos y colas. Mándala desde su ficha cuando se encienda."), redirectTo: $redirectTo);
 
             return;
         }

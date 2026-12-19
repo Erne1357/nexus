@@ -7,7 +7,7 @@ use App\Modules\Scheduling\Validation\Violation;
 use Tests\Support\Scheduling\States;
 
 /*
-| HC-13: solo se pueden crear grupos de materias activas de planes activos, en carreras ofrecidas en el campus.
+| HC-13: solo se pueden crear grupos de materias activas de planes en uso (CV20), en carreras ofrecidas en el campus.
 */
 
 /**
@@ -44,7 +44,7 @@ it('HC-13: cada razón da su propio choque duro', function () {
         ->subjectId->toBe('A')
         ->groupId->toBe('A')
         ->message->toBe('Cálculo, grupo A es de una materia inactiva.')
-        ->and($violations[1]->message)->toBe('Cálculo, grupo A es de un plan de estudios que no está activo.')
+        ->and($violations[1]->message)->toBe('Cálculo, grupo A es de un plan de estudios que no está en uso (inactivo y sin alumnos activos).')
         ->and($violations[2]->message)->toBe('Cálculo, grupo A es de la carrera ISC, que no se ofrece en el campus del grupo.');
 });
 

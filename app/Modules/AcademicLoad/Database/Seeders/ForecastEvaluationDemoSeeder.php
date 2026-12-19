@@ -46,7 +46,7 @@ final class ForecastEvaluationDemoSeeder extends Seeder
             return;
         }
 
-        $by = User::query()->where('username', 'subdir')->first();
+        $by = User::query()->whereUsername('subdir')->first();
         $request = app(RequestForecastEvaluation::class);
         $terms = $this->evaluableTerms($modalityModel, $term);
 

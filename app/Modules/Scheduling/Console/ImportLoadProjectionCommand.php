@@ -35,7 +35,7 @@ final class ImportLoadProjectionCommand extends Command
             }
         }
 
-        $actor = (string) $this->option('user') === '' ? null : User::query()->where('username', $this->option('user'))->first();
+        $actor = (string) $this->option('user') === '' ? null : User::query()->whereUsername($this->option('user'))->first();
 
         if ($actor === null) {
             $this->error('Indica con --user el username de un usuario que exista.');

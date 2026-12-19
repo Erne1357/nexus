@@ -25,8 +25,8 @@ use Closure;
  */
 final readonly class FinalValidation
 {
-    /** Las reglas duras que no dependen de las sesiones. */
-    public const array SESSIONLESS_RULES = ['HC-08'];
+    /** La regla dura que no depende de las sesiones. */
+    public const string SESSIONLESS_RULE = 'HC-08';
 
     public function __construct(private ContractEvaluator $evaluator = new ContractEvaluator) {}
 
@@ -77,7 +77,7 @@ final readonly class FinalValidation
         foreach ($violations as $violation) {
             $placed = array_values(array_filter($violation->groupIds, fn (string $groupId): bool => isset($sessions[$groupId])));
 
-            if (! in_array($violation->rule, self::SESSIONLESS_RULES, true) && $placed !== []) {
+            if ($violation->rule !== self::SESSIONLESS_RULE && $placed !== []) {
                 $open[] = [$placed, "{$violation->rule}: {$violation->message}"];
             }
         }

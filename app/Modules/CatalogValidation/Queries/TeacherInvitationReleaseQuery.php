@@ -35,8 +35,9 @@ final class TeacherInvitationReleaseQuery implements InvitationRelease
     }
 
     /**
-     * Mientras `catalog_validation.invite_on_validation` está apagado (por omisión, tarea 1.96) el jefe no manda ni
-     * reenvía invitaciones: solo el admin da acceso.
+     * Mientras el envío `catalog_validation.teacher_invitation` está apagado (CE-03, por omisión; antes el parámetro
+     * `catalog_validation.invite_on_validation` de la tarea 1.96) el jefe no manda ni reenvía invitaciones: solo el admin
+     * da acceso (supuesto por confirmar, 1.160).
      */
     public function headsMayInvite(): bool
     {

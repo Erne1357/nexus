@@ -21,7 +21,7 @@ it('AC-05: el alta nace activa, sin contraseña, con cambio obligatorio y sin ac
 
     $log = Activity::where('event', 'created')->where('subject_id', $user->id)->sole();
 
-    expect($log->description)->toBe('Dio de alta al usuario docente02, sin acceso');
+    expect($log->description)->toBe('Dio de alta al usuario DOCENTE02, sin acceso');
 });
 
 it('AC-05: la Action no ofrece dar acceso con la contraseña por defecto', function () {
@@ -37,7 +37,7 @@ it('deja bitácora de la alta sin contraseña', function () {
     $json = json_encode($log->attribute_changes);
 
     expect($log)->not->toBeNull()
-        ->and($json)->toContain('docente03')
+        ->and($json)->toContain('DOCENTE03')
         ->and($json)->not->toContain('"password"');
 });
 
@@ -47,7 +47,7 @@ it('CF-S3: un correo que otro usuario ya tiene, sin importar mayúsculas, es un 
     expect(fn () => app(CreateStaffUser::class)->handle('docente05', 'Ana', email: 'ana.perez@cdjuarez.tecnm.mx'))
         ->toThrow(ValidationException::class, 'Otro usuario ya tiene el correo ana.perez@cdjuarez.tecnm.mx.');
 
-    expect(User::where('username', 'docente05')->exists())->toBeFalse();
+    expect(User::whereUsername('docente05')->exists())->toBeFalse();
 });
 
 it('rechaza un username repetido', function () {

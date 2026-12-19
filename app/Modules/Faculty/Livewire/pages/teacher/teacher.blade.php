@@ -2,8 +2,8 @@
     Ficha del docente (DESIGN.md, "Ficha del docente"), con la forma de la ficha del alumno: un enlace de regreso a
     Docentes, el encabezado con su nombre, número y estado, sus datos clave y a la derecha «Editar datos» y
     «Acciones» (baja o reactivación y, según su acceso, «Enviar invitación» o «Reenviar invitación» si su usuario no
-    tiene contraseña, CF-07 y AC-07, o «Restablecer contraseña» por enlace si la tiene, CF-08, cada una deshabilitada con
-    su motivo para quien no la puede; con la cuenta dada de baja en el panel, CF-09, solo «Se reactiva desde el panel»);
+    tiene contraseña, CF-07 y AC-07, o «Restablecer y enviar por correo» (o «Restablecer sin correo», CF-10) si la tiene, CF-08, cada una deshabilitada con
+    su motivo para quien no la puede, y deshabilitada con `x-core::dispatch-off-hint` si su envío de correo está apagado (D2, `$resetDispatchOff`, `$inviteDispatchOff`); con la cuenta dada de baja en el panel, CF-09, solo «Se reactiva desde el panel»);
     una franja de cifras (horas base del periodo activo, plazas con las que cuenta y asignaciones) y cinco
     pestañas (`tabs tabs-border`): Datos, Plazas, Disponibilidad, Experiencia académica (materias apto/preferente y «Carga académica en
     otra modalidad») e Historial (grupos por periodo y evaluaciones, de solo lectura). Disponibilidad es la vista de solo lectura
@@ -17,11 +17,10 @@
     <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div class="flex min-w-0 items-start gap-4">
             {{-- CO-04: la foto del docente (URL firmada de 2 horas); sin foto, sus iniciales. --}}
-            @if ($record->user !== null && ($photo = \App\Modules\Core\Support\StaffPhotoUrl::for($record->user, mini: true)) !== null)
-                <img src="{{ $photo }}" alt="" data-testid="teacher-photo" class="h-14 w-14 shrink-0 rounded-full bg-base-300 object-cover object-top" />
-            @else
-                <span class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-base-300 text-lg font-semibold" aria-hidden="true">{{ \Illuminate\Support\Str::of($record->teacher->name)->explode(' ')->filter()->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->implode('') }}</span>
-            @endif
+            <x-core::avatar :photo="$record->user !== null ? \App\Modules\Core\Support\StaffPhotoUrl::for($record->user, mini: true) : null"
+                :initials="\Illuminate\Support\Str::of($record->teacher->name)->explode(' ')->filter()->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->implode('')"
+                data-testid="teacher-photo" class="h-14 w-14 shrink-0 rounded-full bg-base-300 object-cover object-top"
+                initials-class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-base-300 text-lg font-semibold" />
 
         <div class="min-w-0">
             <h1 class="flex flex-wrap items-center gap-3 text-[1.625rem] font-bold leading-tight md:text-3xl">
@@ -66,9 +65,12 @@
                         <x-core::row-menu-item label="Se reactiva desde el panel" reason="Cuenta dada de baja por el admin." disabled data-testid="reactivate-from-panel" />
                     @endif
                 @endif
-                @if ($resetReason === '')
+                @if ($resetReason === '' && $resetDispatchOff)
+                    <x-core::row-menu-item label="Restablecer y enviar por correo" disabled data-testid="reset-password" />
+                    <x-core::dispatch-off-hint :can-see-log="$canSeeLog" class="px-3 pb-2" data-testid="reset-password-off" />
+                @elseif ($resetReason === '')
                     <x-core::row-menu-item
-                        label="Restablecer contraseña"
+                        label="Restablecer y enviar por correo"
                         wire:click="resetPassword"
                         x-confirm="Le llega a {{ $record->user->email }} un enlace para elegir una contraseña nueva. Vale {{ $resetMinutes }} minutos."
                         data-confirm-title="¿Mandar el enlace a {{ $record->teacher->rfc }}?"
@@ -78,9 +80,26 @@
                         data-testid="reset-password"
                     />
                 @elseif ($resetReason !== null)
-                    <x-core::row-menu-item label="Restablecer contraseña" :reason="$resetReason" disabled data-testid="reset-password" />
+                    <x-core::row-menu-item label="Restablecer y enviar por correo" :reason="$resetReason" disabled data-testid="reset-password" />
                 @endif
-                @if ($personalInvite !== null)
+                @if ($resetDefaultReason === '')
+                    <x-core::row-menu-item
+                        label="Restablecer sin correo"
+                        wire:click="resetPasswordToDefault"
+                        x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verás: dásela en persona. Se cierran sus sesiones abiertas."
+                        data-confirm-title="¿Restablecer la contraseña de {{ $record->teacher->rfc }} sin correo?"
+                        data-confirm-button="Restablecer"
+                        data-confirm-tone="warning"
+                        spinner="resetPasswordToDefault"
+                        data-testid="reset-password-default"
+                    />
+                @elseif ($resetDefaultReason !== null)
+                    <x-core::row-menu-item label="Restablecer sin correo" :reason="$resetDefaultReason" disabled data-testid="reset-password-default" />
+                @endif
+                @if ($inviteDispatchOff && ($personalInvite !== null || $inviteReason === ''))
+                    <x-core::row-menu-item :label="$personalInvite !== null ? 'Reenviar al correo personal' : ($invited ? 'Reenviar invitación' : 'Enviar invitación')" disabled data-testid="{{ $personalInvite !== null ? 'resend-personal-invitation' : 'resend-invitation' }}" />
+                    <x-core::dispatch-off-hint :can-see-log="$canSeeLog" class="px-3 pb-2" data-testid="resend-invitation-off" />
+                @elseif ($personalInvite !== null)
                     <x-core::row-menu-item
                         label="Reenviar al correo personal"
                         wire:click="resendToPersonal"
@@ -156,7 +175,11 @@
                     @php($status = $record->positionStatus[$position->id])
                     <div wire:key="position-{{ $position->id }}" @class(['grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-base-300 px-5 py-3 md:grid-cols-[minmax(0,1fr)_5rem_8rem_8rem_9rem_auto]', 'text-neutral' => $status === 'vencida'])>
                         <span @class(['font-semibold', 'font-normal' => $status === 'vencida'])>{{ $position->kind->label() }}</span>
-                        <span class="font-mono tabular-nums md:text-right"><span class="font-semibold">{{ $position->base_hours }}</span> h</span>
+                        <span class="font-mono tabular-nums md:text-right"><span class="font-semibold">{{ $position->base_hours }}</span> h
+                            @isset($positionNotices[$position->id])
+                                <x-badge value="Pasa de 19 h" class="badge-warning badge-sm font-sans" title="{{ $positionNotices[$position->id] }}" data-testid="position-over-19" />
+                            @endisset
+                        </span>
                         <span class="max-md:col-span-2"><span class="text-neutral md:hidden">Desde </span>{{ $position->valid_from?->format('d/m/Y') ?? 'Sin fecha' }}</span>
                         <span class="max-md:col-span-2"><span class="text-neutral md:hidden">Hasta </span>{{ $position->valid_to?->format('d/m/Y') ?? 'Sin fecha' }}</span>
                         <span class="max-md:col-span-2">
@@ -510,13 +533,16 @@
                     @include('faculty::teachers.position-mailboxes', ['mailboxes' => $positionMailboxes])
                 </div>
                 <div class="md:col-span-3">
-                    <x-input label="Correo personal" name="email" wire:model="email" type="email" />
+                    <x-input label="Correo personal" name="email" wire:model="email" type="text" inputmode="email" autocomplete="off" spellcheck="false" />
                 </div>
                 <div class="md:col-span-3">
                     <x-select label="Grado" name="degree" wire:model="degree" :options="$degrees" placeholder="Sin grado" />
                 </div>
                 <div class="md:col-span-3">
                     <x-input label="Fecha de ingreso" name="hired_on" wire:model="hired_on" type="date" />
+                </div>
+                <div class="md:col-span-3">
+                    <x-select label="Orden de selección" name="loaded_by_head" wire:model="loaded_by_head" :options="$loadedByHeadOptions" :disabled="! $canSetLoadedByHead" :hint="match (true) { ! $canSetLoadedByHead => 'Solo quien administra sus plazas lo cambia.', $headLoadsByPosition => '«Según su plaza»: lo carga el jefe si todas sus plazas vigentes son de honorarios.', default => '«Según su plaza»: hoy elige en su turno, porque «Los de honorarios los carga el jefe» está apagado en Parámetros.' }" data-testid="teacher-loaded-by-head" />
                 </div>
             </div>
 
@@ -534,7 +560,7 @@
                 <x-input
                     label="Horas base"
                     name="base_hours"
-                    wire:model="base_hours"
+                    wire:model.live.debounce.400ms="base_hours"
                     type="number"
                     inputmode="numeric"
                     min="1"
@@ -551,6 +577,13 @@
                 <x-input label="Desde" name="valid_from" wire:model.live="valid_from" type="date" hint="Vacío es sin fecha de inicio." />
                 <x-input label="Hasta (si tiene)" name="valid_to" wire:model.live="valid_to" type="date" hint="Vacío es sin fecha de fin." />
             </div>
+
+            @if ($positionNotice !== null)
+                <p class="flex items-start gap-1.5 text-sm text-warning" data-testid="position-over-19-form">
+                    <x-icon name="o-exclamation-triangle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    {{ $positionNotice }}
+                </p>
+            @endif
 
             @if ($positionCounts !== false && $positionCounts !== null && $record->term)
                 <p @class(['flex items-center gap-1.5 text-sm', 'text-success' => $positionCounts, 'text-neutral' => ! $positionCounts]) data-testid="position-counts">

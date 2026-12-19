@@ -22,7 +22,7 @@ use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\CatalogValidation\Queries\OpenValidationQuery;
 use App\Modules\CatalogValidation\Queries\TeacherInvitationReleaseQuery;
-use App\Modules\CatalogValidation\Rules\TeacherAccessSettings;
+use App\Modules\CatalogValidation\Queries\ValidationRowsQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -34,8 +34,12 @@ use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Events\HomeCardsRequested;
 use App\Modules\Core\Events\ModalityUpdated;
+use App\Modules\Core\Mail\Dispatch\MailDispatch;
+use App\Modules\Core\Mail\Dispatch\MailDispatchKind;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Position\PendingWork;
+use App\Modules\Core\Position\ProgressMetric;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Events\AdscriptionChanged;
 use App\Modules\Faculty\Events\AvailabilityChanged;
@@ -45,6 +49,7 @@ use App\Modules\Faculty\Events\QualificationChanged;
 use App\Modules\Faculty\Events\TeacherAccessChanged;
 use App\Modules\Faculty\Events\TeacherUpdated;
 use App\Modules\Faculty\Queries\InvitationRelease;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -67,14 +72,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
 
         // Faculty pregunta si la primera invitación de un docente ya se liberó con la validación (AC-07, AC-09).
         $this->app->bind(InvitationRelease::class, TeacherInvitationReleaseQuery::class);
-    }
-
-    /**
-     * Si validar el catálogo de docentes invita a los docentes (AC-09, tarea 1.96); apagado por omisión.
-     */
-    public function settings(): array
-    {
-        return TeacherAccessSettings::definitions();
+        $this->app->scoped(ValidationRowsQuery::class);
     }
 
     public function boot(): void
@@ -82,6 +80,8 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         Event::listen(ModalityUpdated::class, CreateRoomsReviewsOnModalityUpdated::class);
+        // Lo leído para «Mi puesto» vale para una petición, también sin Octane.
+        Event::listen(RequestHandled::class, fn () => $this->app->make(ValidationRowsQuery::class)->forget());
         Event::listen([DepartmentCreated::class, DepartmentUpdated::class], CreateReviewsForDepartment::class);
 
         Event::listen(CatalogReviewValidated::class, InviteTeachersOnReviewValidated::class);
@@ -112,6 +112,32 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 visible: static fn (Actor $context): bool => $context->allowsAny(CatalogValidationPermission::ReviewView) && ! $context->allowsAny(CatalogValidationPermission::ReviewValidate)),
             new NavigationItem('Avance de validación', 'catalog-validation.progress', 'o-chart-bar-square', NavigationArea::Academico, group: NavigationGroup::Validacion, whyUnavailable: $validationOpen,
                 visible: static fn (Actor $context): bool => $context->allowsAny(CatalogValidationPermission::ProgressView)),
+        ];
+    }
+
+    /**
+     * «Mi puesto» del jefe que valida (MN-12): lo que le falta validar en sus departamentos (o en Servicios Escolares,
+     * CV15) como pendiente principal hacia «Validar catálogos», y «Catálogos validados» como medidor. Solo con la
+     * validación del periodo de carga abierta; quien no valida (Subdirección, directivo, admin) no ve ninguno.
+     */
+    public function positionPanels(): array
+    {
+        return [
+            'pending' => [
+                static function (Actor $context): array {
+                    $left = array_sum(array_map(fn (array $row): int => $row['pending'], app(ValidationRowsQuery::class)->for($context)));
+
+                    return $left === 0 ? [] : [new PendingWork('catálogos por validar', $left, 'catalog-validation.review', tone: 'info', primary: true)];
+                },
+            ],
+            'progress' => [
+                static function (Actor $context): array {
+                    $rows = app(ValidationRowsQuery::class)->for($context);
+                    $total = array_sum(array_map(fn (array $row): int => $row['total'], $rows));
+
+                    return $total === 0 ? [] : [new ProgressMetric('Catálogos validados', $total - array_sum(array_map(fn (array $row): int => $row['pending'], $rows)), $total)];
+                },
+            ],
         ];
     }
 
@@ -218,6 +244,53 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
         return [
             CatalogReview::class => ['status' => ['Estado de la validación', ReviewStatus::class], 'catalog' => ['Catálogo', Catalog::class]],
             CatalogReviewFlag::class => ['flag' => ['Marca', ReviewFlag::class], 'flagged_by' => 'Marcado por', 'flaggable_id' => 'Registro marcado', 'flaggable_type' => 'Tipo de registro marcado'],
+        ];
+    }
+
+    /**
+     * @return list<MailDispatch>
+     */
+    public function mailDispatches(): array
+    {
+        return [
+            new MailDispatch(
+                key: 'catalog_validation.teacher_invitation',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Invitación al validar el catálogo de docentes',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'El jefe valida el catálogo de docentes, o cambia un docente ya validado (AC-09): cada docente sin acceso y sin invitación vigente recibe la suya.',
+                recipients: 'Cada docente, a su correo institucional.',
+                whenOff: 'No sale el correo. Los docentes no reciben su invitación al validarse su catálogo, y la jefatura tampoco puede invitar desde la ficha porque sigue este mismo envío (supuesto por confirmar). Solo queda la «Invitación de acceso a mano» del administrador, y esa necesita su envío (core.access_invitation) encendido.',
+                rules: ['AC-07', 'AC-09', 'CE-01'],
+                subject: 'Tu acceso a Nexus',
+            ),
+            new MailDispatch(
+                key: 'catalog_validation.opened',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Aviso de validación abierta',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'El administrador presiona «Abrir validación»: cada jefatura con catálogos por validar recibe el aviso.',
+                recipients: 'Los jefes con catálogos por validar, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CE-01'],
+                subject: 'Tienes catálogos por validar',
+                buttons: ['Abrir validación'],
+            ),
+            new MailDispatch(
+                key: 'catalog_validation.reminder',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Recordatorio de validación pendiente',
+                kind: MailDispatchKind::Manual,
+                trigger: 'Alguien presiona «Recordar» (a una jefatura) o «Recordar a todos los pendientes».',
+                recipients: 'Los jefes que todavía tienen catálogos pendientes, al correo de su puesto.',
+                whenOff: 'No sale el correo; la campana sí llega. «Recordar» sigue activo, muestra el aviso y dice que el recordatorio llegó solo por la campana.',
+                rules: ['CE-01'],
+                subject: 'Recordatorio: te faltan catálogos por validar',
+                buttons: ['Recordar', 'Recordar a todos los pendientes'],
+            ),
         ];
     }
 }

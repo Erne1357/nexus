@@ -3,7 +3,8 @@
     horas y créditos y departamento; y tres secciones, cada una con su data-testid para que las tareas que
     siguen las llenen sin tocar las demás:
 
-    - «Lugar en la retícula» (placement-section): un formulario con el semestre, la especialidad («Ninguna
+    - «Lugar en la retícula» (placement-section): un formulario con el semestre, la altura dentro de su sección (D21, #278: reordena
+      sin arrastrar), la especialidad («Ninguna
       (tronco común)»; una inactiva no se elige, salvo la que ya tiene) y si es obligatoria, y «Guardar lugar».
       Sus campos se llaman como las claves de UpdatePlacement, así sus errores caen en su campo.
     - «Pide» (requires-section, academic::plan.requires-editor): cada requisito con su tipo editable y quitar y,
@@ -39,9 +40,12 @@
         <section class="space-y-2.5" data-testid="placement-section">
             <h3 class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Lugar en la retícula</h3>
             <x-form wire:submit="savePlacement('{{ $row['placement_id'] }}')" class="gap-2!">
-                <div class="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3">
+                <div class="grid grid-cols-[6.5rem_6.5rem_minmax(0,1fr)] gap-3 max-sm:grid-cols-2">
                     <x-select label="Semestre" name="semester" wire:model="semester" :options="$placementOptions['semesters']" class="font-mono" data-testid="placement-semester" />
-                    <x-select label="Especialidad" name="specialty_id" wire:model="specialty_id" :options="$placementOptions['specialties']" placeholder="Ninguna (tronco común)" placeholder-value="" data-testid="placement-specialty" />
+                    <x-select label="Altura" name="height" wire:model="height" :options="$placementOptions['heights']" class="font-mono" hint="De arriba abajo" data-testid="placement-height" />
+                    <div class="max-sm:col-span-2">
+                        <x-select label="Especialidad" name="specialty_id" wire:model="specialty_id" :options="$placementOptions['specialties']" placeholder="Ninguna (tronco común)" placeholder-value="" data-testid="placement-specialty" />
+                    </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <x-checkbox label="Obligatoria" name="is_required" wire:model="is_required" />

@@ -6,9 +6,12 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -315,4 +318,28 @@ it('1.62: con la carga en borrador sí asigna salón (confirmado el 26 de noviem
     assignRoom($this->room);
 
     expect($this->session->fresh()->room_id)->toBe($this->room->id);
+});
+
+it('HC-10, RC-01: con Apagado o Avisa el préstamo vivo de otro grupo ya no impide asignar el salón propio; con Bloquea sí', function (RuleState $state, bool $passes) {
+    $own = assignRoomOf(['code' => 'SC-L1', 'department_id' => $this->department->id]);
+    otherGroupLoanOfAssign($own, '15:00', '16:00', AgreementStatus::Accepted);
+    RuleSetting::factory()->create(['rule' => 'HC-10', 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+
+    if ($passes) {
+        expect(assignRoom($own)->session->room_id)->toBe($own->id);
+    } else {
+        expect(fn () => assignRoom($own))->toThrow(ValidationException::class, 'ya está prestado')
+            ->and($this->session->fresh()->room_id)->toBeNull();
+    }
+})->with([[RuleState::Off, true], [RuleState::Warns, true], [RuleState::Blocks, false]]);
+
+it('HC-02: sigue impidiendo asignar un salón ocupado aunque HC-10 esté apagado', function () {
+    $own = assignRoomOf(['code' => 'SC-L1', 'department_id' => $this->department->id]);
+    GroupSession::factory()->for(otherGroupOfAssign(['code' => '4B']))->on(2, '15:00', '17:00')->inRoom($own)->create();
+    RuleSetting::factory()->create(['rule' => 'HC-10', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(fn () => assignRoom($own))->toThrow(ValidationException::class)
+        ->and($this->session->fresh()->room_id)->toBeNull();
 });

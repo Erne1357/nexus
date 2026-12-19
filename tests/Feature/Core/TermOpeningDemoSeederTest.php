@@ -29,7 +29,7 @@ beforeEach(function () {
 it('M4: abre los periodos pedidos en las modalidades pedidas, a nombre de admin', function () {
     (new TermOpeningDemoSeeder)->run(['20271' => ['PRES'], '20263' => ['PRES']]);
 
-    $admin = User::where('username', 'admin')->sole();
+    $admin = User::whereUsername('admin')->sole();
 
     expect(TermOpening::count())->toBe(2)
         ->and(TermOpening::query()->pluck('opened_by')->unique()->all())->toBe([$admin->getKey()])

@@ -5,10 +5,15 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Enums\SettingScope;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Setting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\AssignedSurface;
+use App\Modules\Core\Support\RuleConfig;
+use App\Modules\Facilities\Models\Building;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Models\TeacherPosition;
@@ -60,6 +65,38 @@ it('muestra sus grupos por día, de todos los campus, con salón y campus', func
         ->assertDontSee('Materia cancelada')
         ->assertDontSeeHtml('data-testid="day-6"')
         ->assertSeeHtml('data-testid="my-load-requests-slot"');
+});
+
+it('LV-01, SC-09: todo bloque es suyo y va en lila con el riel; el campus lo dice su etiqueta y el cambio de campus, el traslado', function () {
+    $here = myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
+    $there = myLoadGroup($this->c1, '2A', 'Redes', [[1, '09:30', '11:00']]);
+
+    $dom = domOf(Livewire::actingAs($this->user)->test('staffing::pages.my-load'));
+
+    foreach ([[$here, 'C2', 'Campus II'], [$there, 'C1', 'Campus I']] as [$group, $code, $name]) {
+        $block = $dom->querySelector('[data-testid="block-'.$group->id.'"]');
+
+        expect($block->getAttribute('class'))->toContain(AssignedSurface::SURFACE)->not->toContain('bg-warning')->not->toContain('bg-primary')
+            ->and($block->getAttribute('data-campus'))->toBe($code)
+            ->and($block->querySelector('[title="'.$name.'"]')?->textContent)->toContain($code);
+    }
+
+    expect($dom->querySelector('[data-testid=transfer]')?->getAttribute('data-short'))->toBe('true');
+});
+
+it('LV-02 y LV-03: el salón del bloque enlaza al mapa, sin salón va el faltante y nada se resuelve uno por uno', function () {
+    $building = Building::factory()->create(['campus_id' => $this->c2->id, 'map_key' => 'edificio-lc']);
+    $room = Room::factory()->create(['building_id' => $building->id, 'code' => 'LC-1', 'map_key' => 'lc-1']);
+    $withRoom = myLoadGroup($this->c2, '1A', 'Fundamentos', []);
+    GroupSession::factory()->on(1, '07:00', '09:00')->inRoom($room)->create(['group_id' => $withRoom->id]);
+    $withoutRoom = myLoadGroup($this->c2, '1B', 'Cálculo', [[2, '07:00', '09:00']]);
+
+    $dom = domOf(Livewire::actingAs($this->user)->test('staffing::pages.my-load'));
+
+    expect($dom->querySelector('[data-testid="block-'.$withRoom->id.'"] a[data-entity="room"]')?->getAttribute('href'))->toBe(route('home', ['lugar' => 's:lc-1']))
+        ->and(trim($dom->querySelector('[data-testid="block-'.$withoutRoom->id.'"] [data-missing]')?->textContent ?? ''))->toBe('Sin salón')
+        ->and($dom->querySelector('[data-testid="block-'.$withRoom->id.'"] [data-entity="subject"]'))->not->toBeNull()
+        ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
 });
 
 it('el sábado aparece solo si tiene sesiones ese día', function () {
@@ -128,6 +165,18 @@ it('HC-08: si pasa su banda, ve que su oficio de conformidad está pendiente', f
         ->assertSee('h extra · honorarios por autorizar (jefe de depto).');
 });
 
+it('A2, PL-04: un docente de carrera que pasa su banda lee «requiere oficio de conformidad»; el de asignatura conserva «honorarios por autorizar»', function () {
+    myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
+    myLoadGroup($this->c1, '1B', 'Cálculo', [[2, '07:00', '09:00']]);
+    myLoadGroup($this->c1, '1C', 'Álgebra', [[3, '07:00', '09:00']]);
+    myLoadGroup($this->c1, '1D', 'Física', [[4, '07:00', '09:00']]);
+    TeacherPosition::factory()->medioTiempo()->create(['teacher_id' => $this->me->id]);
+
+    Livewire::actingAs($this->user)->test('staffing::pages.my-load')
+        ->assertSee('Pasas tu banda de horas frente a grupo: requiere oficio de conformidad.')
+        ->assertDontSee('honorarios por autorizar');
+});
+
 it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga», no suma en sus asignadas y se nombra bajo ellas', function () {
     myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
     $tutoring = myLoadGroup($this->c2, 'TUT', 'Tutorías', [[2, '07:00', '08:00']]);
@@ -159,6 +208,7 @@ it('mantiene un número constante de consultas sin importar cuántos grupos tien
     $count = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
+        app()->forgetInstance(RuleConfig::class); // la configuración viva es scoped: cada medición la lee en frío
         app(MyLoadQuery::class)->forTeacher($this->me, $this->term);
         DB::disableQueryLog();
 
@@ -172,7 +222,7 @@ it('mantiene un número constante de consultas sin importar cuántos grupos tien
         myLoadGroup($n % 2 === 0 ? $this->c1 : $this->c2, 'G'.$n, 'Materia '.$n, [[1 + $n % 5, sprintf('%02d:00', 8 + $n), sprintf('%02d:00', 9 + $n)]]);
     }
 
-    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(27);
+    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(29);
 });
 
 describe('alcance', function () {

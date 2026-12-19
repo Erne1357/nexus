@@ -3,6 +3,8 @@
 use App\Modules\Core\Enums\MailStatus;
 use App\Modules\Core\Models\MailLog;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Notifications\HasMailDispatch;
+use App\Modules\Core\Rules\MailDispatches;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -19,15 +21,22 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 | Registro de correos (CF-S8): cada correo que sale queda con destinatario, asunto, tipo, usuario y hora, sin el cuerpo,
 | que lleva enlaces con token. MessageSent solo se dispara con un envío de verdad, así que las pruebas usan el
 | mailer `array` y no Notification::fake(). Los destinatarios son de un dominio de prueba que se declara institucional,
-| para que la guardia del correo (CE-01) los deje salir.
+| para que la guardia del correo (CE-01) los deje salir, y el envío de los avisos de prueba (`core.email_changed`) está
+| encendido (CE-03). Cada correo anota la llave de su envío (`dispatch`).
 */
 
 beforeEach(function () {
     config(['nexus.institutional_email_domains' => ['itcj.test']]);
+    mailDispatchOn('core.email_changed');
 });
 
-final class MailLogProbeNotification extends Notification
+final class MailLogProbeNotification extends Notification implements HasMailDispatch
 {
+    public function mailDispatch(): string
+    {
+        return 'core.email_changed';
+    }
+
     public function via(object $notifiable): array
     {
         return ['mail'];
@@ -35,7 +44,7 @@ final class MailLogProbeNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject('Asunto de prueba')->line('Enlace secreto: https://nexus.test/token-12345');
+        return (new MailMessage)->metadata(MailDispatches::HEADER, $this->mailDispatch())->subject('Asunto de prueba')->line('Enlace secreto: https://nexus.test/token-12345');
     }
 }
 
@@ -58,6 +67,7 @@ it('CF-S8: anota la notificación mandada a un correo suelto, sin usuario y sin 
         ->and($log->status)->toBe(MailStatus::Sent)
         ->and($log->user_id)->toBeNull()
         ->and($log->error)->toBeNull()
+        ->and($log->dispatch)->toBe('core.email_changed')
         ->and($log->sent_at)->not->toBeNull()
         ->and(json_encode($log->getAttributes()))->not->toContain('token-12345');
 });
@@ -79,14 +89,20 @@ it('CF-S8: anota un mailable con su clase corta como tipo', function () {
     $log = MailLog::query()->sole();
 
     expect($log->kind)->toBe('MailLogProbeMailable')
+        ->and($log->dispatch)->toBeNull()
         ->and($log->subject)->toBe('Correo suelto')
         ->and($log->user_id)->toBeNull()
         ->and(json_encode($log->getAttributes()))->not->toContain('token-98765');
 });
 
-final class MailLogQueuedProbe extends Notification implements ShouldQueue
+final class MailLogQueuedProbe extends Notification implements HasMailDispatch, ShouldQueue
 {
     use Queueable;
+
+    public function mailDispatch(): string
+    {
+        return 'core.email_changed';
+    }
 
     public function via(object $notifiable): array
     {
@@ -144,7 +160,14 @@ it('CF-S8: anota como fallida la notificación en cola cuyo envío lanza, con su
         ->and($log->to)->toBe('falla@itcj.test')
         ->and($log->user_id)->toBe($user->id)
         ->and($log->kind)->toBe('MailLogQueuedProbe')
+        ->and($log->dispatch)->toBe('core.email_changed')
         ->and($log->subject)->toBe('Asunto en cola');
+});
+
+it('CF-S8 y CE-03: el correo que la guardia de CE-01 bloquea queda con la llave de su envío', function () {
+    NotificationFacade::route('mail', 'alguien@gmail.com')->notify(new MailLogProbeNotification);
+
+    expect(MailLog::query()->sole())->status->toBe(MailStatus::Failed)->dispatch->toBe('core.email_changed');
 });
 
 it('CF-S8: anota como fallida la notificación en cola a un correo suelto', function () {

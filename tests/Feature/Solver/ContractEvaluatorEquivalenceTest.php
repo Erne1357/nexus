@@ -6,19 +6,28 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Rules\Conflicts\ConflictRuleCatalog;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherAvailability;
 use App\Modules\Faculty\Models\TeacherPosition;
+use App\Modules\Scheduling\Enums\ConflictSeverity;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupQuota;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\ScheduleStateQuery;
+use App\Modules\Scheduling\Validation\ScheduleValidator;
+use App\Modules\Scheduling\Validation\ValidationScope;
 use App\Modules\Solver\Contract\SolverInput;
+use App\Modules\Solver\Evaluation\ContractEvaluator;
+use App\Modules\Solver\Evaluation\ContractState;
 use App\Modules\Solver\Queries\BuildSolverInput;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\Solver\Verdicts;
@@ -32,6 +41,7 @@ use Tests\Support\Solver\Verdicts;
 */
 
 beforeEach(function () {
+    // C7: de fábrica HC-03 y HC-12 solo avisan; cada prueba fija el estado que necesita con equivalenceState().
     DB::statement('set constraints group_sessions_teacher_no_overlap, group_sessions_room_no_overlap deferred');
 
     $this->term = Term::factory()->create(['starts_on' => '2027-01-18']);
@@ -252,6 +262,15 @@ dataset('one database scenario per hard rule', [
     }],
 ]);
 
+/**
+ * Fija el estado de una regla en la base (RC-01) y descarta la configuración que el contenedor ya tenía.
+ */
+function equivalenceState(string $rule, RuleState $state): void
+{
+    RuleSetting::factory()->create(['rule' => $rule, 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+}
+
 function equivalenceLoan(Group $group, bool $accepted, string $endsAt = '09:00'): void
 {
     $factory = InterdepartmentalAgreement::factory();
@@ -264,6 +283,9 @@ function equivalenceLoan(Group $group, bool $accepted, string $endsAt = '09:00')
 }
 
 it('el evaluador en memoria sobre el contrato da las mismas reglas duras por grupo que el validador contra la base', function (Closure $scenario) {
+    // De fábrica HC-03 y HC-12 solo avisan (C7): aquí se comparan como duras.
+    equivalenceState('HC-03', RuleState::Blocks);
+    equivalenceState('HC-12', RuleState::Blocks);
     $expected = $scenario();
 
     [$fromDatabase, $inMemory] = equivalenceVerdicts();
@@ -275,6 +297,7 @@ it('el evaluador en memoria sobre el contrato da las mismas reglas duras por gru
 })->with('one database scenario per hard rule');
 
 it('HC-03: un grupo de otro departamento cuya materia tiene otro grupo no parece el único: la entrada trae el semestre completo del movible', function () {
+    equivalenceState('HC-03', RuleState::Blocks);
     $alone = equivalenceGroup(test()->prog);
     $sharesTeacher = equivalenceGroup(test()->calc, ['teacher_id' => test()->t2->id]);
     $sibling = equivalenceGroup(test()->calc);
@@ -298,6 +321,7 @@ it('HC-03: un grupo de otro departamento cuya materia tiene otro grupo no parece
 });
 
 it('HC-03: el núcleo sin combinación con materias de varios grupos de otro departamento viaja en el contrato y el evaluador lo ve igual que el validador', function () {
+    equivalenceState('HC-03', RuleState::Blocks);
     $fis = equivalenceSubject(test()->basicas, 'AEF-1042');
     $alone = equivalenceGroup(test()->prog);
     $calcA = equivalenceGroup(test()->calc, ['code' => 'A']);
@@ -329,6 +353,7 @@ it('HC-07 y HC-13 no viajan en el contrato: el validador los ve en la base y el 
 });
 
 it('HC-03: con dos núcleos sin combinación, el validador y el evaluador culpan a los mismos grupos aunque la base los traiga en otro orden', function () {
+    equivalenceState('HC-03', RuleState::Blocks);
     $subject = fn (Department $department, string $code): Subject => equivalenceSubject($department, $code);
     [$y, $x, $s3, $s2, $s1] = [
         $subject(test()->basicas, 'HCT-0005'), $subject(test()->basicas, 'HCT-0004'), $subject(test()->sistemas, 'HCT-0003'),
@@ -356,4 +381,61 @@ it('HC-03: con dos núcleos sin combinación, el validador y el evaluador culpan
     expect($fromDatabase)->not->toBe([])
         ->and(array_merge(...array_values($fromDatabase)))->toContain('HC-03')
         ->and($inMemory)->toBe($fromDatabase);
+});
+
+it('RC-01: con la regla en Avisa o Apagado, el evaluador del contrato y el validador de la base dan los mismos avisos y ninguna violación dura', function (Closure $scenario, RuleState $state) {
+    $expected = $scenario();
+    $rules = array_values(array_unique(array_merge(...array_values($expected ?: [[]]))));
+
+    // Una regla que no admite el estado (los choques físicos, HC-04…) sigue dura.
+    $stays = array_values(array_filter($rules, fn (string $rule): bool => ! in_array($state, ConflictRuleCatalog::get($rule)->allowedStates, true)));
+    $rules = array_values(array_diff($rules, $stays));
+
+    foreach ($rules as $rule) {
+        equivalenceState($rule, $state);
+    }
+
+    $input = equivalenceInput();
+    $movable = array_values(array_map(fn ($group) => $group->id, array_filter($input->groups, fn ($group) => $group->movable)));
+    $evaluation = (new ContractEvaluator)->evaluate($input, ContractState::currentSessions($input));
+
+    $fromDatabase = [];
+    foreach (app(ScheduleValidator::class)->validate(app(ScheduleStateQuery::class)->forModality(test()->term, test()->pres->id), ValidationScope::groups(...$movable))->violations() as $violation) {
+        if ($violation->severity === ConflictSeverity::Soft && in_array($violation->rule, $rules, true) && in_array($violation->groupId, $movable, true)) {
+            $fromDatabase[$violation->groupId][$violation->rule] = true;
+        }
+    }
+    $fromDatabase = array_map(fn (array $set): array => array_keys($set), $fromDatabase);
+    ksort($fromDatabase);
+
+    $inMemory = [];
+    foreach ($evaluation->warnings as $warning) {
+        foreach ($warning->groupIds as $groupId) {
+            $inMemory[$groupId][$warning->rule] = true;
+        }
+    }
+    $inMemory = array_map(fn (array $set): array => array_keys($set), array_intersect_key($inMemory, array_flip($movable)));
+    ksort($inMemory);
+
+    // Lo que sigue duro (los físicos, el límite exterior de HC-04…) coincide en la base y en memoria.
+    [$hardFromDatabase, $hardInMemory] = equivalenceVerdicts();
+
+    expect($hardInMemory)->toBe($hardFromDatabase);
+})->with('one database scenario per hard rule')->with([
+    'Avisa' => [RuleState::Warns],
+    'Apagado' => [RuleState::Off],
+]);
+
+it('C7: con la configuración de fábrica, HC-03 y HC-12 salen como avisos y no como violaciones duras', function () {
+    $a = equivalenceGroup(test()->prog);
+    $common = equivalenceGroup(test()->calc);
+    equivalenceSession($a, 1, '07:00', '09:00');
+    equivalenceSession($common, 1, '08:00', '10:00');
+    $short = equivalenceGroup(test()->bd, ['semester' => 2]);
+    equivalenceSession($short, 3, '07:00', '08:00');
+
+    $evaluation = (new ContractEvaluator)->evaluate(equivalenceInput(), ContractState::currentSessions(equivalenceInput()));
+
+    expect($evaluation->hardViolations)->toBe([])
+        ->and(collect($evaluation->warnings)->pluck('rule')->unique()->sort()->values()->all())->toBe(['HC-03', 'HC-12']);
 });

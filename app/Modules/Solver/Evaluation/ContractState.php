@@ -3,6 +3,7 @@
 namespace App\Modules\Solver\Evaluation;
 
 use App\Modules\Core\Models\ModalityProfile;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Rules\Cohorts;
@@ -57,6 +58,8 @@ use App\Modules\Solver\Contract\TimeSlot;
  *   (RoomLoan, por grupo); sin él, de todos los grupos del departamento al que se presta (las entradas de antes).
  * - HC-07 y HC-13 no se pueden revisar: el contrato no trae cupos ni catálogos (se verifican al armar la entrada; la foto
  *   da todos los planes activos y las carreras ofrecidas).
+ * - RC-01: los estados de los choques (Bloquea, Avisa, Apagado) salen de `rule_states` y `department_rule_states` de la
+ *   entrada (RuleSettings::toRuleConfig()); en una entrada v1 se derivan de `hard_rules`.
  * - SC-09 usa `travel_minutes`; SC-01 las cohortes de la entrada (sin `combination:`, Cohorts::forStudentGaps());
  *   SC-03, SC-04, SC-06 y SC-08 lo que trae la entrada (SoftContext).
  */
@@ -70,14 +73,13 @@ final readonly class ContractState
 
     /**
      * @param  array<string, true>  $groupIds  los grupos de la entrada
-     * @param  list<string>  $hardRules
      * @param  array<string, int>  $softWeights
      */
     private function __construct(
         public ScheduleState $state,
         public ValidationScope $scope,
         public SoftContext $context,
-        public array $hardRules,
+        public RuleConfig $config,
         public array $softWeights,
         private array $groupIds,
     ) {}
@@ -109,7 +111,9 @@ final readonly class ContractState
             $proposed[$session->groupId][] = $session;
         }
 
+        $config = $input->rules()->toRuleConfig($input->hardRules);
         $builder = new ScheduleStateBuilder($input->termCode);
+        $builder->ruleConfig($config);
         $builder->subject(new StateSubject(self::CONTEXT_SUBJECT, '', 'Una clase fuera de esta corrida', 0, 0));
         $builder->setting('staffing.min_campus_travel_minutes', $input->travelMinutes);
 
@@ -178,6 +182,8 @@ final readonly class ContractState
 
         foreach ($input->teachers as $teacher) {
             $limit = $teacher->remainingHours + ($fixedHours[$teacher->id] ?? 0);
+            // HC-24 no se evalúa aquí: el contrato no trae las materias por docente (`limitsDistinctSubjects` queda en falso);
+            // BuildSolverInput la avisa como problema de la entrada con el estado de la base.
             $builder->teacher(new StateTeacher($teacher->id, 'El docente', $limit, 0,
                 self::blocks($teacher->unavailable), $teacher->honorarios, engineLimit: $limit));
             $preferred[$teacher->id] = self::blocks($teacher->preferred);
@@ -222,7 +228,7 @@ final readonly class ContractState
             $builder->build(),
             new ValidationScope($movable),
             new SoftContext($cohorts, $preferred, $buildings, $roomDefaults),
-            $input->hardRules,
+            $config,
             $input->softWeights->weights,
             array_fill_keys(array_keys($groups), true),
         );
@@ -256,7 +262,7 @@ final readonly class ContractState
      */
     public function withState(ScheduleState $state): self
     {
-        return new self($state, $this->scope, $this->context, $this->hardRules, $this->softWeights, $this->groupIds);
+        return new self($state, $this->scope, $this->context, $this->config, $this->softWeights, $this->groupIds);
     }
 
     /**

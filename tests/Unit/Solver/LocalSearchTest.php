@@ -188,7 +188,7 @@ function localSearchSwapInstance(): SolverInput
 
 it('el puntaje incremental es el que da el evaluador, regla por regla', function (string $fixture, string $rule) {
     $sessions = (new PhpHeuristicEngine(search: null))->solve(localSearchFixture($fixture))->sessions;
-    $weights = array_fill_keys(SoftWeights::RULES, 0);
+    $weights = array_fill_keys(SoftWeights::rules(), 0);
     $weights[$rule] = 3;
     $input = localSearchFixture($fixture, ['soft_weights' => $weights]);
     $byGroup = [];
@@ -198,11 +198,11 @@ it('el puntaje incremental es el que da el evaluador, regla por regla', function
     }
 
     expect((new LocalScore($input, $byGroup))->total())->toBe((new ContractEvaluator)->evaluate($input, $sessions)->softScore->total);
-})->with(['tiny', 'small', 'medium', 'infeasible'])->with(SoftWeights::RULES);
+})->with(['tiny', 'small', 'medium', 'infeasible'])->with(SoftWeights::rules());
 
 it('SC-01: el puntaje incremental no cuenta la clave `combination:`, igual que el evaluador', function () {
     $sessions = (new PhpHeuristicEngine(search: null))->solve(localSearchFixture('small'))->sessions;
-    $weights = array_fill_keys(SoftWeights::RULES, 0);
+    $weights = array_fill_keys(SoftWeights::rules(), 0);
     $weights['SC-01'] = 3;
     $plain = localSearchFixture('small', ['soft_weights' => $weights]);
     $data = $plain->toArray();
@@ -626,7 +626,7 @@ function localSearchRandomData(int $seed, int $groupCount): array
 
     $weights = [];
 
-    foreach (SoftWeights::RULES as $rule) {
+    foreach (SoftWeights::rules() as $rule) {
         $weights[$rule] = $int(0, 3) === 0 ? 0 : $int(1, 10);
     }
 
@@ -827,4 +827,83 @@ it('con reloj real y un límite corto, lo que tarda no pasa del límite aunque l
     expect($elapsed)->toBeLessThanOrEqual(1.0)
         ->and($output->metrics->elapsedSeconds)->toBeLessThanOrEqual(1.0)
         ->and($output->log)->toContain('La búsqueda local paró por el tiempo límite; se devuelve lo mejor que llevaba, validado.');
+});
+
+/**
+ * Una entrada v2 de un docente con HC-09 en Avisa: no está de 7:00 a 9:00 y prefiere esas horas (SC-04 empuja hacia el
+ * aviso).
+ */
+function localSearchWarnInput(): SolverInput
+{
+    $days = [1, 2, 3, 4, 5];
+    $states = [];
+
+    for ($n = 1; $n <= 13; $n++) {
+        $states[sprintf('HC-%02d', $n)] = 'blocks';
+    }
+
+    return localSearchInput(
+        [localSearchGroup('g1', ['teacher_id' => 't1'])],
+        [localSearchTeacher('t1', ['unavailable' => localSearchSlots($days, '07:00', '09:00'), 'preferred' => localSearchSlots($days, '07:00', '09:00')])],
+        [localSearchRoom('r1')],
+        ['version' => 2, 'rule_states' => ['HC-09' => 'warns'] + $states],
+    );
+}
+
+it('RC-01: la búsqueda local no acepta un movimiento que sube los avisos aunque baje SC', function () {
+    $input = localSearchWarnInput();
+    $builder = localSearchBuilt($input);
+
+    $result = (new LocalSearch)->run($input, $builder, INF, fn (): float => 0.0);
+    $evaluation = (new ContractEvaluator)->evaluate($input, localSearchFlat($result->sessions));
+
+    expect($builder->warnTotal())->toBe(0)
+        ->and($evaluation->warnings)->toBe([])
+        ->and(localSearchPatternOf(localSearchFlat($result->sessions), 'g1')[1])->toBe(['09:00']);
+});
+
+it('RC-01: la búsqueda local acepta quitar un aviso aunque suba SC-04 un poco', function () {
+    $input = localSearchWarnInput();
+    $builder = localSearchBuilt($input);
+    $builder->release('g1');
+    $warned = $builder->placementAt('g1', [1 => 1, 2 => 1, 3 => 1, 4 => 1], 0, 0);
+    $builder->assign('g1', $warned);
+    $evaluator = new ContractEvaluator;
+    $before = $evaluator->evaluate($input, localSearchFlat($builder->sessions()));
+
+    $result = (new LocalSearch)->run($input, $builder, INF, fn (): float => 0.0);
+    $after = $evaluator->evaluate($input, localSearchFlat($result->sessions));
+
+    expect($before->warnings)->not->toBe([])
+        ->and($after->warnings)->toBe([])
+        ->and($after->softScore->total)->toBeGreaterThan($before->softScore->total)
+        ->and(localSearchPatternOf(localSearchFlat($result->sessions), 'g1')[1])->toBe(['09:00']);
+});
+
+it('RC-01: la búsqueda local se queda con quitar un aviso aunque suba el puntaje (orden avisos, SC)', function () {
+    $input = localSearchWarnInput();
+    $builder = localSearchBuilt($input);
+    $builder->release('g1');
+    $builder->assign('g1', $builder->placementAt('g1', [1 => 1, 2 => 1, 3 => 1, 4 => 1], 0, 0));
+    $evaluator = new ContractEvaluator;
+    $before = $evaluator->evaluate($input, localSearchFlat($builder->sessions()));
+    $result = (new LocalSearch)->run($input, $builder, INF, fn (): float => 0.0);
+    $after = $evaluator->evaluate($input, localSearchFlat($result->sessions));
+
+    expect($after->softScore->total)->toBeGreaterThan($before->softScore->total)
+        ->and(PhpHeuristicEngine::worse($after, $before))->toBeFalse()
+        ->and(PhpHeuristicEngine::worse($before, $after))->toBeTrue();
+});
+
+it('LocalScore::total() sigue igual al puntaje blando del evaluador con avisos', function () {
+    $input = localSearchWarnInput();
+    $builder = localSearchBuilt($input);
+    $builder->release('g1');
+    $builder->assign('g1', $builder->placementAt('g1', [1 => 1, 2 => 1, 3 => 1, 4 => 1], 0, 0));
+    $score = new LocalScore($input, $builder->sessions(), 7);
+
+    expect($score->total())->toBe((new ContractEvaluator)->evaluate($input, localSearchFlat($builder->sessions()))->softScore->total)
+        ->and($score->warnTotal())->toBe(7);
+    $score->addWarn(-7);
+    expect($score->warnTotal())->toBe(0);
 });

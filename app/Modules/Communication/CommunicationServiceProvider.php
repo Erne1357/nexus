@@ -3,6 +3,8 @@
 namespace App\Modules\Communication;
 
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\OrgTree;
+use App\Modules\Core\Authorization\UnitTab;
 use App\Modules\Core\Enums\CorePermission;
 use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\ModuleServiceProvider;
@@ -19,6 +21,24 @@ use App\Modules\Students\Enums\StudentsPermission;
  */
 final class CommunicationServiceProvider extends ModuleServiceProvider
 {
+    /**
+     * CO-14: las pestañas que la jefa reparte entre su personal de área, con los permisos que verifica cada pantalla.
+     * «Plazos» de las solicitudes va con «Solicitudes de credencial»; «Avisos» y «Atajos» son dos pestañas de la misma
+     * pantalla (supuesto por confirmar). «Personal» (`core.unit_staff.appoint`) nunca se reparte (CO-02).
+     *
+     * @return list<UnitTab>
+     */
+    public function unitTabs(): array
+    {
+        return [
+            new UnitTab('student_photos', 'Fotos de alumnos', 'Sube y cambia las fotos de los alumnos.', 'o-identification', [StudentsPermission::PhotoManage], OrgTree::COMMUNICATION),
+            new UnitTab('staff_photos', 'Fotos del personal', 'Sube y quita las fotos del personal.', 'o-camera', [CorePermission::StaffPhotoManage], OrgTree::COMMUNICATION),
+            new UnitTab('credential_requests', 'Solicitudes de credencial', 'Atiende las solicitudes y fija sus plazos.', 'o-inbox-arrow-down', [StudentsPermission::CredentialRequestManage], OrgTree::COMMUNICATION),
+            new UnitTab('login_notices', 'Avisos', 'Crea, ordena y apaga los avisos de la pantalla de acceso.', 'o-megaphone', [CorePermission::LoginNoticeView, CorePermission::LoginNoticeManage], OrgTree::COMMUNICATION),
+            new UnitTab('login_shortcuts', 'Atajos', 'Crea, ordena y apaga los atajos de la pantalla de acceso.', 'o-link', [CorePermission::LoginShortcutView, CorePermission::LoginShortcutManage], OrgTree::COMMUNICATION),
+        ];
+    }
+
     public function navigation(): array
     {
         return [

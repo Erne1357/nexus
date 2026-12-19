@@ -10,6 +10,7 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\OrgUnit;
 use App\Modules\Core\Models\RoleAssignment;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\Username;
 use App\Modules\Faculty\Actions\SyncTeacherAccess;
 use App\Modules\Faculty\Enums\AccessSync;
 use App\Modules\Faculty\Models\Teacher;
@@ -104,7 +105,7 @@ final class AppointmentsStep implements SiiStep
             $holder = RoleAssignment::query()->current()->where('role', $role)->where('org_unit_id', $unit->getKey())->with('user:id,username')->first();
 
             if ($holder !== null) {
-                if ($holder->user->username === $rfc) {
+                if ($holder->user->username === Username::normalize($rfc)) {
                     $unchanged++;
                 } else {
                     $warn('El puesto ya lo ocupa otra persona: no se cambia.');
@@ -189,7 +190,7 @@ final class AppointmentsStep implements SiiStep
             $conflicts++;
         }
 
-        return User::query()->where('username', $rfc)->first()
+        return User::query()->whereUsername($rfc)->first()
             ?? app(SyncStaffMember::class)->handle($rfc, TeacherRoster::personName($d, $d2), null, StaffStep::typeOf($d));
     }
 

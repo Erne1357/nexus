@@ -32,7 +32,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class AdvanceSelections
 {
-    private const SOON_MINUTES = 10;
+    /** El aviso de «falta poco» sale estos minutos antes del turno (MoveSelectionTurn lo da por dado si queda menos). */
+    public const SOON_MINUTES = 10;
 
     public function __construct(
         private readonly RecipientsQuery $recipients,
@@ -77,9 +78,9 @@ final class AdvanceSelections
         }
 
         if ($selection->status === SelectionStatus::Published) {
-            $first = $selection->entries()->min('slot_starts_at');
+            $first = RecomputeSelectionOrder::firstTurnStart($selection);
 
-            if ($first === null || $now < CarbonImmutable::parse($first)) {
+            if ($first === null || $now < $first) {
                 return $this->add($result, 0, $this->noticesFor($selection, $now));
             }
 
@@ -89,6 +90,7 @@ final class AdvanceSelections
 
         if ($selection->status === SelectionStatus::Running) {
             $result['advanced'] += $selection->entries()
+                ->withTurn()
                 ->where('status', SelectionEntryStatus::Waiting)
                 ->where('slot_ends_at', '<=', $now)
                 ->update(['status' => SelectionEntryStatus::PendingExtra]);
@@ -97,7 +99,7 @@ final class AdvanceSelections
         $result['notices'] += $this->noticesFor($selection, $now);
 
         if ($selection->status === SelectionStatus::Running) {
-            $end = $selection->first_round_ends_at ?? ($selection->entries()->max('slot_ends_at') === null ? null : CarbonImmutable::parse($selection->entries()->max('slot_ends_at')));
+            $end = $selection->first_round_ends_at ?? (($last = $selection->entries()->withTurn()->max('slot_ends_at')) === null ? null : CarbonImmutable::parse($last));
 
             if ($end !== null && $end <= $now) {
                 $result = $this->add($result, ...$this->closeFirstRound($selection, $end, $now));
@@ -124,6 +126,7 @@ final class AdvanceSelections
         $status = $extra ? SelectionEntryStatus::PendingExtra : SelectionEntryStatus::Waiting;
 
         $entries = $selection->entries()
+            ->withTurn()
             ->with('teacher.user')
             ->where('status', $status)
             ->where($endColumn, '>', $now)
@@ -146,7 +149,7 @@ final class AdvanceSelections
                 continue;
             }
 
-            $this->notifyTeacher($user, new SelectionTurnStarting($selection->term_id, $selection->modality_id, $startsAt, $started, $entry->{$endColumn}));
+            $this->notifyTeacher($user, (new SelectionTurnStarting($selection->term_id, $selection->modality_id, $startsAt, $started, $entry->{$endColumn}))->ofSelection((string) $selection->getKey()));
             $sent++;
         }
 
@@ -197,7 +200,7 @@ final class AdvanceSelections
                 ]);
 
                 if ($changed > 0 && $entry->teacher?->user !== null) {
-                    $this->notifyTeacher($entry->teacher->user, new SelectionExtraRoundScheduled($selection->term_id, $selection->modality_id, $slots[$i]['starts_at']));
+                    $this->notifyTeacher($entry->teacher->user, (new SelectionExtraRoundScheduled($selection->term_id, $selection->modality_id, $slots[$i]['starts_at']))->ofSelection((string) $selection->getKey()));
                     $notices++;
                 }
             }
@@ -236,7 +239,7 @@ final class AdvanceSelections
         // Quienes asignan docente en el departamento son el jefe y el JPD (el admin no entra por serlo).
         $holders = $this->recipients->holders(StaffingPermission::TeacherAssign, Target::of(modality: $selection->modality_id, unit: $selection->department_id));
         $names = $pending->map(fn (SelectionEntry $entry): string => $entry->teacher?->name ?? $entry->csv_name ?? 'Sin nombre')->all();
-        $notice = new SelectionFinishedWithPending($selection->term_id, $selection->modality_id, $selection->department()->value('name') ?? '', (string) $selection->getKey(), $names);
+        $notice = (new SelectionFinishedWithPending($selection->term_id, $selection->modality_id, $selection->department()->value('name') ?? '', (string) $selection->getKey(), $names))->ofSelection((string) $selection->getKey());
 
         return [$advanced, $this->notifyHolders->handle($holders, $notice)->count()];
     }

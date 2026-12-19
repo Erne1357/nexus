@@ -3,8 +3,10 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\Core\Enums\Role;
+use App\Modules\Core\Links\EntityLinkUrls;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\AssignedSurface;
 use App\Modules\Demand\Models\DemandForecast;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
@@ -130,6 +132,24 @@ describe('jefe del departamento', function () {
         $own->update(['department_id' => Department::factory()->create(['name' => 'Sistemas'])->id]);
 
         expect(textOf($badge()))->toBe('Pide préstamo');
+    });
+
+    it('LV-01, LV-02 y LV-03: en «Grupos de ahora» el grupo con docente va «asignado» con su ficha y sus salones; el que no, el faltante único', function () {
+        $dom = domOf(suggestionsDrawer($this->jefe, $this->world));
+        $groups = $dom->querySelectorAll('[data-testid="suggestions-group"]');
+        $assigned = array_values(array_filter(iterator_to_array($groups), fn ($group): bool => $group->hasAttribute('data-assigned')));
+        $free = array_values(array_filter(iterator_to_array($groups), fn ($group): bool => ! $group->hasAttribute('data-assigned')));
+
+        expect($assigned)->not->toBeEmpty()
+            ->and($assigned[0]->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
+            ->and($assigned[0]->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
+            ->and($assigned[0]->querySelector('[data-entity="teacher"]'))->not->toBeNull()
+            ->and($dom->querySelector('#suggestions-title [data-entity="subject"]'))->not->toBeNull()
+            ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
+
+        foreach ($free as $group) {
+            expect(textOf($group->querySelector('[data-missing]')))->toBe('Sin docente');
+        }
     });
 
     it('aplica «Cambiar salón» y «Cerrar grupo» (este con la confirmación de Nexus)', function () {

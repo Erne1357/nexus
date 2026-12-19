@@ -9,7 +9,10 @@ use App\Modules\AcademicLoad\Enums\AgreementStatus;
 use App\Modules\AcademicLoad\Enums\LoadStatus;
 use App\Modules\AcademicLoad\Models\AcademicLoad;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
+use App\Modules\Core\Enums\RuleState;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Scheduling\Actions\Agreements\RejectSharedGroup;
 use App\Modules\Scheduling\Actions\Quotas\AcceptSharedGroup;
 use App\Modules\Scheduling\Actions\Quotas\ProposeGroupQuota;
@@ -135,7 +138,7 @@ it('no toca las propuestas vivas de otras carreras', function () {
     expect(InterdepartmentalAgreement::query()->sole()->status)->toBe(AgreementStatus::Proposed);
 });
 
-it('una carrera nueva debe estar activa, sin borrar y ofrecida en el campus del grupo', function (Closure $prepare) {
+it('CV20: una carrera nueva debe estar sin borrar y ofrecida en el campus del grupo; que esté inactiva no cuenta', function (Closure $prepare) {
     $career = Career::factory()->create(['department_id' => $this->imparte->id]);
     $prepare($career, $this->group);
 
@@ -145,15 +148,19 @@ it('una carrera nueva debe estar activa, sin borrar y ofrecida en el campus del 
     'no se ofrece' => [fn () => null],
     'oferta inactiva' => [fn (Career $career, Group $group) => CareerCampus::factory()->inactive()->create(['career_id' => $career->id, 'campus_id' => $group->campus_id])],
     'oferta en otro campus' => [fn (Career $career) => CareerCampus::factory()->create(['career_id' => $career->id])],
-    'carrera inactiva' => [function (Career $career, Group $group) {
-        CareerCampus::factory()->create(['career_id' => $career->id, 'campus_id' => $group->campus_id]);
-        $career->update(['is_active' => false]);
-    }],
     'carrera borrada' => [function (Career $career, Group $group) {
         CareerCampus::factory()->create(['career_id' => $career->id, 'campus_id' => $group->campus_id]);
         $career->delete();
     }],
 ]);
+
+it('CV20 y HC-13: una carrera inactiva que se sigue ofreciendo en el campus del grupo sí gana cupo', function () {
+    $this->sameDept->update(['is_active' => false]);
+
+    setQuotas([$this->owner->id => 20, $this->sameDept->id => 10]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 20, $this->sameDept->id => 10]);
+});
 
 it('no edita cupos de un grupo cancelado ni con la carga fuera de proposed, staffing o adjusting', function (?LoadStatus $status, string $message) {
     if ($status !== null) {
@@ -347,4 +354,39 @@ it('rechaza una carrera que no existe, sin escribir', function () {
 
     expect(setQuotasErrors([$this->owner->id => 20, $unknown => 5]))->toHaveKey('quotas.'.$unknown)
         ->and(seatsOf($this->group))->toBe([$this->owner->id => 20]);
+});
+
+it('HC-13, RC-01: con Apagado gana cupo una carrera que no se ofrece en el campus del grupo; la carrera borrada se sigue rechazando', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-13', 'state' => RuleState::Off]);
+    app()->forgetInstance(RuleConfig::class);
+    $notOffered = Career::factory()->create(['department_id' => $this->imparte->id]);
+    $deleted = Career::factory()->create(['department_id' => $this->imparte->id]);
+    $deleted->delete();
+
+    expect(setQuotasErrors([$this->owner->id => 20, $deleted->id => 5]))->toHaveKey('quotas.'.$deleted->id);
+
+    setQuotas([$this->owner->id => 20, $notOffered->id => 5]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 20, $notOffered->id => 5]);
+});
+
+it('HC-07, RC-01: con Bloquea sigue rechazando los cupos que pasan la capacidad', function () {
+    RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect(setQuotasErrors([$this->owner->id => 41]))->toHaveKey('quotas');
+});
+
+it('HC-07, RC-01: con Bloquea, un grupo que quedó sobre su capacidad (estuvo en Avisa) puede bajar un cupo sin llegar al límite, sin error de la base', function () {
+    $setting = RuleSetting::factory()->create(['rule' => 'HC-07', 'state' => RuleState::Warns]);
+    app()->forgetInstance(RuleConfig::class);
+    setQuotas([$this->owner->id => 25, $this->sameDept->id => 20]);
+    $setting->update(['state' => RuleState::Blocks]);
+    app()->forgetInstance(RuleConfig::class);
+    DB::select("select set_config('nexus.hc07_enforce', 'on', true)"); // en producción cada escritura es su propia transacción.
+
+    setQuotas([$this->owner->id => 24, $this->sameDept->id => 20]);
+
+    expect(seatsOf($this->group))->toBe([$this->owner->id => 24, $this->sameDept->id => 20])
+        ->and(setQuotasErrors([$this->owner->id => 24, $this->sameDept->id => 21]))->toHaveKey('quotas');
 });

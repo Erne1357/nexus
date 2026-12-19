@@ -165,6 +165,15 @@ final class RoomQuery
     }
 
     /**
+     * El salón del campus con esa clave, ya normalizada (RoomRules), sin los borrados: el que el editor del mapa tomaría
+     * para un espacio con esa clave (SaveMapSpace).
+     */
+    public function byCode(string $campusId, string $code): ?Room
+    {
+        return Room::query()->where('campus_id', $campusId)->where('code', $code)->first();
+    }
+
+    /**
      * El bloqueo que se va a quitar, sin los quitados, con su salón (la policy lo autoriza por él).
      *
      * @throws ModelNotFoundException<RoomBlock>

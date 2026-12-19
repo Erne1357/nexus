@@ -3,6 +3,9 @@
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\User;
+use App\Modules\Facilities\Support\LegacyCampusMap;
+use App\Modules\Facilities\Support\MapGeometry;
+use App\Modules\Facilities\Support\MapProjection;
 use Livewire\Livewire;
 
 /*
@@ -41,6 +44,16 @@ it('el selector acepta el campus como parámetro opcional', function () {
 
 it('sin la bandera del visor 3D el selector muestra un aviso y no carga el mapa', function () {
     config(['nexus.campus_map_3d' => false]);
+    actingAsRole($this->docente, Role::Docente);
+
+    Livewire::test('scheduling::components.map-picker')
+        ->assertSeeHtml('data-testid="map-picker-static"')
+        ->assertDontSeeHtml('id="ubicatec-data"');
+});
+
+it('sin publicación del mapa el selector muestra el aviso y no carga el mapa', function () {
+    // LegacyCampusMap es final (Mockery no la imita): una instancia real que apunta a una carpeta que no existe.
+    $this->app->instance(LegacyCampusMap::class, new LegacyCampusMap(app(MapProjection::class), app(MapGeometry::class), '/no/existe'));
     actingAsRole($this->docente, Role::Docente);
 
     Livewire::test('scheduling::components.map-picker')

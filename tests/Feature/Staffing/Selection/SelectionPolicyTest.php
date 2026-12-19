@@ -58,6 +58,16 @@ it('un docente con renglón pero adscrito a otro departamento no ve ni elige', f
         ->and($user->can('pickOwn', $selection))->toBeFalse();
 });
 
+it('SEL-22: con orden fijo, el docente con renglón adscrito a otro departamento ve y elige', function () {
+    $selection = publishedSelection(['order_mode' => 'fixed']);
+    $user = selectionTeacher($selection, department: Department::factory()->create());
+    $outside = selectionTeacher($selection, inQueue: false, department: Department::factory()->create());
+
+    expect($user->can('view', $selection))->toBeTrue()
+        ->and($user->can('pickOwn', $selection))->toBeTrue()
+        ->and($outside->can('view', $selection))->toBeFalse();
+});
+
 it('un docente inactivo con renglón no ve ni elige', function () {
     $selection = publishedSelection();
     $user = selectionTeacher($selection, active: false);

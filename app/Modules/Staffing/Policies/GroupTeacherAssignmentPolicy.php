@@ -23,7 +23,7 @@ final class GroupTeacherAssignmentPolicy
         return $this->actor($user)->allows(StaffingPermission::TeacherAssign, Target::of(
             modality: $group->modality_id,
             campus: $group->campus_id,
-            unit: $group->department_id,
+            unit: $group->teachingDepartmentId(),
         ));
     }
 }

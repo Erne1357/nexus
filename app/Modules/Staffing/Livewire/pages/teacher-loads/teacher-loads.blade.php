@@ -5,10 +5,11 @@
     mosaicos por sección. Tocar un mosaico abre el drawer del docente (hoja completa en celular). Lo que se pinta viene
     de TeacherLoadsBoardQuery. HC-08 (tarea 1.50) se mide contra las horas frente a grupo: cada mosaico dice su banda
     («frente a grupo 22 h (20 a 24)») y la marca de la barra es esa cifra; quien la pasa lleva el aviso del oficio
-    (pendiente) o de la casilla (aceptado por el docente).
+    (pendiente) o de la casilla (aceptado por el docente). VC-07: cada mosaico cierra con el estado de su revisión, y
+    «Por revisar» es una cifra más de la franja y la última opción del filtro de estado.
 --}}
 @php
-    $toneText = ['error' => 'text-error', 'warning' => 'text-warning', 'info' => 'text-info', 'success' => 'text-success', 'draft' => 'text-neutral'];
+    $toneText = ['error' => 'text-error', 'warning' => 'text-warning', 'info' => 'text-info', 'success' => 'text-success', 'draft' => 'text-neutral', 'neutral' => 'text-neutral'];
     $campusBar = ['bg-info/40', 'bg-primary', 'bg-neutral', 'bg-warning'];
 @endphp
 <div class="space-y-5">
@@ -55,7 +56,8 @@
                 <x-button label="Calcular ahora" icon="o-calculator" class="btn-primary mt-4" wire:click="calculate" spinner="calculate" data-testid="loads-calculate" />
             </div>
         @else
-            <dl class="grid grid-cols-2 divide-x divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100 md:grid-cols-3 xl:grid-cols-6 xl:divide-y-0" data-testid="loads-totals">
+            {{-- VC-07: «Por revisar» es el séptimo; en celular y tableta ocupa su propio renglón. --}}
+            <dl class="grid grid-cols-2 divide-x divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 bg-base-100 md:grid-cols-3 xl:grid-cols-7 xl:divide-y-0" data-testid="loads-totals">
                 @php
                     $kpis = [
                         ['Docentes', $totals['teachers'], $totals['honorarios'].' honorarios'.($board->pending > 0 ? ' · '.$board->pending.' sin calcular' : ''), ''],
@@ -64,10 +66,11 @@
                         ['Restantes', $totals['remaining'], 'sin contar honorarios', ''],
                         ['Sin carga', $totals['none'], 'sin grupos en el periodo', $totals['none'] > 0 ? 'text-warning' : ''],
                         ['Exceden', $totals['over'], 'con horas extra sobre su banda · honorarios por autorizar', $totals['over'] > 0 ? 'text-warning' : ''],
+                        ['Por revisar', $reviewCounts['toReview'], $reviewCounts['changed'].($reviewCounts['changed'] === 1 ? ' cambió' : ' cambiaron').' desde la revisión', ''],
                     ];
                 @endphp
                 @foreach ($kpis as [$label, $value, $note, $tone])
-                    <div class="min-w-0 space-y-1 p-4">
+                    <div class="min-w-0 space-y-1 p-4 last:col-span-2 md:last:col-span-3 xl:last:col-span-1">
                         <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $label }}</dt>
                         <dd class="text-3xl font-semibold leading-none tabular-nums {{ $tone }}" data-testid="kpi-{{ Str::slug($label) }}">{{ $value }}</dd>
                         @foreach (explode('|', $note) as $line)
@@ -124,7 +127,8 @@
                             <button type="button" wire:click="open('{{ $row->teacherId }}')" wire:key="tile-{{ $row->teacherId }}" data-testid="tile" data-teacher="{{ $row->teacherId }}"
                                 @class(['flex min-h-11 min-w-0 flex-col gap-2.5 rounded-box border p-3.5 text-left transition-colors hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary', 'border-warning' => $status === 'over', 'border-base-300' => $status !== 'over', 'bg-secondary' => $teacherId === $row->teacherId, 'bg-base-100' => $teacherId !== $row->teacherId])>
                                 <span class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                                    <span class="min-w-0 flex-1 basis-40 break-words font-semibold">{{ $row->name }}</span>
+                                    {{-- LV-02: la tarjeta es un botón, así que el nombre es la ficha lila sin enlace; el cajón enlaza a la ficha del docente. --}}
+                                    <span class="min-w-0 max-w-full flex-[1_1_auto]"><x-core::teacher-link :id="$row->teacherId" :name="$row->name" :link="false" class="max-w-full" :title="$row->name" /></span>
                                     <span class="flex shrink-0 flex-wrap gap-1">
                                         @foreach ($row->positionLabels as $label)
                                             <span class="badge badge-sm badge-neutral badge-soft font-mono" @if ($loop->first) data-testid="tile-plaza" @endif>{{ $label }}</span>
@@ -177,6 +181,12 @@
                                         {{ $status === 'over' ? ($row->extraLabel() ?? 'Honorarios por autorizar (jefe de depto)') : 'Aceptado por el docente (casilla)' }}
                                     </span>
                                 @endif
+                                {{-- VC-07: dentro del botón solo cabe texto, así que el estado va como el aviso y no como insignia (div). --}}
+                                @php($reviewState = $board->reviewOf($row))
+                                <span class="flex items-start gap-1 text-xs {{ $toneText[$reviewState->tone()->value] }}" data-testid="tile-review">
+                                    <x-icon :name="$reviewState->tone()->icon()" class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                    <span>{{ $reviewState->label() }}</span>
+                                </span>
                             </button>
                         @endforeach
                     </div>
@@ -190,7 +200,7 @@
 
         <x-drawer wire:model.live="showDrawer" right close-on-escape class="w-full max-w-lg max-md:max-w-none p-0!" role="dialog" aria-modal="true" aria-labelledby="teacher-drawer-title" data-testid="teacher-drawer">
             @if ($showDrawer && $selected !== null)
-                @include('staffing::teacher-loads.drawer', ['row' => $selected, 'campusTones' => $campusTones, 'campusBar' => $campusBar, 'canDecide' => $canDecide])
+                @include('staffing::teacher-loads.drawer', ['row' => $selected, 'campusTones' => $campusTones, 'campusBar' => $campusBar, 'canDecide' => $canDecide, 'reviewState' => $board->reviewOf($selected)])
             @endif
         </x-drawer>
     @endif

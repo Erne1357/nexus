@@ -1,14 +1,14 @@
 {{-- El formulario de cambio de contraseña dentro de la credencial (core::auth.change-password): manda a Fortify
 (`PUT /user/password`, UpdateUserPassword). Cada tecla revisa los requisitos (`nexusPassword`). Con `$privacyNotice`
-(alumno que no ha aceptado el aviso vigente, AC-22), antes de Guardar van el aviso simplificado en su recuadro y la
+(quien no ha aceptado el aviso vigente, AC-22), antes de Guardar van el aviso simplificado en su recuadro y la
 casilla obligatoria para aceptarlo. --}}
 <form method="POST" action="{{ route('user-password.update') }}" class="flex flex-col gap-3.5" x-on:input="check($el)">
     @csrf
     @method('PUT')
 
-    <x-password label="Contraseña actual" name="current_password" error-field="current_password" autocomplete="current-password" right required />
-    <x-password label="Nueva contraseña" name="password" error-field="password" autocomplete="new-password" right required />
-    <x-password label="Confirma la nueva contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" right required />
+    <x-password label="Contraseña actual" name="current_password" error-field="current_password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
+    <x-password label="Nueva contraseña" name="password" error-field="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
+    <x-password label="Confirma la nueva contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
 
     <x-core::password.requirements :requirements="$requirements" />
 

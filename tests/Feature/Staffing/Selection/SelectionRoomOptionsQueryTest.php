@@ -8,19 +8,25 @@ use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
+use App\Modules\Core\Models\RuleSetting;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Enums\RoomType;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Facilities\Models\RoomBlock;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
+use App\Modules\Staffing\Actions\Selection\PickSelectionGroup;
 use App\Modules\Staffing\Enums\SelectionStatus;
 use App\Modules\Staffing\Models\Selection;
 use App\Modules\Staffing\Queries\SelectionRoomOptionsQuery;
+use Illuminate\Validation\ValidationException;
+use Tests\Support\Staffing\SelectionWorld;
 
 /*
 | SelectionRoomOptionsQuery (tarea 1.33, SEL-01 a SEL-04): los salones que un docente puede elegir para un grupo.
@@ -226,6 +232,8 @@ it('SEL-01: lee la ocupación en una sola consulta sin importar cuántos salones
         selectionRoom("R{$n}");
     }
 
+    offeredCodes(); // calienta la configuración de choques (RuleConfig, scoped): se lee una vez por petición
+
     $count = 0;
     DB::listen(function () use (&$count): void {
         $count++;
@@ -240,4 +248,63 @@ it('SEL-01: lee la ocupación en una sola consulta sin importar cuántos salones
     offeredCodes();
 
     expect($count)->toBe($few);
+});
+
+it('SEL-01: al jefe o al JPD, además de los recomendados, solo le ofrece salones confirmados del departamento: ni sin dueño ni sin validar (decisión del 4 de diciembre de 2026)', function () {
+    selectionRoom('A1');
+    selectionRoom('AUD', ['type' => RoomType::Auditorio]);
+    selectionRoom('SINVALIDAR', confirm: false);
+    selectionRoom('SINDUENO', ['department_id' => null]);
+    selectionRoom('OTRO', ['department_id' => Department::factory()->create()->id]);
+
+    $result = app(SelectionRoomOptionsQuery::class)->forManager($this->selection, $this->group->fresh());
+
+    expect(array_column($result['recommended'], 'code'))->toBe(['A1'])
+        ->and(array_column($result['others'], 'code'))->toBe(['AUD']);
+});
+
+it('SEL-01: sin la revisión de salones del departamento validada, al jefe no le ofrece ningún salón', function () {
+    selectionRoom('SINVALIDAR', confirm: false);
+    selectionRoom('SINDUENO', ['department_id' => null]);
+
+    expect(app(SelectionRoomOptionsQuery::class)->forManager($this->selection, $this->group->fresh()))->toBe(['recommended' => [], 'others' => []]);
+});
+
+it('HC-11, HC-05, RC-01: el estado de la regla decide si se ofrece un salón bloqueado o chico, y con qué aviso', function (RuleState $state, bool $offered, ?string $notice) {
+    $blocked = selectionRoom('A1');
+    selectionRoom('A2');
+    RoomBlock::factory()->create(['room_id' => $blocked->id, 'term_id' => null, 'day' => 1, 'starts_at' => '08:00', 'ends_at' => '11:00']);
+    selectionRoom('CH', ['capacity' => 10]);
+    RuleSetting::factory()->create(['rule' => 'HC-11', 'state' => $state]);
+    RuleSetting::factory()->create(['rule' => 'HC-05', 'state' => $state]);
+    app()->forgetInstance(RuleConfig::class);
+
+    $options = app(SelectionRoomOptionsQuery::class)->forGroup($this->selection, $this->group->fresh());
+    $eligible = collect($options['eligible'])->keyBy('code');
+
+    expect($eligible->has('A1'))->toBe($offered)
+        ->and($eligible->has('CH'))->toBe($offered)
+        ->and($eligible->has('A2'))->toBeTrue()
+        ->and($eligible->get('A1')['notice'] ?? null)->toBe($notice)
+        ->and($state === RuleState::Warns ? $eligible->keys()->last() : 'A1')->toBe($state === RuleState::Warns ? 'CH' : 'A1');
+})->with([
+    'Bloquea' => [RuleState::Blocks, false, null],
+    'Avisa' => [RuleState::Warns, true, 'Bloqueado (aviso)'],
+    'Apagado' => [RuleState::Off, true, null],
+]);
+
+it('PickSelectionGroup acepta un salón bloqueado cuando HC-11 está en Avisa y lo rechaza cuando Bloquea', function () {
+    $world = SelectionWorld::create();
+    $teacher = $world->teacher(base: 5);
+    $group = $world->group('A', [[1, '09:00', '10:00']]);
+    $room = $world->room('A1');
+    RoomBlock::factory()->create(['room_id' => $room->id, 'term_id' => null, 'day' => 1, 'starts_at' => '08:00', 'ends_at' => '11:00']);
+    $pick = fn () => app(PickSelectionGroup::class)->handle($world->selection, $teacher, $group, $room, $teacher->user);
+
+    expect($pick)->toThrow(ValidationException::class);
+
+    RuleSetting::factory()->create(['rule' => 'HC-11', 'state' => RuleState::Warns]);
+    app()->forgetInstance(RuleConfig::class);
+
+    expect($pick()->group_id)->toBe($group->id);
 });

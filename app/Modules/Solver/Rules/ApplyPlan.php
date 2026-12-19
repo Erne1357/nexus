@@ -2,8 +2,10 @@
 
 namespace App\Modules\Solver\Rules;
 
+use App\Modules\Core\Enums\RuleState;
 use App\Modules\Core\Support\WeekTime;
 use App\Modules\Scheduling\Actions\Sessions\ReplaceGroupSessions;
+use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Solver\Contract\ProposedSession;
 use App\Modules\Solver\Contract\SessionSlot;
 use App\Modules\Solver\Contract\SolverInput;
@@ -19,8 +21,8 @@ use App\Modules\Solver\Contract\SolverOutput;
  * - `write`: lo propuesto es distinto de lo de hoy y se escribe;
  * - `same`: lo propuesto es igual a lo de hoy y no se toca;
  * - `kept`: se queda como está, con sus motivos. Son los que el motor dejó sin acomodar (`unscheduled`, con sus motivos),
- *   los de una violación dura de acomodo (`hard_violations[].group_ids` que no son de INPUT_RULES, con la regla y
- *   el mensaje; las de INPUT_RULES son `inputProblems` y no retienen), los que no recibieron ninguna
+ *   los de una violación dura de acomodo (`hard_violations[].group_ids` que no son de `inputRules()`, con la regla y
+ *   el mensaje; las de `inputRules()` son `inputProblems` y no retienen), los que no recibieron ninguna
  *   sesión y los que chocarían con lo que se queda (supuesto por confirmar): si las sesiones nuevas de un grupo se
  *   empalman con las de su docente (HC-01), de su salón (HC-02) o de un grupo con una de sus claves de cohorte (HC-03,
  *   desde el 18 de noviembre de 2026) en lo que no se mueve (las sesiones fijas de la entrada, la ocupación de docentes
@@ -28,6 +30,10 @@ use App\Modules\Solver\Contract\SolverOutput;
  *   orden de la entrada), ese grupo también se queda. Como quedarse devuelve sus sesiones de hoy, se repite hasta que
  *   nada cambia. Sin la cohorte, un grupo que el motor no acomodó se quedaba con su horario de hoy y los de su cohorte
  *   se escribían encima (la secuencia de la 7.8 en la demo lo encontró).
+ *
+ * RC-01: los avisos no retienen. Los `warnings` del motor (v2) no apartan a ningún grupo y salen en `$warnings`, y un
+ * empalme de cohorte (HC-03) solo retiene si el estado de la cohorte (el más estricto de los departamentos de los dos
+ * grupos) es Bloquea; en Avisa o Apagado se escribe y, en Avisa, se reporta como aviso del plan.
  */
 final readonly class ApplyPlan
 {
@@ -44,13 +50,22 @@ final readonly class ApplyPlan
      * desconocida, que es lo seguro: no se escribe una sesión con un choque que no conocemos (supuesto por confirmar;
      * acordado entre rieles el 17 de noviembre de 2026).
      */
-    public const array INPUT_RULES = ['HC-07', 'HC-08', 'HC-13'];
+    /**
+     * Las reglas que no dependen del acomodo: las clases independientes de él en el validador (HC-07, HC-08 y HC-13).
+     *
+     * @return list<string>
+     */
+    public static function inputRules(): array
+    {
+        return ScheduleValidator::inputRules();
+    }
 
     /**
      * @param  array<string, array{status: string, current: list<array{day: int, starts_at: string, ends_at: string, kind: string, room_id: ?string}>, proposed: list<array{day: int, starts_at: string, ends_at: string, kind: string, room_id: ?string}>, reasons: list<string>}>  $groups
      * @param  list<array{rule: string, group_ids: list<string>, message: string}>  $inputProblems  las violaciones que no retienen
+     * @param  list<array{rule: string, group_ids: list<string>, message: string}>  $warnings  los avisos cometidos (RC-01): no retienen
      */
-    private function __construct(public array $groups, public array $inputProblems = []) {}
+    private function __construct(public array $groups, public array $inputProblems = [], public array $warnings = []) {}
 
     public static function of(SolverInput $input, SolverOutput $output): self
     {
@@ -69,7 +84,7 @@ final readonly class ApplyPlan
         $inputProblems = [];
 
         foreach ($output->hardViolations as $violation) {
-            if (in_array($violation->rule, self::INPUT_RULES, true)) {
+            if (in_array($violation->rule, self::inputRules(), true)) {
                 $inputProblems[] = ['rule' => $violation->rule, 'group_ids' => array_values($violation->groupIds), 'message' => $violation->message];
 
                 continue;
@@ -99,7 +114,36 @@ final readonly class ApplyPlan
             ];
         }
 
-        return new self(self::withoutClashes($input, $groups), $inputProblems);
+        $warnings = array_map(
+            fn ($warning): array => ['rule' => $warning->rule, 'group_ids' => array_values($warning->groupIds), 'message' => $warning->message],
+            $output->warnings,
+        );
+        [$groups, $clashWarnings] = self::withoutClashes($input, $groups);
+
+        return new self($groups, $inputProblems, self::writtenWarnings($groups, [...$warnings, ...$clashWarnings]));
+    }
+
+    /**
+     * Los avisos de lo que sí se escribe, sin repetir: se quitan los de grupos que terminan retenidos o iguales
+     * (sus sesiones no se escriben); los que no nombran grupos se conservan.
+     *
+     * @param  array<string, array{status: string}>  $groups
+     * @param  list<array{rule: string, group_ids: list<string>, message: string}>  $warnings
+     * @return list<array{rule: string, group_ids: list<string>, message: string}>
+     */
+    private static function writtenWarnings(array $groups, array $warnings): array
+    {
+        $kept = [];
+
+        foreach ($warnings as $warning) {
+            $written = $warning['group_ids'] === [] || array_filter($warning['group_ids'], fn (string $id): bool => ($groups[$id]['status'] ?? null) === self::WRITE) !== [];
+
+            if ($written) {
+                $kept[json_encode($warning)] = $warning;
+            }
+        }
+
+        return array_values($kept);
     }
 
     /**
@@ -129,24 +173,27 @@ final readonly class ApplyPlan
 
     /**
      * @param  array<string, array{status: string, current: list<array<string, mixed>>, proposed: list<array<string, mixed>>, reasons: list<string>}>  $groups
-     * @return array<string, array{status: string, current: list<array<string, mixed>>, proposed: list<array<string, mixed>>, reasons: list<string>}>
+     * @return array{0: array<string, array{status: string, current: list<array<string, mixed>>, proposed: list<array<string, mixed>>, reasons: list<string>}>, 1: list<array{rule: string, group_ids: list<string>, message: string}>}
      */
     private static function withoutClashes(SolverInput $input, array $groups): array
     {
         $teacherOf = [];
         $cohortsOf = [];
+        $departmentOf = [];
 
         foreach ($input->groups as $group) {
             $teacherOf[$group->id] = $group->teacherId;
             $cohortsOf[$group->id] = $group->cohorts;
+            $departmentOf[$group->id] = $group->departmentId;
         }
 
         do {
             $teachers = [];
             $rooms = [];
             $cohorts = [];
-            $add = function (?string $teacherId, ?string $roomId, array $cohortKeys, int $day, string $startsAt, string $endsAt) use (&$teachers, &$rooms, &$cohorts): void {
-                $range = [WeekTime::minutes($startsAt), WeekTime::minutes($endsAt), $day, $startsAt, $endsAt];
+            $warnings = [];
+            $add = function (?string $teacherId, ?string $roomId, array $cohortKeys, int $day, string $startsAt, string $endsAt, ?string $departmentId = null) use (&$teachers, &$rooms, &$cohorts): void {
+                $range = [WeekTime::minutes($startsAt), WeekTime::minutes($endsAt), $day, $startsAt, $endsAt, $departmentId];
 
                 if ($teacherId !== null) {
                     $teachers[$teacherId][$day][] = $range;
@@ -177,7 +224,7 @@ final readonly class ApplyPlan
                 $sessions = $group->movable ? (($groups[$group->id]['status'] ?? null) === self::WRITE ? [] : $groups[$group->id]['current']) : array_map(self::slot(...), $group->fixedSessions);
 
                 foreach ($sessions as $session) {
-                    $add($group->teacherId, $session['room_id'], $group->cohorts, $session['day'], $session['starts_at'], $session['ends_at']);
+                    $add($group->teacherId, $session['room_id'], $group->cohorts, $session['day'], $session['starts_at'], $session['ends_at'], $group->departmentId);
                 }
             }
 
@@ -188,7 +235,7 @@ final readonly class ApplyPlan
                     continue;
                 }
 
-                $clash = self::clash($group['proposed'], $teacherOf[$groupId], $cohortsOf[$groupId], $teachers, $rooms, $cohorts);
+                $clash = self::clash($input, $groupId, $departmentOf[$groupId], $group['proposed'], $teacherOf[$groupId], $cohortsOf[$groupId], $teachers, $rooms, $cohorts, $warnings);
 
                 if ($clash !== null) {
                     $groups[$groupId]['status'] = self::KEPT;
@@ -199,12 +246,12 @@ final readonly class ApplyPlan
                 }
 
                 foreach ($group['proposed'] as $session) {
-                    $add($teacherOf[$groupId], $session['room_id'], $cohortsOf[$groupId], $session['day'], $session['starts_at'], $session['ends_at']);
+                    $add($teacherOf[$groupId], $session['room_id'], $cohortsOf[$groupId], $session['day'], $session['starts_at'], $session['ends_at'], $departmentOf[$groupId]);
                 }
             }
         } while ($changed);
 
-        return $groups;
+        return [$groups, $warnings];
     }
 
     /**
@@ -212,12 +259,15 @@ final readonly class ApplyPlan
      *
      * @param  list<array{day: int, starts_at: string, ends_at: string, room_id: ?string}>  $sessions
      * @param  list<string>  $cohortKeys
-     * @param  array<string, array<int, list<array{0: int, 1: int, 2: int, 3: string, 4: string}>>>  $teachers
-     * @param  array<string, array<int, list<array{0: int, 1: int, 2: int, 3: string, 4: string}>>>  $rooms
-     * @param  array<string, array<int, list<array{0: int, 1: int, 2: int, 3: string, 4: string}>>>  $cohorts
+     * @param  list<array{rule: string, group_ids: list<string>, message: string}>  $warnings
+     * @param  array<string, array<int, list<array{0: int, 1: int, 2: int, 3: string, 4: string, 5: ?string}>>>  $teachers
+     * @param  array<string, array<int, list<array{0: int, 1: int, 2: int, 3: string, 4: string, 5: ?string}>>>  $rooms
+     * @param  array<string, array<int, list<array{0: int, 1: int, 2: int, 3: string, 4: string, 5: ?string}>>>  $cohorts
      */
-    private static function clash(array $sessions, ?string $teacherId, array $cohortKeys, array $teachers, array $rooms, array $cohorts): ?string
+    private static function clash(SolverInput $input, string $groupId, string $departmentId, array $sessions, ?string $teacherId, array $cohortKeys, array $teachers, array $rooms, array $cohorts, array &$warnings): ?string
     {
+        $found = [];
+
         foreach ($sessions as $session) {
             $start = WeekTime::minutes($session['starts_at']);
             $end = WeekTime::minutes($session['ends_at']);
@@ -236,13 +286,23 @@ final readonly class ApplyPlan
             }
 
             foreach ($cohortKeys as $key) {
-                foreach ($cohorts[$key][$session['day']] ?? [] as [$from, $to]) {
+                foreach ($cohorts[$key][$session['day']] ?? [] as [$from, $to, , , , $otherDepartmentId]) {
                     if ($start < $to && $from < $end) {
-                        return "HC-03: un grupo de su cohorte ya tiene clase el {$when}; se queda como está.";
+                        $state = $input->rules()->stateOf('HC-03', array_values(array_filter([$departmentId, $otherDepartmentId])));
+
+                        if ($state === RuleState::Blocks) {
+                            return "HC-03: un grupo de su cohorte ya tiene clase el {$when}; se queda como está.";
+                        }
+
+                        if ($state === RuleState::Warns) {
+                            $found[] = ['rule' => 'HC-03', 'group_ids' => [$groupId], 'message' => "Un grupo de su cohorte ya tiene clase el {$when}."];
+                        }
                     }
                 }
             }
         }
+
+        array_push($warnings, ...$found);
 
         return null;
     }

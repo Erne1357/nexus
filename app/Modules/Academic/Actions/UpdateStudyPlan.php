@@ -32,7 +32,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
 final class UpdateStudyPlan
 {
     /** Lo que se edita y se registra en la bitácora. */
-    public const array FIELDS = ['career_id', 'code', 'name', 'version', 'semesters_count', 'total_credits', 'valid_from', 'is_active'];
+    public const array FIELDS = ['career_id', 'code', 'name', 'version', 'semesters_count', 'total_credits', 'valid_from', 'valid_until', 'min_load', 'max_load', 'is_active'];
 
     /** Lo que cambia el avance de los alumnos. */
     private const array CURRICULUM_FIELDS = ['total_credits', 'career_id'];
@@ -68,6 +68,7 @@ final class UpdateStudyPlan
             }
 
             $plan->fill($data);
+            $this->rules->ensureRangesAreValid($plan);
             $changed = array_keys($plan->getDirty());
 
             if ($changed === []) {

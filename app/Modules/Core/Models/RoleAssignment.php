@@ -22,9 +22,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Core no depende de Academic. La base garantiza un solo jefe y una sola Subdirección por unidad en cada fecha, y
  * sube `users.authz_version` en cada cambio. Quién cubre qué lo decide Actor, no este modelo: él descarta los de un
  * campus o una modalidad desactivados o borrados en cada petición (MS8), porque el snapshot cacheado no se invalida
- * al desactivarlos.
+ * al desactivarlos. `permission_limit` (CO-14, CO-15): nulo es todo lo que el puesto concede; una lista de claves de
+ * permiso, solo esas (las pestañas del personal de área). Solo la escriben AppointRole y SetAssignmentPermissions.
  */
-#[Fillable(['user_id', 'role', 'campus_id', 'org_unit_id', 'career_id', 'modality_id', 'valid_from', 'valid_to'])]
+#[Fillable(['user_id', 'role', 'campus_id', 'org_unit_id', 'career_id', 'modality_id', 'valid_from', 'valid_to', 'permission_limit'])]
 #[UseFactory(RoleAssignmentFactory::class)]
 class RoleAssignment extends Model
 {
@@ -40,6 +41,7 @@ class RoleAssignment extends Model
             'role' => Role::class,
             'valid_from' => 'immutable_date',
             'valid_to' => 'immutable_date',
+            'permission_limit' => 'array',
         ];
     }
 

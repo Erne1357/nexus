@@ -48,6 +48,7 @@ use Throwable;
  * 5. Escribe solo lo diferente de los grupos que se escriben según ApplyPlan (los sin acomodar, los de una violación
  *    dura, los que no recibieron sesiones y los que chocarían con lo que se queda se quedan como están) con
  *    ReplaceGroupSessions, que bloquea los grupos FOR UPDATE en orden de id, con su bitácora por grupo.
+ *    Los avisos (RC-01) no retienen: se escriben y van en `warnings` del resumen y de la bitácora.
  * 6. Deja la corrida aplicada, con quién y cuándo, y su bitácora (`applied`) con el resumen.
  *
  * Orden de candados: corrida (FOR UPDATE), candado de aceptar de la carga, carga (FOR SHARE), grupos (FOR UPDATE, por
@@ -78,7 +79,7 @@ final class ApplySolverRun
     ) {}
 
     /**
-     * @return array{groups: int, sessions: int, removed: int, kept: array<string, list<string>>, loans_requested: bool, loans_blocked: bool, conflicts_pending: bool}
+     * @return array{groups: int, sessions: int, removed: int, kept: array<string, list<string>>, warnings: list<array{rule: string, group_ids: list<string>, message: string}>, loans_requested: bool, loans_blocked: bool, conflicts_pending: bool}
      *
      * @throws ValidationException si la corrida no se puede aceptar o su entrada ya no está vigente (`run`), o si el
      *                             horario no se puede escribir (`session`)
@@ -127,6 +128,7 @@ final class ApplySolverRun
                 'removed' => array_sum(array_column($written['groups'], 'removed')),
                 'kept' => $plan->kept(),
                 'input_problems' => $plan->inputProblems,
+                'warnings' => $plan->warnings,
                 'loans_requested' => $written['loans_requested'],
                 'loans_blocked' => $written['loans_blocked'],
                 'conflicts_pending' => false,

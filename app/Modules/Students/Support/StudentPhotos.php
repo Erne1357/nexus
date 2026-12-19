@@ -24,6 +24,9 @@ final class StudentPhotos
 {
     public const string ARCHIVE = '_anteriores';
 
+    /** La carpeta de quien no tiene año de ingreso legible en su número de control. */
+    public const string NO_YEAR_FOLDER = 'sin-anio';
+
     public function __construct(private readonly PhotoNormalizer $normalizer) {}
 
     /** @var list<string> */
@@ -49,14 +52,23 @@ final class StudentPhotos
     }
 
     /**
+     * La carpeta donde va la foto: la del año de ingreso o, si el número de control no lo trae, `sin-anio` (AC-20,
+     * supuesto por confirmar). Nunca es null.
+     */
+    public static function folderFor(string $controlNumber): string
+    {
+        return self::yearFolder($controlNumber) ?? self::NO_YEAR_FOLDER;
+    }
+
+    /**
      * La ruta relativa de la foto que existe para el número de control y no pasa del tope, o null si no hay.
      */
     public function locate(string $controlNumber): ?string
     {
-        $folder = self::yearFolder($controlNumber);
+        $folder = self::folderFor($controlNumber);
         $name = trim($controlNumber);
 
-        if ($folder === null || preg_match('/^[A-Za-z0-9]+$/', $name) !== 1) {
+        if (preg_match('/^[A-Za-z0-9]+$/', $name) !== 1) {
             return null;
         }
 
@@ -86,11 +98,11 @@ final class StudentPhotos
      */
     public function store(string $controlNumber, string $sourcePath): string
     {
-        $folder = self::yearFolder($controlNumber);
+        $folder = self::folderFor($controlNumber);
         $name = trim($controlNumber);
 
-        if ($folder === null || preg_match('/^[A-Za-z0-9]+$/', $name) !== 1) {
-            throw new InvalidPhoto('El número de control no trae el año de ingreso.');
+        if (preg_match('/^[A-Za-z0-9]+$/', $name) !== 1) {
+            throw new InvalidPhoto('El número de control no sirve como nombre de archivo.');
         }
 
         $photos = $this->normalizer->normalize($sourcePath);
@@ -113,7 +125,7 @@ final class StudentPhotos
 
     /**
      * Los números de control (en minúsculas) que tienen un archivo de foto, para filtrar «Con foto» y «Sin foto». Mira las
-     * carpetas de año, no `_anteriores`.
+     * carpetas de año y `sin-anio`, no `_anteriores`.
      *
      * @return list<string>
      */
@@ -123,7 +135,7 @@ final class StudentPhotos
 
         $this->guard(function () use (&$numbers): void {
             foreach ($this->disk()->directories() as $folder) {
-                if (preg_match('/^\d{4}$/', $folder) !== 1) {
+                if (preg_match('/^\d{4}$/', $folder) !== 1 && $folder !== self::NO_YEAR_FOLDER) {
                     continue;
                 }
 

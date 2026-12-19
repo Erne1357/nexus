@@ -2,7 +2,7 @@
     La lista de la pantalla de solicitudes de cambio (staffing::pages.change-requests): en tres grupos, en ese orden,
     pendientes, aprobadas por aplicar y resueltas (rechazadas y aplicadas), las más recientes primero. Cada renglón dice
     quién la pide, el grupo (con la etiqueta de su campus de hoy si la modalidad tiene más de uno), el estado, el tipo y lo
-    que propone y, con alternativas del motor (tarea 8.7), cuántas hay o con cuál se aprobó; elegirla la abre a la derecha. La que se abre sola (la
+    que propone y, con alternativas del motor (tarea 8.7), cuántas hay o con cuál se aprobó; elegirla la abre a la derecha. Un grupo con docente va en la superficie «asignado» (LV-01). La que se abre sola (la
     primera, sin elegirla) solo se marca desde lg, donde se ve su detalle; la elegida va en `bg-secondary`, como la lista de
     la asignación.
 --}}
@@ -32,13 +32,14 @@
                 @php
                     $isSelected = $selected !== null && $selected->id === $request->id;
                 @endphp
-                <li wire:key="request-{{ $request->id }}">
+                {{-- LV-01: la solicitud de un grupo que ya tiene docente va en la superficie «asignado». --}}
+                <li wire:key="request-{{ $request->id }}" @class([\App\Modules\Core\Support\AssignedSurface::SURFACE => $request->group->teacher_id !== null]) @if ($request->group->teacher_id !== null) data-assigned @endif>
                     <button type="button" wire:click="pick('{{ $request->id }}')" aria-current="{{ $isSelected ? 'true' : 'false' }}" data-request="{{ $request->id }}"
                         class="group grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 px-4 py-3 text-left hover:bg-base-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary {{ $requestId !== '' ? 'aria-[current=true]:bg-secondary aria-[current=true]:text-secondary-content' : 'lg:aria-[current=true]:bg-secondary lg:aria-[current=true]:text-secondary-content' }}">
                         <span class="truncate font-semibold">{{ $request->teacher?->name ?? $request->requestedBy?->name }}</span>
                         <span class="text-sm text-neutral tabular-nums group-aria-[current=true]:text-secondary-muted">{{ $request->created_at->timezone($tz)->translatedFormat('j M') }}</span>
                         <span class="col-span-2 truncate text-sm text-neutral group-aria-[current=true]:text-secondary-muted">
-                            {{ $request->group->subject->name }} · <span class="font-mono font-semibold text-base-content group-aria-[current=true]:text-secondary-content">{{ $request->group->code }}</span> {{ $request->group->ownerCareer?->code }}
+                            {{ $request->group->subject->name }} · <span class="font-mono font-semibold text-base-content group-aria-[current=true]:text-secondary-content">{{ $request->group->code }}</span> <x-core::career-tag :code="$request->group->ownerCareer?->code" :name="$request->group->ownerCareer?->name" />
                         </span>
                         <span class="col-span-2 flex flex-wrap items-center gap-1.5">
                             @if ($multiCampus && $request->group->campus !== null)

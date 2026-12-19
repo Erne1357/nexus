@@ -71,7 +71,7 @@ final class ProvisionStaffCommand extends Command
             $username = trim((string) $row['usuario']);
 
             try {
-                $user = User::query()->whereRaw('lower(username) = ?', [mb_strtolower($username)])->first();
+                $user = User::query()->whereUsername($username)->first();
 
                 if ($user === null) {
                     throw new \RuntimeException('el usuario no existe');
@@ -153,7 +153,7 @@ final class ProvisionStaffCommand extends Command
             return true;
         }
 
-        return $user->password_origin?->value !== 'user'
+        return ! in_array($user->password_origin?->value, ['user', 'temporary'], true)
             && ! ($user->password_origin?->value === 'default' && Hash::check($defaultPassword->value(), $user->password));
     }
 

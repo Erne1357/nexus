@@ -27,7 +27,7 @@
                             <span class="font-mono text-[12.5px] tabular-nums">{{ $assignment->assigned_at->setTimezone(config('app.timezone'))->format('d/m/Y H:i') }}</span>
                             <span class="text-[12.5px] text-neutral">{{ $assignment->assignedBy?->name }}</span>
                         </span>
-                        <span role="cell" @class(['min-w-0', 'font-semibold' => $active])>{{ $assignment->teacher?->name }}</span>
+                        <span role="cell" @class(['min-w-0', 'font-semibold' => $active])><x-core::entity-link type="teacher" :id="$assignment->teacher_id" :label="(string) $assignment->teacher?->name" /></span>
                         <span role="cell">
                             @if ($assignment->ranking_position_at_assignment === null)
                                 Fuera del ranking

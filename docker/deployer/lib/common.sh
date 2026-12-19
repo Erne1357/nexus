@@ -19,7 +19,7 @@ SOLVER_WAIT=${DEPLOY_SOLVER_WAIT:-300}
 DRAIN_FILE=${NEXUS_DRAIN_FILE:-/tmp/nexus-draining}
 
 # Códigos de salida (runbook, «Si algo falla»).
-readonly E_USAGE=2 E_PAUSED=3 E_BUNDLE=4 E_ENV=5 E_UNHEALTHY=6 E_CONTRACT=7 E_VERIFY=8 E_MIGRATE=9 E_LOCKED=10
+readonly E_USAGE=2 E_PAUSED=3 E_BUNDLE=4 E_ENV=5 E_UNHEALTHY=6 E_CONTRACT=7 E_VERIFY=8 E_MIGRATE=9 E_LOCKED=10 E_DATA=11
 
 log() {
     printf '%s deployer: %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$*" >&2

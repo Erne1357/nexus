@@ -16,12 +16,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Un correo que salió de Nexus (CF-S8), sin su cuerpo. Solo se agrega: no lleva `created_at` ni `updated_at`.
  * `is_blocked` dice si es un correo que la guardia de CE-01 no dejó salir (fallido con MailStatus::BLOCKED_PREFIX).
+ * `dispatch` es la llave del envío al que pertenece (CE-03), o null si el correo no la trae.
  *
  * @property string $to
+ * @property ?string $dispatch
  * @property-read bool $is_blocked
  */
 #[Table('mail_log', timestamps: false)]
-#[Fillable(['to', 'subject', 'kind', 'user_id', 'status', 'error', 'sent_at'])]
+#[Fillable(['to', 'subject', 'kind', 'dispatch', 'user_id', 'status', 'error', 'sent_at'])]
 #[UseFactory(MailLogFactory::class)]
 class MailLog extends Model
 {

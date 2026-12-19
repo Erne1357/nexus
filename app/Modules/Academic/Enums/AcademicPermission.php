@@ -13,7 +13,9 @@ use App\Modules\Core\Authorization\UnitApplicability;
  * `academic.<recurso>.<accion>`. Todos son solo del admin, salvo `academic.placement.validate`: validar las materias
  * de la migración del SII que esperan semestre (D19), y `academic.subject.set_space`: cambiar el tipo de espacio que pide una
  * materia de su departamento (SEL-17; el jefe, el jefe de proyecto docente por VC-05, y el admin), y `academic.subject.set_teacher_hours`:
- * marcar si sus horas cuentan en la carga del docente (PL-02; el jefe y el admin). Se concede al jefe de departamento, declara la unidad y aplica
+ * marcar si sus horas cuentan en la carga del docente (PL-02; el jefe y el admin). `academic.subject_equivalences.manage` (EXP-03,
+ * EXP-04: declarar, vetar y revocar equivalencias de materias para la experiencia académica) no se concede de fábrica:
+ * por ahora solo lo tiene el admin, y el panel lo puede dar después a otro puesto. Se concede al jefe de departamento, declara la unidad y aplica
  * solo a Servicios Escolares (AZ-02, AZ-S16): solo lo ejerce el jefe nombrado sobre esa unidad, y StudyPlanPolicy lo pregunta
  * sobre ella.
  */
@@ -39,6 +41,7 @@ enum AcademicPermission: string implements Permission
     case StudyPlanUpdate = 'academic.study_plan.update';
     case StudyPlanEditGrid = 'academic.study_plan.edit_grid';
     case PlacementValidate = 'academic.placement.validate';
+    case SubjectEquivalencesManage = 'academic.subject_equivalences.manage';
 
     public function label(): string
     {
@@ -61,6 +64,7 @@ enum AcademicPermission: string implements Permission
             self::StudyPlanUpdate => 'Editar planes de estudio',
             self::StudyPlanEditGrid => 'Editar la retícula de un plan',
             self::PlacementValidate => 'Asignar semestre a las materias por validar de la migración del SII',
+            self::SubjectEquivalencesManage => 'Configurar las equivalencias de materias para la experiencia académica',
         };
     }
 

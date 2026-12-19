@@ -2,12 +2,14 @@
     «Asignar a…» de la jefatura en el drawer del grupo (maqueta B, «b-asignar»): el docente entre los de la cola en el
     orden de selección, con su escalón, lo que lleva contra su base, con cuál de sus grupos le choca (no se puede
     elegir) y su estado; para quien asigna salones, el salón sin el filtro de la selección (diseño 6.14): primero los
-    recomendados (los elegibles) y luego los demás del campus, del departamento o sin dueño, con su motivo; el motivo
+    recomendados (los elegibles) y luego los demás del campus, del departamento y validados en su revisión de salones
+    (SEL-01), con su motivo; el motivo
     opcional (el orden de la selección, viva o terminada, reemplaza al ranking de HC-16).
     Espera $card, $candidates, $managerRooms (SelectionRoomOptionsQuery::forManager), $canAssignRoom y $teacherId (el
     elegido; al abrir, el de ahora).
 --}}
 @use('App\Modules\Facilities\Enums\RoomType')
+@use('App\Modules\Staffing\Rules\RoomEligibility')
 <section class="space-y-2" aria-labelledby="assign-teacher-title" data-testid="selection-assign-panel">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="assign-teacher-title" class="text-base font-bold">Docente</h3>
@@ -24,7 +26,7 @@
                     'bg-secondary/60' => $row['teacher_id'] === $teacherId,
                 ])>
                     <input type="radio" class="radio radio-sm mt-0.5" name="assign-teacher" value="{{ $row['teacher_id'] }}" wire:model.live="teacherId" @disabled($row['clash_with'] !== null) />
-                    <span class="w-6 flex-none text-end font-mono text-neutral">{{ $row['position'] }}</span>
+                    <span class="w-6 flex-none text-end font-mono text-neutral">{{ $row['position'] ?: '—' }}</span>
                     <span class="min-w-0 flex-1">
                         <b class="block">{{ $row['name'] }}</b>
                         <span class="block text-[12.5px] text-neutral">{{ $row['tier_label'] ?? 'Sin datos' }} · lleva <span class="font-mono">{{ $row['hours'] }}</span>@if ($row['administrative_hours'] !== null) h · plaza administrativa: <span class="font-mono">{{ $row['administrative_hours'] }}</span> h @else de <span class="font-mono">{{ $row['base_hours'] }}</span> h frente a grupo @endif</span>
@@ -53,8 +55,11 @@
             $roomLabel = fn (array $room): string => $room['code'].' · '.(RoomType::tryFrom($room['type'])?->label() ?? $room['type']).' · '.$room['capacity'].' lugares'
                 .($room['capacity'] === $card['capacity'] ? ' · justo' : '')
                 .(($room['reason'] ?? null) !== null ? ' — '.$room['reason'] : '');
+            // SEL-03: una sala o un laboratorio sobrado se puede elegir, con su aviso.
+            $surplus = fn (array $room): string => ($type = RoomType::tryFrom($room['type'])) !== null && RoomEligibility::isOversized($type, $room['capacity'], $card['capacity'])
+                ? ', le sobran '.($room['capacity'] - $card['capacity']).' lugares' : '';
             $groups = array_filter([
-                'Recomendado' => array_map(fn ($room) => ['id' => $room['id'], 'name' => $roomLabel($room)], $managerRooms['recommended']),
+                'Recomendado' => array_map(fn ($room) => ['id' => $room['id'], 'name' => $roomLabel($room).$surplus($room)], $managerRooms['recommended']),
                 'Otros salones (con aviso o rechazo al guardar)' => array_map(fn ($room) => ['id' => $room['id'], 'name' => $roomLabel($room)], $managerRooms['others']),
             ]);
         @endphp

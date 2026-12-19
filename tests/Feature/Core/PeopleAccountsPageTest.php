@@ -20,6 +20,8 @@ use Spatie\Activitylog\Models\Activity;
 */
 
 beforeEach(function () {
+    // D2 (1.161): su botón solo manda ese correo; apagado se deshabilita.
+    mailDispatchOn('core.access_invitation');
     $this->travelTo('2026-11-14 10:00:00');
 
     $this->admin = User::factory()->admin()->create(['name' => 'Ada Admin', 'username' => 'ada']);
@@ -97,6 +99,20 @@ it('CF-07: si quien da de alta no puede invitar, el alta queda sin acceso y no s
     expect(UserAccess::of(User::where('username', 'RURR800101AB1')->sole()))->toBe(UserAccess::None)
         ->and(lastToastOf($page))->description->toBe('RURR800101AB1 queda sin acceso: no puedes mandarle la invitación. Nómbralo en su ficha.');
     Notification::assertNothingSent();
+});
+
+it('1.123: el correo institucional de la alta lleva el dominio fijo, acepta la «ñ» y quita el dominio pegado', function () {
+    peopleAccountsPage()
+        ->call('openCreate')
+        ->assertSeeHtml('@cdjuarez.tecnm.mx')
+        ->set('newEmail', 'Peña@CDJuarez.tecnm.mx')
+        ->assertSet('newEmail', 'Peña')
+        ->set('newUsername', 'PEPA800101AB1')
+        ->set('newName', 'Pedro Peña')
+        ->call('createUser')
+        ->assertHasNoErrors();
+
+    expect(User::where('username', 'PEPA800101AB1')->sole()->email)->toBe('peña@cdjuarez.tecnm.mx');
 });
 
 it('CF-S3: los errores salen junto a su campo y no da de alta', function (array $fields, string $field, string $message) {

@@ -113,10 +113,12 @@
                                         name="username"
                                         :value="old('username')"
                                         error-field="username"
-                                        placeholder="Control o empleado"
+                                        placeholder="No. de control o RFC"
                                         autocomplete="username"
-                                        autocapitalize="none"
+                                        autocapitalize="characters"
                                         spellcheck="false"
+                                        class="uppercase"
+                                        x-on:input="const at = $el.selectionStart; $el.value = $el.value.toUpperCase(); $el.setSelectionRange(at, at)"
                                         autofocus
                                         required
                                     />
@@ -128,12 +130,23 @@
                                         error-field="password"
                                         placeholder="••••••••"
                                         autocomplete="current-password"
+                                        autocapitalize="none"
+                                        autocorrect="off"
+                                        spellcheck="false"
                                         right
                                         required
                                     />
 
                                     <div class="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2">
-                                        <a href="{{ route('password.request') }}" class="link text-[14.5px] underline-offset-3">¿Olvidaste tu contraseña?</a>
+                                        @if ($resetUnavailable)
+                                            {{-- D2: su envío está apagado; el mensaje es público y no lleva enlace a la configuración. --}}
+                                            <span class="flex flex-col text-[14.5px]" data-testid="forgot-unavailable">
+                                                <span class="cursor-not-allowed text-neutral" aria-disabled="true" aria-describedby="forgot-unavailable-reason">¿Olvidaste tu contraseña?</span>
+                                                <span id="forgot-unavailable-reason" class="text-[13px] text-neutral">Por ahora no se puede restablecer por correo; pide ayuda a tu administrador.</span>
+                                            </span>
+                                        @else
+                                            <a href="{{ route('password.request') }}" class="link text-[14.5px] underline-offset-3">¿Olvidaste tu contraseña?</a>
+                                        @endif
                                         <x-checkbox label="Recordarme" name="remember" value="1" :checked="(bool) old('remember')" />
                                     </div>
 
@@ -299,7 +312,7 @@
                         <span aria-hidden="true" class="h-7 w-px flex-none bg-primary-content/25 max-lg:hidden"></span>
                         <div class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span aria-hidden="true" class="max-lg:line-clamp-2 text-[13px] leading-[1.2] font-bold lg:truncate lg:text-[15px]">Sistema Integral de Información del ITCJ</span>
-                            <small class="text-[10px] leading-[1.25] text-primary-content/75 lg:truncate lg:text-[11px]">© 2026 Instituto Tecnológico de Ciudad Juárez | Nexus. Todos los derechos reservados | Centro de Cómputo</small>
+                            <x-core::copyright class="text-[10px] leading-[1.25] text-primary-content/75 lg:truncate lg:text-[11px]" />
                         </div>
                     </div>
                     @foreach ($notices as $index => $notice)

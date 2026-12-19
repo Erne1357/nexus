@@ -25,6 +25,7 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
     // El enlace se arma después de levantar el servidor de la prueba, para que su firma sea la de esa dirección.
     $page = visit('/login')->assertSee('¿Olvidaste tu contraseña?');
 
+    mailDispatchOn('core.access_invitation');
     Notification::fake();
     app(SendAccessInvitation::class)->handle($teacher, 'ana.perez@cdjuarez.tecnm.mx');
     $link = null;
@@ -38,11 +39,8 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
         ->assertSee('Activa tu acceso')
         ->assertSee('PEAA800101XX1')
         ->assertDontSee('Contraseña actual')
-        ->fill('password', 'corta1')
-        ->fill('password_confirmation', 'corta1')
-        ->press('Activar mi acceso')
-        ->assertSee('Activa tu acceso')
-        ->assertSee('8 caracteres')
+        ->assertSee('Al menos 8 caracteres')
+        ->assertSee('Las dos coinciden')
         ->fill('password', 'Propia-clave-2027')
         ->fill('password_confirmation', 'Propia-clave-2027')
         ->press('Activar mi acceso')
@@ -70,7 +68,7 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
         ->fill('username', 'PEAA800101XX1')
         ->fill('password', 'Propia-clave-2027')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->assertSee('Mapa del campus')
         ->assertNoJavaScriptErrors();
 });

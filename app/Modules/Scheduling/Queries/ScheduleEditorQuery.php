@@ -6,6 +6,7 @@ use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\CareerCampus;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\Academic\Queries\StudyPlansInUseQuery;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Modality;
@@ -21,12 +22,14 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Rules\LoadEditability;
+use App\Modules\Scheduling\Rules\SessionRules;
 use App\Modules\Scheduling\Validation\Clock;
 use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\Violation;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Lo que lee el editor de horarios (tarea 3.5; DESIGN.md, "Editor de horarios") y cómo lo arma para pintarlo: la
@@ -44,12 +47,6 @@ use Illuminate\Support\Facades\Gate;
  */
 final class ScheduleEditorQuery
 {
-    /** Reglas que la base no deja guardar: la celda que las rompe no coloca. */
-    public const array UNSAVEABLE = ['HC-01', 'HC-02'];
-
-    /** Reglas de totales del grupo: se leen como aviso («faltan horas») aunque el validador las dé duras. */
-    public const array TOTALS = ['HC-12'];
-
     /** @var array<string, Term|Campus|Modality> */
     private array $models = [];
 
@@ -69,6 +66,7 @@ final class ScheduleEditorQuery
         private readonly TeacherScheduleQuery $teacherSchedules,
         private readonly RoomScheduleQuery $roomSchedules,
         private readonly GroupQuotasQuery $quotas,
+        private readonly StudyPlansInUseQuery $plansInUse,
     ) {}
 
     public function term(string $id): Term
@@ -103,7 +101,8 @@ final class ScheduleEditorQuery
      */
     public function groupOrFail(Term $term, Campus $campus, string $id): Group
     {
-        return KeyLookup::findOrFail(Group::query()->active()->where('term_id', $term->id)->where('campus_id', $campus->id), $id);
+        // La carrera dueña viaja en la misma consulta (la etiqueta del cajón del grupo, sin otra lectura).
+        return KeyLookup::findOrFail(Group::query()->active()->where('term_id', $term->id)->where('campus_id', $campus->id)->withAggregate('ownerCareer', 'code')->withAggregate('ownerCareer', 'name'), $id);
     }
 
     /**
@@ -141,32 +140,33 @@ final class ScheduleEditorQuery
 
     /**
      * Dónde abrir un grupo que llega por `?grupo=`: su carrera dueña, retícula y semestre si el actor la ve; si no, la
-     * carrera con cupo que sí ve, en la retícula (la vigente primero) y el semestre donde está su materia. Null si no ve
-     * ninguna carrera donde está el grupo.
+     * carrera con cupo que sí ve, en la retícula (la vigente primero) y el semestre donde está su materia. Si no ve
+     * ninguna carrera donde está el grupo pero sí el grupo (lo imparte su departamento, D1/D2), «Por materia» con su
+     * materia. Null si no ve ni el grupo.
      *
-     * @return array{career: string, plan: string, semester: string}|null
+     * @return array{view: 'semester', career: string, plan: string, semester: string}|array{view: 'subject', subject: string}|null
      */
     public function entryOf(Actor $actor, Term $term, Campus $campus, Modality $modality, Group $group): ?array
     {
         $career = $this->visibleCareerOf($actor, $term, $campus, $modality, $group);
 
         if ($career === null) {
-            return null;
+            return $this->sees($actor, $term, $campus, $group) ? ['view' => 'subject', 'subject' => $group->subject_id] : null;
         }
 
         if ($career === $group->owner_career_id) {
-            return ['career' => $career, 'plan' => $group->study_plan_id, 'semester' => (string) $group->semester];
+            return ['view' => 'semester', 'career' => $career, 'plan' => $group->study_plan_id, 'semester' => (string) $group->semester];
         }
 
         $placement = StudyPlanSubject::query()
             ->join('study_plans', 'study_plans.id', '=', 'study_plan_subjects.study_plan_id')
             ->where('study_plans.career_id', $career)
-            ->where('study_plans.is_active', true)
+            ->whereIn('study_plans.id', $this->plansInUse->query())
             ->where('study_plan_subjects.subject_id', $group->subject_id)
             ->orderByDesc('study_plans.is_current')
             ->first(['study_plan_subjects.study_plan_id', 'study_plan_subjects.semester']);
 
-        return ['career' => $career, 'plan' => (string) $placement?->study_plan_id, 'semester' => (string) $placement?->semester];
+        return ['view' => 'semester', 'career' => $career, 'plan' => (string) $placement?->study_plan_id, 'semester' => (string) $placement?->semester];
     }
 
     /**
@@ -178,20 +178,69 @@ final class ScheduleEditorQuery
     public function placement(Group $group): array
     {
         $group->load(['subject' => fn (Relation $query) => $query->withTrashed(), 'sessions']);
-        $theory = $group->sessions->filter(fn (GroupSession $session): bool => $session->kind === SessionKind::Teoria)->sum('minutes');
 
         return [
             'label' => "{$group->subject->code} · {$group->code}",
-            'kind' => $group->subject->practice_hours > 0 && $theory >= $group->subject->theory_hours * 60 ? SessionKind::Practica : SessionKind::Teoria,
+            'kind' => SessionRules::nextKind($group),
             'minutes' => (int) $group->sessions->sum('minutes'),
             'required' => $group->subject->theory_hours + $group->subject->practice_hours,
         ];
     }
 
     /**
+     * Los días que la barra marca para colocar el grupo por patrón (D3; PS-01 y PS-03): los primeros días del perfil de
+     * su modalidad sin sesión del grupo, una hora por día, tantos como horas le faltan (a lo más, los días del perfil).
+     * Un grupo con todas sus horas no marca ninguno.
+     *
+     * @return list<int>
+     */
+    public function patternDays(Group $group): array
+    {
+        $placement = $this->placement($group);
+
+        return $this->pattern($group->term_id, $group->modality_id, $placement['required'] * 60 - $placement['minutes'], $group->sessions->pluck('day')->all());
+    }
+
+    /**
+     * El horario del grupo como lo edita su cajón (D4, «Cajón del grupo»): un renglón por horario, con las sesiones de
+     * las mismas horas, el mismo tipo y el mismo salón juntas y sus días en orden. Los renglones van por su primer día
+     * y su hora.
+     *
+     * @return list<array{days: list<int>, starts_at: string, ends_at: string, kind: string, room_id: ?string}>
+     */
+    public function scheduleRows(Group $group): array
+    {
+        $rows = [];
+
+        foreach ($group->sessions()->orderBy('day')->orderBy('starts_at')->get(['day', 'starts_at', 'ends_at', 'kind', 'room_id']) as $session) {
+            $snapshot = SessionRules::snapshot($session);
+            $key = implode('|', [$snapshot['starts_at'], $snapshot['ends_at'], $snapshot['kind'], $snapshot['room_id'] ?? '']);
+            $rows[$key] ??= ['days' => [], ...array_diff_key($snapshot, ['day' => true])];
+            $rows[$key]['days'][] = $session->day;
+        }
+
+        $rows = array_values($rows);
+        usort($rows, fn (array $a, array $b): int => [$a['days'][0], $a['starts_at']] <=> [$b['days'][0], $b['starts_at']]);
+
+        return $rows;
+    }
+
+    /**
+     * patternDays() de un grupo del semestre con lo que el tablero ya leyó (SemesterBoardQuery), sin otra consulta: lo
+     * que la página marca al elegirlo.
+     *
+     * @param  array<string, mixed>  $group
+     * @return list<int>
+     */
+    public function patternDaysOf(Term $term, array $group): array
+    {
+        return $this->pattern($term->id, $group['modality_id'], (int) round(($group['required_hours'] - $group['placed_hours']) * 60), array_column($group['sessions'], 'day'));
+    }
+
+    /**
      * La carrera, la retícula y el semestre de la selección, y el semestre del tablero; una vez por petición.
      *
-     * @param  array{career: string, plan: string, semester: string}  $selection
+     * @param  array{career: string, plan: string, semester: string, via?: string}  $selection  con `via` (el grupo elegido en «Por materia»), el semestre es el de su carrera dueña
      * @return array{message: ?string, career: ?Career, plans: list<array<string, mixed>>, plan: ?StudyPlan, semesters: list<array<string, mixed>>, semester: int, board: ?array<string, mixed>}
      */
     public function semester(Actor $actor, Term $term, Campus $campus, Modality $modality, array $selection): array
@@ -206,13 +255,13 @@ final class ScheduleEditorQuery
      * Con los grupos del semestre en cada campus de la modalidad (`campusCounts`, la cifra de cada botón de campus).
      *
      * @param  Modality  $modality  la de la página: sus grupos y la semana de un semestre sin grupos
-     * @param  array{career: string, plan: string, semester: string, group: string, view: string, teacher: string, room: string}  $selection
+     * @param  array{career: string, plan: string, semester: string, via?: string, group: string, view: string, teacher: string, room: string}  $selection
      * @return array<string, mixed>
      */
     public function editor(Actor $actor, Term $term, Campus $campus, Modality $modality, array $selection): array
     {
         $careers = $this->careers($actor, $term, $campus, $modality);
-        $semester = $this->semester($actor, $term, $campus, $modality, ['career' => $selection['career'], 'plan' => $selection['plan'], 'semester' => $selection['semester']]);
+        $semester = $this->semester($actor, $term, $campus, $modality, array_intersect_key($selection, array_flip(['career', 'plan', 'semester', 'via'])));
         $base = ['careers' => $careers, ...$semester];
 
         if ($semester['board'] === null) {
@@ -222,7 +271,7 @@ final class ScheduleEditorQuery
         $board = $semester['board'];
         $campusCounts = app(SemesterBoardQuery::class, ['validator' => $this->validator])->campusCounts($term, $modality, $semester['career'], $semester['plan'], $semester['semester']);
         $groups = array_column($board['groups'], null, 'id');
-        $selected = $selection['view'] === 'semestre' ? ($groups[$selection['group']] ?? null) : null;
+        $selected = in_array($selection['view'], ['semestre', 'materia'], true) ? ($groups[$selection['group']] ?? null) : null;
         $chains = array_flip(array_values(array_unique(array_map(fn (array $group): string => $group['subject']['id'], $board['groups']))));
         $teacherOptions = $this->teacherOptions($board['groups']);
         $roomOptions = $this->roomOptions($board['groups']);
@@ -235,7 +284,7 @@ final class ScheduleEditorQuery
 
         $grid = WeekGrid::of($this->profileOf($term, $board['groups'], $selected, $modality))->covering([...$items, ...array_merge(...array_values($bands))]);
         $laid = $grid->lay($items);
-        $cells = $grid->cells($selected === null ? null : $this->fit($term, $campus, $selected['id']), self::UNSAVEABLE);
+        $cells = $grid->cells($selected === null ? null : $this->fit($term, $campus, $selected['id']), SessionRules::physicalRules(), $laid);
         $canPlace = $selected !== null && $selected['can']['editSessions'];
         $conflicts = $this->conflicts($board, $groups, $grid);
         $days = array_column($grid->days, 'day');
@@ -308,21 +357,17 @@ final class ScheduleEditorQuery
     {
         $withTrashed = fn (Relation $query) => $query->withTrashed();
         $session = KeyLookup::find(GroupSession::query()
-            ->with(['group', 'group.subject' => $withTrashed, 'group.subject.department' => $withTrashed, 'group.teacher' => $withTrashed, 'group.ownerCareer' => $withTrashed, 'room' => $withTrashed]), $sessionId);
+            ->with(['group', 'group.subject' => $withTrashed, 'group.subject.department' => $withTrashed, 'group.teachingDepartment' => $withTrashed, 'group.teacher' => $withTrashed, 'group.ownerCareer' => $withTrashed, 'room' => $withTrashed]), $sessionId);
 
         if ($session === null || $session->group->term_id !== $term->id || $session->group->campus_id !== $campus->id) {
             return null;
         }
 
         $group = $session->group;
-        $gate = Gate::forUser($actor->user());
         $violations = $this->validator->validateGroup($group)->violations();
         $mine = array_values(array_filter($violations, fn (Violation $violation): bool => ($violation->related['session_id'] ?? null) === $session->id));
         $groupWide = array_values(array_filter($violations, fn (Violation $violation): bool => ! isset($violation->related['session_id'])));
-        $blocked = $this->editability->blockedReasons([$group])[$group->id];
         $grid = WeekGrid::of($this->validator->stateFor($group->term_id, $group->modality_id)->profile($group->modality_id));
-        $department = $group->subject->department?->name ?? $group->subject->department?->code;
-        $editCampuses = SemesterBoardQuery::editableCampusesElsewhere($actor, $group);
 
         return [
             'id' => $session->id,
@@ -332,11 +377,10 @@ final class ScheduleEditorQuery
             'kind' => $session->kind->value,
             'updated_at' => (string) $session->updated_at?->getTimestamp(),
             'room' => $session->room?->code,
-            'group' => ['id' => $group->id, 'label' => "{$group->subject->code} · {$group->code}", 'subject' => $group->subject->name, 'teacher' => $group->teacher?->name],
+            'group' => ['id' => $group->id, 'label' => "{$group->subject->code} · {$group->code}", 'subject' => $group->subject->name, 'subject_id' => $group->subject_id, 'teacher' => $group->teacher?->name, 'teacher_id' => $group->teacher_id],
             'hard' => array_map(self::plain(...), array_values(array_filter($mine, self::isHard(...)))),
             'soft' => array_map(self::plain(...), array_values(array_filter([...$mine, ...$groupWide], fn (Violation $violation): bool => ! self::isHard($violation)))),
-            'editReason' => $blocked ?? ($gate->allows('editSessions', $group) ? null : $this->readOnlyReason($group->ownerCareer?->code ?? 'su carrera', $department, $editCampuses)),
-            'roomReason' => $blocked === null && $gate->allows('assignRoom', $group) ? null : "Lo asigna el jefe o el jefe de proyecto docente de {$department}",
+            ...$this->groupEditing($actor, $group),
             'days' => array_map(fn (array $day): array => ['id' => (string) $day['day'], 'name' => $day['name']], $grid->days),
             'starts' => $this->timeOptions(array_column($grid->blocks, 'starts_at'), Clock::of($session->starts_at)),
             'ends' => $this->timeOptions(array_column($grid->blocks, 'ends_at'), Clock::of($session->ends_at)),
@@ -344,31 +388,66 @@ final class ScheduleEditorQuery
     }
 
     /**
-     * El cajón de un grupo: su materia, quién imparte, capacidad, docente y sesiones, y sus horas.
+     * Por qué el actor no acomoda las sesiones del grupo (`editReason`: la carga que no se edita, o quiénes las acomodan)
+     * y por qué no le pone salón (`roomReason`: quiénes lo asignan); null si puede. GD-01: lo acomoda y le pone salón el
+     * departamento que imparte el grupo, no el de su materia.
+     *
+     * @return array{editReason: ?string, roomReason: ?string}
+     */
+    public function groupEditing(Actor $actor, Group $group): array
+    {
+        $withTrashed = fn (Relation $query) => $query->withTrashed();
+        $group->loadMissing(['subject' => $withTrashed, 'subject.department' => $withTrashed, 'teachingDepartment' => $withTrashed, 'ownerCareer' => $withTrashed]);
+        $gate = Gate::forUser($actor->user());
+        $blocked = $this->editability->blockedReasons([$group])[$group->id];
+        $teaching = $group->teachingDepartment ?? $group->subject->department;
+        $department = $teaching?->name ?? $teaching?->code;
+
+        return [
+            'editReason' => $blocked ?? ($gate->allows('editSessions', $group) ? null
+                : $this->readOnlyReason($group->ownerCareer?->code ?? 'su carrera', $department, SemesterBoardQuery::editableCampusesElsewhere($actor, $group))),
+            'roomReason' => $blocked === null && $gate->allows('assignRoom', $group) ? null : "Lo asigna el jefe o el jefe de proyecto docente de {$department}",
+        ];
+    }
+
+    /**
+     * El cajón de un grupo: su materia, quién imparte, capacidad, docente y sesiones (con su día), sus horas y la semana
+     * del perfil de su modalidad (días e inicios y fines de sus bloques) para su horario (D4).
      *
      * @return array<string, mixed>
      */
     public function groupPanel(Group $group): array
     {
         $withTrashed = fn (Relation $query) => $query->withTrashed();
-        $group->load(['modality' => $withTrashed, 'subject' => $withTrashed, 'subject.department' => $withTrashed, 'teacher' => $withTrashed, 'sessions' => fn (Relation $query) => $query->orderBy('day')->orderBy('starts_at'), 'sessions.room' => $withTrashed]);
-        $short = array_column(WeekGrid::of($group->modality->profile)->days, 'short', 'day');
+        $group->load(['modality' => $withTrashed, 'subject' => $withTrashed, 'subject.department' => $withTrashed, 'teachingDepartment' => $withTrashed, 'teacher' => $withTrashed, 'sessions' => fn (Relation $query) => $query->orderBy('day')->orderBy('starts_at'), 'sessions.room' => $withTrashed]);
+        $grid = WeekGrid::of($group->modality->profile);
+        $short = array_column($grid->days, 'short', 'day');
 
         return [
             'id' => $group->id,
             'code' => "{$group->subject->code} · {$group->code}",
+            'subjectCode' => $group->subject->code,
+            'groupCode' => $group->code,
+            'subjectId' => $group->subject_id,
             'subject' => $group->subject->name,
-            'department' => trim(($group->subject->department?->code ?? '').' · '.($group->subject->department?->name ?? ''), ' ·'),
+            'career' => $group->owner_career_code,
+            'careerName' => $group->owner_career_name,
+            'semester' => $group->semester,
+            'department' => trim((($group->teachingDepartment ?? $group->subject->department)?->code ?? '').' · '.(($group->teachingDepartment ?? $group->subject->department)?->name ?? ''), ' ·'),
             'capacity' => $group->capacity,
             'teacher' => $group->teacher?->name,
+            'teacherId' => $group->teacher_id,
             'placed' => WeekGrid::hours((int) $group->sessions->sum('minutes')),
             'required' => $group->subject->theory_hours + $group->subject->practice_hours,
+            'grid' => ['days' => $grid->days, 'starts' => array_column($grid->blocks, 'starts_at'), 'ends' => array_column($grid->blocks, 'ends_at')],
             'sessions' => $group->sessions->map(fn (GroupSession $session): array => [
                 'id' => $session->id,
+                'weekday' => $session->day,
                 'day' => $short[$session->day] ?? (string) $session->day,
                 'hours' => WeekGrid::range(Clock::of($session->starts_at), Clock::of($session->ends_at)),
                 'kind' => $session->kind->label(),
                 'room' => $session->room?->code,
+                'roomId' => $session->room_id,
             ])->all(),
         ];
     }
@@ -476,6 +555,10 @@ final class ScheduleEditorQuery
         $careers = $this->careers($actor, $term, $campus, $modality);
         $empty = ['message' => null, 'career' => null, 'plans' => [], 'plan' => null, 'semesters' => [], 'semester' => 0, 'board' => null];
 
+        if (array_key_exists('via', $selection)) {
+            return $this->resolveViaGroup($actor, $term, $campus, $modality, $selection['via'], $careers) ?? $empty;
+        }
+
         if ($selection['career'] === '' && $careers === []) {
             return [...$empty, 'message' => 'Este campus no ofrece carreras cuyos horarios puedas ver.'];
         }
@@ -495,6 +578,46 @@ final class ScheduleEditorQuery
         $board = app(SemesterBoardQuery::class, ['validator' => $this->validator])->for($term, $campus, $modality, $career, $plan, $semester, $actor);
 
         return [...$empty, 'career' => $career, 'plans' => $plans, 'plan' => $plan, 'semesters' => $semesters, 'semester' => $semester, 'board' => $board];
+    }
+
+    /**
+     * El semestre de un grupo que se abre desde «Por materia» (D2): su carrera dueña, su retícula y su semestre, aunque el
+     * actor no vea esa carrera por puesto, si su departamento imparte el grupo (DepartmentSubjectsQuery::teaches) o ve la
+     * carrera. Sin grupo, o uno que no puede ver, no hay semana (null).
+     *
+     * @param  list<array{id: string, code: string, name: string}>  $careers
+     * @return array<string, mixed>|null
+     */
+    private function resolveViaGroup(Actor $actor, Term $term, Campus $campus, Modality $modality, string $groupId, array $careers): ?array
+    {
+        $group = $groupId === '' ? null : $this->groupInTerm($term, $groupId);
+
+        if ($group === null || $group->campus_id !== $campus->id || $group->modality_id !== $modality->id
+            || (! in_array($group->owner_career_id, array_column($careers, 'id'), true) && ! app(DepartmentSubjectsQuery::class)->teaches($actor, $term, $campus, $modality, $group->id))) {
+            return null;
+        }
+
+        $career = KeyLookup::findOrFail(Career::query()->withTrashed(), $group->owner_career_id);
+        $plans = $this->navigation->plans($career, $term, $campus, $modality);
+        $plan = $this->navigation->planOrFail($career, $group->study_plan_id, $term, $campus, $modality);
+        $semesters = $this->navigation->semesters($plan, $term, $campus, $modality);
+        $semester = (int) $group->semester;
+        $board = app(SemesterBoardQuery::class, ['validator' => $this->validator])->for($term, $campus, $modality, $career, $plan, $semester, $actor);
+
+        return ['message' => null, 'career' => $career, 'plans' => $plans, 'plan' => $plan, 'semesters' => $semesters, 'semester' => $semester, 'board' => $board];
+    }
+
+    /**
+     * Los primeros días del perfil de la modalidad sin sesión del grupo, uno por hora que le falta (PS-01, PS-03).
+     *
+     * @param  list<int>  $taken  los días donde el grupo ya tiene sesión
+     * @return list<int>
+     */
+    private function pattern(string $termId, string $modalityId, int $missingMinutes, array $taken): array
+    {
+        $days = $this->validator->stateFor($termId, $modalityId)->profile($modalityId)->days;
+
+        return array_slice(array_values(array_diff($days, $taken)), 0, (int) ceil(max(0, $missingMinutes) / 60));
     }
 
     /**
@@ -535,9 +658,10 @@ final class ScheduleEditorQuery
         foreach ($board['groups'] as $group) {
             foreach ($group['sessions'] as $session) {
                 $items[] = [
-                    ...$this->item($session, $group['id'], "{$group['subject']['code']} · {$group['code']}", $chains[$group['subject']['id']]),
+                    ...$this->item($session, $group['id'], $group['subject']['code'], $group['code'], $chains[$group['subject']['id']]),
                     'room' => $session['room']['code'] ?? null,
                     'roomless' => $session['room'] === null,
+                    'assigned' => $group['teacher'] !== null,
                     'rules' => $this->hardRules($board['violations']['sessions'][$session['id']] ?? []),
                     'mine' => $selected !== null && $selected['id'] === $group['id'],
                     'dim' => $selected !== null && $selected['id'] !== $group['id'],
@@ -570,9 +694,10 @@ final class ScheduleEditorQuery
         foreach ($schedule['sessions'] as $session) {
             $own = $groups[$session['group_id']] ?? null;
             $items[] = [
-                ...$this->item($session, $session['group_id'], "{$session['subject_code']} · {$session['group_code']}", $own === null ? null : $chains[$own['subject']['id']]),
+                ...$this->item($session, $session['group_id'], $session['subject_code'], $session['group_code'], $own === null ? null : $chains[$own['subject']['id']]),
                 'room' => $session['room']['code'] ?? null,
                 'roomless' => $own !== null && $session['room'] === null,
+                'assigned' => $own !== null,
                 'note' => $session['campus_id'] === $campus->id ? null : $session['campus_name'],
                 'noteIcon' => 'o-map-pin',
                 'open' => $own !== null,
@@ -617,9 +742,10 @@ final class ScheduleEditorQuery
         foreach ($schedule['sessions'] as $session) {
             $own = $groups[$session['group_id']] ?? null;
             $items[] = [
-                ...$this->item($session, $session['group_id'], "{$session['subject_code']} · {$session['group_code']}", $own === null ? null : $chains[$own['subject']['id']]),
+                ...$this->item($session, $session['group_id'], $session['subject_code'], $session['group_code'], $own === null ? null : $chains[$own['subject']['id']]),
                 'note' => $session['teacher'] ?? 'Sin docente',
                 'noteIcon' => 'o-user',
+                'assigned' => $own !== null && ($session['teacher'] ?? null) !== null,
                 'open' => $own !== null,
                 'external' => $own === null,
             ];
@@ -643,12 +769,13 @@ final class ScheduleEditorQuery
     }
 
     /**
-     * Lo común de una sesión en la semana.
+     * Lo común de una sesión en la semana: «CLAVE · grupo» y, para el carril estrecho (D5), la clave corta, sin el
+     * prefijo de la materia («0904 · A»).
      *
      * @param  array{id: string, day: int, starts_at: string, ends_at: string, kind: SessionKind}  $session
      * @return array<string, mixed>
      */
-    private function item(array $session, string $groupId, string $title, ?int $chain): array
+    private function item(array $session, string $groupId, string $subjectCode, string $groupCode, ?int $chain): array
     {
         return [
             'id' => $session['id'],
@@ -657,11 +784,14 @@ final class ScheduleEditorQuery
             'starts_at' => $session['starts_at'],
             'ends_at' => $session['ends_at'],
             'hours' => WeekGrid::range($session['starts_at'], $session['ends_at']),
-            'title' => $title,
+            'title' => "{$subjectCode} · {$groupCode}",
+            'shortCode' => Str::afterLast($subjectCode, '-'),
+            'groupCode' => $groupCode,
             'kind' => $session['kind'],
             'chain' => $chain,
             'room' => null,
             'roomless' => false,
+            'assigned' => false,
             'note' => null,
             'noteIcon' => null,
             'rules' => [],
@@ -727,7 +857,7 @@ final class ScheduleEditorQuery
                 $session = is_string($sessionId) ? ($sessions[$sessionId] ?? null) : null;
                 $found[$pair === null ? $violation->key() : $violation->rule.'|'.implode('|', $pair)] ??= [
                     'rule' => $violation->rule,
-                    'hard' => $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, self::TOTALS, true),
+                    'hard' => $violation->severity === ConflictSeverity::Hard,
                     'message' => $violation->message,
                     'session' => $session === null ? null : $session['id'],
                     'group' => (string) $groupId,
@@ -859,7 +989,7 @@ final class ScheduleEditorQuery
 
     private static function isHard(Violation $violation): bool
     {
-        return $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, self::TOTALS, true);
+        return $violation->severity === ConflictSeverity::Hard;
     }
 
     /**
@@ -885,7 +1015,7 @@ final class ScheduleEditorQuery
     {
         return array_values(array_unique(array_map(
             fn (Violation $violation): string => $violation->rule,
-            array_filter($violations, fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard && ! in_array($violation->rule, self::TOTALS, true)),
+            array_filter($violations, fn (Violation $violation): bool => $violation->severity === ConflictSeverity::Hard),
         )));
     }
 }
