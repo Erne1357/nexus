@@ -5,6 +5,7 @@ namespace App\Modules\Core\Observability;
 use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use RuntimeException;
 
 /**
  * Programa un comando de Artisan para que corra dentro del proceso de `schedule:run`.
@@ -18,7 +19,12 @@ final class ScheduledCommand
 {
     public static function named(string $command): CallbackEvent
     {
-        // El nombre es también la llave del candado de withoutOverlapping(); `false` es para el scheduler un código de error.
-        return Schedule::call(fn (): bool => Artisan::call($command) === 0)->name($command);
+        // El nombre es también la llave del candado de withoutOverlapping().
+        return Schedule::call(function () use ($command): void {
+            // Con `return false` el scheduler reportaría «Scheduled command [] failed», sin decir cuál.
+            if (($code = Artisan::call($command)) !== 0) {
+                throw new RuntimeException("El comando programado {$command} terminó con código {$code}.");
+            }
+        })->name($command);
     }
 }

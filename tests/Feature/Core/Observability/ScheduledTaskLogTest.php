@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule as Schedules;
 
@@ -84,7 +85,7 @@ it('escribe task.failed como error y reporta la excepción del comando, no solo 
         ->and($calls[0]['context']['outcome'])->toBe('failed');
 });
 
-it('un comando que termina con código de error deja una sola línea, task.failed', function () {
+it('un comando que termina con código de error deja una sola línea, task.failed, y reporta cuál fue', function () {
     Exceptions::fake();
     $calls = taskLines();
     Artisan::command('staffing:obs-exit', fn (): int => 3);
@@ -93,6 +94,7 @@ it('un comando que termina con código de error deja una sola línea, task.faile
     $this->artisan('schedule:run');
 
     expect(array_column($calls->getArrayCopy(), 'message'))->toBe(['task.failed']);
+    Exceptions::assertReported(fn (RuntimeException $e): bool => str_contains($e->getMessage(), 'staffing:obs-exit terminó con código 3'));
 });
 
 it('un comando que falla suelta su candado y no impide que corran los demás', function () {
@@ -108,6 +110,37 @@ it('un comando que falla suelta su candado y no impide que corran los demás', f
     $this->artisan('schedule:run');
 
     expect(array_column($calls->getArrayCopy(), 'message'))->toBe(['task.failed', 'task.done', 'task.failed', 'task.done']);
+});
+
+it('cada tarea empieza con su propio estado de petición, aunque compartan proceso', function () {
+    $calls = taskLines();
+    app()->scoped('obs.state', fn (): stdClass => new stdClass);
+    $seen = [];
+    Artisan::command('staffing:obs-first', function () use (&$seen): void {
+        $seen[] = app('obs.state');
+        Context::add('obs_leak', 'x');
+        Http::get('https://solver.test/health');
+    });
+    Artisan::command('staffing:obs-second', function () use (&$seen): void {
+        $seen[] = app('obs.state');
+        $seen[] = Context::get('obs_leak');
+    });
+    Http::fake(function () {
+        usleep(1000);
+
+        return Http::response();
+    });
+    onlySchedule(function (): void {
+        ScheduledCommand::named('staffing:obs-first')->everyMinute();
+        ScheduledCommand::named('staffing:obs-second')->everyMinute();
+    });
+
+    $this->artisan('schedule:run');
+
+    expect($seen[1])->not->toBe($seen[0])
+        ->and($seen[2])->toBeNull()
+        ->and($calls[0]['context']['external_ms'])->toBeGreaterThan(0)
+        ->and($calls[1]['context']['external_ms'])->toEqual(0);
 });
 
 it('lo que se salta por traslape no dice que corrió', function () {

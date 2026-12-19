@@ -7,6 +7,7 @@ use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Str;
 
 /**
@@ -16,6 +17,11 @@ final class LogScheduledTask
 {
     public function starting(ScheduledTaskStarting $event): void
     {
+        // Las tareas de un minuto comparten proceso: cada una empieza sin los `scoped` de la anterior (RuleConfig,
+        // RoleAccess…), como hace el worker de la cola entre jobs. Context también es `scoped`, así que esto va primero.
+        app()->forgetScopedInstances();
+        Facade::clearResolvedInstances();
+
         // Un id por corrida: el Context viaja con los jobs que encole, que sin él salían sin `request_id`.
         Context::add('request_id', (string) Str::uuid7());
         Context::add('module', CanonicalLog::moduleOfTask($this->name($event->task)));
