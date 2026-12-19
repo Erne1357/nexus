@@ -25,7 +25,7 @@ final class CanonicalLog
 
     /** @var list<string> */
     public const array JOB_KEYS = [
-        'request_id', 'job', 'queue', 'attempt', 'queue_wait_ms', 'duration_ms', 'db_ms', 'module', 'outcome',
+        'request_id', 'job', 'queue', 'attempt', 'queue_wait_ms', 'duration_ms', 'db_ms', 'external_ms', 'module', 'outcome',
     ];
 
     public static function levelFor(int $status, float $durationMs): string
@@ -91,6 +91,8 @@ final class CanonicalLog
             'queue_wait_ms' => $metrics->queueWaitMs(),
             'duration_ms' => $duration,
             'db_ms' => round($metrics->dbMs(), 2),
+            // El motor y el correo por Microsoft Graph solo corren en la cola: su tiempo externo solo se ve aquí.
+            'external_ms' => round($metrics->externalMs(), 2),
             'module' => Context::get('module', 'core'),
             'outcome' => $outcome,
         ]);

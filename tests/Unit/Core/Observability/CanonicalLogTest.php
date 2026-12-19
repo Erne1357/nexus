@@ -15,7 +15,7 @@ it('fija la lista blanca de la línea por petición y por job', function () {
     expect(CanonicalLog::REQUEST_KEYS)->toBe([
         'request_id', 'method', 'route', 'module', 'livewire', 'status', 'duration_ms', 'db_ms', 'db_queries', 'external_ms', 'user_id', 'role', 'release',
     ])->and(CanonicalLog::JOB_KEYS)->toBe([
-        'request_id', 'job', 'queue', 'attempt', 'queue_wait_ms', 'duration_ms', 'db_ms', 'module', 'outcome',
+        'request_id', 'job', 'queue', 'attempt', 'queue_wait_ms', 'duration_ms', 'db_ms', 'external_ms', 'module', 'outcome',
     ]);
 });
 

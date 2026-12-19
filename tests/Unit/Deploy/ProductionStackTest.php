@@ -21,6 +21,19 @@ function deployServices(string $file): array
     return deployFile($file)['services'];
 }
 
+/**
+ * Los servicios que corren en producción: los de compose.yaml con lo que les cambia compose.prod.yaml, sin los de solo
+ * desarrollo.
+ *
+ * @return array<string, array<string, mixed>>
+ */
+function runningServices(): array
+{
+    $services = array_replace_recursive(deployServices('compose.yaml'), deployServices('compose.prod.yaml'));
+
+    return array_filter($services, fn (array $service): bool => ! in_array('dev-only', (array) ($service['profiles'] ?? []), true));
+}
+
 it('fija por tag y digest toda imagen de terceros del stack de producción', function (string $file) {
     foreach (deployServices($file) as $name => $service) {
         $image = $service['image'] ?? null;
@@ -261,10 +274,19 @@ it('rota los registros con margen para que el lector de logs pueda caerse unas h
     // Con 5 × 10 MB, un par de horas de pico sin Alloy perdían líneas (ADR-0041).
     expect($file['x-logging']['options'])->toBe(['max-size' => '50m', 'max-file' => '5']);
 
-    foreach ($file['services'] as $name => $service) {
-        if (isset($service['logging'])) {
-            expect($service['logging'])->toBe($file['x-logging'], "{$name} rota sus registros con otra configuración");
-        }
+    foreach (runningServices() as $name => $service) {
+        expect($service['logging'] ?? null)->toBe($file['x-logging'], "{$name} no rota sus registros como los demás");
+    }
+});
+
+it('escribe en JSON todo servicio que corre con la imagen de la app, también los que se agreguen', function () {
+    $app = array_filter(runningServices(), fn (array $service): bool => str_contains($service['image'] ?? '', 'APP_IMAGE'));
+
+    expect(array_keys($app))->toContain('app-blue', 'app-green', 'queue', 'scheduler');
+
+    foreach ($app as $name => $service) {
+        expect($service['environment']['LOG_CHANNEL'] ?? null)->toBe('stderr', "{$name} no escribe a stderr")
+            ->and($service['environment']['LOG_STDERR_FORMATTER'] ?? null)->toBe('Monolog\Formatter\JsonFormatter', "{$name} no escribe en JSON");
     }
 });
 

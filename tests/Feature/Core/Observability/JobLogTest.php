@@ -6,6 +6,7 @@ use Illuminate\Contracts\Queue\Job;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Queue\Events\JobTimedOut;
 use Illuminate\Queue\InteractsWithQueue;
@@ -13,7 +14,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification as Notifications;
 
 /*
 | Fase 2b: cada job de la cola deja una línea `job.done` o `job.failed` con la lista blanca JOB_KEYS. La cola de las
@@ -203,4 +206,61 @@ it('un timeout de un job que ya quedó fallido no suma otra línea', function ()
     Event::dispatch(new JobTimedOut('redis', $job, 60));
 
     expect($calls)->toBeEmpty();
+});
+
+class JobLogCallsOut implements ShouldQueue
+{
+    use Dispatchable, Queueable;
+
+    public function handle(): void
+    {
+        Http::get('https://solver.test/health');
+    }
+}
+
+it('external_ms dice cuánto de un job fueron llamadas salientes: el motor y el correo solo corren en la cola', function () {
+    Http::fake();
+    $calls = jobLines();
+
+    JobLogProbe::dispatch()->onConnection('inline');
+    JobLogCallsOut::dispatch()->onConnection('inline');
+
+    expect($calls)->toHaveCount(2)
+        ->and($calls[0]['context']['external_ms'])->toEqual(0)
+        ->and($calls[1]['context']['external_ms'])->toBeGreaterThan(0);
+});
+
+class JobLogEvent {}
+
+class JobLogListener implements ShouldQueue
+{
+    public string $connection = 'inline';
+
+    public function handle(JobLogEvent $event): void {}
+}
+
+class JobLogChannel
+{
+    public function send(object $notifiable, Notification $notification): void {}
+}
+
+class JobLogNotice extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    /** @return list<string> */
+    public function via(): array
+    {
+        return [JobLogChannel::class];
+    }
+}
+
+it('un listener y una notificación en cola salen con su propia clase y no con la envoltura del framework', function () {
+    $calls = jobLines();
+    Event::listen(JobLogEvent::class, JobLogListener::class);
+
+    Event::dispatch(new JobLogEvent);
+    Notifications::route(JobLogChannel::class, 'x')->notify((new JobLogNotice)->onConnection('inline'));
+
+    expect(array_column(array_column($calls->getArrayCopy(), 'context'), 'job'))->toBe([JobLogListener::class, JobLogNotice::class]);
 });
