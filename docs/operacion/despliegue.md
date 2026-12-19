@@ -22,7 +22,7 @@ El deployer corre `docker compose` desde la carpeta de cada release (`/opt/nexus
 | `app-blue`, `app-green` | Laravel + Octane, dos colores idénticos; uno atiende y el otro queda detenido con la versión anterior | No |
 | `migrate` | Migraciones, de un solo uso, antes de arrancar el color nuevo | No |
 | `queue` | Worker de colas (misma imagen que la app) | No |
-| `scheduler` | Lo programado (`schedule:work`): la limpieza de exportes y los latidos de `/health` | No |
+| `scheduler` | Lo programado (`schedule:work`): el reloj de las selecciones de carga, la limpieza de exportes, los correos de puesto en espera y los latidos de `/health`. Cada tarea deja una línea `task.done` o `task.failed` | No |
 | `solver` | Motor de horarios | No |
 | `postgres` | Base de datos (volumen `postgres-data`) | No |
 | `valkey` | Caché, sesiones y colas (volumen `valkey-data`) | No |

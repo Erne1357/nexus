@@ -219,15 +219,20 @@ class JobLogCallsOut implements ShouldQueue
 }
 
 it('external_ms dice cuánto de un job fueron llamadas salientes: el motor y el correo solo corren en la cola', function () {
-    Http::fake();
+    Http::fake(function () {
+        usleep(1000);
+
+        return Http::response();
+    });
     $calls = jobLines();
 
-    JobLogProbe::dispatch()->onConnection('inline');
+    // El que no llama va después: lo del anterior no se le suma.
     JobLogCallsOut::dispatch()->onConnection('inline');
+    JobLogProbe::dispatch()->onConnection('inline');
 
     expect($calls)->toHaveCount(2)
-        ->and($calls[0]['context']['external_ms'])->toEqual(0)
-        ->and($calls[1]['context']['external_ms'])->toBeGreaterThan(0);
+        ->and($calls[0]['context']['external_ms'])->toBeGreaterThan(0)
+        ->and($calls[1]['context']['external_ms'])->toEqual(0);
 });
 
 class JobLogEvent {}

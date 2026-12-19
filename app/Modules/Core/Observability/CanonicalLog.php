@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Una línea por petición (`request.done`) y una por intento de job (`job.done` | `job.released` | `job.retry` |
- * `job.failed`).
+ * Una línea por petición (`request.done`), una por intento de job (`job.done` | `job.released` | `job.retry` |
+ * `job.failed`) y una por tarea programada (`task.done` | `task.failed`).
  *
  * Regla: sin datos personales, solo ids. Ni la URI con valores, ni la query, ni nombres, ni correos: la ruta sale por
  * su nombre o su plantilla, y las claves son las de estas listas y ninguna más.
@@ -26,6 +26,11 @@ final class CanonicalLog
     /** @var list<string> */
     public const array JOB_KEYS = [
         'request_id', 'job', 'queue', 'attempt', 'queue_wait_ms', 'duration_ms', 'db_ms', 'external_ms', 'module', 'outcome',
+    ];
+
+    /** @var list<string> */
+    public const array TASK_KEYS = [
+        'request_id', 'task', 'duration_ms', 'db_ms', 'external_ms', 'module', 'outcome',
     ];
 
     public static function levelFor(int $status, float $durationMs): string
@@ -92,6 +97,27 @@ final class CanonicalLog
             'duration_ms' => $duration,
             'db_ms' => round($metrics->dbMs(), 2),
             // El motor y el correo por Microsoft Graph solo corren en la cola: su tiempo externo solo se ve aquí.
+            'external_ms' => round($metrics->externalMs(), 2),
+            'module' => Context::get('module', 'core'),
+            'outcome' => $outcome,
+        ]);
+    }
+
+    /** `staffing:advance-selections` → `staffing`; lo que no lleva prefijo (los latidos de `/health`) es de Core. */
+    public static function moduleOfTask(string $task): string
+    {
+        return str_contains($task, ':') ? strstr($task, ':', true) : 'core';
+    }
+
+    public function task(string $task, string $outcome): void
+    {
+        $metrics = app(OperationMetrics::class);
+
+        Log::log($outcome === 'failed' ? 'error' : 'info', 'task.'.$outcome, [
+            'request_id' => Context::get('request_id'),
+            'task' => $task,
+            'duration_ms' => round($metrics->elapsedMs(), 2),
+            'db_ms' => round($metrics->dbMs(), 2),
             'external_ms' => round($metrics->externalMs(), 2),
             'module' => Context::get('module', 'core'),
             'outcome' => $outcome,

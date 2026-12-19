@@ -103,6 +103,7 @@ use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
 use App\Modules\Core\Observability\LogJobOutcome;
+use App\Modules\Core\Observability\LogScheduledTask;
 use App\Modules\Core\Observability\OperationMetrics;
 use App\Modules\Core\Policies\ActivityPolicy;
 use App\Modules\Core\Position\PositionPanels;
@@ -124,6 +125,9 @@ use App\Modules\Core\View\DrawerIds;
 use Closure;
 use GuzzleHttp\Promise\Create;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\ScheduledTaskFailed;
+use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Events\QueryExecuted;
@@ -427,6 +431,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Event::listen(JobFailed::class, [LogJobOutcome::class, 'failed']);
         Event::listen(JobReleasedAfterException::class, [LogJobOutcome::class, 'retry']);
         Event::listen(JobTimedOut::class, [LogJobOutcome::class, 'timedOut']);
+
+        // Y una por tarea programada.
+        Event::listen(ScheduledTaskStarting::class, [LogScheduledTask::class, 'starting']);
+        Event::listen(ScheduledTaskFinished::class, [LogScheduledTask::class, 'finished']);
+        Event::listen(ScheduledTaskFailed::class, [LogScheduledTask::class, 'failed']);
 
         // Se arma cuando ya arrancaron todos los módulos y antes de la primera petición, para que
         // Octane lo cree una vez por worker y no en cada petición.

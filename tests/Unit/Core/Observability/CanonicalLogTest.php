@@ -11,11 +11,13 @@ it('elige el nivel por estado y por duración', function (int $status, float $ms
     '5xx lenta' => [500, 1500.0, 'error'],
 ]);
 
-it('fija la lista blanca de la línea por petición y por job', function () {
+it('fija la lista blanca de la línea por petición, por job y por tarea programada', function () {
     expect(CanonicalLog::REQUEST_KEYS)->toBe([
         'request_id', 'method', 'route', 'module', 'livewire', 'status', 'duration_ms', 'db_ms', 'db_queries', 'external_ms', 'user_id', 'role', 'release',
     ])->and(CanonicalLog::JOB_KEYS)->toBe([
         'request_id', 'job', 'queue', 'attempt', 'queue_wait_ms', 'duration_ms', 'db_ms', 'external_ms', 'module', 'outcome',
+    ])->and(CanonicalLog::TASK_KEYS)->toBe([
+        'request_id', 'task', 'duration_ms', 'db_ms', 'external_ms', 'module', 'outcome',
     ]);
 });
 

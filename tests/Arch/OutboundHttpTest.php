@@ -10,7 +10,8 @@ it('ningún módulo llama por HTTP sin la fachada Http', function () {
     $offenders = [];
 
     foreach ((new Finder)->files()->in(dirname(__DIR__, 2).'/app')->name('*.php') as $file) {
-        if (preg_match('/\b(curl_init|curl_multi_init|fsockopen|stream_socket_client|SoapClient)\b|GuzzleHttp\\\\Client\b|Symfony\\\\Component\\\\HttpClient\b|\b(file_get_contents|fopen)\(\s*[\'"]https?:/', $file->getContents()) === 1) {
+        // Sin comentarios: nombrar una de estas funciones en uno no es llamarla.
+        if (preg_match('/\b(curl_init|curl_multi_init|fsockopen|stream_socket_client|SoapClient)\b|GuzzleHttp\\\\Client\b|Symfony\\\\Component\\\\HttpClient\b|\b(file_get_contents|fopen)\(\s*[\'"]https?:/', php_strip_whitespace($file->getRealPath())) === 1) {
             $offenders[] = $file->getRelativePathname();
         }
     }
