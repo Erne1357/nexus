@@ -8,6 +8,7 @@ use App\Modules\Core\Authorization\UnitTab;
 use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Http\Middleware\TagModule;
 use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Position\PendingWork;
@@ -61,7 +62,7 @@ abstract class ModuleServiceProvider extends ServiceProvider
         $alias = $this->moduleAlias();
 
         if (is_file($routes = $this->modulePath('Routes/web.php'))) {
-            Route::middleware('web')->group(fn () => $this->loadRoutesFrom($routes));
+            Route::middleware([TagModule::class.':'.$alias, 'web'])->group(fn () => $this->loadRoutesFrom($routes));
         }
 
         if (is_dir($migrations = $this->modulePath('Database/Migrations'))) {

@@ -110,6 +110,8 @@ return [
                 'stream' => 'php://stderr',
             ],
             'formatter' => env('LOG_STDERR_FORMATTER'),
+            // LogManager solo lo aplica si hay formatter; sin esto el JsonFormatter de producción omite el trace.
+            'formatter_with' => ['includeStacktraces' => true],
             'processors' => [PsrLogMessageProcessor::class],
         ],
 

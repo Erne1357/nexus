@@ -263,7 +263,7 @@ it('SEL-09 y §6.14: si el reloj corre 2 h tarde, la ronda extra empieza al meno
 
 it('el scheduler lo corre cada minuto sin encimarse, con un candado que vence a los 5 minutos', function () {
     $events = collect(app(Schedule::class)->events())
-        ->filter(fn (Event $event): bool => str_contains((string) $event->command, 'staffing:advance-selections'));
+        ->filter(fn (Event $event): bool => $event->description === 'staffing:advance-selections');
 
     expect($events)->toHaveCount(1)
         ->and($events->first()->expression)->toBe('* * * * *')
