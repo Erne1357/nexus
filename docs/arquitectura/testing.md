@@ -355,8 +355,8 @@ Desde el 23 de noviembre de 2026 (tarea 1.31, [ADR-0033](../decisiones/0033-desp
 
 | # | Escenario | Qué se exige |
 |---|---|---|
-| 1 | Primer arranque desde una base vacía + `db:seed` | `/health` sano con el release del paquete |
-| 2 | Despliegue de otra versión | El color cambia y **ninguna** petición falla |
+| 1 | Primer arranque desde una base vacía + `db:seed` | `/health` sano con el release del paquete; `/login` deja `request.done` en los registros con el `X-Request-Id` de su respuesta |
+| 2 | Despliegue de otra versión | El color cambia y **ninguna** petición falla; una ruta de prueba que falla (`smoke/error-route.php`) deja su excepción, con traza larga, en una sola línea JSON |
 | 3 | Una versión que no arranca | Código 6; producción no cambia; ninguna petición falla |
 | 4 | Un release que pide una variable nueva del `.env` | Código 5 con el nombre de la variable; nada cambia |
 | 5 | Un paquete alterado | Código 4 |

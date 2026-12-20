@@ -241,6 +241,15 @@ it('escribe los registros de producción en JSON', function (string $service) {
         ->toBe('Monolog\Formatter\JsonFormatter');
 })->with(['app-blue', 'app-green', 'queue', 'scheduler', 'migrate']);
 
+it('arranca Octane sin que interprete los registros de los workers, que son JSON', function () {
+    $dockerfile = file_get_contents(dirname(__DIR__, 3).'/Dockerfile');
+    $cmd = substr($dockerfile, (int) strrpos($dockerfile, "\nCMD "));
+
+    // Sin la opción, Octane descarta las líneas de Monolog (ADR-0041). Que lleguen lo comprueba prod-smoke.sh.
+    expect($cmd)->toContain('octane:frankenphp')
+        ->and($cmd)->toContain('--log-level=WARN');
+});
+
 it('pone un X-Request-Id propio en cada petición y lo deja en el registro de Caddy', function () {
     $caddyfile = file_get_contents(dirname(__DIR__, 3).'/docker/caddy/Caddyfile');
 
