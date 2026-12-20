@@ -151,4 +151,6 @@ USER app
 
 ENTRYPOINT ["entrypoint"]
 # OCTANE_WORKERS (compose.prod.yaml): `auto` = uno por núcleo. Durante un cambio de color corren dos instancias.
-CMD ["sh", "-c", "exec php artisan octane:frankenphp --host=0.0.0.0 --port=8000 --max-requests=1000 --workers=\"${OCTANE_WORKERS:-auto}\""]
+# --log-level: sin esa opción Octane interpreta cada línea que escriben los workers, espera el formato de Caddy y descarta los
+# registros JSON de Laravel (ADR-0041). WARN es el nivel que FrankenPHP ya usa fuera de local.
+CMD ["sh", "-c", "exec php artisan octane:frankenphp --host=0.0.0.0 --port=8000 --max-requests=1000 --log-level=WARN --workers=\"${OCTANE_WORKERS:-auto}\""]
