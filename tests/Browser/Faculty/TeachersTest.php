@@ -27,7 +27,7 @@ it('el jefe de SC da de alta un docente y lo ve en su lista', function () {
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->assertNotPresent('[data-menu-area="recursos_humanos"]') // MN-08: Docentes no va en el menú del jefe, pero la ruta abre
         ->navigate('/faculty/teachers')
         ->assertPathIs('/faculty/teachers')
@@ -108,7 +108,7 @@ it('el coordinador no ve el área de Recursos humanos', function () {
         ->fill('username', 'coord')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->assertNotPresent('[data-menu-area="recursos_humanos"]')
         ->assertNoJavaScriptErrors();
 });

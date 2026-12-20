@@ -618,6 +618,16 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
             ->and(MapElement::query()->where('kind', MapElementKind::Court)->sole()->attributes['sport'])->toBe('basketball');
     });
 
+    it('una cancha de voleibol se guarda con su deporte', function () {
+        $at = fn (array $meters): array => collect($meters)->map(fn (array $m): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$m)))->all();
+
+        Livewire::actingAs($this->admin)->test('facilities::components.map-element-form', ['tab' => 'areas', 'elementId' => null, 'parentId' => null])
+            ->set('form.kind', 'court')->set('form.name', 'Canchas de Volleyball')->set('form.sport', 'volleyball')
+            ->set('form.points', $at([[200, 100], [216, 100], [216, 108], [200, 108]]))->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::Court)->sole()->attributes['sport'])->toBe('volleyball');
+    });
+
     it('una entrada lejos de su edificio y un andador demasiado angosto son errores en su campo', function () {
         $building = MapElement::factory()->for($this->campus)->building()->create();
         $at = fn (array $meters): array => collect($meters)->map(fn (array $m): string => MapCoordinate::format(...app(MapProjection::class)->toLatLng(...$m)))->all();
@@ -671,7 +681,7 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
             ->set('form.kind', 'green')->set('form.sport', 'basketball')->call('saveElement')->assertHasNoErrors();
         expect($court->fresh())->kind->toBe(MapElementKind::Court)->and($court->fresh()->attributes['sport'])->toBe('basketball');
 
-        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green', 'planter'])
+        ($this->tab)('areas')->assertViewHas('kindOptions', fn (array $options): bool => array_column($options, 'id') === ['parking', 'court', 'green', 'planter', 'common_area'])
             ->set('form.kind', 'terrain')->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasErrors('form.kind');
     });
 
@@ -682,6 +692,14 @@ describe('pestañas Entradas, Andadores y Áreas', function () {
             ->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasNoErrors();
 
         expect(MapElement::query()->where('kind', MapElementKind::Green)->sole()->name)->toBeNull();
+    });
+
+    it('un área común de Áreas pide nombre y no lleva deporte', function () {
+        ($this->tab)('areas')->set('form.kind', 'common_area')->assertViewHas('withName', true)->assertViewHas('withSport', false)
+            ->set('form.points', ($this->texts)([[200, 100], [230, 100], [230, 115], [200, 115]]))->call('saveElement')->assertHasErrors('form.name')
+            ->set('form.name', 'Titanic')->call('saveElement')->assertHasNoErrors();
+
+        expect(MapElement::query()->where('kind', MapElementKind::CommonArea)->sole()->name)->toBe('Titanic');
     });
 
     it('una cancha de Áreas pide su deporte: sin elegirlo no se da de alta, y la que no lo tenía se guarda al elegirlo', function () {

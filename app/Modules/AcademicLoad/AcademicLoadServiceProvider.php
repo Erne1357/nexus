@@ -52,6 +52,7 @@ use App\Modules\AcademicLoad\Notifications\ReanalysisAvailable;
 use App\Modules\AcademicLoad\Policies\DemandBoardPolicy;
 use App\Modules\AcademicLoad\Policies\ForecastEvaluationPolicy;
 use App\Modules\AcademicLoad\Policies\PublishedExportPolicy;
+use App\Modules\AcademicLoad\Queries\CurrentLoadMomentQuery;
 use App\Modules\AcademicLoad\Queries\DemandBoard;
 use App\Modules\AcademicLoad\Queries\LoadProgressQuery;
 use App\Modules\AcademicLoad\Queries\LoadStagesQuery;
@@ -65,6 +66,7 @@ use App\Modules\AcademicLoad\Rules\SnapshotPayload;
 use App\Modules\CatalogValidation\Events\CatalogReviewReopening;
 use App\Modules\CatalogValidation\Events\LoadStatusesRequested;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\LoadStages;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoContext;
@@ -96,6 +98,7 @@ use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -138,7 +141,11 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
     {
         parent::register();
 
+        // `scoped` (Octane): lo leído vale para una petición, y se olvida al terminar cada una, también sin Octane.
+        $this->app->scoped(LoadStagesQuery::class);
+        $this->app->scoped(CurrentLoadMomentQuery::class);
         $this->app->bind(LoadStages::class, LoadStagesQuery::class);
+        $this->app->bind(CurrentLoadMoment::class, CurrentLoadMomentQuery::class);
     }
 
     public function boot(): void
@@ -154,6 +161,11 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
         Event::listen(CareerProposalSubmitted::class, NotifyDepartmentsOnProposalSubmitted::class);
         Event::listen(CareerProposalReturned::class, NotifyCoordinatorsOnProposalReturned::class);
         Event::listen(LoadTransitioned::class, NotifyOnLoadClosingTransition::class);
+        // Lo que el menú leyó de los estados (etapas y momento) no vale ya: al terminar la petición, o si la carga cambió de estado en ella.
+        Event::listen([RequestHandled::class, LoadTransitioned::class], function (): void {
+            $this->app->make(LoadStagesQuery::class)->forget();
+            $this->app->make(CurrentLoadMomentQuery::class)->forget();
+        });
         Event::listen(DemandForecastsComputed::class, SyncProposalsOnForecastsComputed::class);
         Event::listen(DemandForecastsComputed::class, NotifyReanalysisAvailableOnForecastsComputed::class);
         Event::listen(LoadTransitioned::class, RecordGroupHistoryOnPublication::class);

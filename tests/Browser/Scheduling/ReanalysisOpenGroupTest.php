@@ -24,7 +24,7 @@ it('el jefe busca el lugar del grupo nuevo y aplica «Abrir un grupo»', functio
         ->fill('username', '19110062')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/reanalysis')
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSee('Abrir un grupo de ACF-0902 para ISIC')

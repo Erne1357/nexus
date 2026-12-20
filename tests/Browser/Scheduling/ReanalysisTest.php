@@ -21,7 +21,7 @@ it('el jefe inicia el re-análisis, ve los bloques por materia y lo cancela sin 
         ->fill('username', '19110060')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/scheduling/reanalysis')
         ->assertSee('Re-análisis de la carga')
         ->assertSee('Ya puedes re-analizar la carga.')

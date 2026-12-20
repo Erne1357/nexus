@@ -20,7 +20,7 @@ it('el jefe cierra su carga y la ve cerrada', function () {
         ->fill('username', '19110050')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/staffing/closing')
         ->assertSee('Cierre de la carga')
         ->assertSee('Lista para cerrar')

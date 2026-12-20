@@ -58,7 +58,7 @@ const nowIn=rid=>rid?(byRoom[rid]||[]).find(liveAt):undefined;
 
 // ---------- escena ----------
 const mat=(name,color,o={})=>new THREE.MeshStandardMaterial({name,color,roughness:o.r??.9,metalness:0,...(o.x||{})});
-const MT={base:mat('terreno','#DCD5C8'),borde:mat('banqueta','#EAE4DA'),estac:mat('estacionamiento','#A9ACB0'),cancha:mat('cancha','#78AE62'),linea:mat('linea','#F4F1EA'),vidrio:mat('vidrio','#2D3138',{r:.3}),azotea:mat('azotea','#E2D9CC'),copa:mat('copa','#4E8A3D'),tronco:mat('tronco','#7A5A3E'),losa:mat('losa','#F3EEE7')};
+const MT={base:mat('terreno','#DCD5C8'),borde:mat('banqueta','#EAE4DA'),estac:mat('estacionamiento','#A9ACB0'),cancha:mat('cancha','#78AE62'),linea:mat('linea','#F4F1EA'),vidrio:mat('vidrio','#2D3138',{r:.3}),azotea:mat('azotea','#E2D9CC'),copa:mat('copa','#4E8A3D'),tronco:mat('tronco','#7A5A3E'),losa:mat('losa','#F3EEE7'),plaza:mat('area_comun','#D9C7A3')};
 const root=new THREE.Group();root.name='campus_itcj';
 const shapeOf=(poly,s=1,c)=>{const sh=new THREE.Shape();poly.forEach(([x,z],i)=>{const px=c?c[0]+(x-c[0])*s:x,pz=c?c[1]+(z-c[1])*s:z;i?sh.lineTo(px,-pz):sh.moveTo(px,-pz)});return sh};
 const offsetPoly=(poly,d)=>{const n=poly.length;let area=0;for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%n];area+=a[0]*b[1]-b[0]*a[1]}const sg=area>0?1:-1;
@@ -69,7 +69,7 @@ function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o
 // terreno y centro: los trae la publicación
 const hullOut=D.TERRAIN,Hc=D.CENTER;
 extrude(hullOut,1,MT.base,-1,'terreno');extrude(offsetPoly(hullOut,-3),.98,MT.borde,-1.0,'acera');
-MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');
+MT.pasto=mat('pasto','#86B46E');MT.pasto2=mat('pasto_oscuro','#76A55F');MT.pista=mat('pista','#C86F58');MT.duela=mat('cancha_basquet','#6F86A8');MT.llave=mat('zona_basquet','#8E3B45');MT.tierra=mat('tierra','#C49A6C');MT.camino=mat('andador','#A6A39D');MT.guarnicion=mat('guarnicion','#E4DED4');MT.endzone=mat('zona_anotacion','#5E8F4A');MT.arena=mat('arena','#E6D3A3');
 D.GREENS.forEach((p,i)=>extrude(p,.02,MT.pasto,0,'area_verde_'+i));
 // Jardineras (MP-14): un prisma de 0.4 m por cada una, todas en dos mallas, `jardineras` (la tapa, de pasto) y `jardineras_borde` (el borde, de guarnición). Son dos porque mergeGeoms no conserva los grupos de material de la extrusión (0, las tapas; 1, los lados); sin jardineras no se crea ninguna. PL es lo que contesta la sonda window.UbicaTec.planters(): cuántas se dibujaron y cuántas celdas bloquean en la cuadrícula de navegación (abajo).
 const PL={count:0,blockedCells:0};
@@ -85,6 +85,7 @@ function mergeGeoms(list){let n=0;const g2=list.map(g=>{const q=g.index?g.toNonI
   const m1=new THREE.Mesh(mergeGeoms(parts),MT.camino);m1.name='andadores';m1.receiveShadow=true;root.add(m1);
   const m2=new THREE.Mesh(mergeGeoms(edge),MT.guarnicion);m2.name='guarnicion_andadores';m2.receiveShadow=true;root.add(m2);}
 D.GROUNDS.filter(g=>g.kind===7).forEach(g=>{extrude(g.poly,.06,MT.estac,0,'estacionamiento_'+norm(g.name).replace(/\W+/g,'_'))});
+D.GROUNDS.filter(g=>g.kind===16).forEach(g=>{extrude(g.poly,.06,MT.plaza,0,'area_comun_'+norm(g.name).replace(/\W+/g,'_'))});
 // Cajones de las filas de un estacionamiento (stalls.js): la geometría y sus dos mallas viajan en su propio trozo, que solo se pide cuando el mapa trae filas; sin filas no se descarga ni se crea nada. Si el trozo no baja, el mapa sigue sin cajones y el rechazo queda a la vista a propósito: no esperes el import. `y` es la altura de la losa de los estacionamientos (la línea de arriba). ST es lo que contesta la sonda window.UbicaTec.stalls(): ceros hasta que el trozo dibujó.
 let ST={rows:0,lines:0,fills:0,meshes:0};
 if(D.STALLS?.length)import('./stalls.js').then(m=>{if(alive)ST=m.default({THREE,rows:D.STALLS,parent:root,mergeGeoms,line:MT.linea,y:.06})});
@@ -110,11 +111,12 @@ function sportField(g){const o=obb(g.poly);const P=(a,b)=>[o.c[0]+o.u[0]*a+o.v[0
     extrude(infield,.03,MT.tierra,.08,'cuadro_interior');extrude(offsetPoly(dia.slice(),-.5),.02,MT.cancha,.11,'pasto_interior');discAt(P(hx+dg*.5,0),2.6*s,MT.tierra,.135,'monticulo');
     dia.forEach((p,i)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(1.2,.12,1.2),MT.linea);b.position.set(p[0],.16,p[1]);b.rotation.y=Math.PI/4;b.name='base_'+i;root.add(b)});
     const fl=Math.min(hv-1,(hu*2-side)*Math.SQRT1_2);L(hx,0,hx+fl,fl,.25);L(hx,0,hx+fl,-fl,.25)}
+  else if(g.sport==='volleyball'){extrude(g.poly,.08,MT.arena,0,'voleibol_'+g.id);box(-hu+1,-hv+1,hu-1,hv-1);L(0,-hv+.5,0,hv-.5,.4)}
   else{const tw=7;extrude(rrect(o,hu+tw,hv+tw,hv*.9),.07,MT.pista,0,'pista_atletismo');[2.4,4.8].forEach(dd=>{const sh=shapeOf(rrect(o,hu+dd+.12,hv+dd+.12,hv*.9)),hole=shapeOf(rrect(o,hu+dd-.12,hv+dd-.12,hv*.9));sh.holes.push(hole);const me=new THREE.Mesh(new THREE.ShapeGeometry(sh,4),MT.linea);me.rotation.x=-Math.PI/2;me.position.y=.075;me.name='carril';root.add(me)});
     extrude(rrect(o,hu+.4,hv+.4,hv*.75),.08,MT.cancha,0,'futbol_'+g.id);for(let i=0;i<12;i++)if(i%2)fill(-hu+1+i*(2*hu-2)/12,-hv+1,-hu+1+(i+1)*(2*hu-2)/12,hv-1,MT.pasto2,.08,'franja');
     box(-hu+1,-hv+1,hu-1,hv-1);L(0,-hv+1,0,hv-1);ringAt(P(0,0),Math.min(9.15,hv*.3),.3,MT.linea,Y,'circulo_central');const pd=Math.min(16.5,hu*.16),pw=Math.min(20,hv*.6);box(-hu+1,-pw,-hu+1+pd,pw);box(hu-1-pd,-pw,hu-1,pw);box(-hu+1,-pw*.45,-hu+1+pd*.33,pw*.45);box(hu-1-pd*.33,-pw*.45,hu-1,pw*.45)}}
 D.GROUNDS.filter(g=>g.kind===15).forEach(sportField);
-{const L={pasto:1,estac:2,guarnicion:3,camino:5,cancha:3,pista:3,duela:3,pasto2:5,endzone:5,tierra:5,llave:5,linea:8};for(const [k,v] of Object.entries(L))if(MT[k]){MT[k].polygonOffset=true;MT[k].polygonOffsetFactor=-v;MT[k].polygonOffsetUnits=-v*2}}
+{const L={pasto:1,estac:2,plaza:2,guarnicion:3,camino:5,cancha:3,pista:3,duela:3,arena:3,pasto2:5,endzone:5,tierra:5,llave:5,linea:8};for(const [k,v] of Object.entries(L))if(MT[k]){MT[k].polygonOffset=true;MT[k].polygonOffsetFactor=-v;MT[k].polygonOffsetUnits=-v*2}}
 
 // edificios
 const BLD={};const pickB=[];
@@ -140,7 +142,7 @@ function eachCell(poly,pad,fn){const xs=poly.map(p=>p[0]),zs=poly.map(p=>p[1]);c
 D.GREENS.forEach(p=>eachCell(p,0,(k,i,j)=>{if(inPoly(p,cx2(i),cz2(j)))cost[k]=30}));
 {const mark=(p,r)=>{const [ci,cj]=cellOf(p);const n=Math.ceil(r/CELL);for(let dj=-n;dj<=n;dj++)for(let di=-n;di<=n;di++){const i=ci+di,j=cj+dj;if(i<0||j<0||i>=GW||j>=GH)continue;if(Math.hypot(di,dj)*CELL<=r+.4)cost[j*GW+i]=6}};
   D.WALKS.forEach(e=>{for(let i=1;i<e.p.length;i++){const a=e.p[i-1],b=e.p[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const s=Math.max(1,Math.ceil(L/1));for(let t=0;t<=s;t++)mark([a[0]+(b[0]-a[0])*t/s,a[1]+(b[1]-a[1])*t/s],e.w/2)}})}
-D.GROUNDS.forEach(g=>eachCell(g.poly,0,(k,i,j)=>{if(inPoly(g.poly,cx2(i),cz2(j)))cost[k]=g.kind===15?70:11}));
+D.GROUNDS.forEach(g=>eachCell(g.poly,0,(k,i,j)=>{if(inPoly(g.poly,cx2(i),cz2(j)))cost[k]=g.kind===15?70:g.kind===16?6:11}));
 D.BUILDINGS.forEach((b,bi)=>eachCell(b.poly,1,(k,i,j)=>{if(inPoly(b.poly,cx2(i),cz2(j)))grid[k]=bi+1}));
 // Una jardinera no se camina: sus celdas llevan -2, sin pisar las de un edificio. Como en los edificios, cuenta la celda cuyo centro cae dentro: una jardinera más angosta que una celda (1.5 m) puede no bloquear ninguna.
 D.PLANTERS.forEach(l=>eachCell(l.poly,0,(k,i,j)=>{if(!grid[k]&&inPoly(l.poly,cx2(i),cz2(j))){grid[k]=-2;PL.blockedCells++}}));

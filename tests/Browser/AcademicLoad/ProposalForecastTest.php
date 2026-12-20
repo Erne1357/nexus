@@ -64,7 +64,7 @@ it('el coordinador corrige un esperado, pide un grupo más y usa la proyección 
         ->fill('username', '19110003')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/academic-load/proposal?vista=tabla')
         ->assertSee('Proyección de Nexus del')
         ->assertPresent('@recalc-alert')

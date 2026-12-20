@@ -592,7 +592,8 @@ describe('menú', function () {
 
         $menu = domOf($this->get('/')->assertOk())->getElementById('nexus-menu');
 
-        expect(textOf($menu))->toContain('Inicio')->not->toContain('Campus')->not->toContain('Importaciones')
+        // MN-10: el coordinador ya no ve el menú por áreas con Inicio, sino la columna por puesto con «Mi puesto».
+        expect(textOf($menu))->toContain('Mi puesto')->not->toContain('Campus')->not->toContain('Importaciones')
             ->and($menu->querySelector('[data-menu-area="administracion"]'))->toBeNull()
             ->and($menu->querySelector('a[href="'.route('core.campuses').'"]'))->toBeNull()
             ->and($menu->querySelector('a[href="'.route('imports.wizard').'"]'))->toBeNull();

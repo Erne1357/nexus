@@ -98,3 +98,10 @@ it('la publicación trae las jardineras en pl', function () {
     expect($this->builder->build($elements)['pl'])->toHaveCount(1)->and($this->builder->build($elements)['pl'][0])->toHaveKey('p')->not->toHaveKey('id')
         ->and($this->builder->build($elements, withIds: true)['pl'][0]['id'])->toBe('P1');
 });
+
+it('la publicación trae el área común en g, con su nombre y el código 16 del visor', function () {
+    $points = [[31.72, -106.42], [31.72, -106.43], [31.71, -106.43]];
+    $entry = $this->builder->build([new MapElementData(MapElementKind::CommonArea, 'common-area-1', name: 'Titanic', points: $points)])['g'][0];
+
+    expect($entry['t'])->toBe(16)->and($entry['n'])->toBe('Titanic')->and($entry['p'])->toHaveCount(3);
+});

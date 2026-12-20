@@ -87,8 +87,8 @@ describe('departamento', function () {
             ->and($row->querySelector('[data-row-enter]')->getAttribute('wire:click'))->toContain('open-load-group')
             ->and(textOf($free->querySelector('[data-testid="no-teacher"]')))->toBe('Sin docente')
             ->and($free->querySelector('[data-testid="no-teacher"]')->hasAttribute('data-missing'))->toBeTrue()
-            ->and(textOf($free->querySelector('[data-testid="group-sessions"] [data-missing]')))->toBe('Sin salón')
-            ->and(textOf($dom->querySelector('tr[data-row="'.$this->unscheduled->id.'"] [data-testid="group-sessions"] [data-missing]')))->toBe('Sin horario')
+            ->and(textOf($free->querySelector('[data-testid="group-checks"] [data-missing]')))->toBe('Sin salón')
+            ->and(textOf($dom->querySelector('tr[data-row="'.$this->unscheduled->id.'"] [data-testid="group-checks"] [data-missing]')))->toBe('Sin horario')
             ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 
@@ -145,7 +145,7 @@ describe('departamento', function () {
 });
 
 describe('coordinación', function () {
-    it('LV-01: el grupo con docente va en la superficie «asignado» sin decir quién es; el que no tiene, no', function () {
+    it('LV-01: el grupo con docente va en la superficie «asignado» y dice quién es (D2, solo lectura); el que no tiene, no', function () {
         $dom = careerValidationDom($this->coordinator);
         $assigned = $dom->querySelector('[data-testid="validation-table"] [data-group="'.$this->assigned->id.'"]');
         $free = $dom->querySelector('[data-testid="validation-table"] [data-group="'.$this->free->id.'"]');
@@ -155,16 +155,16 @@ describe('coordinación', function () {
             ->and($assigned->querySelector('[data-group-key]')->getAttribute('class'))->toContain(AssignedSurface::KEY)
             ->and($free->hasAttribute('data-assigned'))->toBeFalse()
             ->and($free->getAttribute('class'))->not->toContain('bg-assigned')
-            ->and($dom->querySelector('[data-entity="teacher"]'))->toBeNull()
-            ->and(textOf($dom->querySelector('body')))->not->toContain('Ana Ruiz');
+            ->and(textOf($assigned->querySelector('[data-testid="group-teacher"]')))->toBe('Ana Ruiz')
+            ->and(textOf($free->querySelector('[data-testid="group-teacher"] [data-missing]')))->toBe('Sin docente');
     });
 
     it('LV-02 y LV-03: la materia enlaza al catálogo si se puede, «Sin horario» y «Sin marcar» son el faltante único', function () {
         $dom = careerValidationDom($this->coordinator);
         $table = $dom->querySelector('[data-testid="validation-table"]');
 
-        expect(textOf($table->querySelector('[data-group="'.$this->unscheduled->id.'"] [data-missing]')))->toBe('Sin horario')
-            ->and(textOf($table->querySelector('td [data-missing]:not([data-group] [data-missing])')))->toBe('Sin marcar')
+        expect(textOf($table->querySelector('[data-group="'.$this->unscheduled->id.'"] [data-testid="group-sessions"] [data-missing]')))->toBe('Sin horario')
+            ->and(textOf($table->querySelector('[data-subject] > div > div:first-of-type + div [data-missing]')))->toBe('Sin marcar')
             ->and(app(EntityLinkUrls::class)->unprimed())->toBe(0);
     });
 

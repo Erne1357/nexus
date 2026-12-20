@@ -35,7 +35,7 @@ it('el docente en su turno elige un salón tocándolo en el mapa', function () {
         ->fill('username', '19110002')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/_test/map-picker')
         ->assertPresent('[data-testid="map-picker-stage"]')
         ->wait(4);

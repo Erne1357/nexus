@@ -5,10 +5,12 @@ namespace App\Modules\Core;
 use App\Modules\Core\Authorization\AcademicLoadVisibility;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\AuthorizationSnapshots;
+use App\Modules\Core\Authorization\CurrentLoadMoment;
 use App\Modules\Core\Authorization\DefaultScopeLabels;
 use App\Modules\Core\Authorization\DepartmentHeadFocus;
 use App\Modules\Core\Authorization\GrantTable;
 use App\Modules\Core\Authorization\LoadStages;
+use App\Modules\Core\Authorization\NoCurrentLoadMoment;
 use App\Modules\Core\Authorization\NoLoadStages;
 use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\PermissionGrantRules;
@@ -96,10 +98,15 @@ use App\Modules\Core\Models\TermStage;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Navigation\Navigation;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Navigation\PositionMenu;
 use App\Modules\Core\Notifications\AccessInvitation;
 use App\Modules\Core\Notifications\PersonalMailExceptions;
 use App\Modules\Core\Notifications\PersonMailAddresses;
+use App\Modules\Core\Observability\LogJobOutcome;
+use App\Modules\Core\Observability\LogScheduledTask;
+use App\Modules\Core\Observability\OperationMetrics;
 use App\Modules\Core\Policies\ActivityPolicy;
+use App\Modules\Core\Position\PositionPanels;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
@@ -115,9 +122,15 @@ use App\Modules\Core\View\Components\Drawer;
 use App\Modules\Core\View\Components\EntityLink;
 use App\Modules\Core\View\Components\SessionTimeoutMeta;
 use App\Modules\Core\View\DrawerIds;
+use Closure;
+use GuzzleHttp\Promise\Create;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Events\ScheduledTaskFailed;
+use Illuminate\Console\Events\ScheduledTaskFinished;
+use Illuminate\Console\Events\ScheduledTaskStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Events\NotificationSending;
@@ -125,15 +138,23 @@ use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Events\JobReleasedAfterException;
+use Illuminate\Queue\Events\JobTimedOut;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Context;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
 use Livewire\ComponentHookRegistry;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
+use Throwable;
+
+use function Livewire\on;
 
 final class CoreServiceProvider extends ModuleServiceProvider
 {
@@ -206,9 +227,13 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // carga de cada jefe y JPD (MN-06).
         $this->app->scoped(AcademicLoadVisibility::class);
         $this->app->scoped(DepartmentHeadFocus::class);
+        $this->app->scoped(PositionMenu::class);
 
         // `scoped`: si lo que corre es un trabajo del worker de la cola (tarea 1.29); el worker la olvida entre trabajos.
         $this->app->scoped(QueueJobScope::class);
+
+        // `scoped`: contadores de consultas y de llamadas salientes de la petición en curso (la línea `request.done`).
+        $this->app->scoped(OperationMetrics::class);
 
         // `scoped`, no singleton: RuleConfig es inmutable pero refleja la base, y debe releerse en cada petición y en cada
         // trabajo del worker (RC-01).
@@ -219,6 +244,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Singleton porque es inmutable: las entradas de todos los módulos, sin nada del usuario.
         $this->app->singleton(Navigation::class, fn (Application $app): Navigation => Navigation::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
+        // Singleton porque es inmutable: las closures de «Mi puesto» de todos los módulos, sin resultados guardados.
+        $this->app->singleton(PositionPanels::class, fn (Application $app): PositionPanels => PositionPanels::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
@@ -240,6 +270,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
 
         // Sin estado: las etapas de la carga del jefe y del JPD (MN-06). AcademicLoad lo reemplaza con sus cargas.
         $this->app->bindIf(LoadStages::class, NoLoadStages::class);
+        $this->app->bindIf(CurrentLoadMoment::class, NoCurrentLoadMoment::class);
 
         // Singleton porque es inmutable: los parámetros que declaran los módulos, sin valores ni nada de la petición.
         $this->app->singleton(SettingRegistry::class, fn (Application $app): SettingRegistry => SettingRegistry::fromModules(
@@ -307,6 +338,39 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $schedule->job(new ReleaseHeldPositionMailsJob)->everyFifteenMinutes()->name('release-held-position-mails');
         });
 
+        // Suma al acumulador cada consulta y cada llamada HTTP saliente. Se resuelve con app() en cada llamada
+        // (Container::getInstance(), que Octane cambia por petición), nunca con $this->app: el provider guarda la app
+        // base del worker y el acumulador de la petición vive en su sandbox.
+        DB::listen(fn (QueryExecuted $query) => app(OperationMetrics::class)->addQuery($query->time));
+        Http::globalMiddleware(fn (callable $handler): Closure => function ($request, $options) use ($handler) {
+            $metrics = app(OperationMetrics::class);
+            $startedAt = hrtime(true);
+            $add = fn () => $metrics->addExternal((hrtime(true) - $startedAt) / 1e6);
+
+            // También cuando falla: un timeout es justo la llamada lenta que hay que contar. Un handler (o un fake) puede
+            // lanzar de forma síncrona en vez de devolver una promesa rechazada.
+            try {
+                $promise = $handler($request, $options);
+            } catch (Throwable $e) {
+                $add();
+
+                throw $e;
+            }
+
+            return $promise->then(
+                function ($response) use ($add) {
+                    $add();
+
+                    return $response;
+                },
+                function ($reason) use ($add) {
+                    $add();
+
+                    return Create::rejectionFor($reason);
+                },
+            );
+        });
+
         Event::listen(TermCalendarChanged::class, ForgetTermCalendar::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetAcademicLoadVisibility::class);
         Event::listen([SettingsUpdated::class, RequestHandled::class], ForgetDepartmentHeadFocus::class);
@@ -326,6 +390,24 @@ final class CoreServiceProvider extends ModuleServiceProvider
         // MN-05: el bloqueo de la carga oculta (va en el grupo `web`, bootstrap/app.php) también se revisa en cada acción de
         // Livewire, con la ruta de la página que pintó el componente.
         Livewire::addPersistentMiddleware([EnsureAcademicLoadIsVisible::class]);
+
+        // `hydrate` etiqueta la petición de Livewire con el componente solo si nadie lo hizo ya (un `hydrate` posterior,
+        // de otro componente, no borra el `.método` de un `call` anterior); `call` siempre la afina con el método. El
+        // módulo es el prefijo del nombre (`<modulo>::pages.<pantalla>`); Context es una fachada, así que resuelve en la
+        // app de la petición (Octane). Livewire dispara `call` antes de comprobar que el método exista: el nombre es
+        // entrada del cliente y solo entra al log si parece un identificador.
+        $tag = static function ($component, ?string $method = null): void {
+            if ($method === null && Context::has('livewire')) {
+                return;
+            }
+
+            $name = $component->getName();
+            $safe = $method !== null && preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,63}\z/', $method) === 1;
+            Context::add('livewire', $safe ? $name.'.'.$method : $name);
+            Context::add('module', str_contains($name, '::') ? strstr($name, '::', true) : 'core');
+        };
+        on('hydrate', fn ($component) => $tag($component));
+        on('call', fn ($component, string $method) => $tag($component, $method));
         Event::listen(MessageSent::class, LogSentMail::class);
         Event::listen(JobFailed::class, LogFailedQueuedMail::class);
 
@@ -341,6 +423,19 @@ final class CoreServiceProvider extends ModuleServiceProvider
             }
         });
         Event::listen([JobProcessed::class, JobExceptionOccurred::class, JobFailed::class], fn (): mixed => $this->app->make(QueueJobScope::class)->end());
+
+        // Una línea canónica por job. El framework hidrata el Context del request despachador antes de estos listeners
+        // (ContextServiceProvider se registra en Application::registerBaseServiceProviders); aquí se sobrescribe el módulo.
+        Event::listen(JobProcessing::class, [LogJobOutcome::class, 'processing']);
+        Event::listen(JobProcessed::class, [LogJobOutcome::class, 'processed']);
+        Event::listen(JobFailed::class, [LogJobOutcome::class, 'failed']);
+        Event::listen(JobReleasedAfterException::class, [LogJobOutcome::class, 'retry']);
+        Event::listen(JobTimedOut::class, [LogJobOutcome::class, 'timedOut']);
+
+        // Y una por tarea programada.
+        Event::listen(ScheduledTaskStarting::class, [LogScheduledTask::class, 'starting']);
+        Event::listen(ScheduledTaskFinished::class, [LogScheduledTask::class, 'finished']);
+        Event::listen(ScheduledTaskFailed::class, [LogScheduledTask::class, 'failed']);
 
         // Se arma cuando ya arrancaron todos los módulos y antes de la primera petición, para que
         // Octane lo cree una vez por worker y no en cada petición.
@@ -417,7 +512,8 @@ final class CoreServiceProvider extends ModuleServiceProvider
     public function navigation(): array
     {
         return [
-            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio.
+            // El Inicio de antes (tarea 1.24.1): para todo el que tiene puesto, primero en Mi espacio. MN-12: quien no es admin lo
+            // abre desde «Mi puesto» de la columna del menú por puesto, y /resumen lo redirige allá.
             new NavigationItem('Resumen', 'core.summary', 'o-home', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->activeRole() !== null),
             new NavigationItem('Campus', 'core.campuses', 'o-building-office-2', NavigationArea::Administracion, group: NavigationGroup::Institucion,

@@ -270,6 +270,9 @@ final class AcademicLoadVisibility
         $this->headsByStage = null;
         $this->stages = [];
         $this->heads = [];
+        // Lo que recuerdan las etapas y el momento de la carga en la petición también se olvida (MN-06, MN-10).
+        $this->loadStages->forget();
+        app(CurrentLoadMoment::class)->forget();
     }
 
     /**

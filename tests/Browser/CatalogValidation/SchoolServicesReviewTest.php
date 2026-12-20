@@ -39,7 +39,7 @@ it('el jefe de Servicios Escolares revisa un plan: corrige una materia, coloca u
         ->fill('username', 'escolares')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/catalog-validation?department=servicios-escolares&catalogo=study_plans&revision=todos')
         ->click('@plan-grid-ISIC-2010-224')
         ->waitForText('Física General')

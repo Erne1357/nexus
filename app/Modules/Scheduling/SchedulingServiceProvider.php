@@ -90,6 +90,8 @@ use App\Modules\Scheduling\Models\GroupQuota;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Models\ScheduleConflict;
 use App\Modules\Scheduling\Policies\ParallelsPolicy;
+use App\Modules\Scheduling\Queries\DepartmentSubjectsQuery;
+use App\Modules\Scheduling\Queries\EditorUnavailableMessage;
 use App\Modules\Scheduling\Queries\NoPendingPlacements;
 use App\Modules\Scheduling\Queries\Parallels;
 use App\Modules\Scheduling\Queries\PendingPlacements;
@@ -151,6 +153,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
 
         $this->app->scoped(ScheduleValidator::class);
         $this->app->scoped(ScheduleEditorQuery::class);
+        $this->app->scoped(DepartmentSubjectsQuery::class);
 
         // Lo que el editor muestra «por colocar» con `?solicitud=`; Staffing lo reemplaza con la alternativa elegida.
         $this->app->bindIf(PendingPlacements::class, NoPendingPlacements::class);
@@ -204,6 +207,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
 
         return [
             new NavigationItem('Horarios', 'scheduling.editor', 'o-calendar', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
+                unavailableMessage: static fn (Actor $context): ?string => app(EditorUnavailableMessage::class)($context),
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),
             new NavigationItem('Choques y avance', 'scheduling.conflicts', 'o-exclamation-triangle', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),

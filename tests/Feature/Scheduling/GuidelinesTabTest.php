@@ -130,3 +130,29 @@ it('V3: la verificación de un documento se lee como «14 dic. 2026», no en ISO
     guidelinesPage($this->admin, ['doc' => 'reglamento-docente-tecnm'])
         ->assertSee('Verificado el')->assertSee('14 dic. 2026')->assertDontSee('2026-12-14');
 });
+
+it('1.210: «Solo pendientes» deja los documentos con artículos no cubiertos o por revisar y cuenta cuántos tiene cada uno', function () {
+    $pending = app(GuidelinesTabQuery::class)->list('', '', true);
+
+    expect($pending['counts']['pending'])->toBe(29);
+
+    guidelinesPage($this->admin)
+        ->assertSeeHtml('data-testid="guideline-row-modelo-educativo-tecnm-2024"')
+        ->assertSeeHtml('data-testid="pending-toggle"')
+        ->set('onlyPending', true)
+        ->assertDontSeeHtml('data-testid="guideline-row-modelo-educativo-tecnm-2024"')
+        ->assertSeeHtml('data-testid="guideline-row-reglamento-docente-tecnm"')
+        ->assertSee('22 pendientes');
+});
+
+it('1.210: con «Solo pendientes» el documento enseña solo sus artículos pendientes y cada uno su issue de seguimiento', function () {
+    guidelinesPage($this->admin, ['pendientes' => '1', 'doc' => 'reglamento-docente-tecnm'])
+        ->assertSet('onlyPending', true)
+        ->assertDontSeeHtml('data-testid="article-art-147"')
+        ->assertSeeHtml('data-testid="article-art-14"')
+        ->call('toggleArticle', 'art-14')
+        ->assertSeeHtml('href="https://github.com/Erne1357/nexus/issues/1248"')
+        ->assertSee('Seguimiento: issue #1248')
+        ->set('onlyPending', false)
+        ->assertSeeHtml('data-testid="article-art-147"');
+});
