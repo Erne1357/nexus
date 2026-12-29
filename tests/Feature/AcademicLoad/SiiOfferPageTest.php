@@ -7,6 +7,7 @@ use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
 use Illuminate\Http\UploadedFile;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Livewire;
 
 /*
@@ -75,9 +76,12 @@ it('pide los dos archivos y dice en su campo cuál no es', function () {
         ->assertHasErrors(['sessions' => 'required'])
         ->set('sessions', UploadedFile::fake()->createWithContent('horarios.csv', offerSessionsCsv()))
         ->call('review')
-        ->assertSee('No es el archivo grupos del SII');
+        ->assertSee('No es el archivo grupos del SII')
+        ->assertSet('groups', null)
+        ->assertSet('sessions', null);
 
-    expect(OfferUpload::query()->count())->toBe(0);
+    expect(OfferUpload::query()->count())->toBe(0)
+        ->and(array_filter(FileUploadConfiguration::storage()->allFiles(FileUploadConfiguration::path()), fn (string $file): bool => str_ends_with($file, '.csv')))->toBe([]);
 });
 
 it('con errores no ofrece aplicar y los explica', function () {

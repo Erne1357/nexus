@@ -259,8 +259,8 @@ export function academicOffer(config) {
                     const free = Array.from({ length: span }, (_, index) => isGap(day, hour + index)).filter(Boolean).length;
                     gaps.set(day, gaps.get(day) + free);
 
-                    if (classes.length > 1) return { day, kind: 'clash', text: 'Empalme', title: classes.map((entry) => entry.subject.n).join(' y ') };
-                    if (classes.length === 1) return { day, kind: 'class', text: shorten(classes[0].subject.n.split(' ').find((word) => word.length > 3) ?? classes[0].subject.n), title: classes[0].subject.n, color: colors.get(classes[0].subject.c) };
+                    if (classes.some((one, index) => classes.slice(index + 1).some((other) => one.start < other.end && other.start < one.end))) return { day, kind: 'clash', text: 'Empalme', title: classes.map((entry) => entry.subject.n).join(' y ') };
+                    if (classes.length > 0) return { day, kind: 'class', text: shorten(classes[0].subject.n.split(' ').find((word) => word.length > 3) ?? classes[0].subject.n), title: classes[0].subject.n, color: colors.get(classes[0].subject.c) };
 
                     return free > 0 ? { day, kind: 'gap', text: `${free} h`, title: `${plural(free, 'hora')} de hueco` } : { day, kind: 'none', text: '', title: '' };
                 });

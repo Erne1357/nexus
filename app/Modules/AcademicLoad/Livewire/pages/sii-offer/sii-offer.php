@@ -96,12 +96,16 @@ new #[Title('Oferta del SII')] class extends Component
             'max' => 'El archivo pasa de 19 MB.',
         ]);
 
-        $upload = $store->handle(
-            $this->currentTerm($query),
-            $this->groups->getRealPath(), $this->groups->getClientOriginalName(),
-            $this->sessions->getRealPath(), $this->sessions->getClientOriginalName(),
-            auth()->user(),
-        );
+        try {
+            $upload = $store->handle(
+                $this->currentTerm($query),
+                $this->groups->getRealPath(), $this->groups->getClientOriginalName(),
+                $this->sessions->getRealPath(), $this->sessions->getClientOriginalName(),
+                auth()->user(),
+            );
+        } finally {
+            $this->deleteFiles();
+        }
 
         $this->resetPanel();
         $this->show($upload);
@@ -182,9 +186,16 @@ new #[Title('Oferta del SII')] class extends Component
 
     private function resetPanel(): void
     {
+        $this->deleteFiles();
+        $this->reset('uploadId', 'change', 'confirmRemovals');
+        $this->resetErrorBag();
+    }
+
+    /** Borra los dos archivos temporales, que traen RFC, también cuando la revisión los rechaza. */
+    private function deleteFiles(): void
+    {
         $this->groups?->delete();
         $this->sessions?->delete();
-        $this->reset('groups', 'sessions', 'uploadId', 'change', 'confirmRemovals');
-        $this->resetErrorBag();
+        $this->reset('groups', 'sessions');
     }
 };
