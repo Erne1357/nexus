@@ -46,11 +46,13 @@ use App\Modules\AcademicLoad\Models\ForecastEvaluation;
 use App\Modules\AcademicLoad\Models\HistoricalGroup;
 use App\Modules\AcademicLoad\Models\InterdepartmentalAgreement;
 use App\Modules\AcademicLoad\Models\LoadSnapshot;
+use App\Modules\AcademicLoad\Models\OfferUpload;
 use App\Modules\AcademicLoad\Models\ProposalReview;
 use App\Modules\AcademicLoad\Notifications\LoadRepublished;
 use App\Modules\AcademicLoad\Notifications\ReanalysisAvailable;
 use App\Modules\AcademicLoad\Policies\DemandBoardPolicy;
 use App\Modules\AcademicLoad\Policies\ForecastEvaluationPolicy;
+use App\Modules\AcademicLoad\Policies\OfferUploadPolicy;
 use App\Modules\AcademicLoad\Policies\PublishedExportPolicy;
 use App\Modules\AcademicLoad\Queries\CurrentLoadMomentQuery;
 use App\Modules\AcademicLoad\Queries\DemandBoard;
@@ -86,6 +88,7 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Procedures\StoredProcedure;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Demand\Events\DemandForecastsComputed;
 use App\Modules\Demand\Rules\TermCode;
@@ -93,6 +96,7 @@ use App\Modules\Faculty\Enums\HistorySource;
 use App\Modules\Faculty\Models\TeacherSubjectHistory;
 use App\Modules\Imports\Enums\BatchStatus;
 use App\Modules\Imports\Models\ImportBatch;
+use App\Modules\Students\Enums\StudentsPermission;
 use App\Modules\Students\Models\KardexRecord;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -121,6 +125,7 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
     protected array $policies = [
         PublishedExport::class => PublishedExportPolicy::class,
         ForecastEvaluation::class => ForecastEvaluationPolicy::class,
+        OfferUpload::class => OfferUploadPolicy::class,
         DemandBoard::class => DemandBoardPolicy::class,
     ];
 
@@ -204,9 +209,28 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
             // carga en curso: las versiones siguen ahí al cerrar el periodo.
             new NavigationItem('Versiones publicadas', 'academic-load.versions', 'o-rectangle-stack', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 2,
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView)),
+            // La del alumno (OF-2, hallazgo A1): con su sesión abre en su plan y su semestre.
+            new NavigationItem('Oferta académica', 'offer.index', 'o-calendar-days', NavigationArea::MiEspacio,
+                visible: static fn (Actor $context): bool => $context->allowsAny(StudentsPermission::MyRecordView)),
+            // Junto a «Importaciones»: también es del administrador y no depende de que haya carga en curso.
+            new NavigationItem('Oferta del SII', 'academic-load.sii-offer', 'o-arrow-down-tray', NavigationArea::Administracion, group: NavigationGroup::Datos, order: 1,
+                visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::OfferUploadView)),
             // Al final de «Cierre y publicación» (MN-01).
             new NavigationItem('Horarios publicados', 'published.index', 'o-calendar-days', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 3,
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView) || $context->allowsAny(AcademicLoadPermission::ProposalView)),
+        ];
+    }
+
+    /**
+     * La carga de la oferta académica del SII (tarea 1.231, ADR-0044). Un cambio en nexus-sp trae aquí su versión y su huella.
+     */
+    public function procedures(): array
+    {
+        return [
+            new StoredProcedure('sii_offer_group_rows', 1, 'dd809e47dc83f496ac14169a36b12144c9a353f5adc16f0c99d733cb85bdf3ba', 'Lee los grupos de un archivo del SII ya subido y los liga a su materia y su plan', 'La revisión y la aplicación de la oferta deben leer el archivo igual'),
+            new StoredProcedure('sii_offer_session_rows', 1, 'fc262487b7afdb21e5dc40265c64c443b02badf80d147efa6a8691d5155674bd', 'Lee las sesiones de un archivo del SII ya subido y convierte días, horas y aulas', 'La revisión y la aplicación de la oferta deben leer el archivo igual'),
+            new StoredProcedure('sii_offer_review', 1, 'bc63bde6540240ab5f6d2de01f58f6a1ffd7f4d9ddaa66fcdc3a876a1b93816a', 'Revisa una subida de grupos y horarios y dice qué altas, cambios y bajas haría, sin escribir', 'La carga es diaria y fila por fila en PHP no alcanza; quien sube debe ver los cambios antes de aplicarlos'),
+            new StoredProcedure('sii_offer_apply', 1, '28f17e717a08f1d11c376c3d542be551caec7d3e5a4396c1cf38e1e0dfe6fe36', 'Aplica una subida revisada a la oferta académica del periodo, en una sola transacción', 'La oferta se reemplaza cada día completa o no se toca'),
         ];
     }
 

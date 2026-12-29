@@ -308,6 +308,7 @@ También sin entrar al servidor: un archivo vacío `rollback-previous` o `rollba
 |---|---|
 | `database`, `cache`, `queue`, `storage` | `fail` (503) |
 | `migrations` | pendientes o con nombre repetido: `fail`; en la base y no en el código (tras volver atrás): `degraded` |
+| `procedures` | `degraded` (200): falta un procedimiento almacenado, es otra versión o se cambió directo en la base. Es normal entre un release y su paquete (ADR-0044) |
 | `solver`, `queue_worker`, `scheduler` | `degraded` (200): la app atiende, pero el motor, la cola o lo programado no responden |
 
 Sin la cabecera `X-Health-Token: <HEALTH_TOKEN>` solo salen los estados; con ella, el detalle (errores, migraciones, tamaños de las colas). `nexus status` lo muestra con detalle. `/up` sigue existiendo: solo dice que el proceso vive.

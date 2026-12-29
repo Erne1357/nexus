@@ -13,6 +13,7 @@ use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Navigation\NavigationItem;
 use App\Modules\Core\Position\PendingWork;
 use App\Modules\Core\Position\ProgressMetric;
+use App\Modules\Core\Procedures\StoredProcedure;
 use App\Modules\Core\Settings\SettingDefinition;
 use Closure;
 use Illuminate\Notifications\Notification;
@@ -247,6 +248,17 @@ abstract class ModuleServiceProvider extends ServiceProvider
      * @return list<class-string<DataOperation>>
      */
     public function dataOperations(): array
+    {
+        return [];
+    }
+
+    /**
+     * Los procedimientos almacenados de las cargas masivas del módulo (ADR-0044): nombre, versión, huella del código
+     * aprobado, para qué y por qué. El código vive en el repositorio privado nexus-sp. Core los junta en ProcedureRegistry.
+     *
+     * @return list<StoredProcedure>
+     */
+    public function procedures(): array
     {
         return [];
     }

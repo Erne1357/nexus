@@ -23,6 +23,7 @@ use App\Modules\Core\Console\ApplyDataPackageCommand;
 use App\Modules\Core\Console\ApplyOfficialTermDates;
 use App\Modules\Core\Console\ListDataOperationsCommand;
 use App\Modules\Core\Console\MigrationPlanCommand;
+use App\Modules\Core\Console\ProcedureStatusCommand;
 use App\Modules\Core\Console\ProvisionStaffCommand;
 use App\Modules\Core\Console\SeedDemo;
 use App\Modules\Core\Console\SyncTermsFromData;
@@ -35,6 +36,7 @@ use App\Modules\Core\Database\Seeders\OrgChartSeeder;
 use App\Modules\Core\Database\Seeders\TermHistorySeeder;
 use App\Modules\Core\Database\Seeders\TermOpeningDemoSeeder;
 use App\Modules\Core\DataOperations\AccessInvitationState;
+use App\Modules\Core\DataOperations\StoredProcedureCode;
 use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\DataPackages\DataOperationRegistry;
 use App\Modules\Core\Demo\DemoCheck;
@@ -107,6 +109,7 @@ use App\Modules\Core\Observability\LogScheduledTask;
 use App\Modules\Core\Observability\OperationMetrics;
 use App\Modules\Core\Policies\ActivityPolicy;
 use App\Modules\Core\Position\PositionPanels;
+use App\Modules\Core\Procedures\ProcedureRegistry;
 use App\Modules\Core\Queries\HomeDestination;
 use App\Modules\Core\Queries\NoHomeDestination;
 use App\Modules\Core\Queries\NoUnitAdscriptions;
@@ -288,6 +291,11 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->getProviders(ModuleServiceProvider::class),
         ));
 
+        // Singleton porque es inmutable: el catálogo de procedimientos almacenados de las cargas masivas (ADR-0044).
+        $this->app->singleton(ProcedureRegistry::class, fn (Application $app): ProcedureRegistry => ProcedureRegistry::fromModules(
+            $app->getProviders(ModuleServiceProvider::class),
+        ));
+
         // Singleton porque es inmutable: las etiquetas de columnas y enums que declaran los módulos para la bitácora.
         $this->app->singleton(ActivityAttributes::class, fn (Application $app): ActivityAttributes => ActivityAttributes::fromModules(
             $app->getProviders(ModuleServiceProvider::class),
@@ -320,7 +328,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
         Blade::component('core::entity-link', EntityLink::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([SeedDemo::class, SyncTermsFromData::class, ApplyOfficialTermDates::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class]);
+            $this->commands([SeedDemo::class, SyncTermsFromData::class, ApplyOfficialTermDates::class, MigrationPlanCommand::class, ProvisionStaffCommand::class, ApplyDataPackageCommand::class, ListDataOperationsCommand::class, ProcedureStatusCommand::class]);
         }
 
         // `/health` (tarea 1.31) fuera del grupo `web`: sin sesión, cookies ni throttle, para que un Valkey caído dé 503 y no 500.
@@ -445,6 +453,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
             $app->make(SettingRegistry::class);
             $app->make(MailDispatchRegistry::class);
             $app->make(DataOperationRegistry::class);
+            $app->make(ProcedureRegistry::class);
         });
     }
 
@@ -719,7 +728,7 @@ final class CoreServiceProvider extends ModuleServiceProvider
      */
     public function dataOperations(): array
     {
-        return [AccessInvitationState::class];
+        return [AccessInvitationState::class, StoredProcedureCode::class];
     }
 
     /**
