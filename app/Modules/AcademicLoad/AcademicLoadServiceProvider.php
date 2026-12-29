@@ -86,6 +86,7 @@ use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\TermOpening;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Procedures\StoredProcedure;
 use App\Modules\Core\Settings\SettingDefinition;
 use App\Modules\Demand\Events\DemandForecastsComputed;
 use App\Modules\Demand\Rules\TermCode;
@@ -207,6 +208,19 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
             // Al final de «Cierre y publicación» (MN-01).
             new NavigationItem('Horarios publicados', 'published.index', 'o-calendar-days', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 3,
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView) || $context->allowsAny(AcademicLoadPermission::ProposalView)),
+        ];
+    }
+
+    /**
+     * La carga de la oferta académica del SII (tarea 1.231, ADR-0044). Un cambio en nexus-sp trae aquí su versión y su huella.
+     */
+    public function procedures(): array
+    {
+        return [
+            new StoredProcedure('sii_offer_group_rows', 1, 'dd809e47dc83f496ac14169a36b12144c9a353f5adc16f0c99d733cb85bdf3ba', 'Lee los grupos de un archivo del SII ya subido y los liga a su materia y su plan', 'La revisión y la aplicación de la oferta deben leer el archivo igual'),
+            new StoredProcedure('sii_offer_session_rows', 1, 'fc262487b7afdb21e5dc40265c64c443b02badf80d147efa6a8691d5155674bd', 'Lee las sesiones de un archivo del SII ya subido y convierte días, horas y aulas', 'La revisión y la aplicación de la oferta deben leer el archivo igual'),
+            new StoredProcedure('sii_offer_review', 1, '024bf0460bb7b2c16744a8ebd947e120698a8389f954ed312d24717465db5e25', 'Revisa una subida de grupos y horarios y dice qué altas, cambios y bajas haría, sin escribir', 'La carga es diaria y fila por fila en PHP no alcanza; quien sube debe ver los cambios antes de aplicarlos'),
+            new StoredProcedure('sii_offer_apply', 1, '28f17e717a08f1d11c376c3d542be551caec7d3e5a4396c1cf38e1e0dfe6fe36', 'Aplica una subida revisada a la oferta académica del periodo, en una sola transacción', 'La oferta se reemplaza cada día completa o no se toca'),
         ];
     }
 

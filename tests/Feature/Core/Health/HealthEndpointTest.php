@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Enums\HealthStatus;
+use App\Modules\Core\Procedures\ProcedureRegistry;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -13,6 +14,8 @@ require_once __DIR__.'/HealthTestHelpers.php';
 
 beforeEach(function () {
     healthFreshHeartbeats();
+    // Los procedimientos reales son privados (ADR-0044): su chequeo se prueba en StoredProceduresTest.
+    app()->instance(ProcedureRegistry::class, ProcedureRegistry::fromList([]));
     config(['services.solver.url' => null, 'health.release' => 'abc123', 'health.token' => 'secreto', 'health.drain_file' => sys_get_temp_dir().'/nexus-draining-test-'.bin2hex(random_bytes(4))]);
 });
 

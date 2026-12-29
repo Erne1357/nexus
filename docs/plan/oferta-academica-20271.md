@@ -82,7 +82,7 @@ El 28 de diciembre de 2026 el usuario vio tres maquetas con los grupos reales (r
 | Tarea | Qué entrega | Depende de |
 |---|---|---|
 | 1.230 🟨 en el riel, falta su PR | Instalador de procedimientos por paquete (`core.stored_procedure`): catálogo, versión, huella y aviso si lo instalado no coincide | — |
-| 1.231 | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento | 1.230 |
+| 1.231 🟨 tablas, procedimientos y acciones listos; falta la pantalla | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento | 1.230 |
 | 1.232 | «Oferta académica» del alumno: maquetas, pantalla nueva, entrada en su menú (A1 a A11) | 1.231 |
 | 1.233 | Reporte de diferencias entre la carga de Sistemas y el SII | 1.231 |
 | 1.234 | Inscritos por grupo: carga diaria de `seleccion_materias`; «Mi carga» con sus grupos, inscritos y fecha del corte | 1.231, archivo del SII |
