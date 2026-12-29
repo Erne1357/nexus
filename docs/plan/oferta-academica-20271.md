@@ -19,6 +19,10 @@ Plan de las tareas 1.230 a 1.239. Riel `riel/oferta-20271`. Escrito el 28 de dic
 | OF-5 | El código de los procedimientos vive en un repositorio privado y entra a producción por paquete. Nexus guarda el catálogo ([ADR-0044](../decisiones/0044-procedimientos-almacenados-para-cargas-masivas.md)). |
 | OF-6 | De los docentes, el SII actualiza plazas y horas, y propone altas y bajas. Lo demás se queda como está en Nexus, igual que lo ya confirmado, como los docentes de Sistemas. |
 | OF-7 | De los alumnos, grupos, calificaciones y demás se migran tal cual vienen del SII. |
+| OF-8 | La oferta abre en la cuadrícula «Por hora» (hora por materia) y un control la cambia a «Por materia» (un renglón por grupo con días, hora, salón y docente). Las dos comparten filtros y selección. |
+| OF-9 | El alumno arma posibles horarios (la maqueta trae tres opciones, número por confirmar). Se guardan solo en su dispositivo, y la pantalla dice siempre que no es una inscripción y que no aparta lugar. |
+| OF-10 | La semana muestra los huecos y cuántas horas son: por hueco, por día y en total. Las horas seguidas sin ninguna clase se juntan en un renglón bajo, para no llenar la pantalla de vacíos. |
+| OF-11 | A futuro (R3): cuando el alumno se inscriba en Nexus, podrá cargar completa una de sus opciones, si todos sus grupos siguen disponibles, sin que eso confirme la inscripción. |
 
 **Por responder (el usuario está preguntando):** quién llena en el horario la preparación, el apoyo a la docencia y las horas administrativas; y si la lista de asistencia y el formato de firmas van por clase o por grupo del SII. Faltan los dos formatos.
 
@@ -57,11 +61,11 @@ Medida a 390 × 844 con datos ficticios publicados (Electrónica, semestre 1: 6 
 - **Un renglón por grupo** de unos 52 px: letra, días y hora, salón, docente. Meta: de 10 a 12 grupos por pantalla, sin quitar información. Los días u horas distintos bajan a una segunda línea.
 - **La materia es un encabezado fijo** mientras se recorren sus grupos, con clave, nombre, créditos y número de grupos.
 - **Una sola barra arriba:** carrera, semestre (uno o varios) y filtros de turno y día. El resto va en un cajón.
-- **«Mi borrador»:** el alumno marca grupos, ve su semana y se le avisa si se empalman. Se guarda en su teléfono y no aparta lugar.
+- **«Posibles horarios»:** el alumno marca grupos en una de sus opciones, ve la semana con sus huecos (OF-10) y se le avisa si se empalman. Cada opción guarda la clave de la materia y la del grupo, para poder cargarla después (OF-11). Si una carga diaria del SII cambia o quita un grupo guardado, la opción lo dice.
 - **Vista por hora** como alternativa: qué se ofrece a las 07:00, a las 08:00, etcétera.
 - En escritorio, los mismos renglones en tabla.
 
-Antes de programar se muestran de 3 a 4 maquetas con los grupos reales, en celular y escritorio, y el usuario elige.
+El 28 de diciembre de 2026 el usuario vio tres maquetas con los grupos reales (renglones, por hora y armar horario) y eligió la de por hora con los renglones como vista alterna (OF-8 a OF-11).
 
 ## Diseño de los datos
 
