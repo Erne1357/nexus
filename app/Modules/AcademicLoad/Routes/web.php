@@ -7,9 +7,10 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | Rutas de AcademicLoad: la propuesta de carrera del coordinador, la bandeja del departamento, la demanda por materia
-| (tarea 5.7), la precisión de la proyección (tarea 5.9c) y las versiones publicadas (tarea 8.10). Quién entra lo decide
+| (tarea 5.7), la precisión de la proyección (tarea 5.9c), las versiones publicadas (tarea 8.10) y la oferta del SII (tarea
+| 1.231). Quién entra lo decide
 | la página (CareerProposalPolicy, ProposalReviewPolicy, DemandBoardPolicy, ForecastEvaluationPolicy,
-| AcademicLoadPolicy), no la ruta.
+| AcademicLoadPolicy, OfferUploadPolicy), no la ruta.
 |
 | La consulta pública de lo publicado (tarea 4.4) va FUERA del grupo `auth`: la ven alumnos y docentes sin cuenta. Solo
 | lee de PublishedScheduleQuery. Los alumnos de un campus comparten IP, por eso el límite es alto (supuesto por confirmar).
@@ -24,6 +25,7 @@ Route::middleware('auth')->prefix('academic-load')->name('academic-load.')->grou
     Route::livewire('/demand', 'academic-load::pages.demand')->name('demand');
     Route::livewire('/forecast-accuracy', 'academic-load::pages.forecast-accuracy')->name('forecast-accuracy');
     Route::livewire('/versions', 'academic-load::pages.versions')->name('versions');
+    Route::livewire('/sii-offer', 'academic-load::pages.sii-offer')->name('sii-offer');
 });
 
 Route::middleware('throttle:published-schedule')->prefix('horarios')->name('published.')->group(function () {

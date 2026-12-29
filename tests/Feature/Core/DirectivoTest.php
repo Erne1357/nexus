@@ -267,6 +267,7 @@ describe('R-V2-4: nada que escriba', function () {
             'academic_load.load.export',
             'academic_load.load.export_sii',
             'academic_load.load.view',
+            'academic_load.offer_upload.view',
             'academic_load.proposal.view',
             'academic_load.proposal_review.view',
             'catalog_validation.progress.view',

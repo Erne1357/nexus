@@ -855,6 +855,12 @@ El componente de publicar la carga de un departamento (`academic-load::component
   - un comentario opcional y «Publicar versión N».
   - Un veto (HC-15) aparece arriba, en un aviso de error con sus motivos, y la carga no se publica.
 
+### Oferta del SII
+La pantalla donde el administrador sube cada día los grupos y horarios del SII (`academic-load::pages.sii-offer`, `/academic-load/sii-offer`, Administración › Datos; tarea 1.231). El usuario eligió la variante C «Historial y panel» el 28 de diciembre de 2026 (`.impeccable/mocks/decision/subir-oferta-sii-2026-12/`, galería https://claude.ai/artifact/73Wr1AnMWjqqFUqibvA6su).
+- **Página:** el periodo y «Subir archivos» (`btn-primary`); la oferta vigente en celdas con etiqueta (grupos, clases, grupos con docente, última aplicada, quién la subió) y la tabla «Subidas», con lo que cambió cada una y su estado (Por aplicar, Con errores, Aplicada, Descartada). En celular cada subida es un bloque de dos columnas.
+- **Drawer** (hasta 860 px): los dos archivos y «Revisar archivos»; después, la revisión: los errores, si los hay; «Qué cambia» con el filtro segmentado (Nuevos, Quitados, Horario o salón, Docente) y antes y después; y «Avisos», cada uno con su cifra y ejemplos. El pie queda fijo con cuántos grupos quedarán, «Descartar» y «Aplicar a la oferta». Con errores no se ofrece aplicar.
+- **Quita muchos grupos:** aviso `warning` con la cifra y una casilla que la repite; sin marcarla, «Aplicar a la oferta» sigue deshabilitado.
+
 ### Re-análisis de la carga
 La pantalla del re-análisis de una carga publicada (`scheduling::pages.reanalysis`, `/scheduling/reanalysis`, Carga académica › Cierre y publicación, después de «Cierre de la carga»; tarea 8.2, #602). El usuario eligió la opción B «Por materia» el 17 de noviembre de 2026 (`.impeccable/mocks/reanalisis/b.html`). Las piezas están en [`app/Modules/Scheduling/Views/reanalysis/`](app/Modules/Scheduling/Views/reanalysis/), la regla en `x-scheduling::reanalysis.rule` y el drawer de sugerencias es un componente aparte (`scheduling::components.reanalysis-suggestions`, que llena la tarea 8.3).
 

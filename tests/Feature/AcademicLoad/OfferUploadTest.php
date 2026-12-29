@@ -5,11 +5,8 @@ use App\Modules\AcademicLoad\Actions\Offer\DiscardOfferUpload;
 use App\Modules\AcademicLoad\Actions\Offer\StoreOfferUpload;
 use App\Modules\AcademicLoad\Enums\OfferUploadStatus;
 use App\Modules\AcademicLoad\Models\OfferUpload;
-use App\Modules\Core\Actions\Procedures\InstallStoredProcedure;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
-use App\Modules\Core\Procedures\ProcedureRegistry;
-use App\Modules\Core\Procedures\StoredProcedure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
@@ -18,6 +15,8 @@ use Spatie\Activitylog\Models\Activity;
 | Subida de la oferta académica del SII (tarea 1.231). Los procedimientos reales son privados (ADR-0044) y se prueban en
 | nexus-sp; aquí van unos de mentira con la misma firma, para probar lo que hace Nexus alrededor. Datos ficticios.
 */
+
+require_once __DIR__.'/OfferTestHelpers.php';
 
 beforeEach(function () {
     $this->actor = User::factory()->admin()->create();
@@ -28,48 +27,12 @@ afterEach(function () {
     array_map(unlink(...), glob(sys_get_temp_dir().'/nexus-oferta-*') ?: []);
 });
 
-/** Instala los procedimientos de mentira; `$reject` es el motivo con que el de aplicar se niega. */
-function offerProcedures(?string $reject = null): void
-{
-    $review = '{"counts":{"groups":2},"changes":{"added":2,"removed":0,"schedule":0,"teacher":0},"errors":[],"warnings":[],"needs_confirmation":false}';
-    $body = $reject === null
-        ? "update offer_uploads set status = 'applied', applied_at = clock_timestamp() where id = p_upload; return '{$review}'::jsonb;"
-        : "raise exception '{$reject}' using errcode = 'NX001';";
-    $sources = [
-        'sii_offer_group_rows' => 'create or replace function sp.sii_offer_group_rows(p_upload uuid) returns int language sql as $$ select 1 $$;',
-        'sii_offer_session_rows' => 'create or replace function sp.sii_offer_session_rows(p_upload uuid) returns int language sql as $$ select 1 $$;',
-        'sii_offer_review' => "create or replace function sp.sii_offer_review(p_upload uuid) returns jsonb language sql as \$\$ select '{$review}'::jsonb \$\$;",
-        'sii_offer_apply' => "create or replace function sp.sii_offer_apply(p_upload uuid, p_confirm_removals boolean default false) returns jsonb language plpgsql as \$\$ begin {$body} end \$\$;",
-    ];
-    app()->instance(ProcedureRegistry::class, $registry = ProcedureRegistry::fromList(array_map(
-        fn (string $name): StoredProcedure => new StoredProcedure($name, 1, StoredProcedure::fingerprint($sources[$name]), 'Prueba', 'Prueba'),
-        array_keys($sources),
-    )));
-
-    foreach ($sources as $name => $sql) {
-        app(InstallStoredProcedure::class)->handle($registry->find($name), $sql);
-    }
-}
-
 function offerFile(string $content): string
 {
     $path = tempnam(sys_get_temp_dir(), 'nexus-oferta-');
     file_put_contents($path, $content);
 
     return $path;
-}
-
-function offerGroupsCsv(string $extra = ''): string
-{
-    return "periodo,materia,grupo,estatus_grupo,capacidad_grupo,alumnos_inscritos,folio_acta,paralelo_de,exclusivo_carrera,exclusivo_reticula,rfc,seleccionado_en_bloque,tipo_personal,alumnos_preinscritos\r\n"
-        ."'20271','1AA       ','A  ',,30,0,,,'ISC',10,'XAXX010101000',,'B',\r\n"
-        ."'20271','2BB       ','A  ',,30,0,,'1AA    A         ','IEL',35,,,,\r\n".$extra;
-}
-
-function offerSessionsCsv(): string
-{
-    return "periodo,rfc,tipo_horario,dia_semana,hora_inicial,hora_final,materia,grupo,aula,actividad,consecutivo,vigencia_inicio,vigencia_fin,consecutivo_admvo\r\n"
-        ."'20271',,'D',2,01:00:00 p. m.,02:00:00 p. m.,'1AA       ','A  ','203   ',,,,,\r\n";
 }
 
 function storeOffer(?string $groups = null, ?string $sessions = null): OfferUpload
