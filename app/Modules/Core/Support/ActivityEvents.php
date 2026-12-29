@@ -131,6 +131,8 @@ final class ActivityEvents
         'selection_entry_loaded_by_head' => 'Docente pasado a «Lo carga el jefe»',
         'selection_turn_returned' => 'Turno de selección devuelto',
         'data_package_applied' => 'Paquete de datos aplicado',
+        'offer_upload_applied' => 'Oferta del SII aplicada',
+        'offer_upload_discarded' => 'Subida de la oferta descartada',
         'data_package_simulated' => 'Paquete de datos ensayado (simulacro)',
         'extra_hours_decided' => 'Horas extra decididas',
         'group_history_imported' => 'Historial de grupos importado',
