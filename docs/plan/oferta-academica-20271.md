@@ -68,6 +68,20 @@ Medida a 390 × 844 con datos ficticios publicados (Electrónica, semestre 1: 6 
 
 El 28 de diciembre de 2026 el usuario vio tres maquetas con los grupos reales (renglones, por hora y armar horario) y eligió la de por hora con los renglones como vista alterna (OF-8 a OF-11).
 
+## Sistemas contra el SII (1.233)
+
+Primer cruce, el 28 de diciembre de 2026, con los archivos del 26 de diciembre: los 107 grupos de Sistemas en Nexus contra los padres del SII, por materia y letra. Se cruzan 97 y el SII no trae ninguno de Sistemas que falte en Nexus.
+
+| Diferencia | Grupos |
+|---|---|
+| Sin horario en Nexus (grupo «1» de TIC) y sin grupo en el SII, como se esperaba | 8 |
+| Con horario en Nexus y sin grupo en el SII: Introducción a la Programación F (IEME) y Algoritmos y Lenguajes de Programación E (IIND) | 2 |
+| El SII los da también a TIC y en Nexus solo tienen cupo de Sistemas | 23 |
+| Horario: Fundamentos de Redes E tiene en Nexus dos horas el viernes y en el SII una | 1 |
+| Salón: tres con PCC en el SII y sin salón en Nexus, uno con LABCB contra LABBC, y Programación Orientada a Objetos B con dos salones en el SII | 5 |
+| Cupo de 1 en el SII y de 30 en Nexus: Fundamentos de Programación C y Tutorías D | 2 |
+| Docente: la misma persona registrada dos veces en Nexus, con y sin acento (se resuelve en 1.238) | 1 |
+
 ## Diseño de los datos
 
 - **La oferta va aparte de la carga.** Los grupos del SII no entran a `groups`: sus restricciones de salón y docente rechazarían los choques y los paralelos, y mezclarían dos fuentes. Van a tablas propias del módulo AcademicLoad, con su corte. Las pantallas leen el último corte aplicado.
