@@ -1,0 +1,106 @@
+# Oferta académica y grupos del docente, Ene-Jun 2027
+
+Plan de las tareas 1.230 a 1.239. Riel `riel/oferta-20271`. Escrito el 28 de diciembre de 2026. Las clases empiezan el 25 de enero de 2027.
+
+## Objetivo
+
+1. El alumno ve, sobre todo en el celular, lo que se ofrece en Ene-Jun 2027 y puede comparar opciones.
+2. El docente ve sus grupos con los inscritos del último corte, imprime su horario y sus listas.
+3. Los datos del SII entran a Nexus en minutos, desde una pantalla, y se pueden repetir cada día.
+
+## Decisiones del usuario (confirmadas el 28 de diciembre de 2026)
+
+| # | Decisión |
+|---|---|
+| OF-1 | La oferta de 20271 sale del SII para todos los departamentos. La carga de Sistemas en Nexus se conserva para comparar. |
+| OF-2 | Es pública. Con sesión, el alumno abre directo en su carrera, retícula y semestre. |
+| OF-3 | El alumno no ve cupos ni inscritos. |
+| OF-4 | Los CSV se suben en una pantalla de Nexus. La lógica de las cargas masivas, la nueva y las que ya existen, pasa a procedimientos almacenados. |
+| OF-5 | El código de los procedimientos vive en un repositorio privado y entra a producción por paquete. Nexus guarda el catálogo ([ADR-0044](../decisiones/0044-procedimientos-almacenados-para-cargas-masivas.md)). |
+| OF-6 | De los docentes, el SII actualiza plazas y horas, y propone altas y bajas. Lo demás se queda como está en Nexus, igual que lo ya confirmado, como los docentes de Sistemas. |
+| OF-7 | De los alumnos, grupos, calificaciones y demás se migran tal cual vienen del SII. |
+
+**Por responder (el usuario está preguntando):** quién llena en el horario la preparación, el apoyo a la docencia y las horas administrativas; y si la lista de asistencia y el formato de firmas van por clase o por grupo del SII. Faltan los dos formatos.
+
+## Qué trae el archivo
+
+`grupos` (1 827) y `horarios` (8 631 sesiones), generados el 26 de diciembre de 2026.
+
+- **Todo cruza:** las 744 claves de materia tienen su materia, plan y semestre en Nexus (14 planes, 126 combinaciones de plan y semestre), y los 129 docentes existen (127 activos). Todos los grupos tienen horario.
+- **Paralelos:** 837 grupos comparten salón y hora con su grupo padre. Las clases reales son 990.
+- **Faltan docentes:** solo 508 de los 1 827 grupos traen docente. Ciencias Básicas, Eléctrica y Electrónica e Industrial no traen ninguno. Mientras el SII no los asigne, esos docentes no verán grupos.
+- **Sistemas:** los 97 grupos padres del SII están en Nexus. Un grupo tiene docente distinto.
+- **Grupos «1» de TICs:** 8 materias, sin horario y con cupo de 1 a 3. No están con otra clave: el archivo no trae ningún grupo de esas materias. El «1» lo puso Nexus al no haber hora. Tampoco trae EMH-1016 F, y de INC-1005 trae B, C, H y J, pero no E.
+- **Días 9 a 13:** parecen el segundo bloque del mismo día (13 es viernes): 109 grupos traen lunes a viernes más un 13. El importador del historial hoy los descarta. Son 132 sesiones.
+- **Por aclarar con el SII:** el día 1 (2 sesiones de 10 horas), las aulas 998, 999, PCC y 603, los 104 grupos con cupo 1, y los choques entre grupos padres: 39 de salón y 11 de docente.
+
+## Auditoría de la consulta del alumno
+
+Medida a 390 × 844 con datos ficticios publicados (Electrónica, semestre 1: 6 materias, 43 grupos).
+
+| # | Hallazgo | Gravedad |
+|---|---|---|
+| A1 | El alumno con sesión **no tiene en su menú** ninguna entrada a los horarios. Solo la ven quienes administran la carga. | Alta |
+| A2 | El primer grupo aparece en el píxel 744 de 844. Título, PDF, retícula y selectores ocupan la primera pantalla completa. | Alta |
+| A3 | Cada grupo mide unos 177 px: caben 4 por pantalla. El semestre completo son 9 000 px, casi 11 pantallas. | Alta |
+| A4 | La tarjeta repite hora y salón en cinco celdas. En el archivo real, 1 704 de 1 827 grupos (93 %) tienen una sola hora y un solo salón: se dicen en una línea, «L a V 07:00 a 08:00 · 118». | Alta |
+| A5 | No se puede filtrar por turno, hora o día, ni buscar una materia. | Alta |
+| A6 | No se ve más de un semestre a la vez; el alumno irregular tiene que ir y volver. | Alta |
+| A7 | No hay forma de juntar opciones ni de ver si se empalman. | Media |
+| A8 | Los enlaces a salón miden 15 px de alto con letra de 11.5 px; el mínimo táctil del proyecto es 44 px. | Media |
+| A9 | En el inicio, el buscador de docente está a 2 549 px, tres pantallas abajo de las 12 carreras. | Media |
+| A10 | En el encabezado, el texto de campus y periodo se encima con la flecha del selector. | Baja |
+| A11 | Los textos hablan de «tú» («Tu carrera y semestre»); la norma es «usted». | Baja |
+
+### Propuesta de pantalla «Oferta académica»
+
+- **Un renglón por grupo** de unos 52 px: letra, días y hora, salón, docente. Meta: de 10 a 12 grupos por pantalla, sin quitar información. Los días u horas distintos bajan a una segunda línea.
+- **La materia es un encabezado fijo** mientras se recorren sus grupos, con clave, nombre, créditos y número de grupos.
+- **Una sola barra arriba:** carrera, semestre (uno o varios) y filtros de turno y día. El resto va en un cajón.
+- **«Mi borrador»:** el alumno marca grupos, ve su semana y se le avisa si se empalman. Se guarda en su teléfono y no aparta lugar.
+- **Vista por hora** como alternativa: qué se ofrece a las 07:00, a las 08:00, etcétera.
+- En escritorio, los mismos renglones en tabla.
+
+Antes de programar se muestran de 3 a 4 maquetas con los grupos reales, en celular y escritorio, y el usuario elige.
+
+## Diseño de los datos
+
+- **La oferta va aparte de la carga.** Los grupos del SII no entran a `groups`: sus restricciones de salón y docente rechazarían los choques y los paralelos, y mezclarían dos fuentes. Van a tablas propias del módulo AcademicLoad, con su corte. Las pantallas leen el último corte aplicado.
+- **Paralelos:** se guardan todos, ligados a su padre. El alumno ve el de su carrera; el docente, la clase completa.
+- **Actualización diaria:** se suben los CSV, el procedimiento de revisión calcula altas, cambios y bajas, la persona confirma y el de aplicación escribe en una sola transacción. Un archivo incompleto o que quita más grupos de lo normal se detiene y lo dice.
+- **Inscritos:** salen de `seleccion_materias` (alumno, materia, grupo). La columna `alumnos_inscritos` sirve para comprobar el conteo. El alumno no los ve.
+- **Docentes:** nada confirmado en Nexus se pisa. Las diferencias salen en un reporte y las bajas nunca se aplican solas.
+- **Accesos:** las cuentas de alumnos nuevos cifran su NIP con bcrypt. Eso no se acelera con SQL y sigue en la cola.
+
+## Tareas
+
+| Tarea | Qué entrega | Depende de |
+|---|---|---|
+| 1.230 | Instalador de procedimientos por paquete: catálogo, versión, huella y aviso si lo instalado no coincide | — |
+| 1.231 | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento | 1.230 |
+| 1.232 | «Oferta académica» del alumno: maquetas, pantalla nueva, entrada en su menú (A1 a A11) | 1.231 |
+| 1.233 | Reporte de diferencias entre la carga de Sistemas y el SII | 1.231 |
+| 1.234 | Inscritos por grupo: carga diaria de `seleccion_materias`; «Mi carga» con sus grupos, inscritos y fecha del corte | 1.231, archivo del SII |
+| 1.235 | Horario del docente en el formato oficial, para imprimir | 1.231, 1.238 y respuesta pendiente |
+| 1.236 | Lista de asistencia y formato de firmas | 1.234, formatos y respuesta pendiente |
+| 1.237 | Alumnos y kárdex por procedimiento, tal cual el SII | 1.230, archivos del SII |
+| 1.238 | Cruce de docentes: plazas y horas, altas y bajas propuestas | 1.230, archivos del SII |
+| 1.239 | Los demás pasos de la migración a procedimientos, uno por uno, comparando el resultado con el importador actual | 1.237 |
+
+**Orden:** 1.230 a 1.232 primero, para publicar la oferta. Después 1.234, que debe estar antes del 25 de enero, junto con 1.235 y 1.236 cuando lleguen sus respuestas. 1.237 y 1.238 en cuanto lleguen los archivos. 1.239 al final.
+
+**Pruebas:** cada procedimiento se compara con el importador actual sobre la misma copia: mismos conteos y mismas filas. Ensayo en el espejo antes de producción. Cada pantalla lleva su prueba de alcance: un docente no ve las listas de otro.
+
+## Qué pedir al SII
+
+Mismo reporte y mismos encabezados que las veces anteriores, en CSV.
+
+| Archivo | Para qué | Cuándo |
+|---|---|---|
+| `grupos` y `horarios` de 20271 | Oferta y grupos del docente | Cada día |
+| `seleccion_materias` de 20271 | Inscritos y listas | Cada día desde que abra la inscripción |
+| `historia_alumno` y `seleccion_materias` de 20263 | Calificaciones de Ago-Dic 2026 | Una vez, con el semestre cerrado |
+| `alumnos_todos` | Estatus, semestre y alumnos nuevos con su NIP | Con el cierre y al terminar la inscripción de nuevo ingreso |
+| `docentes` y `docentes2` | Plazas y horas; altas y bajas | Una vez, y cuando cambien |
+
+Preguntas para ellos: ¿los días 9 a 13 son el segundo bloque del mismo día, y qué es el día 1? ¿Qué son las aulas 998, 999, PCC y 603? ¿Qué significa cupo 1? ¿Cuándo asignan docentes Ciencias Básicas, Eléctrica y Electrónica e Industrial?
