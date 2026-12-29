@@ -1,11 +1,18 @@
 <?php
 
+use App\Modules\Academic\Models\StudyPlanSubject;
+use App\Modules\AcademicLoad\Enums\OfferUploadStatus;
+use App\Modules\AcademicLoad\Models\OfferGroup;
+use App\Modules\AcademicLoad\Models\OfferUpload;
 use App\Modules\Core\Actions\Procedures\InstallStoredProcedure;
+use App\Modules\Core\Models\Term;
+use App\Modules\Core\Models\User;
 use App\Modules\Core\Procedures\ProcedureRegistry;
 use App\Modules\Core\Procedures\StoredProcedure;
 
 /*
-| Lo común de las pruebas de la oferta del SII (tarea 1.231): los procedimientos de mentira y los archivos ficticios.
+| Lo común de las pruebas de la oferta del SII (tareas 1.231 y 1.232): los procedimientos de mentira, los archivos
+| ficticios y los grupos ya aplicados.
 */
 
 /** Instala los procedimientos de mentira; `$reject` es el motivo con que el de aplicar se niega. */
@@ -42,4 +49,45 @@ function offerSessionsCsv(): string
 {
     return "periodo,rfc,tipo_horario,dia_semana,hora_inicial,hora_final,materia,grupo,aula,actividad,consecutivo,vigencia_inicio,vigencia_fin,consecutivo_admvo\r\n"
         ."'20271',,'D',2,01:00:00 p. m.,02:00:00 p. m.,'1AA       ','A  ','203   ',,,,,\r\n";
+}
+
+/** La oferta aplicada del periodo, con quien la subió. */
+function appliedOffer(Term $term): OfferUpload
+{
+    return OfferUpload::query()->create([
+        'term_id' => $term->id,
+        'user_id' => User::factory()->admin()->create()->id,
+        'groups_file' => 'grupos.csv',
+        'groups_sha256' => str_repeat('a', 64),
+        'sessions_file' => 'horarios.csv',
+        'sessions_sha256' => str_repeat('b', 64),
+        'status' => OfferUploadStatus::Applied,
+        'applied_at' => now(),
+    ]);
+}
+
+/**
+ * Un grupo de la oferta, como lo deja `sp.sii_offer_apply`.
+ *
+ * @param  list<array{int, string, string, ?string}>  $sessions  día, inicio, fin y salón
+ */
+function offeredGroup(OfferUpload $upload, StudyPlanSubject $place, string $code, array $sessions, ?string $rfc = null): OfferGroup
+{
+    $group = OfferGroup::query()->forceCreate([
+        'term_id' => $upload->term_id,
+        'sii_code' => 'S'.$place->subject->code,
+        'code' => $code,
+        'subject_id' => $place->subject_id,
+        'study_plan_id' => $place->study_plan_id,
+        'teacher_rfc' => $rfc,
+        'capacity' => 37,
+        'enrolled' => 29,
+        'offer_upload_id' => $upload->id,
+    ]);
+
+    foreach ($sessions as [$day, $start, $end, $room]) {
+        $group->sessions()->forceCreate(['day' => $day, 'starts_at' => $start, 'ends_at' => $end, 'room_code' => $room, 'teacher_rfc' => $rfc]);
+    }
+
+    return $group;
 }

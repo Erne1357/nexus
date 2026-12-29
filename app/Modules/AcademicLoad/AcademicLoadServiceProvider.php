@@ -96,6 +96,7 @@ use App\Modules\Faculty\Enums\HistorySource;
 use App\Modules\Faculty\Models\TeacherSubjectHistory;
 use App\Modules\Imports\Enums\BatchStatus;
 use App\Modules\Imports\Models\ImportBatch;
+use App\Modules\Students\Enums\StudentsPermission;
 use App\Modules\Students\Models\KardexRecord;
 use Closure;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -208,6 +209,9 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
             // carga en curso: las versiones siguen ahí al cerrar el periodo.
             new NavigationItem('Versiones publicadas', 'academic-load.versions', 'o-rectangle-stack', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 2,
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView)),
+            // La del alumno (OF-2, hallazgo A1): con su sesión abre en su plan y su semestre.
+            new NavigationItem('Oferta académica', 'offer.index', 'o-calendar-days', NavigationArea::MiEspacio,
+                visible: static fn (Actor $context): bool => $context->allowsAny(StudentsPermission::MyRecordView)),
             // Junto a «Importaciones»: también es del administrador y no depende de que haya carga en curso.
             new NavigationItem('Oferta del SII', 'academic-load.sii-offer', 'o-arrow-down-tray', NavigationArea::Administracion, group: NavigationGroup::Datos, order: 1,
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::OfferUploadView)),

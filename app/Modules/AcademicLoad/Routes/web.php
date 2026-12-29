@@ -39,6 +39,14 @@ Route::middleware('throttle:published-schedule')->prefix('horarios')->name('publ
 });
 
 /*
+| La oferta académica del SII que ven los alumnos (tarea 1.232, OF-2): pública y con el mismo límite. No depende de que la
+| carga académica esté visible ni publicada.
+*/
+Route::middleware('throttle:published-schedule')->group(function () {
+    Route::livewire('/oferta', 'academic-load::pages.offer')->name('offer.index');
+});
+
+/*
 | Descargas públicas de los PDF de lo publicado (tarea 4.5), sin sesión: el controlador busca el sujeto en lo publicado
 | antes de encolar nada y tiene su propio tope para encolar (DownloadPublishedPdf::ENQUEUES_PER_MINUTE).
 */
