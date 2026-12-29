@@ -8,7 +8,9 @@ Las cargas del SII pasan fila por fila por PHP. El kárdex (2 010 867 renglones)
 ## Decisión
 - La lógica de las cargas masivas vive en procedimientos almacenados de PostgreSQL. Laravel sube el archivo con `COPY`, llama al procedimiento y muestra el resultado.
 - Su código no va en este repositorio, que es público. Vive en un repositorio privado y entra a producción por paquete.
-- Aquí queda el catálogo: nombre, propósito, motivo, versión y huella. Nexus compara la huella con lo instalado y avisa si no coincide.
+- Aquí queda el catálogo: nombre, propósito, motivo, versión y huella, en `procedures()` del provider de cada módulo. Nexus compara la huella con lo instalado y avisa si no coincide (`procedures:status` y `/health`, sin tirar el servicio).
+- El paquete es uno de datos (ADR-0042) con la operación `core.stored_procedure`: usa su simulacro, su transacción, su bitácora y su comando en el servidor. No es SQL libre: solo se ejecuta el código cuya huella está en el catálogo del release.
+- Los procedimientos viven en el esquema `sp`, uno por nombre. El comentario de cada uno guarda su versión, la huella de su código y la de su definición, así que no hace falta una tabla y viaja en los respaldos.
 - Cada carga tiene revisión (no escribe) y aplicación (una transacción), y deja su corrida con archivo, huella, usuario y conteos.
 - Es una excepción a «las escrituras pasan solo por Actions», limitada a cargas masivas. Una Action sigue autorizando, llamando al procedimiento y dejando la bitácora de la corrida. Lo que hace una persona en pantalla sigue por Actions.
 

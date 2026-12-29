@@ -25,7 +25,7 @@ it('responde ok con todo sano y sin cookies', function () {
         ->assertHeaderMissing('Set-Cookie');
 
     expect(array_keys($response->json('checks')))
-        ->toBe(['database', 'cache', 'queue', 'storage', 'migrations', 'solver', 'queue_worker', 'scheduler']);
+        ->toBe(['database', 'cache', 'queue', 'storage', 'migrations', 'procedures', 'solver', 'queue_worker', 'scheduler']);
 });
 
 it('sin token solo muestra estados', function () {
