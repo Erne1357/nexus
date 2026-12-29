@@ -23,6 +23,7 @@ Plan de las tareas 1.230 a 1.239. Riel `riel/oferta-20271`. Escrito el 28 de dic
 | OF-9 | El alumno arma posibles horarios (la maqueta trae tres opciones, número por confirmar). Se guardan solo en su dispositivo, y la pantalla dice siempre que no es una inscripción y que no aparta lugar. |
 | OF-10 | La semana muestra los huecos y cuántas horas son: por hueco, por día y en total. Las horas seguidas sin ninguna clase se juntan en un renglón bajo, para no llenar la pantalla de vacíos. |
 | OF-11 | A futuro (R3): cuando el alumno se inscriba en Nexus, podrá cargar completa una de sus opciones, si todos sus grupos siguen disponibles, sin que eso confirme la inscripción. |
+| OF-12 | Nada brinca al interactuar: la hoja «Posibles horarios» mide lo mismo en todas las opciones, aunque estén vacías, con el aviso y las opciones fijos arriba, y solo se desplaza su contenido; la barra inferior tiene alto fijo. Los cambios son suaves y se quitan con movimiento reducido. |
 
 **Por responder (el usuario está preguntando):** quién llena en el horario la preparación, el apoyo a la docencia y las horas administrativas; y si la lista de asistencia y el formato de firmas van por clase o por grupo del SII. Faltan los dos formatos.
 
