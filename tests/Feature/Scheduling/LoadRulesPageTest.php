@@ -12,7 +12,7 @@ use App\Modules\Core\Navigation\Navigation;
 use Livewire\Livewire;
 
 /*
-| Tarea 8b (1.184): la pantalla «Reglas de la carga» (`/scheduling/rules`, scheduling::pages.rules), pestaña Choques en
+| Tarea 8b (1.184): la pantalla «Reglas de la carga» (`/reglas-de-la-carga`, scheduling::pages.rules), pestaña Choques en
 | solo lectura. La ve quien tiene `core.rule.view` o `core.guideline.view` (RC-04); de fábrica, solo el admin.
 */
 

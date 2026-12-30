@@ -21,7 +21,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Retícula de un plan (`/academic/plans/{plan}`, academic::pages.plan; tarea 1.8, variante A aprobada el 29 de
+| Retícula de un plan (`/planes-de-estudio/{plan}`, academic::pages.plan; tarea 1.8, variante A aprobada el 29 de
 | octubre de 2026): el encabezado del plan, sus especialidades y sus materias en columnas por semestre, con su
 | seriación y sus cadenas. Tocar una materia la muestra en el panel lateral (su lugar, lo que pide y quién la
 | pide); en el mismo panel se gestionan las especialidades: crear, renombrar, desactivar y quitar solo sin
@@ -277,7 +277,7 @@ describe('admin', function () {
     it('lleva la ruta del listado de planes y la ubica en el menú', function () {
         $page = domOf($this->actingAs($this->admin)->get(route('academic.plans.show', $this->plan))->assertOk());
 
-        expect(route('academic.plans.show', $this->plan, absolute: false))->toBe('/academic/plans/'.$this->plan->id)
+        expect(route('academic.plans.show', $this->plan, absolute: false))->toBe('/planes-de-estudio/'.$this->plan->id)
             ->and($page->querySelector('[data-testid="back-to-plans"]')->getAttribute('href'))->toBe(route('academic.plans'))
             ->and(textOf($page->querySelector('[data-testid="back-to-plans"]')))->toBe('Planes de estudio')
             ->and(textOf($page->querySelector('#nexus-menu [aria-current="true"]')))->toBe('Planes de estudio');
@@ -287,8 +287,8 @@ describe('admin', function () {
         $deleted = StudyPlan::factory()->create();
         $deleted->delete();
 
-        $this->actingAs($this->admin)->get('/academic/plans/no-es-uuid')->assertNotFound();
-        $this->actingAs($this->admin)->get('/academic/plans/'.fakeKey(99))->assertNotFound();
+        $this->actingAs($this->admin)->get(route('academic.plans.show', 'no-es-uuid'))->assertNotFound();
+        $this->actingAs($this->admin)->get(route('academic.plans.show', fakeKey(99)))->assertNotFound();
         $this->actingAs($this->admin)->get(route('academic.plans.show', $deleted))->assertNotFound();
     });
 
@@ -1277,7 +1277,7 @@ describe('otros roles e invitados', function () {
     })->with(['showAdd', 'showRemove']);
 
     it('un invitado va al login', function () {
-        $this->get(route('academic.plans.show', $this->plan))->assertRedirect('/login');
+        $this->get(route('academic.plans.show', $this->plan))->assertRedirect(route('login'));
     });
 });
 

@@ -101,10 +101,10 @@ it('«Volver sin cambiarla» solo regresa a una página de Nexus: con un Referer
     $user = User::factory()->create(['password' => 'Inicial-2026']);
 
     $this->actingAs($user)
-        ->withHeader('Referer', $referer === 'propia' ? url('/notifications') : $referer)
+        ->withHeader('Referer', $referer === 'propia' ? route('core.notifications') : $referer)
         ->get(route('user-password.edit'))
         ->assertOk()
-        ->assertSee('href="'.($expected === 'propia' ? url('/notifications') : route('home')).'"', false)
+        ->assertSee('href="'.($expected === 'propia' ? route('core.notifications') : route('home')).'"', false)
         ->assertDontSee('href="'.$referer.'"', false);
 })->with([
     'de otro sitio' => ['https://malicioso.example/robar', 'inicio'],

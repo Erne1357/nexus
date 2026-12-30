@@ -39,7 +39,7 @@ beforeEach(function () {
 
 function signInToRoles(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -74,7 +74,7 @@ it('CF-01: el permiso suelto que da el admin aparece en el menú del coordinador
         ->assertScript('document.querySelector(\''.TERMS_ENTRY.'\') !== null')
         ->click('@hare')
         ->click(TERMS_ENTRY)
-        ->assertPathIs('/terms')
+        ->assertPathIs(route('core.terms', absolute: false))
         ->assertNoJavaScriptErrors();
 
     $admin->click('[aria-label="Quitar Ver periodos"]')

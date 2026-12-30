@@ -14,7 +14,7 @@ use App\Modules\Students\Models\Student;
 use Livewire\Livewire;
 
 /*
-| Ficha del alumno (`/students/{alumno}`, students::pages.student; tarea 1.6): sus datos y cifras, su retícula por
+| Ficha del alumno (`/alumnos/{alumno}`, students::pages.student; tarea 1.6): sus datos y cifras, su retícula por
 | semestre con el estado de cada materia como lo nombra el SII y su kárdex por periodo. Solo lectura. La ve quien
 | puede verlo según StudentPolicy (reglas-de-negocio.md, "Consultar alumnos"); nadie más, ni con el enlace.
 */
@@ -156,7 +156,7 @@ describe('sin acceso', function () {
     ]);
 
     it('un id que no es de un alumno, o uno borrado, no existe', function () {
-        $this->actingAs($this->coordinator)->get('/students/no-es-un-uuid')->assertNotFound();
+        $this->actingAs($this->coordinator)->get(route('students.show', 'no-es-un-uuid'))->assertNotFound();
         $this->student->delete();
         $this->actingAs($this->coordinator)->get(route('students.show', $this->student->id))->assertNotFound();
     });

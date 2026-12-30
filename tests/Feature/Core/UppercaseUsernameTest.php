@@ -75,11 +75,11 @@ it('AC-26: el admin del seeder nace como ADMIN y se vuelve a encontrar al repeti
 it('AC-26: entra aunque el usuario se escriba en minúsculas o con espacios', function () {
     $user = User::factory()->create(['username' => 'prueba.docente']);
 
-    $this->post('/login', ['username' => 'prueba.docente', 'password' => 'password'])->assertRedirect('/');
+    $this->post(route('login'), ['username' => 'prueba.docente', 'password' => 'password'])->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 
     $this->post('/logout');
-    $this->post('/login', ['username' => '  Prueba.Docente ', 'password' => 'password'])->assertRedirect('/');
+    $this->post(route('login'), ['username' => '  Prueba.Docente ', 'password' => 'password'])->assertRedirect('/');
     $this->assertAuthenticatedAs($user);
 });
 
@@ -90,8 +90,8 @@ it('AC-26: la espera por fallos de ADMIN también frena al que escribe admin', f
         app(LoginThrottle::class)->failed('ADMIN');
     }
 
-    $this->from('/login')
-        ->post('/login', ['username' => 'admin', 'password' => 'password'])
+    $this->from(route('login'))
+        ->post(route('login'), ['username' => 'admin', 'password' => 'password'])
         ->assertSessionHasErrors('username');
     $this->assertGuest();
 });
@@ -153,7 +153,7 @@ it('AC-26: la migración se detiene, sin tocar nada, si dos usuarios solo difier
 it('AC-26: el campo Usuario del login y el del olvido de contraseña piden mayúsculas', function () {
     mailDispatchOn('core.password_reset_self');
 
-    foreach (['/login', '/forgot-password'] as $path) {
+    foreach ([route('login'), route('password.request')] as $path) {
         $dom = new DOMDocument;
         @$dom->loadHTML($this->get($path)->assertOk()->getContent());
         $input = (new DOMXPath($dom))->query('//input[@name="username"][not(@type="hidden")]')->item(0);
@@ -162,7 +162,7 @@ it('AC-26: el campo Usuario del login y el del olvido de contraseña piden mayú
             ->and($input->getAttribute('autocapitalize'))->toBe('characters')
             ->and(explode(' ', $input->getAttribute('class')))->toContain('uppercase');
 
-        if ($path === '/login') {
+        if ($path === route('login')) {
             expect($input->getAttribute('x-on:input'))->toContain('toUpperCase()');
         }
     }

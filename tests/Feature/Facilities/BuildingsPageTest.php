@@ -12,7 +12,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| CRUD de Edificios (`/facilities/buildings`, facilities::pages.buildings). Los edificios son de un campus y la
+| CRUD de Edificios (`/edificios`, facilities::pages.buildings). Los edificios son de un campus y la
 | credencial ya no lo elige (#415): la pantalla lista los de todos los campus del usuario, con su campus en una
 | columna y un filtro (`?campus=`) con «Todos»; el alta pide el campus en el formulario. Solo el admin y la
 | Subdirección de ese campus (BuildingPolicy). Cada acción del componente vuelve a autorizar.

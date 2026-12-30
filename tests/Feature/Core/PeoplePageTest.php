@@ -11,7 +11,7 @@ use App\Modules\Core\Navigation\NavigationItem;
 use Livewire\Livewire;
 
 /*
-| «Personas y puestos» (`/people`, core::pages.people, maqueta C): la lista de todos los usuarios con un chip por puesto
+| «Personas y puestos» (`/personas`, core::pages.people, maqueta C): la lista de todos los usuarios con un chip por puesto
 | vigente y su estado. Solo el admin con ese perfil activo la ve (RoleAssignmentPolicy); cada cambio vuelve a
 | autorizar, aunque llegue con una página que abrió el admin.
 */
@@ -69,7 +69,7 @@ it('el menú muestra «Personas y puestos» solo al admin', function () {
         ->and(seesPeopleMenu($coordinador))->toBeFalse()
         ->and(seesPeopleMenu($subdireccion))->toBeFalse()
         ->and($item)->route->toBe('core.people')->icon->toBe('o-users')->childRoutes->toBe(['core.people.show'])
-        ->and(route('core.people', absolute: false))->toBe('/people');
+        ->and(route('core.people', absolute: false))->toBe('/personas');
 });
 
 it('un coordinador recibe 403 en la ruta', function () {

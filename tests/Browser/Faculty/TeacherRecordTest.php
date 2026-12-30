@@ -25,14 +25,14 @@ beforeEach(function () {
 });
 
 it('el jefe de SC abre la ficha, agrega una plaza y ve las horas base actualizadas', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers')
+        ->navigate(route('faculty.teachers', absolute: false))
         ->click('[data-testid="record-PRUE000001AB1"]')
         ->waitForText('Horas base')
-        ->assertPathIs('/faculty/teachers/'.$this->ana->id)
+        ->assertPathIs(route('faculty.teachers.show', $this->ana->id, absolute: false))
         ->assertSee('Ana Pérez')
         ->assertScript("document.querySelector('[data-testid=teacher-figures] .font-mono').textContent.trim()", '20 h')
         ->click('[data-testid="tab-plazas"]')
@@ -51,11 +51,11 @@ it('el jefe de SC abre la ficha, agrega una plaza y ve las horas base actualizad
 it('el jefe de SC no abre la ficha de un docente de otro departamento', function () {
     $other = Teacher::factory()->adscribedTo(Department::factory()->create(['code' => 'II']))->create(['name' => 'Beto Ruiz']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'jefe.sc')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers/'.$other->id)
+        ->navigate(route('faculty.teachers.show', $other->id, absolute: false))
         ->assertDontSee('Beto Ruiz');
 });
 
@@ -63,11 +63,11 @@ it('el admin nombra y termina una jefatura desde la ficha del docente', function
     $c2 = Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     User::factory()->admin()->create(['username' => 'admin.nexus', 'name' => 'Ana Admin']);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin.nexus')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->navigate('/faculty/teachers/'.$this->ana->id)
+        ->navigate(route('faculty.teachers.show', $this->ana->id, absolute: false))
         ->waitForText('Jefaturas')
         ->resize(1440, 900)
         ->click('[data-testid="add-headship"]')

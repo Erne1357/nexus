@@ -36,7 +36,7 @@ it('habla de tú: saluda, firma y, al pie, dice qué hacer si el botón no funci
 });
 
 it('AC-07: la invitación sale con esa forma: el usuario, el botón «Activar mi acceso» y el enlace al pie', function () {
-    $invitation = new AccessInvitation('ABCD800101XX1', 'Ana Pérez', 'https://nexus.test/access/x', now()->addDays(7)->toImmutable());
+    $invitation = new AccessInvitation('ABCD800101XX1', 'Ana Pérez', 'https://nexus.test/acceso/x', now()->addDays(7)->toImmutable());
     $html = html_entity_decode((string) $invitation->toMail(new AnonymousNotifiable)->render());
 
     expect($html)

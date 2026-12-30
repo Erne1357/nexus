@@ -14,12 +14,12 @@ beforeEach(function () {
 });
 
 it('RC-01: el admin baja HC-03 a Bloquea con motivo, ve el candado de HC-01 y abre el detalle como cajón en pantalla angosta', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/rules?regla=HC-03')
+        ->navigate(route('scheduling.rules', absolute: false).'?regla=HC-03')
         ->assertSee('Reglas de la carga')
         ->assertSee('Alumno tipo')
         ->click('[data-testid="state-blocks"]')
@@ -28,7 +28,7 @@ it('RC-01: el admin baja HC-03 a Bloquea con motivo, ve el candado de HC-01 y ab
         ->click('[data-testid="rule-save"]')
         ->assertSee('Cambios guardados')
         ->assertNoJavaScriptErrors()
-        ->navigate('/scheduling/rules?regla=HC-01')
+        ->navigate(route('scheduling.rules', absolute: false).'?regla=HC-01')
         ->waitForText('Candado físico')
         ->click('[data-testid="state-off"]')
         ->assertSee('No se puede apagar HC-01')

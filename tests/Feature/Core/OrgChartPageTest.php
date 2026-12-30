@@ -19,7 +19,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| «Organigrama» (`/org-chart`, core::pages.org-chart, maqueta B): el diagrama de cajas pintado en el servidor y, a
+| «Organigrama» (`/organigrama`, core::pages.org-chart, maqueta B): el diagrama de cajas pintado en el servidor y, a
 | un lado, el panel de la unidad elegida (core::components.org-unit-panel), que da de alta, renombra, mueve,
 | desactiva y activa con las Actions de Core y avisa al diagrama. Solo el admin con ese perfil activo la ve
 | (OrgUnitPolicy); cada método vuelve a autorizar, aunque llegue con una página que abrió el admin.
@@ -504,7 +504,7 @@ it('el menú muestra «Organigrama» solo al admin', function () {
         ->and(seesOrgChartMenu($subdireccion))->toBeFalse()
         ->and($item)->route->toBe('core.org-chart')->icon->toBe('o-rectangle-group')
         ->and($items->search('Organigrama'))->toBe($items->search('Personas y puestos') - 1)
-        ->and(route('core.org-chart', absolute: false))->toBe('/org-chart');
+        ->and(route('core.org-chart', absolute: false))->toBe('/organigrama');
 });
 
 describe('otros perfiles', function () {

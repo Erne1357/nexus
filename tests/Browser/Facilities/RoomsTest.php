@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function signInToRooms(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -37,7 +37,7 @@ it('la subdirección de C2 da de alta un salón, lo edita y le agrega un bloqueo
     $page = signInToRooms('subdireccion')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Salones"]')
-        ->assertPathIs('/facilities/rooms')
+        ->assertPathIs(route('facilities.rooms', absolute: false))
         ->assertSee('A-101')
         ->press('Nuevo salón')
         ->select('building_id', $this->edificio->id)
@@ -85,7 +85,7 @@ it('un coordinador no ve la opción Salones en el menú', function () {
 it('a 1440 px la búsqueda, los cuatro filtros y la acción de Salones caben en un renglón sin cortar textos', function () {
     signInToRooms('subdireccion')
         ->resize(1440, 900)
-        ->navigate('/facilities/rooms')
+        ->navigate(route('facilities.rooms', absolute: false))
         ->assertScript(catalogToolbarInOneRowScript(), true)
         ->assertNoJavaScriptErrors();
 });
@@ -101,14 +101,14 @@ it('con dos campus, Edificios y Salones siguen en un renglón a 1440 px con el f
         ->assertScript(catalogToolbarInOneRowScript(), true)
         ->assertScript("(() => { const select = document.querySelector('[data-testid=catalog-filters] select[aria-label={$label}]'); return select !== null && [...select.options].every((option) => option.text.length > 0) && select.scrollWidth <= select.clientWidth; })()", true)
         ->assertNoJavaScriptErrors();
-})->with(['salones' => ['/facilities/rooms', 'Edificio'], 'edificios' => ['/facilities/buildings', 'Campus']]);
+})->with(['salones' => ['/salones', 'Edificio'], 'edificios' => ['/edificios', 'Campus']]);
 
 it('la subdirección de C2 elige todos los salones de la lista y les asigna un departamento dueño (S12)', function () {
     $sistemas = Department::factory()->create(['code' => 'SIS', 'name' => 'Sistemas y Computación']);
     Room::factory()->for($this->edificio)->create(['code' => 'A-102']);
 
     signInToRooms('subdireccion')
-        ->navigate('/facilities/rooms')
+        ->navigate(route('facilities.rooms', absolute: false))
         ->click('table tbody tr:first-child input[type=checkbox]')
         ->waitForText('1 elegido')
         ->click('@choose-all')
@@ -130,7 +130,7 @@ it('la barra de selección queda pegada al pie de la ventana al elegir el primer
 
     signInToRooms('subdireccion')
         ->resize($width, $height)
-        ->navigate('/facilities/rooms')
+        ->navigate(route('facilities.rooms', absolute: false))
         ->click($checkbox)
         ->waitForText('1 elegido')
         ->assertScript("(() => { const bar = document.querySelector('[data-testid=selection-bar]').getBoundingClientRect(); return bar.top >= 0 && bar.bottom <= window.innerHeight; })()", true)

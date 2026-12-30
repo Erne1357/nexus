@@ -227,7 +227,7 @@ Un cambio de estado o de parámetro cambia el `input_hash`, así que las corrida
 
 ### 5.6 Pantalla (opción B, maestro-detalle; M1)
 
-La página nueva **«Reglas de la carga»** tiene la ruta `scheduling.rules` (`/scheduling/rules`) y sus pestañas se eligen con `?tab=choques|lineamientos`. Va en el área Carga académica, grupo Horarios, y solo se ve con `core.rule.view` o `core.guideline.view`.
+La página nueva **«Reglas de la carga»** tiene la ruta `scheduling.rules` (`/reglas-de-la-carga`) y sus pestañas se eligen con `?tab=choques|lineamientos`. Va en el área Carga académica, grupo Horarios, y solo se ve con `core.rule.view` o `core.guideline.view`.
 
 Permisos:
 - Nuevos: `core.rule.view`, `core.rule.update` y `core.guideline.view`.

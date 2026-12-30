@@ -131,7 +131,7 @@ docker compose exec app php artisan test --testsuite=Browser
 - Ese servidor no sirve para subir archivos con Livewire: deja plano el campo `files[]` con que Livewire los manda (`LaravelHttpServer::parseMultipartBody` del plugin) y la subida nunca llega. Una pantalla con subida se prueba en el navegador desde un estado ya subido, y la subida misma con una prueba feature (`Livewire::test()->set('file', UploadedFile::fake()...)`), como el asistente de importación.
 - `TestCase` llama a `withoutVite()` para unit y feature, pero los browser tests cargan el CSS y el JS compilados (`tests/Pest.php` llama a `withVite()` en `tests/Browser`): la banda, la credencial y el menú del shell no funcionan sin ellos. Antes de correrlos hay que compilar con `docker compose exec vite npm run build` (en un worktree, con `-w /app/.worktrees/<rama>`); sin `public/build/manifest.json` fallan con "Vite manifest not found". Usan siempre ese manifiesto, aunque el contenedor `vite` esté sirviendo en modo desarrollo, porque Chromium, dentro de `app`, no llega a su servidor. CI compila en el job `browser` antes de las pruebas.
 - Una prueba que use el teclado o el shell justo al entrar espera a que Alpine arranque (`assertScript('window.Alpine?.$data(document.body).menuOpen === false')`): un atajo que llega antes no tiene quién lo escuche.
-- El servidor de los browser tests atiende todas las peticiones de una prueba con la misma aplicación, y el `Store` de la sesión conservaba en memoria lo de la petición anterior: una petición tardía de la página que la prueba anterior cerraba dejaba su `url.intended`, y el login de la siguiente llevaba a `/imports` en vez de `/`. `tests/Pest.php` vacía la sesión al terminar cada petición (`RequestHandled`), como en FPM u Octane, y `tests/Browser/Core/ShellTest.php` lo prueba con dos páginas en la misma prueba. Si una prueba hereda estado de otra página, revisa primero ese listener.
+- El servidor de los browser tests atiende todas las peticiones de una prueba con la misma aplicación, y el `Store` de la sesión conservaba en memoria lo de la petición anterior: una petición tardía de la página que la prueba anterior cerraba dejaba su `url.intended`, y el login de la siguiente llevaba a `/importaciones` en vez de `/`. `tests/Pest.php` vacía la sesión al terminar cada petición (`RequestHandled`), como en FPM u Octane, y `tests/Browser/Core/ShellTest.php` lo prueba con dos páginas en la misma prueba. Si una prueba hereda estado de otra página, revisa primero ese listener.
 - Un browser test que siembra el demo completo usa `seedDemoForBrowser()` (`tests/Pest.php`), no `$this->seed(DemoSeeder::class)`. El rollback de la prueba anterior deja miles de filas muertas, y el autovacuum, al limpiarlas a media prueba, no cuenta lo sembrado y aún sin confirmar: deja `reltuples = 0` y el planificador cree vacías las tablas. Así, cada escritura de la retícula, que en pruebas recalcula en la misma petición el avance y la proyección (cola `sync`), pasaba de 2 a más de 20 s y PlanGridPanelTest vencía con la petición en vuelo (noviembre de 2026). El helper corre `ANALYZE` en la transacción de la prueba: cuenta lo sembrado y su candado deja fuera al autovacuum hasta el rollback. Ojo: el «initially with the url […]» de una aserción fallida es la URL del primer `visit()`, no la de la página; un `/login` ahí no quiere decir que se perdió la sesión.
 
 ## Perfilar exportaciones del SII
@@ -146,8 +146,8 @@ Antes del PR de una pantalla, DESIGN.md pide revisarla a 390, 768 y 1440 px en c
 docker compose exec -T postgres createdb -U nexus nexus_massive
 docker compose exec -T -e DB_DATABASE=nexus_massive app sh -c 'php artisan migrate:fresh --force && php artisan db:seed --class="Database\Seeders\MassiveSeeder" --force'
 docker compose exec -d -e DB_DATABASE=nexus_massive app php artisan serve --host=127.0.0.1 --port=8099
-docker compose exec -T -e LOGIN=coord.isc.c2 -w /app app node .github/scripts/review-screens.mjs alumnos=/students
-docker compose exec -T -e LOGIN=admin -w /app app node .github/scripts/review-screens.mjs materias=/academic/subjects
+docker compose exec -T -e LOGIN=coord.isc.c2 -w /app app node .github/scripts/review-screens.mjs alumnos=/alumnos
+docker compose exec -T -e LOGIN=admin -w /app app node .github/scripts/review-screens.mjs materias=/materias
 ```
 
 - `review-screens.mjs` entra con `LOGIN` (contraseña `PASSWORD`, por omisión `password`, la de los usuarios demo), abre cada ruta a los anchos de `WIDTHS` (390, 768 y 1440 por omisión) y en claro y oscuro, guarda las capturas en `storage/app/review/` (ignorado por git) y reporta estado, tiempo de carga y desborde horizontal. Termina con error si alguna pantalla desborda, responde con error o lanza un error de JavaScript.
@@ -174,11 +174,11 @@ Con qué usuario revisar cada pantalla (contraseña `password`). Los jefes traba
 
 | Pantalla | Usuario y caso |
 |---|---|
-| Validación de catálogos (`/catalog-validation`) | `jefe.cea` (a medias y con carreras reabiertas en el masivo), `jefe.mm` (reabierto y con salones en revisión solo en el `DemoSeeder`), `jefe.ee` y `jefe.sc` (todo validado). `admin` o `subdir` con `?department=` la ven en lectura |
-| Avance de validación (`/catalog-validation/progress`) | `admin` o `subdir` |
+| Validación de catálogos (`/validacion/catalogos`) | `jefe.cea` (a medias y con carreras reabiertas en el masivo), `jefe.mm` (reabierto y con salones en revisión solo en el `DemoSeeder`), `jefe.ee` y `jefe.sc` (todo validado). `admin` o `subdir` con `?department=` la ven en lectura |
+| Avance de validación (`/validacion/catalogos/avance`) | `admin` o `subdir` |
 | Propuesta de carrera | `coord.isc.c2` (enviada, unas 53 materias), `coord.ige.c2` (regresada), `coord.cp.c2` (borrador), `coord.isc.c1` |
 | Bandeja del departamento | `jefe.cb` (catálogos validados; en C1 ve 12 carreras), `jefe.cea` (en el masivo, HC-14 a medias; LADM con 45 materias), `jefe.ee` (catálogos validados) |
-| Campana y `/notifications` | `jefe.cea` (unos 24 avisos) o `jefe.sc` |
+| Campana y `/notificaciones` | `jefe.cea` (unos 24 avisos) o `jefe.sc` |
 
 ### Qué trae el seeder de acuerdos (fase 3, riel B)
 
@@ -195,9 +195,9 @@ Con el demo solo el departamento CB queda con la carga abierta fuera de los limp
 
 | Pantalla | Usuario y caso |
 |---|---|
-| Acuerdos (`/scheduling/agreements`) | `jefe.cea` (préstamos y cupos «Por decidir» y decididos), `jefe.cb` (préstamos «Enviados» pendientes, rechazados y cancelados), `jefe.ii` (cupos «Por decidir» y «Enviados») |
+| Acuerdos (`/acuerdos`) | `jefe.cea` (préstamos y cupos «Por decidir» y decididos), `jefe.cb` (préstamos «Enviados» pendientes, rechazados y cancelados), `jefe.ii` (cupos «Por decidir» y «Enviados») |
 | Cajón de cupos y salones en el editor de horarios | `jefe.cb` en un grupo con acuerdo propuesto o aceptado; salones sugeridos en las sesiones que el seeder llenó |
-| Campana (`/notifications`) | `jefe.cea` (unos 26 avisos), `jefe.ii`, `jefe.cb` |
+| Campana (`/notificaciones`) | `jefe.cea` (unos 26 avisos), `jefe.ii`, `jefe.cb` |
 | Coordinador con un grupo compartido | `coord.ige.c2`, `coord.la.c2` o `coord.ii.c2`: su carrera tiene cupo aceptado en grupos compartidos de otro departamento (cajón de cupos de esos grupos) |
 
 ### Qué trae la asignación docente (fase 3)
@@ -213,9 +213,9 @@ Con el demo solo el departamento CB queda con la carga abierta fuera de los limp
 
 | Pantalla | Usuario y caso |
 |---|---|
-| Asignación docente (`/staffing/assign`) | En C2 del `DemoSeeder`: `jefe.ii` (ajustes), `jefe.cea` (asignación, de vuelta tras aplicar sus solicitudes), `jefe.sc` (asignación sin docentes), `jefe.cb` (propuesta vetada). En el masivo: `jefe.ee` (ajustes en C1), `jefe.ii` (aplicadas en C1, ajustes en C2), `jefe.sc` (pendientes en C1), `jefe.cb` (sin docentes en C1, aplicadas en C2), `jefe.mm` (vetada en C1) |
+| Asignación docente (`/asignacion-docente`) | En C2 del `DemoSeeder`: `jefe.ii` (ajustes), `jefe.cea` (asignación, de vuelta tras aplicar sus solicitudes), `jefe.sc` (asignación sin docentes), `jefe.cb` (propuesta vetada). En el masivo: `jefe.ee` (ajustes en C1), `jefe.ii` (aplicadas en C1, ajustes en C2), `jefe.sc` (pendientes en C1), `jefe.cb` (sin docentes en C1, aplicadas en C2), `jefe.mm` (vetada en C1) |
 | Carga por docente (`/carga-por-docente`) | Los mismos jefes; los que exceden su tope están adscritos a departamentos en asignación |
-| Solicitudes de cambio (`/staffing/change-requests`) | El jefe de la carga en ajustes (aprueba o rechaza las pendientes); el coordinador que imprime el resumen, que aplica una solicitud de horario aprobada (por ejemplo `coord.ii.c2` en el `DemoSeeder`; puede cambiar de una siembra a otra porque los ids de los grupos cambian) |
+| Solicitudes de cambio (`/solicitudes-de-cambio`) | El jefe de la carga en ajustes (aprueba o rechaza las pendientes); el coordinador que imprime el resumen, que aplica una solicitud de horario aprobada (por ejemplo `coord.ii.c2` en el `DemoSeeder`; puede cambiar de una siembra a otra porque los ids de los grupos cambian) |
 | Oferta del departamento y Mi carga (`/mi-espacio/oferta`, `/mi-espacio/mi-carga`) | El docente que imprime el resumen (su RFC, distinto en cada siembra): varios grupos y solicitudes; en el masivo, con grupos en C1 y C2 y un traslado justo entre campus (SC-09) |
 
 ### Qué trae el punto `propuesta` (fase 5, #520)
@@ -304,7 +304,7 @@ El reparto por tiempos no basta por sí solo: un proceso de pruebas que corre va
 
 ### Qué trae el masivo de la fase 3 (horarios)
 
-`SchedulingDemoSeeder` corre después de `AcademicLoadDemoSeeder`, que acepta partes y con eso crea los grupos (3.3); en Massive tarda unos 2.5 minutos. Para revisar el tablero «Choques y avance» (`/scheduling/conflicts`, con un campus elegido en la pantalla, `?campus=C2`):
+`SchedulingDemoSeeder` corre después de `AcademicLoadDemoSeeder`, que acepta partes y con eso crea los grupos (3.3); en Massive tarda unos 2.5 minutos. Para revisar el tablero «Choques y avance» (`/choques`, con un campus elegido en la pantalla, `?campus=C2`):
 
 - **Departamentos limpios** (`SchedulingDemoSeeder::cleanDepartments()`, lo imprime al sembrar): se escogen una vez por modalidad contando los grupos de todos los campus, así que un departamento queda limpio en todos sus campus o en ninguno (su carga los junta, M1), y se salta el que dejaría limpio a un campus entero; todos sus grupos con sesiones de horas exactas, salones sin dueño o de su departamento, sin choques duros y sin docente, para que Staffing los pase a asignación (`StartStaffing`) y los asigne.
 - **Los demás departamentos**, con casos a propósito de cada tipo: grupos sin horario, horas que no cuadran (HC-12), dos materias de grupo único empalmadas en el mismo semestre (HC-03; solo en semestres sin grupos de los departamentos limpios, porque HC-03 se revisa por semestre y vetaría también su paso a asignación), salón más chico que el grupo (HC-05), práctica de laboratorio en aula (HC-06), salón de otro departamento sin préstamo (HC-10), docente que se pasa de horas o no está disponible (HC-08, HC-09), grupos sin docente, sin salón, cancelados y confirmados. Los choques que no son a propósito quedan cerca de cero, para que la cuadrícula muestre celdas listas, con pendientes y con choques.

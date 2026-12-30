@@ -23,7 +23,7 @@ beforeEach(function () {
 
 function signInToModalities()
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -72,11 +72,11 @@ it('capturas de Modalidades, el panel de perfil, Campus y «Abrir el periodo» e
     $page->resize(390, 844)->navigate('/campus')->assertSee('Campus II')->screenshot(filename: 'campus-390');
 
     foreach ([390, 768, 1280, 1920, 2560] as $width) {
-        $page->resize($width, 1000)->navigate('/terms/'.$this->term->id)->click('@open-PRES')->waitForText('Revisa lo que se crea antes de abrir.')->screenshot(filename: "abrir-periodo-{$width}");
+        $page->resize($width, 1000)->navigate(route('core.terms.show', $this->term->id, absolute: false))->click('@open-PRES')->waitForText('Revisa lo que se crea antes de abrir.')->screenshot(filename: "abrir-periodo-{$width}");
     }
 
-    $page->resize(1280, 1000)->navigate('/terms/'.$this->term->id)->click('@stage-scheduling')->waitForText('Etapa 3 de 8')->screenshot(filename: 'etapa-1280');
-    $page->resize(390, 844)->navigate('/terms/'.$this->term->id)->click('@stage-scheduling')->waitForText('Etapa 3 de 8')->screenshot(filename: 'etapa-390');
+    $page->resize(1280, 1000)->navigate(route('core.terms.show', $this->term->id, absolute: false))->click('@stage-scheduling')->waitForText('Etapa 3 de 8')->screenshot(filename: 'etapa-1280');
+    $page->resize(390, 844)->navigate(route('core.terms.show', $this->term->id, absolute: false))->click('@stage-scheduling')->waitForText('Etapa 3 de 8')->screenshot(filename: 'etapa-390');
 });
 
 it('capturas en oscuro de Modalidades y «Abrir el periodo»', function () {
@@ -86,7 +86,7 @@ it('capturas en oscuro de Modalidades y «Abrir el periodo»', function () {
     $page->assertSee('Presencial')->screenshot(filename: 'modalidades-oscuro-1280')
         ->click('@edit-PRES')->waitForText('Así se resume')->screenshot(filename: 'modalidades-perfil-oscuro-1280')
         ->press('Cancelar')
-        ->navigate('/terms/'.$this->term->id);
+        ->navigate(route('core.terms.show', $this->term->id, absolute: false));
     $page->script("document.documentElement.dataset.theme = 'nexus-dark'");
 
     $page->click('@open-PRES')->waitForText('Revisa lo que se crea antes de abrir.')->screenshot(filename: 'abrir-periodo-oscuro-1280')

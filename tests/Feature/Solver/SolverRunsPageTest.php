@@ -31,7 +31,7 @@ use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
 /*
-| La pantalla de corridas del motor (tarea 6.10, `/solver/runs`, solver::pages.runs; variante C «Semana con cambios»).
+| La pantalla de corridas del motor (tarea 6.10, `/corridas-del-motor`, solver::pages.runs; variante C «Semana con cambios»).
 | El jefe ve, lanza y acepta las corridas de su carga; el coordinador ve las suyas y las de departamento de las cargas que
 | tocan su carrera, nunca las de otro coordinador, y no acepta; Subdirección ve todas y no lanza; el docente no entra.
 | `?corrida=` abre esa corrida y la que corre se lee con `wire:poll`, solo mientras corre.

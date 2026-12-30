@@ -354,11 +354,11 @@ describe('MN-05: el menú', function () {
         setAcademicLoadVisible(false);
 
         $this->actingAs($this->coordinador);
-        expect(app(PageTrailQuery::class)->forUrl('/scheduling/editor', app(Actor::class)))->toBeNull();
+        expect(app(PageTrailQuery::class)->forUrl(route('scheduling.editor', absolute: false), app(Actor::class)))->toBeNull();
 
         $this->actingAs($this->admin);
         app(Actor::class)->refresh();
-        expect(app(PageTrailQuery::class)->forUrl('/scheduling/editor', app(Actor::class)))->toBe(['area' => 'Carga académica', 'title' => 'Horarios']);
+        expect(app(PageTrailQuery::class)->forUrl(route('scheduling.editor', absolute: false), app(Actor::class)))->toBe(['area' => 'Carga académica', 'title' => 'Editor de horarios']);
     });
 });
 

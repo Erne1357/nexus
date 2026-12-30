@@ -18,7 +18,7 @@ beforeEach(function () {
 });
 
 it('VC-03: el JPD marca con J y R la primera fila y el contador sube', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->resize(1280, 900)
         ->fill('username', '19110050')
         ->fill('password', 'password')
@@ -37,7 +37,7 @@ it('VC-03: el JPD marca con J y R la primera fila y el contador sube', function 
 it('1.225: a 1280×720 el panel y el botón de validar quedan a la vista y a 390 px no hay scroll horizontal', function () {
     $this->world->head(['username' => '19110060']);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->resize(1280, 720)
         ->fill('username', '19110060')
         ->fill('password', 'password')

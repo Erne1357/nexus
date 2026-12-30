@@ -21,7 +21,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Docentes (`/faculty/teachers`, faculty::pages.teachers; spec 4.3 con la adenda del 30 de octubre de 2026). Los
+| Docentes (`/docentes`, faculty::pages.teachers; spec 4.3 con la adenda del 30 de octubre de 2026). Los
 | docentes son de todo el Tec: la asignación es solo de un departamento. Lo ven el admin y la Subdirección (a
 | todos) y los jefes de departamento y de proyecto docente (a los de su departamento). Tabla con número, nombre,
 | asignación principal y otras, horas base del periodo activo, acceso y estado; filtros de departamento, tipo de
@@ -719,7 +719,7 @@ describe('otros roles e invitados', function () {
     ]);
 
     it('un invitado va al login', function () {
-        $this->get(route('faculty.teachers'))->assertRedirect('/login');
+        $this->get(route('faculty.teachers'))->assertRedirect(route('login'));
     });
 });
 
@@ -731,7 +731,7 @@ describe('menú', function () {
         $docente = User::factory()->withRole(Role::Docente)->create();
 
         expect($item)->route->toBe('faculty.teachers')->icon->toBe('o-users')->area->toBe(NavigationArea::RecursosHumanos)
-            ->and(route('faculty.teachers', absolute: false))->toBe('/faculty/teachers')
+            ->and(route('faculty.teachers', absolute: false))->toBe('/docentes')
             ->and(seesTeachersMenu($this->admin))->toBeTrue()
             ->and(seesTeachersMenu($this->subdireccion))->toBeTrue()
             ->and(seesTeachersMenu($this->jefe))->toBeFalse()

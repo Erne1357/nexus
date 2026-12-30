@@ -134,7 +134,7 @@ it('MN-10: el coordinador ve Mi carrera y su carga sin plegar', function () {
 
     $menu = positionMenuOf($coordinador, Role::Coordinador);
 
-    expect(labelsInSection($menu, WorkSection::CargaSemestre))->toContain('Propuesta de carrera', 'Horarios')
+    expect(labelsInSection($menu, WorkSection::CargaSemestre))->toContain('Propuesta de carrera', 'Editor de horarios')
         ->and(sectionOf($menu, WorkSection::CargaSemestre)['fold'])->toBeNull()
         ->and(sectionOf($menu, WorkSection::Unidad)['label'])->toBe('Mi carrera')
         ->and(app(PositionMenu::class)->scopeKind(app(Actor::class)))->toBe(ScopeKind::Career);

@@ -13,7 +13,7 @@ use App\Modules\Core\Navigation\NavigationItem;
 use Livewire\Livewire;
 
 /*
-| «Equivalencias de materias» (`/academic/subject-equivalences`, tarea 1.118, EXP-02 a EXP-04): por ahora solo el admin
+| «Equivalencias de materias» (`/equivalencias-de-materias`, tarea 1.118, EXP-02 a EXP-04): por ahora solo el admin
 | (confirmado el 8 de diciembre de 2026). Ve las familias que casan solas por nombre y las veta; acepta o descarta las
 | sugerencias por parecido; declara un par nuevo desde el drawer y revoca lo declarado. Nadie más la ve ni la usa.
 */

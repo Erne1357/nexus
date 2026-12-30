@@ -194,7 +194,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * «Horarios», el editor de horarios (tarea 3.5), y «Choques y avance», el tablero (3.4), para quien ve los horarios.
+     * «Editor de horarios» (tarea 3.5), y «Choques y avance», el tablero (3.4), para quien ve los horarios.
      * «Re-análisis de la carga» (tarea 8.2, pantalla) en «Cierre y publicación», para quien ve la carga o la propuesta de
      * una carrera (RA-07), mientras el periodo tenga alguna carga publicada (ReanalysisLoadsQuery::menuCondition).
      *
@@ -206,7 +206,7 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
         $loadInProgress = LoadProgressQuery::menuCondition();
 
         return [
-            new NavigationItem('Horarios', 'scheduling.editor', 'o-calendar', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
+            new NavigationItem('Editor de horarios', 'scheduling.editor', 'o-calendar', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,
                 unavailableMessage: static fn (Actor $context): ?string => app(EditorUnavailableMessage::class)($context),
                 visible: static fn (Actor $context): bool => $context->allowsAny(SchedulingPermission::ScheduleView)),
             new NavigationItem('Choques y avance', 'scheduling.conflicts', 'o-exclamation-triangle', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, whyUnavailable: $loadInProgress,

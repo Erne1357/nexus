@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 
 const VALIDATION_SCREENS = ['Validación de catálogos', 'Avance de validación'];
 
-const LOAD_SCREENS = ['Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Avance del cierre'];
+const LOAD_SCREENS = ['Propuesta de carrera', 'Bandeja del departamento', 'Demanda por materia', 'Editor de horarios', 'Choques y avance', 'Acuerdos', 'Corridas del motor', 'Carga actual', 'Asignación docente', 'Carga por docente', 'Solicitudes de cambio', 'Cierre de la carga', 'Avance del cierre'];
 
 beforeEach(function () {
     $this->campus = Campus::factory()->create(['code' => 'C2']);
@@ -81,12 +81,12 @@ it('MN-02: decide el periodo de la credencial, no solo el actual', function () {
     AcademicLoad::factory()->for($other)->create();
     $user = subdireccion();
 
-    expect(menuLabelsOf($user))->not->toContain('Horarios');
+    expect(menuLabelsOf($user))->not->toContain('Editor de horarios');
 
     session()->put(Actor::ACTIVE_TERM, $other->getKey());
     app(Actor::class)->refresh();
 
-    expect(menuLabelsOf($user))->toContain('Horarios');
+    expect(menuLabelsOf($user))->toContain('Editor de horarios');
 });
 
 it('MN-02: el admin ve todo, y lo que los demás no ven lleva su motivo', function () {

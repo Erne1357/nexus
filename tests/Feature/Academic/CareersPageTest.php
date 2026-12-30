@@ -16,7 +16,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| CRUD de Carreras (`/academic/careers`, academic::pages.careers). Solo el admin (reglas-de-negocio.md,
+| CRUD de Carreras (`/carreras`, academic::pages.careers). Solo el admin (reglas-de-negocio.md,
 | "Aprobaciones y permisos", fila "Administrar catálogos de Academic"): ve la tabla con su
 | departamento, planes y la oferta del campus activo; busca, filtra por departamento y estado, da de
 | alta, edita, activa, desactiva, ofrece, deja de ofrecer y borra. Cada acción del componente vuelve a
@@ -314,7 +314,7 @@ describe('otros roles e invitados', function () {
     ]);
 
     it('un invitado va al login', function () {
-        $this->get(route('academic.careers'))->assertRedirect('/login');
+        $this->get(route('academic.careers'))->assertRedirect(route('login'));
     });
 });
 
@@ -324,7 +324,7 @@ describe('menú', function () {
         $coordinador = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->c2->id, 'career_id' => careerKey(20)])->create();
 
         expect($item)->route->toBe('academic.careers')->icon->toBe('o-academic-cap')
-            ->and(route('academic.careers', absolute: false))->toBe('/academic/careers')
+            ->and(route('academic.careers', absolute: false))->toBe('/carreras')
             ->and(seesCareersMenu($this->admin))->toBeTrue()
             ->and(seesCareersMenu($coordinador))->toBeFalse();
     });

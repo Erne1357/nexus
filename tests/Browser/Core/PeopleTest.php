@@ -29,7 +29,7 @@ beforeEach(function () {
 
 function signInToPeople(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -41,7 +41,7 @@ it('el admin nombra coordinadora a una persona y luego termina el nombramiento',
     $page = signInToPeople('admin')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Personas y puestos"]')
-        ->assertPathIs('/people')
+        ->assertPathIs(route('core.people', absolute: false))
         ->assertSee('Zacarías Zúñiga')
         ->fill('search', 'Rosa')
         ->assertDontSee('Zacarías Zúñiga')
@@ -77,7 +77,7 @@ it('el admin nombra coordinadora a una persona y luego termina el nombramiento',
 
 it('el admin nombra a un jefe de departamento sin registro de docente y lo termina', function () {
     $page = signInToPeople('admin')
-        ->navigate('/people/'.$this->rosa->id)
+        ->navigate(route('core.people.show', $this->rosa->id, absolute: false))
         ->click('@appoint')
         ->assertSee('Nombrar a Rosa Ruiz Almanza')
         ->select('role', 'jefe_departamento')
@@ -115,7 +115,7 @@ it('la ficha se ve completa en escritorio y en celular, sin desbordar', function
     RoleAssignment::factory()->create(['user_id' => $this->rosa->id, 'role' => Role::Admin, 'valid_from' => today()->addMonths(2)->toDateString()]);
     activity()->performedOn($this->rosa)->causedBy($this->admin)->event('created')->withProperties(['role_assignment_id' => RoleAssignment::first()->id])->log('Nombró a Rosa Ruiz Almanza como Docente');
 
-    $page = signInToPeople('admin')->navigate('/people/'.$this->rosa->id)->assertSee('Línea de vigencias');
+    $page = signInToPeople('admin')->navigate(route('core.people.show', $this->rosa->id, absolute: false))->assertSee('Línea de vigencias');
 
     $page->resize(1440, 900)->assertSee('Nombramientos')->screenshot(filename: 'people-record-1440');
     $page->click('@appoint')->assertSee('Nombrar a Rosa Ruiz Almanza')->screenshot(filename: 'people-appoint-1440');

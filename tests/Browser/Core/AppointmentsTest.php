@@ -31,12 +31,12 @@ beforeEach(function () {
 });
 
 it('el admin nombra a un coordinador sobre dos carreras de Presencial sin campus', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/people/'.$this->rosa->id)
+        ->navigate(route('core.people.show', $this->rosa->id, absolute: false))
         ->click('@appoint')
         ->assertSee('Nombrar a Rosa Ruiz Almanza')
         ->assertSee('Todas las de Presencial')
@@ -57,7 +57,7 @@ it('el admin nombra a un coordinador sobre dos carreras de Presencial sin campus
         ->and($assignments->pluck('campus_id')->filter()->all())->toBe([])
         ->and($assignments->pluck('career_id')->sort()->values()->all())->toBe(collect([$this->isc->id, $this->iind->id])->sort()->values()->all());
 
-    $page->navigate('/people')
+    $page->navigate(route('core.people', absolute: false))
         ->click('@tab-appointments')
         ->assertSee('Carrera o departamento')
         ->assertSee('Todos los campus')
@@ -70,12 +70,12 @@ it('el admin nombra a un coordinador sobre dos carreras de Presencial sin campus
 });
 
 it('el cajón de «Nombrar» se ve completo en celular, sin desbordar', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/people/'.$this->rosa->id)
+        ->navigate(route('core.people.show', $this->rosa->id, absolute: false))
         ->resize(390, 844)
         ->click('@appoint')
         ->assertSee('Nombrar a Rosa Ruiz Almanza')
@@ -85,25 +85,25 @@ it('el cajón de «Nombrar» se ve completo en celular, sin desbordar', function
 });
 
 it('el cajón y la pestaña se capturan a 768, 1920 y 2560 px y en oscuro', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/people/'.$this->rosa->id);
+        ->navigate(route('core.people.show', $this->rosa->id, absolute: false));
 
     foreach ([768, 1920, 2560] as $width) {
         $page->resize($width, 1000)->click('@appoint')->assertSee('Todas las de Presencial')->screenshot(filename: "appoint-drawer-{$width}");
         $page->click('[data-testid="appoint-drawer"] button:has-text("Cancelar")');
     }
 
-    $page->navigate('/people')->click('@tab-appointments')->assertSee('Carrera o departamento');
+    $page->navigate(route('core.people', absolute: false))->click('@tab-appointments')->assertSee('Carrera o departamento');
 
     foreach ([768, 1920, 2560] as $width) {
         $page->resize($width, 1000)->screenshot(filename: "appointments-tab-{$width}");
     }
 
-    $page->navigate('/people/'.$this->rosa->id)
+    $page->navigate(route('core.people.show', $this->rosa->id, absolute: false))
         ->resize(1280, 900)
         ->script("document.documentElement.dataset.theme = 'nexus-dark'");
 

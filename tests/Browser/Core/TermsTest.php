@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function signInToTerms(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -37,7 +37,7 @@ it('el admin da de alta un periodo, lo edita y lo marca como actual desde la UI'
     $page = signInToTerms('admin')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Periodos"]')
-        ->assertPathIs('/terms')
+        ->assertPathIs(route('core.terms', absolute: false))
         ->press('Nuevo periodo')
         ->fill('code', '20271')
         ->fill('starts_on', '2027-01-18')
@@ -76,7 +76,7 @@ it('M4: el admin abre la ficha de un periodo, fija las fechas de una etapa y la 
     $term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
 
     signInToTerms('admin')
-        ->navigate('/terms/'.$term->id)
+        ->navigate(route('core.terms.show', $term->id, absolute: false))
         ->assertSee('Ene-Jun 2027')
         ->assertSee('Calendario')
         ->click('@stage-scheduling')
@@ -109,7 +109,7 @@ it('M4: el admin abre el periodo en Presencial desde la ficha, revisa lo que se 
     $term = Term::factory()->current()->create(['code' => '20271', 'name' => 'Ene-Jun 2027']);
 
     $page = signInToTerms('admin')
-        ->navigate('/terms/'.$term->id)
+        ->navigate(route('core.terms.show', $term->id, absolute: false))
         ->assertSee('No abierto en este periodo');
 
     $page->click('@open-PRES')
@@ -131,7 +131,7 @@ it('el admin copia el calendario de otro periodo a un periodo vacío y ve las ba
     app(SetTermStage::class)->handle($source, Stage::Proposal, null, '2026-08-24', '2026-09-04');
 
     signInToTerms('admin')
-        ->navigate('/terms/'.$target->id)
+        ->navigate(route('core.terms.show', $target->id, absolute: false))
         ->assertSee('Este periodo no tiene calendario.')
         ->click('@copy-calendar')
         ->waitForText('Copiar el calendario de otro periodo')
