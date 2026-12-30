@@ -34,7 +34,7 @@
         <div role="group" aria-label="Tipo de diferencia" class="flex flex-wrap gap-2 max-md:grid max-md:grid-cols-2">
             @foreach (SiiDifference::cases() as $option)
                 <button type="button" wire:click="$set('difference', '{{ $option->value }}')" wire:key="difference-{{ $option->value }}" aria-pressed="{{ $chosen === $option ? 'true' : 'false' }}" data-testid="difference-{{ $option->value }}"
-                    @class(['btn gap-2 max-md:h-12', 'btn-primary' => $chosen === $option])>
+                    @class(['btn gap-2 max-md:h-12', 'btn-primary' => $chosen === $option, 'border-base-300 bg-base-100' => $chosen !== $option])>
                     {{ $option->label() }} <span class="font-mono text-[13px] tabular-nums">{{ number_format($comparison->count($option)) }}</span>
                 </button>
             @endforeach

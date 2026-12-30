@@ -25,6 +25,26 @@ final class StoredProcedureStatusQuery
         return array_map($this->statusOf(...), $this->registry->all());
     }
 
+    /**
+     * El primero de la lista que no está instalado con la versión de este código; null si todos sirven.
+     *
+     * @param  list<string>  $names
+     */
+    public function firstUnavailable(array $names): ?string
+    {
+        $procedures = array_column($this->registry->all(), null, 'name');
+
+        foreach ($names as $name) {
+            $procedure = $procedures[$name] ?? null;
+
+            if ($procedure === null || $this->statusOf($procedure)->state !== ProcedureState::Current) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
     public function statusOf(StoredProcedure $procedure): StoredProcedureStatus
     {
         $installed = DB::select(<<<'SQL'

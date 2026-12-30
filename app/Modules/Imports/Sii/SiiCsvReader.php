@@ -22,6 +22,9 @@ use RuntimeException;
  *   ignorado va a `malformed()` (un texto con un renglón en blanco dentro no corta el archivo). En esto se aparta
  *   del perfilador, que corta en la primera línea ilegible tras un renglón en blanco y la cuenta como anotación.
  *
+ * - un archivo que se guardó en Excel trae columnas sin nombre al final. Se ignoran, y de cada renglón se quitan los campos
+ *   vacíos que le sobran: si no, uno partido por una coma decimal mediría lo mismo que el encabezado y saldría corrido.
+ *
  * Al terminar una pasada completa por `rows()` llama a `$onPass` (si lo hay), para que quien abrió la exportación
  * reporte lo malformado, lo reparado y la anotación de cada archivo. Una pasada que se deja a medias no avisa.
  *
@@ -98,7 +101,7 @@ final class SiiCsvReader
             $lineNo = 1;
             while (($line = $this->readLine($handle)) !== null) {
                 $lineNo++;
-                $tokens = $this->tokenize($line);
+                $tokens = $this->withoutPadding($this->tokenize($line));
                 if ($tokens !== null && $this->isBlank($tokens)) {
                     $afterBlank = true;
 
@@ -202,6 +205,9 @@ final class SiiCsvReader
             $header = [];
             $names = $this->tokenize($first)
                 ?? throw new RuntimeException("El encabezado del archivo {$this->path} tiene una comilla sin cerrar.");
+            while (count($names) > 1 && trim(end($names)[0]) === '') {
+                array_pop($names);
+            }
             foreach ($names as [$name]) {
                 $name = SiiFile::normalize($name);
                 $name = $name === '' ? 'sin_nombre' : $name;
@@ -230,7 +236,7 @@ final class SiiCsvReader
         try {
             $this->readLine($handle);
             while ($healthy < self::QUOTE_LEARN_ROWS && ($line = $this->readLine($handle)) !== null) {
-                $tokens = $this->tokenize($line);
+                $tokens = $this->withoutPadding($this->tokenize($line));
                 if ($tokens === null || count($tokens) !== $width) {
                     continue;
                 }
@@ -249,6 +255,21 @@ final class SiiCsvReader
             static fn (array $v): ?bool => $v[0] + $v[1] === 0 ? null : $v[1] > $v[0],
             $votes,
         );
+    }
+
+    /**
+     * Sin los campos vacíos y sin comillas que pasan del ancho del encabezado.
+     *
+     * @param  list<array{string, bool}>|null  $tokens
+     * @return list<array{string, bool}>|null
+     */
+    private function withoutPadding(?array $tokens): ?array
+    {
+        while ($tokens !== null && count($tokens) > count($this->header) && ! end($tokens)[1] && trim(end($tokens)[0]) === '') {
+            array_pop($tokens);
+        }
+
+        return $tokens;
     }
 
     /**

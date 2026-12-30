@@ -107,6 +107,14 @@ Lo que el procedimiento debe cuidar:
 
 La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) necesitan la de 20271.
 
+### Cómo quedó
+
+- **Pantalla «Alumnos y kárdex del SII»** (Administración › Datos), solo del administrador, con la forma de «Oferta del SII». Recibe alumnos, historia y, opcional, selección, en CSV o ZIP. Revisar y aplicar corren en la cola.
+- **Procedimientos** `sii_student_prepare`, `sii_student_review` y `sii_student_apply`. Con los archivos del 29 de diciembre sobre el espejo: 26 s la revisión y 38 s la aplicación, con los mismos números que el ensayo.
+- **Pide confirmar** si quita más de 500 calificaciones y del 0.1 % del kárdex, o si faltan más de 50 alumnos y del 1 % (supuesto por confirmar).
+- **El alumno que no viene en el archivo no cambia**, y tampoco las calificaciones que no salieron del SII.
+- **NIP:** solo se lee para las cuentas nuevas o que cambian de vigencia, y viaja cifrado en la cola. El archivo de alumnos se borra al aplicar o descartar. Un NIP cambiado en el SII de quien ya tiene su cuenta en orden no se actualiza aquí.
+
 ## Diseño de los datos
 
 - **La oferta va aparte de la carga.** Los grupos del SII no entran a `groups`: sus restricciones de salón y docente rechazarían los choques y los paralelos, y mezclarían dos fuentes. Van a tablas propias del módulo AcademicLoad, con su corte. Las pantallas leen el último corte aplicado.
@@ -123,11 +131,11 @@ La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) 
 | 1.230 ✅ #1284 | Instalador de procedimientos por paquete (`core.stored_procedure`): catálogo, versión, huella y aviso si lo instalado no coincide | — |
 | 1.231 ✅ #1284 | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento. Pantalla C, solo para el administrador (28 de diciembre de 2026). Con los archivos reales, subir y revisar tarda cerca de 1 s y aplicar entre 1 y 2 s, así que corre sin cola | 1.230 |
 | 1.232 ✅ #1284 | «Oferta académica» del alumno (`/oferta`): maquetas, pantalla nueva, entrada en su menú (A1 a A11). `/horarios` sigue igual, con lo publicado desde Nexus | 1.231 |
-| 1.233 🟨 | Reporte de diferencias entre la carga de Sistemas y el SII. En el SII cada carrera tiene su grupo y apunta a un padre; en Nexus hay un grupo con cupos por carrera: se compara el padre con sus paralelos contra ese grupo. Maqueta A, «Por tipo de diferencia» (29 de diciembre de 2026). Pantalla «Carga contra el SII», para cualquier departamento con grupos en Nexus; la ve el administrador (supuesto por confirmar) | 1.231 |
+| 1.233 ✅ | Reporte de diferencias entre la carga de Sistemas y el SII. En el SII cada carrera tiene su grupo y apunta a un padre; en Nexus hay un grupo con cupos por carrera: se compara el padre con sus paralelos contra ese grupo. Maqueta A, «Por tipo de diferencia» (29 de diciembre de 2026). Pantalla «Carga contra el SII», para cualquier departamento con grupos en Nexus; la ve el administrador (supuesto por confirmar) | 1.231 |
 | 1.234 | Inscritos por grupo: carga diaria de `seleccion_materias`; «Mi carga» con sus grupos, inscritos y fecha del corte | 1.231, archivo del SII |
 | 1.235 | Horario del docente en el formato oficial, para imprimir | 1.231, 1.238 y respuesta pendiente |
 | 1.236 | Lista de asistencia y formato de firmas. Opcional por ahora (29 de diciembre de 2026) | 1.234, formatos y respuesta pendiente |
-| 1.237 | Alumnos y kárdex por procedimiento, tal cual el SII | 1.230, archivos del SII |
+| 1.237 ✅ | Alumnos y kárdex por procedimiento, tal cual el SII | 1.230, archivos del SII |
 | 1.238 | Cruce de docentes: plazas y horas, altas y bajas propuestas | 1.230, archivos del SII |
 | 1.239 | Los demás pasos de la migración a procedimientos, uno por uno, comparando el resultado con el importador actual | 1.237 |
 

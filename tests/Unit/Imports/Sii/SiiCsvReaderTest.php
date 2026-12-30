@@ -288,3 +288,22 @@ it('con una lista de columnas entrega solo esas y descarta las demás', function
 
     expect($rows[2])->toBe(['no_de_control' => '10', 'carrera' => 'ISC']);
 });
+
+it('ignora las columnas vacías que Excel agrega al final y repara los renglones con coma decimal', function () {
+    $line = fn (array $values): string => rtrim(SiiFixtures::line(SiiFile::Alumnos, $values), "\r\n");
+    file_put_contents($this->path, implode("\r\n", [
+        implode(',', SiiFile::Alumnos->headers()).',,,,,,',
+        $line(['no_de_control' => "'10'", 'campus' => "'1'"]).',,,,,,',
+        // Una coma decimal: con cinco vacías al final, el renglón mide lo mismo que el encabezado.
+        $line(['no_de_control' => "'11'", 'promedio_periodo_anterior' => '', 'promedio_aritmetico_acumulado' => '87,50', 'creditos_aprobados' => '',
+            'creditos_cursados' => '', 'promedio_final_alcanzado' => '', 'indice_reprobacion_acumulado' => '', 'campus' => "'2'"]).',,,,,',
+    ])."\r\n");
+
+    $reader = new SiiCsvReader($this->path, SiiFile::Alumnos);
+    $rows = array_values(iterator_to_array($reader->rows(['no_de_control', 'promedio_aritmetico_acumulado', 'campus'])));
+
+    expect($reader->header())->toBe(SiiFile::Alumnos->headers())
+        ->and(array_column($rows, 'campus'))->toBe(['1', '2'])
+        ->and($rows[1]['promedio_aritmetico_acumulado'])->toBe('87.50')
+        ->and($reader->malformed())->toBe([]);
+});

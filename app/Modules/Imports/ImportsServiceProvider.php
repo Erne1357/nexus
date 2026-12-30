@@ -6,6 +6,7 @@ use App\Modules\Core\Enums\NavigationArea;
 use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\ModuleServiceProvider;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Procedures\StoredProcedure;
 use App\Modules\Imports\Console\BackfillKardexGroups;
 use App\Modules\Imports\Console\ExportDemoFiles;
 use App\Modules\Imports\Console\FillPositionCategoriesCommand;
@@ -15,6 +16,7 @@ use App\Modules\Imports\Enums\BatchStatus;
 use App\Modules\Imports\Enums\ImportsPermission;
 use App\Modules\Imports\Models\ImportBatch;
 use App\Modules\Imports\Models\ImportMapping;
+use App\Modules\Imports\Models\StudentUpload;
 use App\Modules\Imports\Sii\SiiStep;
 use App\Modules\Imports\Sii\Steps\AppointmentsStep;
 use App\Modules\Imports\Sii\Steps\ArchiveStep;
@@ -113,6 +115,18 @@ final class ImportsServiceProvider extends ModuleServiceProvider
         $this->app->singleton(TemplateRegistry::class, fn (): TemplateRegistry => new TemplateRegistry(self::TEMPLATES));
     }
 
+    /**
+     * Los procedimientos de las cargas del SII (ADR-0044); su código vive en el repositorio privado `nexus-sp`.
+     */
+    public function procedures(): array
+    {
+        return [
+            new StoredProcedure('sii_student_prepare', 1, 'd12291c8822ea3065db8bff3b2b4b1c74ad94a72ecc94783f7037bce3d61503d', 'Lee una subida de alumnos y kárdex del SII y la traduce a los datos de Nexus, sin escribir en ellos', 'La revisión y la aplicación deben leer los archivos igual'),
+            new StoredProcedure('sii_student_review', 1, 'ec60cd551b71ebe2a165d2a58ce79759bf454ecf2a57ee289dc2bcc0c3d3f163', 'Revisa una subida de alumnos y kárdex y dice qué altas, cambios y bajas haría, sin escribir', 'Son dos millones de renglones; fila por fila en PHP tardaba más de dos horas'),
+            new StoredProcedure('sii_student_apply', 1, '3fdcc6eb182f30ba796c7d7a6c052cd8b8c550dedcf85ae0ec7e06f5330ed43e', 'Aplica una subida revisada de alumnos y kárdex, en una sola transacción', 'Alumnos y calificaciones quedan como en el SII, completos o sin tocar'),
+        ];
+    }
+
     public function permissions(): array
     {
         return [ImportsPermission::class];
@@ -123,6 +137,8 @@ final class ImportsServiceProvider extends ModuleServiceProvider
         return [
             new NavigationItem('Importaciones', 'imports.wizard', 'o-arrow-up-tray', NavigationArea::Administracion, group: NavigationGroup::Datos,
                 ability: 'viewAny', arguments: [ImportBatch::class]),
+            new NavigationItem('Alumnos y kárdex del SII', 'imports.sii-students', 'o-academic-cap', NavigationArea::Administracion, order: 3, group: NavigationGroup::Datos,
+                ability: 'viewAny', arguments: [StudentUpload::class]),
         ];
     }
 
