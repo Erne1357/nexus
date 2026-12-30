@@ -69,7 +69,7 @@ it('el personal de área se nombra sobre una unidad no académica y su credencia
 
     expect(app(RoleTitleQuery::class)->of(app(Actor::class), Role::Personal)['title'])->toBe('Personal del Departamento de Comunicación y Difusión');
 
-    $credential = domOf($this->get('/resumen'))->querySelector('[data-testid="credential"]');
+    $credential = domOf($this->get('/mi-puesto'))->querySelector('[data-testid="credential"]');
 
     expect(textOf($credential))->toContain('Personal del Departamento de Comunicación y Difusión');
 });

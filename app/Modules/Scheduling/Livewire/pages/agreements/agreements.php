@@ -47,7 +47,10 @@ use Mary\Traits\Toast;
  * Al aceptar o rechazar se abre el siguiente por decidir de la lista (o el primero, si era el último); si ya no queda
  * ninguno, el panel se queda en el decidido. El jefe acepta varios a la vez con `acceptMany` (confirmado el 8 de
  * noviembre de 2026): cada uno pasa por su Action y su transacción, con su bitácora y su aviso, y uno que falla no
- * deshace los demás. Rechazar es uno por uno porque pide motivo. La selección vive en el navegador (`wire:model` sin
+ * deshace los demás. Rechazar es uno por uno porque pide motivo. Una solicitud de préstamo (D9) es una tarjeta con un
+ * día por renglón: cada día se acepta o se rechaza (con motivo) aparte, `acceptAll` acepta los que se pueden y deja los
+ * demás por decidir con su motivo, y `cancel` cancela los días por decidir. Elegir la tarjeta para aceptar N elige todos
+ * sus días por decidir. La selección vive en el navegador (`wire:model` sin
  * `.live`) y viaja con `acceptMany`. La bandeja se lee una vez por petición.
  */
 new #[Title('Acuerdos')] class extends Component
@@ -189,6 +192,51 @@ new #[Title('Acuerdos')] class extends Component
     }
 
     /**
+     * Acepta todos los días por decidir de una solicitud de préstamo (D9), uno por uno con AcceptRoomLoan, cada uno en
+     * su transacción, con su bitácora y su aviso. Un día que no se puede aceptar (HC-02, HC-11 u otro motivo) queda por
+     * decidir con su motivo y no detiene a los demás; los motivos van arriba de la lista, como en «Aceptar N».
+     */
+    public function acceptAll(string $id, Actor $context, AgreementsInboxQuery $query, AcceptRoomLoan $loan): void
+    {
+        $this->authorizeView();
+        $agreement = $this->find($id, $context, $query);
+        abort_unless($agreement->kind === AgreementKind::RoomLoan, 404);
+        $this->authorize('decide', $agreement);
+
+        $row = $query->row($agreement);
+        $accepted = [];
+        $failed = [];
+
+        foreach ($this->proposedDays($agreement, $query) as $day) {
+            if (Gate::denies('decide', $day)) {
+                continue;
+            }
+
+            try {
+                $loan->handle($day, auth()->user());
+                $accepted[] = $day->getKey();
+
+                continue;
+            } catch (ValidationException $e) {
+                $message = (string) collect($e->errors())->flatten()->first();
+            } catch (QueryException|DeadlockException $e) {
+                report($e);
+                $message = 'No se pudo aceptar por un error de la base de datos; intenta de nuevo.';
+            }
+
+            $failed[] = ['label' => Minutes::dayLabel((int) $day->day).' '.Minutes::labelOf($day->starts_at).'–'.Minutes::labelOf($day->ends_at), 'message' => $message];
+        }
+
+        $this->afterDecision($accepted);
+        $this->bulkResult = ['accepted' => count($accepted), 'failed' => $failed];
+        $this->openNextPending($row, $context, $query);
+
+        $failed === []
+            ? $this->success('Aceptaste '.$this->summary($row, all: true), e($row['from']['name']))
+            : $this->warning('Aceptados '.count($accepted), count($failed) === 1 ? 'Un día no se aceptó: el motivo está arriba de la lista.' : count($failed).' días no se aceptaron: los motivos están arriba de la lista.');
+    }
+
+    /**
      * Abre el campo del motivo en el panel.
      */
     public function confirmReject(string $id, Actor $context, AgreementsInboxQuery $query): void
@@ -244,7 +292,10 @@ new #[Title('Acuerdos')] class extends Component
         $row = $query->row($agreement);
         $this->authorize('cancel', [$agreement, $row['campus']['id'] ?? null]);
 
-        if ($agreement->status !== AgreementStatus::Proposed) {
+        // D9: cancelar la solicitud cancela todos sus días por decidir, cada renglón con su aviso.
+        $days = $agreement->kind === AgreementKind::RoomLoan ? $this->proposedDays($agreement, $query) : [$agreement];
+
+        if ($days === [] || ($agreement->kind !== AgreementKind::RoomLoan && $agreement->status !== AgreementStatus::Proposed)) {
             $this->error('No se canceló', 'Este acuerdo ya se decidió.');
 
             return;
@@ -252,7 +303,7 @@ new #[Title('Acuerdos')] class extends Component
 
         try {
             $cleared = $agreement->kind === AgreementKind::RoomLoan
-                ? $cancelLoan->handle($agreement, auth()->user())
+                ? array_sum(array_map(fn (InterdepartmentalAgreement $day): int => (int) $cancelLoan->handle($day, auth()->user()), $days))
                 : $withdraw->handle($agreement, auth()->user());
         } catch (ValidationException $e) {
             $this->report($e, 'No se canceló');
@@ -262,7 +313,7 @@ new #[Title('Acuerdos')] class extends Component
 
         $this->afterDecision([$id]);
         $this->mobileDetail = false;
-        $this->info('Cancelaste '.$this->summary($row), is_int($cleared) && $cleared > 0 ? 'La sesión se quedó sin salón.' : e($row['to']['name']));
+        $this->info('Cancelaste '.$this->summary($row, all: true), is_int($cleared) && $cleared > 0 ? 'La sesión se quedó sin salón.' : e($row['to']['name']));
     }
 
     /**
@@ -300,8 +351,11 @@ new #[Title('Acuerdos')] class extends Component
                 continue;
             }
 
-            $candidates[] = $agreement;
+            // D9: elegir una solicitud elige todos sus días por decidir; cada uno pasa por su Action.
+            array_push($candidates, ...($agreement->kind === AgreementKind::RoomLoan ? ($this->proposedDays($agreement, $query) ?: [$agreement]) : [$agreement]));
         }
+
+        $candidates = array_values(collect($candidates)->unique(fn (InterdepartmentalAgreement $candidate): string => $candidate->getKey())->all());
 
         $inOrder = collect($candidates)->sortBy([
             fn (InterdepartmentalAgreement $a, InterdepartmentalAgreement $b): int => $a->created_at?->format('Y-m-d H:i:s.u') <=> $b->created_at?->format('Y-m-d H:i:s.u'),
@@ -389,11 +443,12 @@ new #[Title('Acuerdos')] class extends Component
             'detail' => $detail,
             'canDecide' => $agreement !== null && Gate::allows('decide', $agreement),
             'canCancel' => $agreement !== null && Gate::allows('cancel', [$agreement, $detail['campus']['id'] ?? null]),
-            'acceptBlock' => $detail === null ? null : $this->acceptBlock($detail),
+            'acceptBlock' => $detail === null ? null : $this->acceptBlock($detail, $blocked),
             'maxComment' => AgreementRules::MAX_COMMENT_LENGTH,
             'filtered' => $this->kind !== '' || trim($this->search) !== '',
             'blocked' => $blocked,
-            'selectable' => $this->selectable($groups['decide'], $blocked),
+            'blockedRows' => $blockedRows = $this->blockedRows($groups['decide'], $blocked),
+            'selectable' => $this->selectable($groups['decide'], $blockedRows),
             'maxBulk' => self::MAX_BULK,
         ];
     }
@@ -402,9 +457,18 @@ new #[Title('Acuerdos')] class extends Component
      * Por qué no se puede aceptar un préstamo propuesto: el bloque pedido empalma con lo que el salón ya tiene (HC-02).
      *
      * @param  array<string, mixed>  $detail
+     * @param  array<string, mixed>  $blocked  Lo que da AgreementsInboxQuery::blocked(), por id de día.
      */
-    private function acceptBlock(array $detail): ?string
+    private function acceptBlock(array $detail, array $blocked): ?string
     {
+        if (count($detail['days'] ?? []) > 1) {
+            // D9: «Aceptar todos los días» solo se detiene si ningún día se puede aceptar.
+            $pending = array_values(array_filter($detail['days'], fn (array $day): bool => $day['status'] === AgreementStatus::Proposed));
+            $free = array_filter($pending, fn (array $day): bool => ! isset($blocked[$day['id']]));
+
+            return $pending === [] || $free !== [] ? null : 'Ningún día se puede aceptar: cada uno dice por qué.';
+        }
+
         $clash = $detail['clash'] ?? null;
 
         if ($detail['status'] !== AgreementStatus::Proposed || $clash === null) {
@@ -434,10 +498,43 @@ new #[Title('Acuerdos')] class extends Component
     }
 
     /**
+     * Las solicitudes por decidir cuyos días por decidir están todos bloqueados (HC-02 o HC-11), por id del renglón, con
+     * el primer choque: la lista las marca como imposibles de elegir. Las que tienen algún día libre se pueden elegir.
+     *
+     * @param  list<array<string, mixed>>  $decide
+     * @param  array<string, mixed>  $blocked  por id de día
+     * @return array<string, array<string, mixed>>
+     */
+    private function blockedRows(array $decide, array $blocked): array
+    {
+        $rows = [];
+
+        foreach ($decide as $row) {
+            $pending = array_values(array_filter($row['days'] ?: [['id' => $row['id'], 'status' => $row['status']]], fn (array $day): bool => $day['status'] === AgreementStatus::Proposed));
+
+            if ($pending !== [] && count(array_filter($pending, fn (array $day): bool => isset($blocked[$day['id']]))) === count($pending)) {
+                $rows[$row['id']] = $blocked[$pending[0]['id']];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Los días por decidir de la solicitud de un préstamo (D9), del primero al último de la semana.
+     *
+     * @return list<InterdepartmentalAgreement>
+     */
+    private function proposedDays(InterdepartmentalAgreement $agreement, AgreementsInboxQuery $query): array
+    {
+        return $query->request($agreement)->filter(fn (InterdepartmentalAgreement $day): bool => $day->status === AgreementStatus::Proposed)->values()->all();
+    }
+
+    /**
      * Los por decidir de una lista que se pueden aceptar: todos menos los préstamos cuyo bloque empalma.
      *
      * @param  list<array<string, mixed>>  $decide
-     * @param  array<string, mixed>  $blocked  Lo que da AgreementsInboxQuery::blocked() para esa lista.
+     * @param  array<string, mixed>  $blocked  Lo de blockedRows() para esa lista.
      * @return list<string>
      */
     private function selectable(array $decide, array $blocked): array
@@ -465,6 +562,16 @@ new #[Title('Acuerdos')] class extends Component
     private function openNextPending(array $decided, Actor $context, AgreementsInboxQuery $query): void
     {
         $pending = $this->inbox($context, $query)['decide'];
+        $same = collect($pending)->first(fn (array $row): bool => ($row['request_key'] ?? null) === ($decided['request_key'] ?? ''));
+
+        if ($same !== null) {
+            // D9: a la solicitud todavía le quedan días por decidir: sigue abierta.
+            $this->agreementId = $same['id'];
+            $this->dispatch('agreement-shown');
+
+            return;
+        }
+
         $after = fn (array $row): bool => [$row['sortKey'], $row['id']] > [$decided['sortKey'], $decided['id']];
         $next = collect($pending)->first($after) ?? $pending[0] ?? null;
 
@@ -495,11 +602,12 @@ new #[Title('Acuerdos')] class extends Component
      * Ya escapado: MaryUI pinta los toasts como HTML.
      *
      * @param  array<string, mixed>  $detail
+     * @param  bool  $all  Todos los días de la solicitud (D9), no solo el del renglón.
      */
-    private function summary(array $detail): string
+    private function summary(array $detail, bool $all = false): string
     {
         return e($detail['kind'] === AgreementKind::RoomLoan
-            ? "{$detail['room']} · el ".mb_strtolower(Minutes::dayName((int) $detail['day']))
+            ? ($all && count($detail['days'] ?? []) > 1 ? "{$detail['room']} · {$detail['when']}" : "{$detail['room']} · el ".mb_strtolower(Minutes::dayName((int) $detail['day'])))
             : "{$detail['career']['code']} en {$detail['group']['label']}");
     }
 

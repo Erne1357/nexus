@@ -177,7 +177,7 @@ Total: 40 tareas, más el seguimiento permanente REL-T8c, que queda fuera del co
 | 11.1.37 | BD-T1 | Estándar de base de datos y enmienda de ADR-0022 | riel/esquemas | M | ⬜ | — |
 | 11.1.38 | BD-T20 | Índice del kárdex por periodo | riel/esquemas | S | ⬜ | — |
 | 11.1.39 | CON-T2 | Candado de etapa en `imports:migrate-sii`: pasos permitidos y autorización por entorno | riel/continuidad-sii | M | ⬜ | — |
-| 11.1.40 | OBS-C15 | Cerrar `riel/observabilidad` a `develop` (o descartarla con nota escrita) | riel/observabilidad | S | ⬜ | — |
+| 11.1.40 | OBS-C15 | Cerrar `riel/observabilidad` a `develop` (o descartarla con nota escrita) | riel/observabilidad | S | ✅ | [#976](https://github.com/Erne1357/nexus/pull/976) |
 
 ### Orden obligatorio entre rieles
 

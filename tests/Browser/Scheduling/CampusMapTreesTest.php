@@ -34,7 +34,7 @@ beforeEach(function () {
 
         return app(PublishCampusMap::class)->handle($this->campus);
     };
-    $this->home = fn () => visit('/login')->fill('username', '19110008')->fill('password', 'password')->press('Entrar')->assertPathIs('/')->wait(3);
+    $this->home = fn () => visit('/login')->fill('username', '19110008')->fill('password', 'password')->press('Entrar')->assertPathIs('/mi-puesto')->navigate('/')->wait(3);
     // Por árbol, en el orden de la publicación: [x, y, z] del tronco y [x, y, z, escala] de la copa.
     $this->drawn = <<<'JS'
         (() => {

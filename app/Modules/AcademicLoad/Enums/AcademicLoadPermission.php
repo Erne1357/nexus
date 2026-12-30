@@ -45,6 +45,8 @@ enum AcademicLoadPermission: string implements Permission
     case ProposalReviewDecide = 'academic_load.proposal_review.decide';
     case ForecastEvaluationView = 'academic_load.forecast_evaluation.view';
     case ForecastEvaluationRun = 'academic_load.forecast_evaluation.run';
+    case OfferUploadView = 'academic_load.offer_upload.view';
+    case OfferUploadApply = 'academic_load.offer_upload.apply';
 
     public function label(): string
     {
@@ -73,6 +75,8 @@ enum AcademicLoadPermission: string implements Permission
             self::ProposalReviewDecide => 'Aceptar o regresar la parte del departamento en una propuesta',
             self::ForecastEvaluationView => 'Ver la precisión de la proyección de demanda',
             self::ForecastEvaluationRun => 'Evaluar la proyección de demanda contra un periodo ya cursado',
+            self::OfferUploadView => 'Ver las subidas de la oferta académica del SII',
+            self::OfferUploadApply => 'Subir, aplicar o descartar la oferta académica del SII',
         };
     }
 
@@ -87,7 +91,7 @@ enum AcademicLoadPermission: string implements Permission
             self::AgreementRequest => [Dimension::Modality, Dimension::Campus, Dimension::Unit],
             self::ProposalUpdate => [Dimension::Modality, Dimension::Career, Dimension::Campus],
             self::AgreementView, self::AgreementDecide, self::DemandViewDepartment, self::LoadView, self::LoadPropose, self::LoadStartStaffing, self::LoadClose, self::LoadReopen, self::LoadStartReanalysis, self::LoadApprove, self::LoadPublish, self::LoadPublishApproved, self::LoadExport, self::LoadExportSii, self::ProposalReviewView, self::ProposalReviewDecide => [Dimension::Modality, Dimension::Unit],
-            self::ForecastEvaluationView, self::ForecastEvaluationRun => [],
+            self::ForecastEvaluationView, self::ForecastEvaluationRun, self::OfferUploadView, self::OfferUploadApply => [],
             self::ProposalCreate, self::ProposalSubmit, self::ProposalView, self::DemandViewCareer => [Dimension::Modality, Dimension::Career],
         };
     }

@@ -6,7 +6,7 @@
 // 127.0.0.1:8099 (ver docs/arquitectura/testing.md, "Revisión visual con volumen"):
 //
 //   docker compose exec -T -e LOGIN=admin -w /app app node .github/scripts/review-screens.mjs \
-//     materias=/academic/subjects reticula=/academic/plans/<id>
+//     materias=/materias reticula=/planes-de-estudio/<id>
 //
 // Variables: BASE (http://127.0.0.1:8099), LOGIN (admin), PASSWORD (password), WIDTHS (390,768,1440),
 // THEMES (light,dark), CAMPUS (código del campus, que se agrega a cada ruta como `?campus=<código>`), OUT (/app/storage/app/review, ignorado por git), FULL=1 para capturar la página entera.

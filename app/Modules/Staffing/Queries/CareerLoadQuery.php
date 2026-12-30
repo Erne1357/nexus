@@ -30,7 +30,7 @@ use Illuminate\Support\Str;
  */
 final class CareerLoadQuery
 {
-    public function __construct(private readonly StudyPlansInUseQuery $plansInUse) {}
+    public function __construct(private readonly StudyPlansInUseQuery $plansInUse, private readonly LoadChangesQuery $changes) {}
 
     /**
      * VC-S1: las carreras activas, o inactivas con un plan en uso (CV20), cuya carga puede validar el usuario en la modalidad, por clave.
@@ -68,6 +68,7 @@ final class CareerLoadQuery
                 'subject' => fn ($query) => $query->withTrashed(),
                 'department' => fn ($query) => $query->withTrashed(),
                 'teachingDepartment' => fn ($query) => $query->withTrashed(),
+                'teacher:id,name',
                 'sessions' => fn ($query) => $query->where('is_active', true)->with('room:id,code')->orderBy('day')->orderBy('starts_at'),
             ])
             ->get();
@@ -100,6 +101,7 @@ final class CareerLoadQuery
                             'starts_at' => $session->starts_at,
                             'ends_at' => $session->ends_at,
                             'room' => $session->room?->code,
+                            'room_id' => $session->room_id,
                             'virtual' => $session->kind === SessionKind::Virtual,
                         ])),
                     ])->all(),
@@ -111,13 +113,17 @@ final class CareerLoadQuery
             ->values()
             ->all();
 
+        $validation = LoadValidation::query()->latestFor($term->getKey(), $modality->getKey(), LoadValidationScope::Career, $career->getKey())->first();
+
         return new CareerLoad(
             $term,
             $modality,
             $career,
             $subjects,
             $observations->all(),
-            LoadValidation::query()->latestFor($term->getKey(), $modality->getKey(), LoadValidationScope::Career, $career->getKey())->first(),
+            $validation,
+            // VC-08: lo que cambió desde la validación vigente.
+            $validation === null ? null : $this->changes->sinceValidation($validation, $groups),
         );
     }
 

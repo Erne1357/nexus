@@ -25,6 +25,7 @@ return [
                     'rules' => ['AC-22', 'AC-23'],
                     'explanation' => 'Los datos de un expediente de equivalencia son personales y la ley los protege. Nexus ya limita el acceso por puesto y publica su aviso de privacidad. Cuando exista el expediente, solo Servicios Escolares podrá verlo.',
                     'verdict' => 'not_covered',
+                    'issue' => 1249,
                 ],
             ],
         ],

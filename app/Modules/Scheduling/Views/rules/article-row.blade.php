@@ -37,6 +37,11 @@
                                 @endif
                             @endforeach
                         </p>
+                        @if ($application['issue'])
+                            <p class="mt-2 text-[12.5px] text-neutral">
+                                <a href="{{ $application['issueUrl'] }}" target="_blank" rel="noopener noreferrer" class="link" data-testid="article-issue-{{ $application['issue'] }}">Seguimiento: issue #{{ $application['issue'] }}</a>
+                            </p>
+                        @endif
                     </div>
                 @empty
                     <p class="text-neutral">Nexus aún no aplica este artículo.</p>

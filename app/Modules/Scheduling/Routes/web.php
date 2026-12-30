@@ -28,7 +28,7 @@ Route::middleware('auth')->name('scheduling.')->group(function () {
     Route::livewire('/reglas-de-la-carga', 'scheduling::pages.rules')->name('rules');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/scheduling/editor', 'scheduling.editor');
 LegacyUrlRedirect::from('/scheduling/conflicts', 'scheduling.conflicts');
 LegacyUrlRedirect::from('/scheduling/agreements', 'scheduling.agreements');

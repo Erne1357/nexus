@@ -43,7 +43,7 @@ enum MapEditorTab: string
             self::Spaces => MapElementKind::insideBuilding(),
             self::Entrances => [MapElementKind::Entrance],
             self::Walkways => [MapElementKind::Walkway],
-            self::Areas => [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green, MapElementKind::Planter],
+            self::Areas => [MapElementKind::Terrain, MapElementKind::Parking, MapElementKind::Court, MapElementKind::Green, MapElementKind::Planter, MapElementKind::CommonArea],
             self::Parkings => [MapElementKind::StallRow],
             self::Trees => [MapElementKind::Tree],
         };

@@ -13,5 +13,5 @@ Route::middleware('auth')->name('solver.')->group(function () {
     Route::livewire('/corridas-del-motor', 'solver::pages.runs')->name('runs');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/solver/runs', 'solver.runs');

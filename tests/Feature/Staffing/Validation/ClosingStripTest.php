@@ -28,14 +28,6 @@ function closingStrip(User $user, ?string $loadId = null): Testable
     return Livewire::actingAs($user)->test('staffing::components.closing-strip', ['loadId' => $loadId ?? test()->world->load->getKey()]);
 }
 
-it('la pantalla de validación monta la franja de su carga', function () {
-    $this->world->group();
-    onCampusPage($this->world->campus);
-
-    Livewire::actingAs($this->jefe)->test('staffing::pages.validation-department')
-        ->assertSeeLivewire('staffing::components.closing-strip');
-});
-
 it('en asignación con faltantes dice cuántos faltan y lleva al cierre y a la carga por docente', function () {
     $this->world->group();
     $this->world->group(teacher: false);

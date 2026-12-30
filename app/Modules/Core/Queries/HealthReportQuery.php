@@ -9,6 +9,7 @@ use App\Modules\Core\Health\Checks\CacheCheck;
 use App\Modules\Core\Health\Checks\DatabaseCheck;
 use App\Modules\Core\Health\Checks\HeartbeatCheck;
 use App\Modules\Core\Health\Checks\MigrationsCheck;
+use App\Modules\Core\Health\Checks\ProceduresCheck;
 use App\Modules\Core\Health\Checks\QueueCheck;
 use App\Modules\Core\Health\Checks\SolverCheck;
 use App\Modules\Core\Health\Checks\StorageCheck;
@@ -64,6 +65,7 @@ final class HealthReportQuery
             $this->container->make(QueueCheck::class),
             $this->container->make(StorageCheck::class),
             $this->container->make(MigrationsCheck::class),
+            $this->container->make(ProceduresCheck::class),
             $this->container->make(SolverCheck::class),
             new HeartbeatCheck('queue_worker', HeartbeatCheck::QUEUE_KEY),
             new HeartbeatCheck('scheduler', HeartbeatCheck::SCHEDULER_KEY),

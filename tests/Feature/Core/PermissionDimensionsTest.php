@@ -107,6 +107,8 @@ function dimensionTables(): array
         // «Demanda por materia» (5.7) compara la proyección con lo pedido: su tabla con campus es la proyección.
         'academic_load.demand' => 'demand_forecasts',
         'academic_load.forecast_evaluation' => 'forecast_evaluations',
+        // La oferta del SII (1.231) es de todo el Tec: una subida no lleva campus.
+        'academic_load.offer_upload' => 'offer_uploads',
         'scheduling.schedule' => 'groups',
         'scheduling.group' => 'groups',
         'scheduling.session' => 'group_sessions',

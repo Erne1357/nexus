@@ -16,7 +16,7 @@ beforeEach(function () {
     config(['nexus.campus_map_3d' => true]);
     $this->campus = Campus::factory()->create(['code' => 'C2']);
     User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create(['username' => '19110005']);
-    $this->home = fn () => visit('/login')->fill('username', '19110005')->fill('password', 'password')->press('Entrar')->assertPathIs('/')->wait(3);
+    $this->home = fn () => visit('/login')->fill('username', '19110005')->fill('password', 'password')->press('Entrar')->assertPathIs('/mi-puesto')->navigate('/')->wait(3);
     $this->requested = 'performance.getEntriesByType("resource").some((r) => /\/stalls-[^\/]*\.js/.test(r.name))';
 });
 

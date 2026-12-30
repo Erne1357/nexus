@@ -2,6 +2,7 @@
 
 namespace App\Modules\Staffing\Queries;
 
+use App\Modules\Academic\Models\Career;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Target;
@@ -20,7 +21,7 @@ use Illuminate\Support\Collection;
  */
 final class DepartmentLoadReviewQuery
 {
-    public function __construct(private readonly CurrentLoadQuery $currentLoad) {}
+    public function __construct(private readonly CurrentLoadQuery $currentLoad, private readonly LoadChangesQuery $changes) {}
 
     /**
      * Los departamentos activos cuya carga puede validar el usuario en la modalidad, por clave.
@@ -104,6 +105,13 @@ final class DepartmentLoadReviewQuery
             ->with('validator:id,name')
             ->first();
 
-        return new DepartmentLoadReview($load, $marks->all(), $observations->all(), $careerValidations, $validation);
+        $ownCareerCodes = Career::query()->where('department_id', $load->department->getKey())->pluck('code')->all();
+
+        // VC-08: lo que cambió desde que se revisó cada grupo y desde la validación vigente.
+        $groups = collect($load->subjects)->flatMap(fn (CurrentLoadSubject $subject): array => array_column($subject->groups, 'group'))->keyBy(fn ($group): string => (string) $group->getKey());
+        $changes = $this->changes->sinceReviews($marks, $groups);
+        $validationChanges = $validation === null ? null : $this->changes->sinceValidation($validation, $groups);
+
+        return new DepartmentLoadReview($load, $marks->all(), $observations->all(), $careerValidations, $validation, $ownCareerCodes, $changes, $validationChanges);
     }
 }

@@ -55,7 +55,7 @@ it('el jefe recorre las versiones de su carga y ve lo que se avisó por docente 
         ->fill('username', 'jefe.versiones')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate(route('academic-load.versions', absolute: false))
         ->assertPresent('a[data-label="Versiones publicadas"]')
         ->assertSeeIn('@version-detail', 'Versión 2')

@@ -1,4 +1,4 @@
-# ADR-0044 — URL en español y nombres de ruta en inglés
+# ADR-0045 — URL en español y nombres de ruta en inglés
 
 **Estado:** Aceptada (decisión del usuario, 15 de diciembre de 2026) · **Fecha:** 2026-12-15 · Spec: `.superpowers/specs/2026-12-15-urls-en-espanol.md` · Tarea 1.195
 

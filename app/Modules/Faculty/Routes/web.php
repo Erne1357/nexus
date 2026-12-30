@@ -13,7 +13,7 @@ Route::middleware('auth')->prefix('docentes')->name('faculty.')->group(function 
     Route::livewire('/{teacher}/disponibilidad', 'faculty::pages.teacher-availability')->name('teachers.availability');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/faculty/teachers', 'faculty.teachers');
 LegacyUrlRedirect::from('/faculty/teachers/{teacher}', 'faculty.teachers.show');
 LegacyUrlRedirect::from('/faculty/teachers/{teacher}/availability', 'faculty.teachers.availability');

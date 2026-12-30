@@ -9,6 +9,7 @@ use App\Modules\Core\Http\Controllers\MicrosoftMailCallback;
 use App\Modules\Core\Http\Controllers\ResetPasswordPage;
 use App\Modules\Core\Http\Controllers\SessionStatus;
 use App\Modules\Core\Http\Controllers\StaffPhoto;
+use App\Modules\Core\Http\Middleware\RedirectSummaryToMyPosition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -57,7 +58,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/personal/{user}/foto/{version}/mini', StaffPhoto::class)->middleware('signed')->defaults('size', 'mini')->name('core.staff-photo-mini');
     // El Inicio (`/`, nombre `home`) es el mapa del campus y lo registra Scheduling (tarea 1.24.1); lo que era el Inicio
     // —saludo, bloque del puesto, calendario y tarjetas— queda como «Resumen» en Mi espacio.
-    Route::livewire('/resumen', 'core::pages.home')->name('core.summary');
+    Route::livewire('/resumen', 'core::pages.home')->middleware(RedirectSummaryToMyPosition::class)->name('core.summary');
+    // «Mi puesto» (1.203, MN-12): la llegada de quien no es admin; con el admin activo redirige al Resumen y viceversa.
+    Route::livewire('/mi-puesto', 'core::pages.my-position')->name('core.my-position');
     Route::get('/cambiar-contrasena', ChangePasswordPage::class)->name('user-password.edit');
     // AC-25: cuánto le queda a la sesión antes de cerrarse por inactividad; lo pregunta el navegador (resources/js/app.js).
     Route::get('/sesion/estado', SessionStatus::class)->name('core.session.status');
@@ -91,7 +94,7 @@ Route::middleware('auth')->group(function () {
 });
 
 /*
-| Las URL de antes de pasarlas al español (ADR-0044). Solo GET: los formularios se arman con route(). La invitación vieja
+| Las URL de antes de pasarlas al español (ADR-0045). Solo GET: los formularios se arman con route(). La invitación vieja
 | con firma válida lleva a la nueva firmada otra vez; con la firma rota, a la nueva sin firmar, que muestra el enlace cerrado.
 */
 LegacyUrlRedirect::from('/access/{user}/{hash}', 'access.accept');

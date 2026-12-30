@@ -29,6 +29,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -726,4 +727,103 @@ it('fija la modalidad que resolvió: si después se abre otra antes por clave, l
     TermOpening::factory()->create(['term_id' => $this->term->id, 'modality_id' => modalityOf('EAD')->id]);
 
     $page->set('search', 'LC')->assertSet('modalidad', 'PRES')->assertSee('LC-201');
+});
+
+describe('D9: una solicitud de préstamo de varios días', function () {
+    /**
+     * @return list<InterdepartmentalAgreement>
+     */
+    function requestOfDays(array $days = [1, 2, 3, 4]): array
+    {
+        $room = Room::factory()->create([
+            'building_id' => Building::factory()->create(['campus_id' => test()->campus->id])->id, 'department_id' => test()->sc->id, 'code' => 'LC-705',
+        ]);
+        $requestId = (string) Str::uuid7();
+
+        return array_map(fn (int $day): InterdepartmentalAgreement => InterdepartmentalAgreement::factory()->create([
+            'term_id' => test()->term->id, 'campus_id' => test()->campus->id, 'group_id' => test()->group->id, 'room_id' => $room->id, 'request_id' => $requestId,
+            'day' => $day, 'starts_at' => '13:00', 'ends_at' => '14:00', 'from_department_id' => test()->ii->id, 'to_department_id' => test()->sc->id,
+            'requested_by' => test()->jefeIi->id,
+        ]), $days);
+    }
+
+    it('muestra una tarjeta con «Lu Ma Mi Ju 13:00–14:00 · Salón» una vez y un chip por día', function () {
+        $days = requestOfDays();
+        $html = agreementsAs($this->jefeSc, ['acuerdo' => $days[0]->id])->assertOk()->html();
+
+        expect(substr_count($html, 'data-agreement="'))->toBe(3) // la solicitud, el préstamo de 1 día y el grupo compartido
+            ->and(preg_match_all('/break-words[^>]*>LC-705 · Lu Ma Mi Ju 13:00–14:00</', $html))->toBe(1)
+            ->and(substr_count($html, 'data-testid="agreement-day"'))->toBe(4);
+    });
+
+    it('acepta el lunes y rechaza el jueves con motivo: cada renglón queda con su estado y la tarjeta sigue abierta', function () {
+        [$monday, $tuesday, $wednesday, $thursday] = requestOfDays();
+
+        agreementsAs($this->jefeSc, ['acuerdo' => $monday->id])
+            ->call('accept', $monday->id)
+            ->assertSet('agreementId', $tuesday->id)
+            ->call('confirmReject', $thursday->id)
+            ->set('comment', 'Hay clase ese día.')
+            ->call('reject', $thursday->id);
+
+        expect($monday->fresh()->status)->toBe(AgreementStatus::Accepted)
+            ->and($tuesday->fresh()->status)->toBe(AgreementStatus::Proposed)
+            ->and($wednesday->fresh()->status)->toBe(AgreementStatus::Proposed)
+            ->and($thursday->fresh()->status)->toBe(AgreementStatus::Rejected)
+            ->and($thursday->fresh()->comment)->toBe('Hay clase ese día.');
+    });
+
+    it('«Aceptar todos los días» acepta los 4; un día bloqueado por HC-02 queda pendiente con su motivo y los demás se aceptan', function () {
+        [$monday, $tuesday, $wednesday, $thursday] = requestOfDays();
+        $other = Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => Subject::factory()->create(['code' => 'ACF-0901'])->id, 'code' => '1B']);
+        GroupSession::factory()->for($other)->on(3, '13:00', '14:00')->inRoom(Room::query()->find($wednesday->room_id))->create();
+
+        $page = agreementsAs($this->jefeSc, ['acuerdo' => $monday->id])
+            ->assertSeeHtml('data-testid="agreement-day-block"')
+            ->assertSee('ACF-0901 1B')
+            ->call('acceptAll', $monday->id)
+            ->assertSet('bulkResult.accepted', 3)
+            ->assertSet('agreementId', $wednesday->id)
+            ->assertSee('Miércoles');
+
+        expect($monday->fresh()->status)->toBe(AgreementStatus::Accepted)
+            ->and($tuesday->fresh()->status)->toBe(AgreementStatus::Accepted)
+            ->and($thursday->fresh()->status)->toBe(AgreementStatus::Accepted)
+            ->and($wednesday->fresh()->status)->toBe(AgreementStatus::Proposed)
+            ->and($page->get('bulkResult.failed.0.label'))->toContain('Miércoles');
+    });
+
+    it('«Aceptar todos los días» acepta los 4 vía AcceptRoomLoan y avisa al departamento que pidió por día', function () {
+        $days = requestOfDays();
+
+        agreementsAs($this->jefeSc, ['acuerdo' => $days[0]->id])->call('acceptAll', $days[0]->id)->assertSet('bulkResult.failed', []);
+
+        expect(InterdepartmentalAgreement::query()->where('request_id', $days[0]->request_id)->where('status', AgreementStatus::Accepted->value)->count())->toBe(4);
+    });
+
+    it('elegir la tarjeta para «Aceptar N» acepta todos sus días por decidir', function () {
+        $days = requestOfDays();
+
+        agreementsAs($this->jefeSc)->set('selected', [$days[1]->id])->call('acceptMany')->assertSet('bulkResult.accepted', 4);
+
+        expect(InterdepartmentalAgreement::query()->where('request_id', $days[0]->request_id)->where('status', AgreementStatus::Accepted->value)->count())->toBe(4);
+    });
+
+    it('cancelar la solicitud cancela los 4 días y avisa por renglón cancelado', function () {
+        $days = requestOfDays();
+
+        agreementsAs($this->jefeIi, ['acuerdo' => $days[0]->id])->call('cancel', $days[0]->id);
+
+        expect(InterdepartmentalAgreement::query()->where('request_id', $days[0]->request_id)->where('status', AgreementStatus::Cancelled->value)->count())->toBe(4)
+            ->and($this->jefeSc->notifications()->where('type', LoanCancelled::class)->count())->toBe(4);
+    });
+
+    it('prueba negativa de alcance: quien pidió no acepta ni el otro departamento ve la solicitud', function () {
+        $days = requestOfDays();
+        $cb = User::factory()->withRole(Role::JefeDepartamento, ['campus_id' => $this->campus->id, 'department_id' => $this->cb->id])->create();
+
+        agreementsAs($this->jefeIi, ['acuerdo' => $days[0]->id])->call('acceptAll', $days[0]->id)->assertForbidden();
+        agreementsAs($cb)->assertDontSee('LC-705')->call('acceptAll', $days[0]->id)->assertNotFound();
+        expect(InterdepartmentalAgreement::query()->where('request_id', $days[0]->request_id)->where('status', AgreementStatus::Proposed->value)->count())->toBe(4);
+    });
 });

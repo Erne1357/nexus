@@ -92,7 +92,7 @@ enum Role: string
             self::Directivo => 'Consultas en modo lectura todo lo académico del Tec.',
             self::JefeDepartamento => 'Validas los catálogos de tu departamento, asignas docentes y salones a los grupos de sus materias y cierras su carga.',
             self::JefeProyectoDocente => 'Junto con el jefe de departamento, asignas docentes a los grupos de tu modalidad según la prioridad de base; si tu nombramiento es de un campus, solo los de ese campus.',
-            self::Coordinador => 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y armas la propuesta de horarios por semestre; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.',
+            self::Coordinador => 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y revisas que los horarios y la carga cubran a tus alumnos; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.',
             self::Personal => 'Trabajas en Nexus lo que tu área tiene a su cargo.',
             self::Docente => 'Consultas tu propia carga: los grupos que impartes y sus horarios.',
             self::Alumno => 'Consultas tus datos escolares en «Mis datos», y ahí mismo puedes cambiar tu contraseña cuando quieras.',
@@ -331,6 +331,31 @@ enum Role: string
             Dimension::cases(),
             fn (Dimension $dimension): bool => in_array($dimension, $general, true) || in_array($dimension->column(), $columns, true),
         ));
+    }
+
+    /**
+     * Si el puesto usa el menú por puesto (MN-10): todos menos el admin, que conserva el menú por áreas (MN-01).
+     */
+    public function usesPositionMenu(): bool
+    {
+        return $this !== self::Admin;
+    }
+
+    /**
+     * Si el puesto es el perfil personal (docente o alumno): su menú lleva solo las entradas de lo suyo (MN-11).
+     */
+    public function isPersonalProfile(): bool
+    {
+        return $this === self::Docente || $this === self::Alumno;
+    }
+
+    /**
+     * Si el alcance del puesto es todo el instituto aunque su nombramiento lleve una unidad (la Subdirección Académica, la
+     * Dirección): el menú por puesto nombra su sección de unidad «Institución» (MN-10).
+     */
+    public function isInstitutional(): bool
+    {
+        return in_array($this, [self::Admin, self::Subdireccion, self::Directivo], true);
     }
 
     /**

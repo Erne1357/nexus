@@ -53,9 +53,13 @@
             @forelse ($rows as $row)
                 @php
                     $isLoan = $row['kind'] === $kindLoan;
-                    $clash = $choosing ? ($blocked[$row['id']] ?? null) : null;
+                    $clash = $choosing ? ($blockedRows[$row['id']] ?? null) : null;
+                    $days = $row['days'] ?? [];
+                    $many = count($days) > 1;
+                    $dayIds = array_column($days, 'id') ?: [$row['id']];
+                    $pendingDays = count(array_filter($days, fn (array $day): bool => $day['status'] === \App\Modules\AcademicLoad\Enums\AgreementStatus::Proposed));
                     $assigned = ($row['group']['teacher_id'] ?? null) !== null; // LV-01: el grupo con docente va en el lila de «asignado»
-                    $name = $isLoan ? "{$row['room']} · {$row['day_short']} {$row['hours']}" : ($row['group']['label'] ?? 'Grupo');
+                    $name = $isLoan ? "{$row['room']} · ".($row['when'] ?? "{$row['day_short']} {$row['hours']}") : ($row['group']['label'] ?? 'Grupo');
                     $other = match ($row['side'] ?? null) {
                         'to' => 'De '.$row['from']['name'],
                         'from' => 'Para '.$row['to']['name'],
@@ -70,7 +74,7 @@
                                 @if ($clash !== null) aria-describedby="blocked-{{ $row['id'] }}" @endif data-select="{{ $row['id'] }}" @disabled($clash !== null)>
                         </label>
                     @endif
-                    <button type="button" wire:click="pick('{{ $row['id'] }}')" aria-current="{{ $row['id'] === $selectedId ? 'true' : 'false' }}" data-agreement="{{ $row['id'] }}"
+                    <button type="button" wire:click="pick('{{ $row['id'] }}')" aria-current="{{ in_array($selectedId, $dayIds, true) ? 'true' : 'false' }}" data-agreement="{{ $row['id'] }}"
                         @class(['grid min-h-14 min-w-0 flex-1 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-0.5 py-2.5 pe-3 text-start', 'ps-3.5' => ! $choosing])>
                         <x-icon :name="$row['kind']->icon()" class="row-span-3 mt-px h-[18px] w-[18px] text-neutral" aria-hidden="true" />
                         <span class="col-start-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -91,6 +95,11 @@
                             <span aria-hidden="true">·</span>
                             <span class="min-w-0" title="{{ $row['from']['code'] }} → {{ $row['to']['code'] }}">{{ $other }}</span>
                         </span>
+                        @if ($many)
+                            <span class="col-span-2 col-start-2 flex items-center gap-1.5 text-sm text-neutral" data-testid="agreement-days-count">
+                                <x-icon name="o-calendar-days" class="h-4 w-4 shrink-0" aria-hidden="true" />{{ count($days) }} días{{ $pendingDays > 0 && $pendingDays < count($days) ? ", {$pendingDays} por decidir" : '' }}
+                            </span>
+                        @endif
                         @if ($clash !== null)
                             <span id="blocked-{{ $row['id'] }}" class="col-span-2 col-start-2 flex items-start gap-1.5 text-sm text-error"><x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{ $blockedReason($clash) }}</span>
                         @endif

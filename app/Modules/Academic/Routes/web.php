@@ -19,7 +19,7 @@ Route::middleware('auth')->name('academic.')->group(function () {
     Route::livewire('/materias-por-colocar', 'academic::pages.plans')->name('placements');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/academic/departments', 'academic.departments');
 LegacyUrlRedirect::from('/academic/careers', 'academic.careers');
 LegacyUrlRedirect::from('/academic/subjects', 'academic.subjects');

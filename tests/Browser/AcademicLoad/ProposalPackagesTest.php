@@ -58,7 +58,7 @@ it('el coordinador arma un paquete con las materias de 1.º, abre 2 en su campus
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate(route('academic-load.proposal', absolute: false).'?vista=tabla')
         ->assertSeeIn('@packages-empty', 'Todavía no hay paquetes.')
         ->click('@packages-first')

@@ -153,9 +153,10 @@ it('SEL-23: entrar con JSON lleva a la Oferta con su banda, y sin JSON redirige 
 });
 
 it('SEL-23: entrar sin estar en su orden, o a una página pedida, no cambia el destino', function () {
+    // MN-12: sin su orden, el docente llega a «Mi puesto» y no al mapa.
     $this->postJson('/login', ['username' => 'docente-os', 'password' => 'password'])
         ->assertOk()
-        ->assertJsonPath('redirect', url('/'));
+        ->assertJsonPath('redirect', route('core.my-position'));
 
     $this->post('/logout');
     ($this->entry)(($this->selection)());

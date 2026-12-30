@@ -30,7 +30,7 @@ beforeEach(function () {
         }
         app(PublishCampusMap::class)->handle($campus);
 
-        return visit('/login')->fill('username', '19110006')->fill('password', 'password')->press('Entrar')->assertPathIs('/')->wait(3);
+        return visit('/login')->fill('username', '19110006')->fill('password', 'password')->press('Entrar')->assertPathIs('/mi-puesto')->navigate('/')->wait(3);
     };
 });
 

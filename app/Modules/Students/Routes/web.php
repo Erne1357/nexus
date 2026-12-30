@@ -33,7 +33,7 @@ Route::middleware('auth')->prefix('alumnos')->name('students.')->group(function 
     Route::livewire('/{student}', 'students::pages.student')->name('show');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/my-record', 'students.my-record');
 LegacyUrlRedirect::from('/my-record/foto', 'students.my-record.photo');
 LegacyUrlRedirect::from('/students', 'students.index');

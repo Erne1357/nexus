@@ -23,7 +23,7 @@ function signInToCommunication(string $username)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/');
+        ->assertPathIs('/mi-puesto');
 }
 
 it('CO-14: la jefa deja a una persona con dos pestañas y la lista lo muestra', function () {

@@ -2,14 +2,20 @@
 
 namespace App\Modules\Core;
 
+use App\Modules\Core\Authorization\Actor;
 use App\Modules\Core\Authorization\Permission;
 use App\Modules\Core\Authorization\UnitTab;
 use App\Modules\Core\DataPackages\DataOperation;
 use App\Modules\Core\Demo\DemoCheck;
 use App\Modules\Core\Demo\DemoStep;
+use App\Modules\Core\Http\Middleware\TagModule;
 use App\Modules\Core\Mail\Dispatch\MailDispatch;
 use App\Modules\Core\Navigation\NavigationItem;
+use App\Modules\Core\Position\PendingWork;
+use App\Modules\Core\Position\ProgressMetric;
+use App\Modules\Core\Procedures\StoredProcedure;
 use App\Modules\Core\Settings\SettingDefinition;
+use Closure;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -57,7 +63,7 @@ abstract class ModuleServiceProvider extends ServiceProvider
         $alias = $this->moduleAlias();
 
         if (is_file($routes = $this->modulePath('Routes/web.php'))) {
-            Route::middleware('web')->group(fn () => $this->loadRoutesFrom($routes));
+            Route::middleware([TagModule::class.':'.$alias, 'web'])->group(fn () => $this->loadRoutesFrom($routes));
         }
 
         if (is_dir($migrations = $this->modulePath('Database/Migrations'))) {
@@ -91,6 +97,19 @@ abstract class ModuleServiceProvider extends ServiceProvider
     public function navigation(): array
     {
         return [];
+    }
+
+    /**
+     * Lo que el módulo aporta a «Mi puesto»: `pending` (lo que le toca hoy a la persona) y `progress` (medidores de
+     * avance), cada uno una lista de closures que reciben el Actor del puesto activo y devuelven PendingWork o
+     * ProgressMetric. Cada closure aplica el alcance del puesto y devuelve una lista vacía si no le toca. Core las junta
+     * en el registro inmutable PositionPanels, que ordena y topa lo que se muestra.
+     *
+     * @return array{pending: list<Closure(Actor): iterable<PendingWork>>, progress: list<Closure(Actor): iterable<ProgressMetric>>}
+     */
+    public function positionPanels(): array
+    {
+        return ['pending' => [], 'progress' => []];
     }
 
     /**
@@ -229,6 +248,17 @@ abstract class ModuleServiceProvider extends ServiceProvider
      * @return list<class-string<DataOperation>>
      */
     public function dataOperations(): array
+    {
+        return [];
+    }
+
+    /**
+     * Los procedimientos almacenados de las cargas masivas del módulo (ADR-0044): nombre, versión, huella del código
+     * aprobado, para qué y por qué. El código vive en el repositorio privado nexus-sp. Core los junta en ProcedureRegistry.
+     *
+     * @return list<StoredProcedure>
+     */
+    public function procedures(): array
     {
         return [];
     }

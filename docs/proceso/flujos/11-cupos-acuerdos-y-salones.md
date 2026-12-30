@@ -193,9 +193,9 @@ flowchart TB
         R6(["Recibe la respuesta en la campana"])
     end
     subgraph DUE["Jefe del departamento dueño del salón"]
-        D1["Abre el préstamo en Acuerdos"]
-        D2{"¿Acepta?"}
-        D3["Escribe el motivo y rechaza"]
+        D1["Abre la solicitud en Acuerdos (una tarjeta, un chip por día)"]
+        D2{"¿Acepta ese día?"}
+        D3["Escribe el motivo y rechaza ese día"]
         D4(["Recibe la cancelación en la campana"])
     end
     subgraph SIS["Nexus (automático)"]
@@ -203,7 +203,7 @@ flowchart TB
         C1{"¿Otro grupo lo ocupa o lo tiene apartado?"}
         C2{"¿Es de otro departamento sin préstamo aceptado que lo cubra?"}
         C3{"¿Préstamos de salón encendidos?"}
-        S2[["Asigna el salón y pide el préstamo"]]
+        S2[["Asigna el salón y pide una solicitud con un renglón por día"]]
         C4{"¿El bloque choca con otra sesión o un bloqueo?"}
         S3[["Préstamo aceptado; la sesión ya no espera préstamo"]]
         S4[["Rechaza y quita el salón de lo cubierto"]]
@@ -229,6 +229,12 @@ flowchart TB
     S2 --> R4 --> S5
     S5 -.->|"avisa"| D4
 ```
+
+**Una solicitud, decisión por día (D9).** Al asignar un salón de otro departamento a un grupo, Nexus pide una sola solicitud
+(`request_id`) con un renglón por día; el dueño recibe un aviso y ve en Acuerdos una tarjeta por grupo y salón con un chip por
+día. Acepta o rechaza cada día, o usa «Aceptar todos los días»; un día bloqueado por otra sesión (HC-02) o por un bloqueo del
+salón (HC-11) queda por decidir con su motivo y no detiene los demás. Cancelar la solicitud cancela sus días por decidir y
+avisa por cada renglón cancelado.
 
 ## Estados
 

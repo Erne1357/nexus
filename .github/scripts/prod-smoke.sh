@@ -152,6 +152,30 @@ expect_asset() {
     if [ "$code" = 200 ]; then pass "$2: /build/assets/$1 responde 200"; else fail "$2: /build/assets/$1 respondió $code"; fi
 }
 
+# expect_logged <ruta> <mensaje> <condición jq> <descripción>: la petición deja en los registros de la app una línea JSON
+# entera con ese mensaje y el X-Request-Id de su respuesta. Octane lee el stderr de los workers: si interpreta las líneas
+# o las parte, aquí no aparece ninguna aunque la página responda bien (ADR-0041).
+expect_logged() {
+    local path=$1 message=$2 condition=$3 what=$4 id color line="" tries
+    id=$(curl -sk -D - -o /dev/null --max-time 10 --resolve "$domain:$https_port:127.0.0.1" "https://$domain:$https_port$path" |
+        tr -d '\r' | sed -n 's/^x-request-id: *//Ip') || true
+    if [ -z "$id" ]; then fail "$what: $path respondió sin X-Request-Id"; return 0; fi
+    for tries in $(seq 1 10); do
+        line=$(for color in blue green; do
+            docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=app-$color" |
+                xargs -r -n 1 docker logs 2>&1
+        done | { grep -F "$id" || true; } | jq -Rc --arg id "$id" --arg message "$message" \
+            "fromjson? | select(.message == \$message and .extra.request_id == \$id) | select($condition)" | sed -n 1p)
+        [ -n "$line" ] && break
+        sleep 1
+    done
+    if [ -n "$line" ]; then
+        pass "$what: $path dejó «$message» con su X-Request-Id (${#line} bytes)"
+    else
+        fail "$what: $path no dejó «$message» con el id $id en $tries intentos"
+    fi
+}
+
 # --- Tráfico continuo: /login, un asset de /build y /health cada ~100 ms --------------------------------
 traffic_log="$home/traffic.log"
 traffic_pid=""
@@ -213,6 +237,7 @@ expect_code 0 "bootstrap" -- deploy --bundle "$bundle"
 docker exec "$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=app-blue)" \
     php artisan db:seed --force --no-interaction >/dev/null && pass "db:seed" || fail "db:seed"
 expect_release "$sha_a" "bootstrap"
+expect_logged /login request.done '.context.status == 200 and .context.route == "login"' "registros de la app web"
 
 say "2. Despliegue sin caídas de B"
 bundle_b=$(variant smokeb000001 release.Dockerfile)
@@ -221,6 +246,8 @@ expect_code 0 "deploy B" -- deploy --bundle "$bundle_b"
 expect_no_downtime "deploy B"
 expect_release smokeb000001 "deploy B"
 expect_asset smoke-smokeb000001.js "assets de B"
+expect_logged /smoke/error request.done '.context.status == 500' "petición que falla"
+expect_logged /smoke/error smoke-error '(.context.exception.trace | length) > 60' "excepción con traza larga"
 
 say "3. Una versión que no arranca no toca producción"
 bundle_broken=$(variant smokex000003 broken.Dockerfile)

@@ -39,6 +39,7 @@ final class ActivityRecordTypes
         'CareerProposal' => 'Propuesta de carrera',
         'InterdepartmentalAgreement' => 'Acuerdo interdepartamental',
         'ForecastEvaluation' => 'Evaluación de la proyección',
+        'OfferUpload' => 'Subida de la oferta del SII',
         'CatalogReview' => 'Validación de catálogo',
         'Building' => 'Edificio',
         'Room' => 'Salón',

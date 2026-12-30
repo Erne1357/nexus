@@ -14,7 +14,7 @@ Route::middleware('auth')->prefix('validacion/catalogos')->name('catalog-validat
     Route::livewire('/avance', 'catalog-validation::pages.progress')->name('progress');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/catalog-validation', 'catalog-validation.review');
 LegacyUrlRedirect::from('/catalog-validation/plans/{plan}', 'catalog-validation.review.plan');
 LegacyUrlRedirect::from('/catalog-validation/progress', 'catalog-validation.progress');

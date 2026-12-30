@@ -4,7 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 
 /*
-| Las URL de antes de pasarlas al español (ADR-0044): cada una lleva con 301 a la nueva, con los parámetros del camino y
+| Las URL de antes de pasarlas al español (ADR-0045): cada una lleva con 301 a la nueva, con los parámetros del camino y
 | la consulta completa. Las firmadas revisan su firma original y llevan a la nueva firmada otra vez.
 */
 
@@ -22,6 +22,7 @@ it('lleva cada URL vieja a la nueva con 301, sus parámetros y su consulta', fun
     $this->get($old)->assertStatus(301)->assertRedirect($new);
 })->with([
     'carga académica' => ['/academic-load/inbox?modalidad=PRES&campus=C2', '/bandeja?modalidad=PRES&campus=C2'],
+    'oferta del SII' => ['/academic-load/sii-offer?carga=5', '/oferta-del-sii?carga=5'],
     'horarios' => ['/scheduling/editor?grupo=7', '/editor-de-horarios?grupo=7'],
     'motor' => ['/solver/runs?corrida=5', '/corridas-del-motor?corrida=5'],
     'asignación' => ['/staffing/carga-actual', '/carga-actual'],

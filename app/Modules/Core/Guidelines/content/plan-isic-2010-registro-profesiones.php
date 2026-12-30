@@ -25,6 +25,7 @@ return [
                     'rules' => [],
                     'explanation' => 'Nexus calcula tu avance en créditos contra el total que pide tu plan (260 en Sistemas). Todavía no vigila el tiempo máximo para concluir la carrera.',
                     'verdict' => 'not_covered',
+                    'issue' => 1250,
                 ],
             ],
         ],

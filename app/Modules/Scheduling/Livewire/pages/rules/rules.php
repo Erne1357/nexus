@@ -72,6 +72,10 @@ new #[Title('Reglas de la carga')] class extends Component
     #[Url(as: 'vigencia', except: '')]
     public string $validityFilter = '';
 
+    /** «Solo pendientes» en Lineamientos (1.210). */
+    #[Url(as: 'pendientes', except: false)]
+    public bool $onlyPending = false;
+
     #[Url(as: 'qd', except: '')]
     public string $guidelineSearch = '';
 
@@ -157,8 +161,8 @@ new #[Title('Reglas de la carga')] class extends Component
 
         if ($tab === 'lineamientos') {
             $this->cleanGuidelineSelection($guidelines);
-            $data['guidelineList'] = $guidelines->list($this->guidelineSearch, $this->validityFilter);
-            $data['guidelineDetail'] = $this->document === '' ? null : $guidelines->detail($this->document, $this->article);
+            $data['guidelineList'] = $guidelines->list($this->guidelineSearch, $this->validityFilter, $this->onlyPending);
+            $data['guidelineDetail'] = $this->document === '' ? null : $guidelines->detail($this->document, $this->article, $this->onlyPending);
         }
 
         if ($tab !== 'choques') {
@@ -219,6 +223,7 @@ new #[Title('Reglas de la carga')] class extends Component
         $this->article = Str::after($articleId, '#');
         $this->validityFilter = '';
         $this->guidelineSearch = '';
+        $this->onlyPending = false;
         $this->showLockModal = false;
     }
 

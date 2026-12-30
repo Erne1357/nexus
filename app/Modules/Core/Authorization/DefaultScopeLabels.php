@@ -26,4 +26,14 @@ final class DefaultScopeLabels implements ScopeLabels
     {
         return [];
     }
+
+    public function careerDepartments(array $careerIds): array
+    {
+        return [];
+    }
+
+    public function departmentCareers(array $departmentIds): array
+    {
+        return [];
+    }
 }

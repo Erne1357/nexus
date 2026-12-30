@@ -51,8 +51,9 @@ it('el jefe dueño abre un préstamo pendiente desde el menú y lo rechaza con e
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->click('@hare')
+        ->type('#nexus-menu-search', 'Acuerdos')
         ->click('a[data-label="Acuerdos"]')
         ->assertPathIs(route('scheduling.agreements', absolute: false))
         ->assertSee('Por decidir')
@@ -81,7 +82,7 @@ it('elegir varios cambia la cuenta y la barra en el navegador, sin ir al servido
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/');
+        ->assertPathIs('/mi-puesto');
 
     $page->navigate(route('scheduling.agreements', absolute: false))
         ->assertSee('Elegir los 2 que puedes aceptar')

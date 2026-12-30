@@ -44,7 +44,7 @@ it('IN-03: el docente entra y ve su tablero en el Resumen', function () {
         ->fill('username', 'marisol')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/resumen')
         ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.')
         ->assertSee('Marisol Quiñones')
@@ -64,7 +64,7 @@ it('IN-03: a 390 px el tablero no se desborda, en claro y en oscuro', function (
         ->fill('username', 'marisol')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate('/resumen')
         ->assertSee('Tu acceso')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth');

@@ -39,6 +39,7 @@ return [
                     'rules' => ['HC-13'],
                     'explanation' => 'Solo se abren grupos de carreras que el campus ofrece de forma activa; si una carrera no está habilitada, no se puede crear su grupo. Lo que falta es guardar el oficio de autorización que respalda esa habilitación.',
                     'verdict' => 'not_covered',
+                    'issue' => 1252,
                 ],
             ],
         ],

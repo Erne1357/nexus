@@ -331,6 +331,16 @@ it('arma los renglones de perfil una vez al montar, no en cada pintado', functio
             return [];
         }
 
+        public function careerDepartments(array $careerIds): array
+        {
+            return [];
+        }
+
+        public function departmentCareers(array $departmentIds): array
+        {
+            return [];
+        }
+
         public function careerOptions(?string $campusId): array
         {
             return [];

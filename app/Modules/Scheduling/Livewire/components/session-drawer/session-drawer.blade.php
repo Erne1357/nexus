@@ -32,7 +32,7 @@
                         <h2 id="session-drawer-title" class="text-xl leading-tight font-bold">Sesión de {{ $panel['group']['label'] }}</h2>
                         <p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-neutral"><x-core::subject-link :id="$panel['group']['subject_id']" :name="$panel['group']['subject']" /> · <x-core::teacher-link :id="$panel['group']['teacher_id']" :name="$panel['group']['teacher']" /></p>
                         <x-button label="Ver el grupo" icon-right="o-arrow-right" class="btn-ghost btn-sm -ms-3 mt-1" data-drawer-switch
-                            x-on:click="close()" wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $panel['group']['id'] }}' })" />
+                            x-on:click="close()" wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $panel['group']['id'] }}', day: {{ $panel['day'] }} })" />
                     </div>
                     <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle" @click="close()" aria-label="Cerrar" />
                 </header>

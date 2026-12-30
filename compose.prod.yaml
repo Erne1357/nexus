@@ -18,7 +18,7 @@ name: nexus
 x-logging: &logging
   driver: json-file
   options:
-    max-size: "10m"
+    max-size: "50m"
     max-file: "5"
 
 # Valores que producción siempre fuerza, aunque el .env traiga los de desarrollo.
@@ -28,6 +28,8 @@ x-app-environment: &app-environment
   APP_URL: https://${APP_DOMAIN:?Define APP_DOMAIN en .env (nombre público del servidor)}
   SESSION_SECURE_COOKIE: "true"
   LOG_CHANNEL: stderr
+  # Un stack de observabilidad aparte lee los logs por el socket de Docker y los necesita estructurados.
+  LOG_STDERR_FORMATTER: Monolog\Formatter\JsonFormatter
   # El servicio del motor siempre está arriba: sin su dirección o su token, CP-SAT desaparecería sin aviso
   # (CpSatClient::configured()), así que producción no arranca sin ellos.
   SOLVER_URL: ${SOLVER_URL:?Define SOLVER_URL en .env (http://solver:8000, el servicio del motor en la red backend)}
@@ -103,7 +105,9 @@ services:
       retries: 5
       start_period: 15s
     logging: *logging
-    networks: [frontend, backend]
+    # `metrics`: Prometheus de platform-nexus lee caddy:9180 por aqui y asi no entra a `backend`
+    # (desde ahi llegaria a su apagado y a su escritura remota desde la app).
+    networks: [frontend, backend, metrics]
 
   # El `app` del stack base es solo para desarrollo; en producción atienden los dos colores.
   app:
@@ -219,6 +223,11 @@ services:
       - ${NEXUS_HOME:-/opt/nexus}:${NEXUS_HOME:-/opt/nexus}
     logging: *logging
     networks: [backend]
+
+networks:
+  # Solo Caddy y el Prometheus de platform-nexus (externo a este proyecto) se unen.
+  metrics:
+    name: nexus_metrics
 
 volumes:
   # Archivos que comparten los colores, queue y scheduler (importaciones y exportes en proceso).

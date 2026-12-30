@@ -27,9 +27,9 @@ it('con JSON entra y responde la ficha de la credencial, la misma de la banda, y
     $this->postJson('/login', ['username' => '19110001', 'password' => 'password'])
         ->assertOk()
         ->assertExactJson([
-            'redirect' => url('/'),
+            'redirect' => route('core.my-position'),
             'band' => true,
-            'page' => ['area' => null, 'title' => 'Inicio'],
+            'page' => ['area' => null, 'title' => 'Mi puesto'],
             'credential' => [
                 'name' => 'Carla Cota Ruiz',
                 'username' => '19110001',

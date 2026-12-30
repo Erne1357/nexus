@@ -7,7 +7,7 @@ namespace App\Modules\Core\Support;
  * `token=` y `signature=` en una URL, aunque lleven prefijo (`reset_token=`, `access_token=`); esas claves dentro de un
  * JSON (`"token":"…"`); el token de la ruta de restablecer contraseña (`/restablecer-contrasena/{token}`) y la huella de la
  * ruta de la invitación de acceso (`/acceso/{user}/{hash}`), y los de sus URL de antes (`/reset-password/`, `/access/`,
- * ADR-0044). Hoy el token del restablecimiento va en la consulta (`?token=`), que tapa la primera regla. La bitácora y el registro de correos no se editan, así que
+ * ADR-0045). Hoy el token del restablecimiento va en la consulta (`?token=`), que tapa la primera regla. La bitácora y el registro de correos no se editan, así que
  * esto va antes de escribir.
  */
 final class RedactsSecrets

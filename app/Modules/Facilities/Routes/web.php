@@ -31,7 +31,7 @@ Route::get('/mapa/foto/{element}/{version}', MapPhoto::class)
     ->where('version', '\d{14}')
     ->name('facilities.map.photo');
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/facilities/buildings', 'facilities.buildings');
 LegacyUrlRedirect::from('/facilities/rooms', 'facilities.rooms');
 LegacyUrlRedirect::from('/facilities/map', 'facilities.map');

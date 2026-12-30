@@ -49,7 +49,7 @@ it('el jefe elige una carrera pendiente y la acepta; su carga queda en Propuesta
         ->fill('username', '19110004')
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->navigate(route('academic-load.inbox', absolute: false))
         ->assertSee('Bandeja del departamento')
         ->assertSee('Borrador')

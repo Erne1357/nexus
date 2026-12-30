@@ -7,9 +7,11 @@
     abajo cambian de grupo y la derecha va al botón de su cajón (la izquierda regresa); en celular, donde cada materia
     es una tira de lado, izquierda y derecha cambian de grupo y abajo va al botón (arriba regresa). Inicio y Fin van al
     primero y al último; Enter o Espacio los tocan. Con Alt, Ctrl o Cmd las flechas son del navegador.
-    Desde 1200 px siempre abierta y con su propio desplazamiento, que lleva al grupo elegido a la vista sin mover la página
-    (así la franja «Por colocar» de arriba no se esconde); antes, plegable (abierta desde 768 px; en celular
-    cerrada, y se cierra al elegir un grupo). En celular las piezas de cada materia se desplazan de lado.
+    Desde 1200 px abierta y con su propio desplazamiento, que lleva al grupo elegido a la vista sin mover la página
+    (así la franja «Por colocar» de arriba no se esconde), y con «Plegar» (`o-chevron-double-left`), que la deja en una
+    tira (scheduling::editor.tray-strip, D5) para darle ancho a la semana; si el área del editor mide menos de 72rem
+    empieza plegada y se abre encima de la semana hasta elegir un grupo. Antes de 1200 px, plegable (abierta desde
+    768 px; en celular cerrada, y se cierra al elegir un grupo). En celular las piezas de cada materia se desplazan de lado.
 --}}
 @php
     $missing = count(array_filter($groups, fn (array $group): bool => $group['placed_hours'] < $group['required_hours']));
@@ -29,17 +31,23 @@
         reveal();
         $wire.$watch('groupId', reveal)"
     aria-labelledby="tray-title" aria-describedby="tray-keys" data-testid="tray">
-    <h2 id="tray-title">
-        <button type="button" class="flex w-full flex-wrap items-center gap-2 rounded-box px-3.5 py-3 text-left font-bold focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
-            x-on:click="open = ! open" x-bind:aria-expanded="(open || wide) ? 'true' : 'false'" x-bind:disabled="wide" aria-controls="tray-body">
-            Grupos del semestre
-            <x-core::status-badge tone="neutral" icon="" :label="(string) count($groups)" class="font-mono" />
-            @if ($missing > 0)
-                <x-core::status-badge tone="warning" icon="o-exclamation-triangle" :label="$missing.' sin acomodar'" />
-            @endif
-            <x-icon name="o-chevron-down" class="ms-auto h-5 w-5 transition-transform motion-reduce:transition-none desktop:hidden" x-bind:class="open || '-rotate-90'" aria-hidden="true" />
+    <div class="flex items-start">
+        <h2 id="tray-title" class="min-w-0 flex-1">
+            <button type="button" class="flex w-full flex-wrap items-center gap-2 rounded-box px-3.5 py-3 text-left font-bold focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default"
+                x-on:click="open = ! open" x-bind:aria-expanded="(open || wide) ? 'true' : 'false'" x-bind:disabled="wide" aria-controls="tray-body">
+                Grupos del semestre
+                <x-core::status-badge tone="neutral" icon="" :label="(string) count($groups)" class="font-mono" />
+                @if ($missing > 0)
+                    <x-core::status-badge tone="warning" icon="o-exclamation-triangle" :label="$missing.' sin acomodar'" />
+                @endif
+                <x-icon name="o-chevron-down" class="ms-auto h-5 w-5 transition-transform motion-reduce:transition-none desktop:hidden" x-bind:class="open || '-rotate-90'" aria-hidden="true" />
+            </button>
+        </h2>
+        <button type="button" class="btn btn-square btn-ghost btn-sm me-2 mt-2 hidden text-neutral desktop:inline-flex" x-on:click="closeTray()" data-tray-fold
+            aria-label="Plegar los grupos del semestre" title="Plegar los grupos del semestre" aria-controls="tray-body" aria-expanded="true">
+            <x-icon name="o-chevron-double-left" class="h-5 w-5" aria-hidden="true" />
         </button>
-    </h2>
+    </div>
 
     <div id="tray-body" x-show="open || wide" class="grid min-h-0 content-start gap-3 overflow-y-auto px-3 pb-3" x-on:keydown="trayKey($event)" x-on:focusin="trayRove($event)">
         <p id="tray-keys" class="sr-only"><span class="max-md:hidden">Las flechas arriba y abajo cambian de grupo; la flecha derecha lleva a sus cupos y sesiones.</span><span class="md:hidden">Las flechas izquierda y derecha cambian de grupo; la flecha abajo lleva a sus cupos y sesiones.</span></p>
@@ -56,7 +64,7 @@
                         <div class="relative min-w-0" wire:key="piece-{{ $group['id'] }}" data-piece>
                             <button type="button" wire:click="pick('{{ $group['id'] }}')" aria-pressed="{{ $group['id'] === $groupId ? 'true' : 'false' }}" data-group="{{ $group['id'] }}"
                                 data-tray-item tabindex="{{ $group['id'] === $trayStop ? 0 : -1 }}"
-                                x-on:click="if (! matchMedia('(min-width: 48rem)').matches) { open = false }"
+                                x-on:click="if (! matchMedia('(min-width: 48rem)').matches) { open = false }; dismissTray()"
                                 {{-- LV-01: con docente, la pieza lleva el relleno lila de «asignado»; el riel de 4 px sigue siendo el color de su cadena (la cadena manda en el editor). --}}
                                 @class([
                                     $chainClasses[$row['chain'] % count($chainClasses)],
@@ -86,10 +94,10 @@
                                     </span>
                                 @endif
                             </button>
-                            @php($quotaVerb = $group['can']['manageQuotas'] ? 'Editar' : 'Ver')
+                            @php($quotaVerb = ($group['can']['editSessions'] || $group['can']['manageQuotas']) ? 'Editar' : 'Ver')
                             <x-button :icon="$group['can']['manageQuotas'] ? 'o-pencil-square' : 'o-eye'" class="btn-ghost btn-xs btn-square absolute right-1 bottom-1"
                                 wire:click="$dispatchTo('scheduling::components.group-drawer', 'open-group', { id: '{{ $group['id'] }}' })" data-opener data-tray-item data-group-drawer tabindex="-1"
-                                aria-label="{{ $quotaVerb }} cupos y sesiones de {{ $group['subject']['code'] }} · {{ $group['code'] }}" title="{{ $quotaVerb }} cupos y sesiones" />
+                                aria-label="{{ $quotaVerb }} el grupo {{ $group['subject']['code'] }} · {{ $group['code'] }}" title="{{ $quotaVerb }} el grupo" />
                         </div>
                     @endforeach
                 </div>

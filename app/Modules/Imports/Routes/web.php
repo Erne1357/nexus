@@ -13,6 +13,6 @@ Route::middleware('auth')->prefix('importaciones')->name('imports.')->group(func
     Route::get('/lotes/{batch}/errores', DownloadBatchErrors::class)->name('batch-errors');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/imports', 'imports.wizard');
 LegacyUrlRedirect::from('/imports/batches/{batch}/errors', 'imports.batch-errors');

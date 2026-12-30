@@ -16,8 +16,8 @@ const DEPT_STYLE={
   '112300':{short:'Empresarial',abbr:'IE',color:'#22968A',alias:'empresarial gestion ige'},
 };
 const NEUTRAL={color:'#7A6F66',alias:''};
-export const KINDS={0:'Edificio',2:'Escalera',3:'Salón',4:'Pasillo',5:'Baños',6:'Oficina',7:'Estacionamiento',8:'Baños hombres',9:'Baños mujeres',10:'Elevador',11:'Punto de venta',12:'Laboratorio',13:'Área de descanso',14:'Bodega',15:'Cancha'};
-export const KIND_COLORS={2:'#9BC48A',3:'#F0E1CB',4:'#EEE8DF',5:'#B7B0D9',6:'#DE9A8C',7:'#B9B9B9',8:'#8FB8DE',9:'#E3A6C9',10:'#7FA7A0',11:'#BB8FCE',12:'#EFA058',13:'#F6C96B',14:'#D8CFB8',15:'#7FB069'};
+export const KINDS={0:'Edificio',2:'Escalera',3:'Salón',4:'Pasillo',5:'Baños',6:'Oficina',7:'Estacionamiento',8:'Baños hombres',9:'Baños mujeres',10:'Elevador',11:'Punto de venta',12:'Laboratorio',13:'Área de descanso',14:'Bodega',15:'Cancha',16:'Área común'};
+export const KIND_COLORS={2:'#9BC48A',3:'#F0E1CB',4:'#EEE8DF',5:'#B7B0D9',6:'#DE9A8C',7:'#B9B9B9',8:'#8FB8DE',9:'#E3A6C9',10:'#7FA7A0',11:'#BB8FCE',12:'#EFA058',13:'#F6C96B',14:'#D8CFB8',15:'#7FB069',16:'#D9C7A3'};
 export const KIND_GLYPH={2:'↕',10:'⇅',8:'WC♂',9:'WC♀',5:'WC'};
 
 const centroid=p=>{let a=0,cx=0,cz=0;for(let i=0,j=p.length-1;i<p.length;j=i++){const f=p[j][0]*p[i][1]-p[i][0]*p[j][1];a+=f;cx+=(p[j][0]+p[i][0])*f;cz+=(p[j][1]+p[i][1])*f}if(Math.abs(a)<1e-9){const n=p.length;return[p.reduce((s,q)=>s+q[0],0)/n,p.reduce((s,q)=>s+q[1],0)/n]}a*=.5;return[cx/(6*a),cz/(6*a)]};

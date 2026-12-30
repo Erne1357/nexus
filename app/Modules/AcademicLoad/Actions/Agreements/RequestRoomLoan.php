@@ -29,7 +29,8 @@ use Illuminate\Validation\ValidationException;
  * cubre la sesión, solo o junto a otros contiguos (RoomLoansQuery::covers), lo regresa sin escribir. Si no, crea uno propuesto dirigido al dueño del
  * salón. Si la exclusión `interdepartmental_agreements_room_no_overlap` lo rechaza (otro préstamo vivo a esa hora),
  * lanza una ValidationException sobre `room_id`; el INSERT corre en un savepoint para no abortar la transacción de
- * quien llama. Deja bitácora `requested` y, después del commit, avisa con AgreementRequested. El grupo y su departamento (`from`) los da quien llama (Scheduling, que sí ve el grupo; AcademicLoad no). Al mover
+ * quien llama. Deja bitácora `requested` y, después del commit, avisa con AgreementRequested. `$requestId` agrupa los
+ * renglones que se piden juntos (uno por día; D9): solo el primero de la solicitud avisa al dueño. El grupo y su departamento (`from`) los da quien llama (Scheduling, que sí ve el grupo; AcademicLoad no). Al mover
  * una sesión, quien llama cancela antes los préstamos de su horario anterior: si no, la exclusión rechaza su propia petición.
  * Con el parámetro `academic_load.room_loans_enabled` apagado (por omisión, tarea 1.53) rechaza todo. Quién puede lo decide
  * InterdepartmentalAgreementPolicy::request antes de llamarla.
@@ -46,7 +47,7 @@ final class RequestRoomLoan
     /**
      * @throws ValidationException
      */
-    public function handle(Term $term, Modality $modality, Campus $campus, Department $from, string $groupId, Room $room, int $day, string $startsAt, string $endsAt, User $actor): InterdepartmentalAgreement
+    public function handle(Term $term, Modality $modality, Campus $campus, Department $from, string $groupId, Room $room, int $day, string $startsAt, string $endsAt, User $actor, ?string $requestId = null): InterdepartmentalAgreement
     {
         if (! AgreementSettings::roomLoansEnabled()) {
             throw ValidationException::withMessages(['room_id' => AgreementSettings::ROOM_LOANS_UNAVAILABLE]);
@@ -55,7 +56,7 @@ final class RequestRoomLoan
         $this->rules->ensureRoomNeedsLoan($room, $campus, $from);
         $this->rules->ensureSlot($day, $startsAt, $endsAt);
 
-        return DB::transaction(function () use ($term, $modality, $campus, $from, $groupId, $room, $day, $startsAt, $endsAt, $actor): InterdepartmentalAgreement {
+        return DB::transaction(function () use ($term, $modality, $campus, $from, $groupId, $room, $day, $startsAt, $endsAt, $actor, $requestId): InterdepartmentalAgreement {
             $existing = InterdepartmentalAgreement::query()
                 ->where('kind', AgreementKind::RoomLoan->value)
                 ->where('term_id', $term->getKey())
@@ -89,6 +90,7 @@ final class RequestRoomLoan
                     'day' => $day,
                     'starts_at' => $startsAt,
                     'ends_at' => $endsAt,
+                    'request_id' => $requestId,
                     'status' => AgreementStatus::Proposed,
                     'requested_by' => $actor->getKey(),
                 ]));
@@ -117,7 +119,12 @@ final class RequestRoomLoan
                 ->withProperties(['group_id' => $groupId, 'from_department_id' => $from->getKey(), 'to_department_id' => $to->getKey()])
                 ->log("{$from->code} pidió a {$to->code} el salón {$room->code} el ".WeekTime::day($day).' de '.WeekTime::clock($startsAt).' a '.WeekTime::clock($endsAt)." en {$campus->code} para el periodo {$term->code}");
 
-            AgreementRequested::dispatch($agreement);
+            // D9: un aviso por solicitud; los demás renglones de la misma solicitud no avisan.
+            $first = $requestId === null || ! InterdepartmentalAgreement::query()->where('request_id', $requestId)->whereKeyNot($agreement->getKey())->exists();
+
+            if ($first) {
+                AgreementRequested::dispatch($agreement);
+            }
 
             return $agreement;
         });

@@ -24,7 +24,7 @@ Route::middleware('auth')->name('staffing.')->group(function () {
     Route::livewire('/mi-espacio/mi-carga', 'staffing::pages.my-load')->name('my-load');
 });
 
-// Las URL de antes de pasarlas al español (ADR-0044).
+// Las URL de antes de pasarlas al español (ADR-0045).
 LegacyUrlRedirect::from('/staffing/carga-actual', 'staffing.current-load');
 LegacyUrlRedirect::from('/staffing/assign', 'staffing.assign');
 LegacyUrlRedirect::from('/staffing/change-requests', 'staffing.change-requests');

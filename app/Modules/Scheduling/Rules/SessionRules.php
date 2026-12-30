@@ -10,6 +10,7 @@ use App\Modules\Core\Support\RuleConfig;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Scheduling\Enums\ConflictSeverity;
+use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Validation\Clock;
@@ -269,6 +270,25 @@ final class SessionRules
             fn (GroupSession $session): array => ['id' => $session->id, ...self::snapshot($session)],
             array_filter($sessions),
         ));
+    }
+
+    /**
+     * El tipo del bloque que sigue en un grupo: teoría hasta cubrir las horas de teoría de su materia y luego práctica,
+     * si la tiene (PS-05; supuesto por confirmar). Lee la materia y las sesiones que el grupo trae cargadas.
+     */
+    public static function nextKind(Group $group): SessionKind
+    {
+        $theory = $group->sessions->filter(fn (GroupSession $session): bool => $session->kind === SessionKind::Teoria)->sum('minutes');
+
+        return $group->subject->practice_hours > 0 && $theory >= $group->subject->theory_hours * 60 ? SessionKind::Practica : SessionKind::Teoria;
+    }
+
+    /**
+     * Dónde termina el bloque del perfil de la modalidad del grupo que empieza a esa hora (`HH:MM`).
+     */
+    public function blockEnd(Group $group, string $startsAt): string
+    {
+        return Minutes::format(Minutes::of($startsAt) + $this->modalityOf($group)->profile->blockMinutes);
     }
 
     private function modalityOf(Group $group): Modality

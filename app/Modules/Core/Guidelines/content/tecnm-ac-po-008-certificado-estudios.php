@@ -51,6 +51,7 @@ return [
                     'rules' => ['AC-22', 'AC-23'],
                     'explanation' => 'Nexus muestra el aviso de privacidad del TecNM, pide aceptarlo y limita los datos por puesto y alcance, en línea con la ley de datos personales.',
                     'verdict' => 'not_covered',
+                    'issue' => 1247,
                 ],
             ],
         ],

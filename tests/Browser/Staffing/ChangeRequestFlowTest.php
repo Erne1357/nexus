@@ -33,7 +33,7 @@ function crSignIn(string $username)
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
-        ->assertPathIs('/');
+        ->assertPathIs('/mi-puesto');
 }
 
 it('la docente pide un cambio de horario, el jefe lo aprueba y la coordinadora lo marca como aplicado', function () {

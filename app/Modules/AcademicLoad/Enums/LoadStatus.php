@@ -2,6 +2,7 @@
 
 namespace App\Modules\AcademicLoad\Enums;
 
+use App\Modules\Core\Enums\NavigationGroup;
 use App\Modules\Core\Enums\Stage;
 use App\Modules\Core\Enums\StatusTone;
 use App\Modules\Core\Models\ModalityProfile;
@@ -118,6 +119,36 @@ enum LoadStatus: string
             self::Closed, self::Approved => [Stage::Closing, Stage::Publication],
             self::Published => [Stage::Publication, Stage::Reanalysis],
             self::Reanalysis => [Stage::Scheduling, Stage::Rooms, Stage::Staffing, Stage::Reanalysis, Stage::Publication],
+        };
+    }
+
+    /**
+     * El grupo del menú que va arriba en «Carga del semestre» con la carga en este estado (MN-10, supuesto por confirmar):
+     * borrador y propuesta, Propuesta; asignación y ajustes, Asignación; cerrada, aprobada y publicada, Cierre y publicación;
+     * re-análisis, Horarios.
+     */
+    public function menuGroup(): NavigationGroup
+    {
+        return match ($this) {
+            self::Draft, self::Proposed => NavigationGroup::Propuesta,
+            self::Staffing, self::Adjusting => NavigationGroup::Asignacion,
+            self::Closed, self::Approved, self::Published => NavigationGroup::CierrePublicacion,
+            self::Reanalysis => NavigationGroup::Horarios,
+        };
+    }
+
+    /**
+     * La etapa del calendario (`term_stages`) cuya ventana cierra la carga en este estado (MN-10): la fecha de «Cierra el».
+     */
+    public function calendarStage(): Stage
+    {
+        return match ($this) {
+            self::Draft, self::Proposed => Stage::Proposal,
+            self::Staffing => Stage::Staffing,
+            self::Adjusting => Stage::Rooms,
+            self::Closed, self::Approved => Stage::Closing,
+            self::Published => Stage::Publication,
+            self::Reanalysis => Stage::Reanalysis,
         };
     }
 

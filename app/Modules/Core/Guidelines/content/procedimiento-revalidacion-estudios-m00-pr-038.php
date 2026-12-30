@@ -25,6 +25,7 @@ return [
                     'rules' => ['AC-24'],
                     'explanation' => 'Nexus ya puede mostrar materias acreditadas sin calificación y no las cuenta en el promedio, pero no registra la resolución (número de materias reconocidas y plan asignado). Cómo asentar créditos y promedio de lo revalidado debe confirmarse con Servicios Escolares.',
                     'verdict' => 'not_covered',
+                    'issue' => 1250,
                 ],
             ],
         ],

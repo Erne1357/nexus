@@ -68,7 +68,7 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
         ->fill('username', 'PEAA800101XX1')
         ->fill('password', 'Propia-clave-2027')
         ->press('Entrar')
-        ->assertPathIs('/')
+        ->assertPathIs('/mi-puesto')
         ->assertSee('Mapa del campus')
         ->assertNoJavaScriptErrors();
 });

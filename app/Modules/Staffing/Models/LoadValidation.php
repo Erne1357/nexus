@@ -20,9 +20,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * VC-01: una validación de la carga de una carrera (su coordinador) o de un departamento (el jefe o el JPD) en un
- * periodo y modalidad; la última del dueño es la vigente. `summary` guarda la foto de lo validado.
+ * periodo y modalidad; la última del dueño es la vigente. `summary` guarda la foto de lo validado y `snapshot` la huella de cada grupo al validar (`{groups: {id: huella}}`, VC-08);
+ * nulo en las validaciones anteriores.
  */
-#[Fillable(['term_id', 'modality_id', 'scope', 'career_id', 'department_id', 'validated_by', 'validated_at', 'summary'])]
+#[Fillable(['term_id', 'modality_id', 'scope', 'career_id', 'department_id', 'validated_by', 'validated_at', 'summary', 'snapshot'])]
 #[UseFactory(LoadValidationFactory::class)]
 class LoadValidation extends Model
 {
@@ -37,6 +38,7 @@ class LoadValidation extends Model
         return [
             'scope' => LoadValidationScope::class,
             'summary' => 'array',
+            'snapshot' => 'array',
             'validated_at' => 'immutable_datetime',
         ];
     }

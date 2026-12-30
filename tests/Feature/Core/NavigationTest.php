@@ -397,7 +397,7 @@ it('MN-01: el admin ve Académico con la validación, Carga académica por etapa
         ->and(navigationGroupsFor($admin, NavigationArea::Administracion))->toBe([
             'institucion' => ['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos'],
             'catalogos' => ['Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Editor del mapa'],
-            'datos' => ['Importaciones'],
+            'datos' => ['Importaciones', 'Oferta del SII'],
             'configuracion' => ['Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto'],
         ])
         ->and(navigationGroupsFor($admin, NavigationArea::ServiciosEscolares))->toBe(['—' => ['Alumnos', 'Materias por colocar']])
@@ -519,7 +519,7 @@ describe('menú', function () {
             ->{'Carga académica'}->toContain('Propuesta de carrera', 'Horarios publicados')->not->toContain('Campus', 'Materias', 'Validación de catálogos')
             ->{'Servicios escolares'}->toContain('Alumnos', 'Saludo')
             ->{'Recursos humanos'}->toContain('Docentes', 'Elementos')
-            ->{'Administración'}->toBe(['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Editor del mapa', 'Importaciones', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']);
+            ->{'Administración'}->toBe(['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Editor del mapa', 'Importaciones', 'Oferta del SII', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']);
     });
 
     it('muestra al docente «Mi carga» y «Oferta» en Mi espacio, sin grupo (MN-05, desde el 20 de noviembre de 2026)', function () {
@@ -592,7 +592,8 @@ describe('menú', function () {
 
         $menu = domOf($this->get('/')->assertOk())->getElementById('nexus-menu');
 
-        expect(textOf($menu))->toContain('Inicio')->not->toContain('Campus')->not->toContain('Importaciones')
+        // MN-10: el coordinador ya no ve el menú por áreas con Inicio, sino la columna por puesto con «Mi puesto».
+        expect(textOf($menu))->toContain('Mi puesto')->not->toContain('Campus')->not->toContain('Importaciones')
             ->and($menu->querySelector('[data-menu-area="administracion"]'))->toBeNull()
             ->and($menu->querySelector('a[href="'.route('core.campuses').'"]'))->toBeNull()
             ->and($menu->querySelector('a[href="'.route('imports.wizard').'"]'))->toBeNull();

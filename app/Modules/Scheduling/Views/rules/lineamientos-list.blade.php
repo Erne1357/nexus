@@ -1,6 +1,7 @@
 {{--
     La lista de documentos de «Lineamientos» (L1, L2, L5): búsqueda, segmentado por vigencia y los documentos del TecNM
-    agrupados por departamento del ITCJ, con su insignia de oficial o copia no oficial y la de vigencia.
+    agrupados por departamento del ITCJ, con su insignia de oficial o copia no oficial y la de vigencia. «Solo pendientes»
+    (1.210) deja los que tienen artículos no cubiertos o por revisar; el plan está en docs/plan/lineamientos-pendientes.md.
 --}}
 @php
     $segments = ['' => ['Todos', $guidelineList['counts']['all']], 'current' => ['Vigentes', $guidelineList['counts']['current']], 'to_confirm' => ['Por confirmar', $guidelineList['counts']['toConfirm']], 'superseded' => ['Sustituidos', $guidelineList['counts']['superseded']]];
@@ -14,6 +15,9 @@
                     {{ $label }} <span class="font-mono">{{ $n }}</span>
                 </button>
             @endforeach
+        </div>
+        <div data-testid="pending-toggle">
+            <x-checkbox wire:model.live="onlyPending" :label="'Solo con pendientes ('.$guidelineList['counts']['pending'].')'" hint="Documentos con artículos que Nexus aún no cubre o que están por revisar" />
         </div>
     </div>
 
@@ -32,7 +36,7 @@
                             <span class="text-sm font-medium">{{ $row['title'] }}</span>
                             <span class="flex flex-wrap items-center gap-1.5">
                                 @include('scheduling::rules.guideline-badges', ['row' => $row])
-                                <span class="text-[12.5px] text-neutral">{{ $row['articleCount'] }} {{ $row['articleCount'] === 1 ? 'artículo' : 'artículos' }}</span>
+                                <span class="text-[12.5px] text-neutral">{{ $row['articleCount'] }} {{ $row['articleCount'] === 1 ? 'artículo' : 'artículos' }}@if ($row['pendingCount'] > 0) · {{ $row['pendingCount'] }} {{ $row['pendingCount'] === 1 ? 'pendiente' : 'pendientes' }}@endif</span>
                             </span>
                         </button>
                     </li>
@@ -42,7 +46,7 @@
     @empty
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="guidelines-empty">
             <p class="font-semibold">Ningún documento coincide.</p>
-            <p class="mt-1 text-sm text-neutral">Cambia la búsqueda o la vigencia.</p>
+            <p class="mt-1 text-sm text-neutral">Cambia la búsqueda, la vigencia o «Solo con pendientes».</p>
         </div>
     @endforelse
 </section>

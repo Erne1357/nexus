@@ -20,6 +20,7 @@ use App\Modules\Scheduling\Enums\SessionKind;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\RoomSuggestionQuery;
+use App\Modules\Scheduling\Validation\SessionCandidate;
 use Illuminate\Support\Facades\DB;
 
 // Estas pruebas piden préstamos de salón, apagados por omisión (tarea 1.53).
@@ -376,4 +377,66 @@ it('S8, HC-05: el estado de HC-05 solo cuenta al departamento del grupo, no al d
     $room = suggestionsByCode()['MM-L2'];
 
     expect(collect($room['conflicts'])->firstWhere('rule', 'HC-05'))->toBeNull();
+});
+
+/*
+| forSlots() (D4, «Cajón del grupo»): los mismos renglones para varios horarios a la vez, los que el cajón del grupo
+| trae sin guardar. Libre es libre en todos; el puntaje y los motivos son los del horario peor.
+*/
+
+/**
+ * Lunes a jueves de 10:00 a 11:00, teoría, sin guardar.
+ *
+ * @return list<SessionCandidate>
+ */
+function slotsMondayToThursday(?string $roomId = null): array
+{
+    return array_map(fn (int $day): SessionCandidate => new SessionCandidate($day, '10:00', '11:00', $roomId), [1, 2, 3, 4]);
+}
+
+/**
+ * @param  list<SessionCandidate>  $slots
+ * @return array<string, array<string, mixed>>
+ */
+function slotSuggestionsByCode(array $slots): array
+{
+    return collect(app(RoomSuggestionQuery::class)->forSlots(test()->group->fresh(), $slots)['rooms'])->keyBy('code')->all();
+}
+
+it('HC-02: con varios días, un salón ocupado solo el jueves no sale libre ni se elige: «Ocupado el jueves»', function () {
+    suggestedRoom('LC-106');
+    $thursday = suggestedRoom('LC-201');
+    sessionOfSuggestion($thursday, 4, '10:00', '11:00', ['code' => '3A', 'subject_id' => $this->subject->id]);
+
+    $rooms = slotSuggestionsByCode(slotsMondayToThursday());
+
+    expect($rooms['LC-106']['state']['free'])->toBeTrue()
+        ->and($rooms['LC-106']['freeDays'])->toBe([1, 2, 3, 4])
+        ->and($rooms['LC-201']['state'])->toMatchArray(['free' => false, 'busy' => 'Ocupado el jueves', 'busyDetail' => 'AED-1026 3A · jue 10:00–11:00'])
+        ->and($rooms['LC-201']['selectable'])->toBeFalse()
+        ->and($rooms['LC-201']['freeDays'])->toBe([1, 2, 3])
+        ->and($rooms['LC-201']['score'])->toBeLessThan($rooms['LC-106']['score']);
+});
+
+it('HC-10: un salón de otro departamento sale con el préstamo y los días que lo piden', function () {
+    suggestedRoom('MM-L2', RoomType::Aula, 30, ['department_id' => $this->metal->id]);
+
+    $room = slotSuggestionsByCode(slotsMondayToThursday())['MM-L2'];
+
+    expect($room['state'])->toMatchArray(['needsLoan' => true, 'covered' => false])
+        ->and($room['loanDays'])->toBe([1, 2, 3, 4])
+        ->and($room['owner'])->toBe(['code' => 'MM', 'name' => 'Metal-Mecánica'])
+        ->and(array_column($room['conflicts'], 'label'))->toBe(['Pide préstamo']);
+});
+
+it('las sesiones que ya tiene el grupo no lo ocupan, y el salón de todos sus horarios es el actual', function () {
+    $room = suggestedRoom('LC-106');
+    $this->session->delete();
+    GroupSession::factory()->for($this->group)->inRoom($room)->on(1, '10:00', '11:00')->create();
+
+    $result = app(RoomSuggestionQuery::class)->forSlots($this->group->fresh(), [new SessionCandidate(1, '10:00', '12:00', $room->id), new SessionCandidate(2, '10:00', '12:00', $room->id)]);
+
+    expect($result['current'])->toMatchArray(['code' => 'LC-106', 'current' => true])
+        ->and($result['current']['state']['free'])->toBeTrue()
+        ->and($result['rooms'][0]['selectable'])->toBeTrue();
 });

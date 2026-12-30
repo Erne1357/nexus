@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 
 /**
- * Las URL de antes de pasarlas al español (ADR-0044): cada una lleva con 301 a la de su ruta, con los mismos parámetros
+ * Las URL de antes de pasarlas al español (ADR-0045): cada una lleva con 301 a la de su ruta, con los mismos parámetros
  * del camino y toda la consulta, porque hay correos, avisos y marcadores con ellas. Solo GET y HEAD; las rutas viejas no
  * llevan nombre. `Route::permanentRedirect` no sirve: tira la consulta.
  *

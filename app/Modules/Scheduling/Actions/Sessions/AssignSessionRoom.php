@@ -19,6 +19,7 @@ use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Scheduling\Validation\SessionCandidate;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -111,9 +112,10 @@ final class AssignSessionRoom
 
             $this->validator->forget();
             $changed = false;
+            $requestIds = [];
 
             foreach ($rooms as $sessionId => $room) {
-                $changed = $this->assign($group, $sessions[$sessionId], $room, $actor, $importing) !== null || $changed;
+                $changed = $this->assign($group, $sessions[$sessionId], $room, $actor, $importing, $requestIds) !== null || $changed;
             }
 
             if ($changed) {
@@ -140,7 +142,7 @@ final class AssignSessionRoom
      *
      * @throws ValidationException
      */
-    private function assign(Group $group, GroupSession $session, ?Room $room, User $actor, bool $importing = false): ?LoanSyncResult
+    private function assign(Group $group, GroupSession $session, ?Room $room, User $actor, bool $importing = false, array &$requestIds = []): ?LoanSyncResult
     {
         $old = SessionRules::snapshot($session);
 
@@ -173,7 +175,7 @@ final class AssignSessionRoom
             $this->loans->resync($group, $previous, $session->day, $actor);
         }
 
-        $loans = $room === null ? new LoanSyncResult : $this->loans->resync($group, $room, $session->day, $actor, strictFor: $session);
+        $loans = $room === null ? new LoanSyncResult : $this->loans->resync($group, $room, $session->day, $actor, strictFor: $session, requestId: $requestIds[$room->id] ??= (string) Str::uuid7());
 
         $session->refresh();
 

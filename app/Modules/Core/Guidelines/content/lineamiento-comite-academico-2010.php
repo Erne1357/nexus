@@ -25,11 +25,13 @@ return [
                     'rules' => [],
                     'explanation' => 'Nexus aplica los prerrequisitos del plan al armar la retícula del alumno. Las excepciones que el Comité recomienda y el Director dictamina (reingreso, más tiempo para terminar) todavía no se registran en el sistema.',
                     'verdict' => 'not_covered',
+                    'issue' => 1250,
                 ],
                 [
                     'rules' => [],
                     'explanation' => 'Si un docente no termina el curso, hoy no hay manera de nombrar en Nexus a quien evalúe sin tocar al titular. Está pendiente.',
                     'verdict' => 'not_covered',
+                    'issue' => 1250,
                 ],
             ],
         ],
