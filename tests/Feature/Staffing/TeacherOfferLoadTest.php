@@ -141,18 +141,18 @@ it('OF-03: sin oferta en el periodo, editar un grupo no deja marca', function ()
     expect(GroupOfferEdit::query()->count())->toBe(0);
 });
 
-it('OF-04: los inscritos son los de la clase con sus paralelos, y se abren por carrera', function () {
+it('OF-04: los inscritos son los de la clase con sus paralelos, y se abren por carrera con la principal primero', function () {
     $class = offeredClass();
     $parallel = offeredGroup($this->upload, $this->otherPlace, 'P', [], 'XAXX010101AAA');
-    $parallel->forceFill(['parent_id' => $class->id, 'enrolled' => 5, 'sii_code' => 'OTRA'])->save();
+    $parallel->forceFill(['parent_id' => $class->id, 'enrolled' => 40, 'sii_code' => 'OTRA'])->save();
 
     expect(teacherRows())->toHaveCount(1)
-        ->and(teacherRows()[0]['enrollment'])->toBe(['total' => 34, 'careers' => [['name' => 'Carrera A', 'enrolled' => 29], ['name' => 'Carrera B', 'enrolled' => 5]]]);
+        ->and(teacherRows()[0]['enrollment'])->toBe(['total' => 69, 'careers' => [['name' => 'Carrera A', 'enrolled' => 29, 'main' => true], ['name' => 'Carrera B', 'enrolled' => 40, 'main' => false]]]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
         ->assertSee('Carga de Ene-Jun 2027')
         ->assertSee('Inscritos al 1 de febrero, 10:00, según el SII.')
-        ->assertSeeInOrder(['Sus grupos', 'Redes de Prueba', '34', '2 carreras', 'Inscritos en Redes de Prueba, grupo', 'Carrera A', '29', 'Carrera B', '5', 'Su semana'])
+        ->assertSeeInOrder(['Sus grupos', 'Redes de Prueba', '69', 'Carrera A y 1 paralelo', 'Inscritos en Redes de Prueba, grupo', 'Principal', 'Carrera A', '29', 'Paralelos', 'Carrera B', '40', 'Su semana'])
         ->assertDontSeeHtml('data-testid="request-change"');
 });
 

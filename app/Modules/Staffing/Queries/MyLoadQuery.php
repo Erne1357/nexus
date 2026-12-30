@@ -308,16 +308,17 @@ final class MyLoadQuery
     }
 
     /**
-     * Los inscritos de la clase completa (el padre y sus paralelos) y los de cada carrera, primero la que tiene más.
+     * Los inscritos de la clase completa (el padre y sus paralelos) y los de cada carrera: primero la principal, que es la
+     * del grupo padre en el SII, y luego las de los paralelos, de más a menos inscritos.
      *
-     * @return array{total: int, careers: list<array{name: string, enrolled: int}>}
+     * @return array{total: int, careers: list<array{name: string, enrolled: int, main: bool}>}
      */
     private static function enrollment(OfferGroup $class): array
     {
         $careers = collect([$class, ...$class->parallels])
             ->groupBy(fn (OfferGroup $group): string => $group->studyPlan->career->name)
-            ->map(fn (Collection $groups, string $name): array => ['name' => $name, 'enrolled' => (int) $groups->sum('enrolled')])
-            ->sortBy([['enrolled', 'desc'], ['name', 'asc']])
+            ->map(fn (Collection $groups, string $name): array => ['name' => $name, 'enrolled' => (int) $groups->sum('enrolled'), 'main' => $groups->contains('id', $class->id)])
+            ->sortBy([['main', 'desc'], ['enrolled', 'desc'], ['name', 'asc']])
             ->values();
 
         return ['total' => $careers->sum('enrolled'), 'careers' => $careers->all()];
@@ -328,7 +329,7 @@ final class MyLoadQuery
      * y los inscritos si salen de la oferta del SII.
      *
      * @param  array<string, mixed>  $group
-     * @return array{summary: string, rooms: list<array{id: ?string, code: string}>, starts: int, enrollment: ?array{total: int, careers: list<array{name: string, enrolled: int}>}}
+     * @return array{summary: string, rooms: list<array{id: ?string, code: string}>, starts: int, enrollment: ?array{total: int, careers: list<array{name: string, enrolled: int, main: bool}>}}
      */
     private static function row(array $group): array
     {
