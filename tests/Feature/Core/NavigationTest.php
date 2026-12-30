@@ -467,7 +467,7 @@ function menuAreasIn(HTMLDocument $page): array
     $areas = [];
 
     foreach ($page->querySelectorAll('#nexus-menu [role="group"][data-menu-area]') as $group) {
-        foreach ($group->querySelectorAll('a[data-menu-entry]') as $entry) {
+        foreach ($group->querySelectorAll('[data-menu-entry]') as $entry) {
             $areas[$group->getAttribute('aria-label')][] = textOf($entry);
         }
     }
@@ -522,13 +522,13 @@ describe('menú', function () {
             ->{'Administración'}->toBe(['Campus', 'Modalidades', 'Periodos', 'Organigrama', 'Personas y puestos', 'Departamentos', 'Carreras', 'Materias', 'Planes de estudio', 'Edificios', 'Salones', 'Editor del mapa', 'Importaciones', 'Oferta del SII', 'Carga contra el SII', 'Alumnos y kárdex del SII', 'Orden de selección', 'Puestos y permisos', 'Bitácora', 'Avisos y atajos', 'Parámetros', 'Correos y colas', 'Buzones de puesto']);
     });
 
-    it('muestra al docente «Mi carga» y «Oferta» en Mi espacio, sin grupo (MN-05, desde el 20 de noviembre de 2026)', function () {
+    it('muestra al docente «Carga Semestre Actual» y «Oferta Académica» en Mi espacio, sin grupo (MN-05, desde el 20 de noviembre de 2026)', function () {
         withDemoCatalogNavigation();
         $docente = User::factory()->withRole(Role::Docente, ['campus_id' => $this->campus->id])->create();
         Teacher::factory()->create(['user_id' => $docente->id]);
         $this->actingAs($docente);
 
-        expect(menuAreasIn(domOf(Livewire::test('core::components.navigation'))))->toBe(['Mi espacio' => ['Resumen', 'Mi carga', 'Oferta Académica']]);
+        expect(menuAreasIn(domOf(Livewire::test('core::components.navigation'))))->toBe(['Mi espacio' => ['Resumen', 'Carga Semestre Actual', 'Oferta Académica']]);
     });
 
     it('Inicio va aparte, primero en la franja y fuera de las áreas, para cualquier usuario activo', function () {
@@ -896,4 +896,21 @@ describe('iconos de área', function () {
 
         expect(areaIconIn($page, 'administracion')->getAttribute('href'))->toBe(route('core.campuses'));
     });
+});
+
+it('MN-13: una entrada cerrada se ve en gris, sin enlace y con su motivo, en los dos menús', function () {
+    $user = User::factory()->withRole(Role::Docente)->create();
+    Teacher::factory()->create(['user_id' => $user->id]);
+    $this->actingAs($user);
+
+    foreach (['core::components.navigation', 'core::components.position-navigation'] as $menu) {
+        $page = domOf(Livewire::test($menu));
+        $entry = $page->querySelector('[data-label="Oferta Académica"]');
+
+        expect($entry?->localName)->toBe('span')
+            ->and($entry->getAttribute('aria-disabled'))->toBe('true')
+            ->and($entry->getAttribute('title'))->toBe('Se abre durante la orden de selección')
+            ->and($page->querySelector('a[href="'.route('staffing.offer').'"]'))->toBeNull()
+            ->and($page->querySelector('a[data-label="Carga Semestre Actual"]')?->getAttribute('href'))->toBe(route('staffing.my-load'));
+    }
 });

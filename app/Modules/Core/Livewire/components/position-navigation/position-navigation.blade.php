@@ -41,7 +41,7 @@
             @endif
 
             @foreach ($sections as $section)
-                @php($first = $section['entries'][0] ?? ($section['fold']['rest'][0]['entries'][0] ?? null))
+                @php($first = array_find($section['entries'], fn ($entry) => $entry->closedReason === null) ?? ($section['fold']['rest'][0]['entries'][0] ?? null))
                 @if ($first !== null)
                     <a href="{{ route($first->item->route) }}" wire:navigate class="{{ $railClass }}">
                         <x-icon :name="$section['icon']" class="w-[18px] h-[18px]" />
@@ -128,6 +128,21 @@
                     @endif
 
                     @foreach ($section['entries'] as $entry)
+                        @if ($entry->closedReason !== null)
+                            {{-- MN-13: se ve en gris y no abre. --}}
+                            <span
+                                role="link"
+                                aria-disabled="true"
+                                title="{{ $entry->closedReason }}"
+                                data-e="{{ $entry->item->label }}" data-label="{{ $entry->item->label }}"
+                                x-show="matches($el.dataset.e)"
+                                class="mx-1 my-px flex min-h-9 min-w-0 cursor-not-allowed items-center gap-2.5 rounded-md px-2.5 py-1.5 text-base-content/45 max-md:min-h-11"
+                            >
+                                <span class="truncate">{{ $entry->item->label }}</span>
+                            </span>
+                            @continue
+                        @endif
+
                         <a
                             href="{{ route($entry->item->route) }}"
                             wire:navigate

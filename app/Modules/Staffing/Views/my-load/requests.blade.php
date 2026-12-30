@@ -57,13 +57,13 @@
 
     <div class="@container overflow-hidden rounded-box border border-base-300 bg-base-100" data-testid="my-requests">
         @if ($mine['requests'] === [])
-            <p class="px-5 py-6 text-center text-neutral">Todavía no has pedido cambios en este periodo.</p>
+            <p class="px-5 py-6 text-center text-neutral">Todavía no ha pedido cambios en este periodo.</p>
         @else
             <div role="table" aria-label="Mis solicitudes">
                 <div role="rowgroup">
                     <div role="row" @class(['hidden gap-x-4 border-b border-base-300 bg-secondary/40 px-4 py-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral @[44rem]:grid', $requestGrid])>
                         <span role="columnheader">Grupo</span>
-                        <span role="columnheader">Cambio que pediste</span>
+                        <span role="columnheader">Cambio que pidió</span>
                         <span role="columnheader">Estado</span>
                         <span role="columnheader">Respuesta del jefe</span>
                         <span role="columnheader">Enviada</span>

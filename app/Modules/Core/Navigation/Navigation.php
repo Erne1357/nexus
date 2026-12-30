@@ -150,7 +150,7 @@ final readonly class Navigation
                 continue;
             }
 
-            $byArea[$item->area->value][$item->group->value ?? ''][] = new MenuEntry($item, $reason);
+            $byArea[$item->area->value][$item->group->value ?? ''][] = new MenuEntry($item, $reason, $item->closed === null ? null : ($item->closed)($context));
         }
 
         $menu = [];

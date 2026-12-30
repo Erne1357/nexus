@@ -231,6 +231,8 @@
                             <x-core::status-badge tone="info" label="Selección en curso" icon="o-clock" />
                         @elseif ($planning['badge'] === 'published')
                             <x-core::status-badge tone="success" label="Publicada" icon="o-check-circle" />
+                        @elseif ($planning['badge'] === 'sii')
+                            <x-core::status-badge tone="info" label="Según el SII" icon="o-table-cells" />
                         @else
                             <x-core::status-badge tone="info" label="En preparación" icon="o-clock" />
                         @endif
@@ -240,7 +242,7 @@
                         @if ($planning['published'] !== [])
                             <p class="flex flex-wrap gap-x-4 text-sm text-neutral" data-testid="planning-published">@include('staffing::shared.published', ['stamps' => $planning['published']])</p>
                         @endif
-                        @if ($planning['badge'] !== 'published')
+                        @if (! in_array($planning['badge'], ['published', 'sii'], true))
                             <p class="text-neutral">Tu jefe de departamento está armando la carga; puede cambiar hasta que se publique.</p>
                         @endif
                         <div class="grid grid-cols-3 overflow-hidden rounded-box border border-base-300" role="group" aria-label="Tus horas de {{ $planning['term_name'] }}" data-testid="planning-hours">
@@ -288,7 +290,7 @@
                                     <x-core::status-badge :tone="$request['tone']" :label="$request['status_label']" :icon="$request['icon']" />
                                 </div>
                             @endforeach
-                            @if ($planning['requests_more'] > 0)<p class="text-sm text-neutral">y {{ $planning['requests_more'] }} más en Mi carga.</p>@endif
+                            @if ($planning['requests_more'] > 0)<p class="text-sm text-neutral">y {{ $planning['requests_more'] }} más en Carga Semestre Actual.</p>@endif
                         </div>
                     @endif
                 </section>

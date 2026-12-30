@@ -137,7 +137,7 @@ it('TP-04: Mi carga en curso sigue el periodo de consulta elegido en la credenci
     session([Actor::VIEW_TERM => $old->id]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Mi carga de Ago-Dic 2025');
+        ->assertSee('Carga de Ago-Dic 2025');
 });
 
 it('con el SII muestra el horario del periodo en curso por RFC, con materia, grupo, horario y salón, en solo lectura', function () {
@@ -154,7 +154,7 @@ it('con el SII muestra el horario del periodo en curso por RFC, con materia, gru
         ->and($data['hours']['assigned'])->toBe(4);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Mi carga de Ago-Dic 2026')
+        ->assertSee('Carga de Ago-Dic 2026')
         ->assertSee('Horario del SII del periodo Ago-Dic 2026')
         ->assertSee('Fundamentos de Programación')
         ->assertSee('701')
@@ -162,7 +162,7 @@ it('con el SII muestra el horario del periodo en curso por RFC, con materia, gru
         ->assertDontSeeHtml('data-testid="my-load-term-picker"');
 });
 
-it('PL-02: en el horario del SII una tutoría ocupa su día con «no cuenta en tu carga» y no suma en sus asignadas', function () {
+it('PL-02: en el horario del SII una tutoría ocupa su día con «no cuenta en su carga» y no suma en sus asignadas', function () {
     mlTermSii(mlTermSessions());
     $tutoring = Subject::factory()->create(['department_id' => $this->dept->id, 'name' => 'Tutorías', 'theory_hours' => 1, 'practice_hours' => 0, 'counts_teacher_hours' => false]);
     $sii = mlTermSii([['day' => 5, 'starts_at' => '07:00', 'ends_at' => '08:00', 'room_code' => '701', 'teacher_rfc' => 'AAAA800101AA1']], ['group_code' => 'T', 'subject_id' => $tutoring->id]);
@@ -244,7 +244,7 @@ it('ofrece el selector con el periodo en planeación solo si el docente ya tiene
         ->assertSee('Ago-Dic 2026 (en curso)')
         ->assertSee('Horario del SII')
         ->set('period', $this->planning->id)
-        ->assertSee('Mi carga de Ene-Jun 2027')
+        ->assertSee('Carga de Ene-Jun 2027')
         ->assertDontSee('Horario del SII')
         ->assertSeeHtml('data-testid="block-'.$planned->id.'"');
 });
@@ -256,12 +256,12 @@ it('con la carga académica oculta no ofrece el periodo en planeación ni por UR
 
     Livewire::withQueryParams(['periodo' => $this->planning->id])->actingAs($this->user)->test('staffing::pages.my-load')
         ->assertDontSeeHtml('data-testid="my-load-term-picker"')
-        ->assertSee('Mi carga de Ago-Dic 2026')
+        ->assertSee('Carga de Ago-Dic 2026')
         ->assertDontSeeHtml('data-testid="block-'.$planned->id.'"')
         ->assertDontSeeHtml('data-testid="request-change"')
         ->assertSee('Las solicitudes de cambio no están disponibles por ahora.')
         ->set('period', $this->planning->id)
-        ->assertSee('Mi carga de Ago-Dic 2026')
+        ->assertSee('Carga de Ago-Dic 2026')
         ->assertDontSeeHtml('data-testid="block-'.$planned->id.'"');
 });
 
@@ -279,7 +279,7 @@ it('alcance: un docente no ve la carga de otro y quien no es docente no ve grupo
     $otherUser = User::factory()->withRole(Role::Docente)->create();
     $other->update(['user_id' => $otherUser->id]);
 
-    Livewire::actingAs($otherUser)->test('staffing::pages.my-load')->assertDontSee('Fundamentos de Programación')->assertSee('Todavía no tienes grupos asignados');
+    Livewire::actingAs($otherUser)->test('staffing::pages.my-load')->assertDontSee('Fundamentos de Programación')->assertSee('Todavía no tiene grupos asignados');
 
     Livewire::actingAs(User::factory()->withRole(Role::Docente)->create())->test('staffing::pages.my-load')
         ->assertSee('no está ligado a una ficha de docente')
