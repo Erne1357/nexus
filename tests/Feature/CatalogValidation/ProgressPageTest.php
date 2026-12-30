@@ -33,7 +33,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Tarea 2.5: el tablero de avance de validación (`/catalog-validation/progress`, catalog-validation::pages.progress),
+| Tarea 2.5: el tablero de avance de validación (`/validacion/catalogos/avance`, catalog-validation::pages.progress),
 | variante A «matriz» (DESIGN.md). Lo ven y recuerdan Subdirección y el admin; los demás roles reciben 403
 | (supuesto por confirmar). Resolver una observación desde el drawer sigue a CatalogReviewPolicy::resolveFlag.
 */
@@ -109,8 +109,8 @@ describe('quién entra', function () {
     ]);
 
     it('el menú de Académico lo ofrece a Subdirección y no al jefe', function () {
-        $this->actingAs($this->subdireccion)->get(route('catalog-validation.review'))->assertSee('catalog-validation/progress', false);
-        $this->actingAs($this->jefeSis)->get(route('catalog-validation.review'))->assertDontSee('catalog-validation/progress', false);
+        $this->actingAs($this->subdireccion)->get(route('catalog-validation.review'))->assertSee('validacion/catalogos/avance', false);
+        $this->actingAs($this->jefeSis)->get(route('catalog-validation.review'))->assertDontSee('validacion/catalogos/avance', false);
     });
 
     it('un invitado va al login', function () {

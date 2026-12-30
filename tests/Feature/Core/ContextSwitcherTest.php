@@ -74,7 +74,7 @@ it('al recargar conserva el campus que la página eligió, y nada más de su con
     $this->actingAs($this->jefe);
     $component = Livewire::test('core::components.context-switcher')->set('loadTermId', $this->previous->id);
 
-    $redirect = applyFromPage($component, url('/scheduling/editor?grupo=abc&campus=C2'))->assertOk()->json('components.0.effects.redirect');
+    $redirect = applyFromPage($component, url(route('scheduling.editor').'?grupo=abc&campus=C2'))->assertOk()->json('components.0.effects.redirect');
 
     expect($redirect)->toEndWith('?campus=C2')
         ->not->toContain('grupo');
@@ -84,7 +84,7 @@ it('sin campus en la página recarga la misma ruta sin consulta', function () {
     $this->actingAs($this->jefe);
     $component = Livewire::test('core::components.context-switcher')->set('loadTermId', $this->previous->id);
 
-    $redirect = applyFromPage($component, url('/scheduling/editor?grupo=abc'))->assertOk()->json('components.0.effects.redirect');
+    $redirect = applyFromPage($component, url(route('scheduling.editor').'?grupo=abc'))->assertOk()->json('components.0.effects.redirect');
 
     expect($redirect)->not->toContain('?');
 });

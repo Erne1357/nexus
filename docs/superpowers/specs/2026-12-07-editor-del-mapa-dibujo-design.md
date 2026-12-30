@@ -16,7 +16,7 @@ El mapa es el Inicio de todos. Sigue en pie la restricción de la ronda 1: el In
 
 ## 2. Cómo funciona hoy
 
-- **Editor** (`/facilities/map`, `map-editor`): seis pestañas (`MapEditorTab`): Edificios, Espacios, Entradas, Andadores, Áreas (terreno, estacionamientos, canchas y áreas verdes) y Estacionamientos (filas de cajones). Cada pestaña tiene una lista, su botón de alta y un formulario (`map-element-form`) con las coordenadas tecleadas en latitud y longitud.
+- **Editor** (`/editor-del-mapa`, `map-editor`): seis pestañas (`MapEditorTab`): Edificios, Espacios, Entradas, Andadores, Áreas (terreno, estacionamientos, canchas y áreas verdes) y Estacionamientos (filas de cajones). Cada pestaña tiene una lista, su botón de alta y un formulario (`map-element-form`) con las coordenadas tecleadas en latitud y longitud.
 - **Visor en modo edición** (`resources/js/ubicatec/edit.js`, en un archivo aparte que el Inicio no descarga):
   - un toque emite `map-point-picked` con el punto en metros y, si la pestaña elige algo ahí, `map-element-picked`;
   - el formulario manda cada coordenada tecleada por `map-editor-preview` y el visor la dibuja encima en color de acento;

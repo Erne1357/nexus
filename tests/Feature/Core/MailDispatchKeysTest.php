@@ -17,7 +17,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 
 function invitation(string ...$dispatch): AccessInvitation
 {
-    return new AccessInvitation('ABCD800101XX1', 'Ana', 'https://nexus.test/access/x', CarbonImmutable::now()->addDays(7), null, ...$dispatch);
+    return new AccessInvitation('ABCD800101XX1', 'Ana', 'https://nexus.test/acceso/x', CarbonImmutable::now()->addDays(7), null, ...$dispatch);
 }
 
 it('la invitación al publicar lleva staffing.selection_invitation y la del botón core.access_invitation', function () {

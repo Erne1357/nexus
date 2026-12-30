@@ -18,7 +18,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Ficha del periodo (`/terms/{term}`, core::pages.term, la maqueta B «Línea de tiempo»): encabezado con «Editar» y
+| Ficha del periodo (`/periodos/{term}`, core::pages.term, la maqueta B «Línea de tiempo»): encabezado con «Editar» y
 | «Marcar como actual», la apertura por modalidad (M4) y el calendario de las 8 etapas como línea de tiempo, con el
 | panel lateral de cada etapa (fechas generales y una ventana propia opcional por modalidad activa). Lo administran el `admin` y la
 | `subdireccion`; los demás roles no entran. Cada método público vuelve a autorizar aunque se llame directo con
@@ -838,13 +838,13 @@ describe('otros roles e invitados', function () {
     });
 
     it('un invitado va al login', function () {
-        $this->get(route('core.terms.show', $this->term->id))->assertRedirect('/login');
+        $this->get(route('core.terms.show', $this->term->id))->assertRedirect(route('login'));
     });
 });
 
 describe('periodo inexistente', function () {
     it('un id desconocido o que no es uuid da 404', function (string $id) {
-        $this->actingAs($this->admin)->get('/terms/'.$id)->assertNotFound();
+        $this->actingAs($this->admin)->get(route('core.terms.show', $id))->assertNotFound();
     })->with(['uuid sin periodo' => fakeKey(999), 'no es uuid' => 'no-es-un-uuid', 'número' => '999999']);
 });
 

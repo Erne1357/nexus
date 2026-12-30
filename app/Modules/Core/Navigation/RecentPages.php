@@ -33,7 +33,7 @@ final readonly class RecentPages
      * hija de una entrada (Navigation::forRoute), que el usuario ve. Se guarda con una sola barra al
      * inicio: una petición a `//host/...` no puede quedar como enlace a otro host.
      *
-     * @param  string  $uri  ruta relativa de la petición con su consulta (`/students/<id>?tab=kardex`)
+     * @param  string  $uri  ruta relativa de la petición con su consulta (`/alumnos/<id>?tab=kardex`)
      */
     public function remember(string $route, string $uri): void
     {

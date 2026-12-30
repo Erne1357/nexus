@@ -15,11 +15,11 @@ it('el alumno entra con su NIP corto, lo cambia aceptando el aviso de privacidad
     $student = Student::factory()->create(['control_number' => '24111234', 'name' => 'Daniela Ortiz Mendoza']);
     app(SyncStudentAccounts::class)->handle(['24111234' => '123']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '24111234')
         ->fill('password', '123')
         ->press('Entrar')
-        ->assertPathIs('/user/password')
+        ->assertPathIs(route('user-password.edit', absolute: false))
         ->assertSee('Entraste con tu NIP del SII')
         ->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO')
         ->fill('current_password', '0123')
@@ -35,7 +35,7 @@ it('el alumno entra con su NIP corto, lo cambia aceptando el aviso de privacidad
         ->click('@hare')
         ->click('a[data-label="Mi puesto"]')
         ->assertPathIs('/mi-puesto')
-        ->navigate('/my-record')
+        ->navigate(route('students.my-record', absolute: false))
         ->assertSee('Daniela Ortiz Mendoza')
         ->assertSee('Ya no entras con tu NIP del SII')
         ->assertNoJavaScriptErrors();

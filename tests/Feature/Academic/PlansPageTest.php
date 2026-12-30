@@ -15,7 +15,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| CRUD de Planes de estudio (`/academic/plans`, academic::pages.plans). Solo el admin
+| CRUD de Planes de estudio (`/planes-de-estudio`, academic::pages.plans). Solo el admin
 | (reglas-de-negocio.md, "Aprobaciones y permisos", fila "Administrar catálogos de Academic"): ve la
 | tabla con carrera, versión, semestres, créditos y materias en retícula; busca, filtra por carrera y
 | estado; da de alta, edita, activa y desactiva. Cambiar la carrera de un plan con alumnos lo veta
@@ -297,7 +297,7 @@ describe('otros roles e invitados', function () {
     ]);
 
     it('un invitado va al login', function () {
-        $this->get(route('academic.plans'))->assertRedirect('/login');
+        $this->get(route('academic.plans'))->assertRedirect(route('login'));
     });
 });
 
@@ -310,7 +310,7 @@ describe('menú', function () {
 
         expect($item)->route->toBe('academic.plans')
             ->and($position('Planes de estudio'))->toBeGreaterThan($position('Materias'))
-            ->and(route('academic.plans', absolute: false))->toBe('/academic/plans')
+            ->and(route('academic.plans', absolute: false))->toBe('/planes-de-estudio')
             ->and(seesPlansMenu($this->admin))->toBeTrue()
             ->and(seesPlansMenu($coordinador))->toBeFalse();
     });

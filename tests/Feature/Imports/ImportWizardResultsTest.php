@@ -25,7 +25,7 @@ use Livewire\Livewire;
 use Tests\Fixtures\ImportTemplates\CampusesTemplate;
 
 /*
-| Asistente de importación (`/imports`), pasos 3 y 4: el admin revisa la validación del lote (cuentas,
+| Asistente de importación (`/importaciones`), pasos 3 y 4: el admin revisa la validación del lote (cuentas,
 | filas con error o con advertencia y sus mensajes), descarga los errores y aplica; la aplicación
 | corre en la cola y la página muestra su avance y lo que escribió. Se aplican las filas válidas y las
 | que traen advertencia; las de error se saltan (reglas-de-negocio.md, "Reglas de datos"). Solo el

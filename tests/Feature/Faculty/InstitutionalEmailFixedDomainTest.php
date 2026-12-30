@@ -158,7 +158,7 @@ describe('correo con «ñ» en el envío', function () {
         mailDispatchOn('core.access_invitation');
 
         Notification::route('mail', 'muñoz.peña@cdjuarez.tecnm.mx')->notifyNow(
-            new AccessInvitation('MUPA800101XX1', 'Ana Muñoz', 'https://nexus.test/access/x', CarbonImmutable::now()->addDays(7)),
+            new AccessInvitation('MUPA800101XX1', 'Ana Muñoz', 'https://nexus.test/acceso/x', CarbonImmutable::now()->addDays(7)),
         );
 
         Http::assertSent(fn (Request $request): bool => $request['message']['toRecipients'] === [['emailAddress' => ['address' => 'muñoz.peña@cdjuarez.tecnm.mx']]]);

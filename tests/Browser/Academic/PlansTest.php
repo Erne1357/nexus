@@ -16,14 +16,14 @@ beforeEach(function () {
 });
 
 it('el admin da de alta un plan y luego lo edita desde la UI', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Planes de estudio"]')
-        ->assertPathIs('/academic/plans')
+        ->assertPathIs(route('academic.plans', absolute: false))
         ->assertSee('Sistemas 2010')
         ->press('Nuevo plan')
         ->fill('code', 'isic-2025-001')

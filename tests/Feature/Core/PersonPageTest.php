@@ -12,7 +12,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| La ficha de una persona en «Personas y puestos» (`/people/{user}`, core::pages.person, maqueta C): cifras, línea de
+| La ficha de una persona en «Personas y puestos» (`/personas/{user}`, core::pages.person, maqueta C): cifras, línea de
 | vigencias, nombramientos con «Terminar…», «¿Quién ocupa un puesto?» y la bitácora. Nombrar y terminar los hacen
 | AppointRole y EndRoleAssignment; la pantalla solo ofrece Administración, Subdirección Académica y Coordinador
 | (AZ-S11) y el último nombramiento de Administración vigente no se termina (AZ-S12). Solo la ve el admin con ese perfil activo.
@@ -486,5 +486,5 @@ describe('otros perfiles', function () {
 });
 
 it('un id que no es uuid, o que no existe, da 404', function (string $id) {
-    $this->get('/people/'.$id)->assertNotFound();
+    $this->get(route('core.people.show', $id))->assertNotFound();
 })->with(['no-es-uuid', '018f0000-0000-7000-8000-000000000001']);

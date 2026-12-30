@@ -35,7 +35,7 @@ use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
 /*
-| Validación de catálogos (`/catalog-validation`, catalog-validation::pages.review), variante C «tablero de
+| Validación de catálogos (`/validacion/catalogos`, catalog-validation::pages.review), variante C «tablero de
 | tarjetas» (DESIGN.md). El jefe ve su departamento (docentes y salones), valida o reabre cada catálogo (CV5 veta
 | reabrir con la carga fuera de borrador), corrige el correo de sus docentes y sus salones (CV1, CV2) y pone
 | observaciones (CV4). Las materias, los planes y las carreras de todo el Tec los valida el jefe de Servicios Escolares

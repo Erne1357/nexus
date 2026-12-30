@@ -7,7 +7,7 @@ use App\Modules\Imports\Models\ImportBatch;
 use Illuminate\Support\Facades\Storage;
 
 /*
-| Descarga de los errores de un lote (`/imports/batches/{id}/errors`): entrega el CSV que dejó la cola
+| Descarga de los errores de un lote (`/importaciones/lotes/{id}/errores`): entrega el CSV que dejó la cola
 | (ExportBatchErrors) con el nombre del archivo original. Como todo lo de importación, solo para el
 | admin (fila "Importar catálogos").
 */

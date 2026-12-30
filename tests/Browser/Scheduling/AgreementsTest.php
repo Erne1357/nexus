@@ -47,7 +47,7 @@ beforeEach(function () {
 });
 
 it('el jefe dueño abre un préstamo pendiente desde el menú y lo rechaza con el motivo enfocado; la sesión queda sin salón', function () {
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -55,7 +55,7 @@ it('el jefe dueño abre un préstamo pendiente desde el menú y lo rechaza con e
         ->click('@hare')
         ->type('#nexus-menu-search', 'Acuerdos')
         ->click('a[data-label="Acuerdos"]')
-        ->assertPathIs('/scheduling/agreements')
+        ->assertPathIs(route('scheduling.agreements', absolute: false))
         ->assertSee('Por decidir')
         ->assertSee('LC-201 · Lun 9:00–11:00')
         ->click('[data-agreement="'.$this->loan->id.'"]')
@@ -78,13 +78,13 @@ it('el jefe dueño abre un préstamo pendiente desde el menú y lo rechaza con e
 it('elegir varios cambia la cuenta y la barra en el navegador, sin ir al servidor', function () {
     $share = InterdepartmentalAgreement::factory()->sharedGroup(3)->create([...$this->ids, 'campus_id' => null]);
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/mi-puesto');
 
-    $page->navigate('/scheduling/agreements')
+    $page->navigate(route('scheduling.agreements', absolute: false))
         ->assertSee('Elegir los 2 que puedes aceptar')
         ->assertMissing('@bulk-bar');
     $page->script('window.__requests = 0; const send = window.fetch; window.fetch = (...args) => { if (String(args[0]?.url ?? args[0]).includes(`livewire`)) { window.__requests++ } return send(...args) }');

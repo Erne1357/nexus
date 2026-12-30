@@ -44,7 +44,7 @@ it('una pantalla cerrada por la etapa muestra su nombre, su motivo y la ayuda de
     $page = domOf($response);
 
     expect($page->getElementById('nexus-menu'))->not->toBeNull()
-        ->and(textOf($page->querySelector('[data-testid="unavailable-page"]')))->toContain('Horarios', UnavailablePageQuery::STAGE_REASON, 'ya está cerrada');
+        ->and(textOf($page->querySelector('[data-testid="unavailable-page"]')))->toContain('Editor de horarios', UnavailablePageQuery::STAGE_REASON, 'ya está cerrada');
 });
 
 it('una pantalla cerrada por el periodo muestra el motivo de whyUnavailable', function () {
@@ -53,7 +53,7 @@ it('una pantalla cerrada por el periodo muestra el motivo de whyUnavailable', fu
     $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
 
     expect($page)->not->toBeNull()
-        ->and($page['title'])->toBe('Horarios')
+        ->and($page['title'])->toBe('Editor de horarios')
         ->and($page['reason'])->toBe('No hay carga en curso en Ene-Jun 2027')
         ->and($page['hint'])->toContain('ya está publicada');
 });
@@ -77,7 +77,7 @@ it('Horarios antes de su etapa dice cuándo abre', function () {
 
     $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
 
-    expect($page['hint'])->toContain('Horarios abre en la etapa Horarios y cupos, el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'), 'revisa la carga de tu departamento en «Validar la carga»');
+    expect($page['hint'])->toContain('El editor de horarios abre en la etapa Horarios y cupos, el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'), 'revisa la carga de tu departamento en «Validar la carga»');
 });
 
 it('Horarios dice cuándo abre con la ventana propia de la modalidad del puesto, no la general ni la de otra', function () {

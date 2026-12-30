@@ -20,7 +20,7 @@ use App\Modules\Students\Models\Student;
 use Livewire\Livewire;
 
 /*
-| 1.166 (#1137), CV22, RE1, RE5 y RE10: la página del plan en la revisión de Planes (`/catalog-validation/plans/{plan}`,
+| 1.166 (#1137), CV22, RE1, RE5 y RE10: la página del plan en la revisión de Planes (`/validacion/catalogos/planes/{plan}`,
 | catalog-validation::pages.review-plan), opción A: la retícula con la clave del SII grande, la bandeja «Por colocar» y un
 | drawer para corregir la materia. Sin marca por materia (RE10). La ve el jefe de Servicios Escolares; el admin, en lectura
 | (CV-S1); el jefe de un departamento académico no entra (CV15).
@@ -237,7 +237,7 @@ it('un plan de una carrera borrada no existe aquí', function () {
 });
 
 it('un id que no es un plan responde 404', function () {
-    $this->actingAs($this->escolares)->get('/catalog-validation/plans/no-es-uuid')->assertNotFound();
+    $this->actingAs($this->escolares)->get(route('catalog-validation.review.plan', 'no-es-uuid'))->assertNotFound();
 });
 
 it('un invitado va al login', function () {

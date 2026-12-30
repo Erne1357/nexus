@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function signInToAccounts()
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -37,7 +37,7 @@ it('CF-S3, CF-07, CF-05 y CF-06: el admin da de alta, nombra, da de baja y react
     $page = signInToAccounts()
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Personas y puestos"]')
-        ->assertPathIs('/people')
+        ->assertPathIs(route('core.people', absolute: false))
         ->click('@create-user')
         ->assertSeeIn('@create-user-drawer', 'Nace sin acceso; después lo nombras en su ficha.')
         ->fill('newUsername', 'QUMM800101AB1')
@@ -45,7 +45,7 @@ it('CF-S3, CF-07, CF-05 y CF-06: el admin da de alta, nombra, da de baja y react
         ->fill('newEmail', $this->email)
         ->click('@create-user-submit')
         ->assertSee('Invitación enviada a '.$this->email)
-        ->assertPathBeginsWith('/people/')
+        ->assertPathBeginsWith(route('core.people', absolute: false).'/')
         ->assertSee('Marisol Quintero Medina')
         ->assertSeeIn('@user-access', 'Invitación enviada')
         ->assertSee('Sin puesto vigente')

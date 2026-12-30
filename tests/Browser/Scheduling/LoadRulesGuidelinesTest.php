@@ -17,7 +17,7 @@ beforeEach(function () {
 
 function adminOnRules(string $path): mixed
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', 'admin')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -26,19 +26,19 @@ function adminOnRules(string $path): mixed
 }
 
 it('RC-03: del candado de HC-08 al art. 147 en Lineamientos y de vuelta a la regla por el chip, sin errores de JavaScript', function () {
-    adminOnRules('/scheduling/rules?regla=HC-08')
+    adminOnRules(route('scheduling.rules', absolute: false).'?regla=HC-08')
         ->click('@rule-source-chip')
         ->assertSee('Reglamento Interior de Trabajo del Personal Docente')
         ->assertSee('¿Por qué Nexus')
         ->assertSee('Así lo aplica Nexus')
         ->click('@article-rule-chip-HC-08')
-        ->assertPathIs('/scheduling/rules')
+        ->assertPathIs(route('scheduling.rules', absolute: false))
         ->assertSee('Bloquea')
         ->assertNoJavaScriptErrors();
 });
 
 it('L1: un documento sustituido se ve «Sustituido» y no deja filtrar como vigente', function () {
-    adminOnRules('/scheduling/rules?tab=lineamientos')
+    adminOnRules(route('scheduling.rules', absolute: false).'?tab=lineamientos')
         ->click('@validity-superseded')
         ->assertSee('Sustituido')
         // El segmentado se llama «Vigentes»: se revisa que ninguna fila del filtro lleve la insignia «Vigente».
@@ -47,7 +47,7 @@ it('L1: un documento sustituido se ve «Sustituido» y no deja filtrar como vige
 });
 
 it('RC-03: en un móvil el salto de la regla al artículo y de vuelta deja el detalle a la vista', function () {
-    $page = adminOnRules('/scheduling/rules')
+    $page = adminOnRules(route('scheduling.rules', absolute: false))
         ->resize(390, 844)
         ->click('@rule-row-HC-08');
 

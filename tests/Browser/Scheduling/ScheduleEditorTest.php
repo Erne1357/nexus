@@ -61,7 +61,7 @@ beforeEach(function () {
 });
 
 it('el coordinador entra por el menú, acomoda las horas de tres grupos del semestre sin choques', function () {
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
@@ -69,7 +69,7 @@ it('el coordinador entra por el menú, acomoda las horas de tres grupos del seme
         // Con 72rem o más de área, la bandeja va en su columna (a 1280 se abre encima de la semana: ver la prueba de D5).
         ->resize(1600, 900)
         ->click('@hare')
-        ->click('#nexus-menu a[href$="/scheduling/editor"]')
+        ->click('#nexus-menu a[href$="/editor-de-horarios"]')
         ->waitForText('Grupos del semestre')
         ->assertSee('ACF-0901 · A')
         ->select('@editor-semester', '3')
@@ -183,7 +183,7 @@ it('D3: al pasar sobre una celda ve los fantasmas de su hora en los días marcad
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
         ->resize(1600, 900)
-        ->navigate('/scheduling/editor?semestre=3&grupo='.$networks->id)
+        ->navigate(route('scheduling.editor', ['semestre' => 3, 'grupo' => $networks->id], absolute: false))
         ->waitForText('Horas colocadas')
         ->assertSeeIn('@selection-bar', 'SCD-1021 · C')
         ->assertAttribute('[data-testid=pattern-days] button[aria-label="Jueves"]', 'aria-pressed', 'true')
@@ -232,7 +232,7 @@ it('muestra lunes a viernes sin scroll horizontal a 1280 con tres grupos a la mi
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
-        ->navigate('/scheduling/editor?semestre=3')
+        ->navigate(route('scheduling.editor', ['semestre' => 3], absolute: false))
         ->waitForText('Horas colocadas');
 
     $fits = "(() => { const week = document.getElementById('editor-week'); return week.scrollWidth <= week.clientWidth; })()";
@@ -281,7 +281,7 @@ it('muestra lunes a viernes sin scroll horizontal a 1280 con tres grupos a la mi
         ->assertMissing('@tray')
         ->assertScript("document.activeElement.hasAttribute('data-tray-unfold')", true)
         ->assertScript("{$width} > {$before} + 200", true)
-        ->navigate('/scheduling/editor?semestre=3')
+        ->navigate(route('scheduling.editor', ['semestre' => 3], absolute: false))
         ->waitForText('Horas colocadas')
         ->assertVisible('@tray-strip')
         ->click('[data-tray-unfold]')
@@ -295,13 +295,13 @@ it('AZ-02: quien trabaja en varios campus elige el campus en la página y la URL
     Campus::factory()->create(['code' => 'C3', 'name' => 'Campus III']);
     User::factory()->admin()->create(['username' => '19110099']);
 
-    visit('/login')
+    visit(route('login', absolute: false))
         ->fill('username', '19110099')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/')
-        ->navigate('/scheduling/editor')
-        ->waitForText('Horarios')
+        ->navigate(route('scheduling.editor', absolute: false))
+        ->waitForText('Editor de horarios')
         ->assertPresent('@campus-filter-C2')
         ->click('@campus-filter-C3')
         ->wait(1)
@@ -317,12 +317,12 @@ it('con cinco retículas el segmentado se desplaza dentro de su caja: la página
         Group::factory()->create(['term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'subject_id' => $subject->id, 'owner_career_id' => $this->career->id, 'study_plan_id' => $old->id, 'semester' => 1, 'code' => 'A']);
     }
 
-    $page = visit('/login')
+    $page = visit(route('login', absolute: false))
         ->fill('username', '19110005')
         ->fill('password', 'password')
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
-        ->navigate('/scheduling/editor')
+        ->navigate(route('scheduling.editor', absolute: false))
         ->waitForText('Grupos del semestre')
         ->assertPresent('@plan-strip');
 
@@ -346,7 +346,7 @@ it('D4: a 1280×720 el cajón del grupo deja ver su horario, el salón y «Guard
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
         ->resize(1280, 720)
-        ->navigate('/scheduling/editor?semestre=3')
+        ->navigate(route('scheduling.editor', ['semestre' => 3], absolute: false))
         ->waitForText('Horas colocadas')
         ->click('[data-testid=week] [data-session="'.$session.'"]')
         ->assertSeeIn('@group-drawer', 'Salón para todas las sesiones')

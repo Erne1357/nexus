@@ -37,7 +37,7 @@ beforeEach(function () {
 
 function signInToOrgChart(string $username)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->fill('username', $username)
         ->fill('password', 'password')
         ->press('Entrar')
@@ -49,7 +49,7 @@ it('el admin crea, mueve y desactiva una unidad', function () {
     $page = signInToOrgChart('admin')
         ->click('@hare')
         ->click('#nexus-menu a[data-label="Organigrama"]')
-        ->assertPathIs('/org-chart')
+        ->assertPathIs(route('core.org-chart', absolute: false))
         ->resize(1440, 900)
         ->assertSee('Organigrama')
         ->assertSee('1 departamento académico sin jefe')
@@ -95,7 +95,7 @@ it('el admin crea, mueve y desactiva una unidad', function () {
 
 it('un departamento académico se ve con candado y sus acciones deshabilitadas', function () {
     signInToOrgChart('admin')
-        ->navigate('/org-chart')
+        ->navigate(route('core.org-chart', absolute: false))
         ->assertSeeIn('@org-unit-SC', 'Jorge Luis Medrano Prieto')
         ->assertSeeIn('@org-unit-EE', 'Sin jefe vigente')
         ->click('@org-unit-SC')
@@ -110,7 +110,7 @@ it('el admin nombra al jefe de un departamento desde el panel y lo termina', fun
     User::factory()->create(['username' => 'rosa', 'name' => 'Rosa Medina Torres']);
 
     $page = signInToOrgChart('admin')
-        ->navigate('/org-chart')
+        ->navigate(route('core.org-chart', absolute: false))
         ->resize(1440, 900)
         ->click('@org-unit-EE')
         ->waitForText('Nadie tiene un puesto vigente aquí.')
@@ -155,7 +155,7 @@ it('el admin nombra al jefe de un departamento desde el panel y lo termina', fun
 it('en celular el diagrama es una lista con rieles', function () {
     $page = signInToOrgChart('admin')
         ->resize(390, 844)
-        ->navigate('/org-chart')
+        ->navigate(route('core.org-chart', absolute: false))
         ->assertSee('Organigrama')
         ->assertScript("getComputedStyle(document.querySelector('[data-testid=org-level-1]')).display !== 'flex'")
         ->assertScript("getComputedStyle(document.querySelector('[data-testid=org-level-1]')).borderInlineStartWidth === '2px'")

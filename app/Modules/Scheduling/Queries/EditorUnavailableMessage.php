@@ -43,7 +43,7 @@ final class EditorUnavailableMessage
 
         $own = $context->allowsAny(AcademicLoadPermission::LoadView) ? 'departamento' : 'carrera';
 
-        return 'Horarios abre en la etapa '.Stage::Scheduling->label().', el '.$opensOn->locale('es')->translatedFormat('j \d\e F \d\e Y')
+        return 'El editor de horarios abre en la etapa '.Stage::Scheduling->label().', el '.$opensOn->locale('es')->translatedFormat('j \d\e F \d\e Y')
             .". Mientras, revisa la carga de tu {$own} en «Validar la carga».";
     }
 

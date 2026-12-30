@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function signInToHiddenMenu(string $username, int $width = 1440)
 {
-    return visit('/login')
+    return visit(route('login', absolute: false))
         ->resize($width, 900)
         ->fill('username', $username)
         ->fill('password', 'password')
@@ -49,7 +49,7 @@ it('el admin ve lo oculto con su insignia y su motivo, y el aviso en la pantalla
 
     // En la pantalla oculta, el aviso arriba del contenido.
     $page->click('a[data-label="Avance del cierre"]')
-        ->assertPathIs('/staffing/closing-board')
+        ->assertPathIs(route('staffing.closing-board', absolute: false))
         ->assertSeeIn('#nexus-content [role="note"]', 'Oculta para los demás. No hay carga en curso en Ene-Jun 2027. Tú la ves porque administras Nexus; en el menú de los demás no aparece.');
 
     // Cerrado, en Carga académica: el grupo entero lo dice en su encabezado; la entrada suelta, con la insignia solo con el icono.

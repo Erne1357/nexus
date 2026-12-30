@@ -31,6 +31,11 @@ function routeModuleTag(RoutingRoute $route): ?string
 /** El módulo dueño de la ruta según su componente Livewire o su controlador; null si es de un paquete o una closure. */
 function routeModuleOwner(RoutingRoute $route): ?string
 {
+    // Una URL vieja (ADR-0045) comparte controlador de Core: es del módulo de la ruta a la que lleva.
+    if (is_string($legacyTo = $route->getAction('legacy_to'))) {
+        return routeModuleOwner(Route::getRoutes()->getByName($legacyTo));
+    }
+
     $component = $route->getAction('livewire_component');
 
     if (is_string($component)) {

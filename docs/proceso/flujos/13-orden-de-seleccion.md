@@ -52,7 +52,7 @@ a mano, con la modalidad, el campus y el departamento del grupo (`GroupTeacherAs
 
 **Cómo llega cada quien.**
 
-- **Admin:** «Administración › Orden de selección» (`/staffing/orden-de-seleccion`), con `staffing.selection.manage`.
+- **Admin:** «Administración › Orden de selección» (`/orden-de-seleccion`), con `staffing.selection.manage`.
   No depende de la etapa de la carga ni del interruptor de la carga académica. Sin una selección cargada, arriba del
   paso 1 sale «Selecciones abiertas» (`OpenSelectionsQuery`): las que maneja con su alcance, en borrador, publicadas, en
   curso o en ronda extra, y las terminadas de un periodo actual o futuro, cada una con su estado y «Abrir», un enlace
@@ -451,7 +451,7 @@ al departamento que el CSV no trae, agregado al final sin criterios).
 
 ## Paso a paso
 
-### Preparar y publicar (administrador, «Administración › Orden de selección», `/staffing/orden-de-seleccion`)
+### Preparar y publicar (administrador, «Administración › Orden de selección», `/orden-de-seleccion`)
 
 | # | Quién | Dónde (pantalla y ruta) | Qué hace (Action) | Condiciones | Qué cambia | A quién avisa |
 |---|---|---|---|---|---|---|
