@@ -82,7 +82,7 @@ final class SetGroupCapacity
                     ->withChanges(['old' => ['capacity' => $old], 'attributes' => ['capacity' => $capacity]])
                     ->log("Cambió la capacidad del grupo {$group->code} de {$old} a {$capacity}");
 
-                GroupScheduleChanged::dispatch($group, timesChanged: false);
+                GroupScheduleChanged::dispatch($group, timesChanged: false, seatsOnly: true);
 
                 return $group;
             }));

@@ -12,11 +12,12 @@ use Illuminate\Queue\SerializesModels;
  * periodo y, si cambiaron días u horas (`$timesChanged`), la clave del grupo (que sigue la hora de inicio, como en el
  * SII) y el ranking de Staffing. Un cambio solo de salón (asignarlo, quitarlo o aceptar o soltar su préstamo) no cambia
  * ni la clave ni el ranking, y rankear un departamento tarda en la cola (unos 75 s en Campus I con el masivo), así que
- * esos listeners lo saltan. Sale después del commit.
+ * esos listeners lo saltan. `$seatsOnly` es un
+ * cambio solo de lugares: al docente no le cambia su grupo (OF-03). Sale después del commit.
  */
 final class GroupScheduleChanged implements ShouldDispatchAfterCommit
 {
     use Dispatchable, SerializesModels;
 
-    public function __construct(public Group $group, public bool $timesChanged = true) {}
+    public function __construct(public Group $group, public bool $timesChanged = true, public bool $seatsOnly = false) {}
 }

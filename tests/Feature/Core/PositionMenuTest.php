@@ -115,7 +115,7 @@ it('MN-10 y MN-11: la JPD no ve Mi carga ni Oferta con su perfil de JPD', functi
     $menu = positionMenuOf($jpd, Role::JefeProyectoDocente);
 
     expect(sectionOf($menu, WorkSection::Personal))->toBe([])
-        ->and(collect($menu)->flatMap(fn (array $section) => entryLabels($section['entries']))->all())->not->toContain('Mi carga', 'Oferta Académica');
+        ->and(collect($menu)->flatMap(fn (array $section) => entryLabels($section['entries']))->all())->not->toContain('Carga Semestre Actual', 'Oferta Académica');
 });
 
 it('MN-11: la JPD con su perfil de docente solo ve lo personal', function () {
@@ -124,7 +124,7 @@ it('MN-11: la JPD con su perfil de docente solo ve lo personal', function () {
     $menu = positionMenuOf($jpd, Role::Docente);
 
     expect(array_column($menu, 'section'))->toBe([WorkSection::Personal])
-        ->and(labelsInSection($menu, WorkSection::Personal))->toContain('Mi carga', 'Oferta Académica')
+        ->and(labelsInSection($menu, WorkSection::Personal))->toContain('Carga Semestre Actual', 'Oferta Académica')
         ->and($menu[0]['label'])->toBe('');
 });
 

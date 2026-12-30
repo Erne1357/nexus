@@ -105,7 +105,7 @@ Lo que el procedimiento debe cuidar:
 - **Tamaño:** la historia pesa 245 MB y la subida acepta 20 MB. Comprimida pesa cerca de 15 MB.
 - **Sin calificar:** lo inscrito en el periodo cerrado y sin calificación (735, casi todo residencias) se conserva y se muestra «Sin calificar», no como reprobado (confirmado el 29 de diciembre de 2026). El ensayo conservó las 706 que Nexus ya tenía; el procedimiento debe agregar las que falten.
 
-La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) necesitan la de 20271.
+La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) no la necesitan: vienen en el archivo `grupos` de cada día.
 
 ### Cómo quedó
 
@@ -131,11 +131,11 @@ La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) 
 | 1.230 ✅ #1284 | Instalador de procedimientos por paquete (`core.stored_procedure`): catálogo, versión, huella y aviso si lo instalado no coincide | — |
 | 1.231 ✅ #1284 | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento. Pantalla C, solo para el administrador (28 de diciembre de 2026). Con los archivos reales, subir y revisar tarda cerca de 1 s y aplicar entre 1 y 2 s, así que corre sin cola | 1.230 |
 | 1.232 ✅ #1284 | «Oferta académica» del alumno (`/oferta`): maquetas, pantalla nueva, entrada en su menú (A1 a A11). `/horarios` sigue igual, con lo publicado desde Nexus | 1.231 |
-| 1.233 ✅ | Reporte de diferencias entre la carga de Sistemas y el SII. En el SII cada carrera tiene su grupo y apunta a un padre; en Nexus hay un grupo con cupos por carrera: se compara el padre con sus paralelos contra ese grupo. Maqueta A, «Por tipo de diferencia» (29 de diciembre de 2026). Pantalla «Carga contra el SII», para cualquier departamento con grupos en Nexus; la ve el administrador (supuesto por confirmar) | 1.231 |
-| 1.234 | Inscritos por grupo: carga diaria de `seleccion_materias`; «Mi carga» con sus grupos, inscritos y fecha del corte | 1.231, archivo del SII |
+| 1.233 ✅ | Reporte de diferencias entre la carga de Sistemas y el SII. En el SII cada carrera tiene su grupo y apunta a un padre; en Nexus hay un grupo con cupos por carrera: se compara el padre con sus paralelos contra ese grupo. Maqueta A, «Por tipo de diferencia» (29 de diciembre de 2026). Pantalla «Carga contra el SII», para cualquier departamento con grupos en Nexus; la ve el administrador (confirmado el 30 de diciembre de 2026) (PR #1285) | 1.231 |
+| 1.234 ✅ | La carga del docente sale de la oferta del SII, con lo que se edite después en Nexus (OF-03); sus grupos con inscritos, por carrera, y la fecha del corte (OF-04), del mismo archivo diario `grupos`. Maqueta B, «Lista y semana» (30 de diciembre de 2026). En su menú, «Carga Semestre Actual» y «Oferta Académica» en gris (MN-13) (PR #1286) | 1.231 |
 | 1.235 | Horario del docente en el formato oficial, para imprimir | 1.231, 1.238 y respuesta pendiente |
 | 1.236 | Lista de asistencia y formato de firmas. Opcional por ahora (29 de diciembre de 2026) | 1.234, formatos y respuesta pendiente |
-| 1.237 ✅ | Alumnos y kárdex por procedimiento, tal cual el SII | 1.230, archivos del SII |
+| 1.237 ✅ | Alumnos y kárdex por procedimiento, tal cual el SII (PR #1285) | 1.230, archivos del SII |
 | 1.238 | Cruce de docentes: plazas y horas, altas y bajas propuestas | 1.230, archivos del SII |
 | 1.239 | Los demás pasos de la migración a procedimientos, uno por uno, comparando el resultado con el importador actual | 1.237 |
 

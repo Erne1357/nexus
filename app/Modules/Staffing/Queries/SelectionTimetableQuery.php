@@ -123,6 +123,20 @@ final class SelectionTimetableQuery
     }
 
     /**
+     * Si hay una orden de selección viva (publicada o en curso) que el usuario del contexto puede ver. Sin ella, «Oferta
+     * Académica» sale en gris en el menú del docente (MN-13).
+     */
+    public function hasLiveFor(Actor $context): bool
+    {
+        $gate = Gate::forUser($context->user());
+
+        return Selection::query()
+            ->whereIn('status', array_map(fn (SelectionStatus $status): string => $status->value, SelectionStatus::live()))
+            ->get()
+            ->contains(fn (Selection $selection): bool => $gate->allows('view', $selection));
+    }
+
+    /**
      * Una selección que el horario puede mostrar (viva o terminada) por su id del cliente, o null: no un borrador ni una
      * cancelada.
      */

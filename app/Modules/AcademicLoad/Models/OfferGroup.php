@@ -59,6 +59,16 @@ class OfferGroup extends Model
     }
 
     /**
+     * Los grupos vigentes de otras carreras que toman esta misma clase.
+     *
+     * @return HasMany<OfferGroup, $this>
+     */
+    public function parallels(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_id')->whereNull('removed_at');
+    }
+
+    /**
      * @return HasMany<OfferSession, $this>
      */
     public function sessions(): HasMany

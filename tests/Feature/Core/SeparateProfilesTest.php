@@ -74,8 +74,8 @@ it('MN-11: la JPD con su perfil de JPD no encuentra Mi carga en el buscador ni e
     $page = domOf($this->get(route('core.my-position'))->assertOk());
     $entries = collect($page->querySelectorAll('#nexus-menu [data-e]'))->map(fn ($node) => $node->getAttribute('data-e'))->all();
 
-    expect($entries)->not->toContain('Mi carga', 'Oferta Académica', 'Orden de selección')
-        ->and(textOf($page->getElementById('nexus-menu')))->not->toContain('Mi carga');
+    expect($entries)->not->toContain('Carga Semestre Actual', 'Oferta Académica', 'Orden de selección')
+        ->and(textOf($page->getElementById('nexus-menu')))->not->toContain('Carga Semestre Actual');
 });
 
 it('MN-11: la pantalla Mi carga sigue abriendo por enlace con el perfil de JPD', function () {

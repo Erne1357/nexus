@@ -72,7 +72,7 @@ final class TeacherSummaryQuery
         $now = $now->setTimezone(self::TIMEZONE);
         $inProgress = $this->terms->inProgress($context);
         $planningTerm = $this->terms->planning($context);
-        $planningOpen = $planningTerm !== null && ! $this->visibility->hiddenFrom($context);
+        $planningOpen = $planningTerm !== null && (! $this->visibility->hiddenFrom($context) || $this->loads->hasOffer($planningTerm));
         $same = $planningTerm !== null && $inProgress?->id === $planningTerm->id;
 
         $inLoad = $inProgress === null ? null : $this->loads->forTeacher($teacher, $inProgress);
@@ -261,7 +261,7 @@ final class TeacherSummaryQuery
 
         $rows = [];
         $offer = route('staffing.offer');
-        $myLoad = route('staffing.my-load', $planLoad['source'] === 'nexus' && $planLoad['groups'] !== [] ? ['periodo' => $planningTerm->id] : []);
+        $myLoad = route('staffing.my-load', self::offered($planLoad) ? ['periodo' => $planningTerm->id] : []);
 
         foreach ($turns as $turn) {
             $start = $turn['starts_at']?->setTimezone(self::TIMEZONE);
@@ -359,7 +359,7 @@ final class TeacherSummaryQuery
             $term = $planningTerm;
             $load = $planLoad;
             $title = 'Tu semana desde el '.$term->starts_on->locale('es')->isoFormat('D [de] MMMM');
-            $provisional = $planLoad['published'] === [];
+            $provisional = $planLoad['published'] === [] && $planLoad['offer'] === null;
             $footer = ' · '.$term->name;
             $today = 0;
         } else {
@@ -392,6 +392,16 @@ final class TeacherSummaryQuery
     }
 
     /**
+     * Si la página de su carga ofrece el periodo en planeación (MyLoadTerms::offersPlanning).
+     *
+     * @param  array<string, mixed>  $load
+     */
+    private static function offered(array $load): bool
+    {
+        return $load['offer'] !== null || ($load['source'] === 'nexus' && $load['groups'] !== []);
+    }
+
+    /**
      * La caja del periodo en planeación: insignia (la selección viva gana, luego lo publicado, luego «en preparación»),
      * sellos P8, sus grupos con salones, la ecuación de horas de Mi carga y sus solicitudes del periodo.
      *
@@ -415,12 +425,17 @@ final class TeacherSummaryQuery
             }
         }
 
-        $offered = $load['source'] === 'nexus' && $load['groups'] !== [];
+        $offered = self::offered($load);
 
         return [
             'term_id' => $term->id,
             'term_name' => $term->name,
-            'badge' => $turns !== [] ? 'selection' : ($load['published'] !== [] ? 'published' : 'preparing'),
+            'badge' => match (true) {
+                $turns !== [] => 'selection',
+                $load['offer'] !== null => 'sii',
+                $load['published'] !== [] => 'published',
+                default => 'preparing',
+            },
             'published' => $load['published'],
             'offered' => $offered,
             'groups' => array_map(fn (array $group): array => [

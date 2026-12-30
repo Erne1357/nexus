@@ -1026,7 +1026,7 @@ it('no dispara consultas de más al pintar, elegir, colocar ni abrir un cajón, 
     expect($many)->toBe($few)
         ->and($many)->toBeLessThanOrEqual(39)
         ->and($pick)->toBeLessThanOrEqual(41)
-        ->and($place)->toBeLessThanOrEqual(110)
+        ->and($place)->toBeLessThanOrEqual(111) // con la pregunta de si el periodo tiene oferta del SII (RecordOfferEdit, OF-03)
         ->and($openSession)->toBeLessThanOrEqual(43) // con la sección del salón y sus sugerencias (tarea 3.7)
         ->and($openGroup)->toBeLessThanOrEqual(23); // con el perfil de su modalidad, los campus a los que se puede cambiar (M8) y su horario (D4: sus renglones y si se acomoda)
 });

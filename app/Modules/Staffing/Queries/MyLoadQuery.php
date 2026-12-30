@@ -4,16 +4,24 @@ namespace App\Modules\Staffing\Queries;
 
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Academic\Rules\SubjectTeacherHours;
+use App\Modules\AcademicLoad\Models\OfferGroup;
+use App\Modules\AcademicLoad\Models\OfferSession;
+use App\Modules\AcademicLoad\Queries\OfferClassesQuery;
+use App\Modules\AcademicLoad\Queries\OfferQuery;
+use App\Modules\AcademicLoad\Queries\OfferSchedule;
 use App\Modules\AcademicLoad\Queries\PublishedGroup;
 use App\Modules\AcademicLoad\Queries\PublishedSession;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\Term;
+use App\Modules\Core\Support\WeekTime;
+use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Scheduling\Models\Group;
 use App\Modules\Scheduling\Models\GroupSession;
 use App\Modules\Scheduling\Queries\ScheduleStateQuery;
 use App\Modules\Scheduling\Queries\SiiTeacherScheduleQuery;
+use App\Modules\Scheduling\Queries\TeacherOfferQuery;
 use App\Modules\Scheduling\Rules\Constraints\CampusTravel;
 use App\Modules\Scheduling\Rules\TeacherHourLimit;
 use App\Modules\Scheduling\Validation\Minutes;
@@ -22,6 +30,7 @@ use App\Modules\Scheduling\Validation\ScheduleValidator;
 use App\Modules\Staffing\Support\PublishedStamps;
 use App\Modules\Staffing\Support\SessionLabels;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -48,6 +57,9 @@ final class MyLoadQuery
         private readonly PublishedLoadsQuery $published,
         private readonly SiiTeacherScheduleQuery $sii,
         private readonly ExtraHoursStatusQuery $extraHours,
+        private readonly TeacherOfferQuery $teacherOffer,
+        private readonly OfferClassesQuery $offerClasses,
+        private readonly OfferQuery $offer,
     ) {}
 
     /**
@@ -58,16 +70,19 @@ final class MyLoadQuery
      *     days: array<int, array{name: string, short: string, hours: int, blocks: list<array<string, mixed>>}>,
      *     hours: array{base: int, limit: int, tolerance: int, external: int, assigned: int, remaining: int, sources: list<array{source: string, hours: int}>},
      *     published: list<array{scope: ?string, version: int, published_at: CarbonImmutable}>,
-     *     source: 'nexus'|'sii'
+     *     source: 'nexus'|'sii',
+     *     offer: ?array{updated_at: ?CarbonImmutable, enrollment: bool}
      * }
      */
     public function forTeacher(Teacher $teacher, Term $term): array
     {
-        $groups = $this->groups($teacher, $term);
-        $source = 'nexus';
+        // OF-03: con oferta del SII, su carga sale de ella y de lo que alguien haya editado después en Nexus.
+        $offered = $this->offerGroups($teacher, $term);
+        $groups = $offered ?? $this->groups($teacher, $term);
+        $source = $offered === null ? 'nexus' : 'sii';
 
         // Sin grupos en Nexus (ni publicados ni vivos), el periodo en curso sale del horario del SII por RFC (#755).
-        if ($groups === []) {
+        if ($offered === null && $groups === []) {
             $groups = $this->siiGroups($teacher, $term);
             $source = $groups === [] ? 'nexus' : 'sii';
         }
@@ -111,7 +126,9 @@ final class MyLoadQuery
             foreach ($day as $index => &$block) {
                 $previous = $day[$index - 1] ?? null;
                 $free = $previous === null ? 0 : $block['start'] - $previous['end'];
-                $moves = $previous !== null && $previous['campus_code'] !== $block['campus_code'];
+                $moves = $previous !== null && $previous['campus_code'] !== $block['campus_code']
+                    // Un salón del SII que no está en Nexus no dice en qué campus está.
+                    && $previous['campus_code'] !== '' && $block['campus_code'] !== '';
                 $block['transfer'] = $moves ? [
                     'from' => $previous['campus_code'],
                     'free_minutes' => $free,
@@ -139,6 +156,7 @@ final class MyLoadQuery
                 'hours' => $group['hours'],
                 'counts_teacher_hours' => $group['counts_teacher_hours'] ?? true,
                 'schedule' => $group['schedule'],
+                ...self::row($group),
             ], $groups),
             'days' => $days,
             'home' => collect($groups)->countBy('campus_code')->sortDesc()->keys()->first(),
@@ -150,19 +168,30 @@ final class MyLoadQuery
                 'published' => $group['published'],
             ], $groups)),
             'source' => $source,
+            'offer' => $offered === null ? null : [
+                'updated_at' => $this->offer->updatedAt($term)?->applied_at,
+                'enrollment' => $this->offerClasses->hasEnrollment($term->id),
+            ],
         ];
     }
 
-    /**
-     * Si el docente tiene grupos de Nexus (publicados o vivos) en el periodo; no mira el SII.
-     */
-    public function hasNexusGroups(Teacher $teacher, Term $term): bool
+    /** Si el periodo tiene oferta del SII, de donde sale la carga de todos sus docentes (OF-03). */
+    public function hasOffer(Term $term): bool
     {
-        return $this->groups($teacher, $term) !== [];
+        return $this->offerClasses->exists($term->id);
     }
 
     /**
-     * Los ids de los grupos que muestra «Mi carga», sin armar la semana ni la cuenta de horas.
+     * Si el docente tiene grupos en el periodo: de la oferta del SII, si la hay, o de Nexus (publicados o vivos). No mira el
+     * horario histórico del SII.
+     */
+    public function hasGroups(Teacher $teacher, Term $term): bool
+    {
+        return ($this->teacherOffer->forTeacher($teacher, $term) ?? $this->groups($teacher, $term)) !== [];
+    }
+
+    /**
+     * Los ids de los grupos de Nexus del docente, sin armar la semana ni la cuenta de horas.
      *
      * @return list<string>
      */
@@ -226,6 +255,92 @@ final class MyLoadQuery
             'sessions' => array_map(fn (array $s): array => self::session($s['day'], $s['starts_at'], $s['ends_at'], $s['room'], 'class'), $group['sessions']),
             'published' => null,
         ], $this->sii->forTeacher($teacher->rfc, $term->code));
+    }
+
+    /**
+     * Las clases del docente en la oferta del SII, con lo editado después en Nexus en su lugar (TeacherOfferQuery) y los
+     * inscritos de cada una. Null si el periodo no tiene oferta.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private function offerGroups(Teacher $teacher, Term $term): ?array
+    {
+        $entries = $this->teacherOffer->forTeacher($teacher, $term);
+
+        if ($entries === null) {
+            return null;
+        }
+
+        $codes = collect($entries)->pluck('class')->filter()->flatMap(fn (OfferGroup $class): Collection => $class->sessions->pluck('room_code'))->filter()->unique();
+        // El SII da el salón como texto; el campus de la clase es el de su salón.
+        $rooms = Room::query()->whereIn('code', $codes)->with('campus:id,code,name')->get(['id', 'code', 'campus_id'])->keyBy('code');
+
+        return array_map(fn (array $entry): array => [
+            ...($entry['group'] === null ? self::fromOffer($entry['class'], $rooms) : self::fromLive($entry['group'])),
+            'enrollment' => $entry['class'] === null ? null : self::enrollment($entry['class']),
+        ], $entries);
+    }
+
+    /**
+     * @param  Collection<string, Room>  $rooms  por clave
+     * @return array<string, mixed>
+     */
+    private static function fromOffer(OfferGroup $class, Collection $rooms): array
+    {
+        $sessions = $class->sessions->sortBy([['day', 'asc'], ['starts_at', 'asc']])->values();
+        $campus = $sessions->map(fn (OfferSession $session): ?Campus => $rooms->get((string) $session->room_code)?->campus)->filter()->first();
+
+        return [
+            'id' => $class->id,
+            'code' => $class->code,
+            'subject_id' => $class->subject->id,
+            'subject_code' => $class->subject->code,
+            'subject_name' => $class->subject->name,
+            'campus_code' => (string) $campus?->code,
+            'campus_name' => (string) $campus?->name,
+            'department' => (string) $class->subject->department?->name,
+            'hours' => $class->subject->teacher_hours,
+            'counts_teacher_hours' => (bool) $class->subject->counts_teacher_hours,
+            'schedule' => SessionLabels::lines($sessions->map(fn (OfferSession $session): array => [$session->day, $session->starts_at, $session->ends_at])->all()),
+            'sessions' => $sessions->map(fn (OfferSession $session): array => self::session($session->day, $session->starts_at, $session->ends_at, $session->room_code, 'class', $rooms->get((string) $session->room_code)?->id))->all(),
+            'published' => null,
+        ];
+    }
+
+    /**
+     * Los inscritos de la clase completa (el padre y sus paralelos) y los de cada carrera: primero la principal, que es la
+     * del grupo padre en el SII, y luego las de los paralelos, de más a menos inscritos.
+     *
+     * @return array{total: int, careers: list<array{name: string, enrolled: int, main: bool}>}
+     */
+    private static function enrollment(OfferGroup $class): array
+    {
+        $careers = collect([$class, ...$class->parallels])
+            ->groupBy(fn (OfferGroup $group): string => $group->studyPlan->career->name)
+            ->map(fn (Collection $groups, string $name): array => ['name' => $name, 'enrolled' => (int) $groups->sum('enrolled'), 'main' => $groups->contains('id', $class->id)])
+            ->sortBy([['main', 'desc'], ['enrolled', 'desc'], ['name', 'asc']])
+            ->values();
+
+        return ['total' => $careers->sum('enrolled'), 'careers' => $careers->all()];
+    }
+
+    /**
+     * Lo que lleva el renglón de «Sus grupos»: el horario en palabras, sus salones, la hora en que empieza (para ordenarlos)
+     * y los inscritos si salen de la oferta del SII.
+     *
+     * @param  array<string, mixed>  $group
+     * @return array{summary: string, rooms: list<array{id: ?string, code: string}>, starts: int, enrollment: ?array{total: int, careers: list<array{name: string, enrolled: int, main: bool}>}}
+     */
+    private static function row(array $group): array
+    {
+        $sessions = collect($group['sessions']);
+
+        return [
+            'summary' => OfferSchedule::describe($sessions->map(fn (array $session): string => $session['day'].'/'.WeekTime::hhmm($session['start']).'/'.WeekTime::hhmm($session['end']).'/')->implode(',')),
+            'rooms' => $sessions->whereNotNull('room')->unique('room')->map(fn (array $session): array => ['id' => $session['room_id'], 'code' => $session['room']])->values()->all(),
+            'starts' => $sessions->min('start') ?? PHP_INT_MAX,
+            'enrollment' => $group['enrollment'] ?? null,
+        ];
     }
 
     /**

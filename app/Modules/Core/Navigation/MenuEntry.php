@@ -11,5 +11,7 @@ final readonly class MenuEntry
     public function __construct(
         public NavigationItem $item,
         public ?string $hiddenReason = null,
+        /** Por qué se ve pero no se puede abrir (MN-13): sale en gris y no es un enlace; null si abre. */
+        public ?string $closedReason = null,
     ) {}
 }

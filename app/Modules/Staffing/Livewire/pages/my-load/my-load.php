@@ -40,7 +40,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * sus solicitudes del periodo con el comentario del jefe. Con la carga académica oculta (MN-05, confirmado el 20 de
  * noviembre de 2026) Mi carga es de solo lectura: no hay botón ni modal, una línea lo explica y el servidor rechaza pedir (403). Lo que lee sale de MyLoadQuery y MyChangeRequestsQuery.
  */
-new #[Title('Mi carga')] class extends Component
+new #[Title('Carga Semestre Actual')] class extends Component
 {
     use ProposesStructuredChange;
     use Toast;
@@ -58,7 +58,7 @@ new #[Title('Mi carga')] class extends Component
 
     public string $proposal = '';
 
-    /** El periodo que se ve: vacío es el periodo en curso; el id del periodo en planeación solo si se ofrece (#755). */
+    /** El periodo que se ve: vacío es el que toca (MyLoadTerms::selected); el id del periodo en planeación solo si se ofrece (#755). */
     #[Url(as: 'periodo')]
     public string $period = '';
 
@@ -106,18 +106,18 @@ new #[Title('Mi carga')] class extends Component
             'proposal' => ['required', 'string', "max:{$max}"],
             'reason' => ['required', 'string', "max:{$max}"],
         ], [
-            'requestGroupId.*' => 'Elige el grupo.',
-            'requestKind.*' => 'Elige si es de horario o de salón.',
-            'proposal.required' => 'Describe qué cambio pides.',
-            'proposal.max' => "Lo que propones lleva hasta {$max} caracteres.",
-            'reason.required' => 'Escribe el motivo del cambio.',
+            'requestGroupId.*' => 'Elija el grupo.',
+            'requestKind.*' => 'Elija si es de horario o de salón.',
+            'proposal.required' => 'Describa qué cambio pide.',
+            'proposal.max' => "Lo que propone lleva hasta {$max} caracteres.",
+            'reason.required' => 'Escriba el motivo del cambio.',
             'reason.max' => "El motivo lleva hasta {$max} caracteres.",
         ]);
 
         [$group, $state] = $this->requestable($this->requestGroupId, $context, $requests);
 
         if ($state['open'] !== null) {
-            $this->addError('requestGroupId', 'Ya tienes una solicitud abierta para este grupo.');
+            $this->addError('requestGroupId', 'Ya tiene una solicitud abierta para este grupo.');
 
             return;
         }
@@ -135,7 +135,7 @@ new #[Title('Mi carga')] class extends Component
         $this->showRequest = false;
         $this->resetStructuredProposal();
         $this->reset('requestGroupId', 'proposal', 'reason');
-        $this->success("Enviaste tu solicitud de cambio del grupo {$group->code}", 'Tu jefe de departamento la revisa.');
+        $this->success("Envió su solicitud de cambio del grupo {$group->code}", 'Su jefe de departamento la revisa.');
     }
 
     public function updatedRequestGroupId(Actor $context, MyChangeRequestsQuery $requests): void
@@ -183,6 +183,10 @@ new #[Title('Mi carga')] class extends Component
             'term' => $term,
             'planning' => $offer ? $planning : null,
             'inProgress' => $terms->inProgress($context),
+            'periods' => $offer ? $this->periods($terms->inProgress($context), $planning) : [],
+            'offer' => $load['offer'] ?? null,
+            // «Sus grupos» va por hora de inicio.
+            'rows' => collect($load['groups'] ?? [])->sortBy([['starts', 'asc'], ['subject_name', 'asc'], ['code', 'asc']])->values()->all(),
             'fromSii' => $fromSii,
             'teacher' => $teacher,
             'load' => $load,
@@ -196,6 +200,22 @@ new #[Title('Mi carga')] class extends Component
     }
 
     /**
+     * Los dos periodos del selector con su momento: «(en curso)» si no ha terminado y «(en planeación)» si su carga todavía
+     * no sale de la oferta del SII.
+     *
+     * @return array<string, string>
+     */
+    private function periods(Term $inProgress, Term $planning): array
+    {
+        $ended = $inProgress->ends_on->toDateString() < now('America/Ciudad_Juarez')->toDateString();
+
+        return [
+            $inProgress->id => $inProgress->name.($ended ? '' : ' (en curso)'),
+            $planning->id => $planning->name.(app(MyLoadQuery::class)->hasOffer($planning) ? '' : ' (en planeación)'),
+        ];
+    }
+
+    /**
      * El periodo donde se pide un cambio: el que se ve, solo si es el activo para capturar carga. En el periodo en
      * curso que sale del SII (u otro que no se planea) no se pide: 403.
      */
@@ -203,7 +223,8 @@ new #[Title('Mi carga')] class extends Component
     {
         $term = app(MyLoadTerms::class)->selected($context, $teacher, $this->period);
 
-        abort_if($term !== null && $term->id !== $context->loadTerm()?->id, 403);
+        // OF-03: con oferta del SII su carga sale de ella y no se piden cambios aquí.
+        abort_if($term !== null && ($term->id !== $context->loadTerm()?->id || app(MyLoadQuery::class)->hasOffer($term)), 403);
 
         return $term;
     }
@@ -295,17 +316,17 @@ new #[Title('Mi carga')] class extends Component
         }
 
         if ($options === []) {
-            return 'Todavía no tienes grupos asignados.';
+            return 'Todavía no tiene grupos asignados.';
         }
 
         $shown = array_intersect_key($states, array_flip(array_column($options, 'id')));
         $accepting = array_filter($shown, fn (array $state): bool => ChangeRequestRules::acceptsRequests($state['load']));
 
         return match (true) {
-            $shown === [] => 'Ninguno de tus grupos publicados sigue a tu nombre.',
+            $shown === [] => 'Ninguno de sus grupos publicados sigue a su nombre.',
             $accepting === [] => 'Los cambios se piden con la carga en Asignación o Ajustes.',
-            count($accepting) === count($options) => 'Ya tienes una solicitud abierta en cada uno de tus grupos.',
-            default => 'Ya tienes una solicitud abierta en cada grupo cuya carga está en Asignación o Ajustes.',
+            count($accepting) === count($options) => 'Ya tiene una solicitud abierta en cada uno de sus grupos.',
+            default => 'Ya tiene una solicitud abierta en cada grupo cuya carga está en Asignación o Ajustes.',
         };
     }
 

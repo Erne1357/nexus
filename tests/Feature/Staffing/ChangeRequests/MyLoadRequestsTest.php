@@ -71,7 +71,7 @@ it('LV-02: la materia de cada solicitud es x-core::subject-link y se resuelve si
 
 it('sin solicitudes dice que todavía no ha pedido cambios', function () {
     Livewire::actingAs($this->w->teacherUser)->test('staffing::pages.my-load')
-        ->assertSee('Todavía no has pedido cambios en este periodo.');
+        ->assertSee('Todavía no ha pedido cambios en este periodo.');
 });
 
 it('un solo botón abre el modal, se elige el grupo y envía la solicitud de horario', function () {
@@ -129,7 +129,7 @@ it('el grupo es obligatorio', function () {
         ->set('reason', 'Motivo')
         ->call('sendRequest')
         ->assertHasErrors(['requestGroupId' => 'required'])
-        ->assertSee('Elige el grupo.');
+        ->assertSee('Elija el grupo.');
 
     expect(ChangeRequest::query()->count())->toBe(0);
 });
@@ -142,7 +142,7 @@ it('el motivo es obligatorio', function () {
         ->call('sendRequest')
         ->assertHasErrors(['reason' => 'required'])
         ->assertSet('showRequest', true)
-        ->assertSee('Escribe el motivo del cambio.');
+        ->assertSee('Escriba el motivo del cambio.');
 
     expect(ChangeRequest::query()->count())->toBe(0);
 });
@@ -178,7 +178,7 @@ it('con una solicitud abierta en cada grupo, el botón queda deshabilitado con s
 
     Livewire::actingAs($this->w->teacherUser)->test('staffing::pages.my-load')
         ->assertSeeHtml('data-testid="request-change" disabled')
-        ->assertSee('Ya tienes una solicitud abierta en cada uno de tus grupos.');
+        ->assertSee('Ya tiene una solicitud abierta en cada uno de sus grupos.');
 });
 
 it('no abre el modal ni envía con una solicitud abierta en el grupo', function () {

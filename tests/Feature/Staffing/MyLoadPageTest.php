@@ -150,7 +150,7 @@ it('HC-08: muestra la ecuación de horas: el tope de su banda frente a grupo, ex
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
         ->assertSeeHtml('data-testid="hours-base"')
-        ->assertSeeInOrder(['Tope de tu carga', '22', 'Frente a grupo', '20', 'h (18 a 22)', 'Otra modalidad', '3', 'Colegio Bachilleres', 'Asignadas', '8', '2 grupos', 'Actividades de Apoyo/', 'Administración', '11'])
+        ->assertSeeInOrder(['Tope de su carga', '22', 'Frente a grupo', '20', 'h (18 a 22)', 'Otra modalidad', '3', 'Colegio Bachilleres', 'Asignadas', '8', '2 grupos', 'Actividades de Apoyo/', 'Administración', '11'])
         ->assertDontSeeHtml('data-testid="hours-notice"');
 });
 
@@ -160,8 +160,8 @@ it('HC-08: si pasa su banda, ve que su oficio de conformidad está pendiente', f
     TeacherPosition::factory()->asignatura(1)->create(['teacher_id' => $this->me->id]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Pasas de tu carga')
-        ->assertSee('Te pasas de tus horas de nombramiento: ')
+        ->assertSee('Pasa de su carga')
+        ->assertSee('Pasa de sus horas de nombramiento: ')
         ->assertSee('h extra · honorarios por autorizar (jefe de depto).');
 });
 
@@ -173,11 +173,11 @@ it('A2, PL-04: un docente de carrera que pasa su banda lee «requiere oficio de 
     TeacherPosition::factory()->medioTiempo()->create(['teacher_id' => $this->me->id]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
-        ->assertSee('Pasas tu banda de horas frente a grupo: requiere oficio de conformidad.')
+        ->assertSee('Pasa su banda de horas frente a grupo: requiere oficio de conformidad.')
         ->assertDontSee('honorarios por autorizar');
 });
 
-it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga», no suma en sus asignadas y se nombra bajo ellas', function () {
+it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en su carga», no suma en sus asignadas y se nombra bajo ellas', function () {
     myLoadGroup($this->c2, '1A', 'Fundamentos', [[1, '07:00', '09:00']]);
     $tutoring = myLoadGroup($this->c2, 'TUT', 'Tutorías', [[2, '07:00', '08:00']]);
     $tutoring->subject->update(['counts_teacher_hours' => false]);
@@ -189,8 +189,8 @@ it('PL-02: una tutoría ocupa su día con «0 h · no cuenta en tu carga», no s
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
         ->assertSeeHtml('data-testid="block-'.$tutoring->id.'"')
         ->assertSeeHtml('data-testid="no-teacher-hours-'.$tutoring->id.'"')
-        ->assertSee('no cuenta en tu carga')
-        ->assertSeeInOrder(['Asignadas', '4', '2 grupos', 'data-testid="hours-not-counted"', 'Incluye Tutorías, que no cuenta en tu carga'], false);
+        ->assertSee('no cuenta en su carga')
+        ->assertSeeInOrder(['Asignadas', '4', '2 grupos', 'data-testid="hours-not-counted"', 'Incluye Tutorías, que no cuenta en su carga'], false);
 });
 
 it('un docente sin grupos igual ve base y externas con asignadas en 0', function () {
@@ -201,7 +201,7 @@ it('un docente sin grupos igual ve base y externas con asignadas en 0', function
 
     expect($data['hours'])->toMatchArray(['base' => 12, 'teaching' => 12, 'band_limit' => 14, 'external' => 2, 'assigned' => 0, 'remaining' => 12, 'over_band' => false]);
 
-    Livewire::actingAs($this->user)->test('staffing::pages.my-load')->assertSee('UACJ')->assertSee('Todavía no tienes grupos asignados');
+    Livewire::actingAs($this->user)->test('staffing::pages.my-load')->assertSee('UACJ')->assertSee('Todavía no tiene grupos asignados');
 });
 
 it('mantiene un número constante de consultas sin importar cuántos grupos tiene', function () {
@@ -222,7 +222,7 @@ it('mantiene un número constante de consultas sin importar cuántos grupos tien
         myLoadGroup($n % 2 === 0 ? $this->c1 : $this->c2, 'G'.$n, 'Materia '.$n, [[1 + $n % 5, sprintf('%02d:00', 8 + $n), sprintf('%02d:00', 9 + $n)]]);
     }
 
-    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(29);
+    expect($count())->toBe($few)->and($few)->toBeLessThanOrEqual(30);
 });
 
 describe('alcance', function () {
@@ -252,11 +252,11 @@ describe('alcance', function () {
         $other->update(['user_id' => $user->id]);
         myLoadGroup($this->c2, '1A', 'Fundamentos de mi colega', [[1, '07:00', '09:00']]);
 
-        Livewire::actingAs($user)->test('staffing::pages.my-load')->assertDontSee('Fundamentos de mi colega')->assertSee('Todavía no tienes grupos');
+        Livewire::actingAs($user)->test('staffing::pages.my-load')->assertDontSee('Fundamentos de mi colega')->assertSee('Todavía no tiene grupos');
     });
 
     it('la ruta pide sesión', function () {
         $this->get('/mi-espacio/mi-carga')->assertRedirect('/login');
-        $this->actingAs($this->user)->get('/mi-espacio/mi-carga')->assertOk()->assertSee('Mi carga');
+        $this->actingAs($this->user)->get('/mi-espacio/mi-carga')->assertOk()->assertSee('Carga de Ene-Jun 2027');
     });
 });

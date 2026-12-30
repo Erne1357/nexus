@@ -65,7 +65,7 @@ it('el docente abre la oferta sin su lugar en el ranking (SEL-21), toca un grupo
         ->assertDontSee('Tu desglose')
         ->assertDontSee('99.5')
         ->navigate('/mi-espacio/mi-carga')
-        ->assertSee('Mi carga')
+        ->assertSee('Carga de Ene-Jun 2027')
         ->assertSee('Lunes')
         ->assertSee('7:00–9:00')
         ->assertSee('Actividades de Apoyo/Administración')
