@@ -187,7 +187,7 @@ describe('Mi carga', function () {
             ->assertSeeText('Sin plaza docente · sus horas son de honorarios')
             ->assertSeeText('4 h extra · honorarios por autorizar (jefe de depto)')
             ->assertDontSeeText('(0 a 2)')
-            ->assertDontSeeText('Pasas de tu carga');
+            ->assertDontSeeText('Pasa de su carga');
 
         expect(publishedViewText($page, '[data-testid="hours-band"]'))->not->toContain('Frente a grupo');
 
@@ -314,7 +314,7 @@ describe('Mi carga', function () {
 
         Livewire::actingAs($this->user)->test('staffing::pages.my-load')
             ->assertDontSee('Fundamentos de mi colega')
-            ->assertSee('Todavía no tienes grupos asignados')
+            ->assertSee('Todavía no tiene grupos asignados')
             ->assertDontSeeHtml('data-testid="my-load-published"');
     });
 });

@@ -101,7 +101,7 @@ it('MN-11: con el perfil de docente la lista es plana y sin encabezado', functio
     $page = domOf(Livewire::test('core::components.position-navigation'));
 
     expect($page->querySelectorAll('#nexus-menu h2'))->toHaveCount(0)
-        ->and(textOf($page->getElementById('nexus-menu')))->toContain('Mi carga')->not->toContain('Carga del semestre');
+        ->and(textOf($page->getElementById('nexus-menu')))->toContain('Carga Semestre Actual')->not->toContain('Carga del semestre');
 });
 
 it('MN-10: sin periodo de carga ni cargas no hay plegado ni error', function () {

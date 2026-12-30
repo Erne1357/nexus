@@ -1,5 +1,6 @@
 {{--
-    Mi carga (tarea 3.10), maqueta C «Columnas por día»: la ecuación de horas (base − otra modalidad − asignadas = restantes),
+    La carga del docente (tareas 3.10 y 1.234), maqueta B «Lista y semana»: primero «Sus grupos», por hora, con los inscritos
+    del SII si el periodo tiene oferta, y debajo «Su semana», en columnas por día. Antes, la ecuación de horas (base − otra modalidad − asignadas = restantes),
     los días de lunes a viernes (el sábado solo con sesiones) con un bloque por sesión (materia, grupo, salón, campus y,
     si el grupo tiene una solicitud abierta, su estado), el hueco entre dos sesiones y el traslado cuando el campus
     cambia, con sus minutos libres (SC-09: con menos del mínimo, en aviso). Los días van en columnas cuando su caja mide
@@ -15,19 +16,24 @@
 @use('App\Modules\Core\Support\AssignedSurface')
 <div class="space-y-4">
     <div>
-        <h1 class="text-2xl font-bold leading-tight md:text-3xl">Mi carga{{ $term ? ' de '.$term->name : '' }}</h1>
-        @if ($term)
-            <p class="mt-1.5 text-sm text-neutral">Tus grupos, día por día.</p>
-        @endif
-        @if ($fromSii)
-            <p class="mt-0.5 text-sm text-neutral" data-testid="my-load-sii-source">Horario del SII del periodo {{ $term->name }}. Solo lectura.</p>
+        <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $term ? 'Carga de '.$term->name : 'Carga Semestre Actual' }}</h1>
+        @if ($offer !== null)
+            <p class="mt-1.5 text-sm text-neutral" data-testid="my-load-enrollment-date">
+                {{ $offer['enrollment'] && $offer['updated_at'] !== null
+                    ? 'Inscritos al '.$offer['updated_at']->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D [de] MMMM, HH:mm').', según el SII.'
+                    : 'La inscripción todavía no abre en el SII.' }}
+            </p>
+        @elseif ($fromSii)
+            <p class="mt-1.5 text-sm text-neutral" data-testid="my-load-sii-source">Horario del SII del periodo {{ $term->name }}. Solo lectura.</p>
         @endif
         @if ($planning)
             <div class="mt-2 flex items-center gap-2" data-testid="my-load-term-picker">
                 <label for="my-load-period" class="text-sm text-neutral">Periodo</label>
-                <select id="my-load-period" wire:model.live="period" class="select select-sm w-auto">
-                    <option value="">{{ $inProgress->name }} (en curso)</option>
-                    <option value="{{ $planning->id }}">{{ $planning->name }} (en planeación)</option>
+                <select id="my-load-period" wire:model.live="period" class="select select-sm w-auto max-md:h-11">
+                    {{-- El que se ve sin elegir lleva el valor vacío: así el selector y la página dicen lo mismo. --}}
+                    @foreach ($periods as $id => $name)
+                        <option value="{{ $period === '' && $id === $term->id ? '' : $id }}">{{ $name }}</option>
+                    @endforeach
                 </select>
             </div>
         @endif
@@ -38,16 +44,16 @@
 
     @if ($teacher === null)
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="my-load-empty">
-            Tu usuario no está ligado a una ficha de docente activa. Pide a tu jefe de departamento que la vincule para ver tu carga.
+            Su usuario no está ligado a una ficha de docente activa. Pida a su jefe de departamento que la vincule para ver su carga.
         </div>
     @elseif ($load === null)
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="my-load-empty">No hay un periodo activo.</div>
     @else
         @php $h = $load['hours']; @endphp
-        <div class="grid grid-cols-2 overflow-hidden rounded-box border border-base-300 bg-base-100 md:flex md:items-stretch" role="group" aria-label="Tus horas" data-testid="my-load-hours">
+        <div class="grid grid-cols-2 overflow-hidden rounded-box border border-base-300 bg-base-100 md:flex md:items-stretch" role="group" aria-label="Sus horas" data-testid="my-load-hours">
             {{-- HC-08 (tarea 1.50): el tope es el de su banda de horas frente a grupo (+2, art. 147), el de honorarios o lo que autorizó su casilla. --}}
             <div class="min-w-0 px-4 py-3 md:flex-1">
-                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $h['no_plaza'] ? 'Sin plaza docente' : ($h['administrative'] !== null ? 'Tope con tu plaza administrativa' : ($h['honorarios_cap'] !== null ? 'Tope de honorarios' : ($h['limit'] > $h['band_limit'] ? 'Autorizadas' : 'Tope de tu carga'))) }}</span>
+                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $h['no_plaza'] ? 'Sin plaza docente' : ($h['administrative'] !== null ? 'Tope con su plaza administrativa' : ($h['honorarios_cap'] !== null ? 'Tope de honorarios' : ($h['limit'] > $h['band_limit'] ? 'Autorizadas' : 'Tope de su carga'))) }}</span>
                 <b class="block font-mono text-3xl leading-tight" data-testid="hours-base">{{ $h['limit'] }}<small class="text-sm font-normal text-neutral"> h</small></b>
                 @if ($h['no_plaza'])
                     {{-- PL-04 (tarea 1.83): sin plaza docente no hay banda; todas sus horas son de honorarios. --}}
@@ -55,7 +61,7 @@
                 @elseif ($h['administrative'] !== null)
                     <span class="text-sm text-neutral" data-testid="hours-band">{{ $h['administrative_cap'] }} h − plaza administrativa <span class="font-mono">{{ $h['administrative'] }}</span> h</span>
                 @elseif ($h['honorarios_cap'] === null)
-                    <span class="text-sm text-neutral" data-testid="hours-band">Frente a grupo <span class="font-mono">{{ $h['teaching'] }}</span> h ({{ $h['band_from'] }} a {{ $h['band_to'] }}){{ $h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '' }}{{ $h['limit'] > $h['band_limit'] ? ' · con tu casilla' : '' }}</span>
+                    <span class="text-sm text-neutral" data-testid="hours-band">Frente a grupo <span class="font-mono">{{ $h['teaching'] }}</span> h ({{ $h['band_from'] }} a {{ $h['band_to'] }}){{ $h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '' }}{{ $h['limit'] > $h['band_limit'] ? ', con su casilla' : '' }}</span>
                 @endif
             </div>
             <div class="hidden items-center px-0.5 font-mono text-2xl text-neutral md:flex" aria-hidden="true">−</div>
@@ -78,7 +84,7 @@
                 {{-- PL-02: las materias que ocupan su horario sin contar en su carga (las tutorías) se nombran bajo sus asignadas. --}}
                 @php $notCounted = collect($load['groups'])->reject(fn (array $group): bool => $group['counts_teacher_hours'])->pluck('subject_name')->unique()->implode(', '); @endphp
                 @if ($notCounted !== '')
-                    <span class="block text-sm text-neutral" data-testid="hours-not-counted">Incluye {{ $notCounted }}, que no cuenta en tu carga</span>
+                    <span class="block text-sm text-neutral" data-testid="hours-not-counted">Incluye {{ $notCounted }}, que no cuenta en su carga</span>
                 @endif
             </div>
             <div class="hidden items-center px-0.5 font-mono text-2xl text-neutral md:flex" aria-hidden="true">=</div>
@@ -86,7 +92,7 @@
                 <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] lg:whitespace-nowrap">Actividades de Apoyo/<wbr>Administración</span>
                 <b class="block font-mono text-3xl leading-tight" data-testid="hours-remaining">{{ $h['remaining'] }}<small class="text-sm font-normal"> h</small></b>
                 @if ($h['remaining'] < 0 && ! $h['no_plaza'])
-                    <span class="text-sm">{{ $h['administrative'] !== null ? 'Pasas del tope de tu plaza' : 'Pasas de tu carga' }}</span>
+                    <span class="text-sm">{{ $h['administrative'] !== null ? 'Pasa del tope de su plaza' : 'Pasa de su carga' }}</span>
                 @endif
             </div>
         </div>
@@ -94,16 +100,19 @@
             <p role="note" @class(['flex items-start gap-2 text-sm', 'text-warning' => ! $h['accepted'], 'text-neutral' => $h['accepted']]) data-testid="hours-notice">
                 <x-icon :name="$h['accepted'] ? 'o-check-circle' : 'o-document-text'" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 @if ($h['administrative'] !== null)
-                    Pasas del tope de {{ $h['administrative_cap'] }} h de tu plaza administrativa: Nexus no deja asignarte más clases.
+                    Pasa del tope de {{ $h['administrative_cap'] }} h de su plaza administrativa: Nexus no deja asignarle más clases.
                 @else
-                    {{ $h['accepted'] ? 'Pasas de tu banda de horas frente a grupo; lo aceptaste con la casilla.' : (($h['honorarios_eligible'] ?? true) === false ? 'Pasas tu banda de horas frente a grupo: requiere oficio de conformidad.' : 'Te pasas de tus horas de nombramiento: '.($h['extra_label'] ?? $h['extra'].' h extra · honorarios por autorizar (jefe de depto)').'.') }}
+                    {{ $h['accepted'] ? 'Pasa de su banda de horas frente a grupo; lo aceptó con la casilla.' : (($h['honorarios_eligible'] ?? true) === false ? 'Pasa su banda de horas frente a grupo: requiere oficio de conformidad.' : 'Pasa de sus horas de nombramiento: '.($h['extra_label'] ?? $h['extra'].' h extra · honorarios por autorizar (jefe de depto)').'.') }}
                 @endif
             </p>
         @endif
 
         @if ($load['groups'] === [])
-            <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="my-load-no-groups">Todavía no tienes grupos asignados en este periodo.</div>
+            <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="my-load-no-groups">Todavía no tiene grupos asignados en este periodo.</div>
         @else
+            @include('staffing::my-load.groups')
+
+            <h2 class="pt-2 text-lg font-bold">Su semana</h2>
             <div class="@container overflow-hidden rounded-box border border-base-300 bg-base-100">
                 <div @class(['grid', '@[56rem]:grid-cols-5' => count($load['days']) === 5, '@[56rem]:grid-cols-6' => count($load['days']) === 6]) data-testid="my-load-days">
                     @foreach ($load['days'] as $number => $day)
@@ -116,7 +125,7 @@
                                 @forelse ($day['blocks'] as $block)
                                     @if ($transfer = $block['transfer'])
                                         <p data-testid="transfer" data-short="{{ $transfer['short'] ? 'true' : 'false' }}"
-                                            @if ($transfer['short']) title="Tienes menos de {{ $this::span($load['travel_minutes']) }} para llegar al otro campus." @endif
+                                            @if ($transfer['short']) title="Tiene menos de {{ $this::span($load['travel_minutes']) }} para llegar al otro campus." @endif
                                             @class([
                                                 'flex items-center gap-1.5 rounded-field border border-dashed px-2 py-1 text-xs font-medium',
                                                 'border-warning/60 bg-warning/10 text-warning' => $transfer['short'],
@@ -133,8 +142,8 @@
                                         <b class="line-clamp-2 text-sm leading-tight"><x-core::subject-link :id="$block['subject_id'] ?? null" :name="$block['subject_name']" /></b>
                                         <span class="font-mono text-xs text-neutral">{{ $block['time'] }}</span>
                                         @unless ($block['counts_teacher_hours'])
-                                            {{-- PL-02 (tarea 1.73): ocupa tu horario, pero sus horas no cuentan en tu carga (supuesto por confirmar). --}}
-                                            <span class="text-xs text-neutral" data-testid="no-teacher-hours-{{ $block['group_id'] }}"><span class="font-mono">0 h</span> · no cuenta en tu carga</span>
+                                            {{-- PL-02 (tarea 1.73): ocupa su horario, pero sus horas no cuentan en su carga (supuesto por confirmar). --}}
+                                            <span class="text-xs text-neutral" data-testid="no-teacher-hours-{{ $block['group_id'] }}"><span class="font-mono">0 h</span> · no cuenta en su carga</span>
                                         @endunless
                                         <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                                             <span class="font-mono font-semibold {{ AssignedSurface::KEY }}">{{ $block['group_code'] }}</span>
@@ -157,7 +166,10 @@
             </div>
         @endif
 
-        @include('staffing::my-load.requests')
+        {{-- OF-03: con oferta del SII no se piden cambios aquí; las solicitudes que ya hizo se siguen viendo. --}}
+        @if ($offer === null || $mine['requests'] !== [])
+            @include('staffing::my-load.requests')
+        @endif
 
         @if ($canRequest)
         <x-modal wire:model="showRequest" box-class="max-w-xl" aria-labelledby="request-title" data-testid="request-modal">

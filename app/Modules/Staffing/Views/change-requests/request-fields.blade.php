@@ -1,6 +1,6 @@
 {{--
     Los campos de una solicitud de cambio, iguales en el modal de «Mi carga» (el docente) y en el de «Solicitudes de
-    cambio» (el coordinador): «Qué quieres cambiar» (horario o salón, `requestKind`), «Qué propones» (`proposal`, con un
+    cambio» (el coordinador): «Qué quiere cambiar» (horario o salón, `requestKind`), «Qué propone» (`proposal`, con un
     ejemplo según el tipo en el placeholder) y «Motivo» (`reason`). Lo que rechaza RequestChange sobre el grupo sale
     arriba como alerta.
 --}}
@@ -12,8 +12,8 @@
 @enderror
 
 <fieldset class="fieldset py-0">
-    <legend class="fieldset-legend mb-1">Qué quieres cambiar</legend>
-    <div class="join w-full" role="radiogroup" aria-label="Qué quieres cambiar">
+    <legend class="fieldset-legend mb-1">Qué quiere cambiar</legend>
+    <div class="join w-full" role="radiogroup" aria-label="Qué quiere cambiar">
         @foreach (ChangeRequestKind::cases() as $kind)
             <label @class([
                 'btn join-item flex-1 h-11 md:h-10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary',
@@ -29,7 +29,7 @@
     @enderror
 </fieldset>
 
-<x-textarea label="Qué propones" wire:model="proposal" rows="2" maxlength="{{ $maxText }}" data-testid="request-proposal"
+<x-textarea label="Qué propone" wire:model="proposal" rows="2" maxlength="{{ $maxText }}" data-testid="request-proposal"
     :placeholder="$isSchedule ? 'Por ejemplo: martes y jueves de 10:00 a 12:00.' : 'Por ejemplo: un laboratorio de cómputo, o el salón LC-5.'" />
 
 @if ($isSchedule)

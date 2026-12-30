@@ -27,6 +27,8 @@ final class SetGroupCode
 {
     public const string FORMAT = '/^[A-Z0-9]{1,6}$/';
 
+    public function __construct(private readonly RecordOfferEdit $offerEdit) {}
+
     /**
      * @throws ValidationException
      */
@@ -89,6 +91,8 @@ final class SetGroupCode
                 ->event(ActivityEvent::Updated)
                 ->withChanges(['attributes' => ['code' => $code, 'code_is_manual' => true], 'old' => ['code' => $old]])
                 ->log("Puso a mano la clave del grupo: de {$old} a {$code}");
+
+            $this->offerEdit->handle($group, $old);
 
             return $group;
         });

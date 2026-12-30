@@ -867,7 +867,7 @@ document.addEventListener('alpine:init', () => {
 
         /** Enter en el buscador abre lo primero que quedó: Inicio, si coincide, o la primera entrada. */
         openFirstMatch() {
-            const links = document.querySelectorAll('#nexus-menu [data-menu-home], #nexus-menu [data-menu-entry]');
+            const links = document.querySelectorAll('#nexus-menu [data-menu-home], #nexus-menu a[data-menu-entry]');
 
             [...links].find((link) => !link.closest('[hidden]'))?.click();
         },

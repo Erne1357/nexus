@@ -109,7 +109,7 @@
     </div>
     @if ($group['is_mine'])
         <footer class="border-t border-base-300 px-5 py-3">
-            <x-button label="Ver en Mi carga" icon="o-calendar-days" :link="route('staffing.my-load')" class="btn-outline max-md:h-11" />
+            <x-button label="Ver en Carga Semestre Actual" icon="o-calendar-days" :link="route('staffing.my-load')" class="btn-outline max-md:h-11" />
         </footer>
     @endif
 </div>

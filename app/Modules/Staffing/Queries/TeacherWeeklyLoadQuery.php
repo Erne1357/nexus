@@ -40,7 +40,7 @@ final class TeacherWeeklyLoadQuery implements TeacherWeeklyLoad
 
         $after = $running?->ends_on ?? $today;
         $later = Term::query()->whereDate('starts_on', '>', $after)->orderBy('starts_on')->get();
-        $next = $later->first(fn (Term $term): bool => $this->loads->hasNexusGroups($teacher, $term));
+        $next = $later->first(fn (Term $term): bool => $this->loads->hasGroups($teacher, $term));
         $upcoming = $later->first();
 
         return [

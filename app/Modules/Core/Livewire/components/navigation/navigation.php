@@ -108,6 +108,7 @@ new class extends Component
                 foreach ($group['entries'] as $order => $entry) {
                     $entries[] = [
                         'item' => $entry->item,
+                        'closed' => $entry->closedReason,
                         'active' => $entry->item === $routeItem,
                         // La entrada es la página misma, o el listado de la pantalla hija en que se está.
                         'page' => $entry->item === $routeItem && $entry->item->route === $this->route,
@@ -134,10 +135,12 @@ new class extends Component
             }
 
             $current = $area['area'] === $currentArea;
-            $main = route($area['groups'][0]['entries'][0]->item->route);
+            // MN-13: el icono del área no lleva a una entrada que se ve en gris.
+            $open = array_values(array_filter($areaEntries, fn (MenuEntry $entry): bool => $entry->closedReason === null));
+            $main = route(($open[0] ?? $areaEntries[0])->item->route);
             // La última página del área, solo si una entrada que el usuario ve hoy en ella la declara.
             $last = $current ? null : $recentPages->lastPage($area['area']);
-            $lastIsShown = $last !== null && array_any($areaEntries, fn (MenuEntry $entry): bool => $entry->item->owns($last['route']));
+            $lastIsShown = $last !== null && array_any($open, fn (MenuEntry $entry): bool => $entry->item->owns($last['route']));
 
             $areas[] = [
                 'area' => $area['area'],

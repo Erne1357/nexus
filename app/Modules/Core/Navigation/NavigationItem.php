@@ -56,6 +56,7 @@ final readonly class NavigationItem
      * @param  (Closure(Actor): ?string)|null  $whyUnavailable  sin estado: null si está disponible en el periodo activo, o el motivo
      * @param  WorkSection|null  $section  solo si es una excepción: por omisión sale del área y el grupo (MN-10)
      * @param  (Closure(Actor): ?string)|null  $unavailableMessage  sin estado: la ayuda de la página de «no disponible» (qué hacer mientras o cuándo abre), o null
+     * @param  (Closure(Actor): ?string)|null  $closed  sin estado: null si se puede abrir, o el motivo por el que sale en gris y sin enlace (MN-13)
      *
      * @throws InvalidArgumentException si el grupo es de otra área
      */
@@ -73,6 +74,7 @@ final readonly class NavigationItem
         public ?Closure $whyUnavailable = null,
         public ?WorkSection $section = null,
         public ?Closure $unavailableMessage = null,
+        public ?Closure $closed = null,
     ) {
         if ($group !== null && $group->area() !== $area) {
             throw new InvalidArgumentException("El grupo {$group->label()} es del área {$group->area()->label()}, no de {$area->label()}: «{$label}».");

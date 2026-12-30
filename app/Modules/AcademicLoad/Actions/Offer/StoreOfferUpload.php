@@ -4,10 +4,8 @@ namespace App\Modules\AcademicLoad\Actions\Offer;
 
 use App\Modules\AcademicLoad\Enums\OfferUploadStatus;
 use App\Modules\AcademicLoad\Models\OfferUpload;
-use App\Modules\Core\Enums\ProcedureState;
 use App\Modules\Core\Models\Term;
 use App\Modules\Core\Models\User;
-use App\Modules\Core\Procedures\ProcedureRegistry;
 use App\Modules\Core\Queries\StoredProcedureStatusQuery;
 use App\Modules\Core\Support\PostgresCopy;
 use App\Modules\Imports\Sii\SiiCsvReader;
@@ -31,7 +29,6 @@ final class StoreOfferUpload
     private const array SESSION_COLUMNS = ['periodo', 'rfc', 'tipo_horario', 'dia_semana', 'hora_inicial', 'hora_final', 'materia', 'grupo', 'aula'];
 
     public function __construct(
-        private readonly ProcedureRegistry $registry,
         private readonly StoredProcedureStatusQuery $procedures,
         private readonly DiscardOfferUpload $discard,
     ) {}
@@ -79,12 +76,10 @@ final class StoreOfferUpload
      */
     private function assertProcedures(): void
     {
-        foreach (self::PROCEDURES as $name) {
-            $procedure = $this->registry->find($name);
+        $missing = $this->procedures->firstUnavailable(self::PROCEDURES);
 
-            if ($procedure === null || $this->procedures->statusOf($procedure)->state !== ProcedureState::Current) {
-                throw ValidationException::withMessages(['groups' => "Falta instalar o actualizar el procedimiento {$name} en este servidor. Avise al administrador."]);
-            }
+        if ($missing !== null) {
+            throw ValidationException::withMessages(['groups' => "Falta instalar o actualizar el procedimiento {$missing} en este servidor. Avise al administrador."]);
         }
     }
 

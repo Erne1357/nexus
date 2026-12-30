@@ -25,6 +25,7 @@ Route::middleware('auth')->name('scheduling.')->group(function () {
     Route::livewire('/acuerdos', 'scheduling::pages.agreements')->name('agreements');
     Route::livewire('/paralelos', 'scheduling::pages.parallels')->name('parallels');
     Route::livewire('/reanalisis', 'scheduling::pages.reanalysis')->name('reanalysis');
+    Route::livewire('/carga-contra-el-sii', 'scheduling::pages.sii-comparison')->name('sii-comparison');
     Route::livewire('/reglas-de-la-carga', 'scheduling::pages.rules')->name('rules');
 });
 

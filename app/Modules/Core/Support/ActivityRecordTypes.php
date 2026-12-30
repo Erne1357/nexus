@@ -40,6 +40,7 @@ final class ActivityRecordTypes
         'InterdepartmentalAgreement' => 'Acuerdo interdepartamental',
         'ForecastEvaluation' => 'Evaluación de la proyección',
         'OfferUpload' => 'Subida de la oferta del SII',
+        'StudentUpload' => 'Subida de alumnos y kárdex del SII',
         'CatalogReview' => 'Validación de catálogo',
         'Building' => 'Edificio',
         'Room' => 'Salón',

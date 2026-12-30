@@ -200,6 +200,24 @@
                                 los de un renglón siguen midiendo 36 px. Abierto, la retícula va en renglones de 36 px: ahí
                                 se queda en uno y se corta.
                             --}}
+                            @if ($entry['closed'] !== null)
+                                {{-- MN-13: se ve en gris y no abre; el lector de pantalla dice por qué. --}}
+                                <span
+                                    role="link"
+                                    aria-disabled="true"
+                                    data-menu-flip="entry"
+                                    data-menu-entry
+                                    data-label="{{ $entry['item']->label }}"
+                                    title="{{ $entry['closed'] }}"
+                                    @if ($area['current']) data-keep @endif
+                                    style="{{ $entry['style'] }}"
+                                    class="relative z-[1] mx-3 my-px hidden min-h-9 min-w-0 flex-none cursor-not-allowed items-center gap-2.5 rounded-md px-2.5 py-1.5 text-base-content/45 in-data-current:flex in-data-[menu=open]:m-0 in-data-[menu=open]:flex in-data-[menu=open]:h-9 in-data-[menu=open]:py-0 in-data-[menu=open]:whitespace-nowrap {{ $place }} max-md:h-auto max-md:min-h-11 max-md:px-3"
+                                >
+                                    <span class="in-data-[menu=open]:truncate">{{ $entry['item']->label }}</span>
+                                </span>
+                                @continue
+                            @endif
+
                             <a
                                 href="{{ route($entry['item']->route) }}"
                                 wire:navigate

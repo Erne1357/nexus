@@ -82,6 +82,39 @@ Primer cruce, el 28 de diciembre de 2026, con los archivos del 26 de diciembre: 
 | Cupo de 1 en el SII y de 30 en Nexus: Fundamentos de Programación C y Tutorías D | 2 |
 | Docente: la misma persona registrada dos veces en Nexus, con y sin acento (se resuelve en 1.238) | 1 |
 
+## Alumnos y kárdex del 29 de diciembre (1.237)
+
+Llegaron `alumnos_todos`, `historia_alumno` y la `seleccion_materias` de 20263, con Ago-Dic 2026 cerrado. Se ensayó el cruce en SQL sobre una copia (la vista de 8092): 31 s sin escribir y 38 s escribiendo, contra más de 2 h del importador. Una segunda corrida no encuentra cambios. Nada de esto está en producción.
+
+| Resultado | Cantidad |
+|---|---|
+| Alumnos nuevos o que faltan | 0 (los mismos 68 727) |
+| Alumnos con cambios: estatus 420, semestre 7 217, especialidad 92, nombre 32, campus 17 | 7 355 |
+| Materias de Ago-Dic 2026 que pasan de cursando a aprobada | 30 240 |
+| Materias de Ago-Dic 2026 que pasan de cursando a reprobada | 7 606 |
+| Renglones nuevos en el kárdex | 212 |
+| Renglones que el SII ya no trae (quedan con borrado lógico) | 229 |
+| Siguen cursando: inscritas en 20263 y sin calificación, casi todas Residencia Profesional y Tesis | 706 |
+
+Lo que el procedimiento debe cuidar:
+
+- **Columnas de sobra:** `alumnos_todos` pasó por Excel y trae seis columnas vacías al final. Los renglones con coma decimal quedan del mismo ancho que el encabezado, así que `SiiCsvReader` no los repara y lee mal el campus. Hay que quitar los campos vacíos del final antes de contar.
+- **Materia por plan:** la clave del SII se busca primero en lo que ya cursaron los alumnos de ese plan y luego en `subject_aliases`. Es el mismo resultado que `subject_for_plan`, que solo existe en memoria durante la migración.
+- **Grupo:** en 15 642 renglones viejos la historia no trae grupo y Nexus lo tiene de la selección. Se conserva.
+- **Activo:** sale del estatus del SII (OF-7). El importador actual solo avisa y no lo cambia.
+- **Tamaño:** la historia pesa 245 MB y la subida acepta 20 MB. Comprimida pesa cerca de 15 MB.
+- **Sin calificar:** lo inscrito en el periodo cerrado y sin calificación (735, casi todo residencias) se conserva y se muestra «Sin calificar», no como reprobado (confirmado el 29 de diciembre de 2026). El ensayo conservó las 706 que Nexus ya tenía; el procedimiento debe agregar las que falten.
+
+La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) no la necesitan: vienen en el archivo `grupos` de cada día.
+
+### Cómo quedó
+
+- **Pantalla «Alumnos y kárdex del SII»** (Administración › Datos), solo del administrador, con la forma de «Oferta del SII». Recibe alumnos, historia y, opcional, selección, en CSV o ZIP. Revisar y aplicar corren en la cola.
+- **Procedimientos** `sii_student_prepare`, `sii_student_review` y `sii_student_apply`. Con los archivos del 29 de diciembre sobre el espejo: 26 s la revisión y 38 s la aplicación, con los mismos números que el ensayo.
+- **Pide confirmar** si quita más de 500 calificaciones y del 0.1 % del kárdex, o si faltan más de 50 alumnos y del 1 % (supuesto por confirmar).
+- **El alumno que no viene en el archivo no cambia**, y tampoco las calificaciones que no salieron del SII.
+- **NIP:** solo se lee para las cuentas nuevas o que cambian de vigencia, y viaja cifrado en la cola. El archivo de alumnos se borra al aplicar o descartar. Un NIP cambiado en el SII de quien ya tiene su cuenta en orden no se actualiza aquí.
+
 ## Diseño de los datos
 
 - **La oferta va aparte de la carga.** Los grupos del SII no entran a `groups`: sus restricciones de salón y docente rechazarían los choques y los paralelos, y mezclarían dos fuentes. Van a tablas propias del módulo AcademicLoad, con su corte. Las pantallas leen el último corte aplicado.
@@ -95,14 +128,14 @@ Primer cruce, el 28 de diciembre de 2026, con los archivos del 26 de diciembre: 
 
 | Tarea | Qué entrega | Depende de |
 |---|---|---|
-| 1.230 🟨 en #1284 | Instalador de procedimientos por paquete (`core.stored_procedure`): catálogo, versión, huella y aviso si lo instalado no coincide | — |
-| 1.231 🟨 en #1284 | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento. Pantalla C, solo para el administrador (28 de diciembre de 2026). Con los archivos reales, subir y revisar tarda cerca de 1 s y aplicar entre 1 y 2 s, así que corre sin cola | 1.230 |
-| 1.232 🟨 en #1284 | «Oferta académica» del alumno (`/oferta`): maquetas, pantalla nueva, entrada en su menú (A1 a A11). `/horarios` sigue igual, con lo publicado desde Nexus | 1.231 |
-| 1.233 | Reporte de diferencias entre la carga de Sistemas y el SII. En el SII cada carrera tiene su grupo y apunta a un padre; en Nexus hay un grupo con cupos por carrera: se compara el padre con sus paralelos contra ese grupo | 1.231 |
-| 1.234 | Inscritos por grupo: carga diaria de `seleccion_materias`; «Mi carga» con sus grupos, inscritos y fecha del corte | 1.231, archivo del SII |
+| 1.230 ✅ #1284 | Instalador de procedimientos por paquete (`core.stored_procedure`): catálogo, versión, huella y aviso si lo instalado no coincide | — |
+| 1.231 ✅ #1284 | Pantalla de carga de grupos y horarios del SII, con revisión y aplicación por procedimiento. Pantalla C, solo para el administrador (28 de diciembre de 2026). Con los archivos reales, subir y revisar tarda cerca de 1 s y aplicar entre 1 y 2 s, así que corre sin cola | 1.230 |
+| 1.232 ✅ #1284 | «Oferta académica» del alumno (`/oferta`): maquetas, pantalla nueva, entrada en su menú (A1 a A11). `/horarios` sigue igual, con lo publicado desde Nexus | 1.231 |
+| 1.233 ✅ | Reporte de diferencias entre la carga de Sistemas y el SII. En el SII cada carrera tiene su grupo y apunta a un padre; en Nexus hay un grupo con cupos por carrera: se compara el padre con sus paralelos contra ese grupo. Maqueta A, «Por tipo de diferencia» (29 de diciembre de 2026). Pantalla «Carga contra el SII», para cualquier departamento con grupos en Nexus; la ve el administrador (confirmado el 30 de diciembre de 2026) (PR #1285) | 1.231 |
+| 1.234 ✅ | La carga del docente sale de la oferta del SII, con lo que se edite después en Nexus (OF-03); sus grupos con inscritos, por carrera, y la fecha del corte (OF-04), del mismo archivo diario `grupos`. Maqueta B, «Lista y semana» (30 de diciembre de 2026). En su menú, «Carga Semestre Actual» y «Oferta Académica» en gris (MN-13) (PR #1286) | 1.231 |
 | 1.235 | Horario del docente en el formato oficial, para imprimir | 1.231, 1.238 y respuesta pendiente |
-| 1.236 | Lista de asistencia y formato de firmas | 1.234, formatos y respuesta pendiente |
-| 1.237 | Alumnos y kárdex por procedimiento, tal cual el SII | 1.230, archivos del SII |
+| 1.236 | Lista de asistencia y formato de firmas. Opcional por ahora (29 de diciembre de 2026) | 1.234, formatos y respuesta pendiente |
+| 1.237 ✅ | Alumnos y kárdex por procedimiento, tal cual el SII (PR #1285) | 1.230, archivos del SII |
 | 1.238 | Cruce de docentes: plazas y horas, altas y bajas propuestas | 1.230, archivos del SII |
 | 1.239 | Los demás pasos de la migración a procedimientos, uno por uno, comparando el resultado con el importador actual | 1.237 |
 
