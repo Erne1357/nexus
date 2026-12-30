@@ -41,7 +41,10 @@
         </div>
 
         <div class="flex gap-2 max-md:w-full">
-            <x-button label="Editar datos" icon="o-pencil-square" class="btn-outline" wire:click="editData" spinner="editData" data-testid="edit-data" />
+            {{-- Solo quien edita sus datos: Recursos Humanos (CV25) y el directivo lo ven sin poder editar. --}}
+            @can('update', $record->teacher)
+                <x-button label="Editar datos" icon="o-pencil-square" class="btn-outline" wire:click="editData" spinner="editData" data-testid="edit-data" />
+            @endcan
 
             <x-core::row-menu :name="$record->teacher->rfc">
                 @if ($canDeactivate)
