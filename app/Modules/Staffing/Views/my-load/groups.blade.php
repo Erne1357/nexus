@@ -1,7 +1,7 @@
 {{--
     «Sus grupos» (tarea 1.234, maqueta B): un renglón por grupo, por hora de inicio, con su horario, sus salones y, si el
-    periodo tiene oferta del SII, los inscritos de la clase completa. Con paralelos, «Ver por carrera» abre el desglose
-    debajo del renglón. Con la caja de menos de 48rem, cada grupo se apila y los inscritos quedan a la derecha.
+    periodo tiene oferta del SII, los inscritos de la clase completa. Bajo la materia va su carrera; con paralelos,
+    «N carreras» abre el desglose de ese grupo. Con la caja de menos de 48rem, cada grupo se apila y los inscritos quedan a la derecha.
 --}}
 @php
     $enrollment = $offer !== null;
@@ -44,14 +44,21 @@
                             </span>
                         @endif
                     </div>
-                    @if (count($row['enrollment']['careers'] ?? []) > 1)
-                        <details class="group mt-1 text-sm" data-testid="my-group-careers">
-                            <summary class="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:min-h-11 [&::-webkit-details-marker]:hidden"><x-icon name="o-chevron-right" class="h-4 w-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />Ver por carrera</summary>
-                            <ul class="mt-1 max-w-xl divide-y divide-base-300 border-t border-base-300">
-                                @foreach ($row['enrollment']['careers'] as $career)
-                                    <li class="flex justify-between gap-4 py-1.5"><span>{{ $career['name'] }}</span><span class="font-mono font-semibold">{{ $career['enrolled'] }}</span></li>
-                                @endforeach
-                            </ul>
+                    {{-- Cada grupo dice de qué carrera es; con varias, el desglose lleva el nombre de su materia para que no parezca general. --}}
+                    @php $careers = $row['enrollment']['careers'] ?? []; @endphp
+                    @if (count($careers) === 1)
+                        <p class="mt-0.5 text-sm text-neutral" data-testid="my-group-career">{{ $careers[0]['name'] }}</p>
+                    @elseif ($careers !== [])
+                        <details class="group mt-0.5 text-sm" data-testid="my-group-careers">
+                            <summary class="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:min-h-11 [&::-webkit-details-marker]:hidden"><x-icon name="o-chevron-right" class="h-4 w-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />{{ count($careers) }} carreras</summary>
+                            <div class="mt-1 max-w-xl rounded-field bg-base-200 px-3 py-2 md:ms-5">
+                                <p class="font-medium">Inscritos en {{ $row['subject_name'] }}, grupo <span class="font-mono">{{ $row['code'] }}</span></p>
+                                <ul class="mt-1 divide-y divide-base-300">
+                                    @foreach ($careers as $career)
+                                        <li class="flex justify-between gap-4 py-1.5"><span>{{ $career['name'] }}</span><span class="font-mono font-semibold">{{ $career['enrolled'] }}</span></li>
+                                    @endforeach
+                                </ul>
+                            </div>
                         </details>
                     @endif
                 </li>

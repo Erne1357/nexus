@@ -152,7 +152,7 @@ it('OF-04: los inscritos son los de la clase con sus paralelos, y se abren por c
     Livewire::actingAs($this->user)->test('staffing::pages.my-load')
         ->assertSee('Carga de Ene-Jun 2027')
         ->assertSee('Inscritos al 1 de febrero, 10:00, según el SII.')
-        ->assertSeeInOrder(['Sus grupos', 'Redes de Prueba', '34', 'Ver por carrera', 'Carrera A', '29', 'Carrera B', '5', 'Su semana'])
+        ->assertSeeInOrder(['Sus grupos', 'Redes de Prueba', '34', '2 carreras', 'Inscritos en Redes de Prueba, grupo', 'Carrera A', '29', 'Carrera B', '5', 'Su semana'])
         ->assertDontSeeHtml('data-testid="request-change"');
 });
 
