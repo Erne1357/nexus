@@ -82,6 +82,31 @@ Primer cruce, el 28 de diciembre de 2026, con los archivos del 26 de diciembre: 
 | Cupo de 1 en el SII y de 30 en Nexus: Fundamentos de Programación C y Tutorías D | 2 |
 | Docente: la misma persona registrada dos veces en Nexus, con y sin acento (se resuelve en 1.238) | 1 |
 
+## Alumnos y kárdex del 29 de diciembre (1.237)
+
+Llegaron `alumnos_todos`, `historia_alumno` y la `seleccion_materias` de 20263, con Ago-Dic 2026 cerrado. Se ensayó el cruce en SQL sobre una copia (la vista de 8092): 31 s sin escribir y 38 s escribiendo, contra más de 2 h del importador. Una segunda corrida no encuentra cambios. Nada de esto está en producción.
+
+| Resultado | Cantidad |
+|---|---|
+| Alumnos nuevos o que faltan | 0 (los mismos 68 727) |
+| Alumnos con cambios: estatus 420, semestre 7 217, especialidad 92, nombre 32, campus 17 | 7 355 |
+| Materias de Ago-Dic 2026 que pasan de cursando a aprobada | 30 240 |
+| Materias de Ago-Dic 2026 que pasan de cursando a reprobada | 7 606 |
+| Renglones nuevos en el kárdex | 212 |
+| Renglones que el SII ya no trae (quedan con borrado lógico) | 229 |
+| Siguen cursando: inscritas en 20263 y sin calificación, casi todas Residencia Profesional y Tesis | 706 |
+
+Lo que el procedimiento debe cuidar:
+
+- **Columnas de sobra:** `alumnos_todos` pasó por Excel y trae seis columnas vacías al final. Los renglones con coma decimal quedan del mismo ancho que el encabezado, así que `SiiCsvReader` no los repara y lee mal el campus. Hay que quitar los campos vacíos del final antes de contar.
+- **Materia por plan:** la clave del SII se busca primero en lo que ya cursaron los alumnos de ese plan y luego en `subject_aliases`. Es el mismo resultado que `subject_for_plan`, que solo existe en memoria durante la migración.
+- **Grupo:** en 15 642 renglones viejos la historia no trae grupo y Nexus lo tiene de la selección. Se conserva.
+- **Activo:** sale del estatus del SII (OF-7). El importador actual solo avisa y no lo cambia.
+- **Tamaño:** la historia pesa 245 MB y la subida acepta 20 MB. Comprimida pesa cerca de 15 MB.
+- **Por confirmar:** si lo inscrito en un periodo cerrado y sin calificación sigue cursando. K3 dice que no pasa al kárdex; en el ensayo se conservó lo que Nexus ya tenía.
+
+La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) necesitan la de 20271.
+
 ## Diseño de los datos
 
 - **La oferta va aparte de la carga.** Los grupos del SII no entran a `groups`: sus restricciones de salón y docente rechazarían los choques y los paralelos, y mezclarían dos fuentes. Van a tablas propias del módulo AcademicLoad, con su corte. Las pantallas leen el último corte aplicado.
