@@ -123,6 +123,27 @@ it('CV26: en bloque usa un motivo para todos y omite, con aviso, inactivos y ya 
     $page->assertDispatched('review-teachers-requested');
 });
 
+it('CV26: en bloque manda un solo aviso con todos los docentes, que lleva a Docentes', function () {
+    $second = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'BBBB800101BB2', 'name' => 'Beto Bravo']);
+    $third = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'DDDD800101DD4', 'name' => 'Dora Díaz']);
+
+    requestPage()
+        ->call('askRequestSelected', [$this->teacher->id, $second->id, $third->id])
+        ->call('sendRequests')
+        ->assertHasNoErrors();
+
+    expect(CatalogReviewFlag::query()->count())->toBe(3);
+    Notification::assertSentToTimes($this->admin, TeacherChangeNotice::class, 1);
+    Notification::assertSentTo($this->admin, TeacherChangeNotice::class, function (TeacherChangeNotice $notice): bool {
+        $message = $notice->message($this->admin);
+
+        return $message->title === 'Solicitudes de baja'
+            && str_starts_with($message->body, 'Solicitud de baja de 3 docentes de Sistemas y Computación: Ya no trabaja en el Tec. La pidió Julia Jefa.')
+            && str_contains($message->body, 'Beto Bravo') && str_contains($message->body, 'Dora Díaz')
+            && $message->route === 'faculty.teachers';
+    });
+});
+
 it('CV26: alcance — ni otra jefatura, ni quien solo mira, ni con la revisión de otro departamento', function () {
     $other = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create();
 

@@ -40,7 +40,7 @@ final class RequestTeacherChange
     /**
      * @throws ValidationException
      */
-    public function handle(CatalogReview $review, Teacher $teacher, TeacherRequest $request, ?TeacherRequestReason $reason, ?string $comment, User $actor): CatalogReviewFlag
+    public function handle(CatalogReview $review, Teacher $teacher, TeacherRequest $request, ?TeacherRequestReason $reason, ?string $comment, User $actor, bool $notify = true): CatalogReviewFlag
     {
         $comment = $comment === null || trim($comment) === '' ? null : trim($comment);
         $reason = $request === TeacherRequest::Discharge ? $reason : null;
@@ -53,7 +53,7 @@ final class RequestTeacherChange
             throw ValidationException::withMessages(['comment' => $request === TeacherRequest::MissingPosition ? 'Escribe qué plaza falta.' : 'Escribe el motivo.']);
         }
 
-        return DB::transaction(function () use ($review, $teacher, $request, $reason, $comment, $actor): CatalogReviewFlag {
+        return DB::transaction(function () use ($review, $teacher, $request, $reason, $comment, $actor, $notify): CatalogReviewFlag {
             $review->setRawAttributes($review->newQuery()->lockForUpdate()->findOrFail($review->getKey())->getAttributes(), sync: true);
 
             if ($review->catalog !== Catalog::Teachers) {
@@ -101,10 +101,41 @@ final class RequestTeacherChange
             $this->markRecords->handle($review, [$teacher->getKey()], $actor);
 
             CatalogReviewFlagged::dispatch($created);
-            $this->notify($review, $teacher, $created, $actor);
+            if ($notify) {
+                $this->notify($review, $teacher, $created, $actor);
+            }
 
             return $created;
         });
+    }
+
+    /**
+     * «Solicitar baja de N» (CV26): un solo aviso por todas las solicitudes que se enviaron, en lugar de uno por docente.
+     * Con una sola, el aviso de siempre, con su ficha.
+     *
+     * @param  list<CatalogReviewFlag>  $flags  las que se crearon, con su docente
+     */
+    public function notifyMany(CatalogReview $review, array $flags, User $actor): void
+    {
+        if ($flags === []) {
+            return;
+        }
+
+        if (count($flags) === 1) {
+            $this->notify($review, $flags[0]->flaggable, $flags[0], $actor);
+
+            return;
+        }
+
+        $first = $flags[0];
+        $names = implode(', ', array_map(fn (CatalogReviewFlag $flag): string => (string) $flag->flaggable?->name, $flags));
+        $body = 'Solicitud de baja de '.count($flags)." docentes de {$review->department?->name}: {$first->request_reason?->label()}. La pidió {$actor->name}. {$names}.";
+
+        Notification::send($this->recipients->all(), new TeacherChangeNotice(
+            'Solicitudes de baja',
+            $first->comment === null ? $body : "{$body} {$first->comment}",
+            null,
+        ));
     }
 
     private function notify(CatalogReview $review, Teacher $teacher, CatalogReviewFlag $flag, User $actor): void

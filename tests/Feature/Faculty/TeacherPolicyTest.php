@@ -319,6 +319,18 @@ describe('CV25: bajas y plazas de docentes, de Recursos Humanos', function () {
         }
     })->with(['jefe de RH' => [Role::JefeDepartamento], 'personal de RH' => [Role::Personal]]);
 
+    it('CV25: quien es jefe de un departamento académico y también de Recursos Humanos no edita a los docentes de otro departamento', function () {
+        $jefe = alsoHeadsHumanResources(User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create());
+
+        expect($jefe->can('disable', $this->onlyIi))->toBeTrue()
+            ->and($jefe->can('addPosition', $this->onlyIi))->toBeTrue()
+            ->and($jefe->can('update', $this->onlyIi))->toBeFalse()
+            ->and($jefe->can('managePositions', $this->onlyIi))->toBeFalse()
+            ->and($jefe->can('manageAvailability', $this->onlyIi))->toBeFalse()
+            ->and($jefe->can('update', $this->inSc))->toBeTrue()
+            ->and($jefe->can('managePositions', $this->inSc))->toBeTrue();
+    });
+
     it('CV25: el personal de otra unidad no hereda lo de Recursos Humanos, ni el de la Subdirección Académica, el de la Dirección o el de un departamento', function (Closure $unit) {
         humanResourcesUnit();
         $staff = User::factory()->withRole(Role::Personal, ['org_unit_id' => $unit($this)])->create();

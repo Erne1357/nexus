@@ -946,11 +946,13 @@ new #[Title('Validación de catálogos')] class extends Component
 
         $reason = TeacherRequestReason::from($data['requestReason']);
         $sent = [];
+        $flags = [];
         $skipped = [];
 
         foreach ($contents->findMany($review, $this->requestIds) as $teacher) {
             try {
-                $requestChange->handle($review, $teacher, TeacherRequest::Discharge, $reason, $data['requestComment'] ?? null, $this->user());
+                $flag = $requestChange->handle($review, $teacher, TeacherRequest::Discharge, $reason, $data['requestComment'] ?? null, $this->user(), notify: false);
+                $flags[] = $flag->setRelation('flaggable', $teacher);
                 $sent[] = $teacher->getKey();
             } catch (ValidationException $exception) {
                 if (count($this->requestIds) === 1) {
@@ -960,6 +962,9 @@ new #[Title('Validación de catálogos')] class extends Component
                 $skipped[] = $teacher->rfc.': '.Arr::first(Arr::flatten($exception->errors()));
             }
         }
+
+        // CV26: un solo aviso a la bandeja de Recursos Humanos por todo el bloque.
+        $requestChange->notifyMany($review, $flags, $this->user());
 
         $this->cancelRequest();
         $this->dispatch('review-teachers-requested', ids: $sent);

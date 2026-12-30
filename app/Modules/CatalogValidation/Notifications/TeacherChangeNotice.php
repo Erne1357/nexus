@@ -37,7 +37,7 @@ final class TeacherChangeNotice extends NexusNotification implements HasMailDisp
     public function __construct(
         private readonly string $title,
         private readonly string $body,
-        private readonly string $teacherId,
+        private readonly ?string $teacherId,
     ) {
         $this->afterCommit();
     }
@@ -76,8 +76,8 @@ final class TeacherChangeNotice extends NexusNotification implements HasMailDisp
             title: $this->title,
             body: $this->body,
             icon: 'o-user',
-            route: 'faculty.teachers.show',
-            parameters: ['teacher' => $this->teacherId],
+            route: $this->teacherId === null ? 'faculty.teachers' : 'faculty.teachers.show',
+            parameters: $this->teacherId === null ? [] : ['teacher' => $this->teacherId],
             tone: 'warning',
         );
     }
@@ -89,6 +89,9 @@ final class TeacherChangeNotice extends NexusNotification implements HasMailDisp
             ->subject($this->title)
             ->greeting("Hola, {$notifiable->name}")
             ->line($this->body)
-            ->action('Abrir la ficha del docente', route('faculty.teachers.show', ['teacher' => $this->teacherId]));
+            ->action(
+                $this->teacherId === null ? 'Abrir Docentes' : 'Abrir la ficha del docente',
+                $this->teacherId === null ? route('faculty.teachers') : route('faculty.teachers.show', ['teacher' => $this->teacherId]),
+            );
     }
 }

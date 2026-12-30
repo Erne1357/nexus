@@ -5,6 +5,7 @@ namespace App\Modules\Faculty\Policies;
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
 use App\Modules\Core\Authorization\Actor;
+use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Models\User;
 use App\Modules\Core\Policies\Concerns\AuthorizesActor;
@@ -268,8 +269,31 @@ final class TeacherPolicy
      */
     private function coversTeacher(Actor $scope, Teacher $teacher, FacultyPermission $permission): bool
     {
-        return ($scope->allows(FacultyPermission::TeacherViewAll) && $scope->allowsAny($permission))
+        return $this->widensThroughViewAll($scope, $permission)
             || $scope->allows($permission, Target::of(unit: $this->adscriptionsOf($teacher)->pluck('department_id')->unique()->values()->all()));
+    }
+
+    /**
+     * Si `view_all` le abre `$permission` sobre todos los docentes: tiene `view_all` y tiene `$permission` desde una de
+     * las unidades que lo conceden, la Subdirección Académica o Recursos Humanos (CV25). Así quien es jefe de un
+     * departamento académico y además de Recursos Humanos no edita a todos: `view_all` le llega por Recursos Humanos y
+     * editar, solo por su departamento. El directivo lee en todo el Tec (AZ-03), así que su lectura cubre esas
+     * unidades. Sin ninguna de las dos en el organigrama, la regla de antes (`allowsAny`).
+     */
+    private function widensThroughViewAll(Actor $scope, FacultyPermission $permission): bool
+    {
+        if (! $scope->allows(FacultyPermission::TeacherViewAll)) {
+            return false;
+        }
+
+        $tree = app(OrgTree::class);
+        $units = array_values(array_filter([$tree->idOf(OrgTree::ACADEMIC), $tree->idOf(OrgTree::HUMAN_RESOURCES)]));
+
+        if ($units === []) {
+            return $scope->allowsAny($permission);
+        }
+
+        return array_any($units, fn (string $unit): bool => $scope->allows($permission, Target::of(unit: $unit)));
     }
 
     /**
