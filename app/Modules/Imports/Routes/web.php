@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->prefix('importaciones')->name('imports.')->group(function () {
     Route::livewire('/', 'imports::pages.import-wizard')->name('wizard');
+    Route::livewire('/alumnos-y-kardex-del-sii', 'imports::pages.sii-students')->name('sii-students');
     Route::get('/lotes/{batch}/errores', DownloadBatchErrors::class)->name('batch-errors');
 });
 

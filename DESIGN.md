@@ -861,6 +861,19 @@ La pantalla donde el administrador sube cada día los grupos y horarios del SII 
 - **Drawer** (hasta 860 px): los dos archivos y «Revisar archivos»; después, la revisión: los errores, si los hay; «Qué cambia» con el filtro segmentado (Nuevos, Quitados, Horario o salón, Docente) y antes y después; y «Avisos», cada uno con su cifra y ejemplos. El pie queda fijo con cuántos grupos quedarán, «Descartar» y «Aplicar a la oferta». Con errores no se ofrece aplicar.
 - **Quita muchos grupos:** aviso `warning` con la cifra y una casilla que la repite; sin marcarla, «Aplicar a la oferta» sigue deshabilitado.
 
+### Alumnos y kárdex del SII
+Donde el administrador sube alumnos, historia y selección del SII (`imports::pages.sii-students`, `/importaciones/alumnos-y-kardex-del-sii`, Administración › Datos; tarea 1.237). Tiene la forma de «Oferta del SII»: arriba lo vigente, debajo «Subidas», y subir y revisar en el drawer.
+- **En la cola:** mientras se revisa o se aplica, el drawer enseña un indicador con «Revisando los archivos» o «Aplicando los cambios», la página se consulta cada 3 s y «Subir archivos» queda deshabilitado.
+- **Revisión:** dos listas de cifras, «Alumnos» y «Kárdex», lado a lado en escritorio y apiladas en celular; «Calificaciones por periodo» y «Avisos». Solo cifras y claves: nunca nombres ni números de control.
+- **Quita mucho o faltan alumnos:** aviso `warning` con las dos cifras y la casilla «Sí, aplicar así».
+- **No se pudo cargar:** el motivo en un aviso de error.
+
+### Carga contra el SII
+En qué se distingue la carga de un departamento en Nexus de la oferta vigente del SII (`scheduling::pages.sii-comparison`, `/carga-contra-el-sii`, Administración › Datos, después de «Oferta del SII»; tarea 1.233). El usuario eligió la variante A «Por tipo de diferencia» el 29 de diciembre de 2026 (`.impeccable/mocks/decision/sistemas-contra-sii-2026-12/`, https://claude.ai/artifact/XLpvhGYiJqaMCLsJgx7tpJ). Solo lee.
+- **Página:** el periodo y, si hay más de uno, el departamento (abre en el que tiene más grupos); las cifras en celdas con etiqueta (grupos en Nexus, iguales, con diferencias, solo en el SII); un botón por tipo con su cifra (`aria-pressed`, el elegido en `btn-primary`; dos columnas en celular) y su tabla «En Nexus» y «En el SII».
+- **Tipos:** No está en el SII, Horario, Salón, Carreras, Cupo, Docente, Sin horario y Solo en el SII. Abre en el primero que trae algo. Un grupo sale en cada tipo en que es distinto.
+- En celular cada renglón es un bloque con «Nexus:» y «SII:».
+
 ### Oferta académica del alumno
 La oferta del SII para los alumnos (`academic-load::pages.offer`, `/oferta`, pública, layout de páginas públicas de Core; en Mi espacio del alumno; tarea 1.232). El usuario aprobó la maqueta el 28 de diciembre de 2026 (`.impeccable/mocks/decision/oferta-academica-2026-12/`). Los grupos del plan van en la página y `academicOffer` (`resources/js/offer.js`) filtra y pinta en el navegador.
 - **Controles** de 44 px: carrera, semestres (varios a la vez, `aria-pressed`), «Desde», «Hasta» y «Materia o docente». Bajo 1200 px los tres últimos se pliegan en «Filtros», que dice «Filtros activos» si hay alguno puesto.

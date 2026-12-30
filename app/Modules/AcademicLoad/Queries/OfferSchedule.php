@@ -6,7 +6,7 @@ use App\Modules\Core\Support\WeekTime;
 
 /**
  * El horario de un grupo de la oferta en palabras: «Lun a jue 7:00–8:00, salón 203; vie 7:00–9:00, sin salón». Lee el texto
- * de `sp.sii_offer_review` («día/inicio/fin/aula», separado por comas; «-» sin aula).
+ * de `sp.sii_offer_review` («día/inicio/fin/aula», separado por comas; «-» sin aula, y vacía si el salón no se quiere decir).
  */
 final class OfferSchedule
 {
@@ -22,8 +22,12 @@ final class OfferSchedule
 
         foreach (explode(',', $schedule) as $session) {
             [$day, $start, $end, $room] = explode('/', $session, 4);
-            $place = $room === '-' ? 'sin salón' : "salón {$room}";
-            $blocks[WeekTime::clock($start).'–'.WeekTime::clock($end).', '.$place][] = (int) $day;
+            $place = match ($room) {
+                '' => '',
+                '-' => ', sin salón',
+                default => ", salón {$room}",
+            };
+            $blocks[WeekTime::clock($start).'–'.WeekTime::clock($end).$place][] = (int) $day;
         }
 
         $lines = [];

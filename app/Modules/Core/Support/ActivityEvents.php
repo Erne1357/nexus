@@ -133,6 +133,8 @@ final class ActivityEvents
         'data_package_applied' => 'Paquete de datos aplicado',
         'offer_upload_applied' => 'Oferta del SII aplicada',
         'offer_upload_discarded' => 'Subida de la oferta descartada',
+        'student_upload_applied' => 'Alumnos y kárdex del SII aplicados',
+        'student_upload_discarded' => 'Subida de alumnos y kárdex descartada',
         'data_package_simulated' => 'Paquete de datos ensayado (simulacro)',
         'extra_hours_decided' => 'Horas extra decididas',
         'group_history_imported' => 'Historial de grupos importado',

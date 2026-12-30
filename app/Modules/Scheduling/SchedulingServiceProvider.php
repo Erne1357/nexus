@@ -217,6 +217,9 @@ final class SchedulingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Re-análisis de la carga', 'scheduling.reanalysis', 'o-arrow-path', NavigationArea::CargaAcademica, group: NavigationGroup::CierrePublicacion, order: 1,
                 whyUnavailable: ReanalysisLoadsQuery::menuCondition(),
                 visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::LoadView) || $context->allowsAny(AcademicLoadPermission::ProposalView)),
+            // Junto a «Oferta del SII», que es de donde sale: del administrador y sin depender de que haya carga en curso.
+            new NavigationItem('Carga contra el SII', 'scheduling.sii-comparison', 'o-arrows-right-left', NavigationArea::Administracion, group: NavigationGroup::Datos, order: 2,
+                visible: static fn (Actor $context): bool => $context->allowsAny(AcademicLoadPermission::OfferUploadView)),
             // Es de configuración: no depende de la etapa de la carga (RC-04).
             new NavigationItem('Reglas de la carga', 'scheduling.rules', 'o-adjustments-horizontal', NavigationArea::CargaAcademica, group: NavigationGroup::Horarios, order: 3,
                 visible: static fn (Actor $context): bool => $context->allowsAny(CorePermission::RuleView) || $context->allowsAny(CorePermission::GuidelineView)),

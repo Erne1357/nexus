@@ -4,6 +4,7 @@ namespace App\Modules\AcademicLoad\Actions\Offer;
 
 use App\Modules\AcademicLoad\Models\OfferUpload;
 use App\Modules\Core\Models\User;
+use App\Modules\Core\Procedures\ProcedureRejection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,9 +16,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class ApplyOfferUpload
 {
-    /** El SQLSTATE con que los procedimientos rechazan algo que la persona puede resolver. */
-    private const string REJECTED = 'NX001';
-
     /**
      * @throws ValidationException
      */
@@ -45,17 +43,7 @@ final class ApplyOfferUpload
                     ->log("Aplicó la oferta académica del SII: {$upload->summary['counts']['groups']} grupos, {$changes['added']} nuevos y {$changes['removed']} quitados");
             });
         } catch (QueryException $e) {
-            if ($e->getCode() !== self::REJECTED) {
-                throw $e;
-            }
-
-            throw ValidationException::withMessages(['upload' => self::reason($e)]);
+            throw ValidationException::withMessages(['upload' => ProcedureRejection::reason($e) ?? throw $e]);
         }
-    }
-
-    /** «ERROR:  motivo» en la primera línea del mensaje de PostgreSQL. */
-    private static function reason(QueryException $e): string
-    {
-        return trim((string) preg_replace('/^.*?ERROR:\s*/', '', strtok((string) ($e->errorInfo[2] ?? ''), "\n") ?: ''));
     }
 }
