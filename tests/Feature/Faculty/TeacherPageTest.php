@@ -195,12 +195,15 @@ describe('asignaciones', function () {
             ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Desasignado de Sistemas y Computación');
     });
 
-    it('el jefe de SC que quita la de SC ya no cubre al docente: vuelve a la lista', function () {
+    it('CV25: a la jefatura «Desasignar de» le sale deshabilitado con su motivo y llamarlo es 403', function () {
         $sc = $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole();
 
-        teacherRecord($this->jefe, $this->ana)->call('confirmRemoveAdscription', $sc->id)->call('removeAdscription')->assertRedirect(route('faculty.teachers'));
+        teacherRecord($this->jefe, $this->ana)
+            ->assertSee('Lo hace Recursos Humanos, la Subdirección o el administrador.')
+            ->call('confirmRemoveAdscription', $sc->id)
+            ->assertForbidden();
 
-        expect($sc->fresh()->trashed())->toBeTrue();
+        expect($sc->fresh()->trashed())->toBeFalse();
     });
 
     it('quitar la principal pasa la principal a la más antigua que queda, y el aviso lo dice', function () {
@@ -226,27 +229,27 @@ describe('asignaciones', function () {
             ->and(lastToastOf($page))->description->toContain('queda dado de baja y su cuenta se inhabilita');
     });
 
-    it('al jefe de proyecto docente la última asignación se le ve deshabilitada con su motivo, y llamarla es 403 (confirmado)', function () {
+    it('CV25: el jefe de proyecto docente ya no desasigna; Recursos Humanos sí, también la última', function () {
         $beto = Teacher::factory()->adscribedTo($this->sc)->create(['rfc' => '1000009', 'name' => 'Beto Solo']);
         $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => Campus::factory()->create()->id, 'department_id' => $this->sc->id])->create();
         $adscription = $beto->adscriptions()->sole();
 
         teacherRecord($jpd, $beto)
-            ->assertSee('Es su último departamento: lo desasigna el jefe de departamento.')
+            ->assertSee('Lo hace Recursos Humanos, la Subdirección o el administrador.')
             ->call('confirmRemoveAdscription', $adscription->id)
             ->assertForbidden();
 
         expect($adscription->fresh()->trashed())->toBeFalse()
             ->and($beto->fresh()->is_active)->toBeTrue();
 
-        teacherRecord($this->jefe, $beto)->call('confirmRemoveAdscription', $adscription->id)->assertSet('showRemoveAdscriptionModal', true);
+        teacherRecord(humanResourcesUser(), $beto)->call('confirmRemoveAdscription', $adscription->id)->assertSet('showRemoveAdscriptionModal', true);
     });
 
     it('CV-S8: a quien ocupa un puesto solo lo quitan el admin o la Subdirección', function () {
         $this->ana->update(['user_id' => User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ii->id])->create()->id]);
         $sc = $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole();
 
-        teacherRecord($this->jefe, $this->ana)
+        teacherRecord(humanResourcesUser(), $this->ana)
             ->assertSee('Ocupa un puesto: lo quitan el administrador o la Subdirección.')
             ->call('confirmRemoveAdscription', $sc->id)
             ->assertForbidden();
@@ -277,18 +280,18 @@ describe('asignaciones', function () {
             ->and(lastToastOf($page))->title->toBe('Asignación principal cambiada');
     });
 
-    it('el jefe ve la asignación de otro departamento con «Quitar» deshabilitado y su motivo', function () {
+    it('CV25: el jefe ve las asignaciones con «Desasignar de» deshabilitado', function () {
         $dom = domOf($this->actingAs($this->jefe)->get(route('faculty.teachers.show', $this->ana->id))->assertOk());
         $buttons = collect($dom->querySelectorAll('[data-testid^="remove-adscription-"]'));
 
         expect($buttons)->toHaveCount(2)
-            ->and($buttons->filter(fn ($button): bool => $button->hasAttribute('disabled'))->count())->toBe(1);
+            ->and($buttons->filter(fn ($button): bool => $button->hasAttribute('disabled'))->count())->toBe(2);
     });
 });
 
 describe('plazas', function () {
     it('agrega una plaza y las horas base suben', function () {
-        $page = teacherRecord($this->jefe, $this->ana)->set('tab', 'plazas')->call('createPosition')
+        $page = teacherRecord(humanResourcesUser(), $this->ana)->set('tab', 'plazas')->call('createPosition')
             ->set('kind', 'asignatura')->set('base_hours', '6')->set('valid_from', '2027-01-01')->set('valid_to', '')
             ->call('savePosition');
 
@@ -298,11 +301,11 @@ describe('plazas', function () {
     });
 
     it('un tipo con horas fijas muestra sus horas y no las pide', function () {
-        teacherRecord($this->jefe, $this->ana)->call('createPosition')->set('kind', 'medio_tiempo')->assertSet('base_hours', '20');
+        teacherRecord(humanResourcesUser(), $this->ana)->call('createPosition')->set('kind', 'medio_tiempo')->assertSet('base_hours', '20');
     });
 
     it('muestra los errores de la plaza junto a su campo, en español', function () {
-        teacherRecord($this->jefe, $this->ana)->call('createPosition')
+        teacherRecord(humanResourcesUser(), $this->ana)->call('createPosition')
             ->set('kind', 'asignatura')->set('base_hours', '44')->set('valid_from', '2027-02-01')->set('valid_to', '2027-01-01')
             ->call('savePosition')
             ->assertHasErrors(['base_hours', 'valid_to'])
@@ -989,7 +992,7 @@ describe('categoría de la plaza (PL-01, 1.76)', function () {
 
 describe('PL-05 aviso de más de 19 h', function () {
     it('PL-05: la ficha del docente avisa de una plaza de asignatura de más de 19 h y deja guardarla', function () {
-        $page = teacherRecord($this->jefe, $this->ana)->set('tab', 'plazas')->call('createPosition')
+        $page = teacherRecord(humanResourcesUser(), $this->ana)->set('tab', 'plazas')->call('createPosition')
             ->set('kind', 'asignatura')->set('base_hours', '30')
             ->assertSeeHtml('data-testid="position-over-19-form"')
             ->call('savePosition')->assertHasNoErrors();
@@ -999,7 +1002,7 @@ describe('PL-05 aviso de más de 19 h', function () {
     });
 
     it('PL-05: una plaza de asignatura de 19 h no trae aviso', function () {
-        teacherRecord($this->jefe, $this->ana)->set('tab', 'plazas')->call('createPosition')
+        teacherRecord(humanResourcesUser(), $this->ana)->set('tab', 'plazas')->call('createPosition')
             ->set('kind', 'asignatura')->set('base_hours', '19')
             ->assertDontSeeHtml('data-testid="position-over-19-form"');
     });

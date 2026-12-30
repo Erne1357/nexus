@@ -105,6 +105,7 @@ describe('un docente inactivo solo se ve (CV14)', function () {
     });
 
     it('CV14: el activo conserva todas sus acciones', function () {
+        alsoHeadsHumanResources($this->jefe); // CV25: desasignar es de Recursos Humanos
         $html = inactiveReviewPage()->set('segment', 'todos')->html();
 
         expect($html)->toContain('mark-AAAA800101AA1')->toContain('flag-AAAA800101AA1')->toContain('discharge-AAAA800101AA1');

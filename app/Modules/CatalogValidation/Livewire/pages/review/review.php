@@ -56,6 +56,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\TeacherAccessQuery;
 use App\Modules\Faculty\Queries\TeacherQuery;
 use App\Modules\Faculty\Queries\TeacherTermReadinessQuery;
+use App\Modules\Faculty\Rules\HumanResourcesReach;
 use App\Modules\Faculty\Rules\PositionCategories;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -631,6 +632,11 @@ new #[Title('Validación de catálogos')] class extends Component
             // CV17: lo que el jefe no puede capturar de este docente no se manda (el correo institucional de quien ocupa un puesto, AC-06).
             Gate::allows('updateInstitutionalEmail', $record) || $data = Arr::except($data, 'institutional_email');
             Gate::allows('managePositions', $record) || $data = Arr::except($data, 'positions');
+
+            // CV25: una plaza nueva (sin id) que llegue de quien no la agrega se rechaza.
+            if (array_any($data['positions'] ?? [], fn (array $row): bool => ($row['id'] ?? '') === '')) {
+                $this->authorize('addPosition', $record);
+            }
         }
 
         $record = $correctRecord->handle($review, $record, $data, $this->user());
@@ -662,8 +668,11 @@ new #[Title('Validación de catálogos')] class extends Component
     /**
      * «Agregar plaza» en el panel de un docente: una fila nueva, vigente desde hoy (CV17).
      */
-    public function addPositionRow(): void
+    public function addPositionRow(CatalogContentsQuery $contents): void
     {
+        // CV25: agregar una plaza es de Recursos Humanos, la Subdirección y el admin.
+        $this->authorize('addPosition', $contents->findOrFail($this->currentReview(), (string) $this->editingId));
+
         $this->positions[] = ['id' => '', 'kind' => PositionKind::Asignatura->value, 'category' => '', 'base_hours' => '', 'valid_from' => CarbonImmutable::now()->toDateString(), 'valid_to' => ''];
     }
 
@@ -868,6 +877,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $review = $this->currentReview();
         $this->authorize('correct', $review);
         abort_unless($review->catalog === Catalog::Teachers, 404);
+        abort_unless(app(Actor::class)->allowsAny(FacultyPermission::TeacherDisable), 403);
 
         $data = Validator::make(
             ['selected' => $ids],
@@ -888,6 +898,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $review = $this->currentReview();
         $this->authorize('correct', $review);
         abort_unless($review->catalog === Catalog::Teachers, 404);
+        abort_unless(app(Actor::class)->allowsAny(FacultyPermission::TeacherDisable), 403);
 
         $teachers = $contents->findMany($review, $this->disableIds);
         [$allowed, $denied] = $teachers->partition(fn (Teacher $teacher): bool => Gate::allows('disable', $teacher));
@@ -2014,9 +2025,14 @@ new #[Title('Validación de catálogos')] class extends Component
         $unit = Target::of(unit: $current['review']->department_id);
         $canEmail = $context->allows(FacultyPermission::TeacherUpdate, $unit) && $context->allows(FacultyPermission::TeacherUserInvite, $unit);
         $canStaffEmail = $context->allows(FacultyPermission::TeacherStaffEmailUpdate);
+        // CV25: a quien no los tiene en ningún lado no se le muestran «Desasignar de…», «Inhabilitar» ni «Fallecido».
+        $canDischarge = $context->allowsAny(FacultyPermission::TeacherDepartmentRemove);
+        $canDisable = $context->allowsAny(FacultyPermission::TeacherDisable);
 
         return $teachers->mapWithKeys(fn (Model $teacher): array => [$teacher->getKey() => [
             'departments' => $departments[$teacher->getKey()],
+            'canDischarge' => $canDischarge,
+            'canDisable' => $canDisable,
             'dischargeReason' => $dischargeReasons[$teacher->getKey()],
             'disableReason' => $disableReasons[$teacher->getKey()],
             'emailReason' => match (true) {
@@ -2078,7 +2094,7 @@ new #[Title('Validación de catálogos')] class extends Component
         if ($current['canEdit'] && $record instanceof Teacher) {
             // CV17: el jefe corrige al docente; el correo institucional y las plazas siguen sus propias policies.
             return Gate::allows('update', $record)
-                ? ['canEdit' => true, 'editReason' => null, 'canInstitutionalEmail' => Gate::allows('updateInstitutionalEmail', $record), 'canPositions' => Gate::allows('managePositions', $record)]
+                ? ['canEdit' => true, 'editReason' => null, 'canInstitutionalEmail' => Gate::allows('updateInstitutionalEmail', $record), 'canPositions' => Gate::allows('managePositions', $record), 'canAddPosition' => Gate::allows('addPosition', $record)]
                 : ['canEdit' => false, 'editReason' => self::STAFF_EMAIL];
         }
 
@@ -2103,9 +2119,9 @@ new #[Title('Validación de catálogos')] class extends Component
         */
         $adscriptions = $records->teacherAdscriptions($current['review'], $ids);
         $context = app(Actor::class);
-        $unit = Target::of(unit: $current['review']->department_id);
-        $canRemove = $context->allows(FacultyPermission::TeacherDepartmentRemove, $unit);
-        $canRemoveLast = $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, $unit);
+        $reach = app(HumanResourcesReach::class);
+        $canRemove = $reach->covers($context, FacultyPermission::TeacherDepartmentRemove, $current['review']->department_id);
+        $canRemoveLast = $reach->covers($context, FacultyPermission::TeacherDepartmentRemoveLast, $current['review']->department_id);
         $canDeactivate = $context->allows(FacultyPermission::TeacherDeactivate);
         $me = $context->user()?->getKey();
 
@@ -2117,7 +2133,7 @@ new #[Title('Validación de catálogos')] class extends Component
                 ! isset($adscriptions[$id]) || ! $canRemove => 'Solo quien administra el departamento quita a sus docentes.',
                 $userId !== null && $userId === $me => 'No te puedes quitar a ti mismo.',
                 $userId !== null && isset($staff[$userId]) && ! $canDeactivate => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
-                ! $canRemoveLast && ($departments[$id]['others'] ?? []) === [] => 'Es su único departamento: lo quitan el jefe de departamento, la Subdirección o el administrador.',
+                ! $canRemoveLast && ($departments[$id]['others'] ?? []) === [] => 'Es su único departamento: lo quitan Recursos Humanos, la Subdirección o el administrador.',
                 default => null,
             }];
         })->all();
@@ -2135,7 +2151,7 @@ new #[Title('Validación de catálogos')] class extends Component
     private function disableReasons(array $current, Collection $teachers, array $staff): array
     {
         $context = app(Actor::class);
-        $canDisable = $context->allows(FacultyPermission::TeacherDisable, Target::of(unit: $current['review']->department_id));
+        $canDisable = app(HumanResourcesReach::class)->covers($context, FacultyPermission::TeacherDisable, $current['review']->department_id);
         $canDeactivate = $context->allows(FacultyPermission::TeacherDeactivate);
         $me = $context->user()?->getKey();
 

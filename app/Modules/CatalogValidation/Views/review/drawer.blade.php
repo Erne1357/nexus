@@ -118,7 +118,7 @@
                         <div class="space-y-3 border-t border-base-300 pt-4" data-testid="teacher-positions">
                             <div class="flex items-center justify-between gap-2">
                                 <h4 class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Plazas</h4>
-                                @if ($editing['canPositions'] ?? false)
+                                @if ($editing['canAddPosition'] ?? false)
                                     <x-button label="Agregar plaza" icon="o-plus" class="btn-sm btn-ghost" wire:click="addPositionRow" data-testid="add-position" />
                                 @endif
                             </div>

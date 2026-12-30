@@ -699,6 +699,13 @@ final class Actor
             $scopes = array_values(array_filter($scopes, fn (AssignmentScope $scope): bool => $scope->permits($permission->value)));
         }
 
+        // CV25: hay permisos que el `personal` aporta solo desde su unidad exacta (Recursos Humanos).
+        if ($permission instanceof LimitsStaffUnit && ($code = $permission->staffUnitCode()) !== null) {
+            $unitId = $this->orgTree->idOf($code);
+            $scopes = array_values(array_filter($scopes, fn (AssignmentScope $scope): bool => $scope->role !== Role::Personal
+                || ($unitId !== null && $scope->unitId === $unitId)));
+        }
+
         if ($applicability === null) {
             return $scopes;
         }

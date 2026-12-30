@@ -12,6 +12,7 @@ use App\Modules\Core\Rules\RoleAssignmentRules;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
+use App\Modules\Faculty\Rules\HumanResourcesReach;
 use Illuminate\Support\Collection;
 
 /**
@@ -46,6 +47,9 @@ use Illuminate\Support\Collection;
  *   unidad de la acción (`faculty.teacher.view`, `update`, `manage_positions`,
  *   `manage_availability`, `manage_external_loads`, `faculty.teacher_qualification.manage`) sobre los departamentos
  *   de sus adscripciones sin borrar.
+ * - CV25 (confirmado el 30 de diciembre de 2026): `disable`, `addPosition` y `removeAdscription` son de Recursos
+ *   Humanos (jefe y personal), que alcanza a todos los docentes, de la Subdirección y del admin; no de la jefatura de un
+ *   departamento ni del jefe de proyecto docente (este último, supuesto por confirmar).
  * - Sobre un departamento (`create` con destino, `removeAdscription`, `setPrimaryAdscription` y la materia de
  *   `manageQualification`): solo el permiso por unidad (`faculty.teacher.create`, `faculty.teacher_department.remove`,
  *   `faculty.teacher_department.set_primary`, `faculty.teacher_qualification.manage`) sobre ese departamento.
@@ -91,9 +95,9 @@ final class TeacherPolicy
 
     /**
      * «Inhabilitar» y «Fallecido» (CV19, tarea 1.95, confirmado el 2 de diciembre de 2026): el docente queda inactivo en
-     * todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Sin Recursos Humanos, el jefe de
-     * departamento puede (`faculty.teacher.disable` sobre un departamento del docente), y la Subdirección y el admin.
-     * El jefe de proyecto docente no (supuesto por confirmar). Valen CV-S8 (a quien ocupa un puesto solo lo
+     * todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Desde el 30 de diciembre de 2026 (CV25)
+     * lo hacen Recursos Humanos (`faculty.teacher.disable`), la Subdirección y el admin; antes, sin Recursos Humanos, lo
+     * hacía el jefe de departamento. Valen CV-S8 (a quien ocupa un puesto solo lo
      * inhabilitan el admin o la Subdirección), que nadie lo haga sobre sí mismo y CV14 (un inactivo no se vuelve a
      * inhabilitar).
      */
@@ -108,6 +112,15 @@ final class TeacherPolicy
     public function managePositions(User $user, Teacher $teacher): bool
     {
         return $this->coversTeacher($this->actor($user), $teacher, FacultyPermission::TeacherManagePositions);
+    }
+
+    /**
+     * Agregar una plaza (CV25): Recursos Humanos, la Subdirección y el admin. Corregirla o cerrarla sigue siendo de
+     * `managePositions` (5.5, mientras RH no entre).
+     */
+    public function addPosition(User $user, Teacher $teacher): bool
+    {
+        return $this->coversTeacher($this->actor($user), $teacher, FacultyPermission::TeacherAddPosition);
     }
 
     public function manageAvailability(User $user, Teacher $teacher): bool
@@ -139,9 +152,9 @@ final class TeacherPolicy
      * noviembre de 2026): quitar la última adscripción da de baja al docente (CV8, confirmado el 12 de noviembre de 2026;
      * DischargeTeacherFromDepartment). A un docente cuyo usuario ocupa un puesto vigente o por empezar (un jefe, un
      * coordinador, la Subdirección…) solo lo quitan quienes dan de baja docentes, el admin y la Subdirección (CV-S8,
-     * confirmado el 12 de noviembre de 2026 para la baja desde Docentes). La última adscripción solo la quitan el jefe de
-     * departamento, la Subdirección y el admin (`faculty.teacher_department.remove_last`); el jefe de proyecto docente,
-     * solo si al docente le queda otro departamento (confirmado el 12 de noviembre de 2026). Gate busca la policy por el
+     * confirmado el 12 de noviembre de 2026 para la baja desde Docentes). Desde el 30 de diciembre de 2026 (CV25)
+     * desasignar es de Recursos Humanos, la Subdirección y el admin, y la última adscripción pide además
+     * `faculty.teacher_department.remove_last`. Gate busca la policy por el
      * modelo, y TeacherDepartment no tiene una propia: se pregunta con
      * `can('removeAdscription', [Teacher::class, $adscription])`.
      */
@@ -151,11 +164,12 @@ final class TeacherPolicy
             ? $adscription->teacher?->user_id
             : Teacher::withTrashed()->whereKey($adscription->teacher_id)->value('user_id');
         $scope = $this->actor($user);
+        $reach = app(HumanResourcesReach::class);
 
-        return $scope->allows(FacultyPermission::TeacherDepartmentRemove, Target::of(unit: $adscription->department_id))
+        return $reach->covers($scope, FacultyPermission::TeacherDepartmentRemove, $adscription->department_id)
             && ! $this->isSelf($user, $teacherUserId)
             && ! $this->staffOnlyForDeactivators($user, $teacherUserId)
-            && ($scope->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id))
+            && ($reach->covers($scope, FacultyPermission::TeacherDepartmentRemoveLast, $adscription->department_id)
                 || TeacherDepartment::query()->where('teacher_id', $adscription->teacher_id)->whereKeyNot($adscription->getKey())->exists());
     }
 

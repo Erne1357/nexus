@@ -2,6 +2,7 @@
 
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Core\Models\OrgUnit;
@@ -183,13 +184,12 @@ it('manageQualification del jefe de SC con una materia de CB es falso, y con una
         ->and($jefe->can('manageQualification', [$this->onlyIi, $systems]))->toBeFalse();
 });
 
-it('removeAdscription cubre la asignación del departamento del jefe o del JPD y no la de otro', function (Role $role, array $scope) {
+it('CV25: removeAdscription ya no es de la jefatura de un departamento, ni sobre la asignación del suyo', function (Role $role, array $scope) {
     $jefe = User::factory()->withRole($role, ['department_id' => $this->sc->id, ...$scope])->create();
-    $own = $this->inSc->adscriptions()->where('department_id', $this->sc->id)->sole();
-    $other = $this->inSc->adscriptions()->where('department_id', $this->ii->id)->sole();
 
-    expect($jefe->can('removeAdscription', [Teacher::class, $own]))->toBeTrue()
-        ->and($jefe->can('removeAdscription', [Teacher::class, $other]))->toBeFalse();
+    foreach ($this->inSc->adscriptions as $adscription) {
+        expect($jefe->can('removeAdscription', [Teacher::class, $adscription]))->toBeFalse();
+    }
 })->with([
     'jefe de departamento' => [Role::JefeDepartamento, []],
     'jefe de proyecto docente de SC en C2' => [Role::JefeProyectoDocente, fn () => ['campus_id' => Campus::where('code', 'C2')->value('id')]],
@@ -254,7 +254,7 @@ it('la misma persona con otro perfil activo es rechazada', function () {
         ->and($jefe->can('create', [Teacher::class, $this->sc]))->toBeTrue()
         ->and(teacherAbilitiesOf($jefe, $this->inSc))->toBe(allTeacherAbilities(true))
         ->and($jefe->can('manageQualification', [$this->inSc, $systems]))->toBeTrue()
-        ->and($jefe->can('removeAdscription', [Teacher::class, $own]))->toBeTrue()
+        ->and($jefe->can('removeAdscription', [Teacher::class, $own]))->toBeFalse()
         ->and($jefe->can('setPrimaryAdscription', [Teacher::class, $own]))->toBeTrue();
 
     actingAsRole($jefe, Role::Coordinador);
@@ -277,4 +277,71 @@ it('la misma persona con otro perfil activo es rechazada', function () {
         ->and(teacherAbilitiesOf($subdireccion, $this->inSc))->toBe(allTeacherAbilities(false))
         ->and($subdireccion->can('deactivate', $this->loose))->toBeFalse()
         ->and($subdireccion->can('adscribe', Teacher::class))->toBeFalse();
+});
+
+describe('CV25: bajas y plazas de docentes, de Recursos Humanos', function () {
+    it('CV25: el jefe de departamento académico ya no inhabilita, no desasigna ni agrega plazas; sí las corrige (5.5)', function () {
+        $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
+        $own = $this->inSc->adscriptions()->where('department_id', $this->sc->id)->sole();
+
+        expect($jefe->can('disable', $this->inSc))->toBeFalse()
+            ->and($jefe->can('addPosition', $this->inSc))->toBeFalse()
+            ->and($jefe->can('removeAdscription', [Teacher::class, $own]))->toBeFalse()
+            ->and($jefe->can('managePositions', $this->inSc))->toBeTrue();
+    });
+
+    it('CV25: el jefe de proyecto docente ya no desasigna', function () {
+        $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => $this->c2->id, 'department_id' => $this->sc->id])->create();
+        $own = $this->inSc->adscriptions()->where('department_id', $this->sc->id)->sole();
+
+        expect($jpd->can('removeAdscription', [Teacher::class, $own]))->toBeFalse()
+            ->and($jpd->can('disable', $this->inSc))->toBeFalse()
+            ->and($jpd->can('addPosition', $this->inSc))->toBeFalse();
+    });
+
+    it('CV25: el jefe y el personal de Recursos Humanos dan de baja y agregan plazas a docentes de cualquier departamento, sin editar sus datos', function (Role $role) {
+        $rh = humanResourcesUser($role);
+
+        expect($rh->can('viewAny', Teacher::class))->toBeTrue()
+            ->and($rh->can('create', Teacher::class))->toBeFalse()
+            ->and($rh->can('deactivate', $this->onlyIi))->toBeFalse();
+
+        foreach ([$this->inSc, $this->onlyIi, $this->loose] as $teacher) {
+            expect($rh->can('view', $teacher))->toBeTrue()
+                ->and($rh->can('disable', $teacher))->toBeTrue()
+                ->and($rh->can('addPosition', $teacher))->toBeTrue()
+                ->and($rh->can('update', $teacher))->toBeFalse()
+                ->and($rh->can('managePositions', $teacher))->toBeFalse();
+        }
+
+        foreach ([...$this->inSc->adscriptions, ...$this->onlyIi->adscriptions] as $adscription) {
+            expect($rh->can('removeAdscription', [Teacher::class, $adscription]))->toBeTrue();
+        }
+    })->with(['jefe de RH' => [Role::JefeDepartamento], 'personal de RH' => [Role::Personal]]);
+
+    it('CV25: el personal de otra unidad no hereda lo de Recursos Humanos, ni el de la Subdirección Académica, el de la Dirección o el de un departamento', function (Closure $unit) {
+        humanResourcesUnit();
+        $staff = User::factory()->withRole(Role::Personal, ['org_unit_id' => $unit($this)])->create();
+
+        expect($staff->can('viewAny', Teacher::class))->toBeFalse()
+            ->and($staff->can('view', $this->onlyIi))->toBeFalse()
+            ->and($staff->can('disable', $this->onlyIi))->toBeFalse()
+            ->and($staff->can('addPosition', $this->onlyIi))->toBeFalse()
+            ->and($staff->can('removeAdscription', [Teacher::class, $this->onlyIi->adscriptions()->sole()]))->toBeFalse();
+    })->with([
+        'Subdirección Académica' => [fn () => app(OrgTree::class)->idOf(OrgTree::ACADEMIC)],
+        'Dirección' => [fn () => app(OrgTree::class)->idOf(OrgTree::ROOT)],
+        'departamento académico' => [fn ($test) => $test->ii->id],
+    ]);
+
+    it('CV25: la Subdirección y el admin conservan la baja y la plaza nueva', function (Closure $makeUser) {
+        $user = $makeUser();
+
+        expect($user->can('disable', $this->onlyIi))->toBeTrue()
+            ->and($user->can('addPosition', $this->onlyIi))->toBeTrue()
+            ->and($user->can('removeAdscription', [Teacher::class, $this->onlyIi->adscriptions()->sole()]))->toBeTrue();
+    })->with([
+        'Subdirección' => fn () => User::factory()->withRole(Role::Subdireccion)->create(),
+        'admin' => fn () => User::factory()->admin()->create(),
+    ]);
 });

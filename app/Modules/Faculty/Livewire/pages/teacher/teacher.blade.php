@@ -58,6 +58,11 @@
                 @else
                     <x-core::row-menu-item :label="$record->teacher->is_active ? 'Desactivar' : 'Activar'" :reason="$deactivateReason" disabled data-testid="toggle-active" />
                 @endif
+                @if ($canDisable)
+                    {{-- CV19, CV25: inactivo en todo el Tec; aquí se atienden las solicitudes de los jefes. --}}
+                    <x-core::row-menu-item label="Inhabilitar" danger wire:click="askDisable('unknown')" spinner="askDisable('unknown')" data-testid="disable-teacher" />
+                    <x-core::row-menu-item label="Fallecido" danger wire:click="askDisable('deceased')" spinner="askDisable('deceased')" data-testid="deceased-teacher" />
+                @endif
                 @if ($panelDeactivated)
                     @if ($canOpenPerson)
                         <x-core::row-menu-item label="Se reactiva desde el panel" reason="Cuenta dada de baja por el admin." :href="route('core.people.show', $record->user->id)" data-testid="reactivate-from-panel" />
@@ -168,7 +173,9 @@
             <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" aria-labelledby="h-plazas" data-testid="positions">
                 <header class="flex flex-wrap items-center justify-between gap-2 border-b border-base-300 px-5 py-3">
                     <h2 id="h-plazas" class="text-lg font-bold">Plazas <span class="font-mono text-neutral">{{ $record->positions->count() }}</span></h2>
-                    <x-button label="Agregar plaza" icon="o-plus" class="btn-outline btn-sm" wire:click="createPosition" spinner="createPosition" data-testid="add-position" />
+                    @if ($canAddPosition)
+                        <x-button label="Agregar plaza" icon="o-plus" class="btn-outline btn-sm" wire:click="createPosition" spinner="createPosition" data-testid="add-position" />
+                    @endif
                 </header>
 
                 @forelse ($record->positions as $position)
@@ -189,8 +196,10 @@
                             />
                         </span>
                         <span class="flex justify-end gap-1 max-md:col-span-2 max-md:justify-start max-md:-ms-3">
-                            <x-button label="Editar" icon="o-pencil-square" class="btn-ghost btn-sm" wire:click="editPosition('{{ $position->id }}')" spinner="editPosition('{{ $position->id }}')" :data-testid="'edit-position-'.$loop->index" aria-label="Editar la plaza {{ $position->kind->label() }}" />
-                            <x-button label="Quitar" icon="o-trash" class="btn-ghost btn-sm text-error" wire:click="confirmRemovePosition('{{ $position->id }}')" spinner="confirmRemovePosition('{{ $position->id }}')" :data-testid="'remove-position-'.$loop->index" aria-label="Quitar la plaza {{ $position->kind->label() }}" />
+                            @if ($canManagePositions)
+                                <x-button label="Editar" icon="o-pencil-square" class="btn-ghost btn-sm" wire:click="editPosition('{{ $position->id }}')" spinner="editPosition('{{ $position->id }}')" :data-testid="'edit-position-'.$loop->index" aria-label="Editar la plaza {{ $position->kind->label() }}" />
+                                <x-button label="Quitar" icon="o-trash" class="btn-ghost btn-sm text-error" wire:click="confirmRemovePosition('{{ $position->id }}')" spinner="confirmRemovePosition('{{ $position->id }}')" :data-testid="'remove-position-'.$loop->index" aria-label="Quitar la plaza {{ $position->kind->label() }}" />
+                            @endif
                         </span>
                     </div>
                 @empty
@@ -607,6 +616,17 @@
         <x-slot:actions>
             <x-button label="Cancelar" @click="$wire.showRemoveAdscriptionModal = false" />
             <x-button label="Desasignar" icon="o-trash" class="btn-error" wire:click="removeAdscription" spinner="removeAdscription" data-testid="confirm-remove-adscription" />
+        </x-slot:actions>
+    </x-modal>
+
+    <x-modal wire:model="showDisable" :title="$disabling['title'] ?? 'Inhabilitar docente'" box-class="max-w-lg" separator data-testid="disable-modal">
+        @if ($disabling)
+            <p>{{ $disabling['message'] }}</p>
+        @endif
+
+        <x-slot:actions>
+            <x-button label="Cancelar" @click="$wire.showDisable = false" />
+            <x-button :label="$disabling['button'] ?? 'Inhabilitar'" :icon="$disabling['icon'] ?? 'o-no-symbol'" class="btn-error" wire:click="disableTeacher" spinner="disableTeacher" data-testid="confirm-disable" />
         </x-slot:actions>
     </x-modal>
 

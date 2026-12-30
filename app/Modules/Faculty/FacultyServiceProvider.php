@@ -116,10 +116,14 @@ final class FacultyServiceProvider extends ModuleServiceProvider
     }
 
     /**
-     * La Subdirección, a todos los docentes (`faculty.teacher.view_all`), además de la baja y adscribir a uno que ya
-     * existe; ella y los jefes de departamento y de proyecto docente, a los de los departamentos que cubren. El jefe de
-     * departamento, además, reenvía la invitación de acceso de sus docentes (AC-07). Nombrar jefes, dar de alta
-     * usuarios y restablecer contraseñas no se concede: es solo del admin. El directivo solo ve a todos (AZ-03).
+     * La Subdirección, a todos los docentes (`faculty.teacher.view_all`), además de la baja, adscribir a uno que ya
+     * existe, desasignar, inhabilitar y agregar plazas; ella y los jefes de departamento y de proyecto docente, a los de
+     * los departamentos que cubren. El jefe de departamento, además, reenvía la invitación de acceso de sus docentes
+     * (AC-07). CV25 (confirmado el 30 de diciembre de 2026): desasignar, inhabilitar, registrar un fallecimiento y
+     * agregar plazas son de Recursos Humanos (su jefe y su personal; FacultyPermission::appliesTo() hace que el
+     * nombramiento de un jefe académico no los aporte) y de la Subdirección. El jefe de proyecto docente tampoco
+     * desasigna (supuesto por confirmar). Nombrar jefes, dar de alta usuarios y restablecer contraseñas no se concede:
+     * es solo del admin. El directivo solo ve a todos (AZ-03).
      */
     public function grants(): array
     {
@@ -131,21 +135,28 @@ final class FacultyServiceProvider extends ModuleServiceProvider
             FacultyPermission::TeacherManageAvailability,
             FacultyPermission::TeacherManageExternalLoads,
             FacultyPermission::TeacherQualificationManage,
-            FacultyPermission::TeacherDepartmentRemove,
             FacultyPermission::TeacherDepartmentSetPrimary,
+        ];
+
+        // CV25: lo de Recursos Humanos. El jefe de departamento lo tiene concedido, pero solo lo aporta el de RH.
+        $humanResources = [
+            FacultyPermission::TeacherViewAll,
+            FacultyPermission::TeacherDisable,
+            FacultyPermission::TeacherDepartmentRemove,
+            FacultyPermission::TeacherDepartmentRemoveLast,
+            FacultyPermission::TeacherAddPosition,
         ];
 
         return [
             Role::Directivo->value => [FacultyPermission::TeacherViewAll, FacultyPermission::TeacherView],
             Role::Subdireccion->value => [
-                FacultyPermission::TeacherViewAll,
                 ...$byDepartment,
-                FacultyPermission::TeacherDepartmentRemoveLast,
+                ...$humanResources,
                 FacultyPermission::TeacherAdscribe,
                 FacultyPermission::TeacherDeactivate,
-                FacultyPermission::TeacherDisable,
             ],
-            Role::JefeDepartamento->value => [...$byDepartment, FacultyPermission::TeacherDepartmentRemoveLast, FacultyPermission::TeacherDisable, FacultyPermission::TeacherUserInvite],
+            Role::JefeDepartamento->value => [...$byDepartment, ...$humanResources, FacultyPermission::TeacherUserInvite],
+            Role::Personal->value => [FacultyPermission::TeacherView, ...$humanResources],
             Role::JefeProyectoDocente->value => $byDepartment,
         ];
     }

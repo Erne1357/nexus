@@ -585,6 +585,45 @@ function communicationUnit(): OrgUnit
 }
 
 /**
+ * La unidad del Departamento de Recursos Humanos (OrgTree::HUMAN_RESOURCES), colgada de la Subdirección de Servicios
+ * Administrativos como en el organigrama oficial: la crea la primera vez. Sus permisos son los de CV25.
+ */
+function humanResourcesUnit(): OrgUnit
+{
+    $tree = app(OrgTree::class);
+
+    if (($id = $tree->idOf(OrgTree::HUMAN_RESOURCES)) !== null) {
+        return OrgUnit::query()->findOrFail($id);
+    }
+
+    $administrative = OrgUnit::query()->where('code', 'SUB-ADMINISTRATIVA')->first()
+        ?? OrgUnit::factory()->create(['code' => 'SUB-ADMINISTRATIVA', 'name' => 'Subdirección de Servicios Administrativos', 'kind' => OrgUnitKind::Subdireccion, 'parent_id' => $tree->idOf(OrgTree::ROOT)]);
+    $unit = OrgUnit::factory()->create(['code' => OrgTree::HUMAN_RESOURCES, 'name' => 'Departamento de Recursos Humanos', 'kind' => OrgUnitKind::Departamento, 'parent_id' => $administrative->id]);
+
+    app()->forgetScopedInstances();
+
+    return $unit;
+}
+
+/** El jefe (`jefe_departamento`) o alguien del personal (`personal`) de Recursos Humanos (CV25). */
+function humanResourcesUser(Role $role = Role::Personal): User
+{
+    return User::factory()->withRole($role, ['org_unit_id' => humanResourcesUnit()->id])->create();
+}
+
+/**
+ * Una jefatura académica que además es la de Recursos Humanos (CV25): para probar las bajas desde la validación, que
+ * una jefatura sola ya no hace.
+ */
+function alsoHeadsHumanResources(User $head): User
+{
+    RoleAssignment::factory()->for($head)->create(['role' => Role::JefeDepartamento, 'org_unit_id' => humanResourcesUnit()->id]);
+    app()->forgetScopedInstances();
+
+    return $head;
+}
+
+/**
  * La jefa del Departamento de Comunicación y Difusión (CO-01). Crea la unidad si falta.
  *
  * @param  array<string, mixed>  $attributes

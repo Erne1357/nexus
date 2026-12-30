@@ -343,7 +343,7 @@ describe('admin', function () {
     });
 
     it('en la fila de su propio docente, «Desasignar de <Departamento>» y «Desactivar» salen deshabilitados con su motivo', function (string $viewer) {
-        $user = $this->{$viewer};
+        $user = $viewer === 'jefe' ? alsoHeadsHumanResources($this->jefe) : $this->{$viewer};
         $own = Teacher::factory()->adscribedTo($this->sc)->create(['rfc' => 'PRUE000009AB1', 'user_id' => $user->id]);
         $items = collect(teacherRowMenu($user, 'PRUE000009AB1')->querySelectorAll('[role="menuitem"]'));
         $remove = $items->first(fn ($item): bool => str_starts_with(textOf($item), 'Desasignar de Sistemas y Computación'));
@@ -356,7 +356,7 @@ describe('admin', function () {
             ->and(textOf($deactivate))->toBe('Desactivar No te puedes dar de baja a ti mismo.')
             ->and($deactivate->hasAttribute('wire:click'))->toBeFalse()
             ->and($own->adscriptions()->count())->toBe(1);
-    })->with(['admin' => 'admin', 'jefe de SC' => 'jefe']);
+    })->with(['admin' => 'admin', 'jefe de SC que además es de RH (CV25)' => 'jefe']);
 
     it('quitar de un departamento la principal pasa la principal a la más antigua que le queda', function () {
         $page = Livewire::actingAs($this->admin)
@@ -554,18 +554,18 @@ describe('jefe de departamento de SC, de todo el Tec', function () {
         expect($this->beto->adscriptions()->count())->toBe(1);
     });
 
-    it('en «Acciones» solo ofrece «Desasignar de Sistemas y Computación»; «Desactivar» queda deshabilitado con su motivo', function () {
+    it('CV25: en «Acciones» no ofrece «Desasignar de»; «Desactivar» queda deshabilitado con su motivo', function () {
         $menu = teacherRowMenu($this->jefe, 'PRUE000001AB1');
         $deactivate = collect($menu->querySelectorAll('[role="menuitem"]'))->first(fn ($item): bool => str_starts_with(textOf($item), 'Desactivar'));
 
-        expect(textOf($menu))->toContain('Desasignar de Sistemas y Computación')->not->toContain('Desasignar de Ingeniería Industrial')
+        expect(textOf($menu))->not->toContain('Desasignar de')
             ->and($deactivate->getAttribute('aria-disabled'))->toBe('true')
             ->and(textOf($deactivate))->toBe('Desactivar Solo el administrador y la Subdirección dan de baja a un docente.')
             ->and($deactivate->hasAttribute('wire:click'))->toBeFalse();
     });
 
     it('CV8: quitar a un docente de su última asignación lo da de baja con su cuenta, y sale de la lista', function () {
-        $page = Livewire::actingAs($this->jefe)
+        $page = Livewire::actingAs(humanResourcesUser())
             ->test('faculty::pages.teachers')
             ->call('removeAdscription', $this->dario->adscriptions()->sole()->id)
             ->assertDontSee('Darío Soto');
@@ -580,7 +580,7 @@ describe('jefe de departamento de SC, de todo el Tec', function () {
         $this->dario->update(['user_id' => User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create()->id])->create()->id]);
         $adscription = $this->dario->adscriptions()->sole();
 
-        Livewire::actingAs($this->jefe)->test('faculty::pages.teachers')
+        Livewire::actingAs(humanResourcesUser())->test('faculty::pages.teachers')
             ->assertSee('Ocupa un puesto: lo quitan el administrador o la Subdirección.')
             ->call('removeAdscription', $adscription->id)
             ->assertForbidden();
@@ -651,21 +651,15 @@ describe('jefe de proyecto docente de SC en C2', function () {
         expect(teacherNumbersOnPage($this->jpd))->toBe(['PRUE000001AB1', 'PRUE000004AB1']);
     });
 
-    it('quita a un docente de SC; la principal en II no cambia', function () {
-        $page = Livewire::actingAs($this->jpd)
-            ->test('faculty::pages.teachers')
-            ->call('removeAdscription', $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole()->id);
+    it('CV25: ya no desasigna, ni a un docente de SC ni llamando el método', function () {
+        $own = $this->ana->adscriptions()->where('department_id', $this->sc->id)->sole();
 
-        expect($this->ana->adscriptions()->sole())->department_id->toBe($this->ii->id)->is_primary->toBeTrue()
-            ->and(lastToastOf($page))->title->toBe('Docente desasignado de Sistemas y Computación')->description->toBe('PRUE000001AB1 · Ana Pérez');
-    });
+        Livewire::actingAs($this->jpd)->test('faculty::pages.teachers')
+            ->assertDontSee('Desasignar de')
+            ->call('removeAdscription', $own->id)
+            ->assertForbidden();
 
-    it('recibe 403 al quitar a un docente de otro departamento', function () {
-        $other = $this->ana->adscriptions()->where('department_id', $this->ii->id)->sole();
-
-        Livewire::actingAs($this->jpd)->test('faculty::pages.teachers')->call('removeAdscription', $other->id)->assertForbidden();
-
-        expect($other->fresh()->trashed())->toBeFalse();
+        expect($own->fresh()->trashed())->toBeFalse();
     });
 });
 

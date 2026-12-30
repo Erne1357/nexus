@@ -130,6 +130,8 @@ describe('guardar sin cambios (CV-S7, D9)', function () {
 });
 
 describe('desasignar de <departamento> (CV8, D8, D10)', function () {
+    beforeEach(fn () => alsoHeadsHumanResources($this->jefe)); // CV25: las bajas, con Recursos Humanos
+
     it('CV8: «Desasignar de Sistemas y Computación» va en «Acciones» de la fila, no como botón a su lado', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1', 'name' => 'Ana Beltrán']);
 
