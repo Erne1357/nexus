@@ -45,8 +45,8 @@
                         @endif
                     </div>
                     @if (count($row['enrollment']['careers'] ?? []) > 1)
-                        <details class="mt-1 text-sm" data-testid="my-group-careers">
-                            <summary class="inline-flex min-h-6 cursor-pointer items-center font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:min-h-11">Ver por carrera</summary>
+                        <details class="group mt-1 text-sm" data-testid="my-group-careers">
+                            <summary class="inline-flex min-h-6 cursor-pointer list-none items-center gap-1 font-medium text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:min-h-11 [&::-webkit-details-marker]:hidden"><x-icon name="o-chevron-right" class="h-4 w-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden="true" />Ver por carrera</summary>
                             <ul class="mt-1 max-w-xl divide-y divide-base-300 border-t border-base-300">
                                 @foreach ($row['enrollment']['careers'] as $career)
                                     <li class="flex justify-between gap-4 py-1.5"><span>{{ $career['name'] }}</span><span class="font-mono font-semibold">{{ $career['enrolled'] }}</span></li>
