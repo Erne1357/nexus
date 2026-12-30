@@ -161,3 +161,34 @@ it('CV26: un docente ya revisado también se elige para pedir su baja', function
 
     requestPage(query: ['revision' => 'todos'])->assertSeeHtml('data-testid="select-AAAA800101AA1"');
 });
+
+describe('CV27: aviso cuando el jefe agrega a un docente', function () {
+    it('dice quién, qué y cuándo al administrador', function () {
+        $this->travelTo('2026-12-30 18:30:00');
+        $other = Teacher::factory()->adscribedTo($this->ele)->create(['name' => 'Beto Ruiz']);
+
+        requestPage()->call('addTeacher', $other->id)->assertHasNoErrors();
+
+        Notification::assertSentTo($this->admin, TeacherChangeNotice::class, function (TeacherChangeNotice $notice) use ($other): bool {
+            $message = $notice->message($this->admin);
+
+            return $message->title === 'Docente agregado'
+                && $message->body === 'Julia Jefa agregó a Beto Ruiz a Sistemas y Computación el '.now()->timezone(config('app.timezone'))->translatedFormat('j M Y, H:i').'.'
+                && $message->parameters === ['teacher' => $other->id];
+        });
+    });
+
+    it('al reactivarlo dice «reactivó y agregó»', function () {
+        $gone = Teacher::factory()->inactive()->create(['name' => 'Beto Ruiz']);
+
+        requestPage()->call('addTeacher', $gone->id)->assertHasNoErrors();
+
+        Notification::assertSentTo($this->admin, TeacherChangeNotice::class, fn (TeacherChangeNotice $notice): bool => str_starts_with($notice->message($this->admin)->body, 'Julia Jefa reactivó y agregó a Beto Ruiz a Sistemas y Computación'));
+    });
+
+    it('no avisa si no lo pudo agregar', function () {
+        requestPage()->call('addTeacher', $this->teacher->id)->assertHasErrors('candidate');
+
+        Notification::assertNothingSent();
+    });
+});
