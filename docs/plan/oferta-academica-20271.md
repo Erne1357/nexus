@@ -103,7 +103,7 @@ Lo que el procedimiento debe cuidar:
 - **Grupo:** en 15 642 renglones viejos la historia no trae grupo y Nexus lo tiene de la selección. Se conserva.
 - **Activo:** sale del estatus del SII (OF-7). El importador actual solo avisa y no lo cambia.
 - **Tamaño:** la historia pesa 245 MB y la subida acepta 20 MB. Comprimida pesa cerca de 15 MB.
-- **Por confirmar:** si lo inscrito en un periodo cerrado y sin calificación sigue cursando. K3 dice que no pasa al kárdex; en el ensayo se conservó lo que Nexus ya tenía.
+- **Sin calificar:** lo inscrito en el periodo cerrado y sin calificación (735, casi todo residencias) se conserva y se muestra «Sin calificar», no como reprobado (confirmado el 29 de diciembre de 2026). El ensayo conservó las 706 que Nexus ya tenía; el procedimiento debe agregar las que falten.
 
 La `seleccion_materias` que llegó es de 20263. Los inscritos por grupo (1.234) necesitan la de 20271.
 

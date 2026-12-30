@@ -13,7 +13,8 @@
                     <span class="font-mono font-semibold">{{ $primary }}@if ($secondary !== null)<span class="block text-xs font-normal text-neutral" title="Clave del TecNM" data-secondary-code>{{ $secondary }}</span>@endif</span>
                     <span>{{ $row->subject->name }}</span>
                     <span class="text-right font-mono tabular-nums max-md:hidden">{{ $row->grade_label }}</span>
-                    <x-core::status-badge :tone="$row->result->tone()" :label="$row->result->label()" />
+                    @php($badge = $record->badgeFor($row))
+                    <x-core::status-badge :tone="$badge['tone']" :label="$badge['label']" :icon="$badge['icon']" />
                     <span class="text-neutral max-md:col-span-3">{{ $row->attempt_label }}</span>
                 </div>
             @endforeach

@@ -5,6 +5,7 @@ use App\Modules\Academic\Models\Specialty;
 use App\Modules\Academic\Models\StudyPlan;
 use App\Modules\Academic\Models\StudyPlanSubjectPending;
 use App\Modules\Academic\Models\Subject;
+use App\Modules\Core\Enums\StatusTone;
 use App\Modules\Core\Models\Campus;
 use App\Modules\Students\Actions\RefreshStudentProgress;
 use App\Modules\Students\Enums\SubjectStanding;
@@ -102,6 +103,30 @@ it('guarda el periodo en curso hasta el siguiente recálculo del avance, que cor
     app(RefreshStudentProgress::class)->handle();
 
     expect(cellOf(recordOf($this->student), 'C')->standing)->toBe(SubjectStanding::SinCalificar);
+});
+
+it('un periodo con la mitad o más de sus materias con resultado ya cerró: lo que sigue sin calificación está sin calificar', function () {
+    recordKardex($this->student, $this->subjects['C'], 'cursando', '20263');
+    recordKardex($this->student, $this->subjects['A'], 'aprobada', '20263', 1, 90);
+
+    $record = recordOf($this->student);
+    $row = collect($record->kardex[0]['records'])->firstWhere('subject_id', $this->subjects['C']->id);
+
+    expect(cellOf($record, 'C')->standing)->toBe(SubjectStanding::SinCalificar)
+        ->and($record->taking)->toBe(0)
+        ->and($record->badgeFor($row))->toBe(['tone' => StatusTone::Warning, 'label' => 'Sin calificar', 'icon' => 'o-question-mark-circle']);
+});
+
+it('un periodo con menos de la mitad de sus materias con resultado sigue en curso', function () {
+    recordKardex($this->student, $this->subjects['C'], 'cursando', '20263');
+    recordKardex($this->student, $this->subjects['D'], 'cursando', '20263');
+    recordKardex($this->student, $this->subjects['A'], 'aprobada', '20263', 1, 90);
+
+    $record = recordOf($this->student);
+    $row = collect($record->kardex[0]['records'])->firstWhere('subject_id', $this->subjects['C']->id);
+
+    expect(cellOf($record, 'C')->standing)->toBe(SubjectStanding::Cursando)
+        ->and($record->badgeFor($row)['label'])->toBe('Cursando');
 });
 
 it('una materia reprobada muestra su última oportunidad, y la del curso especial ya no cuenta para seleccionar', function () {

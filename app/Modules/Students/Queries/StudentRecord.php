@@ -3,7 +3,10 @@
 namespace App\Modules\Students\Queries;
 
 use App\Modules\Academic\Queries\SubjectAliasQuery;
+use App\Modules\Core\Enums\StatusTone;
 use App\Modules\Core\Support\SemesterGrid;
+use App\Modules\Students\Enums\KardexResult;
+use App\Modules\Students\Enums\SubjectStanding;
 use App\Modules\Students\Models\KardexRecord;
 use App\Modules\Students\Models\Student;
 
@@ -26,6 +29,7 @@ final readonly class StudentRecord
      * @param  list<array{term: string|null, label: string, records: list<KardexRecord>}>  $kardex  primero lo que no tiene periodo y luego del periodo más antiguo al más reciente
      * @param  list<array{id: string, code: string, name: string, credits: int, accredited: bool}>  $unplaced  las materias de su plan que esperan semestre en «Por validar» (D18), por su renglón del SII y luego por clave, y si las acreditó
      * @param  list<string>  $availableIds  materias que su avance ya le deja cursar (las que cuentan en `$selectable`, junto con su estado)
+     * @param  string|null  $termInProgress  el periodo en curso de su campus (TermInProgressQuery)
      * @param  array<string, string>  $siiCodes  materia → su clave del SII en el plan del alumno, solo si difiere de la de Nexus (D8-bis)
      */
     public function __construct(
@@ -45,7 +49,23 @@ final readonly class StudentRecord
         public array $unplaced = [],
         public array $siiCodes = [],
         public array $availableIds = [],
+        public ?string $termInProgress = null,
     ) {}
+
+    /**
+     * La insignia de un renglón del kárdex: su resultado, salvo lo que quedó cursando en un periodo ya cerrado, que
+     * está «Sin calificar» como en la retícula (SubjectStanding).
+     *
+     * @return array{tone: StatusTone, label: string, icon: string|null}
+     */
+    public function badgeFor(KardexRecord $row): array
+    {
+        $ungraded = $row->result === KardexResult::Cursando && $this->termInProgress !== null && $row->term_code < $this->termInProgress;
+
+        return $ungraded
+            ? ['tone' => StatusTone::Warning, 'label' => SubjectStanding::SinCalificar->label(), 'icon' => SubjectStanding::SinCalificar->icon()]
+            : ['tone' => $row->result->tone(), 'label' => $row->result->label(), 'icon' => null];
+    }
 
     /**
      * La retícula acomodada en la cuadrícula de Core: columnas por semestre, el tronco común arriba y una banda por especialidad.
