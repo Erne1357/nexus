@@ -37,11 +37,14 @@
 @php($canMark = $current['canMark'])
 {{-- CV19 en bloque: «Inhabilitar N» si la página tiene a alguien que este usuario inhabilita. --}}
 @php($canDisable = $isTeachers && in_array(null, array_column($teacherRows, 'disableReason'), true))
+{{-- CV26: «Solicitar baja de N» para quien las pide; las casillas sirven también para eso. --}}
+@php($canRequest = $isTeachers && in_array(true, array_column($teacherRows, 'canRequest'), true))
 <div
     x-data="catalogReviewList({ teachers: @js($isTeachers), domain: @js($emailDomain) })"
     x-on:keydown.window="onKey($event)"
     x-on:click="openEmailFrom($event)"
     x-on:review-teachers-disabled.window="selected = selected.filter((id) => ! $event.detail.ids.includes(id))"
+    x-on:review-teachers-requested.window="selected = selected.filter((id) => ! $event.detail.ids.includes(id))"
     data-pending="{{ json_encode($pendingIds) }}"
     data-can-mark="{{ $canMark ? 'true' : 'false' }}"
     wire:key="review-list-{{ $catalogValue }}-{{ $canMark ? 'marca' : 'lee' }}"
@@ -180,7 +183,7 @@
                 <table class="table [&_td]:px-3 [&_td]:py-2.5 [&_th]:px-3" data-testid="review-table">
                     <thead class="bg-secondary/40 text-[11.5px] font-medium uppercase tracking-[0.09em] text-secondary-muted">
                         <tr>
-                            @if ($canMark || $canDisable)
+                            @if ($canMark || $canDisable || $canRequest)
                                 <th class="w-1">
                                     @if ($canMark && $pagePending > 0)
                                         <input type="checkbox" class="checkbox checkbox-sm" aria-label="Elegir los {{ $pagePending }} por revisar de esta página" data-testid="select-page"
@@ -231,7 +234,7 @@
                             @php($key = $record->code ?? $record->rfc)
                             @php($isReviewed = isset($marks[$record->id]))
                             @php($isPending = $record->is_active && ! $isReviewed)
-                            @php($canChoose = ($canMark && $isPending) || (isset($teacherRows[$record->id]) && $teacherRows[$record->id]['disableReason'] === null))
+                            @php($canChoose = ($canMark && $isPending) || (isset($teacherRows[$record->id]) && ($teacherRows[$record->id]['disableReason'] === null || ($teacherRows[$record->id]['canRequest'] && $record->is_active))))
                             <tr
                                 wire:key="row-{{ $record->id }}"
                                 data-row="{{ $record->id }}"
@@ -241,7 +244,7 @@
                                 x-bind:class="isSelected('{{ $record->id }}') && 'bg-primary/5'"
                                 @class(['border-base-300 outline-primary focus-visible:outline-2 focus-visible:-outline-offset-2', 'text-neutral' => ! $record->is_active])
                             >
-                                @if ($canMark || $canDisable)
+                                @if ($canMark || $canDisable || $canRequest)
                                     <td class="w-1">
                                         @if ($canChoose)
                                             <input type="checkbox" class="checkbox checkbox-sm" aria-label="Elegir {{ $key }}" data-testid="select-{{ $key }}"
@@ -324,7 +327,7 @@
                     @php($isReviewed = isset($marks[$record->id]))
                     @php($isPending = ($record->is_active || ($planRows[$record->id]['required'] ?? false)) && ! $isReviewed)
                     @php($canPick = $isPending && ($planRows[$record->id]['pending'] ?? 0) === 0)
-                    @php($canChoose = ($canMark && $canPick) || (isset($teacherRows[$record->id]) && $teacherRows[$record->id]['disableReason'] === null))
+                    @php($canChoose = ($canMark && $canPick) || (isset($teacherRows[$record->id]) && ($teacherRows[$record->id]['disableReason'] === null || ($teacherRows[$record->id]['canRequest'] && $record->is_active))))
                     <li wire:key="record-card-{{ $record->id }}" x-bind:class="isSelected('{{ $record->id }}') && 'bg-primary/5'" @class(['grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1 px-3 py-3', 'text-neutral' => ! $record->is_active])>
                         <div class="pt-0.5">
                             @if ($canChoose)
@@ -392,7 +395,7 @@
             </ul>
         @endif
 
-        @if ($canMark || $canDisable)
+        @if ($canMark || $canDisable || $canRequest)
             <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-b-box border-t border-base-300 bg-base-200 px-4 py-2.5 shadow-float" role="region" aria-label="Selección" x-show="selected.length > 0" x-cloak data-testid="selection-bar">
                 <span class="text-sm" aria-live="polite"><b class="font-mono font-semibold" x-text="selected.length"></b> <span x-text="selected.length === 1 ? 'elegido' : 'elegidos'"></span></span>
                 <button type="button" class="link text-sm font-medium underline-offset-4" x-show="selected.length < pendingAll().length" x-on:click="chooseAllPending()" data-testid="choose-all-pending">Elegir los {{ count($pendingIds) }} por revisar</button>
@@ -402,6 +405,12 @@
                         <button type="button" class="btn btn-error btn-soft btn-sm max-md:h-11 max-md:flex-1" x-on:click="$wire.askDisableSelected([...selected])" data-testid="disable-selected">
                             <x-icon name="o-no-symbol" class="h-4 w-4" aria-hidden="true" />
                             <span x-text="'Inhabilitar ' + selected.length">Inhabilitar</span>
+                        </button>
+                    @endif
+                    @if ($canRequest)
+                        <button type="button" class="btn btn-outline btn-sm max-md:h-11 max-md:flex-1" x-on:click="$wire.askRequestSelected([...selected])" data-testid="request-selected">
+                            <x-icon name="o-paper-airplane" class="h-4 w-4" aria-hidden="true" />
+                            <span x-text="'Solicitar baja de ' + selected.length">Solicitar baja</span>
                         </button>
                     @endif
                     @if ($canMark)
@@ -492,6 +501,24 @@
                 <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
                     <x-button label="Cancelar" class="max-sm:h-11" wire:click="cancelDischarge" />
                     <x-button :label="$discharging['button'] ?? 'Desasignar'" icon="o-user-minus" class="btn-error max-sm:h-11" wire:click="dischargeTeacher" spinner="dischargeTeacher" data-testid="confirm-discharge" />
+                </div>
+            </x-slot:actions>
+        </x-modal>
+
+        <x-modal wire:model="showRequest" :title="count($requestIds) === 1 ? 'Solicitar baja'.($requestName !== null ? ' de '.$requestName : '') : 'Solicitar baja de '.count($requestIds).' docentes'" box-class="max-w-lg" separator data-testid="request-modal">
+            <div class="space-y-4 text-sm">
+                @error('request')
+                    <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft text-sm" :title="$message" data-testid="request-error" />
+                @enderror
+                <x-select label="Motivo" wire:model="requestReason" :options="$requestReasons" placeholder="Elija el motivo" placeholder-value="" data-testid="request-reason" />
+                <x-textarea label="Comentario" wire:model="requestComment" rows="2" maxlength="1000" hint="Obligatorio con «Otro»" />
+                <p class="text-neutral">El docente no cambia todavía: queda revisado con la observación «Solicitud de baja».</p>
+            </div>
+
+            <x-slot:actions>
+                <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+                    <x-button label="Cancelar" class="max-sm:h-11" wire:click="cancelRequest" />
+                    <x-button label="Enviar solicitud" icon="o-paper-airplane" class="btn-primary max-sm:h-11" wire:click="sendRequests" spinner="sendRequests" data-testid="send-request" />
                 </div>
             </x-slot:actions>
         </x-modal>

@@ -87,6 +87,17 @@
             />
         @endif
 
+        {{-- CV26: quien no hace las bajas las pide a Recursos Humanos. --}}
+        @if ($teachers && ! $viewOnly && ! $inactive && $row['canRequest'])
+            <div role="separator" class="my-1 border-t border-base-300"></div>
+            <x-core::row-menu-item
+                label="Solicitar baja"
+                wire:click="askRequest('{{ $record->id }}')"
+                :spinner="'askRequest(\''.$record->id.'\')'"
+                :data-testid="$inTable ? 'request-discharge-'.$code : null"
+            />
+        @endif
+
         {{-- CV25: a la jefatura no se le muestran las bajas; las hacen Recursos Humanos, la Subdirección y el admin. --}}
         @if ($teachers && ! $viewOnly && ! $inactive && ($row['canDischarge'] || $row['canDisable']))
             <div role="separator" class="my-1 border-t border-base-300"></div>

@@ -70,12 +70,12 @@ it('el correo lleva el encabezado nexus_dispatch', function () {
     }
 });
 
-it('el registro de los módulos reales tiene exactamente los 24 envíos de la spec', function () {
+it('el registro de los módulos reales tiene exactamente los 25 envíos de la spec', function () {
     $keys = array_map(fn ($dispatch) => $dispatch->key, app(MailDispatchRegistry::class)->all());
     sort($keys);
 
     $expected = [
-        'academic_load.republished', 'catalog_validation.opened', 'catalog_validation.reminder', 'catalog_validation.teacher_invitation',
+        'academic_load.republished', 'catalog_validation.opened', 'catalog_validation.reminder', 'catalog_validation.teacher_change_notice', 'catalog_validation.teacher_invitation',
         'core.access_invitation', 'core.email_changed', 'core.mail_test', 'core.password_reset_admin', 'core.password_reset_self', 'core.temporary_credentials',
         'faculty.invitation_on_email_change', 'staffing.change_alternative_moves_group', 'staffing.change_moved_teacher_groups',
         'staffing.selection_access_held', 'staffing.selection_cancelled', 'staffing.selection_extra_round', 'staffing.selection_finished_pending',
@@ -83,5 +83,5 @@ it('el registro de los módulos reales tiene exactamente los 24 envíos de la sp
         'staffing.selection_turn_starting', 'staffing.teacher_assignment_changed', 'students.credential_request',
     ];
 
-    expect($keys)->toBe($expected)->toHaveCount(24);
+    expect($keys)->toBe($expected)->toHaveCount(25);
 });

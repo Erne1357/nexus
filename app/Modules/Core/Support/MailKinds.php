@@ -18,6 +18,7 @@ final class MailKinds
         'UserEmailChanged' => 'Aviso de cambio de correo',
         'MailAccountTest' => 'Correo de prueba de la cuenta de envío',
         'CatalogReviewsPending' => 'Validación de catálogos pendiente',
+        'TeacherChangeNotice' => 'Cambio de docente avisado por un jefe',
         'CredentialRequestUpdated' => 'Solicitud de credencial',
         'LoadRepublished' => 'Carga republicada',
         'ChangeAlternativeMovesCareerGroup' => 'Grupo movido por una solicitud de cambio',

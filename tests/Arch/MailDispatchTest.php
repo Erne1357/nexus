@@ -35,8 +35,8 @@ arch('toda notificación con toMail implementa HasMailDispatch')
     ->expect(fn () => array_keys(mailNotificationSources()))
     ->each->toImplement(HasMailDispatch::class);
 
-it('los 18 avisos con correo son los que se conocen', function () {
-    expect(mailNotificationSources())->toHaveCount(18);
+it('los 19 avisos con correo son los que se conocen', function () {
+    expect(mailNotificationSources())->toHaveCount(19);
 });
 
 /**

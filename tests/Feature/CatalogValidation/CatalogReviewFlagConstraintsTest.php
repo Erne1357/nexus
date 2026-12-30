@@ -3,6 +3,8 @@
 use App\Modules\Academic\Models\Subject;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewFlag;
+use App\Modules\CatalogValidation\Enums\TeacherRequest;
+use App\Modules\CatalogValidation\Enums\TeacherRequestReason;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\Core\Models\User;
@@ -62,3 +64,29 @@ it('la revisión guarda su foto como una lista de registros', function () {
     expect($review->snapshot)->toBe($snapshot)
         ->and(CatalogReview::factory()->create()->fresh()->snapshot)->toBeNull();
 });
+
+it('CV26: acepta las dos solicitudes con su motivo y su comentario', function () {
+    $discharge = CatalogReviewFlag::factory()->create(['request' => TeacherRequest::Discharge, 'request_reason' => TeacherRequestReason::Retirement]);
+    $position = CatalogReviewFlag::factory()->create(['request' => TeacherRequest::MissingPosition, 'flag' => ReviewFlag::MissingData, 'comment' => 'Medio tiempo']);
+
+    expect($discharge->fresh()->request)->toBe(TeacherRequest::Discharge)
+        ->and($position->fresh()->label())->toBe('Falta una plaza');
+});
+
+it('CV26: rechaza una solicitud mal formada', function (array $values, string $check) {
+    expect(fn () => CatalogReviewFlag::factory()->create($values))->toThrow(QueryException::class, $check);
+})->with([
+    'baja sin motivo' => [['request' => 'discharge_request'], 'catalog_review_flags_request_reason_present_check'],
+    'motivo sin baja' => [['request_reason' => 'retirement'], 'catalog_review_flags_request_reason_present_check'],
+    'plaza sin comentario' => [['request' => 'missing_position', 'flag' => 'missing_data'], 'catalog_review_flags_request_comment_check'],
+    '«Otro» sin comentario' => [['request' => 'discharge_request', 'request_reason' => 'other'], 'catalog_review_flags_request_comment_check'],
+]);
+
+it('CV26: la base rechaza un motivo o una solicitud que no existen', function (array $values, string $check) {
+    $flag = CatalogReviewFlag::factory()->create();
+
+    expect(fn () => DB::table('catalog_review_flags')->where('id', $flag->id)->update($values))->toThrow(QueryException::class, $check);
+})->with([
+    'solicitud' => [['request' => 'typo'], 'catalog_review_flags_request_check'],
+    'motivo' => [['request_reason' => 'typo', 'request' => 'discharge_request'], 'catalog_review_flags_request_reason_check'],
+]);

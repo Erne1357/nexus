@@ -13,9 +13,12 @@
     @forelse ($editing['flags'] as $item)
         <article wire:key="flag-{{ $item->id }}" @class(['space-y-1.5 rounded-box border p-3 text-sm', 'border-warning/50 bg-warning/10' => $item->resolved_at === null, 'border-base-300 text-neutral' => $item->resolved_at !== null])>
             <p class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <x-core::status-badge :tone="$item->resolved_at === null ? 'warning' : 'neutral'" icon="o-chat-bubble-left-ellipsis" :label="$item->flag->label()" />
+                <x-core::status-badge :tone="$item->resolved_at === null ? 'warning' : 'neutral'" icon="o-chat-bubble-left-ellipsis" :label="$item->label()" />
                 <span>{{ $item->flagger?->name }} · <span class="tabular-nums">{{ $item->created_at->timezone(config('app.timezone'))->translatedFormat('j M Y') }}</span></span>
             </p>
+            @if ($item->request_reason)
+                <p>Motivo: {{ $item->request_reason->label() }}</p>
+            @endif
             @if ($item->comment)
                 <p>{{ $item->comment }}</p>
             @endif

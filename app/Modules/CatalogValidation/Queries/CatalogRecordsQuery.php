@@ -8,7 +8,6 @@ use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Models\StudyPlanSubject;
 use App\Modules\Academic\Queries\StudyPlanFactsQuery;
 use App\Modules\CatalogValidation\Enums\Catalog;
-use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
@@ -426,7 +425,7 @@ final class CatalogRecordsQuery
      * Las observaciones abiertas de los registros dados, por id de registro.
      *
      * @param  SupportCollection<int, string>|list<string>  $ids
-     * @return array<string, list<ReviewFlag>>
+     * @return array<string, list<string>> el nombre de cada una (CV26: la solicitud, si lo es)
      */
     public function openFlags(CatalogReview $review, SupportCollection|array $ids): array
     {
@@ -436,7 +435,7 @@ final class CatalogRecordsQuery
             ->orderBy('created_at')
             ->get()
             ->groupBy('flaggable_id')
-            ->map(fn (SupportCollection $flags): array => $flags->pluck('flag')->all())
+            ->map(fn (SupportCollection $flags): array => $flags->map(fn (CatalogReviewFlag $flag): string => $flag->label())->all())
             ->all();
     }
 

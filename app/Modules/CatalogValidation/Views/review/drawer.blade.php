@@ -150,6 +150,14 @@
                             @empty
                                 <p class="text-sm text-neutral">Sin plazas registradas.</p>
                             @endforelse
+
+                            {{-- CV26: quien no agrega plazas pide la que falta. --}}
+                            @if ($card['canFlag'] && ! ($editing['canAddPosition'] ?? false))
+                                <div class="space-y-2 border-t border-dashed border-base-300 pt-3">
+                                    <x-textarea label="¿Falta una plaza?" wire:model="positionRequest" rows="2" maxlength="1000" hint="Tipo, horas, categoría y desde cuándo" />
+                                    <x-button label="Solicitar plaza" icon="o-paper-airplane" class="btn-outline btn-sm" wire:click="requestPosition" spinner="requestPosition" data-testid="request-position" />
+                                </div>
+                            @endif
                         </div>
                     @endif
 
