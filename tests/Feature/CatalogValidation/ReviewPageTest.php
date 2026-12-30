@@ -1055,6 +1055,8 @@ describe('marcas de revisado (CV7)', function () {
 });
 
 describe('docentes: baja y alta (CV8, CV-S8, CV-S9)', function () {
+    beforeEach(fn () => alsoHeadsHumanResources($this->jefe)); // CV25: las bajas, con Recursos Humanos
+
     it('CV8: el jefe quita a un docente de su departamento desde «Acciones» de la fila, con confirmación', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
 
@@ -1237,6 +1239,7 @@ describe('revisión por registro (opción A)', function () {
     });
 
     it('CV8: la confirmación de la baja dice qué pasa: sin otro departamento queda inactivo; con otro, sigue allá', function () {
+        alsoHeadsHumanResources($this->jefe); // CV25: desasignar es de Recursos Humanos
         $alone = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'ALON800101AA1', 'name' => 'Martha Ríos']);
         $mainHere = Teacher::factory()->adscribedTo($this->sis)->adscribedTo($this->ele, primary: false)->create(['rfc' => 'MAIN800101AA1', 'name' => 'Eduardo Carrasco']);
         $mainThere = Teacher::factory()->adscribedTo($this->ele)->adscribedTo($this->sis, primary: false)->create(['rfc' => 'ELSE800101AA1', 'name' => 'Leticia Barraza']);
@@ -1261,6 +1264,7 @@ describe('revisión por registro (opción A)', function () {
     });
 
     it('CV-S8: «Quitar de <departamento>» deshabilitado lleva su motivo escrito en su renglón del menú, no en un tooltip', function () {
+        alsoHeadsHumanResources($this->jefe); // CV25: desasignar es de Recursos Humanos
         Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'BBBB800101BB1', 'user_id' => User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create()->id]);
 
         $item = collect(iterator_to_array(domOf(reviewPage($this->jefe, ['catalogo' => 'teachers'])->html())->querySelectorAll('[role="menuitem"][aria-disabled="true"]')))

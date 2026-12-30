@@ -392,7 +392,12 @@ it('cada excepción sigue siendo necesaria', function (string $key) {
 })->with(array_keys(dimensionExceptions()));
 
 it('todo permiso concedido declara una dimensión que el puesto lleva en su nombramiento', function () {
-    expect(dimensionUncoveredGrants(app(PermissionRegistry::class)))->toBe([]);
+    // CV25: `view_all` es de Recursos Humanos, que ve a los docentes de todo el Tec; la jefatura lo tiene concedido, pero solo
+    // lo aporta la de Recursos Humanos (FacultyPermission::appliesTo()), y el personal, solo el de esa unidad.
+    expect(array_values(array_diff(dimensionUncoveredGrants(app(PermissionRegistry::class)), [
+        'jefe_departamento → faculty.teacher.view_all',
+        'personal → faculty.teacher.view_all',
+    ])))->toBe([]);
 });
 
 it('la guardia de dimensiones detecta una concesión que dejaría una dimensión vacía', function () {

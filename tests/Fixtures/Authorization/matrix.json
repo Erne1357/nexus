@@ -90,6 +90,7 @@
             "core.login_shortcut.view",
             "core.staff_photo.manage",
             "core.unit_staff.appoint",
+            "faculty.teacher.add_position",
             "faculty.teacher.create",
             "faculty.teacher.disable",
             "faculty.teacher.manage_availability",
@@ -97,6 +98,7 @@
             "faculty.teacher.manage_positions",
             "faculty.teacher.update",
             "faculty.teacher.view",
+            "faculty.teacher.view_all",
             "faculty.teacher_department.remove",
             "faculty.teacher_department.remove_last",
             "faculty.teacher_department.set_primary",
@@ -137,7 +139,6 @@
             "faculty.teacher.manage_positions",
             "faculty.teacher.update",
             "faculty.teacher.view",
-            "faculty.teacher_department.remove",
             "faculty.teacher_department.set_primary",
             "faculty.teacher_qualification.manage",
             "scheduling.quota.manage",
@@ -157,6 +158,12 @@
             "core.login_shortcut.manage",
             "core.login_shortcut.view",
             "core.staff_photo.manage",
+            "faculty.teacher.add_position",
+            "faculty.teacher.disable",
+            "faculty.teacher.view",
+            "faculty.teacher.view_all",
+            "faculty.teacher_department.remove",
+            "faculty.teacher_department.remove_last",
             "students.credential_request.manage",
             "students.photo.manage"
         ],
@@ -196,6 +203,7 @@
             "facilities.room.create",
             "facilities.room.update",
             "facilities.room.view",
+            "faculty.teacher.add_position",
             "faculty.teacher.adscribe",
             "faculty.teacher.create",
             "faculty.teacher.deactivate",
@@ -242,11 +250,21 @@
             "students.credential_request.manage",
             "students.photo.manage"
         ],
+        "codes=RECURSOS-HUMANOS,SUB-ACADEMICA": [
+            "faculty.teacher.add_position",
+            "faculty.teacher.disable",
+            "faculty.teacher.view_all",
+            "faculty.teacher_department.remove",
+            "faculty.teacher_department.remove_last"
+        ],
         "codes=SERVICIOS-ESCOLARES": [
             "academic.placement.validate"
         ],
         "codes=SERVICIOS-ESCOLARES,SUB-ACADEMICA": [
             "academic_load.load.export_sii"
+        ],
+        "kinds=departamento_academico;codes=RECURSOS-HUMANOS,SUB-ACADEMICA": [
+            "faculty.teacher.view"
         ],
         "kinds=departamento_academico;codes=SERVICIOS-ESCOLARES,SUB-ACADEMICA": [
             "academic_load.load.export",
@@ -305,15 +323,10 @@
             "faculty.teacher.adscribe",
             "faculty.teacher.create",
             "faculty.teacher.deactivate",
-            "faculty.teacher.disable",
             "faculty.teacher.manage_availability",
             "faculty.teacher.manage_external_loads",
             "faculty.teacher.manage_positions",
             "faculty.teacher.update",
-            "faculty.teacher.view",
-            "faculty.teacher.view_all",
-            "faculty.teacher_department.remove",
-            "faculty.teacher_department.remove_last",
             "faculty.teacher_department.set_primary",
             "faculty.teacher_qualification.manage",
             "faculty.teacher_user.invite",

@@ -67,14 +67,16 @@ it('CV8: sin otra asignación, a un docente ya inactivo solo lo quita del depart
 describe('quién da de baja y quién agrega', function () {
     beforeEach(function () {
         $this->jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
+        $this->rh = humanResourcesUser();
         $this->teacher = Teacher::factory()->adscribedTo($this->sc)->create(['user_id' => User::factory()->create()->id]);
         $this->adscription = $this->teacher->adscriptions()->sole();
     });
 
-    it('CV8: el jefe del departamento da de baja a un docente de su departamento; el de otro, no', function () {
+    it('CV8, CV25: Recursos Humanos da de baja; las jefaturas, no', function () {
         $other = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ii->id])->create();
 
-        expect($this->jefe->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeTrue()
+        expect($this->rh->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeTrue()
+            ->and($this->jefe->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeFalse()
             ->and($other->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeFalse();
     });
 
@@ -82,7 +84,7 @@ describe('quién da de baja y quién agrega', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sc)->create(['user_id' => $staff($this)->id]);
         $adscription = $teacher->adscriptions()->sole();
 
-        expect($this->jefe->can('removeAdscription', [Teacher::class, $adscription]))->toBeFalse()
+        expect($this->rh->can('removeAdscription', [Teacher::class, $adscription]))->toBeFalse()
             ->and(User::factory()->admin()->create()->can('removeAdscription', [Teacher::class, $adscription]))->toBeTrue()
             ->and(User::factory()->withRole(Role::Subdireccion)->create()->can('removeAdscription', [Teacher::class, $adscription]))->toBeTrue();
     })->with([
@@ -90,13 +92,13 @@ describe('quién da de baja y quién agrega', function () {
         'coordinador' => fn ($test) => User::factory()->withRole(Role::Coordinador, ['campus_id' => Campus::factory()->create()->id, 'career_id' => careerKey(21)])->create(),
     ]);
 
-    it('la última asignación solo la quita el jefe de departamento; el jefe de proyecto docente, si le queda otro departamento (confirmado)', function () {
+    it('CV25: la última asignación la quitan Recursos Humanos y la Subdirección; el jefe de proyecto docente ya no desasigna', function () {
         $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['campus_id' => Campus::factory()->create()->id, 'department_id' => $this->sc->id])->create();
         $twoDepartments = Teacher::factory()->adscribedTo($this->ii)->adscribedTo($this->sc, primary: false)->create();
 
-        expect($jpd->can('removeAdscription', [Teacher::class, $twoDepartments->adscriptions()->where('department_id', $this->sc->id)->sole()]))->toBeTrue()
+        expect($jpd->can('removeAdscription', [Teacher::class, $twoDepartments->adscriptions()->where('department_id', $this->sc->id)->sole()]))->toBeFalse()
             ->and($jpd->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeFalse()
-            ->and($this->jefe->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeTrue()
+            ->and($this->rh->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeTrue()
             ->and(User::factory()->withRole(Role::Subdireccion)->create()->can('removeAdscription', [Teacher::class, $this->adscription]))->toBeTrue();
     });
 

@@ -10,8 +10,9 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherPosition;
 
 /*
-| Ficha del docente en el navegador: el jefe de Sistemas y Computación entra a Docentes, abre la ficha
-| de un docente, agrega una plaza en el modal y ve sus horas base del periodo actualizadas.
+| Ficha del docente en el navegador: alguien de Recursos Humanos entra a Docentes, abre la ficha de un docente,
+| agrega una plaza en el modal (CV25) y ve sus horas base del periodo actualizadas. El jefe de Sistemas y
+| Computación no abre la ficha de un docente de otro departamento.
 */
 
 beforeEach(function () {
@@ -22,11 +23,12 @@ beforeEach(function () {
 
     User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])
         ->create(['username' => 'jefe.sc', 'name' => 'Julia Jefa']);
+    User::factory()->withRole(Role::Personal, ['org_unit_id' => humanResourcesUnit()->id])->create(['username' => 'rh']);
 });
 
-it('el jefe de SC abre la ficha, agrega una plaza y ve las horas base actualizadas', function () {
+it('CV25: Recursos Humanos abre la ficha, agrega una plaza y ve las horas base actualizadas', function () {
     visit(route('login', absolute: false))
-        ->fill('username', 'jefe.sc')
+        ->fill('username', 'rh')
         ->fill('password', 'password')
         ->press('Entrar')
         ->navigate(route('faculty.teachers', absolute: false))

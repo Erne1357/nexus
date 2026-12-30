@@ -258,6 +258,7 @@ final class PermissionCatalogQuery
                 OrgTree::ACADEMIC => 'la Subdirección Académica',
                 OrgTree::SCHOOL_SERVICES => 'Servicios Escolares',
                 OrgTree::COMMUNICATION => 'Comunicación y Difusión',
+                OrgTree::HUMAN_RESOURCES => 'Recursos Humanos',
                 default => $code,
             }, $applies->codes),
         ];

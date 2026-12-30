@@ -30,14 +30,14 @@ function mailViewerOnly(): User
     return User::factory()->admin()->create();
 }
 
-it('lista los 24 envíos agrupados por área, todos apagados al inicio', function () {
+it('lista los 25 envíos agrupados por área, todos apagados al inicio', function () {
     $total = count($this->registry->all());
     $page = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
         ->call('showTab', 'dispatches')
         ->assertSee("0 de {$total} encendidos")
         ->assertSee('Información de '.$this->registry->get('core.access_invitation')->name);
 
-    expect($total)->toBe(24);
+    expect($total)->toBe(25);
 
     foreach ($this->registry->areas() as $area => $dispatches) {
         $page->assertSee($area)->assertSee('0 de '.count($dispatches).' encendidos');
@@ -54,7 +54,7 @@ it('quien administra la cuenta de envío enciende un envío y queda en bitácora
     $page = Livewire::actingAs($this->admin)->test('core::pages.mail-and-queues')
         ->call('showTab', 'dispatches')
         ->call('toggle', $dispatch->key, true)
-        ->assertSee('1 de 24 encendidos');
+        ->assertSee('1 de 25 encendidos');
 
     expect(lastToastOf($page)['title'])->toBe('Encendiste el envío «'.$dispatch->name.'»');
 

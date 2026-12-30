@@ -86,7 +86,26 @@ describe('DisableReviewTeacher', function () {
     });
 });
 
+describe('CV25: la jefatura sola ya no inhabilita ni desasigna', function () {
+    it('no ve las bajas en «Acciones» ni en la barra, y pedirlas a mano es 403', function () {
+        $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
+
+        $page = disablePage()->assertDontSee('Desasignar de Sistemas y Computación')
+            ->assertDontSeeHtml('askDisable')->assertDontSeeHtml('askDischarge')
+            ->assertDontSeeHtml('data-testid="disable-selected"');
+
+        $page->call('askDisableSelected', [$teacher->id])->assertForbidden();
+        disablePage()->call('askDisable', $teacher->id, 'unknown')->assertForbidden();
+        disablePage()->call('askDischarge', $teacher->id)->assertForbidden();
+        disablePage()->call('disableSelected')->assertForbidden();
+
+        expect($teacher->fresh()->is_active)->toBeTrue();
+    });
+});
+
 describe('la revisión de docentes (CV19)', function () {
+    beforeEach(fn () => alsoHeadsHumanResources($this->jefe));
+
     it('el menú «Acciones» trae «Desasignar de <departamento>», «Inhabilitar» y «Fallecido», y ya no «Quitar de»', function () {
         Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
 
@@ -193,6 +212,8 @@ describe('DisableReviewTeachers (CV19, en bloque)', function () {
 });
 
 describe('«Inhabilitar N» en la revisión de docentes (CV19)', function () {
+    beforeEach(fn () => alsoHeadsHumanResources($this->jefe));
+
     it('CV19: un docente activo ya revisado también se elige y la barra de selección trae «Inhabilitar»', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create(['rfc' => 'AAAA800101AA1']);
         app(MarkRecordsReviewed::class)->handle($this->review, [$teacher->id], $this->jefe);
@@ -236,7 +257,7 @@ describe('«Inhabilitar N» en la revisión de docentes (CV19)', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sis)->create();
         $other = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ele->id])->create();
 
-        disablePage($other)->call('askDisableSelected', [$teacher->id])->call('disableSelected');
+        disablePage($other)->call('askDisableSelected', [$teacher->id])->assertForbidden();
 
         expect($teacher->fresh()->is_active)->toBeTrue();
     });

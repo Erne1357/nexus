@@ -56,7 +56,7 @@ final class ResolveFlag
                     'attributes' => ['resolved_at' => $flag->resolved_at->toIso8601String(), 'resolved_by' => $actor->getKey(), 'resolution_note' => $note],
                     'old' => ['resolved_at' => null, 'resolved_by' => null, 'resolution_note' => null],
                 ])
-                ->log("Resolvió la observación «{$flag->flag->label()}» en {$flag->review->title}");
+                ->log("Resolvió la observación «{$flag->label()}» en {$flag->review->title}");
 
             CatalogReviewFlagResolved::dispatch($flag);
 

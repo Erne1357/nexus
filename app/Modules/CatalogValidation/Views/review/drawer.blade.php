@@ -118,7 +118,7 @@
                         <div class="space-y-3 border-t border-base-300 pt-4" data-testid="teacher-positions">
                             <div class="flex items-center justify-between gap-2">
                                 <h4 class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Plazas</h4>
-                                @if ($editing['canPositions'] ?? false)
+                                @if ($editing['canAddPosition'] ?? false)
                                     <x-button label="Agregar plaza" icon="o-plus" class="btn-sm btn-ghost" wire:click="addPositionRow" data-testid="add-position" />
                                 @endif
                             </div>
@@ -150,6 +150,14 @@
                             @empty
                                 <p class="text-sm text-neutral">Sin plazas registradas.</p>
                             @endforelse
+
+                            {{-- CV26: quien no agrega plazas pide la que falta. --}}
+                            @if ($card['canFlag'] && ! ($editing['canAddPosition'] ?? false))
+                                <div class="space-y-2 border-t border-dashed border-base-300 pt-3">
+                                    <x-textarea label="¿Falta una plaza?" wire:model="positionRequest" rows="2" maxlength="1000" hint="Tipo, horas, categoría y desde cuándo" />
+                                    <x-button label="Solicitar plaza" icon="o-paper-airplane" class="btn-outline btn-sm" wire:click="requestPosition" spinner="requestPosition" data-testid="request-position" />
+                                </div>
+                            @endif
                         </div>
                     @endif
 

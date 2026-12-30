@@ -36,6 +36,11 @@ final class OrgTree
     public const string SCHOOL_SERVICES = 'SERVICIOS-ESCOLARES';
 
     /**
+     * El Departamento de Recursos Humanos (CV25): su jefe y su personal dan de baja docentes y les agregan plazas.
+     */
+    public const string HUMAN_RESOURCES = 'RECURSOS-HUMANOS';
+
+    /**
      * El Departamento de Comunicación y Difusión (CO-01): su jefa y su personal manejan los avisos y los atajos de la
      * pantalla de acceso y las fotos; los permisos de esas pantallas aplican a esta clave.
      */

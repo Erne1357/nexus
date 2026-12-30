@@ -23,7 +23,10 @@
                 <ul class="divide-y divide-base-300">
                     @foreach ($recordFlags as $flag)
                         <li wire:key="flag-{{ $flag->id }}" class="space-y-1.5 py-2 first:pt-0 last:pb-0" data-testid="drawer-flag-{{ $flag->id }}">
-                            <x-core::status-badge tone="warning" icon="o-chat-bubble-left-ellipsis" :label="$flag->flag->label()" />
+                            <x-core::status-badge tone="warning" icon="o-chat-bubble-left-ellipsis" :label="$flag->label()" />
+                            @if ($flag->request_reason)
+                                <p class="text-sm">Motivo: {{ $flag->request_reason->label() }}</p>
+                            @endif
                             @if ($flag->comment)
                                 <p class="text-sm">{{ $flag->comment }}</p>
                             @endif

@@ -3,9 +3,12 @@
 namespace App\Modules\Faculty\Enums;
 
 use App\Modules\Core\Authorization\Dimension;
+use App\Modules\Core\Authorization\LimitsStaffUnit;
+use App\Modules\Core\Authorization\OrgTree;
 use App\Modules\Core\Authorization\Permission;
 use App\Modules\Core\Authorization\ReadsByAction;
 use App\Modules\Core\Authorization\UnitApplicability;
+use App\Modules\Core\Enums\OrgUnitKind;
 
 /**
  * Permisos del módulo Faculty: docentes, sus asignaciones, su experiencia académica y sus usuarios. La clave es
@@ -15,7 +18,7 @@ use App\Modules\Core\Authorization\UnitApplicability;
  * confirmada el 30 de octubre de 2026 de que la Subdirección ve y administra a todo docente. El directivo, que solo lo
  * tiene para leer, no administra a nadie (AZ-03).
  */
-enum FacultyPermission: string implements Permission
+enum FacultyPermission: string implements LimitsStaffUnit, Permission
 {
     use ReadsByAction;
 
@@ -29,6 +32,7 @@ enum FacultyPermission: string implements Permission
     case TeacherAdscribe = 'faculty.teacher.adscribe';
     case TeacherDeactivate = 'faculty.teacher.deactivate';
     case TeacherDisable = 'faculty.teacher.disable';
+    case TeacherAddPosition = 'faculty.teacher.add_position';
     case TeacherQualificationManage = 'faculty.teacher_qualification.manage';
     case TeacherDepartmentRemove = 'faculty.teacher_department.remove';
     case TeacherDepartmentRemoveLast = 'faculty.teacher_department.remove_last';
@@ -45,6 +49,7 @@ enum FacultyPermission: string implements Permission
             self::TeacherCreate => 'Dar de alta docentes',
             self::TeacherUpdate => 'Editar los datos de un docente',
             self::TeacherManagePositions => 'Administrar las plazas de un docente',
+            self::TeacherAddPosition => 'Agregar plazas a un docente',
             self::TeacherManageAvailability => 'Administrar la disponibilidad de un docente',
             self::TeacherManageExternalLoads => 'Administrar la carga académica en otra modalidad de un docente',
             self::TeacherAdscribe => 'Asignar a un docente que ya existe',
@@ -70,6 +75,7 @@ enum FacultyPermission: string implements Permission
             self::TeacherManageAvailability,
             self::TeacherManageExternalLoads,
             self::TeacherDisable,
+            self::TeacherAddPosition,
             self::TeacherQualificationManage,
             self::TeacherDepartmentRemove,
             self::TeacherDepartmentRemoveLast,
@@ -85,10 +91,37 @@ enum FacultyPermission: string implements Permission
     }
 
     /**
-     * Lo académico (AZ-02, AZ-S16): a los departamentos académicos y a la Subdirección Académica.
+     * Lo académico (AZ-02, AZ-S16): a los departamentos académicos y a la Subdirección Académica. Lo de bajas y plazas
+     * nuevas (CV25, confirmado el 30 de diciembre de 2026) no es de la jefatura de un departamento académico: aplica a la
+     * Subdirección Académica y a Recursos Humanos, sin el tipo `DepartamentoAcademico`. Recursos Humanos además ve a los
+     * docentes.
      */
     public function appliesTo(): ?UnitApplicability
     {
-        return UnitApplicability::academic();
+        return match ($this) {
+            self::TeacherDisable,
+            self::TeacherDepartmentRemove,
+            self::TeacherDepartmentRemoveLast,
+            self::TeacherAddPosition,
+            self::TeacherViewAll => UnitApplicability::of(codes: [OrgTree::ACADEMIC, OrgTree::HUMAN_RESOURCES]),
+            self::TeacherView => UnitApplicability::of([OrgUnitKind::DepartamentoAcademico], [OrgTree::ACADEMIC, OrgTree::HUMAN_RESOURCES]),
+            default => UnitApplicability::academic(),
+        };
+    }
+
+    /**
+     * El `personal` solo aporta lo de Recursos Humanos desde Recursos Humanos (CV25).
+     */
+    public function staffUnitCode(): ?string
+    {
+        return match ($this) {
+            self::TeacherViewAll,
+            self::TeacherView,
+            self::TeacherDisable,
+            self::TeacherDepartmentRemove,
+            self::TeacherDepartmentRemoveLast,
+            self::TeacherAddPosition => OrgTree::HUMAN_RESOURCES,
+            default => null,
+        };
     }
 }

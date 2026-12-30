@@ -3,7 +3,6 @@
 use App\Modules\Academic\Models\Department;
 use App\Modules\Academic\Queries\DepartmentQuery;
 use App\Modules\Core\Authorization\Actor;
-use App\Modules\Core\Authorization\Target;
 use App\Modules\Core\Livewire\Concerns\ReturnsToValidation;
 use App\Modules\Core\Queries\PositionMailboxQuery;
 use App\Modules\Faculty\Actions\AddAdscription;
@@ -18,6 +17,7 @@ use App\Modules\Faculty\Jobs\ProvisionTeacherUsersJob;
 use App\Modules\Faculty\Livewire\Concerns\EditsInstitutionalEmail;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\TeacherQuery;
+use App\Modules\Faculty\Rules\HumanResourcesReach;
 use App\Modules\Faculty\Rules\TeacherRfc;
 use App\Modules\Faculty\Rules\TeacherRules;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -439,6 +439,7 @@ new #[Title('Docentes')] class extends Component
     {
         $actions = [];
         $queries = app(TeacherQuery::class);
+        $reach = app(HumanResourcesReach::class);
         $staff = $queries->staffUserIds($teachers->getCollection()->pluck('user_id')->filter()->values()->all());
         $canDeactivate = $context->allows(FacultyPermission::TeacherDeactivate);
 
@@ -446,7 +447,7 @@ new #[Title('Docentes')] class extends Component
             $removals = [];
 
             foreach ($teacher->adscriptions as $adscription) {
-                if (! $context->allows(FacultyPermission::TeacherDepartmentRemove, Target::of(unit: $adscription->department_id))) {
+                if (! $reach->covers($context, FacultyPermission::TeacherDepartmentRemove, $adscription->department_id)) {
                     continue;
                 }
 
@@ -459,7 +460,7 @@ new #[Title('Docentes')] class extends Component
                     'reason' => match (true) {
                         $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No te puedes desasignar a ti mismo de un departamento.',
                         $teacher->user_id !== null && isset($staff[$teacher->user_id]) && ! $canDeactivate => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
-                        $teacher->adscriptions->count() === 1 && ! $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id)) => 'Es su último departamento: lo desasigna el jefe de departamento.',
+                        $teacher->adscriptions->count() === 1 && ! $reach->covers($context, FacultyPermission::TeacherDepartmentRemoveLast, $adscription->department_id) => 'Es su último departamento: lo desasigna Recursos Humanos.',
                         default => null,
                     },
                 ];

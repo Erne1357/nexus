@@ -36,7 +36,7 @@ final class CatalogReviewFlagResolvedNotice extends NexusNotification
     public function message(object $notifiable): NotificationMessage
     {
         $flag = $this->flag->loadMissing(['review', 'flaggable', 'resolver']);
-        $about = 'Sobre '.ValidationProgressQuery::recordLabel($flag->review->catalog, $flag->flaggable)." («{$flag->flag->label()}»)";
+        $about = 'Sobre '.ValidationProgressQuery::recordLabel($flag->review->catalog, $flag->flaggable)." («{$flag->label()}»)";
 
         return new NotificationMessage(
             title: 'Se resolvió tu observación',

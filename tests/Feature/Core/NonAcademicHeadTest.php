@@ -31,7 +31,18 @@ it('el jefe de una unidad no académica no ve nada académico', function (string
     }
 
     $this->actingAs($head)->get(route('academic.plans.show', $plan))->assertForbidden();
-})->with(['hr', 'division', 'office']);
+})->with(['division', 'office']);
+
+it('CV25: el jefe de Recursos Humanos ve a los docentes y nada más de lo académico', function () {
+    $head = User::factory()->withRole(Role::JefeDepartamento, ['org_unit_id' => $this->hr->id])->create();
+
+    foreach (['academic-load.inbox', 'academic-load.proposal', 'staffing.assign', 'staffing.teacher-loads', 'catalog-validation.review', 'students.index', 'academic.subjects'] as $route) {
+        $this->actingAs($head)->get(route($route))->assertForbidden();
+    }
+
+    $this->actingAs($head)->get(route('faculty.teachers'))->assertOk();
+    Livewire::actingAs($head)->test('core::pages.home')->assertSeeInOrder(['Jefe del Departamento de Recursos Humanos', 'Bajas y plazas de los docentes de todo el Tec.']);
+});
 
 it('el jefe de una unidad no académica ve su título y que su área todavía no tiene funciones', function (string $unit, string $title) {
     $head = User::factory()->withRole(Role::JefeDepartamento, ['org_unit_id' => $this->{$unit}->id])->create();
@@ -41,7 +52,6 @@ it('el jefe de una unidad no académica ve su título y que su área todavía no
         ->assertSeeInOrder([$title, 'Tu área todavía no tiene funciones en Nexus.'])
         ->assertDontSee('Validas los catálogos');
 })->with([
-    ['hr', 'Jefe del Departamento de Recursos Humanos'],
     ['division', 'Jefe de la División de Estudios Profesionales'],
     ['office', 'Titular de la Coordinación General Campus II'],
 ]);

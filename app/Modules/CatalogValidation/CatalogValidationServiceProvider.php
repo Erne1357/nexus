@@ -9,6 +9,8 @@ use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\CatalogValidationPermission;
 use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
+use App\Modules\CatalogValidation\Enums\TeacherRequest;
+use App\Modules\CatalogValidation\Enums\TeacherRequestReason;
 use App\Modules\CatalogValidation\Events\CatalogReviewFlagResolved;
 use App\Modules\CatalogValidation\Events\CatalogReviewValidated;
 use App\Modules\CatalogValidation\Listeners\CreateReviewsForDepartment;
@@ -243,7 +245,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
     {
         return [
             CatalogReview::class => ['status' => ['Estado de la validación', ReviewStatus::class], 'catalog' => ['Catálogo', Catalog::class]],
-            CatalogReviewFlag::class => ['flag' => ['Marca', ReviewFlag::class], 'flagged_by' => 'Marcado por', 'flaggable_id' => 'Registro marcado', 'flaggable_type' => 'Tipo de registro marcado'],
+            CatalogReviewFlag::class => ['flag' => ['Marca', ReviewFlag::class], 'request' => ['Solicitud', TeacherRequest::class], 'request_reason' => ['Motivo de la solicitud', TeacherRequestReason::class], 'flagged_by' => 'Marcado por', 'flaggable_id' => 'Registro marcado', 'flaggable_type' => 'Tipo de registro marcado'],
         ];
     }
 
@@ -264,6 +266,18 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 whenOff: 'No sale el correo. Los docentes no reciben su invitación al validarse su catálogo, y la jefatura tampoco puede invitar desde la ficha porque sigue este mismo envío (supuesto por confirmar). Solo queda la «Invitación de acceso a mano» del administrador, y esa necesita su envío (core.access_invitation) encendido.',
                 rules: ['AC-07', 'AC-09', 'CE-01'],
                 subject: 'Tu acceso a Nexus',
+            ),
+            new MailDispatch(
+                key: 'catalog_validation.teacher_change_notice',
+                module: 'catalog_validation',
+                area: 'Validación de catálogos',
+                name: 'Avisos de cambios de docentes de los jefes',
+                kind: MailDispatchKind::Automatic,
+                trigger: 'Un jefe de departamento pide la baja de un docente o una plaza que falta, o agrega a un docente en la revisión.',
+                recipients: 'El administrador, a su correo institucional (Recursos Humanos, cuando entre).',
+                whenOff: 'No sale el correo; la campana sí llega.',
+                rules: ['CV26', 'CV27'],
+                subject: 'Avisos de cambios de docentes',
             ),
             new MailDispatch(
                 key: 'catalog_validation.opened',

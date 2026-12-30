@@ -161,7 +161,8 @@ enum Role: string
      * Lo que el puesto hace en Nexus para quien lo ocupa sobre `$units`, para Inicio (AZ-02): el jefe del Departamento de
      * Servicios Escolares valida las materias, los planes y las carreras de todo el Tec (CV15) y las materias de la
      * migración del SII que esperan semestre (D19); el jefe y el personal de Comunicación y Difusión manejan lo que se
-     * ve al entrar, las fotos y las credenciales (CO-01); el jefe o el personal de otra unidad que no es departamento
+     * ve al entrar, las fotos y las credenciales (CO-01); los de Recursos Humanos ven las bajas y las plazas de los docentes
+     * (CV25); el jefe o el personal de otra unidad que no es departamento
      * académico no tiene funciones todavía (R-V2-4), ni el personal de Servicios Escolares, cuyo permiso es del jefe. Si
      * alguna de sus unidades es un departamento académico, o el puesto no es el de jefe de departamento ni el de personal
      * de área, description().
@@ -178,6 +179,7 @@ enum Role: string
 
         return match (true) {
             $only(OrgTree::COMMUNICATION) => 'Manejas lo que se ve al entrar a Nexus, las fotos y las credenciales.',
+            $only(OrgTree::HUMAN_RESOURCES) => 'Bajas y plazas de los docentes de todo el Tec.',
             $this === self::JefeDepartamento && $only(OrgTree::SCHOOL_SERVICES) => 'Validas cada periodo las materias, los planes de estudio y las carreras de todo el Tec, y asignas semestre a las materias de la migración del SII que esperan validación, en la pestaña «Por validar» de cada plan de estudios.',
             default => 'Tu área todavía no tiene funciones en Nexus.',
         };

@@ -158,7 +158,7 @@ it('CO-01: el Inicio de la jefa de Comunicación ya no dice "Tu área todavía n
     $this->actingAs(User::factory()->withRole(Role::Personal, ['org_unit_id' => $this->hr->id])->create());
 
     Livewire::test('core::pages.home')
-        ->assertSeeInOrder(['Personal del Departamento de Recursos Humanos', 'Tu área todavía no tiene funciones en Nexus.']);
+        ->assertSeeInOrder(['Personal del Departamento de Recursos Humanos', 'Bajas y plazas de los docentes de todo el Tec.']); // CV25
 });
 
 it('la clave COMUNICACION no cambia mientras la unidad tenga jefe o personal', function () {

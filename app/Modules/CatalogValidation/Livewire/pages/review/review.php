@@ -15,6 +15,7 @@ use App\Modules\CatalogValidation\Actions\FlagRecord;
 use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
 use App\Modules\CatalogValidation\Actions\ReleaseRoomClaim;
 use App\Modules\CatalogValidation\Actions\ReopenReview;
+use App\Modules\CatalogValidation\Actions\RequestTeacherChange;
 use App\Modules\CatalogValidation\Actions\ResolveFlag;
 use App\Modules\CatalogValidation\Actions\SetRecordActive;
 use App\Modules\CatalogValidation\Actions\SetReviewTeacherEmail;
@@ -26,6 +27,8 @@ use App\Modules\CatalogValidation\Enums\CatalogValidationPermission;
 use App\Modules\CatalogValidation\Enums\DischargeReason;
 use App\Modules\CatalogValidation\Enums\ReviewFlag;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
+use App\Modules\CatalogValidation\Enums\TeacherRequest;
+use App\Modules\CatalogValidation\Enums\TeacherRequestReason;
 use App\Modules\CatalogValidation\Models\CatalogReview;
 use App\Modules\CatalogValidation\Queries\CareerReviewRowsQuery;
 use App\Modules\CatalogValidation\Queries\CatalogContentsQuery;
@@ -56,6 +59,7 @@ use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Queries\TeacherAccessQuery;
 use App\Modules\Faculty\Queries\TeacherQuery;
 use App\Modules\Faculty\Queries\TeacherTermReadinessQuery;
+use App\Modules\Faculty\Rules\HumanResourcesReach;
 use App\Modules\Faculty\Rules\PositionCategories;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -112,6 +116,9 @@ new #[Title('Validación de catálogos')] class extends Component
     private const string INACTIVE_TEACHER = 'Un docente inactivo no se valida: solo se puede ver.';
 
     /** Por qué el correo institucional de quien ocupa otro puesto no se cambia desde aquí (AC-06). */
+    /** CV26: el aviso al enviar una solicitud. */
+    private const string REQUEST_SENT = 'Solicitud enviada. La atenderá el administrador.';
+
     private const string STAFF_EMAIL = 'El correo institucional de un docente que ocupa otro puesto solo lo cambia el administrador.';
 
     /** Cuántos registros trae cada página de la lista. */
@@ -279,6 +286,20 @@ new #[Title('Validación de catálogos')] class extends Component
 
     /** El modal «Desasignar de <departamento>» (CV8): el docente, que el navegador no cambia, y el motivo opcional (D8). */
     public bool $showDischarge = false;
+
+    /** CV26: «Solicitar baja» de una fila o de los elegidos. */
+    public bool $showRequest = false;
+
+    /** @var list<string> */
+    #[Locked]
+    public array $requestIds = [];
+
+    public string $requestReason = '';
+
+    public string $requestComment = '';
+
+    /** CV26: «Solicitar plaza», en el panel del docente. */
+    public string $positionRequest = '';
 
     #[Locked]
     public ?string $dischargeId = null;
@@ -484,7 +505,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         if (in_array($property, ['department', 'catalog'], true)) {
-            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'subjectPlan', 'showActive', 'activeId', 'activeTarget', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
+            $this->reset('search', 'segment', 'status', 'missing', 'change', 'roomCampus', 'roomBuilding', 'recordDepartment', 'careerLevel', 'activity', 'planCareer', 'planStanding', 'planState', 'subjectPlan', 'showActive', 'activeId', 'activeTarget', 'showDrawer', 'showRemoved', 'showAddTeacher', 'teacherSearch', 'editingId', 'showDischarge', 'dischargeId', 'dischargeKind', 'dischargeText', 'showDisable', 'disableId', 'disableKind', 'showDisableSelected', 'disableIds', 'showRequest', 'requestIds', 'requestReason', 'requestComment', 'positionRequest', 'showEmpty', 'emptyIds', 'showClaim', 'claimSearch', 'claimCampus', 'claimBuilding', 'claimLimit', 'showRelease', 'releaseId');
             $this->segment = $this->segmentOrDefault('');
         }
     }
@@ -601,7 +622,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $record = $contents->findOrFail($review, $id);
 
         $this->resetValidation();
-        $this->reset('flag', 'comment');
+        $this->reset('flag', 'comment', 'positionRequest');
         $this->editingId = $record->getKey();
         $this->fill($this->formOf($review->catalog, $record));
         $this->showDrawer = true;
@@ -631,6 +652,11 @@ new #[Title('Validación de catálogos')] class extends Component
             // CV17: lo que el jefe no puede capturar de este docente no se manda (el correo institucional de quien ocupa un puesto, AC-06).
             Gate::allows('updateInstitutionalEmail', $record) || $data = Arr::except($data, 'institutional_email');
             Gate::allows('managePositions', $record) || $data = Arr::except($data, 'positions');
+
+            // CV25: una plaza nueva (sin id) que llegue de quien no la agrega se rechaza.
+            if (array_any($data['positions'] ?? [], fn (array $row): bool => ($row['id'] ?? '') === '')) {
+                $this->authorize('addPosition', $record);
+            }
         }
 
         $record = $correctRecord->handle($review, $record, $data, $this->user());
@@ -662,8 +688,11 @@ new #[Title('Validación de catálogos')] class extends Component
     /**
      * «Agregar plaza» en el panel de un docente: una fila nueva, vigente desde hoy (CV17).
      */
-    public function addPositionRow(): void
+    public function addPositionRow(CatalogContentsQuery $contents): void
     {
+        // CV25: agregar una plaza es de Recursos Humanos, la Subdirección y el admin.
+        $this->authorize('addPosition', $contents->findOrFail($this->currentReview(), (string) $this->editingId));
+
         $this->positions[] = ['id' => '', 'kind' => PositionKind::Asignatura->value, 'category' => '', 'base_hours' => '', 'valid_from' => CarbonImmutable::now()->toDateString(), 'valid_to' => ''];
     }
 
@@ -858,6 +887,129 @@ new #[Title('Validación de catálogos')] class extends Component
     }
 
     /**
+     * «Solicitar baja» de un docente (CV26): el jefe no la hace; la pide a Recursos Humanos.
+     */
+    public function askRequest(string $id, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('flag', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+
+        $this->resetValidation();
+        $this->reset('requestReason', 'requestComment');
+        $this->requestIds = [$contents->findOrFail($review, $id)->getKey()];
+        $this->showRequest = true;
+    }
+
+    /**
+     * «Solicitar baja de N»: un solo motivo para todos, por omisión «Ya no trabaja en el Tec».
+     *
+     * @param  array<int, mixed>  $ids
+     */
+    public function askRequestSelected(array $ids): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('flag', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+
+        $data = Validator::make(
+            ['selected' => $ids],
+            ['selected' => ['required', 'array', 'max:500'], 'selected.*' => ['uuid']],
+            ['selected.required' => 'Elija a los docentes.', 'selected.max' => 'Se piden hasta 500 a la vez.', 'selected.*.uuid' => 'Elija docentes de la lista.'],
+        )->validate();
+
+        $this->resetValidation();
+        $this->reset('requestComment');
+        $this->requestReason = TeacherRequestReason::NoLongerWorks->value;
+        $this->requestIds = array_values(array_unique($data['selected']));
+        $this->showRequest = true;
+    }
+
+    /**
+     * Envía las solicitudes de baja del modal. Con un solo docente, lo que lo impide sale en el modal; en bloque, el
+     * inactivo o ya solicitado se omite y se avisa.
+     */
+    public function sendRequests(RequestTeacherChange $requestChange, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('flag', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+
+        $data = $this->validate([
+            'requestReason' => ['required', Rule::enum(TeacherRequestReason::class)],
+            'requestComment' => ['nullable', 'string', 'max:1000', 'required_if:requestReason,'.TeacherRequestReason::Other->value],
+        ], [
+            'requestReason.required' => 'Elija el motivo.',
+            'requestReason.enum' => 'Elija un motivo de la lista.',
+            'requestComment.required_if' => 'Escriba el motivo.',
+        ]);
+
+        $reason = TeacherRequestReason::from($data['requestReason']);
+        $sent = [];
+        $flags = [];
+        $skipped = [];
+
+        foreach ($contents->findMany($review, $this->requestIds) as $teacher) {
+            try {
+                $flag = $requestChange->handle($review, $teacher, TeacherRequest::Discharge, $reason, $data['requestComment'] ?? null, $this->user(), notify: false);
+                $flags[] = $flag->setRelation('flaggable', $teacher);
+                $sent[] = $teacher->getKey();
+            } catch (ValidationException $exception) {
+                if (count($this->requestIds) === 1) {
+                    throw ValidationException::withMessages(['request' => Arr::flatten($exception->errors())]);
+                }
+
+                $skipped[] = $teacher->rfc.': '.Arr::first(Arr::flatten($exception->errors()));
+            }
+        }
+
+        // CV26: un solo aviso a la bandeja de Recursos Humanos por todo el bloque.
+        $requestChange->notifyMany($review, $flags, $this->user());
+
+        $this->cancelRequest();
+        $this->dispatch('review-teachers-requested', ids: $sent);
+
+        if ($sent !== []) {
+            $this->success(count($sent) === 1 ? self::REQUEST_SENT : count($sent).' solicitudes enviadas. Las atenderá el administrador.', e($review->heading));
+        }
+
+        if ($skipped !== []) {
+            $this->warning(count($skipped) === 1 ? 'Se omitió 1 docente' : 'Se omitieron '.count($skipped).' docentes', e(implode(' ', $skipped)));
+        }
+    }
+
+    public function cancelRequest(): void
+    {
+        $this->showRequest = false;
+        $this->reset('requestIds', 'requestReason', 'requestComment');
+    }
+
+    /**
+     * «Solicitar plaza» en el panel de un docente (CV26).
+     */
+    public function requestPosition(RequestTeacherChange $requestChange, CatalogContentsQuery $contents): void
+    {
+        $review = $this->currentReview();
+        $this->authorize('flag', $review);
+        abort_unless($review->catalog === Catalog::Teachers, 404);
+        $teacher = $contents->findOrFail($review, (string) $this->editingId);
+
+        $data = $this->validate(
+            ['positionRequest' => ['required', 'string', 'max:1000']],
+            ['positionRequest.required' => 'Escriba qué plaza falta.'],
+        );
+
+        try {
+            $requestChange->handle($review, $teacher, TeacherRequest::MissingPosition, null, $data['positionRequest'], $this->user());
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(['positionRequest' => Arr::flatten($exception->errors())]);
+        }
+
+        $this->reset('positionRequest');
+        $this->success(self::REQUEST_SENT, $this->describe($review, $teacher));
+    }
+
+    /**
      * «Inhabilitar N» (CV19, en bloque; confirmado el 4 de diciembre de 2026): abre el modal con los docentes elegidos en
      * el navegador. Quién puede cada uno se pregunta al confirmar.
      *
@@ -868,6 +1020,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $review = $this->currentReview();
         $this->authorize('correct', $review);
         abort_unless($review->catalog === Catalog::Teachers, 404);
+        abort_unless(app(Actor::class)->allowsAny(FacultyPermission::TeacherDisable), 403);
 
         $data = Validator::make(
             ['selected' => $ids],
@@ -888,6 +1041,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $review = $this->currentReview();
         $this->authorize('correct', $review);
         abort_unless($review->catalog === Catalog::Teachers, 404);
+        abort_unless(app(Actor::class)->allowsAny(FacultyPermission::TeacherDisable), 403);
 
         $teachers = $contents->findMany($review, $this->disableIds);
         [$allowed, $denied] = $teachers->partition(fn (Teacher $teacher): bool => Gate::allows('disable', $teacher));
@@ -1633,7 +1787,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'canToggle' => ! $validated && in_array($review->catalog, [Catalog::Subjects, Catalog::Rooms, Catalog::Careers, Catalog::StudyPlans], true) && $canCorrect,
             'toggleReason' => match ($review->catalog) {
                 Catalog::Careers, Catalog::StudyPlans => $editReason,
-                Catalog::Teachers => "Un docente se quita con «Desasignar de {$review->department?->name}», en «Acciones».",
+                Catalog::Teachers => 'La baja de un docente se pide con «Solicitar baja», en «Acciones».',
                 default => $editReason,
             },
             'careerFigures' => $review->catalog === Catalog::Careers && $withVetoes ? $this->once(CareerReviewRowsQuery::class)->summary() : null,
@@ -1795,6 +1949,8 @@ new #[Title('Validación de catálogos')] class extends Component
             'subjectPlanOptions' => $isSubjects ? app(UnplacedSubjectsQuery::class)->waitingPlanOptions() : [],
             'discharging' => $this->discharging($review, $contents, $records),
             'disabling' => $this->disabling($review, $contents),
+            'requestReasons' => array_map(fn (TeacherRequestReason $reason): array => ['id' => $reason->value, 'name' => $reason->label()], TeacherRequestReason::cases()),
+            'requestName' => count($this->requestIds) === 1 ? $contents->findMany($review, $this->requestIds)->first()?->name : null,
             'dischargeReasons' => array_map(fn (DischargeReason $reason): array => ['id' => $reason->value, 'name' => $reason->label()], DischargeReason::cases()),
             'buildingGroups' => $buildingGroups,
             'buildingCampus' => $this->campusOfBuilding($buildingGroups, $this->building_id),
@@ -2014,9 +2170,17 @@ new #[Title('Validación de catálogos')] class extends Component
         $unit = Target::of(unit: $current['review']->department_id);
         $canEmail = $context->allows(FacultyPermission::TeacherUpdate, $unit) && $context->allows(FacultyPermission::TeacherUserInvite, $unit);
         $canStaffEmail = $context->allows(FacultyPermission::TeacherStaffEmailUpdate);
+        // CV25: a quien no los tiene en ningún lado no se le muestran «Desasignar de…», «Inhabilitar» ni «Fallecido».
+        $canDischarge = $context->allowsAny(FacultyPermission::TeacherDepartmentRemove);
+        $canDisable = $context->allowsAny(FacultyPermission::TeacherDisable);
+        // CV26: quien no las hace, las pide.
+        $canRequest = $current['canFlag'] && ! $canDischarge && ! $canDisable;
 
         return $teachers->mapWithKeys(fn (Model $teacher): array => [$teacher->getKey() => [
             'departments' => $departments[$teacher->getKey()],
+            'canDischarge' => $canDischarge,
+            'canDisable' => $canDisable,
+            'canRequest' => $canRequest,
             'dischargeReason' => $dischargeReasons[$teacher->getKey()],
             'disableReason' => $disableReasons[$teacher->getKey()],
             'emailReason' => match (true) {
@@ -2078,7 +2242,7 @@ new #[Title('Validación de catálogos')] class extends Component
         if ($current['canEdit'] && $record instanceof Teacher) {
             // CV17: el jefe corrige al docente; el correo institucional y las plazas siguen sus propias policies.
             return Gate::allows('update', $record)
-                ? ['canEdit' => true, 'editReason' => null, 'canInstitutionalEmail' => Gate::allows('updateInstitutionalEmail', $record), 'canPositions' => Gate::allows('managePositions', $record)]
+                ? ['canEdit' => true, 'editReason' => null, 'canInstitutionalEmail' => Gate::allows('updateInstitutionalEmail', $record), 'canPositions' => Gate::allows('managePositions', $record), 'canAddPosition' => Gate::allows('addPosition', $record)]
                 : ['canEdit' => false, 'editReason' => self::STAFF_EMAIL];
         }
 
@@ -2103,9 +2267,9 @@ new #[Title('Validación de catálogos')] class extends Component
         */
         $adscriptions = $records->teacherAdscriptions($current['review'], $ids);
         $context = app(Actor::class);
-        $unit = Target::of(unit: $current['review']->department_id);
-        $canRemove = $context->allows(FacultyPermission::TeacherDepartmentRemove, $unit);
-        $canRemoveLast = $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, $unit);
+        $reach = app(HumanResourcesReach::class);
+        $canRemove = $reach->covers($context, FacultyPermission::TeacherDepartmentRemove, $current['review']->department_id);
+        $canRemoveLast = $reach->covers($context, FacultyPermission::TeacherDepartmentRemoveLast, $current['review']->department_id);
         $canDeactivate = $context->allows(FacultyPermission::TeacherDeactivate);
         $me = $context->user()?->getKey();
 
@@ -2117,7 +2281,7 @@ new #[Title('Validación de catálogos')] class extends Component
                 ! isset($adscriptions[$id]) || ! $canRemove => 'Solo quien administra el departamento quita a sus docentes.',
                 $userId !== null && $userId === $me => 'No te puedes quitar a ti mismo.',
                 $userId !== null && isset($staff[$userId]) && ! $canDeactivate => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
-                ! $canRemoveLast && ($departments[$id]['others'] ?? []) === [] => 'Es su único departamento: lo quitan el jefe de departamento, la Subdirección o el administrador.',
+                ! $canRemoveLast && ($departments[$id]['others'] ?? []) === [] => 'Es su único departamento: lo quitan Recursos Humanos, la Subdirección o el administrador.',
                 default => null,
             }];
         })->all();
@@ -2135,7 +2299,7 @@ new #[Title('Validación de catálogos')] class extends Component
     private function disableReasons(array $current, Collection $teachers, array $staff): array
     {
         $context = app(Actor::class);
-        $canDisable = $context->allows(FacultyPermission::TeacherDisable, Target::of(unit: $current['review']->department_id));
+        $canDisable = app(HumanResourcesReach::class)->covers($context, FacultyPermission::TeacherDisable, $current['review']->department_id);
         $canDeactivate = $context->allows(FacultyPermission::TeacherDeactivate);
         $me = $context->user()?->getKey();
 

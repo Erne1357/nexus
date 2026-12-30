@@ -566,7 +566,7 @@ describe('¿Quién puede…?', function () {
         $teacher = textOf(domOf(permissionsPage(['vista' => 'quien', 'permiso' => 'faculty.teacher.view']))->querySelector('[data-testid="who-result"]'));
 
         expect($user)->toContain('Solo del admin')
-            ->and($teacher)->toContain('Solo en departamentos académicos y la Subdirección Académica');
+            ->and($teacher)->toContain('Solo en departamentos académicos, Recursos Humanos y la Subdirección Académica');
     });
 
     it('busca un permiso por etiqueta o clave', function () {

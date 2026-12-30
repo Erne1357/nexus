@@ -66,7 +66,7 @@ it('CV19: la palabra del estado es «Fallecido», «Inhabilitado», «Inactivo»
 });
 
 describe('TeacherPolicy::disable (CV19, CV-S8)', function () {
-    it('el jefe de su departamento, la Subdirección y el admin pueden; el jefe de proyecto docente, el jefe de otro departamento y el docente no', function () {
+    it('CV25: Recursos Humanos, la Subdirección y el admin pueden; la jefatura del departamento y la de proyecto docente no', function () {
         $teacher = Teacher::factory()->adscribedTo($this->sc)->create();
         $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
         $otherJefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ii->id])->create();
@@ -74,21 +74,23 @@ describe('TeacherPolicy::disable (CV19, CV-S8)', function () {
         $subdireccion = User::factory()->withRole(Role::Subdireccion, [])->create();
         $admin = User::factory()->admin()->create();
 
-        expect($jefe->can('disable', $teacher))->toBeTrue()
+        expect(humanResourcesUser()->can('disable', $teacher))->toBeTrue()
+            ->and($jefe->can('disable', $teacher))->toBeFalse()
             ->and($subdireccion->can('disable', $teacher))->toBeTrue()
             ->and($admin->can('disable', $teacher))->toBeTrue()
             ->and($jpd->can('disable', $teacher))->toBeFalse()
             ->and($otherJefe->can('disable', $teacher))->toBeFalse();
     });
 
-    it('CV19: un docente que también está en otro departamento lo inhabilita el jefe de cualquiera de los dos', function () {
+    it('CV19, CV25: un docente en dos departamentos lo inhabilita Recursos Humanos, no sus jefaturas', function () {
         $teacher = Teacher::factory()->adscribedTo($this->ii)->adscribedTo($this->sc, primary: false)->create();
 
-        expect(User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create()->can('disable', $teacher))->toBeTrue();
+        expect(humanResourcesUser(Role::JefeDepartamento)->can('disable', $teacher))->toBeTrue()
+            ->and(User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create()->can('disable', $teacher))->toBeFalse();
     });
 
     it('CV-S8: a quien ocupa un puesto solo lo inhabilitan el admin o la Subdirección, y nadie a sí mismo', function () {
-        $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->sc->id])->create();
+        $jefe = humanResourcesUser();
         $holder = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->ii->id])->create();
         $onHolder = Teacher::factory()->adscribedTo($this->sc)->create(['user_id' => $holder->id]);
         $self = Teacher::factory()->adscribedTo($this->sc)->create(['user_id' => $jefe->id]);

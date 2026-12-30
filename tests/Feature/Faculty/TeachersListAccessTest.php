@@ -256,7 +256,7 @@ describe('«Desasignar de <Departamento>» (D10)', function () {
     });
 
     it('D10: el aviso de quitar dice el nombre del departamento', function () {
-        $page = Livewire::actingAs($this->jefe)->test('faculty::pages.teachers')
+        $page = Livewire::actingAs(humanResourcesUser())->test('faculty::pages.teachers')
             ->call('removeAdscription', $this->sinUsuario->adscriptions()->first()->id);
 
         expect(lastToastOf($page))->title->toBe('Docente dado de baja de Sistemas y Computación');

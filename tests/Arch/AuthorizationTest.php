@@ -53,6 +53,8 @@ const ROLE_NAMING_EXCEPTIONS = [
     'app/Modules/Academic/Console/PositionMailboxesFromDepartmentsCommand.php',
     'app/Modules/Academic/Database/Seeders/DemoStaffSeeder.php',
     'app/Modules/CatalogValidation/Database/Seeders/CatalogValidationDemoSeeder.php',
+    // CV26: la bandeja de Recursos Humanos es por ahora el administrador; la Query nombra ese puesto.
+    'app/Modules/CatalogValidation/Queries/TeacherRequestRecipients.php',
     // «Personal» de Comunicación y Difusión nombra y termina el puesto de personal de área (CO-02).
     'app/Modules/Communication/Queries/UnitStaffQuery.php',
     // Las pestañas son del puesto de personal de área (CO-14): solo él lleva límite y lo que se reparte es lo que él concede.

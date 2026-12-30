@@ -6,7 +6,9 @@ use App\Modules\CatalogValidation\Actions\CreateTermReviews;
 use App\Modules\CatalogValidation\Actions\MarkRecordsReviewed;
 use App\Modules\CatalogValidation\Enums\Catalog;
 use App\Modules\CatalogValidation\Enums\ReviewStatus;
+use App\Modules\CatalogValidation\Enums\TeacherRequestReason;
 use App\Modules\CatalogValidation\Models\CatalogReview;
+use App\Modules\CatalogValidation\Models\CatalogReviewFlag;
 use App\Modules\CatalogValidation\Models\CatalogReviewMark;
 use App\Modules\Core\Enums\Role;
 use App\Modules\Core\Models\Campus;
@@ -16,14 +18,13 @@ use App\Modules\Core\Models\User;
 use App\Modules\Facilities\Models\Building;
 use App\Modules\Facilities\Models\Room;
 use App\Modules\Faculty\Models\Teacher;
-use Spatie\Activitylog\Models\Activity;
 
 /*
 | Validación de catálogos en el navegador, opción A «Tabla con columna Revisión» (12 de noviembre de 2026): el jefe de
 | departamento entra por el menú, mueve un salón a un edificio de otro campus desde su drawer (el campus sigue al
 | edificio y queda revisado, CV-S10, CV7); en Docentes escribe en la búsqueda sin que los atajos corran, marca registros
-| con el teclado (J, Espacio, R), captura un correo institucional en el recuadro de la fila (AC-06), quita a un
-| docente de su departamento desde «Acciones», con su consecuencia y el motivo «Jubilación» (CV8, D8, D10), marca los
+| con el teclado (J, Espacio, R), captura un correo institucional en el recuadro de la fila (AC-06), pide la baja
+| de un docente desde «Acciones» con el motivo «Jubilación» (CV26), marca los
 | que faltan juntos con «Elegir los N por revisar» y, con todo revisado, valida el catálogo desde «Revisaste los N
 | docentes». En la segunda prueba, el jefe valida en un paso el catálogo sin registros (CV7, D5) y, con Docentes ya
 | validado, sigue el enlace «N sin correo institucional» y captura el correo en la fila: la revisión sigue validada
@@ -31,8 +32,8 @@ use Spatie\Activitylog\Models\Activity;
 | (CV15), abre una materia con «Agregar observación», elige el tipo
 | y oprime «Guardar»: no guarda y le pide agregarla o quitarla (CV13); la agrega y entonces guarda. En la cuarta, en
 | celular, elige el tipo, sube a corregir el nombre y oprime «Guardar»: la vista baja al tipo, con su error y el foco.
-| En la quinta, el jefe elige a dos docentes, uno ya revisado, y los inhabilita juntos con «Inhabilitar 2» (CV19, en
-| bloque): salen de la lista y la selección se vacía.
+| En la quinta, el jefe elige a dos docentes, uno ya revisado, y pide su baja con «Solicitar baja
+| de 2» (CV26): la selección se vacía.
 */
 
 it('el jefe revisa salones y docentes registro por registro, con teclado y en lote, y valida', function () {
@@ -100,18 +101,17 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
         ->waitForText('Correo institucional guardado')
         ->assertSee('4 de 7 revisados')
         ->click('table [aria-label="Acciones de EEEE800101EE1"]')
-        ->click('@discharge-EEEE800101EE1')
-        ->waitForText('¿Desasignar a Elena Saucedo de Sistemas y Computación?')
-        ->assertSee('Es su único departamento: queda dado de baja y su cuenta se inhabilita.')
-        ->select('select[data-testid="discharge-kind"]', 'retirement')
-        ->click('@confirm-discharge')
-        ->waitForText('Docente dado de baja')
-        ->assertSee('4 de 6 revisados')
+        ->click('@request-discharge-EEEE800101EE1')
+        ->waitForText('Solicitar baja de Elena Saucedo')
+        ->select('select[data-testid="request-reason"]', 'retirement')
+        ->click('@send-request')
+        ->waitForText('Solicitud enviada. La atenderá el administrador.')
+        ->assertSee('5 de 7 revisados')
         ->click('@select-FFFF800101FF1')
         ->click('@choose-all-pending')
         ->assertSee('Marcar 2 como revisados')
         ->click('@mark-selected')
-        ->waitForText('Revisaste los 6 docentes.')
+        ->waitForText('Revisaste los 7 docentes.')
         ->click('@validate-teachers-done')
         ->click('@confirm-accept')
         ->waitForText('Revisión validada')
@@ -120,10 +120,10 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
     $review = CatalogReview::query()->where('catalog', Catalog::Teachers)->sole();
 
     expect($review->status)->toBe(ReviewStatus::Validated)
-        ->and(CatalogReviewMark::query()->where('catalog_review_id', $review->id)->count())->toBe(6)
+        ->and(CatalogReviewMark::query()->where('catalog_review_id', $review->id)->count())->toBe(7)
         ->and($withoutEmail->fresh()->institutional_email)->toBe('daniel.esparza@cdjuarez.tecnm.mx')
-        ->and($leaving->fresh()->is_active)->toBeFalse()
-        ->and(Activity::query()->where('event', 'discharged')->sole()->properties['reason'])->toBe(['kind' => 'retirement']);
+        ->and($leaving->fresh()->is_active)->toBeTrue()
+        ->and(CatalogReviewFlag::query()->sole()->request_reason)->toBe(TeacherRequestReason::Retirement);
 });
 
 it('el jefe valida en un paso los catálogos sin registros y, ya validados sus docentes, captura un correo desde «sin correo institucional»', function () {
@@ -259,7 +259,7 @@ it('CV13: en celular, «Guardar» con el tipo elegido y la vista arriba lleva la
         ->and(CatalogReviewMark::query()->where('record_id', $subject->id)->exists())->toBeFalse();
 });
 
-it('CV19: el jefe elige a dos docentes, uno ya revisado, y los inhabilita juntos desde la barra de selección', function () {
+it('CV26: el jefe elige a dos docentes, uno ya revisado, y pide su baja juntos desde la barra de selección', function () {
     $term = Term::factory()->current()->create();
     Campus::factory()->create(['code' => 'C2', 'name' => 'Campus II']);
     $sis = Department::factory()->create(['code' => 'SIS', 'name' => 'Sistemas y Computación']);
@@ -282,16 +282,15 @@ it('CV19: el jefe elige a dos docentes, uno ya revisado, y los inhabilita juntos
         ->waitForText('Carlos Mendoza')
         ->click('@select-AAAA800101AA1')
         ->click('@select-BBBB800101BB1')
-        ->assertSee('Inhabilitar 2')
-        ->click('@disable-selected')
-        ->waitForText('¿Inhabilitar a 2 docentes?')
-        ->click('@confirm-disable-selected')
-        ->waitForText('2 docentes inhabilitados')
-        ->assertDontSee('Adriana Beltrán')
+        ->assertSee('Solicitar baja de 2')
+        ->click('@request-selected')
+        ->waitForText('Solicitar baja de 2 docentes')
+        ->click('@send-request')
+        ->waitForText('2 solicitudes enviadas')
         ->assertMissing('@selection-bar')
         ->assertNoJavaScriptErrors();
 
-    expect($adriana->fresh()->is_active)->toBeFalse()
-        ->and($beatriz->fresh()->is_active)->toBeFalse()
+    expect(CatalogReviewFlag::query()->pluck('flaggable_id')->sort()->values()->all())->toBe(collect([$adriana->id, $beatriz->id])->sort()->values()->all())
+        ->and($adriana->fresh()->is_active)->toBeTrue()
         ->and($carlos->fresh()->is_active)->toBeTrue();
 });

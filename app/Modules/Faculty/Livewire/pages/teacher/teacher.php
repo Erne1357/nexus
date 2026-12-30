@@ -26,6 +26,7 @@ use App\Modules\Core\Rules\MailDispatches;
 use App\Modules\Core\Support\PasswordResetTokens;
 use App\Modules\Faculty\Actions\AddExternalLoad;
 use App\Modules\Faculty\Actions\AddPosition;
+use App\Modules\Faculty\Actions\DisableTeacher;
 use App\Modules\Faculty\Actions\DischargeTeacherFromDepartment;
 use App\Modules\Faculty\Actions\InviteTeacherAccess;
 use App\Modules\Faculty\Actions\RemoveExternalLoad;
@@ -41,6 +42,7 @@ use App\Modules\Faculty\Actions\UpdateTeacher;
 use App\Modules\Faculty\Enums\FacultyPermission;
 use App\Modules\Faculty\Enums\PositionKind;
 use App\Modules\Faculty\Enums\QualificationLevel;
+use App\Modules\Faculty\Enums\TeacherDeactivationReason;
 use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Livewire\Concerns\EditsInstitutionalEmail;
 use App\Modules\Faculty\Models\Teacher;
@@ -54,6 +56,7 @@ use App\Modules\Faculty\Queries\TeacherRecord;
 use App\Modules\Faculty\Queries\TeacherRecordQuery;
 use App\Modules\Faculty\Queries\TeacherWeeklyLoad;
 use App\Modules\Faculty\Rules\HeadLoadsByPosition;
+use App\Modules\Faculty\Rules\HumanResourcesReach;
 use App\Modules\Faculty\Rules\PositionCategories;
 use App\Modules\Faculty\Rules\PositionRules;
 use Carbon\CarbonImmutable;
@@ -128,6 +131,12 @@ new #[Title('Ficha del docente')] class extends Component
     /** La adscripción que se confirma quitar. */
     #[Locked]
     public ?string $removingAdscriptionId = null;
+
+    public bool $showDisable = false;
+
+    /** Valor de TeacherDeactivationReason. */
+    #[Locked]
+    public string $disableKind = '';
 
     public bool $showPositionModal = false;
 
@@ -266,14 +275,17 @@ new #[Title('Ficha del docente')] class extends Component
         $removal = [];
         $primaryReasons = [];
         $isSelf = $record->teacher->user_id !== null && $record->teacher->user_id === $context->user()?->getKey();
+        $reach = app(HumanResourcesReach::class);
+        $removesSomewhere = $context->allows(FacultyPermission::TeacherDepartmentRemove);
 
         foreach ($record->adscriptions as $adscription) {
             $removal[$adscription->id] = Gate::allows('removeAdscription', [Teacher::class, $adscription])
                 ? null
                 : match (true) {
-                    ! $context->allows(FacultyPermission::TeacherDepartmentRemove, Target::of(unit: $adscription->department_id)) => 'Solo quien administra ese departamento lo quita.',
+                    ! $removesSomewhere => 'Lo hace Recursos Humanos, la Subdirección o el administrador.',
+                    ! $reach->covers($context, FacultyPermission::TeacherDepartmentRemove, $adscription->department_id) => 'Solo quien administra ese departamento lo quita.',
                     $isSelf => 'No te puedes desasignar a ti mismo de un departamento.',
-                    $adscriptionCount === 1 && ! $context->allows(FacultyPermission::TeacherDepartmentRemoveLast, Target::of(unit: $adscription->department_id)) => 'Es su último departamento: lo desasigna el jefe de departamento.',
+                    $adscriptionCount === 1 && ! $reach->covers($context, FacultyPermission::TeacherDepartmentRemoveLast, $adscription->department_id) => 'Es su último departamento: lo desasigna Recursos Humanos.',
                     default => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
                 };
             $primaryReasons[$adscription->id] = Gate::allows('setPrimaryAdscription', [Teacher::class, $adscription])
@@ -334,6 +346,10 @@ new #[Title('Ficha del docente')] class extends Component
             'headLoadsByPosition' => $this->showDataModal && HeadLoadsByPosition::enabled(),
             'departures' => $this->tab === 'datos' && $context->allows(FacultyPermission::TeacherDeactivate) ? $records->departures($teacher) : collect(),
             'canDeactivate' => Gate::allows('deactivate', $teacher),
+            'canDisable' => Gate::allows('disable', $teacher),
+            'disabling' => $this->disabling($teacher),
+            'canAddPosition' => Gate::allows('addPosition', $teacher),
+            'canManagePositions' => Gate::allows('managePositions', $teacher),
             'deactivateReason' => $context->allows(FacultyPermission::TeacherDeactivate)
                 ? 'No te puedes dar de baja a ti mismo.'
                 : 'Solo el administrador y la Subdirección dan de baja.',
@@ -419,6 +435,52 @@ new #[Title('Ficha del docente')] class extends Component
         }
 
         $this->success($teacher->is_active ? 'Docente activado' : 'Docente desactivado', e("{$teacher->rfc} · {$teacher->name}"));
+    }
+
+    /**
+     * «Inhabilitar» (`unknown`) y «Fallecido» (`deceased`) desde la ficha (CV19, CV25): aquí atienden las solicitudes de
+     * los jefes Recursos Humanos, la Subdirección y el admin. El modal dice la consecuencia.
+     */
+    public function askDisable(string $kind, TeacherQuery $teachers): void
+    {
+        $reason = TeacherDeactivationReason::tryFrom($kind) ?? abort(404);
+        $this->authorize('disable', $teachers->findOrFail($this->teacherId));
+
+        $this->disableKind = $reason->value;
+        $this->showDisable = true;
+    }
+
+    public function disableTeacher(TeacherQuery $teachers, DisableTeacher $disableTeacher, Actor $context): void
+    {
+        $teacher = $teachers->findOrFail($this->teacherId);
+        $this->authorize('disable', $teacher);
+        $reason = TeacherDeactivationReason::tryFrom($this->disableKind) ?? abort(404);
+        $this->showDisable = false;
+
+        if ($this->attempt(fn () => $disableTeacher->handle($teacher, $reason, $context->user()), 'No se pudo inhabilitar')) {
+            $this->success($reason === TeacherDeactivationReason::Deceased ? 'Fallecimiento registrado' : 'Docente inhabilitado', e("{$teacher->rfc} · {$teacher->name}"));
+        }
+    }
+
+    /**
+     * Lo que dice el modal de «Inhabilitar» o «Fallecido»; null sin modal abierto.
+     *
+     * @return ?array{title: string, message: string, button: string, icon: string}
+     */
+    private function disabling(Teacher $teacher): ?array
+    {
+        $reason = TeacherDeactivationReason::tryFrom($this->disableKind);
+
+        if (! $this->showDisable || $reason === null) {
+            return null;
+        }
+
+        $effect = 'Queda inactivo en todo el Tec y su cuenta se inhabilita. Lo reactivan el admin o la Subdirección.';
+
+        return match ($reason) {
+            TeacherDeactivationReason::Unknown => ['title' => "¿Inhabilitar a {$teacher->name}?", 'message' => $effect, 'button' => 'Inhabilitar', 'icon' => 'o-no-symbol'],
+            TeacherDeactivationReason::Deceased => ['title' => "¿Registrar que {$teacher->name} falleció?", 'message' => $effect.' Su ficha dice «Fallecido».', 'button' => 'Registrar fallecimiento', 'icon' => 'o-minus-circle'],
+        };
     }
 
     /**
@@ -750,7 +812,7 @@ new #[Title('Ficha del docente')] class extends Component
 
     public function createPosition(TeacherQuery $teachers): void
     {
-        $this->authorize('managePositions', $teachers->findOrFail($this->teacherId));
+        $this->authorize('addPosition', $teachers->findOrFail($this->teacherId));
 
         $this->resetValidation();
         $this->reset('editingPositionId', 'valid_from', 'valid_to');
@@ -778,7 +840,8 @@ new #[Title('Ficha del docente')] class extends Component
     public function savePosition(TeacherQuery $teachers, TeacherRecordQuery $records, AddPosition $addPosition, UpdatePosition $updatePosition): void
     {
         $teacher = $teachers->findOrFail($this->teacherId);
-        $this->authorize('managePositions', $teacher);
+        // CV25: una plaza nueva es de Recursos Humanos; corregir o cerrar sigue siendo de quien administra las plazas.
+        $this->authorize($this->editingPositionId === null ? 'addPosition' : 'managePositions', $teacher);
 
         $data = $this->validate([
             'kind' => ['required', Rule::enum(PositionKind::class)],

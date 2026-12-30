@@ -85,7 +85,25 @@ it('1.123: el correo personal del drawer no es type=email, para que el navegador
         ->and($found[0])->not->toContain('type="email"')->toContain('inputmode="email"');
 });
 
+it('CV25: la jefatura no agrega plazas, ni llamando el método ni mandando la fila; sí corrige y cierra', function () {
+    $page = Livewire::withQueryParams(['catalogo' => 'teachers'])->actingAs($this->jefe)->test('catalog-validation::pages.review')
+        ->call('edit', $this->teacher->id)
+        ->assertDontSeeHtml('data-testid="add-position"');
+    $count = $this->teacher->positions()->count();
+
+    $page->call('addPositionRow')->assertForbidden();
+
+    Livewire::withQueryParams(['catalogo' => 'teachers'])->actingAs($this->jefe)->test('catalog-validation::pages.review')
+        ->call('edit', $this->teacher->id)
+        ->set('positions', [['id' => '', 'kind' => 'asignatura', 'category' => '', 'base_hours' => '5', 'valid_from' => today()->toDateString(), 'valid_to' => '']])
+        ->call('save')
+        ->assertForbidden();
+
+    expect($this->teacher->positions()->count())->toBe($count);
+});
+
 it('CV17: el jefe edita tipo y horas de una plaza, agrega una y cierra otra, todo con bitácora', function () {
+    alsoHeadsHumanResources($this->jefe); // CV25: agregar una plaza es de Recursos Humanos
     openTeacher()
         ->set('positions.0.kind', 'tiempo_completo')
         ->set('positions.0.base_hours', '40')
