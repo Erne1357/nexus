@@ -24,5 +24,6 @@ Route::middleware('auth')->prefix('scheduling')->name('scheduling.')->group(func
     Route::livewire('/agreements', 'scheduling::pages.agreements')->name('agreements');
     Route::livewire('/parallels', 'scheduling::pages.parallels')->name('parallels');
     Route::livewire('/reanalysis', 'scheduling::pages.reanalysis')->name('reanalysis');
+    Route::livewire('/sii-comparison', 'scheduling::pages.sii-comparison')->name('sii-comparison');
     Route::livewire('/rules', 'scheduling::pages.rules')->name('rules');
 });
