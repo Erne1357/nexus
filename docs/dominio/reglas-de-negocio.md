@@ -814,6 +814,16 @@ Supuestos por confirmar:
 | OF-03 | Con oferta del SII en el periodo, la carga del docente sale de ella: las clases que llevan su RFC. Si alguien edita después en Nexus un grupo (horario, salón, docente, clave o cancelarlo), el docente ve ese cambio en lugar de la clase del SII (confirmado el 30 de diciembre de 2026). Supuestos por confirmar: manda lo último que cambió, así que si el SII cambia después esa clase (letra, docente, horario o salón; no los inscritos ni el cupo), vuelve a valer la del SII; editar un grupo trae al docente el grupo completo de Nexus, no solo el dato editado; un cambio solo de lugares no cuenta; lo que ya era distinto antes de cargar la oferta no cuenta como edición; se ve lo vivo de Nexus, sin esperar a que se publique; en ese periodo no se piden cambios desde su carga; y entre semestres la pantalla abre el periodo que sigue si ya tiene oferta, aunque la carga académica esté oculta, salvo que haya elegido otro en la credencial. | Scheduling, Staffing | R1 |
 | OF-04 | El docente ve los inscritos de cada grupo: el total de la clase (el grupo padre y sus paralelos) y, al abrirlo, los de cada carrera, con la fecha del último corte del SII (confirmado el 30 de diciembre de 2026). La carrera principal es la del grupo padre en el SII y va primero, marcada, aunque un paralelo tenga más inscritos (pedido del usuario del 30 de diciembre de 2026). Los alumnos no ven lugares ni inscritos. | Staffing | R1 |
 
+## Horario de trabajo del docente (tarea 1.235)
+
+El horario para imprimir es la hoja que genera el SII, sin cambiarle líneas, colores ni rótulos: Nexus solo pone los datos (pedido del usuario del 31 de diciembre de 2026).
+
+| Id | Regla | Módulo | Entrega |
+|---|---|---|---|
+| HT-01 | La clave de la plaza, el nombramiento, la tarjeta de control, las fechas de ingreso y los estudios del docente salen de los archivos del SII y se guardan en Nexus; no se le piden al docente (confirmado el 31 de diciembre de 2026). Un dato que el SII trae vacío no borra el que ya está, y la fecha de ingreso al Instituto que ya está en Nexus se queda (supuesto por confirmar). | Faculty, Imports | R1 |
+| HT-02 | El docente imprime su propio horario desde «Carga Semestre Actual», si el periodo tiene oferta del SII. Lleva un renglón por clase y salón, con el total de inscritos de la clase y sus paralelos y la carrera del grupo padre; con más de siete renglones sigue en otra hoja. La fecha de registro es la del último corte del SII (supuesto por confirmar). | Staffing | R1 |
+| HT-03 | Lo que Nexus no tiene sale en blanco: la preparación, el apoyo a la docencia, las actividades administrativas y los subtotales de las dos últimas, mientras el SII no dé las horas de ese periodo. El subtotal académico y los totales, por día y por semana, sí salen y suman las horas que lleva la hoja (pedido del usuario del 31 de diciembre de 2026); por ahora, las de clase. Las de un periodo anterior no se usan (supuesto por confirmar). | Staffing | R1 |
+
 ## Menú
 
 Tarea 1.20 (#417): el menú por áreas y etapas, la opción B que eligió el usuario entre las maquetas el 12 de noviembre de 2026 (DESIGN.md, "Navigation"; `Core\Navigation\Navigation`).

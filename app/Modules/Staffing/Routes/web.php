@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Http\Controllers\LegacyUrlRedirect;
+use App\Modules\Staffing\Http\Controllers\MyWorkSchedule;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,6 +23,7 @@ Route::middleware('auth')->name('staffing.')->group(function () {
     Route::livewire('/validacion/carga/departamento', 'staffing::pages.validation-department')->name('validation.department');
     Route::livewire('/mi-espacio/oferta', 'staffing::pages.offer')->name('offer');
     Route::livewire('/mi-espacio/mi-carga', 'staffing::pages.my-load')->name('my-load');
+    Route::get('/mi-espacio/mi-carga/horario', MyWorkSchedule::class)->name('my-load.schedule');
 });
 
 // Las URL de antes de pasarlas al español (ADR-0045).

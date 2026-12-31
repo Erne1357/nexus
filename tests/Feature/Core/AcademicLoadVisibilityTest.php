@@ -370,7 +370,7 @@ describe('MN-05: las rutas', function () {
         $routesOf = fn (NavigationItem $item): array => [$item->route, ...$item->childRoutes];
         // La orden de selección corre aunque la carga esté oculta, 1.33; validar la carga también (VC-01, 1.93, 1.94).
         // La oferta del SII va aparte de la carga (1.231).
-        $alwaysVisible = ['academic-load.sii-offer', 'scheduling.sii-comparison', 'staffing.my-load', 'staffing.offer', 'staffing.selection.admin', 'staffing.validation.career', 'staffing.validation.department'];
+        $alwaysVisible = ['academic-load.sii-offer', 'scheduling.sii-comparison', 'staffing.my-load', 'staffing.my-load.schedule', 'staffing.offer', 'staffing.selection.admin', 'staffing.validation.career', 'staffing.validation.department'];
         $inArea = $items->filter(fn (NavigationItem $item): bool => $item->area === NavigationArea::CargaAcademica)->flatMap($routesOf)->unique();
         $elsewhere = $items->reject(fn (NavigationItem $item): bool => $item->area === NavigationArea::CargaAcademica)->flatMap($routesOf)->unique();
         $ofLoadModules = collect(array_keys(Route::getRoutes()->getRoutesByName()))

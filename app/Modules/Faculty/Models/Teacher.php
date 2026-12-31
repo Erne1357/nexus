@@ -94,6 +94,16 @@ class Teacher extends Model
     }
 
     /**
+     * Sus datos laborales según el SII (HT-01).
+     *
+     * @return HasOne<TeacherEmploymentRecord, $this>
+     */
+    public function employment(): HasOne
+    {
+        return $this->hasOne(TeacherEmploymentRecord::class);
+    }
+
+    /**
      * @return HasMany<TeacherAvailability, $this>
      */
     public function availability(): HasMany

@@ -16,7 +16,15 @@
 @use('App\Modules\Core\Support\AssignedSurface')
 <div class="space-y-4">
     <div>
-        <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $term ? 'Carga de '.$term->name : 'Carga Semestre Actual' }}</h1>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <h1 class="text-2xl font-bold leading-tight md:text-3xl">{{ $term ? 'Carga de '.$term->name : 'Carga Semestre Actual' }}</h1>
+            {{-- HT-02: el horario de trabajo en la hoja del SII; el navegador lo abre en otra pestaña para imprimirlo. --}}
+            @if ($offer !== null)
+                <a href="{{ route('staffing.my-load.schedule', $period === '' ? [] : ['periodo' => $period]) }}" target="_blank" rel="noopener" class="btn btn-primary max-md:w-full" data-testid="print-schedule">
+                    <x-icon name="o-printer" class="h-5 w-5" aria-hidden="true" />Imprimir horario
+                </a>
+            @endif
+        </div>
         @if ($offer !== null)
             <p class="mt-1.5 text-sm text-neutral" data-testid="my-load-enrollment-date">
                 {{ $offer['enrollment'] && $offer['updated_at'] !== null
