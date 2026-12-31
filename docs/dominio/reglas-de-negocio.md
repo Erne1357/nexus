@@ -822,7 +822,7 @@ El horario para imprimir es la hoja que genera el SII, sin cambiarle líneas, co
 |---|---|---|---|
 | HT-01 | La clave de la plaza, el nombramiento, la tarjeta de control, las fechas de ingreso y los estudios del docente salen de los archivos del SII y se guardan en Nexus; no se le piden al docente (confirmado el 31 de diciembre de 2026). Un dato que el SII trae vacío no borra el que ya está, y la fecha de ingreso al Instituto que ya está en Nexus se queda (supuesto por confirmar). | Faculty, Imports | R1 |
 | HT-02 | El docente imprime su propio horario desde «Carga Semestre Actual», si el periodo tiene oferta del SII. Lleva un renglón por clase y salón, con el total de inscritos de la clase y sus paralelos y la carrera del grupo padre; con más de siete renglones sigue en otra hoja. La fecha de registro es la del último corte del SII (supuesto por confirmar). | Staffing | R1 |
-| HT-03 | Lo que Nexus no tiene sale en blanco: la preparación, el apoyo a la docencia, las actividades administrativas y los subtotales que las suman, mientras el SII no dé las horas de ese periodo. Las de un periodo anterior no se usan (supuesto por confirmar). | Staffing | R1 |
+| HT-03 | Lo que Nexus no tiene sale en blanco: la preparación, el apoyo a la docencia, las actividades administrativas y los subtotales de las dos últimas, mientras el SII no dé las horas de ese periodo. El subtotal académico y los totales, por día y por semana, sí salen y suman las horas que lleva la hoja (pedido del usuario del 31 de diciembre de 2026); por ahora, las de clase. Las de un periodo anterior no se usan (supuesto por confirmar). | Staffing | R1 |
 
 ## Menú
 

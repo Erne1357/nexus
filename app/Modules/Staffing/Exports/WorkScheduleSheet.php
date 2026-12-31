@@ -12,10 +12,13 @@ use RuntimeException;
  * se escribe cada clase en las mismas coordenadas, tipografía y tamaño que usa el SII. Lo que no cabe se reduce y, al
  * final, se recorta. Con más de siete renglones sale otra hoja con el mismo encabezado.
  *
- * Las horas de preparación, apoyo y puesto, y los subtotales que las suman, van en blanco mientras el SII no las dé (HT-03).
+ * Las horas de preparación, apoyo a la docencia (sus seis renglones, desde 0) y actividades administrativas son opcionales:
+ * sin ellas, sus renglones y sus subtotales van en blanco, y los totales suman lo que la hoja lleva (HT-03).
  *
  * @phpstan-type ClassRow array{subject: string, code: string, group: string, students: ?int, room: string, level: string, career: string, days: array<int, array{string, string}>, starts: string}
- * @phpstan-type SheetData array{fields: array<string, string>, classes: list<ClassRow>}
+ * @phpstan-type Days array<int, array{string, string}>
+ * @phpstan-type AdminRow array{position: string, unit: string, days: Days}
+ * @phpstan-type SheetData array{fields: array<string, string>, classes: list<ClassRow>, preparation?: Days, support?: array<int, Days>, admin?: list<AdminRow>}
  */
 final class WorkScheduleSheet
 {
@@ -31,6 +34,21 @@ final class WorkScheduleSheet
     private const array DAYS = [1 => 430.87, 487.56, 544.25, 600.94, 657.64, 714.33];
 
     private const float TOTAL = 771.02;
+
+    private const int ADMIN_ROWS = 5;
+
+    /** Las x de lunes a sábado y del total en los demás renglones, y la y de cada uno. */
+    private const array PREPARATION = [1 => 428.03, 484.72, 541.42, 598.11, 654.80, 711.50, 768.19];
+
+    private const array SUBTOTAL = [1 => 439.37, 496.06, 552.76, 609.45, 666.14, 722.83, 779.53];
+
+    private const array SUPPORT = [1 => 428.03, 484.72, 538.58, 595.28, 651.97, 717.17, 773.86];
+
+    private const array SUPPORT_ROWS = [255.97, 247.47, 238.97, 230.46, 221.96, 213.45];
+
+    private const array SUMS = [1 => 433.70, 490.39, 547.09, 600.94, 657.64, 722.83, 773.86];
+
+    private const array ADMIN = [1 => 433.70, 490.39, 547.09, 600.94, 657.64, 714.33, 773.86];
 
     /** Ancho y tamaño de letra de cada variable, en puntos: hasta dónde llega su casilla. */
     private const array FIELDS = [
@@ -65,9 +83,13 @@ final class WorkScheduleSheet
         $kids = [];
         $next = max(array_keys($objects)) + 1;
 
-        foreach (array_chunk($data['classes'], self::ROWS) ?: [[]] as $index => $rows) {
+        $classes = array_chunk($data['classes'], self::ROWS);
+        $admin = array_chunk($data['admin'] ?? [], self::ADMIN_ROWS);
+        $hours = $this->hours($data);
+
+        foreach (range(0, max(1, count($classes), count($admin)) - 1) as $index) {
             [$pageKey, $contentKey] = $index === 0 ? [$pageId, $contentId] : [$next++, $next++];
-            $stream = (string) gzcompress($this->fill($content, $data['fields'], $rows));
+            $stream = (string) gzcompress($this->fill($content, $data['fields'], [$this->cells($classes[$index] ?? []), $hours, $this->adminRows($admin[$index] ?? [])]));
             $objects[$contentKey] = '<</Filter/FlateDecode/Length '.strlen($stream).">>\nstream\n{$stream}\nendstream";
             $objects[$pageKey] = str_replace("/Contents {$contentId} 0 R", "/Contents {$contentKey} 0 R", $page);
             $kids[] = "{$pageKey} 0 R";
@@ -80,11 +102,11 @@ final class WorkScheduleSheet
 
     /**
      * @param  array<string, string>  $fields
-     * @param  list<ClassRow>  $rows
+     * @param  list<string>  $cells
      */
-    private function fill(string $content, array $fields, array $rows): string
+    private function fill(string $content, array $fields, array $cells): string
     {
-        $replace = ['{celdas}' => $this->cells($rows)];
+        $replace = ['{celdas}' => implode("\n", array_filter($cells))];
 
         foreach (self::FIELDS as $name => [$width, $size]) {
             // La fecha de registro es lo único que el SII no escribe en mayúsculas.
@@ -108,7 +130,6 @@ final class WorkScheduleSheet
 
         foreach ($rows as $index => $row) {
             $y = self::FIRST_ROW - $index * self::ROW_HEIGHT;
-            $minutes = 0;
             $out[] = $this->text(19.84, $y, $row['subject'], 139);
             // El SII separa la clave y la letra del grupo con espacios.
             $out[] = $this->text(164.41, $y, str_pad($row['code'], 11).$row['group'], 40);
@@ -119,17 +140,128 @@ final class WorkScheduleSheet
             $out[] = $this->text(385.51, $y, $row['career'], 39);
 
             foreach ($row['days'] as $day => [$start, $end]) {
-                $minutes += self::minutes($end) - self::minutes($start);
                 $out[] = $this->text(self::DAYS[$day], $y - 0.85, "{$start}-{$end}", 50, 7.5);
             }
 
-            $out[] = $this->text(self::TOTAL, $y - 0.85, $minutes === 0 ? '' : (string) round($minutes / 60, 2), 40, 7.5);
+            $out[] = $this->text(self::TOTAL, $y - 0.85, $row['days'] === [] ? '' : self::amount(array_sum(self::perDay([$row['days']]))), 40, 7.5);
         }
 
         return implode("\n", array_filter($out));
     }
 
-    private function text(float $x, float $y, string $text, float $width, float $size = 7.0): string
+    /**
+     * La preparación, el apoyo a la docencia y los subtotales y totales, que cuentan todas las clases aunque la hoja siga
+     * en otra.
+     *
+     * @param  SheetData  $data
+     */
+    private function hours(array $data): string
+    {
+        $preparation = $data['preparation'] ?? [];
+        $support = $data['support'] ?? [];
+        $admin = $data['admin'] ?? [];
+        $academic = self::perDay([...array_column($data['classes'], 'days'), $preparation]);
+        $supported = self::perDay($support);
+        $positions = self::perDay(array_column($admin, 'days'));
+        $out = [];
+
+        if ($preparation !== []) {
+            $out[] = $this->days(self::PREPARATION, 297.64, $preparation, 5.0);
+            $out[] = $this->text(self::PREPARATION[7], 297.64, self::amount(array_sum(self::perDay([$preparation]))), 40, 5.0);
+        }
+
+        $out[] = $this->sums(self::SUBTOTAL, 287.15, $academic, 'F2');
+
+        foreach ($support as $row => $days) {
+            $out[] = $this->days(self::SUPPORT, self::SUPPORT_ROWS[$row], $days);
+            $out[] = $this->text(self::SUPPORT[7], self::SUPPORT_ROWS[$row], self::amount(array_sum(self::perDay([$days]))), 40, font: 'F1');
+        }
+
+        $academicAndSupport = self::perDay([], $academic, $supported);
+        $out[] = array_key_exists('support', $data) ? $this->sums(self::SUMS, 198.71, $supported, blankSaturday: true) : '';
+        $out[] = $this->sums(self::SUMS, 190.78, $academicAndSupport);
+        $out[] = $admin === [] ? '' : $this->sums(self::SUMS, 107.15, $positions, 'F2', blankSaturday: true);
+        $out[] = $this->sums(self::SUMS, 100.07, self::perDay([], $academicAndSupport, $positions), 'F2', blankSaturday: true);
+
+        return implode("\n", array_filter($out));
+    }
+
+    /**
+     * @param  list<AdminRow>  $rows
+     */
+    private function adminRows(array $rows): string
+    {
+        $out = [];
+
+        foreach ($rows as $index => $row) {
+            $y = 148.26 - $index * 8.505;
+            $out[] = $this->text(14.17, $y, $row['position'], 170);
+            $out[] = $this->text(189.92, $y, $row['unit'], 236);
+            $out[] = $this->days(self::ADMIN, $y, $row['days']);
+            $out[] = $this->text(self::ADMIN[7], $y, self::amount(array_sum(self::perDay([$row['days']]))), 40);
+        }
+
+        return implode("\n", array_filter($out));
+    }
+
+    /**
+     * @param  array<int, float>  $columns
+     * @param  Days  $days
+     */
+    private function days(array $columns, float $y, array $days, float $size = 7.0): string
+    {
+        return implode("\n", array_map(fn (int $day, array $block): string => $this->text($columns[$day], $y, "{$block[0]}-{$block[1]}", 50, $size), array_keys($days), $days));
+    }
+
+    /**
+     * Un renglón de sumas, de lunes a sábado y el total. El SII deja en blanco el sábado sin horas de algunos renglones.
+     *
+     * @param  array<int, float>  $columns
+     * @param  array<int, int>  $minutes
+     */
+    private function sums(array $columns, float $y, array $minutes, string $font = 'F1', bool $blankSaturday = false): string
+    {
+        $out = [$this->text($columns[7], $y, self::amount(array_sum($minutes)), 40, font: $font)];
+
+        foreach ($minutes as $day => $amount) {
+            $out[] = $day === 6 && $amount === 0 && $blankSaturday ? '' : $this->text($columns[$day], $y, self::amount($amount), 40, font: $font);
+        }
+
+        return implode("\n", array_filter($out));
+    }
+
+    /**
+     * Los minutos de cada día, de lunes a sábado: los de unos renglones de horas más otras sumas.
+     *
+     * @param  array<int, Days>  $rows
+     * @param  array<int, int>  ...$sums
+     * @return array<int, int>
+     */
+    private static function perDay(array $rows, array ...$sums): array
+    {
+        $minutes = array_fill(1, 6, 0);
+
+        foreach ($rows as $days) {
+            foreach ($days as $day => [$start, $end]) {
+                $minutes[$day] += self::minutes($end) - self::minutes($start);
+            }
+        }
+
+        foreach ($sums as $sum) {
+            foreach ($sum as $day => $amount) {
+                $minutes[$day] += $amount;
+            }
+        }
+
+        return $minutes;
+    }
+
+    private static function amount(int $minutes): string
+    {
+        return (string) round($minutes / 60, 2);
+    }
+
+    private function text(float $x, float $y, string $text, float $width, float $size = 7.0, string $font = 'F2'): string
     {
         $text = self::encode($text);
 
@@ -143,7 +275,7 @@ final class WorkScheduleSheet
             $text = rtrim(substr($text, 0, -2)).'.';
         }
 
-        return sprintf('q 0 g BT /F2 %.2F Tf %.2F %.2F Td (%s) Tj ET Q', $size, $x, $y, self::escape($text));
+        return sprintf('q 0 g BT /%s %.2F Tf %.2F %.2F Td (%s) Tj ET Q', $font, $size, $x, $y, self::escape($text));
     }
 
     private function width(string $encoded, float $size, string $weight = 'normal'): float

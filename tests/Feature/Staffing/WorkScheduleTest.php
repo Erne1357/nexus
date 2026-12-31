@@ -124,3 +124,41 @@ it('HT-01: la ficha del docente muestra sus datos laborales a quien puede editar
     $other = $this->actingAs(User::factory()->withRole(Role::Docente)->create())->get(route('faculty.teachers.show', $this->me));
     $other->assertDontSee('90817');
 });
+
+/** Lo escrito en un renglón de la hoja, por su x. */
+function sheetRow(string $pdf, string $y): array
+{
+    preg_match_all('/Tf (\S+) '.preg_quote($y, '/').' Td \((.*?)\) Tj/', sheetText($pdf), $cells);
+    $row = array_combine($cells[1], $cells[2]);
+    ksort($row, SORT_NUMERIC);
+
+    return array_values($row);
+}
+
+it('HT-03: el subtotal y los totales suman las horas de clase por día y por semana', function () {
+    sheetClass([[1, '07:00', '09:00', '203'], [2, '07:00', '08:30', '203']]);
+    $pdf = app(WorkScheduleSheet::class)->render(app(WorkScheduleQuery::class)->forTeacher($this->me, $this->term));
+
+    expect(sheetRow($pdf, '287.15'))->toBe(['2', '1.5', '0', '0', '0', '0', '3.5'])
+        ->and(sheetRow($pdf, '190.78'))->toBe(['2', '1.5', '0', '0', '0', '0', '3.5'])
+        ->and(sheetRow($pdf, '100.07'))->toBe(['2', '1.5', '0', '0', '0', '3.5'])
+        ->and(sheetRow($pdf, '198.71'))->toBe([])
+        ->and(sheetRow($pdf, '107.15'))->toBe([]);
+});
+
+it('HT-03: con preparación, apoyo y actividades administrativas, las escribe y las suma', function () {
+    sheetClass([[1, '12:00', '13:00', '203'], [5, '12:00', '13:00', '203']]);
+    $pdf = app(WorkScheduleSheet::class)->render([
+        ...app(WorkScheduleQuery::class)->forTeacher($this->me, $this->term),
+        'preparation' => [5 => ['07:00', '12:00']],
+        'support' => [1 => [5 => ['13:00', '15:00']]],
+        'admin' => [['position' => 'Coordinador', 'unit' => 'Centro de Cómputo', 'days' => [1 => ['07:00', '10:00']]]],
+    ]);
+
+    expect(sheetRow($pdf, '297.64'))->toContain('07:00-12:00')
+        ->and(sheetRow($pdf, '287.15'))->toBe(['1', '0', '0', '0', '6', '0', '7'])
+        ->and(sheetRow($pdf, '198.71'))->toBe(['0', '0', '0', '0', '2', '2'])
+        ->and(sheetRow($pdf, '190.78'))->toBe(['1', '0', '0', '0', '8', '0', '9'])
+        ->and(sheetRow($pdf, '148.26'))->toBe(['COORDINADOR', 'CENTRO DE CÓMPUTO', '07:00-10:00', '3'])
+        ->and(sheetRow($pdf, '100.07'))->toBe(['4', '0', '0', '0', '8', '12']);
+});
