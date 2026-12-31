@@ -47,6 +47,7 @@ use App\Modules\Faculty\Enums\TeacherDegree;
 use App\Modules\Faculty\Livewire\Concerns\EditsInstitutionalEmail;
 use App\Modules\Faculty\Models\Teacher;
 use App\Modules\Faculty\Models\TeacherDepartment;
+use App\Modules\Faculty\Models\TeacherEmploymentRecord;
 use App\Modules\Faculty\Models\TeacherExternalLoad;
 use App\Modules\Faculty\Models\TeacherSubjectQualification;
 use App\Modules\Faculty\Queries\AvailabilityGridQuery;
@@ -260,6 +261,25 @@ new #[Title('Ficha del docente')] class extends Component
     }
 
     /**
+     * Los datos laborales del SII (HT-01) en «Datos», para quien puede editar al docente. Solo lectura.
+     *
+     * @return list<array{string, string}>
+     */
+    private static function employmentRows(?TeacherEmploymentRecord $record): array
+    {
+        $missing = '<span class="text-neutral">Sin dato del SII</span>';
+        $show = fn (string|int|null $value): string => $value === null || $value === '' ? $missing : e((string) $value);
+
+        return [
+            ['Ingreso a la SEP', $show($record?->sep_joined_on?->format('d/m/Y'))],
+            ['Clave de la plaza', $show($record?->plaza_keys)],
+            ['Nombramiento', $record?->appointment_type === null ? $missing : e($record->appointment_type.($record->appointment_hours === null ? '' : ", {$record->appointment_hours} h"))],
+            ['Tarjeta de control', $show($record?->control_card)],
+            ['Estudios', $show($record?->studies())],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function with(TeacherQuery $teachers, TeacherRecordQuery $records, Actor $context, PeopleQuery $people, AvailabilityGridQuery $grids, TeacherAccessQuery $access, PasswordResetTokens $tokens, TeacherWeeklyLoad $weeklyLoad, PositionMailboxQuery $mailboxes): array
@@ -346,6 +366,7 @@ new #[Title('Ficha del docente')] class extends Component
             'headLoadsByPosition' => $this->showDataModal && HeadLoadsByPosition::enabled(),
             'departures' => $this->tab === 'datos' && $context->allows(FacultyPermission::TeacherDeactivate) ? $records->departures($teacher) : collect(),
             'canDeactivate' => Gate::allows('deactivate', $teacher),
+            'employment' => Gate::allows('update', $teacher) ? self::employmentRows($teacher->employment) : [],
             'canDisable' => Gate::allows('disable', $teacher),
             'disabling' => $this->disabling($teacher),
             'canAddPosition' => Gate::allows('addPosition', $teacher),

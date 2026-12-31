@@ -366,6 +366,7 @@
                             ['Correo personal', $record->teacher->email ? e($record->teacher->email) : '<span class="text-neutral">Sin correo personal</span>'],
                             ['Grado', $record->teacher->degree ? e($record->teacher->degree->label()) : '<span class="text-neutral">Sin grado</span>'],
                             ['Fecha de ingreso', $record->teacher->hired_on ? e($record->teacher->hired_on->format('d/m/Y')) : '<span class="text-neutral">Sin fecha</span>'],
+                            ...$employment,
                         ] as [$term, $value])
                             <div class="grid gap-x-4 gap-y-1 px-5 py-2.5 @lg:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
                                 <dt class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $term }}</dt>

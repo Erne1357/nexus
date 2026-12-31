@@ -289,6 +289,7 @@ stateDiagram-v2
 | Comando `students:sync-sii-specialties` (a mano, lee `sii_archivo`) | `SyncSiiSpecialties`; al terminar de verdad encola `RecomputeStudentProgress` | La especialidad que el SII asignó a cada alumno |
 | Comando `academic-load:import-sii-groups` (a mano, lee `sii_archivo`) | `ImportSiiGroupHistory` | El historial de grupos del SII (`historical_groups`) que usa la propuesta |
 | Comando `faculty:derive-qualifications` (a mano) | `DeriveQualificationsFromHistory` | La experiencia académica «Apto» de los últimos 6 semestres (D-02) |
+| Comando `imports:fill-employment-records` (a mano, lee `sii_archivo`) | `FillEmploymentRecords` | Plazas, nombramiento, tarjeta, fechas de ingreso y estudios de los docentes (HT-01) |
 | Comando `imports:fill-position-categories` (a mano, lee `sii_archivo`) | `FillPositionCategories` | La categoría de las plazas ya importadas que no la tienen (PL-01) |
 | Comando `imports:backfill-kardex-groups` (a mano, lee `sii_archivo`) | `BackfillKardexGroups` | El grupo del SII de los renglones del kárdex ya migrados que no lo tienen (MP-04) |
 | Comando `imports:fill-staff-units [--dry-run]` (a mano, lee `sii_archivo.docentes.clave_area` y el organigrama curado) | `FillStaffUnitMemberships` | Las adscripciones del personal a unidades del organigrama (`staff_unit_memberships`, origen `sii`) que faltan; no reactiva ni toca las existentes (CO-13) |
