@@ -329,7 +329,7 @@ stateDiagram-v2
 - `CE-01` — correo solo institucional: un dominio de `nexus.institutional_email_domains` (por omisión
   `cdjuarez.tecnm.mx`) o el dominio con que Nexus arma los correos. El correo de una persona es el de su usuario si es
   institucional; si no, el que den Faculty (su ficha de docente) o Students (su número de control); si no, no le sale
-  correo. Solo `AccessInvitation` (SEL-13) y `SelectionTeacherNotice` y sus hijas (SEL-15 y SEL-16, «Confirma tus
+  correo. Solo `AccessInvitation` (SEL-13) y `SelectionTeacherNotice` y sus hijas (SEL-15 y SEL-16, «Confirme sus
   horas») pueden ir a un personal, y solo si la instancia lo pide. `GuardMailRecipient` cancela el resto y lo anota como bloqueado.
   Las credenciales temporales (`TemporaryCredentials`) van solo al institucional; no son excepción.
 - `CE-02` — lo que compete al puesto (hoy `CatalogReviewsPending`, `LoadRepublished`,
@@ -396,7 +396,7 @@ $notified += $this->notifyHolders->handle($heads, new ProposalSubmitted($proposa
   ([ADR-0024](../../decisiones/0024-mailpit-para-el-correo-en-desarrollo-y-demo.md)).
 - Fuera de los avisos de los procesos, dos correos no se encolan como notificación: el correo de prueba sale en la
   misma petición, y el enlace para restablecer la contraseña (`PasswordResetLink`) no viaja en la cola porque lleva el
-  token: desde «¿Olvidaste tu contraseña?» lo manda un trabajo propio de la cola (`SendPasswordResetLinkJob`) y desde el
+  token: desde «¿Olvidó su contraseña?» lo manda un trabajo propio de la cola (`SendPasswordResetLinkJob`) y desde el
   panel del admin sale en la misma petición (`SendUserPasswordReset`); sin cuenta de envío conectada esa entrada sale
   deshabilitada (CF-08), y «Restablecer sin correo» (`ResetUserPasswordToDefault`, CF-10) no usa Notification, Mail ni cola. Uno que falla en la petición le muestra el error
   a quien lo pidió y no se anota en el registro.
@@ -405,7 +405,7 @@ $notified += $this->notifyHolders->handle($heads, new ProposalSubmitted($proposa
   la contraseña no cambia. Si se encola y el servicio de correo no lo entrega (la cola agota sus intentos), la contraseña
   nueva ya quedó: el correo queda «Fallido» y el admin lo reintenta en «Correos y colas», donde llega la misma
   contraseña, o vuelve a mandar las credenciales, que llegan con otra. En «Turnos del día» del orden de selección la
-  línea de acceso del docente lo dice («El correo de credenciales no salió: vuelve a enviarlas», sin el error), leído del
+  línea de acceso del docente lo dice («El correo de credenciales no salió: vuelva a enviarlas», sin el error), leído del
   registro de correos: el último de tipo `TemporaryCredentials` de su usuario o de su correo institucional. Si la cola está detenida, el correo queda
   pendiente, no fallido, y sale cuando la cola vuelve a correr. Antes de cambiar nada, `SendTemporaryCredentials` revisa
   que el correo salga de verdad: con el transporte `log` o `array` no lo manda, porque la contraseña quedaría escrita en

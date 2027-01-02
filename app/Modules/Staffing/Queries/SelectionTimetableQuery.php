@@ -240,7 +240,7 @@ final class SelectionTimetableQuery
     }
 
     /**
-     * Las horas del docente en la selección y su base (SEL-05), para «Con este grupo llevarías…».
+     * Las horas del docente en la selección y su base (SEL-05), para «Con este grupo llevaría…».
      *
      * @return array{hours: int, base: int, administrative: ?int}
      */

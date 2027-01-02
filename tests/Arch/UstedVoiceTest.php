@@ -30,10 +30,13 @@ const USTED_VOICE_WORDS = [
     'asegúrate', 'comunícate', 'fíjate', 'inscríbete', 'regístrate', 'acércate', 'olvídate',
 ];
 
-/** Terminaciones del tú: pretérito (-aste) y futuro (-rás). Con las palabras que terminan igual y no son verbos. */
-const USTED_VOICE_ENDINGS = '/\b\p{L}+(aste|rás)\b/iu';
+/**
+ * Terminaciones del tú: pretérito (-aste), futuro (-rás) y condicional (-arías, -irías, -drías). Con las palabras que
+ * terminan igual y no son verbos.
+ */
+const USTED_VOICE_ENDINGS = '/\b\p{L}+(aste|rás|arías|irías|drías)\b/iu';
 
-const USTED_VOICE_ENDING_NOUNS = ['contraste', 'desgaste', 'engaste', 'traste', 'atrás', 'detrás'];
+const USTED_VOICE_ENDING_NOUNS = ['contraste', 'desgaste', 'engaste', 'traste', 'atrás', 'detrás', 'secretarías', 'notarías'];
 
 /**
  * Imperativos de tú que la prueba busca al empezar una oración: solo los que casi nunca abren una oración en tercera
@@ -243,6 +246,7 @@ it('finds the marks of «tú» and lets «usted» through', function (string $te
     'verbo' => ['Tienes catálogos por validar', true],
     'pretérito' => ['Revisaste los 36 docentes.', true],
     'futuro' => ['Aquí podrás ver tu carga', true],
+    'condicional' => ['Con este grupo llevarías 20 h', true],
     'imperativo al inicio' => ['Elige el motivo de la baja.', true],
     'imperativo tras punto' => ['Se guardó. Pulsa Continuar.', true],
     'imperativo en renglón con sangría' => ['            Elige el archivo del SII', true],
@@ -253,5 +257,6 @@ it('finds the marks of «tú» and lets «usted» through', function (string $te
     'tercera persona al inicio' => ['Aplica a los planes 2009-2010. Sigue publicado. Usa salones.', false],
     'clave' => ['route("staffing.tu-carga") y data-te="1"', false],
     'atrás' => ['Volver atrás', false],
+    'sustantivo en -arías' => ['Las secretarías y las ingenierías', false],
     'clave en mayúsculas' => ['Salón TI-01 y área TE', false],
 ]);

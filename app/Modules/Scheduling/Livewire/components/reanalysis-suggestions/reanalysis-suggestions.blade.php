@@ -119,7 +119,7 @@
                     @elseif ($batch)
                         <p id="suggestions-chosen-count" class="me-auto text-[13px] text-neutral max-md:w-full" aria-live="polite" data-testid="suggestions-chosen-count">
                             @if ($count === 0)
-                                Marca las que quiera aplicar juntas.
+                                Marque las que quiera aplicar juntas.
                             @else
                                 <span class="font-mono font-semibold tabular-nums text-base-content">{{ $count }}</span> {{ $count === 1 ? 'elegida' : 'elegidas' }} · cada una se aplica por separado.
                             @endif

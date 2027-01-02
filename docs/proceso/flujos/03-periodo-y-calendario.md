@@ -291,7 +291,7 @@ Las condiciones vienen del estado de los datos, no del calendario:
 | Validar catálogos, Validación de catálogos, Avance de validación | Alguna revisión del periodo pendiente o en revisión (`OpenValidationQuery`, MN-03) | «No hay validación abierta en Ene-Jun 2027» (el nombre del periodo) |
 | Propuesta de carrera, Bandeja del departamento, Demanda por materia, Horarios, Choques y avance, Acuerdos, Corridas del motor, Carga actual, Asignación docente, Carga por docente, Solicitudes de cambio, Cierre de la carga, Avance del cierre | El periodo tiene cargas y alguna no está publicada (`LoadProgressQuery`, MN-04) | «No hay carga en curso en Ene-Jun 2027» |
 | Re-análisis de la carga | Alguna carga del periodo se publicó alguna vez (`ReanalysisLoadsQuery`) | «No hay cargas publicadas en Ene-Jun 2027» |
-| Orden de selección (Mi espacio) | Hay en el periodo una orden de selección en pantalla que el usuario puede ver (`SelectionTimetableQuery::onScreen`) | «No hay una orden de selección de tu departamento» |
+| Orden de selección (Mi espacio) | Hay en el periodo una orden de selección en pantalla que el usuario puede ver (`SelectionTimetableQuery::onScreen`) | «No hay una orden de selección de su departamento» |
 
 La etapa en curso del calendario no interviene. Para el jefe y el JPD, la «etapa» que recorta sus pantallas (MN-06) es
 la que sale del estado de las cargas de su departamento (`LoadStatus::stages()`), no de las fechas. Los atajos del

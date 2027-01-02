@@ -2,7 +2,7 @@
     El drawer de un grupo del horario de selección (maqueta B: «b-drawer», «b-mapa» y «b-asignar»; `x-drawer` a la
     derecha, `max-w-xl`). Encabezado con la clave, la materia y su horario; los datos en cuatro casillas (horas, lugares,
     espacio y días); quién lo tiene; los avisos (fuera de tu experiencia académica, choque, solo consulta). En su turno y con el grupo
-    libre: «Con este grupo llevarías…» y el salón en pestañas Lista y Mapa; al pie, «Tomar en 704». Si es suyo y está en
+    libre: «Con este grupo llevaría…» y el salón en pestañas Lista y Mapa; al pie, «Tomar en 704». Si es suyo y está en
     su turno, «Eliminar selección». «Asignar a…» (jefatura): el docente en el orden, el salón y el motivo opcional; desde ahí,
     «Quitar docente» pide el motivo en el mismo drawer. Con la selección terminada, el docente solo consulta.
     Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y,
@@ -191,7 +191,7 @@
                             @else
                             <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                 <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, de <b class="font-mono">{{ $hours['base'] }}</b> h frente a grupo ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
+                                <span>Con este grupo llevaría <b class="font-mono">{{ $after }}</b> h, de <b class="font-mono">{{ $hours['base'] }}</b> h frente a grupo ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
                                     <b @class(['text-success' => $band === 'within', 'text-warning' => $band !== 'within'])>{{ match ($band) {
                                         'under' => 'le faltan de '.($hours['base'] - 2 - $after).' a '.($hours['base'] + 2 - $after).' h',
                                         'over' => 'pasa su margen por '.($after - $hours['base'] - 2).' h',

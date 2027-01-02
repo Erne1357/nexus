@@ -81,7 +81,7 @@ describe('jefe del departamento', function () {
             ->and(chosenCheckbox($drawer, $this->openKey)->getAttribute('title'))->toBe('Busque primero su horario y salón para elegirla.')
             ->and(textOf(chosenApplyButton($drawer)))->toBe('Aplicar las 2 elegidas');
 
-        $drawer->set('chosen', [])->assertSee('Marca las que quiera aplicar juntas.');
+        $drawer->set('chosen', [])->assertSee('Marque las que quiera aplicar juntas.');
 
         expect(chosenApplyButton($drawer)->hasAttribute('disabled'))->toBeTrue()
             ->and(textOf(chosenApplyButton($drawer)))->toBe('Aplicar las elegidas');
