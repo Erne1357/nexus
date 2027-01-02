@@ -159,7 +159,7 @@ it('una modalidad que Nexus no conoce o un motivo demasiado largo son error', fu
 
 it('MS7: una modalidad que Nexus no conoce es error de la fila y dice el texto del archivo', function () {
     expect($this->template->validate(studentRow(['modality' => 'Híbrida']), $this->context)->errors['modality'] ?? [])
-        ->toBe(['La modalidad «Híbrida» no está en Nexus: usa presencial, a distancia, EAD o mixta.']);
+        ->toBe(['La modalidad «Híbrida» no está en Nexus: use presencial, a distancia, EAD o mixta.']);
 });
 
 it('MS7: una modalidad borrada del catálogo es error de la fila, también la Presencial que toma un alta sin modalidad', function () {

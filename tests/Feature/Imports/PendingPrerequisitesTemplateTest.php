@@ -81,7 +81,7 @@ it('revisa el plan, las materias y el tipo', function (array $changes, string $f
     'materia fuera del plan' => [['subject' => 'SCD-1018'], 'subject', 'La materia SCD-1018 no está en la retícula ni en «Por validar» del plan IIND-2004.'],
     'requisito fuera del plan' => [['prerequisite' => 'SCD-1018'], 'prerequisite', 'La materia SCD-1018 no está en la retícula ni en «Por validar» del plan IIND-2004.'],
     'a sí misma' => [['prerequisite' => 'AE22'], 'prerequisite', 'La materia AE22 no puede pedirse a sí misma.'],
-    'las dos en la retícula' => [['subject' => 'ACF-0903'], 'subject', 'Las dos materias ya están en la retícula del plan IIND-2004: impórtalo como seriación.'],
+    'las dos en la retícula' => [['subject' => 'ACF-0903'], 'subject', 'Las dos materias ya están en la retícula del plan IIND-2004: impórtelo como seriación.'],
     'otro tipo' => [['kind' => 'P'], 'kind', 'El tipo debe ser seriación o correquisito.'],
 ]);
 

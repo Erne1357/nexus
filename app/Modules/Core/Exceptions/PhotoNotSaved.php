@@ -12,7 +12,7 @@ use Throwable;
  */
 final class PhotoNotSaved extends RuntimeException
 {
-    public const string MESSAGE = 'No se pudo guardar la foto. Avisa al administrador.';
+    public const string MESSAGE = 'No se pudo guardar la foto. Avise al administrador.';
 
     public function __construct(string $detail = '', ?Throwable $previous = null)
     {

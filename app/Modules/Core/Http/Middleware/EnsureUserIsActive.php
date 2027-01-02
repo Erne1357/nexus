@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnsureUserIsActive
 {
-    private const string MESSAGE = 'Tu sesión terminó. Vuelve a iniciar sesión.';
+    private const string MESSAGE = 'Su sesión terminó. Vuelva a iniciar sesión.';
 
     /**
      * @param  Closure(Request): Response  $next

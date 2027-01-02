@@ -44,14 +44,14 @@ final class CreateImportMapping
     public function handle(User $user, string $template, string $name, array $columns): ImportMapping
     {
         if (! $this->templates->has($template)) {
-            throw ValidationException::withMessages(['template' => 'Elige una plantilla de importación.']);
+            throw ValidationException::withMessages(['template' => 'Elija una plantilla de importación.']);
         }
 
         $definition = $this->templates->get($template);
         $name = trim((string) preg_replace('/\s+/u', ' ', $name));
 
         if ($name === '') {
-            throw ValidationException::withMessages(['name' => 'Escribe un nombre para el mapeo.']);
+            throw ValidationException::withMessages(['name' => 'Escriba un nombre para el mapeo.']);
         }
 
         if (mb_strlen($name) > 255) {

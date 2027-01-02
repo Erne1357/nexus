@@ -112,7 +112,7 @@ it('M14: la Action solo deja en cero una fila cuyo campus sigue inactivo', funct
     $this->c1->update(['is_active' => true]);
 
     expect(fn () => app(UpdateProposalItem::class)->zeroRequestedGroups($this->inC1, $this->ofC2))
-        ->toThrow(ValidationException::class, 'C1 está activo: corrige la fila como siempre.');
+        ->toThrow(ValidationException::class, 'C1 está activo: corrija la fila como siempre.');
 
     expect($this->inC1->fresh()->requested_groups)->toBe(5);
 });

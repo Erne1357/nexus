@@ -132,6 +132,6 @@ it('CV10 y CV11: Subdirección recuerda a un jefe por correo y resuelve una obse
         ->assertNoJavaScriptErrors();
 
     expect($flag->fresh()->resolution_note)->toBe('Se dio de baja la repetida.')
-        ->and($jefeSis->notifications()->sole()->data['title'])->toBe('Recordatorio: te faltan catálogos por validar')
-        ->and($jefeEle->notifications()->pluck('data')->pluck('title')->sort()->values()->all())->toBe(['Recordatorio: te faltan catálogos por validar', 'Se resolvió tu observación']);
+        ->and($jefeSis->notifications()->sole()->data['title'])->toBe('Recordatorio: le faltan catálogos por validar')
+        ->and($jefeEle->notifications()->pluck('data')->pluck('title')->sort()->values()->all())->toBe(['Recordatorio: le faltan catálogos por validar', 'Se resolvió su observación']);
 })->with(['celular' => 390, 'escritorio' => 1440]);

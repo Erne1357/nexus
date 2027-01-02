@@ -209,7 +209,7 @@
                 label="Copiar de"
                 wire:model.live="sourceId"
                 :options="$copySources->map(fn ($source) => ['id' => $source->id, 'name' => $source->code.' · '.$source->name])->all()"
-                placeholder="Elige un periodo"
+                placeholder="Elija un periodo"
                 placeholder-value=""
                 data-testid="copy-source"
             />

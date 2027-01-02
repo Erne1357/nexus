@@ -36,7 +36,7 @@ final class ReopenLoad
     public function handle(AcademicLoad $load, User $actor, ?string $reason): AcademicLoad
     {
         if ($reason === null || trim($reason) === '') {
-            throw ValidationException::withMessages(['reason' => 'Escribe el motivo para reabrir la carga.']);
+            throw ValidationException::withMessages(['reason' => 'Escriba el motivo para reabrir la carga.']);
         }
 
         return DB::transaction(function () use ($load, $actor, $reason): AcademicLoad {
@@ -45,7 +45,7 @@ final class ReopenLoad
 
             if ($locked->status !== $load->status) {
                 throw ValidationException::withMessages([
-                    'status' => "La carga cambió de estado (ahora está en {$locked->status->label()}): recárgala y vuelve a intentarlo.",
+                    'status' => "La carga cambió de estado (ahora está en {$locked->status->label()}): recárguela y vuelva a intentarlo.",
                 ]);
             }
 

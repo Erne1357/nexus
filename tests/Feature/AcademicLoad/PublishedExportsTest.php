@@ -119,7 +119,7 @@ it('si falla queda fallido unos minutos con un mensaje sin el error interno, y d
     $failing = new FakePublishedExport(fails: true, counter: $this->counter);
 
     expect($this->exports->request($failing))->toBe(ExportState::Failed)
-        ->and($this->exports->failure($failing))->toBe('No se pudo generar el archivo. Vuelve a intentarlo en unos minutos.')
+        ->and($this->exports->failure($failing))->toBe('No se pudo generar el archivo. Vuelva a intentarlo en unos minutos.')
         ->and($this->exports->request($failing))->toBe(ExportState::Failed)
         ->and(file_get_contents($this->counter))->toBe('.');
 

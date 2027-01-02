@@ -66,11 +66,11 @@ final class AcademicLoadDemoSeeder extends Seeder
     private Randomizer $random;
 
     private const array RETURN_COMMENTS = [
-        'Los esperados no llenan los grupos pedidos; ajusta los grupos y vuelve a enviar.',
-        'Pides más grupos de los que podemos atender con la planta actual; revisa el estimado.',
-        'Faltan grupos para los repetidores de este semestre; agrega al menos uno.',
-        'Revisa los elegibles: el kárdex nuevo cambia el número de alumnos.',
-        'Junta los grupos pequeños con otra carrera; con estos esperados basta uno.',
+        'Los esperados no llenan los grupos pedidos; ajuste los grupos y vuelva a enviar.',
+        'Pide más grupos de los que podemos atender con la planta actual; revise el estimado.',
+        'Faltan grupos para los repetidores de este semestre; agregue al menos uno.',
+        'Revise los elegibles: el kárdex nuevo cambia el número de alumnos.',
+        'Junte los grupos pequeños con otra carrera; con estos esperados basta uno.',
     ];
 
     private const array NOTES = [

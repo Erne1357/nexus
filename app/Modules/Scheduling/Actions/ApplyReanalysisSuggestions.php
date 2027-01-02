@@ -61,7 +61,7 @@ final class ApplyReanalysisSuggestions
         $gate->authorize('startReanalysis', $load);
 
         if ($suggestions === []) {
-            throw ValidationException::withMessages(['suggestions' => 'Elige al menos una sugerencia.']);
+            throw ValidationException::withMessages(['suggestions' => 'Elija al menos una sugerencia.']);
         }
 
         if (AcademicLoad::query()->whereKey($load->getKey())->first(['id', 'status'])?->status !== LoadStatus::Reanalysis) {
@@ -82,7 +82,7 @@ final class ApplyReanalysisSuggestions
             try {
                 if ($suggestion->kind === ReanalysisSuggestionKind::OpenGroup) {
                     $placement = $placements[$suggestion->key]
-                        ?? throw ValidationException::withMessages(['suggestion' => 'Busca otra vez el horario y el salón del grupo nuevo.']);
+                        ?? throw ValidationException::withMessages(['suggestion' => 'Busque otra vez el horario y el salón del grupo nuevo.']);
                     $opened[$suggestion->key] = $this->open->handle($load, $suggestion, $placement, $actor);
                 } else {
                     $this->apply->handle($load, $suggestion, $actor);
@@ -95,7 +95,7 @@ final class ApplyReanalysisSuggestions
                 $failed[] = ['suggestion' => $suggestion, 'reason' => 'Al aplicarla faltó un permiso; no se cambió nada de ella.'];
             } catch (Throwable $exception) {
                 report($exception);
-                $failed[] = ['suggestion' => $suggestion, 'reason' => 'No se pudo aplicar por un error inesperado; intenta de nuevo.'];
+                $failed[] = ['suggestion' => $suggestion, 'reason' => 'No se pudo aplicar por un error inesperado; intente de nuevo.'];
             }
         }
 

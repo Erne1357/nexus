@@ -42,7 +42,7 @@ it('MN-10: la JPD ve la columna por puesto y no la franja por áreas', function 
     expect($nav?->hasAttribute('data-position'))->toBeTrue()
         ->and($page->querySelector('#nexus-menu [data-menu-rail]'))->toBeNull()
         ->and(textOf($nav))->toContain('Sin resultados', 'Mi puesto', 'Mapa del campus', 'Validación', 'Carga del semestre', 'Mi departamento')
-        ->and($page->getElementById('nexus-menu-search')?->getAttribute('placeholder'))->toBe('Busca una pantalla…')
+        ->and($page->getElementById('nexus-menu-search')?->getAttribute('placeholder'))->toBe('Busque una pantalla…')
         ->and(textOf($page->querySelector('#nexus-menu h2[data-section="carga_semestre"]')))->toBe('Carga del semestre');
 });
 

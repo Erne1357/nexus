@@ -86,7 +86,7 @@ it('MS36: no reabre una carga publicada de una modalidad desactivada o borrada, 
         $leave();
         $this->fail('reabrió la carga de una modalidad que no está activa');
     } catch (ValidationException $e) {
-        expect($e->errors()['status'])->toBe(["La modalidad {$ead->name} no está activa: actívala primero para reabrir su carga publicada."]);
+        expect($e->errors()['status'])->toBe(["La modalidad {$ead->name} no está activa: actívela primero para reabrir su carga publicada."]);
     }
 
     expect($load->fresh()->status)->toBe(LoadStatus::Published)
@@ -115,7 +115,7 @@ it('exige el motivo', function (?string $reason) {
     $load = AcademicLoad::factory()->inStatus(LoadStatus::Published)->create();
 
     expect(fn () => app(ReopenLoad::class)->handle($load, $this->user, $reason))->toThrow(
-        fn (ValidationException $e) => expect($e->errors())->toBe(['reason' => ['Escribe el motivo para reabrir la carga.']]),
+        fn (ValidationException $e) => expect($e->errors())->toBe(['reason' => ['Escriba el motivo para reabrir la carga.']]),
     );
 
     expect($load->fresh()->status)->toBe(LoadStatus::Published)

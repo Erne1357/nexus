@@ -10,7 +10,7 @@ function defaultPasswordWith(mixed $value): DefaultPassword
 
 it('lanza un error claro si NEXUS_DEFAULT_PASSWORD no está definida', function (mixed $value) {
     expect(fn () => defaultPasswordWith($value)->value())
-        ->toThrow(RuntimeException::class, 'Define NEXUS_DEFAULT_PASSWORD');
+        ->toThrow(RuntimeException::class, 'Defina NEXUS_DEFAULT_PASSWORD');
 })->with([null, '']);
 
 it('entrega la contraseña por defecto configurada', function () {

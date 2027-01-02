@@ -92,7 +92,7 @@ final readonly class SettingDefinition
             return null;
         }
 
-        $messages = ['required' => 'Escribe un valor.', 'present' => 'Escribe un valor.'];
+        $messages = ['required' => 'Escriba un valor.', 'present' => 'Escriba un valor.'];
         $attributes = ['value' => mb_strtolower($this->label), ...array_combine(
             array_map(fn (string $field): string => "value.{$field}", array_keys($this->fields)),
             array_map(mb_strtolower(...), array_values($this->fields)),
@@ -185,8 +185,8 @@ final readonly class SettingDefinition
             'min' => 'No puede ser menor que :min.',
             'max' => 'No puede ser mayor que :max.',
             'array' => 'El valor no tiene la forma esperada.',
-            'string' => 'Elige una de las opciones.',
-            'in' => 'Elige una de las opciones.',
+            'string' => 'Elija una de las opciones.',
+            'in' => 'Elija una de las opciones.',
         ];
     }
 

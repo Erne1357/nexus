@@ -78,7 +78,7 @@ final class ParallelsArranged extends NexusNotification
         }
 
         if (! $context->allowsAny(SchedulingPermission::ScheduleView)) {
-            return 'Ya no ves los horarios.';
+            return 'Ya no ve los horarios.';
         }
 
         return parent::unavailableReason($context, $message);

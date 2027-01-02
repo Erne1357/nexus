@@ -75,7 +75,7 @@ describe('el admin', function () {
             ->call('create')
             ->call('save')
             ->assertHasErrors(['role' => 'required', 'email' => 'required'])
-            ->assertSee('Elige el puesto.')
+            ->assertSee('Elija el puesto.')
             ->set('role', 'jefe_departamento')
             ->set('email', 'jefatura@gmail.com')
             ->call('save')

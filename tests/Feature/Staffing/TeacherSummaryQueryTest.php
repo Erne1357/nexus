@@ -193,7 +193,7 @@ it('entre semestres: el periodo terminó, empieza el siguiente y la semana es la
         ->and($summary->today['upcoming']['term'])->toBe('Ene-Jun 2027')
         ->and($summary->today['upcoming']['starts_on']->toDateString())->toBe('2027-01-18')
         ->and($summary->tiles['today_caption'])->toBe('sin clases')
-        ->and($summary->week)->toMatchArray(['term_name' => 'Ene-Jun 2027', 'title' => 'Tu semana desde el 18 de enero', 'provisional' => true])
+        ->and($summary->week)->toMatchArray(['term_name' => 'Ene-Jun 2027', 'title' => 'Su semana desde el 18 de enero', 'provisional' => true])
         ->and(array_column($summary->week['days'], 'today'))->each->toBeFalse();
 });
 
@@ -220,7 +220,7 @@ describe('atención', function () {
 
         expect($attention)->toHaveCount(5)
             ->and(array_column($attention, 'kind'))->toBe(['selection_turn', 'hours', 'request', 'request', 'experience'])
-            ->and($attention[0]['title'])->toBe('Tu turno: martes 8 de diciembre, 10:30–11:00')
+            ->and($attention[0]['title'])->toBe('Su turno: martes 8 de diciembre, 10:30–11:00')
             ->and($attention[0]['detail'])->toBe('Lugar 14 de 1 · Sistemas y Computación')
             ->and($attention[1]['tone'])->toBe('warning')
             ->and(tsSummary()->planning['badge'])->toBe('selection');
@@ -233,7 +233,7 @@ describe('atención', function () {
 
         $first = tsSummary()->attention[0];
 
-        expect($first['title'])->toBe('Es tu turno, hasta las 12:30')->and($first['tone'])->toBe('info');
+        expect($first['title'])->toBe('Es su turno, hasta las 12:30')->and($first['tone'])->toBe('info');
     });
 
     it('solicitudes: la abierta sí, la rechazada hace 3 días sí con su comentario y la aplicada hace 10 días no', function () {
@@ -263,7 +263,7 @@ describe('atención', function () {
 
         $row = collect(tsSummary()->attention)->firstWhere('kind', 'experience');
 
-        expect($row['title'])->toBe('Una materia de tu carga no está en tu experiencia académica')
+        expect($row['title'])->toBe('Una materia de su carga no está en su experiencia académica')
             ->and($row['detail'])->toStartWith('Cómputo Forense.');
     });
 

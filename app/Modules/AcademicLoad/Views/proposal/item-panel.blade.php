@@ -49,7 +49,7 @@
 
         @if ($anomalies !== [])
             <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft items-start text-sm" data-testid="panel-anomalies">
-                <span><span class="font-semibold">Revisa esta materia:</span> {{ implode('; ', $anomalies) }}. Se puede enviar así.</span>
+                <span><span class="font-semibold">Revise esta materia:</span> {{ implode('; ', $anomalies) }}. Se puede enviar así.</span>
             </x-alert>
         @endif
 
@@ -150,7 +150,7 @@
                             @if ($forecastState === \App\Modules\AcademicLoad\Enums\SuggestionState::Changed)
                                 <x-alert icon="o-arrow-path" class="alert-info alert-soft items-start text-sm" data-testid="panel-forecast-change">
                                     <div class="space-y-2">
-                                        <p>Ahora sugiere <span class="font-mono font-semibold">{{ $forecastRow->suggestion->newExpected }}</span> esperados y <span class="font-mono font-semibold">{{ $forecastRow->suggestion->newGroups }}</span> grupos; {{ $editing ? 'cuando corregiste' : 'cuando se corrigió' }} sugería <span class="font-mono">{{ $item->suggested_expected_students }}</span> y <span class="font-mono">{{ $item->suggested_groups }}</span>.</p>
+                                        <p>Ahora sugiere <span class="font-mono font-semibold">{{ $forecastRow->suggestion->newExpected }}</span> esperados y <span class="font-mono font-semibold">{{ $forecastRow->suggestion->newGroups }}</span> grupos; {{ $editing ? 'cuando corrigió' : 'cuando se corrigió' }} sugería <span class="font-mono">{{ $item->suggested_expected_students }}</span> y <span class="font-mono">{{ $item->suggested_groups }}</span>.</p>
                                         @if ($editing)
                                             <div class="flex flex-wrap gap-2">
                                                 <x-button :label="'Usar '.$forecastRow->suggestion->newExpected.' · '.$forecastRow->suggestion->newGroups" class="btn-sm btn-outline max-md:min-h-11" wire:click="resolveChange('{{ $item->id }}', 'use')" spinner="resolveChange('{{ $item->id }}', 'use')" data-testid="panel-use-{{ $item->id }}" />

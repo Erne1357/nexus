@@ -20,7 +20,7 @@ enum ChangeAlternativesStatus: string
     case None = 'none';
     case Failed = 'failed';
 
-    public const string STALE_MESSAGE = 'El cálculo de las alternativas no terminó a tiempo: vuelve a pedirlas.';
+    public const string STALE_MESSAGE = 'El cálculo de las alternativas no terminó a tiempo: vuelva a pedirlas.';
 
     /**
      * El estado de lo guardado, con el cálculo colgado como fallido; nulo si nunca se pidieron.

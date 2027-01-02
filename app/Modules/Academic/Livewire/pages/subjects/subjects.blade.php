@@ -142,7 +142,7 @@
                 <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle" @click="$wire.showSpaceDrawer = false" aria-label="Cerrar el panel" />
             </header>
             <div class="flex-1 space-y-4 px-5 pt-4 pb-8">
-                <x-select label="Tipo de espacio" name="spaceChoice" wire:model="spaceChoice" :options="$spaces" placeholder="Elige el tipo…" />
+                <x-select label="Tipo de espacio" name="spaceChoice" wire:model="spaceChoice" :options="$spaces" placeholder="Elija el tipo…" />
                 <p class="text-sm text-neutral">Laboratorio es el laboratorio de verdad, como el de redes; la sala de cómputo es lo que en la relación de materias dice «laboratorio». Con laboratorio, la materia también queda como «Requiere laboratorio».</p>
             </div>
             <footer class="flex justify-end gap-2 border-t border-base-300 px-5 py-3">
@@ -166,7 +166,7 @@
             </header>
             <div class="flex-1 space-y-4 px-5 pt-4 pb-8">
                 <x-toggle label="Sus horas cuentan en la carga del docente" wire:model="countsTeacherHours" data-testid="teacher-hours-toggle" />
-                <p class="text-sm text-neutral">Apágalo en materias como las tutorías: el docente las da y el grupo ocupa su horario, pero sus horas no le cuentan. Al alumno sus créditos le siguen contando.</p>
+                <p class="text-sm text-neutral">Apáguelo en materias como las tutorías: el docente las da y el grupo ocupa su horario, pero sus horas no le cuentan. Al alumno sus créditos le siguen contando.</p>
             </div>
             <footer class="flex justify-end gap-2 border-t border-base-300 px-5 py-3">
                 <x-button label="Cancelar" @click="$wire.showHoursDrawer = false" />
@@ -187,7 +187,7 @@
                 </div>
 
                 <div class="md:col-span-4">
-                    <x-select label="Departamento" name="department_id" wire:model="department_id" :options="$departments" placeholder="Elige el departamento" />
+                    <x-select label="Departamento" name="department_id" wire:model="department_id" :options="$departments" placeholder="Elija el departamento" />
                 </div>
                 <div class="md:col-span-2">
                     <x-select label="Tipo" name="kind" wire:model="kind" :options="$kinds" placeholder="Sin tipo" />

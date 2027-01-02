@@ -2,7 +2,7 @@
 
 <div>
     <x-header title="Importaciones" separator progress-indicator>
-        <x-slot:subtitle class="text-neutral!">Importa una exportación del SII: sube el archivo, revisa cada fila y aplica.</x-slot:subtitle>
+        <x-slot:subtitle class="text-neutral!">Importe una exportación del SII: suba el archivo, revise cada fila y aplique.</x-slot:subtitle>
     </x-header>
 
     <x-steps wire:model="step" steps-color="step-primary" stepper-classes="w-full mb-6">
@@ -19,7 +19,7 @@
                     @else
                         <x-form wire:submit="continue" no-separator>
                             <div class="grid gap-4 md:grid-cols-2">
-                                <x-select label="Plantilla" name="template" wire:model.live="template" :options="$templates" placeholder="Elige qué importas" />
+                                <x-select label="Plantilla" name="template" wire:model.live="template" :options="$templates" placeholder="Elija qué importa" />
 
                                 <x-file label="Archivo" name="file" wire:model="file" accept=".xlsx,.csv,.txt" hint="Exportación del SII en .xlsx, .csv o .txt, hasta 19 MB." />
                             </div>
@@ -34,8 +34,8 @@
                                             name="campus"
                                             wire:model.live="campusCode"
                                             :options="$campusChoices"
-                                            placeholder="Elige el campus"
-                                            hint="Solo los campus donde puedes importar."
+                                            placeholder="Elija el campus"
+                                            hint="Solo los campus donde puede importar."
                                         />
                                     @endif
                                 </div>
@@ -117,7 +117,7 @@
                         @if ($absentColumns !== [])
                             <x-alert
                                 :title="'El mapeo «'.$selectedMapping->name.'» espera columnas que el archivo no trae: '.implode(', ', $absentColumns).'.'"
-                                description="Sus campos se quedan sin datos. Si el SII cambió la exportación, ajusta las columnas y guárdalas como un mapeo nuevo."
+                                description="Sus campos se quedan sin datos. Si el SII cambió la exportación, ajuste las columnas y guárdelas como un mapeo nuevo."
                                 icon="o-exclamation-triangle"
                                 class="alert-warning"
                             />
@@ -163,7 +163,7 @@
                             name="mappingName"
                             wire:model="mappingName"
                             placeholder="Por ejemplo: Exportación de escolares 2026"
-                            hint="Solo si cambias la propuesta: se guarda para importar así la próxima vez."
+                            hint="Solo si cambia la propuesta: se guarda para importar así la próxima vez."
                         />
 
                         @foreach (['template', 'file', 'campus', 'mapping'] as $key)
@@ -316,7 +316,7 @@
                                 tooltip-left="Las filas con error como vinieron, para corregirlas y volver a subir el archivo."
                             />
                         @elseif ($errorsLost)
-                            <span class="text-sm text-base-content/70">No se pudo preparar el archivo de errores. Avisa al equipo de Nexus.</span>
+                            <span class="text-sm text-base-content/70">No se pudo preparar el archivo de errores. Avise al equipo de Nexus.</span>
                         @else
                             <span class="text-sm text-base-content/70">Preparando el archivo de errores…</span>
                         @endif

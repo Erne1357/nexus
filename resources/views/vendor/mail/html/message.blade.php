@@ -1,5 +1,5 @@
 {{-- La forma de todo correo de Nexus: la banda con la marca, el cuerpo en una tarjeta blanca y, al pie, quién lo manda.
-Lo publicó la tarea 1.21 desde Laravel para darle la marca Nexus/ITCJ y el tono de tú. --}}
+Lo publicó la tarea 1.21 desde Laravel para darle la marca Nexus/ITCJ y el tono de usted. --}}
 <x-mail::layout>
 {{-- Header --}}
 <x-slot:header>

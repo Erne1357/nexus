@@ -33,7 +33,7 @@ it('el jefe de SC da de alta un docente y lo ve en su lista', function () {
         ->assertPathIs(route('faculty.teachers', absolute: false))
         ->assertSee('Ana Pérez')
         ->press('Nuevo docente')
-        ->assertSee('Das de alta docentes solo en este departamento.')
+        ->assertSee('Usted da de alta docentes solo en este departamento.')
         ->assertScript("document.querySelector('select[name=department_id]').selectedOptions[0].text", 'SC · Sistemas y Computación')
         ->assertScript("document.querySelector('select[name=department_id]').disabled", true)
         ->fill('rfc', 'NUEV000010AB1')
@@ -58,7 +58,7 @@ it('al escribir el número de un docente que ya existe, al jefe solo le dice que
         ->press('Nuevo docente')
         ->fill('rfc', 'PRUE000002AB1')
         ->keys('input[name="rfc"]', 'Tab')
-        ->waitForText('Ese RFC ya está registrado. Pide a Subdirección que lo adscriba a tu departamento.')
+        ->waitForText('Ese RFC ya está registrado. Pida a Subdirección que lo adscriba a su departamento.')
         ->assertDontSee('Beto Ruiz')
         ->assertNoJavaScriptErrors();
 });

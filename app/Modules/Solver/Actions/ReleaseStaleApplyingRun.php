@@ -16,7 +16,7 @@ use App\Modules\Solver\Models\SolverRun;
  */
 final class ReleaseStaleApplyingRun
 {
-    public const string MESSAGE = 'No terminó de aplicarse: vuelve a aceptarla.';
+    public const string MESSAGE = 'No terminó de aplicarse: vuelva a aceptarla.';
 
     /**
      * Si la regresó a `done`.

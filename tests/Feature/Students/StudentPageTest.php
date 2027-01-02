@@ -52,7 +52,7 @@ it('muestra los datos del alumno, sus cifras y su retícula con el estado de cad
 it('no lleva textos de ayuda: la retícula se explica con su leyenda y el puntero', function () {
     Livewire::actingAs($this->coordinator)->withQueryParams(['tab' => 'reticula'])->test('students::pages.student', ['student' => $this->student->id])
         ->assertDontSee('Puede seleccionar materias hasta el semestre')
-        ->assertDontSee('Toca una materia')
+        ->assertDontSee('Toque una materia')
         ->assertDontSee('Esc la quita');
 });
 

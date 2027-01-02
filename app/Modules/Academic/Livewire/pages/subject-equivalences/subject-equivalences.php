@@ -149,8 +149,8 @@ new #[Title('Equivalencias de materias')] class extends Component
             'vetoA' => ['required', Rule::in($ids)],
             'vetoB' => ['required', Rule::in($ids), 'different:vetoA'],
         ], [
-            'vetoB.different' => 'Elige dos materias distintas.',
-            'in' => 'Elige una materia de esta familia.',
+            'vetoB.different' => 'Elija dos materias distintas.',
+            'in' => 'Elija una materia de esta familia.',
         ]);
 
         $declare->handle($equivalences->familySubjectOrFail($this->vetoA), $equivalences->familySubjectOrFail($this->vetoB), SubjectEquivalenceKind::NotEquivalent, auth()->user());
@@ -182,9 +182,9 @@ new #[Title('Equivalencias de materias')] class extends Component
             'kind' => ['required', Rule::enum(SubjectEquivalenceKind::class)],
             'notes' => ['nullable', 'string', 'max:1000'],
         ], [
-            'subjectA.required' => 'Elige la primera materia.',
-            'subjectB.required' => 'Elige la segunda materia.',
-            'subjectB.different' => 'Elige dos materias distintas.',
+            'subjectA.required' => 'Elija la primera materia.',
+            'subjectB.required' => 'Elija la segunda materia.',
+            'subjectB.different' => 'Elija dos materias distintas.',
         ]);
 
         $declare->handle($equivalences->subjectOrFail((string) $this->subjectA), $equivalences->subjectOrFail((string) $this->subjectB), SubjectEquivalenceKind::from($this->kind), auth()->user(), $this->notes);

@@ -87,7 +87,7 @@ describe('admin', function () {
         CareerCampus::factory()->create(['career_id' => $this->isc->id, 'campus_id' => $c1->id]);
 
         $response = $this->actingAs($this->admin)->get(route('academic.careers'))
-            ->assertOk()->assertSee('Se ofrece en')->assertDontSee('Elige un campus en tu credencial');
+            ->assertOk()->assertSee('Se ofrece en')->assertDontSee('Elija un campus en su credencial');
 
         $dom = domOf($response);
         $pressed = fn (string $career, string $campus): ?string => $dom->querySelector("[data-testid=\"offering-{$career}-{$campus}\"]")?->getAttribute('aria-pressed');

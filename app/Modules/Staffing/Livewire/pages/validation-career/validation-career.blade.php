@@ -37,7 +37,7 @@
                     @endif
                 </div>
 
-                <p class="flex max-w-[75ch] items-start gap-2.5 text-[15px] leading-relaxed" data-testid="validation-note"><x-icon name="o-information-circle" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" /><span>Revisa que la carga traiga lo que propusiste para tu carrera. Si falta o sobra algo, déjale una observación al departamento que imparte la materia; ellos hacen el cambio. Validar no frena nada: los docentes siguen eligiendo grupos.</span></p>
+                <p class="flex max-w-[75ch] items-start gap-2.5 text-[15px] leading-relaxed" data-testid="validation-note"><x-icon name="o-information-circle" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" /><span>Revise que la carga traiga lo que propuso para su carrera. Si falta o sobra algo, déjele una observación al departamento que imparte la materia; ellos hacen el cambio. Validar no frena nada: los docentes siguen eligiendo grupos.</span></p>
 
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-3" data-testid="validation-toolbar">
                     <div role="group" aria-label="Segmento" class="join" data-testid="segments">
@@ -107,7 +107,7 @@
                     </fieldset>
 
                     @if ($kind === 'missing_subject' && $editingId === null)
-                        <x-select wire:model.live="subjectId" label="Materia que falta" :options="$missing->map(fn ($subject) => ['id' => $subject->id, 'name' => $subject->code.' · '.$subject->name])->all()" placeholder="Elige una materia" placeholder-value="" data-testid="missing-select" />
+                        <x-select wire:model.live="subjectId" label="Materia que falta" :options="$missing->map(fn ($subject) => ['id' => $subject->id, 'name' => $subject->code.' · '.$subject->name])->all()" placeholder="Elija una materia" placeholder-value="" data-testid="missing-select" />
                     @endif
 
                     @if ($kind === 'change_seats' && $formSubject && count($formSubject->groups) > 0)
@@ -119,7 +119,7 @@
                             <x-input wire:model="quantity" type="number" min="1" inputmode="numeric" class="font-mono"
                                 :label="match ($kind) {
                                     'change_seats' => 'Lugares por grupo',
-                                    'missing_subject' => 'Grupos que pides',
+                                    'missing_subject' => 'Grupos que pide',
                                     default => $formSubject ? 'Hay '.count($formSubject->groups).' · propusiste' : 'Propusiste',
                                 }" data-testid="quantity" />
                             @error('quantity') <p class="mt-1 text-sm text-error" role="alert">{{ $message }}</p> @enderror
@@ -177,8 +177,8 @@
 
         <x-modal wire:model="showValidate" title="Validar la carga" box-class="max-w-lg" separator data-testid="validate-modal">
             <div class="space-y-3 text-sm">
-                <p>Vas a validar la carga de <strong>{{ $board->career->name }}</strong>: {{ count($board->subjects) }} materias, {{ $board->groups() }} grupos y {{ $board->seats() }} lugares, con {{ $pending }} {{ $pending === 1 ? 'observación pendiente' : 'observaciones pendientes' }}.</p>
-                <p class="text-neutral">Se avisa a los jefes de departamento y a los jefes de proyecto docente. Si después cambia, puedes volver a validar.</p>
+                <p>Va a validar la carga de <strong>{{ $board->career->name }}</strong>: {{ count($board->subjects) }} materias, {{ $board->groups() }} grupos y {{ $board->seats() }} lugares, con {{ $pending }} {{ $pending === 1 ? 'observación pendiente' : 'observaciones pendientes' }}.</p>
+                <p class="text-neutral">Se avisa a los jefes de departamento y a los jefes de proyecto docente. Si después cambia, puede volver a validar.</p>
             </div>
             <x-slot:actions>
                 <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">

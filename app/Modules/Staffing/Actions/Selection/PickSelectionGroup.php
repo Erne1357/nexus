@@ -81,7 +81,7 @@ final class PickSelectionGroup
             }
 
             return $assignment;
-        }), 'group', 'Otra persona está cambiando este grupo; intenta de nuevo.');
+        }), 'group', 'Otra persona está cambiando este grupo; intente de nuevo.');
     }
 
     /**
@@ -144,7 +144,7 @@ final class PickSelectionGroup
 
         if ($room === null) {
             if ($eligible !== []) {
-                throw ValidationException::withMessages(['room' => 'Elige un salón para el grupo.']);
+                throw ValidationException::withMessages(['room' => 'Elija un salón para el grupo.']);
             }
 
             return;

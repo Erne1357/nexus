@@ -110,7 +110,7 @@ describe('nombrar', function () {
             ->set('headModalityId', '')
             ->set('headFrom', today()->toDateString())
             ->call('saveHeadship')
-            ->assertHasErrors(['headModalityId' => 'Elige la modalidad.']);
+            ->assertHasErrors(['headModalityId' => 'Elija la modalidad.']);
 
         expect(RoleAssignment::where('role', Role::JefeProyectoDocente)->count())->toBe(0);
 
@@ -129,7 +129,7 @@ describe('nombrar', function () {
             ->set('headCampusId', fakeKey(999_999))
             ->set('headFrom', today()->toDateString())
             ->call('saveHeadship')
-            ->assertHasErrors(['headCampusId' => 'Elige el campus.']);
+            ->assertHasErrors(['headCampusId' => 'Elija el campus.']);
 
         expect(RoleAssignment::where('role', Role::JefeProyectoDocente)->exists())->toBeFalse();
     });
@@ -146,7 +146,7 @@ describe('nombrar', function () {
             ->set('headFrom', today()->toDateString())
             ->call('saveHeadship');
 
-        expect($page->errors()->first('headDepartmentId'))->toBe("Sistemas y Computación ya tiene jefe en esas fechas: Luis Mora (desde {$since}). Termina ese nombramiento antes de nombrar a otra persona.");
+        expect($page->errors()->first('headDepartmentId'))->toBe("Sistemas y Computación ya tiene jefe en esas fechas: Luis Mora (desde {$since}). Termine ese nombramiento antes de nombrar a otra persona.");
 
         expect(RoleAssignment::where('role', Role::JefeDepartamento)->count())->toBe(1);
     });
@@ -218,7 +218,7 @@ describe('nombrar', function () {
             ->set('headDepartmentId', $this->sc->id)
             ->set('headFrom', today()->toDateString())
             ->call('saveHeadship')
-            ->assertHasErrors(['headKind' => 'Elige un cargo de la lista.']);
+            ->assertHasErrors(['headKind' => 'Elija un cargo de la lista.']);
 
         expect(RoleAssignment::where('role', Role::Admin)->count())->toBe(1)->and($this->ana->fresh()->user_id)->toBeNull();
     });

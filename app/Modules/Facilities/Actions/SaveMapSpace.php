@@ -133,7 +133,7 @@ final class SaveMapSpace
     private function catalogRoom(Campus $campus, array $data, ?string $buildingId): Room
     {
         if ($buildingId === null) {
-            throw ValidationException::withMessages(['building_id' => 'Elige el edificio.']);
+            throw ValidationException::withMessages(['building_id' => 'Elija el edificio.']);
         }
 
         // Antes de tomar un salón: UpdateRoom lo pasaría al campus de cualquier edificio.

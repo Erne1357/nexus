@@ -112,7 +112,7 @@ it('MN-12: validada y sin cambios no hay pendiente; si cambió, «grupo cambió 
     [$pending] = loadPanelsFor($this->coordinator, Role::Coordinador);
 
     expect($pending)->toHaveCount(1)
-        ->and($pending[0]->label)->toBe('grupo cambió desde tu validación')
+        ->and($pending[0]->label)->toBe('grupo cambió desde su validación')
         ->and($pending[0]->tone)->toBe('warning')
         ->and($pending[0]->count)->toBe(1)
         ->and($pending[0]->params['segmento'])->toBe('cambiaron');

@@ -58,7 +58,7 @@
                             <dd><span class="font-mono font-semibold">{{ $card['hours'] }}</span> a la semana</dd>
                             @unless ($card['counts_teacher_hours'] ?? true)
                                 {{-- PL-02 (tarea 1.73): ocupa tu horario, pero sus horas no cuentan en tu carga. --}}
-                                <dd class="text-[12.5px] text-neutral" data-testid="selection-no-teacher-hours">no cuentan en tu carga</dd>
+                                <dd class="text-[12.5px] text-neutral" data-testid="selection-no-teacher-hours">no cuentan en su carga</dd>
                             @endunless
                         </div>
                         <div class="border-base-300 px-3 py-2.5 max-sm:border-b sm:border-e">
@@ -96,7 +96,7 @@
                                 <span class="inline-flex items-center gap-1">@if ($loop->first)<span class="{{ $inQueue ? 'text-base-content' : 'text-neutral' }}">salón</span>@endif<span><x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last),@endif</span></span>
                             @endforeach
                             @if ($assigning)
-                                <span class="basis-full">Si lo asignas a otro, se le quita.</span>
+                                <span class="basis-full">Si lo asigna a otro, se le quita.</span>
                             @endif
                         </div>
                     @endif
@@ -106,7 +106,7 @@
                             <x-icon name="o-user-minus" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                             <div>
                                 <p class="font-semibold">Quitar a {{ $card['teacher'] }}</p>
-                                <p>El grupo queda libre y conserva su salón.@if (! $finished) Mientras la selección siga, otro docente lo puede tomar en su turno.@endif Queda en el historial y en la bitácora con tu nombre y el motivo.</p>
+                                <p>El grupo queda libre y conserva su salón.@if (! $finished) Mientras la selección siga, otro docente lo puede tomar en su turno.@endif Queda en el historial y en la bitácora con su nombre y el motivo.</p>
                             </div>
                         </div>
                         <x-textarea label="Motivo" wire:model="unassignReason" rows="3" placeholder="Por qué se le quita el grupo" data-testid="selection-unassign-reason" />
@@ -116,9 +116,9 @@
                     @elseif (! $assigning)
                         @if ($card['mine'])
                             <div role="note" class="{{ $inQueue ? 'border-2 border-s-8 border-assigned-border bg-assigned-border/30 ps-3 text-assigned-content' : AssignedSurface::SURFACE.' border '.AssignedSurface::BORDER.' ps-5' }} flex items-start gap-2.5 rounded-field py-2.5 pe-3 text-sm" data-testid="selection-mine">
-                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'] + ($inQueue ? ['markLabel' => 'Tu grupo'] : []))
+                                @include('staffing::offer.assigned-mark', ['markKind' => 'mine'] + ($inQueue ? ['markLabel' => 'Su grupo'] : []))
                                 <div>
-                                    <p class="font-semibold">Es tuyo{{ ($card['prior'] ?? false) ? ' por elección previa' : '' }}</p>
+                                    <p class="font-semibold">Es suyo{{ ($card['prior'] ?? false) ? ' por elección previa' : '' }}</p>
                                     <p>
                                         @if (($card['room_refs'] ?? []) === [])
                                             Salón: <b>sin salón</b>; lo asigna la jefatura.
@@ -126,7 +126,7 @@
                                             Salón: @foreach ($card['room_refs'] as $room)<x-core::room-link :id="$room['id']" :code="$room['code']" />@if (! $loop->last), @endif @endforeach.
                                         @endif
                                         @if ($releasable)
-                                            Puedes eliminar esta selección mientras dure tu turno.
+                                            Puede eliminar esta selección mientras dure su turno.
                                         @endif
                                     </p>
                                 </div>
@@ -134,16 +134,16 @@
                         @endif
                         @if ($entry !== null && $card['in_profile'] && ($card['profile_via'] ?? null) !== null && (! $card['taken'] || $card['mine']))
                             <p class="flex items-center gap-1.5 text-sm text-neutral" data-testid="selection-profile-via">
-                                <x-icon name="o-academic-cap" class="h-4 w-4" aria-hidden="true" />En tu experiencia académica por equivalencia con <b class="font-mono">{{ $card['profile_via'] }}</b>
+                                <x-icon name="o-academic-cap" class="h-4 w-4" aria-hidden="true" />En su experiencia académica por equivalencia con <b class="font-mono">{{ $card['profile_via'] }}</b>
                             </p>
                         @endif
                         @if ($entry !== null && ! $card['in_profile'] && (! $card['taken'] || $card['mine']))
                             <div role="note" class="alert alert-warning alert-soft items-start text-sm" data-testid="selection-out-of-profile">
                                 <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
-                                    <p class="font-semibold">Fuera de tu experiencia académica</p>
+                                    <p class="font-semibold">Fuera de su experiencia académica</p>
                                     {{-- SEL-27: a quien carga el jefe no se le invita a tomar ni a soltar nada. --}}
-                                    <p>No está en tu experiencia académica ni en tu historial.@unless ($entry->isLoadedByHead()) Puedes tomarla; queda en tu historial.@endunless</p>
+                                    <p>No está en su experiencia académica ni en su historial.@unless ($entry->isLoadedByHead()) Puede tomarla; queda en su historial.@endunless</p>
                                 </div>
                             </div>
                         @endif
@@ -151,9 +151,9 @@
                             <div role="note" class="alert alert-error alert-soft items-start text-sm" data-testid="selection-clash">
                                 <x-icon name="o-x-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
                                 <div>
-                                    <p class="font-semibold">Se empalma con tu {{ $card['clash_with'] }}</p>
+                                    <p class="font-semibold">Se empalma con su {{ $card['clash_with'] }}</p>
                                     @unless ($entry?->isLoadedByHead())
-                                        <p>Elimina esa selección para tomar este.</p>
+                                        <p>Elimine esa selección para tomar este.</p>
                                     @endunless
                                 </div>
                             </div>
@@ -165,15 +165,15 @@
                                     <p class="font-semibold">Solo consulta</p>
                                     <p>
                                         @if ($finished)
-                                            La selección terminó: solo tu jefe de departamento o el JPD cambian los grupos.
+                                            La selección terminó: solo su jefe de departamento o el JPD cambian los grupos.
                                         @elseif ($entry->isLoadedByHead())
-                                            Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.
+                                            Su carga la captura la jefatura de su departamento: su jefe de departamento o el JPD le asignan sus grupos.
                                         @elseif ($entry->closed_at !== null)
-                                            Ya cerraste tu carga: solo tu jefe de departamento o el JPD la cambian.
+                                            Ya cerró su carga: solo su jefe de departamento o el JPD la cambian.
                                         @elseif ($mySlot !== null && $mySlot->isFuture())
-                                            Eliges en tu turno, el {{ $mySlot->isoFormat('dddd D [de] MMMM') }} a las {{ $mySlot->format('G:i') }}.
+                                            Usted elige en su turno, el {{ $mySlot->isoFormat('dddd D [de] MMMM') }} a las {{ $mySlot->format('G:i') }}.
                                         @else
-                                            Eliges solo en tu turno.
+                                            Solo puede elegir en su turno.
                                         @endif
                                     </p>
                                 </div>
@@ -186,16 +186,16 @@
                             @if ($hours['administrative'] !== null)
                                 <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                     <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
-                                    <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, y <b class="font-mono">{{ $hours['administrative'] }}</b> h de plaza administrativa (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()). <b class="text-error">Pasas el tope: no puedes tomarlo</b>@endif</span>
+                                    <span>Con este grupo llevaría <b class="font-mono">{{ $after }}</b> h, y <b class="font-mono">{{ $hours['administrative'] }}</b> h de plaza administrativa (<b @class(['font-mono', 'text-error' => $after + $hours['administrative'] > AdministrativeCap::current()])>{{ $after + $hours['administrative'] }}</b> de {{ AdministrativeCap::current() }} h)@if ($after + $hours['administrative'] > AdministrativeCap::current()). <b class="text-error">Pasa el tope: no puede tomarlo</b>@endif</span>
                                 </p>
                             @else
                             <p class="flex items-start gap-2 text-sm" data-testid="selection-after">
                                 <x-icon name="o-calculator" class="mt-0.5 h-4 w-4 flex-none text-neutral" aria-hidden="true" />
                                 <span>Con este grupo llevarías <b class="font-mono">{{ $after }}</b> h, de <b class="font-mono">{{ $hours['base'] }}</b> h frente a grupo ({{ $hours['base'] - 2 }} a {{ $hours['base'] + 2 }}):
                                     <b @class(['text-success' => $band === 'within', 'text-warning' => $band !== 'within'])>{{ match ($band) {
-                                        'under' => 'te faltan de '.($hours['base'] - 2 - $after).' a '.($hours['base'] + 2 - $after).' h',
-                                        'over' => 'pasas tu margen por '.($after - $hours['base'] - 2).' h',
-                                        default => 'dentro de tu margen',
+                                        'under' => 'le faltan de '.($hours['base'] - 2 - $after).' a '.($hours['base'] + 2 - $after).' h',
+                                        'over' => 'pasa su margen por '.($after - $hours['base'] - 2).' h',
+                                        default => 'dentro de su margen',
                                     } }}</b></span>
                             </p>
                             @endif
@@ -222,9 +222,9 @@
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             <p class="me-auto text-sm text-neutral" data-testid="selection-assign-hint">
                                 @if (! $changesTeacher && $changesRoom)
-                                    Solo cambia el salón; el docente se queda. Queda en la bitácora con tu nombre.
+                                    Solo cambia el salón; el docente se queda. Queda en la bitácora con su nombre.
                                 @else
-                                    Queda en la bitácora con tu nombre.
+                                    Queda en la bitácora con su nombre.
                                 @endif
                             </p>
                             @if ($card['taken'])
@@ -239,13 +239,13 @@
                                 :disabled="! $changesTeacher && ! $changesRoom" data-testid="selection-assign" />
                         </div>
                     @elseif ($pickable)
-                        <p class="mb-2 text-sm text-neutral">Queda a tu nombre; puedes eliminar esta selección mientras dure tu turno.</p>
+                        <p class="mb-2 text-sm text-neutral">Queda a su nombre; puede eliminar esta selección mientras dure su turno.</p>
                         <div class="flex flex-wrap items-center justify-end gap-2">
                             @if ($canAssign)
                                 <x-button label="Asignar a…" icon="o-user-plus" class="btn-ghost me-auto max-md:h-11" wire:click="$set('mode', 'assign')" />
                             @endif
                             <x-button label="Cancelar" class="btn-ghost max-md:h-11" @click="close()" />
-                            <x-button :label="$options['eligible'] === [] ? 'Tomar sin salón' : ($chosen ? 'Tomar en '.$chosen['code'] : 'Elige un salón')" icon="o-plus" class="btn-primary max-md:h-11" wire:click="take" spinner="take" :disabled="$options['eligible'] !== [] && $chosen === null" data-testid="selection-take" />
+                            <x-button :label="$options['eligible'] === [] ? 'Tomar sin salón' : ($chosen ? 'Tomar en '.$chosen['code'] : 'Elija un salón')" icon="o-plus" class="btn-primary max-md:h-11" wire:click="take" spinner="take" :disabled="$options['eligible'] !== [] && $chosen === null" data-testid="selection-take" />
                         </div>
                     @else
                         <div class="flex flex-wrap items-center justify-end gap-2">

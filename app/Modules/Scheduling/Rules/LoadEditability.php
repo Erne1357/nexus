@@ -170,7 +170,7 @@ final class LoadEditability
             return $work();
         } catch (QueryException|DeadlockException $exception) {
             if ($this->isDeadlock($exception)) {
-                throw ValidationException::withMessages([$key => $message ?? 'Otra persona está cambiando esta carga; intenta de nuevo.']);
+                throw ValidationException::withMessages([$key => $message ?? 'Otra persona está cambiando esta carga; intente de nuevo.']);
             }
 
             throw $exception;

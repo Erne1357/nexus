@@ -96,8 +96,8 @@ final class AssignTeacher
 
             if ($position !== 1 && $reason === null) {
                 throw ValidationException::withMessages(['reason' => $position === null
-                    ? 'No está en el ranking del grupo: escribe el motivo (HC-16).'
-                    : "Ocupa el lugar {$position} de {$size}: escribe por qué no eliges al primer lugar (HC-16)."]);
+                    ? 'No está en el ranking del grupo: escriba el motivo (HC-16).'
+                    : "Ocupa el lugar {$position} de {$size}: escriba por qué no elige al primer lugar (HC-16)."]);
             }
 
             $validator = app(ScheduleValidator::class);

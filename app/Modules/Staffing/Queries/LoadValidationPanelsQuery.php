@@ -124,7 +124,7 @@ final class LoadValidationPanelsQuery
                 } elseif ($load->changedSinceValidation()) {
                     $changes = $load->validationChanges ?? ['changed' => [], 'added' => [], 'canceled' => [], 'removed' => []];
                     $count = count($changes['changed']) + count($changes['added']) + count($changes['canceled']) + count($changes['removed']);
-                    $pending[] = new PendingWork(self::plural($count, 'grupo cambió desde tu validación', 'grupos cambiaron desde tu validación'), $count, $route, $params + ['segmento' => 'cambiaron'], 'warning');
+                    $pending[] = new PendingWork(self::plural($count, 'grupo cambió desde su validación', 'grupos cambiaron desde su validación'), $count, $route, $params + ['segmento' => 'cambiaron'], 'warning');
                 }
             }
         }

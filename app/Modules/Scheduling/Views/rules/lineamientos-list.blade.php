@@ -46,7 +46,7 @@
     @empty
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="guidelines-empty">
             <p class="font-semibold">Ningún documento coincide.</p>
-            <p class="mt-1 text-sm text-neutral">Cambia la búsqueda, la vigencia o «Solo con pendientes».</p>
+            <p class="mt-1 text-sm text-neutral">Cambie la búsqueda, la vigencia o «Solo con pendientes».</p>
         </div>
     @endforelse
 </section>

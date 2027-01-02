@@ -111,7 +111,7 @@ it('si el departamento al que va dirigido ya no es dueño del salón, no rechaza
     $session = GroupSession::factory()->for($this->group)->on(1, '09:00', '10:00')->inRoom($this->room)->create();
     $this->room->update(['department_id' => Department::factory()->create()->id]);
 
-    expect(fn () => app(RejectRoomLoan::class)->handle($this->loan, 'No.', $this->actor))->toThrow(ValidationException::class, 'ya no es de tu departamento');
+    expect(fn () => app(RejectRoomLoan::class)->handle($this->loan, 'No.', $this->actor))->toThrow(ValidationException::class, 'ya no es de su departamento');
 
     expect($this->loan->fresh()->status)->toBe(AgreementStatus::Proposed)
         ->and($session->fresh()->room_id)->toBe($this->room->id);
@@ -156,6 +156,6 @@ it('un deadlock de la base al rechazar se traduce a un error claro', function ()
     });
 
     expect(fn () => app(RejectRoomLoan::class)->handle($this->loan, 'No.', $this->actor))
-        ->toThrow(ValidationException::class, 'Otra persona está cambiando esta carga; intenta de nuevo.')
+        ->toThrow(ValidationException::class, 'Otra persona está cambiando esta carga; intente de nuevo.')
         ->and($this->loan->fresh()->status)->toBe(AgreementStatus::Proposed);
 });

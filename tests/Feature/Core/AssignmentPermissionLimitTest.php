@@ -155,7 +155,7 @@ it('CO-14: quien no nombra al personal de la unidad no cambia sus pestañas, aun
     $other = communicationStaffWithLimit(null);
 
     expect(fn () => app(SetAssignmentPermissions::class)->handle($assignment, ['student_photos'], limitedActorOf($other)))
-        ->toThrow(ValidationException::class, 'No repartes las pestañas del personal de esta unidad.')
+        ->toThrow(ValidationException::class, 'Usted no reparte las pestañas del personal de esta unidad.')
         ->and($assignment->fresh()->permission_limit)->toBe([]);
 });
 
@@ -169,9 +169,9 @@ it('CO-14: la jefa no da ni quita lo que ella no tiene en su unidad; lo que ya d
 
     expect($jefa->allowsAny(CorePermission::StaffPhotoManage))->toBeFalse()
         ->and(fn () => app(SetAssignmentPermissions::class)->handle($assignment, ['student_photos'], $jefa))
-        ->toThrow(ValidationException::class, 'No puedes quitar «Fotos del personal»: No la tienes en tu unidad.')
+        ->toThrow(ValidationException::class, 'No puede quitar «Fotos del personal»: No la tiene en su unidad.')
         ->and(fn () => app(SetAssignmentPermissions::class)->handle($assignment, ['staff_photos', 'login_notices'], $jefa))
-        ->toThrow(ValidationException::class, 'No puedes dar «Avisos»: No la tienes en tu unidad.');
+        ->toThrow(ValidationException::class, 'No puede dar «Avisos»: No la tiene en su unidad.');
 
     app(SetAssignmentPermissions::class)->handle($assignment, ['student_photos', 'staff_photos'], $jefa);
 
@@ -186,7 +186,7 @@ it('CO-14: nadie da una pestaña que el puesto Personal de área ya no concede, 
     $admin = limitedActorOf(User::factory()->admin()->create());
 
     expect(fn () => app(SetAssignmentPermissions::class)->handle($assignment, ['staff_photos'], $admin))
-        ->toThrow(ValidationException::class, 'No puedes dar «Fotos del personal»: El puesto Personal de área ya no la tiene.');
+        ->toThrow(ValidationException::class, 'No puede dar «Fotos del personal»: El puesto Personal de área ya no la tiene.');
 
     app(SetAssignmentPermissions::class)->handle($assignment, ['student_photos'], $admin);
 

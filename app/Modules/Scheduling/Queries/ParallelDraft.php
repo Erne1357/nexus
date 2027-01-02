@@ -343,7 +343,7 @@ final readonly class ParallelDraft
     public function blockedReason(): ?string
     {
         if ($this->slots === []) {
-            return 'Pon alumnos en al menos un grupo para armar.';
+            return 'Ponga alumnos en al menos un grupo para armar.';
         }
 
         if ($this->size() > ArmParallelGroups::MAX_GROUPS) {
@@ -363,7 +363,7 @@ final readonly class ParallelDraft
         if ($over !== null) {
             $lugares = $this->slots[$over]->over() === 1 ? 'lugar' : 'lugares';
 
-            return "{$this->slotName($over)} pasa su capacidad por {$this->slots[$over]->over()} {$lugares} (HC-07): quita esperados de ese grupo.";
+            return "{$this->slotName($over)} pasa su capacidad por {$this->slots[$over]->over()} {$lugares} (HC-07): quite esperados de ese grupo.";
         }
 
         return null;
@@ -398,7 +398,7 @@ final readonly class ParallelDraft
 
         $parts = array_map(fn (int $left, string $id): string => "{$left} de {$this->code($id)}", $short, array_keys($short));
 
-        return 'Quedan de menos '.collect($parts)->join(', ', ' y ').': no caben en ningún grupo. Puedes armar así, pero esos alumnos no tendrán grupo.';
+        return 'Quedan de menos '.collect($parts)->join(', ', ' y ').': no caben en ningún grupo. Puede armar así, pero esos alumnos no tendrán grupo.';
     }
 
     /**

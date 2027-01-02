@@ -127,7 +127,7 @@ describe('lo que se ve en cada estado', function () {
 
         $page = closingPage($this->jefe)
             ->assertSee('Reabierta el 09/12/2026')
-            ->assertSee('Para cerrarla otra vez, vuelve a asignación.')
+            ->assertSee('Para cerrarla otra vez, vuelva a asignación.')
             ->assertSee('Falta el grupo vespertino de Cálculo')
             ->assertSee('Héctor Salinas');
 
@@ -397,7 +397,7 @@ describe('cerrar', function () {
             ->assertSeeHtml('data-testid="veto-reasons"')
             ->assertSee('No se cerró: la carga sigue en Asignación.')
             ->assertSee('2 grupos no tienen docente ni justificación.')
-            ->assertSee('1 solicitud de cambio pendiente: apruébala o recházala en Solicitudes de cambio antes de cerrar.')
+            ->assertSee('1 solicitud de cambio pendiente: apruébela o rechácela en Solicitudes de cambio antes de cerrar.')
             ->assertDontSee('HC-15');
 
         expect($this->world->load->fresh()->status)->toBe(LoadStatus::Staffing)
@@ -478,7 +478,7 @@ describe('reabrir y volver a asignación', function () {
             ->call('askReopen')
             ->assertSee('La carga regresa a Ajustes y la jefatura del departamento vuelve a editarla.')
             ->call('reopen')
-            ->assertHasErrors(['reopenReason' => 'Escribe el motivo para reabrir la carga.']);
+            ->assertHasErrors(['reopenReason' => 'Escriba el motivo para reabrir la carga.']);
 
         expect($this->world->load->fresh()->status)->toBe(LoadStatus::Closed);
 
@@ -527,7 +527,7 @@ describe('reabrir y volver a asignación', function () {
 
         $page->call('returnToStaffing')
             ->assertSee('No volvió a asignación: la carga sigue en Ajustes.')
-            ->assertSee('1 solicitud de cambio aprobada sin aplicar: aplícalas antes de volver a asignación.');
+            ->assertSee('1 solicitud de cambio aprobada sin aplicar: aplíquelas antes de volver a asignación.');
 
         expect($this->world->load->fresh()->status)->toBe(LoadStatus::Adjusting);
     });

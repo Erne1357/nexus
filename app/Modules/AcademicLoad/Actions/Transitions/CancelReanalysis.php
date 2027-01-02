@@ -58,6 +58,6 @@ final class CancelReanalysis
 
         return $changed === 0
             ? []
-            : ["Ya cambiaste {$changed} ".($changed === 1 ? 'grupo' : 'grupos')." desde la versión {$load->current_version}: ciérralo y publica la versión ".($load->current_version + 1).'.'];
+            : ["Usted ya cambió {$changed} ".($changed === 1 ? 'grupo' : 'grupos')." desde la versión {$load->current_version}: ciérrelo y publique la versión ".($load->current_version + 1).'.'];
     }
 }

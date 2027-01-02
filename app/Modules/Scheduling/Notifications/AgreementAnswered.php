@@ -47,7 +47,7 @@ final class AgreementAnswered extends NexusNotification
         }
 
         return new NotificationMessage(
-            title: "{$agreement->toDepartment->name} ".($rejected ? 'rechazó' : 'aceptó')." tu {$what}",
+            title: "{$agreement->toDepartment->name} ".($rejected ? 'rechazó' : 'aceptó')." su {$what}",
             body: $body,
             icon: $rejected ? 'o-x-circle' : 'o-check-circle',
             route: 'scheduling.agreements',
@@ -80,7 +80,7 @@ final class AgreementAnswered extends NexusNotification
         }
 
         if (! $context->allows(AcademicLoadPermission::AgreementView, Target::of(modality: $agreement->modality_id, unit: $agreement->from_department_id))) {
-            return 'Ya no ves los acuerdos de ese departamento.';
+            return 'Ya no ve los acuerdos de ese departamento.';
         }
 
         return parent::unavailableReason($context, $message);

@@ -74,7 +74,7 @@ use Mary\Traits\Toast;
  * (ya no se puede elegir, choca o cambió) no cuenta.
  *
  * Lo que el jefe vio de cada elegida queda en `seen` (SuggestionBatch::signature() y su título). Si al volver a pintar la
- * sugerencia ya no es la misma, se desmarca y dice «Cambió desde que la elegiste»; si cambió entre el último pintado y
+ * sugerencia ya no es la misma, se desmarca y dice «Cambió desde que la eligió»; si cambió entre el último pintado y
  * «Aplicar», no se aplica y el toast lo dice (supuesto por confirmar).
  */
 new class extends Component
@@ -300,7 +300,7 @@ new class extends Component
             }
 
             if ($found === [] && $changed === [] && $gone === 0) {
-                throw ValidationException::withMessages(['suggestions' => 'Elige al menos una sugerencia.']);
+                throw ValidationException::withMessages(['suggestions' => 'Elija al menos una sugerencia.']);
             }
 
             $result = $found === [] ? new SuggestionBatchResult([], [], []) : $batch->handle($load, $found, $this->placementsOf($found), $context->user());
@@ -358,7 +358,7 @@ new class extends Component
         $placement = $placements->place($load, $suggestion->newGroup);
 
         if ($placement === null) {
-            $this->error('No se buscó el lugar', 'El motor de horarios no está disponible: abre el grupo desde Horarios.');
+            $this->error('No se buscó el lugar', 'El motor de horarios no está disponible: abra el grupo desde Horarios.');
 
             return;
         }
@@ -390,7 +390,7 @@ new class extends Component
             $placement = $this->placementOf($suggestion);
 
             if ($placement === null) {
-                $this->error('No se puede editar', 'Las sugerencias cambiaron desde que buscaste el lugar: vuelve a buscar horario y salón.');
+                $this->error('No se puede editar', 'Las sugerencias cambiaron desde que buscó el lugar: vuelva a buscar horario y salón.');
 
                 return;
             }
@@ -578,7 +578,7 @@ new class extends Component
             $other = array_find($chosen, fn (ReanalysisSuggestion $other): bool => SuggestionBatch::clash($suggestion, $other, $placements) !== null);
 
             if ($other !== null) {
-                $clashes[$key] = "Choca con «{$other->title}», que ya elegiste: ".SuggestionBatch::clash($suggestion, $other, $placements).'. Aplícala después, con las sugerencias de ahora.';
+                $clashes[$key] = "Choca con «{$other->title}», que ya eligió: ".SuggestionBatch::clash($suggestion, $other, $placements).'. Aplíquela después, con las sugerencias de ahora.';
             }
         }
 
@@ -606,11 +606,11 @@ new class extends Component
     }
 
     /**
-     * «Cambió desde que la elegiste», con el título que tenía si ya no es el mismo.
+     * «Cambió desde que la eligió», con el título que tenía si ya no es el mismo.
      */
     private function changedReason(?string $title, ReanalysisSuggestion $suggestion): string
     {
-        return 'Cambió desde que la elegiste'.($title !== null && $title !== $suggestion->title ? " (era «{$title}»)" : '').'; revísala y vuelve a elegirla.';
+        return 'Cambió desde que la eligió'.($title !== null && $title !== $suggestion->title ? " (era «{$title}»)" : '').'; revísela y vuelva a elegirla.';
     }
 
     /**
@@ -624,10 +624,10 @@ new class extends Component
         $placement = $opens ? $this->placementOf($suggestion) : null;
 
         return match (true) {
-            ! $suggestion->isApplicable() => 'No se aplica desde aquí: ábrelo en Horarios.',
+            ! $suggestion->isApplicable() => 'No se aplica desde aquí: ábralo en Horarios.',
             isset($blocked[$suggestion->key]) => $blocked[$suggestion->key],
-            $this->editing === $suggestion->key => 'La estás editando: aplícala con su «Aplicar».',
-            $opens && $placement === null => 'Busca primero su horario y salón para elegirla.',
+            $this->editing === $suggestion->key => 'La está editando: aplíquela con su «Aplicar».',
+            $opens && $placement === null => 'Busque primero su horario y salón para elegirla.',
             $opens && ! $placement->isPlaced() => 'El motor no le encontró lugar: no hay qué aplicar.',
             default => null,
         };
@@ -680,7 +680,7 @@ new class extends Component
             $group = $result->opened[$suggestion->key] ?? null;
 
             if ($group !== null && $suggestion->newGroup !== null) {
-                $teachers[] = "El grupo {$group->code} de {$suggestion->newGroup->subjectCode} para {$suggestion->newGroup->careerCode} no tiene docente: asígnalo en Asignación docente.";
+                $teachers[] = "El grupo {$group->code} de {$suggestion->newGroup->subjectCode} para {$suggestion->newGroup->careerCode} no tiene docente: asígnelo en Asignación docente.";
             }
         }
 
@@ -720,7 +720,7 @@ new class extends Component
         $suggestion = $this->shown($key, $block === null ? null : $this->suggestions($load, $block, $query));
 
         if ($suggestion === null) {
-            throw ValidationException::withMessages(['suggestion' => 'Esa sugerencia ya no aplica: la demanda o los grupos cambiaron. Revisa las de ahora.']);
+            throw ValidationException::withMessages(['suggestion' => 'Esa sugerencia ya no aplica: la demanda o los grupos cambiaron. Revise las de ahora.']);
         }
 
         return $suggestion;
@@ -769,12 +769,12 @@ new class extends Component
     private function openGroup(AcademicLoad $load, ReanalysisSuggestion $suggestion, Actor $context, OpenReanalysisGroup $open): void
     {
         $placement = $this->placementOf($suggestion)
-            ?? throw ValidationException::withMessages(['suggestion' => 'Busca primero el horario y el salón del grupo nuevo.']);
+            ?? throw ValidationException::withMessages(['suggestion' => 'Busque primero el horario y el salón del grupo nuevo.']);
 
         if ($this->editing === $suggestion->key) {
             $this->validate(
                 ['editRoomId' => ['required', 'string', Rule::in(array_keys($this->roomOptions))]],
-                ['editRoomId.required' => 'Elige un salón.', 'editRoomId.in' => 'Elige un salón de la lista.'],
+                ['editRoomId.required' => 'Elija un salón.', 'editRoomId.in' => 'Elija un salón de la lista.'],
             );
             $placement = $placement->withRoom((string) $this->editRoomId, $this->roomOptions[$this->editRoomId]);
         }
@@ -785,7 +785,7 @@ new class extends Component
         $this->advice = null;
         $this->cancelEdit();
         $this->preselect = true;
-        $this->success('Grupo abierto', e("El grupo {$group->code} de {$suggestion->newGroup->subjectCode} para {$suggestion->newGroup->careerCode}: {$placement->scheduleLabel()}. Asígnale docente en Asignación docente. Entra en la versión ".($load->current_version + 1).' al publicar.'));
+        $this->success('Grupo abierto', e("El grupo {$group->code} de {$suggestion->newGroup->subjectCode} para {$suggestion->newGroup->careerCode}: {$placement->scheduleLabel()}. Asígnele docente en Asignación docente. Entra en la versión ".($load->current_version + 1).' al publicar.'));
         $this->dispatch('reanalysis-adjusted');
     }
 
@@ -804,7 +804,7 @@ new class extends Component
         $this->validate(
             ['editSeats' => ['required', 'integer', 'min:1', 'max:'.$suggestion->maxSeats]],
             [
-                'editSeats.required' => 'Escribe cuántos lugares sumar.',
+                'editSeats.required' => 'Escriba cuántos lugares sumar.',
                 'editSeats.integer' => 'Los lugares son un número entero.',
                 'editSeats.min' => 'Suma al menos 1 lugar.',
                 'editSeats.max' => "Caben hasta {$suggestion->maxSeats} lugares.",
@@ -848,7 +848,7 @@ new class extends Component
                 $draft = OpenReanalysisGroup::draft($load, $suggestion->newGroup);
 
                 if (! array_all(OpenReanalysisGroup::ABILITIES, fn (string $ability): bool => Gate::allows($ability, $draft))) {
-                    $blocked[$suggestion->key] = "No puedes abrir grupos de {$suggestion->newGroup->subjectCode} en {$suggestion->newGroup->campusCode}: lo hace la jefatura de su departamento.";
+                    $blocked[$suggestion->key] = "No puede abrir grupos de {$suggestion->newGroup->subjectCode} en {$suggestion->newGroup->campusCode}: lo hace la jefatura de su departamento.";
                 }
 
                 continue;
@@ -858,7 +858,7 @@ new class extends Component
                 $group = $advice->models[$groupId] ?? null;
 
                 if ($group instanceof Group && ! array_all($needed, fn (string $ability): bool => Gate::allows($ability, $group))) {
-                    $blocked[$suggestion->key] = "No puedes cambiar el grupo {$group->code}: lo ajusta la jefatura de su departamento.";
+                    $blocked[$suggestion->key] = "No puede cambiar el grupo {$group->code}: lo ajusta la jefatura de su departamento.";
 
                     break;
                 }

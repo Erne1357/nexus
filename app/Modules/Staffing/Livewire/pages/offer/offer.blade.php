@@ -11,7 +11,7 @@
 
     Con una orden de selección viva a la vista (tarea 1.33), la pantalla es su horario: offer/selection/page.
 
-    Lenguaje de la carga (tarea 1.121): todo grupo con docente va en lila (LV-01): el suyo con el riel de 4 px y «Tú», el
+    Lenguaje de la carga (tarea 1.121): todo grupo con docente va en lila (LV-01): el suyo con el riel de 4 px y «Usted», el
     de otro con «Asignado» y sin nombre (SEL-05); sin docente, borde sólido y el faltante «Sin docente» (LV-03). La
     materia del renglón es `x-core::subject-link`; dentro de la ficha (un botón) el salón va como texto con el estilo del
     enlace y el enlace al mapa queda en el panel. El campus es `x-core::campus-tag`.
@@ -33,7 +33,7 @@
                 @endif
                 <span>{{ $term->name }}</span>
                 @if ($teacher !== null && $departments !== [])
-                    <span data-testid="offer-mine"><span class="font-mono font-semibold text-base-content">{{ $mine }}</span> {{ $mine === 1 ? 'grupo asignado' : 'grupos asignados' }} a ti</span>
+                    <span data-testid="offer-mine"><span class="font-mono font-semibold text-base-content">{{ $mine }}</span> {{ $mine === 1 ? 'grupo asignado' : 'grupos asignados' }} a usted</span>
                 @endif
                 @if ($published !== [])
                     <span class="contents" data-testid="offer-published">@include('staffing::shared.published', ['stamps' => $published])</span>
@@ -44,13 +44,13 @@
 
     @if ($teacher === null)
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="offer-empty">
-            Tu usuario no está ligado a una ficha de docente activa. Pide a tu jefe de departamento que la vincule para ver la oferta.
+            Su usuario no está ligado a una ficha de docente activa. Pida a su jefe de departamento que la vincule para ver la oferta.
         </div>
     @elseif ($term === null)
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="offer-empty">No hay un periodo activo.</div>
     @elseif ($departments === [])
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="offer-empty">
-            No estás asignado a ningún departamento. Cuando te asignen a uno, aquí verás su oferta.
+            No está asignado a ningún departamento. Cuando le asignen a uno, aquí verá su oferta.
         </div>
     @else
         @if (count($departments) > 1)
@@ -76,7 +76,7 @@
                 @include('staffing::shared.segmented-filter', [
                     'label' => 'Grupos',
                     'property' => 'state',
-                    'options' => ['todos' => 'Todos', 'sin' => 'Sin docente'] + ($showRanking ? ['top' => 'Entre tus 3 primeros'] : []),
+                    'options' => ['todos' => 'Todos', 'sin' => 'Sin docente'] + ($showRanking ? ['top' => 'Entre sus 3 primeros'] : []),
                     'current' => $state,
                     'counts' => $counts,
                     'testid' => 'offer-state',
@@ -109,7 +109,7 @@
                                 @if ($showRanking)
                                     @php($best = $ofSubject->filter(fn ($g) => $g['rank'] !== null)->sortBy('rank')->first() ?? $ofSubject->first())
                                     <div class="flex flex-wrap items-center gap-1.5 xl:mt-2" data-testid="offer-best-{{ $subjectCode }}">
-                                        <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu mejor lugar</span>
+                                        <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Su mejor lugar</span>
                                         @include('staffing::offer.position', ['group' => $best])
                                     </div>
                                 @endif
@@ -174,9 +174,9 @@
         @empty
             <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="offer-no-groups">
                 @if (count($groups) === 0)
-                    Todavía no hay grupos que ver: la oferta aparece cuando la carga de tu departamento entra a asignación de docentes.
+                    Todavía no hay grupos que ver: la oferta aparece cuando la carga de su departamento entra a asignación de docentes.
                 @elseif ($showRanking && $state === 'top')
-                    No estás entre los 3 primeros de ningún grupo que coincida, sin una marca que te baje (pasa tu banda, empalme o no disponible).
+                    No está entre los 3 primeros de ningún grupo que coincida, sin una marca que le baje (pasa su banda, empalme o no disponible).
                 @else
                     Ningún grupo coincide con los filtros.
                 @endif

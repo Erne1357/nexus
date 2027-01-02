@@ -312,7 +312,7 @@ describe('Restablecer sin correo (CF-10)', function () {
         $page = accountPage($this->rosa)->call('sendPasswordReset');
 
         expect(lastToastOf($page))->type->toBe('error')->title->toBe('No se mandó el enlace')
-            ->description->toBe('No hay cuenta de envío conectada. Usa «Restablecer sin correo».');
+            ->description->toBe('No hay cuenta de envío conectada. Use «Restablecer sin correo».');
     });
 
     it('CF-10: un fallo pasajero del envío con cuenta conectada sigue pidiendo reintentar', function () {
@@ -323,7 +323,7 @@ describe('Restablecer sin correo (CF-10)', function () {
 
         $page = accountPage($this->rosa)->call('sendPasswordReset');
 
-        expect(lastToastOf($page))->description->toBe('El correo no salió. Inténtalo otra vez en unos minutos.');
+        expect(lastToastOf($page))->description->toBe('El correo no salió. Inténtelo otra vez en unos minutos.');
     });
 
     it('CF-10: no se ofrece ni se puede sobre la propia cuenta', function () {

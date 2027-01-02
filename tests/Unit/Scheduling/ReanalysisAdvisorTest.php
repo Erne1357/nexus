@@ -165,7 +165,7 @@ describe('faltante', function () {
             ->and($open->newGroup->studyPlanId)->toBe('plan')
             ->and($open->newGroup->cohortKey())->toBe('plan:plan:2:C2')
             ->and($open->evidence)->toBe(['ISIC: faltan 20 lugares aunque se amplíen los grupos que caben', 'Ningún grupo crece más: su salón no da para más y no hay uno mayor libre a su hora (HC-05)'])
-            ->and($open->effect)->toBe(['Grupo nuevo en C2, suelto, con la clave que le toque por su hora.', 'Capacidad 35 · 20 lugares para ISIC (semestre 2).', 'Sin docente: asígnalo en Asignación docente.'])
+            ->and($open->effect)->toBe(['Grupo nuevo en C2, suelto, con la clave que le toque por su hora.', 'Capacidad 35 · 20 lugares para ISIC (semestre 2).', 'Sin docente: asígnelo en Asignación docente.'])
             ->and(array_keys($open->expected))->toBe(['group-A', 'group-B'])
             ->and($suggestions['open_group:IIND']->seats)->toBe(10);
     });
@@ -186,9 +186,9 @@ describe('faltante', function () {
         expect($withoutCampus->isApplicable())->toBeFalse()
             ->and($withoutCampus->newGroup)->toBeNull()
             ->and($withoutCampus->title)->toBe('Hace falta abrir un grupo para ISIC')
-            ->and($withoutCampus->effect)->toBe(['Ábrelo en Horarios: la materia no tiene campus en esta modalidad.'])
+            ->and($withoutCampus->effect)->toBe(['Ábralo en Horarios: la materia no tiene campus en esta modalidad.'])
             ->and($withoutPlan->isApplicable())->toBeFalse()
-            ->and($withoutPlan->effect)->toBe(['Ábrelo en Horarios: ISIC no tiene un plan vigente con la materia.']);
+            ->and($withoutPlan->effect)->toBe(['Ábralo en Horarios: ISIC no tiene un plan vigente con la materia.']);
     });
 
     it('dos grupos no se llevan el mismo salón a la misma hora', function () {
@@ -235,7 +235,7 @@ describe('sobrante', function () {
             ->and($close->relocations)->toBe([])
             ->and($close->effect)->toContain('Nadie pierde lugar: los grupos que quedan alcanzan.')
             ->and($close->warning)->toBe('Luis Soto imparte el grupo E (2 h a la semana): al cerrarlo deja de impartirlo y se le avisa al republicar (RA-05).')
-            ->and($close->blockedReason)->toBe('Primero quita a Luis Soto del grupo E en Asignación docente; luego lo puedes cerrar.');
+            ->and($close->blockedReason)->toBe('Primero quite a Luis Soto del grupo E en Asignación docente; luego lo puede cerrar.');
     });
 
     it('no sugiere cerrar un grupo que otra sugerencia amplía, y cuenta lo que queda con los lugares de ahora', function () {

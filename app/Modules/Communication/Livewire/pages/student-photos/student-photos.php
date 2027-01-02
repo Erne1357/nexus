@@ -120,10 +120,10 @@ new #[Title('Fotos de alumnos')] class extends Component
         $this->authorizeManage();
 
         $this->validate(['photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [
-            'photo.required' => 'Elige la foto.',
+            'photo.required' => 'Elija la foto.',
             'photo.mimes' => 'Solo jpg, png o webp.',
             'photo.max' => 'La foto pesa más de 10 MB.',
-            'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
+            'photo.uploaded' => 'No se pudo subir la foto. Revise que pese menos de 10 MB.',
         ]);
 
         $student = $query->findOrFail((string) $this->studentId);
@@ -153,10 +153,10 @@ new #[Title('Fotos de alumnos')] class extends Component
         $this->authorizeManage();
 
         $this->validate(['zip' => ['required', 'file', 'mimes:zip', 'max:19000']], [
-            'zip.required' => 'Elige el ZIP.',
+            'zip.required' => 'Elija el ZIP.',
             'zip.mimes' => 'Solo un archivo ZIP.',
-            'zip.max' => 'El ZIP pesa más de 19 MB. Súbelo en varios lotes.',
-            'zip.uploaded' => 'No se pudo subir el ZIP. Revisa que pese menos de 19 MB.',
+            'zip.max' => 'El ZIP pesa más de 19 MB. Súbalo en varios lotes.',
+            'zip.uploaded' => 'No se pudo subir el ZIP. Revise que pese menos de 19 MB.',
         ]);
 
         $batch = $storePhotoBatch->handle(PhotoBatchKind::Alumnos, $this->zip, auth()->user());

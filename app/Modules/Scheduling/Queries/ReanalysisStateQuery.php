@@ -114,7 +114,7 @@ final class ReanalysisStateQuery
     {
         $kardexMissing = isset($blockers['load']) || isset($blockers['kardex']);
         $forecastAt = DemandForecast::query()->where('term_id', $load->term_id)->where('modality_id', $load->modality_id)->max('computed_at');
-        $captured = number_format($progress['graded']).' de '.number_format($progress['total'])." capturadas ({$progress['percent']} %). Si llegan más después, puedes volver a re-analizar.";
+        $captured = number_format($progress['graded']).' de '.number_format($progress['total'])." capturadas ({$progress['percent']} %). Si llegan más después, puede volver a re-analizar.";
 
         return [
             [

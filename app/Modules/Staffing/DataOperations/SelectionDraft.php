@@ -35,7 +35,7 @@ final class SelectionDraft implements DataOperation
 
     public static function summary(): string
     {
-        return 'Regresa a borrador la orden de selección de un departamento (vaciar_cola: true borra todos sus renglones).';
+        return 'Se regresa a borrador la orden de selección de un departamento (vaciar_cola: true borra todos sus renglones).';
     }
 
     public static function rules(): array

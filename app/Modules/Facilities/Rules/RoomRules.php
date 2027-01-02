@@ -163,7 +163,7 @@ final class RoomRules
         }
 
         if (! $department->is_active) {
-            throw ValidationException::withMessages(['department_id' => 'El departamento dueño está desactivado: elige uno activo.']);
+            throw ValidationException::withMessages(['department_id' => 'El departamento dueño está desactivado: elija uno activo.']);
         }
     }
 

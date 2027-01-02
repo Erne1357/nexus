@@ -318,7 +318,7 @@ it('DM-28: no evalúa un verano ni un campus de una modalidad sin salones', func
     evaluationStudent($this->k1, [[$this->a, '20261', KardexResult::Cursando]], modality: $online);
 
     expect(fn () => app(RequestForecastEvaluation::class)->handle($summer, modalityOf('PRES'), null, null))
-        ->toThrow(ValidationException::class, 'La proyección no calcula cursos de verano: elige un periodo Ene-Jun o Ago-Dic.')
+        ->toThrow(ValidationException::class, 'La proyección no calcula cursos de verano: elija un periodo Ene-Jun o Ago-Dic.')
         ->and(fn () => app(RequestForecastEvaluation::class)->handle($this->term, $online, $this->k1, null))
         ->toThrow(ValidationException::class, 'En línea de prueba no usa salones: se evalúa con todos sus campus.')
         ->and(ForecastEvaluation::query()->count())->toBe(0);

@@ -328,7 +328,7 @@ new #[Title('Salones')] class extends Component
             abort_if($creatable->isEmpty(), 403);
             $data = $this->validatedRoom();
             $campus = $buildings->findInCampuses($this->building_id, $creatable)?->campus
-                ?? throw ValidationException::withMessages(['building_id' => 'El edificio no es de un campus donde puedas dar de alta salones.']);
+                ?? throw ValidationException::withMessages(['building_id' => 'El edificio no es de un campus donde pueda dar de alta salones.']);
             $this->authorize('create', [Room::class, $campus]);
             $room = $createRoom->handle($campus, $data);
             $this->success('Salón creado', $this->describe($room));
@@ -340,7 +340,7 @@ new #[Title('Salones')] class extends Component
             if ($data['building_id'] !== $room->building_id) {
                 // Mover el salón: el campus sigue al edificio, que debe ser de un campus donde puede administrar salones.
                 $target = $buildings->findInCampuses($data['building_id'], $this->creatableCampuses())?->campus
-                    ?? throw ValidationException::withMessages(['building_id' => 'El edificio no es de un campus donde puedas administrar salones.']);
+                    ?? throw ValidationException::withMessages(['building_id' => 'El edificio no es de un campus donde pueda administrar salones.']);
                 $this->authorize('create', [Room::class, $target]);
             }
 

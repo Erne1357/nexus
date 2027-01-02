@@ -26,7 +26,7 @@ final class SolverServiceUnavailable extends RuntimeException
 
     public static function busy(): self
     {
-        return new self('El servicio del motor está ocupado con otras corridas: vuelve a lanzarla en unos minutos.');
+        return new self('El servicio del motor está ocupado con otras corridas: vuelva a lanzarla en unos minutos.');
     }
 
     public static function tokenRejected(): self

@@ -147,7 +147,7 @@ final class InviteTeacherAccess
         MailDispatches::ensureEnabled(AccessInvitation::MANUAL, 'access');
 
         if (self::usable($teacher->institutional_email) !== null) {
-            throw ValidationException::withMessages(['access' => 'Tiene correo institucional: usa «Reenviar invitación».']);
+            throw ValidationException::withMessages(['access' => 'Tiene correo institucional: use «Reenviar invitación».']);
         }
 
         if (! $this->selectionQueues->includes($teacher)) {

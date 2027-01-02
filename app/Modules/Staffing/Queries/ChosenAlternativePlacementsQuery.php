@@ -38,7 +38,7 @@ final class ChosenAlternativePlacementsQuery implements PendingPlacements
 
         return new PendingPlacementSet(
             title: 'Alternativa '.ChangeAlternatives::letter($request->alternatives, $item['id']).' de la solicitud de cambio de '.($requested['label'] ?? 'un grupo'),
-            note: 'El jefe del departamento la aprobó. Colócala a mano aquí, o escríbela de una vez con «Aplicar la alternativa» en la solicitud; después márcala como aplicada.',
+            note: 'El jefe del departamento la aprobó. Colóquela a mano aquí, o escríbala de una vez con «Aplicar la alternativa» en la solicitud; después márquela como aplicada.',
             backUrl: route('staffing.change-requests', ['solicitud' => $request->id]),
             groups: array_map(fn (array $row): array => [
                 'group_id' => $row['group_id'],

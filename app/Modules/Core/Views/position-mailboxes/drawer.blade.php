@@ -14,11 +14,11 @@
     </header>
 
     <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <x-select label="Puesto" name="role" wire:model.live="role" :options="$roles" placeholder="Elige un puesto" data-testid="mailbox-role" />
+        <x-select label="Puesto" name="role" wire:model.live="role" :options="$roles" placeholder="Elija un puesto" data-testid="mailbox-role" />
 
         @if ($columns !== [])
             <fieldset class="space-y-4" data-testid="mailbox-scope">
-                <legend class="text-sm font-semibold">Alcance <span class="font-normal text-neutral">(lo que dejes vacío vale para todas)</span></legend>
+                <legend class="text-sm font-semibold">Alcance <span class="font-normal text-neutral">(lo que deje vacío vale para todas)</span></legend>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     @if (in_array('modality_id', $columns, true))

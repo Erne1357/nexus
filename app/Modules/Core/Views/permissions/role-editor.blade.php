@@ -37,7 +37,7 @@
                 <x-icon name="o-code-bracket" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" />
                 <div>
                     <p class="font-semibold">Sigue al código</p>
-                    <p class="text-sm text-neutral">Tiene lo que el código le concede a {{ $editor['factoryLabel'] }}. Si guardas un cambio en sus permisos, deja de seguirlo y guarda su propia lista.</p>
+                    <p class="text-sm text-neutral">Tiene lo que el código le concede a {{ $editor['factoryLabel'] }}. Si usted guarda un cambio en sus permisos, el rol deja de seguirlo y guarda su propia lista.</p>
                 </div>
             </div>
         @elseif ($editor['edited'])

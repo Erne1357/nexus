@@ -285,7 +285,7 @@ new #[Title('Validar la carga')] class extends Component
         $action->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, KeyLookup::findOrFail(Department::query(), $this->departmentId));
 
         $this->showValidate = false;
-        $this->success('Carga validada', 'Si después cambia, puedes volver a validar.');
+        $this->success('Carga validada', 'Si después cambia, puede volver a validar.');
     }
 
     public function with(DepartmentLoadReviewQuery $query, EntityLinkUrls $links): array
@@ -429,7 +429,7 @@ new #[Title('Validar la carga')] class extends Component
         $this->modalidad = $modality->code;
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -444,7 +444,7 @@ new #[Title('Validar la carga')] class extends Component
         $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
         if ($department === null) {
-            $this->message = "No tienes un departamento con carga en {$modality->name}.";
+            $this->message = "No tiene un departamento con carga en {$modality->name}.";
 
             return;
         }

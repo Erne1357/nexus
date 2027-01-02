@@ -60,7 +60,7 @@ test('CO-07: no deja dos abiertas del mismo tipo, también con dos peticiones co
     [$student, $user] = studentWithUser();
     app(RequestCredential::class)->handle($student, true, false, $user, 'first_time', true, true);
 
-    expect(fn () => app(RequestCredential::class)->handle($student, true, true, $user, 'first_time', true, true))->toThrow(ValidationException::class, 'Ya tienes una abierta.');
+    expect(fn () => app(RequestCredential::class)->handle($student, true, true, $user, 'first_time', true, true))->toThrow(ValidationException::class, 'Ya tiene una abierta.');
 
     // El otro tipo sí se puede pedir.
     app(RequestCredential::class)->handle($student, false, true, $user);
@@ -82,7 +82,7 @@ test('CO-07: el plazo bloquea la solicitud y dice desde cuándo', function () {
     $date = now()->subDays(5)->addDays(30)->setTimezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D [de] MMMM [de] YYYY');
 
     expect(fn () => app(RequestCredential::class)->handle($student, false, true, $user))
-        ->toThrow(ValidationException::class, "Podrás pedirla desde el {$date}.");
+        ->toThrow(ValidationException::class, "Podrá pedirla desde el {$date}.");
 });
 
 test('CO-S4: sin credencial vigente no puede pedir', function () {
@@ -319,7 +319,7 @@ test('CO-12: con los datos incorrectos no se pide la reposición, ni sola ni con
     [$student, $user] = studentWithUser();
 
     expect(fn () => app(RequestCredential::class)->handle($student, true, $photo, $user, 'first_time', true, false))
-        ->toThrow(ValidationException::class, 'Valida tus datos en el SIISAE');
+        ->toThrow(ValidationException::class, 'Valide sus datos en el SIISAE');
 
     expect(CredentialRequest::query()->count())->toBe(0);
 })->with([false, true]);

@@ -36,7 +36,7 @@ it('cerrar se bloquea con una solicitud pendiente, en singular', function () {
     $s = changeScenario();
     requestFor($s['group']);
 
-    expect(closingRequestsReasons($s))->toContain('1 solicitud de cambio pendiente: apruébala o recházala en Solicitudes de cambio antes de cerrar.')
+    expect(closingRequestsReasons($s))->toContain('1 solicitud de cambio pendiente: apruébela o rechácela en Solicitudes de cambio antes de cerrar.')
         ->and($s['load']->fresh()->status)->toBe(LoadStatus::Staffing);
 });
 
@@ -45,18 +45,18 @@ it('cerrar se bloquea con varias pendientes, en plural', function () {
     requestFor($s['group']);
     requestFor($s['group']);
 
-    expect(closingRequestsReasons($s))->toContain('2 solicitudes de cambio pendientes: apruébalas o recházalas en Solicitudes de cambio antes de cerrar.');
+    expect(closingRequestsReasons($s))->toContain('2 solicitudes de cambio pendientes: apruébelas o rechácelas en Solicitudes de cambio antes de cerrar.');
 });
 
 it('cerrar se bloquea con aprobadas sin aplicar, en singular y plural', function () {
     $s = changeScenario();
     requestFor($s['group'], 'approved');
 
-    expect(closingRequestsReasons($s))->toContain('1 solicitud de cambio aprobada sin aplicar: aplícala en Solicitudes de cambio antes de cerrar.');
+    expect(closingRequestsReasons($s))->toContain('1 solicitud de cambio aprobada sin aplicar: aplíquela en Solicitudes de cambio antes de cerrar.');
 
     requestFor($s['group'], 'approved');
 
-    expect(closingRequestsReasons($s))->toContain('2 solicitudes de cambio aprobadas sin aplicar: aplícalas en Solicitudes de cambio antes de cerrar.');
+    expect(closingRequestsReasons($s))->toContain('2 solicitudes de cambio aprobadas sin aplicar: aplíquelas en Solicitudes de cambio antes de cerrar.');
 });
 
 it('con pendientes y aprobadas sin aplicar da un motivo por tipo', function () {
@@ -64,8 +64,8 @@ it('con pendientes y aprobadas sin aplicar da un motivo por tipo', function () {
     requestFor($s['group']);
     requestFor($s['group'], 'approved');
 
-    expect(closingRequestsReasons($s))->toContain('1 solicitud de cambio pendiente: apruébala o recházala en Solicitudes de cambio antes de cerrar.')
-        ->toContain('1 solicitud de cambio aprobada sin aplicar: aplícala en Solicitudes de cambio antes de cerrar.');
+    expect(closingRequestsReasons($s))->toContain('1 solicitud de cambio pendiente: apruébela o rechácela en Solicitudes de cambio antes de cerrar.')
+        ->toContain('1 solicitud de cambio aprobada sin aplicar: aplíquela en Solicitudes de cambio antes de cerrar.');
 });
 
 it('no bloquea con solicitudes rechazadas o aplicadas', function () {
@@ -100,7 +100,7 @@ it('el listener solo actúa al cerrar', function (LoadStatus $from, LoadStatus $
     $event = new LoadTransitioning($load, $from, $to);
     event($event);
 
-    expect($event->reasons())->not->toContain('1 solicitud de cambio pendiente: apruébala o recházala en Solicitudes de cambio antes de cerrar.');
+    expect($event->reasons())->not->toContain('1 solicitud de cambio pendiente: apruébela o rechácela en Solicitudes de cambio antes de cerrar.');
 })->with([
     'a ajustes' => [LoadStatus::Staffing, LoadStatus::Adjusting],
     'a staffing' => [LoadStatus::Adjusting, LoadStatus::Staffing],

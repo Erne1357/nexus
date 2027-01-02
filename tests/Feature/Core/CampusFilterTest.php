@@ -156,7 +156,7 @@ describe('WithCampusFilter', function () {
         $this->actingAs(User::factory()->admin()->create());
 
         expect(fn () => Livewire::test(campusFilterPage())->instance()->shown())
-            ->toThrow(HttpException::class, 'No trabajas en ningún campus activo.');
+            ->toThrow(HttpException::class, 'No trabaja en ningún campus activo.');
     });
 
     it('sus métodos no se pueden llamar desde el navegador', function (string $method) {

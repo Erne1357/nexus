@@ -110,6 +110,6 @@ it('un deadlock de la base al cancelar se traduce a un error claro', function ()
     });
 
     expect(fn () => app(CancelRoomLoan::class)->handle($this->loan, $this->actor))
-        ->toThrow(ValidationException::class, 'Otra persona está cambiando esta carga; intenta de nuevo.')
+        ->toThrow(ValidationException::class, 'Otra persona está cambiando esta carga; intente de nuevo.')
         ->and($this->loan->fresh()->status)->toBe(AgreementStatus::Proposed);
 });

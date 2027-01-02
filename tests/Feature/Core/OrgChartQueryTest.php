@@ -221,8 +221,8 @@ it('detail trae la ruta, los puestos de la unidad, sus hijas y los motivos de bl
         ->and($detail->moveBlocker)->toBe('Nexus usa la Subdirección Académica: no se mueve.')
         ->and($detail->deactivationBlockers)->toBe([
             'Nexus usa la Subdirección Académica: no se desactiva.',
-            'Tiene 2 unidades hijas activas; muévelas o desactívalas primero.',
-            'Tiene 2 nombramientos vigentes o por empezar; termínalos en Personas y puestos.',
+            'Tiene 2 unidades hijas activas; muévalas o desactívelas primero.',
+            'Tiene 2 nombramientos vigentes o por empezar; termínelos en Personas y puestos.',
         ])
         ->and($detail->activationBlocker)->toBeNull();
 
@@ -250,7 +250,7 @@ it('detail trae la ruta, los puestos de la unidad, sus hijas y los motivos de bl
     $this->planning->update(['is_active' => false]);
     $this->services->update(['is_active' => false]);
 
-    expect($this->query->detail($this->services->id)->activationBlocker)->toBe('Activa primero Subdirección de Planeación y Vinculación.')
+    expect($this->query->detail($this->services->id)->activationBlocker)->toBe('Active primero Subdirección de Planeación y Vinculación.')
         ->and($this->query->detail($division->id)->titularNote)->toBe('Sin jefe vigente. El jefe se nombra en «Personas y puestos» o aquí.');
 
     RoleAssignment::query()->where('role', Role::Subdireccion)->delete();

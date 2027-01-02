@@ -54,6 +54,12 @@ beforeEach(function () {
     inboxPageValidate($this->cb);
 });
 
+/** Un texto como queda en el JSON de los efectos: el toast ya viene codificado y se vuelve a codificar. */
+function toastText(string $text): string
+{
+    return substr((string) json_encode(substr((string) json_encode($text), 1, -1)), 1, -1);
+}
+
 function inboxPageCareer(string $code, string $name): Career
 {
     $career = Career::factory()->create(['code' => $code, 'name' => $name]);
@@ -105,8 +111,8 @@ describe('autoaprobación (AZ-01)', function () {
         Livewire::test('academic-load::pages.inbox')
             ->call('confirmAccept', $this->iscPart->id)
             ->assertSeeHtml('data-testid="self-approval-warning"')
-            ->assertSee('Tú enviaste esta propuesta.')
-            ->assertSee('Puedes continuar; la bitácora lo registrará como autoaprobación.')
+            ->assertSee('Usted envió esta propuesta.')
+            ->assertSee('Puede continuar; la bitácora lo registrará como autoaprobación.')
             ->call('accept');
 
         $entry = Activity::query()->where('event', 'accepted')->sole();
@@ -350,8 +356,8 @@ describe('jefe de departamento', function () {
             ->call('returnPart')
             ->assertSet('reviewId', null);
 
-        expect(json_encode($accepted->effects['xjs'] ?? []))->toContain('Aceptaste la parte de ISC')
-            ->and(json_encode($returned->effects['xjs'] ?? []))->toContain('Regresaste la parte de IIND');
+        expect(json_encode($accepted->effects['xjs'] ?? []))->toContain(toastText('Aceptó la parte de ISC'))
+            ->and(json_encode($returned->effects['xjs'] ?? []))->toContain(toastText('Regresó la parte de IIND'));
     });
 
     it('cerrar el drawer de regresar suelta la parte', function () {

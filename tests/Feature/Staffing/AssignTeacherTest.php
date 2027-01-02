@@ -97,7 +97,7 @@ it('la asignación copia la modalidad de su grupo (ampliación de la ronda 2)', 
 it('HC-16: rechaza al tercer lugar sin motivo y no escribe nada', function () {
     $errors = assignmentErrors(fn () => assignTeacher($this->group, $this->teachers[2], $this->actor, '   '));
 
-    expect($errors['reason'])->toBe(['Ocupa el lugar 3 de 3: escribe por qué no eliges al primer lugar (HC-16).'])
+    expect($errors['reason'])->toBe(['Ocupa el lugar 3 de 3: escriba por qué no elige al primer lugar (HC-16).'])
         ->and($this->group->fresh()->teacher_id)->toBeNull()
         ->and(GroupTeacherAssignment::query()->count())->toBe(0);
 });
@@ -119,7 +119,7 @@ it('HC-16: un docente fuera del ranking pide motivo y queda sin lugar', function
     $errors = assignmentErrors(fn () => assignTeacher($this->group, $outsider, $this->actor));
     $assignment = assignTeacher($this->group, $outsider, $this->actor, 'Es el único con la especialidad.');
 
-    expect($errors['reason'])->toBe(['No está en el ranking del grupo: escribe el motivo (HC-16).'])
+    expect($errors['reason'])->toBe(['No está en el ranking del grupo: escriba el motivo (HC-16).'])
         ->and($assignment->ranking_position_at_assignment)->toBeNull()
         ->and($assignment->ranking_size_at_assignment)->toBe(3);
 });

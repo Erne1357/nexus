@@ -13,8 +13,8 @@
         <x-alert icon="o-exclamation-triangle" class="alert-warning mt-4" data-testid="map-publish-start-warning">
             <p class="text-sm">
                 El punto de partida de las rutas y «Usted está aquí» quedarán en el origen del mapa, porque ningún estacionamiento
-                visible lleva «principal» en su nombre. Para dejarlos en su lugar, pon «principal» en el nombre del
-                estacionamiento donde empiezan las rutas (pestaña Áreas) o vuelve a mostrarlo.
+                visible lleva «principal» en su nombre. Para dejarlos en su lugar, ponga «principal» en el nombre del
+                estacionamiento donde empiezan las rutas (pestaña Áreas) o vuelva a mostrarlo.
             </p>
         </x-alert>
     @endif

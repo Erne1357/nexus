@@ -256,7 +256,7 @@ class StudentsTemplate extends ImportTemplate
     private function checkModality(array $row, RowIssues $issues): RowIssues
     {
         if ($row['modality'] !== null && ! array_key_exists($row['modality'], self::MODALITY_CODES)) {
-            return $issues->withError('modality', "La modalidad «{$row['modality']}» no está en Nexus: usa presencial, a distancia, EAD o mixta.");
+            return $issues->withError('modality', "La modalidad «{$row['modality']}» no está en Nexus: use presencial, a distancia, EAD o mixta.");
         }
 
         $code = $row['modality'] !== null ? self::MODALITY_CODES[$row['modality']] : ($this->studentIsActive($row['control_number']) === null ? self::DEFAULT_MODALITY : null);

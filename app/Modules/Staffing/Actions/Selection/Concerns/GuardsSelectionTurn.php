@@ -50,20 +50,20 @@ trait GuardsSelectionTurn
 
         if (! $entry->hasTurn()) {
             throw ValidationException::withMessages(['group' => $entry->isPriorChoice()
-                ? 'Tus grupos ya vienen de la elección previa: no tienes turno. Solo tu jefe de departamento o el JPD cambian tu carga (SEL-16).'
-                : 'Tu carga la captura tu jefe de departamento o el JPD: no tienes turno (SEL-27).']);
+                ? 'Sus grupos ya vienen de la elección previa: no tiene turno. Solo su jefe de departamento o el JPD cambian su carga (SEL-16).'
+                : 'Su carga la captura su jefe de departamento o el JPD: no tiene turno (SEL-27).']);
         }
 
         if ($entry->status === SelectionEntryStatus::Done) {
-            throw ValidationException::withMessages(['group' => 'Ya terminaste tu carga: solo tu jefe de departamento o el JPD la cambian.']);
+            throw ValidationException::withMessages(['group' => 'Ya terminó su carga: solo su jefe de departamento o el JPD la cambian.']);
         }
 
         if ($entry->status === SelectionEntryStatus::PendingExtra && $entry->closed_at !== null && $selection->status !== SelectionStatus::ExtraRound) {
-            throw ValidationException::withMessages(['group' => 'Ya cerraste tu carga en esta ronda: vuelves a elegir en la ronda extra.']);
+            throw ValidationException::withMessages(['group' => 'Ya cerró su carga en esta ronda: vuelve a elegir en la ronda extra.']);
         }
 
         if (! app(SelectionTurnQuery::class)->isTurnOf($selection, $teacher, CarbonImmutable::now())) {
-            throw ValidationException::withMessages(['group' => 'No es tu turno.']);
+            throw ValidationException::withMessages(['group' => 'No es su turno.']);
         }
 
         return $entry;
@@ -88,7 +88,7 @@ trait GuardsSelectionTurn
             ->first();
 
         if ($entry === null) {
-            throw ValidationException::withMessages(['group' => 'No estás en la cola de esta selección.']);
+            throw ValidationException::withMessages(['group' => 'No está en la cola de esta selección.']);
         }
 
         return $entry;

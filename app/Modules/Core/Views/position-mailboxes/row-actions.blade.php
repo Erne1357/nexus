@@ -35,7 +35,7 @@
                 :data-testid="$inTable ? 'deactivate-mailbox' : null"
             />
         @else
-            <x-core::row-menu-item label="Desactivar" :reason="$mailbox->is_active ? 'Solo el administrador desactiva buzones de puesto.' : 'Ya está inactivo: edítalo y guarda para activarlo.'" disabled />
+            <x-core::row-menu-item label="Desactivar" :reason="$mailbox->is_active ? 'Solo el administrador desactiva buzones de puesto.' : 'Ya está inactivo: edítelo y guarde para activarlo.'" disabled />
         @endcan
     </x-core::row-menu>
 </div>

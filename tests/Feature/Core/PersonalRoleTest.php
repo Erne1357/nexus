@@ -84,7 +84,7 @@ it('no se nombra sobre un departamento académico', function () {
         ->and(fn () => app(AppointRole::class)->handle($rosa, Role::Personal, null, OrgUnit::query()->findOrFail($this->unit->parent_id), null, CarbonImmutable::today()))
         ->toThrow(fn (ValidationException $e) => expect($e->errors()['unit'])->toBe(['Subdirección de Planeación y Vinculación no es un departamento, una división ni una oficina.']))
         ->and(fn () => app(AppointRole::class)->handle($rosa, Role::Personal, null, null, null, CarbonImmutable::today()))
-        ->toThrow(fn (ValidationException $e) => expect($e->errors()['unit'])->toBe(['Elige la unidad.']))
+        ->toThrow(fn (ValidationException $e) => expect($e->errors()['unit'])->toBe(['Elija la unidad.']))
         ->and(fn () => DB::transaction(fn () => DB::table('role_assignments')->insert(['user_id' => $rosa->id, 'role' => Role::Personal->value, 'valid_from' => today()->toDateString()])))
         ->toThrow(QueryException::class, 'role_assignments_scope_complete');
 
@@ -142,18 +142,18 @@ it('CO-01: la jefa y el personal de Comunicación dan de alta y editan avisos y 
         ->and($shortcut->fresh()->title)->toBe("Atajo editado de la {$who}");
 })->with(['jefa', 'personal']);
 
-it('CO-01: el Inicio de la jefa de Comunicación ya no dice "Tu área todavía no tiene funciones en Nexus."', function () {
+it('CO-01: el Inicio de la jefa de Comunicación ya no dice "Su área todavía no tiene funciones en Nexus."', function () {
     $this->actingAs(communicationHead());
 
     Livewire::test('core::pages.home')
-        ->assertSeeInOrder(['Jefe del Departamento de Comunicación y Difusión', 'Manejas lo que se ve al entrar a Nexus, las fotos y las credenciales.'])
-        ->assertDontSee('Tu área todavía no tiene funciones en Nexus.');
+        ->assertSeeInOrder(['Jefe del Departamento de Comunicación y Difusión', 'Maneja lo que se ve al entrar a Nexus, las fotos y las credenciales.'])
+        ->assertDontSee('Su área todavía no tiene funciones en Nexus.');
 
     $this->actingAs(communicationStaff());
 
     Livewire::test('core::pages.home')
-        ->assertSeeInOrder(['Personal del Departamento de Comunicación y Difusión', 'Manejas lo que se ve al entrar a Nexus, las fotos y las credenciales.'])
-        ->assertDontSee('Tu área todavía no tiene funciones en Nexus.');
+        ->assertSeeInOrder(['Personal del Departamento de Comunicación y Difusión', 'Maneja lo que se ve al entrar a Nexus, las fotos y las credenciales.'])
+        ->assertDontSee('Su área todavía no tiene funciones en Nexus.');
 
     $this->actingAs(User::factory()->withRole(Role::Personal, ['org_unit_id' => $this->hr->id])->create());
 
@@ -163,7 +163,7 @@ it('CO-01: el Inicio de la jefa de Comunicación ya no dice "Tu área todavía n
 
 it('la clave COMUNICACION no cambia mientras la unidad tenga jefe o personal', function () {
     $staff = RoleAssignment::factory()->create(['user_id' => User::factory()->create()->id, 'role' => Role::Personal, 'org_unit_id' => $this->unit->id, 'valid_from' => today()->addWeek()]);
-    $message = 'Nexus usa la clave COMUNICACION para el jefe y el personal de Comunicación y Difusión; termina sus nombramientos antes de cambiarla.';
+    $message = 'Nexus usa la clave COMUNICACION para el jefe y el personal de Comunicación y Difusión; termine sus nombramientos antes de cambiarla.';
 
     expect(fn () => app(UpdateOrgUnit::class)->handle($this->unit, ['code' => 'DIFUSION']))
         ->toThrow(fn (ValidationException $e) => expect($e->errors()['code'])->toBe([$message]));

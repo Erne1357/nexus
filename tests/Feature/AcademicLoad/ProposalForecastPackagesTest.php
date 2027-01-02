@@ -138,7 +138,7 @@ it('la tarjeta y el panel dicen lo sugerido efectivo con cuántos son de paquete
     $page = Livewire::withQueryParams(['vista' => 'revisar'])->actingAs($this->coordinator)->test('academic-load::pages.proposal');
 
     expect(textOf(domOf($page)->querySelector('[data-testid="review-card-'.$row->id.'"] [data-testid="review-what"]')))
-        ->toBe('Capturaste 90 esperados y 7 grupos; Nexus sugiere 90 y 4 (3 de paquetes + 1 suelto).');
+        ->toBe('Capturó 90 esperados y 7 grupos; Nexus sugiere 90 y 4 (3 de paquetes + 1 suelto).');
 
     $page->call('edit', $row->subject_id);
 

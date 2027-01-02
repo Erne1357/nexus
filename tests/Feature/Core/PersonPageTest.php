@@ -122,7 +122,7 @@ it('AZ-S17: un campus que no existe es un error del campo, no «Todos los campus
         ->set('campus', fakeKey(999_999))
         ->set('career', $this->isc->id)
         ->call('appoint')
-        ->assertHasErrors(['campus' => 'Elige el campus.'])
+        ->assertHasErrors(['campus' => 'Elija el campus.'])
         ->assertSet('showModal', true);
 
     expect(RoleAssignment::where('user_id', $this->beto->id)->exists())->toBeFalse();
@@ -172,7 +172,7 @@ it('muestra en español los errores de la Action junto al campo', function () {
         ->set('modality', '')
         ->call('appoint')
         ->assertHasErrors(['modality', 'career'])
-        ->assertSee('Elige la modalidad.')
+        ->assertSee('Elija la modalidad.')
         ->set('modality', modalityOf('PRES')->id)
         ->set('campus', $this->c2->id)
         ->set('career', $this->isc->id)
@@ -261,7 +261,7 @@ it('no termina el nombramiento de otra persona desde esta ficha', function () {
 it('AZ-S11: no nombra ni termina el puesto de docente aunque se fuerce la llamada', function () {
     $page = personPage($this->beto)->call('openAppoint')->set('role', 'docente')->call('appoint');
 
-    $page->assertHasErrors(['role'])->assertSee('Elige un puesto de la lista.');
+    $page->assertHasErrors(['role'])->assertSee('Elija un puesto de la lista.');
 
     $docente = assign($this->rosa, Role::Docente);
 
@@ -317,7 +317,7 @@ it('AZ-S12: «Terminar…» queda deshabilitado si dejaría días sin admin', fu
 
     personPage($this->admin)
         ->assertDontSeeHtml('wire:click="confirmEnd(\''.$own->id.'\')"')
-        ->assertSee('El 01/12/2026 nadie tendría un nombramiento de Administración vigente; nombra a otra persona antes de terminarlo.')
+        ->assertSee('El 01/12/2026 nadie tendría un nombramiento de Administración vigente; nombre a otra persona antes de terminarlo.')
         ->call('confirmEnd', $own->id)
         ->set('lastDay', '2026-11-15')
         ->call('end')
@@ -337,7 +337,7 @@ it('AZ-S12: con el único sucesor programado, «Terminar…» propone la vísper
 
     $page->set('lastDay', '2026-11-15')
         ->call('end')
-        ->assertHasErrors(['lastDay' => 'El 16/11/2026 nadie tendría un nombramiento de Administración vigente; nombra a otra persona antes de terminarlo.']);
+        ->assertHasErrors(['lastDay' => 'El 16/11/2026 nadie tendría un nombramiento de Administración vigente; nombre a otra persona antes de terminarlo.']);
 
     $page->set('lastDay', '2026-11-30')->call('end')->assertHasNoErrors();
 
@@ -356,7 +356,7 @@ it('quien termina hoy su propio puesto de Administración vuelve a Inicio con un
         ->assertHasNoErrors()
         ->assertRedirect(route('home'));
 
-    expect(lastToastOf($page))->title->toBe('Terminaste tu puesto de Administración.')
+    expect(lastToastOf($page))->title->toBe('Terminó su puesto de Administración.')
         ->and($own->fresh()->valid_to->toDateString())->toBe('2026-11-02');
 });
 
@@ -411,7 +411,7 @@ it('cancelar el recuadro de terminar no escribe nada, y una fecha vacía se pide
     $current = assign($this->rosa, Role::Coordinador, ['campus_id' => $this->c2->id, 'career_id' => $this->isc->id]);
 
     personPage($this->rosa)->call('confirmEnd', $current->id)->assertSeeHtml('data-testid="end-box"')
-        ->set('lastDay', '')->call('end')->assertHasErrors(['lastDay'])->assertSee('Escribe la fecha de fin.')
+        ->set('lastDay', '')->call('end')->assertHasErrors(['lastDay'])->assertSee('Escriba la fecha de fin.')
         ->call('cancelEnd')->assertSet('endingId', null)->assertDontSeeHtml('data-testid="end-box"');
 
     expect($current->fresh()->valid_to)->toBeNull();
@@ -422,7 +422,7 @@ it('¿Quién ocupa un puesto? da el titular o dice que no hay', function () {
     assign($ana, Role::Coordinador, ['campus_id' => $this->c2->id, 'career_id' => $this->isc->id, 'valid_from' => '2026-08-01']);
 
     personPage($this->beto)
-        ->assertSee('Elige el alcance para ver quién ocupa el puesto.')
+        ->assertSee('Elija el alcance para ver quién ocupa el puesto.')
         ->set('whoCampus', $this->c2->id)
         ->set('whoCareer', $this->isc->id)
         ->assertSee('Ana Coordina')

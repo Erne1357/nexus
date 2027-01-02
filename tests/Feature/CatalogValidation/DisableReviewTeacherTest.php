@@ -124,7 +124,7 @@ describe('la revisión de docentes (CV19)', function () {
             ->call('askDisable', $teacher->id, 'unknown')
             ->assertSet('showDisable', true)
             ->assertSee('¿Inhabilitar a Ana Beltrán?')
-            ->assertSee('Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Úsalo cuando no sepas qué pasó con el docente.')
+            ->assertSee('Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Úselo cuando no sepa qué pasó con el docente.')
             ->assertSee('Lo reactivan el admin o la Subdirección.')
             ->call('disableTeacher')
             ->assertHasNoErrors()

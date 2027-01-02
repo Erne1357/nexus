@@ -17,7 +17,7 @@
                     <x-icon name="o-clock" class="mt-1 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                     El archivo está tardando más de lo normal
                 </h1>
-                <p class="text-secondary-muted">«{{ $filename }}» lleva más de {{ $waitMinutes }} minutos en espera: el servidor puede estar ocupado. Reintenta y, si vuelve a pasar, avisa a quien administra Nexus.</p>
+                <p class="text-secondary-muted">«{{ $filename }}» lleva más de {{ $waitMinutes }} minutos en espera: el servidor puede estar ocupado. Reintente y, si vuelve a pasar, avise a quien administra Nexus.</p>
             @else
                 <h1 class="flex items-center gap-3 text-xl font-bold">
                     <span class="loading loading-spinner loading-sm" aria-hidden="true"></span>

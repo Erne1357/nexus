@@ -55,7 +55,7 @@ final class ForecastEvaluationFinished extends NexusNotification
         }
 
         if (! $context->allowsAny(AcademicLoadPermission::ForecastEvaluationView)) {
-            return 'Ya no puedes ver la precisión de la proyección.';
+            return 'Ya no puede ver la precisión de la proyección.';
         }
 
         return parent::unavailableReason($context, $message);

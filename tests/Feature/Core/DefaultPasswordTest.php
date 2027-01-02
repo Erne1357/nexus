@@ -24,7 +24,7 @@ it('obliga a cambiar la contraseña a quien entra con la de defecto', function (
 
     $this->followingRedirects()
         ->post('/login', ['username' => '19110001', 'password' => app(DefaultPassword::class)->value()])
-        ->assertSee('Cambia tu contraseña');
+        ->assertSee('Cambie su contraseña');
 
     expect($user->fresh()->must_change_password)->toBeTrue();
     expect(Activity::where('event', 'password-change-required')->where('subject_id', $user->id)->exists())->toBeTrue();
@@ -52,7 +52,7 @@ it('no deja elegir de nuevo la contraseña por defecto', function () {
         ]);
         $this->fail('Debió rechazar la contraseña por defecto.');
     } catch (ValidationException $e) {
-        expect($e->errors()['password'])->toContain('No puedes usar la contraseña por defecto.');
+        expect($e->errors()['password'])->toContain('No puede usar la contraseña por defecto.');
     }
 
     expect($user->fresh()->must_change_password)->toBeTrue();

@@ -95,7 +95,7 @@
                                     @csrf
 
                                     @if (session('status') === 'password-reset')
-                                        <x-alert title="Tu contraseña quedó lista. Entra con ella." icon="o-check-circle" class="alert-success" />
+                                        <x-alert title="Su contraseña quedó lista. Entre con ella." icon="o-check-circle" class="alert-success" />
                                     @elseif ($idle ?? false)
                                         {{-- AC-25: volvió al login porque su sesión se cerró por inactividad (CloseIdleSession) --}}
                                         <x-alert :title="\App\Modules\Core\Authorization\SessionTimeout::NOTICE" icon="o-clock" class="alert-info" data-testid="login-idle-notice" />
@@ -141,11 +141,11 @@
                                         @if ($resetUnavailable)
                                             {{-- D2: su envío está apagado; el mensaje es público y no lleva enlace a la configuración. --}}
                                             <span class="flex flex-col text-[14.5px]" data-testid="forgot-unavailable">
-                                                <span class="cursor-not-allowed text-neutral" aria-disabled="true" aria-describedby="forgot-unavailable-reason">¿Olvidaste tu contraseña?</span>
-                                                <span id="forgot-unavailable-reason" class="text-[13px] text-neutral">Por ahora no se puede restablecer por correo; pide ayuda a tu administrador.</span>
+                                                <span class="cursor-not-allowed text-neutral" aria-disabled="true" aria-describedby="forgot-unavailable-reason">¿Olvidó su contraseña?</span>
+                                                <span id="forgot-unavailable-reason" class="text-[13px] text-neutral">Por ahora no se puede restablecer por correo; pida ayuda a su administrador.</span>
                                             </span>
                                         @else
-                                            <a href="{{ route('password.request') }}" class="link text-[14.5px] underline-offset-3">¿Olvidaste tu contraseña?</a>
+                                            <a href="{{ route('password.request') }}" class="link text-[14.5px] underline-offset-3">¿Olvidó su contraseña?</a>
                                         @endif
                                         <x-checkbox label="Recordarme" name="remember" value="1" :checked="(bool) old('remember')" />
                                     </div>
@@ -155,7 +155,7 @@
                                             <span x-show="busy" x-cloak class="loading loading-spinner loading-sm"></span>
                                             <span x-text="busy ? 'Entrando…' : 'Entrar'">Entrar</span>
                                         </x-button>
-                                        <button type="button" x-show="remembered" x-cloak x-on:click="forget" class="link shrink-0 text-[14.5px] underline-offset-3">¿No eres tú?</button>
+                                        <button type="button" x-show="remembered" x-cloak x-on:click="forget" class="link shrink-0 text-[14.5px] underline-offset-3">¿No es usted?</button>
                                     </div>
                                 </form>
                             </div>

@@ -43,7 +43,7 @@
                 <div>
                     <x-file label="Archivo" name="file" wire:model="file" accept="application/pdf" hint="pdf de hasta 10 MB." />
                     @if ($editingId !== null && $currentFile !== null && $file === null)
-                        <p class="mt-2 text-sm text-neutral">Archivo actual: <a href="{{ $this->currentUrl() }}" target="_blank" rel="noopener" class="text-primary underline">{{ basename($currentFile) }}</a>. Sube otro para reemplazarlo.</p>
+                        <p class="mt-2 text-sm text-neutral">Archivo actual: <a href="{{ $this->currentUrl() }}" target="_blank" rel="noopener" class="text-primary underline">{{ basename($currentFile) }}</a>. Suba otro para reemplazarlo.</p>
                     @endif
                 </div>
             @else

@@ -43,8 +43,8 @@
         <div role="note" class="alert alert-info alert-soft items-start text-sm" data-testid="selection-head-loaded">
             <x-icon name="o-information-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
             <div class="min-w-0 flex-1">
-                <p class="font-semibold">Tu carga la captura la jefatura de tu departamento</p>
-                <p>No eliges en esta selección: tu jefe de departamento o el JPD te asignan tus grupos.</p>
+                <p class="font-semibold">Su carga la captura la jefatura de su departamento</p>
+                <p>No elige en esta selección: su jefe de departamento o el JPD le asignan sus grupos.</p>
             </div>
             <x-button label="Orden de selección" icon="o-queue-list" class="btn-ghost btn-sm whitespace-nowrap max-md:h-11" wire:click="$set('showOrder', true)" data-testid="selection-order-open" />
         </div>

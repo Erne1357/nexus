@@ -145,7 +145,7 @@ it('CF-05 y AZ-S12: no da de baja al último admin vigente y no escribe nada', f
     $actor = User::factory()->create();
 
     expect(fn () => deactivateAccount($this->admin, $actor))
-        ->toThrow(ValidationException::class, 'Es el último admin vigente hoy: nombra a otra persona antes de darlo de baja.');
+        ->toThrow(ValidationException::class, 'Es el último admin vigente hoy: nombre a otra persona antes de darlo de baja.');
 
     expect($this->admin->fresh()->is_active)->toBeTrue()
         ->and($this->admin->roleAssignments()->sole()->valid_to)->toBeNull()
@@ -157,7 +157,7 @@ it('CF-05 y AZ-S12: tampoco si otro admin solo cubre hasta una fecha y quedaría
     accountAssignment($beto, Role::Admin, ['valid_from' => '2026-01-01', 'valid_to' => '2026-11-30']);
 
     expect(fn () => deactivateAccount($this->admin, $beto))
-        ->toThrow(ValidationException::class, 'El 01/12/2026 nadie tendría un nombramiento de Administración vigente: nombra a otra persona antes de darlo de baja.');
+        ->toThrow(ValidationException::class, 'El 01/12/2026 nadie tendría un nombramiento de Administración vigente: nombre a otra persona antes de darlo de baja.');
 
     accountAssignment($beto, Role::Admin, ['valid_from' => '2026-12-01']);
 

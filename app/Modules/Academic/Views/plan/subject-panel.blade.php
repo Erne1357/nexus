@@ -34,7 +34,7 @@
 
     <div class="flex-1 space-y-6 px-5 pt-4 pb-8">
         @unless ($row['is_active'])
-            <x-alert icon="o-minus-circle" class="alert-warning alert-soft text-sm" title="Inactiva en el catálogo de materias. Sigue en esta retícula hasta que la quites." />
+            <x-alert icon="o-minus-circle" class="alert-warning alert-soft text-sm" title="Inactiva en el catálogo de materias. Sigue en esta retícula hasta que la quite." />
         @endunless
 
         <section class="space-y-2.5" data-testid="placement-section">

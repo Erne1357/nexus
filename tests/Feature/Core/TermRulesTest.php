@@ -58,8 +58,8 @@ it('rechaza fechas vacías, relativas, inexistentes o con otro formato, sobre su
         expect($exception->errors())->toBe(['starts_on' => [$message]]);
     }
 })->with([
-    'nulo' => [null, 'Escribe la fecha.'],
-    'vacío' => ['', 'Escribe la fecha.'],
+    'nulo' => [null, 'Escriba la fecha.'],
+    'vacío' => ['', 'Escriba la fecha.'],
     'now' => ['now', 'La fecha no es válida.'],
     '30 de febrero' => ['2027-02-30', 'La fecha no es válida.'],
     'día/mes/año' => ['30/01/2027', 'La fecha no es válida.'],

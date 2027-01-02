@@ -76,13 +76,13 @@ describe('FlagRecord', function () {
         $this->review->update(['status' => ReviewStatus::Validated, 'validated_by' => $this->actor->id, 'validated_at' => now()]);
 
         expect(cvFlagErrors(fn () => app(FlagRecord::class)->handle($this->review, $this->subject, ReviewFlag::Inactive, null, $this->actor)))
-            ->toBe(['status' => ['La revisión ya está validada: reábrela para corregir u observar.']])
+            ->toBe(['status' => ['La revisión ya está validada: reábrala para corregir u observar.']])
             ->and(CatalogReviewFlag::count())->toBe(0);
     });
 
     it('CV-S2: una observación «otra» exige comentario', function () {
         expect(cvFlagErrors(fn () => app(FlagRecord::class)->handle($this->review, $this->subject, ReviewFlag::Other, ' ', $this->actor)))
-            ->toBe(['comment' => ['Escribe la observación.']]);
+            ->toBe(['comment' => ['Escriba la observación.']]);
     });
 
     it('CV-S2: la capacidad incorrecta solo se observa en salones', function () {

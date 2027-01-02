@@ -21,7 +21,7 @@
     $seats = $detail['seats'].($detail['seats'] === 1 ? ' lugar' : ' lugares');
     $mine = $canCancel && ! $canDecide;
     $reason = $proposed && ! $canDecide
-        ? ($mine ? "Lo decide el jefe de {$detail['to']['name']}; todavía no responde." : "Solo ves este acuerdo: lo decide el jefe de {$detail['to']['name']}.")
+        ? ($mine ? "Lo decide el jefe de {$detail['to']['name']}; todavía no responde." : "Solo ve este acuerdo: lo decide el jefe de {$detail['to']['name']}.")
         : $acceptBlock;
     $date = fn ($moment): string => $moment->isoFormat('D MMM YYYY').' · '.$moment->format('H:i');
     $reasoning = $proposed && $rejecting && $canDecide;
@@ -90,11 +90,11 @@
                 <div class="min-w-0">
                     @if ($multi)
                         @if (! $proposed)
-                            <b class="font-medium">Ya se decidió cada día.</b> Mira abajo cómo quedó cada uno.
+                            <b class="font-medium">Ya se decidió cada día.</b> Mire abajo cómo quedó cada uno.
                         @elseif ($canDecide && $acceptBlock !== null)
                             <b class="font-medium">No se puede aceptar.</b> {{ $acceptBlock }}
                         @elseif ($canDecide)
-                            {{ $pendingDays }} de {{ count($days) }} {{ count($days) === 1 ? 'día' : 'días' }} por decidir. Acepta o rechaza cada día, o acepta todos. Si rechazas un día, la sesión de ese día se queda sin salón.
+                            {{ $pendingDays }} de {{ count($days) }} {{ count($days) === 1 ? 'día' : 'días' }} por decidir. Acepte o rechace cada día, o acepte todos. Si rechaza un día, la sesión de ese día se queda sin salón.
                         @else
                             @if ($mine)<b class="font-medium">Enviado.</b>@endif {{ $reason }}
                         @endif
@@ -111,9 +111,9 @@
                         <b class="font-medium">No se puede aceptar.</b> {{ $acceptBlock }}
                     @elseif ($canDecide)
                         @if ($isLoan)
-                            Si aceptas, {{ $detail['room'] }} queda reservado para {{ $group }}. Si rechazas, la sesión se queda sin salón.
+                            Si acepta, {{ $detail['room'] }} queda reservado para {{ $group }}. Si rechaza, la sesión se queda sin salón.
                         @else
-                            Si aceptas, se abre el cupo de {{ $detail['career']['code'] }} en {{ $group }} con {{ $seats }}.
+                            Si acepta, se abre el cupo de {{ $detail['career']['code'] }} en {{ $group }} con {{ $seats }}.
                         @endif
                     @else
                         @if ($mine)<b class="font-medium">Enviado.</b>@endif {{ $reason }}

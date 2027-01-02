@@ -129,14 +129,14 @@ describe('MarkRecordsReviewed', function () {
 
     it('pide al menos un registro', function () {
         expect(markErrors(fn () => app(MarkRecordsReviewed::class)->handle($this->review, [], $this->actor)))
-            ->toBe(['records' => ['Elige al menos un registro.']]);
+            ->toBe(['records' => ['Elija al menos un registro.']]);
     });
 
     it('no marca en una revisión validada', function () {
         $this->review->update(['status' => ReviewStatus::Validated]);
 
         expect(markErrors(fn () => app(MarkRecordsReviewed::class)->handle($this->review, [$this->first->id], $this->actor)))
-            ->toBe(['status' => ['La revisión ya está validada: reábrela para corregir u observar.']])
+            ->toBe(['status' => ['La revisión ya está validada: reábrala para corregir u observar.']])
             ->and(marked($this->review))->toBe([]);
     });
 

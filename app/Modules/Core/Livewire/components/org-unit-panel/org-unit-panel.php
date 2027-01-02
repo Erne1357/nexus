@@ -276,7 +276,7 @@ new class extends Component
         $unit = $query->findOrFail((string) $this->unitId);
 
         if ($this->appointUserId === null) {
-            $this->addError('appointUserId', 'Elige a la persona.');
+            $this->addError('appointUserId', 'Elija a la persona.');
 
             return;
         }
@@ -328,7 +328,7 @@ new class extends Component
         $this->authorize('end', $assignment);
 
         $this->validate(['lastDay' => ['required', 'date']], [
-            'lastDay.required' => 'Escribe la fecha de fin.',
+            'lastDay.required' => 'Escriba la fecha de fin.',
             'lastDay.date' => 'La fecha de fin no es válida.',
         ]);
 
@@ -372,7 +372,7 @@ new class extends Component
             $parent = $query->unit($this->parent);
 
             if ($parent === null) {
-                $this->addError('parent', 'Elige de qué unidad depende.');
+                $this->addError('parent', 'Elija de qué unidad depende.');
 
                 return;
             }
@@ -408,12 +408,12 @@ new class extends Component
         $unit = $query->findOrFail((string) $this->unitId);
         $this->authorize('move', $unit);
 
-        $this->validate(['parent' => ['required', 'string']], ['parent.required' => 'Elige de qué unidad depende.']);
+        $this->validate(['parent' => ['required', 'string']], ['parent.required' => 'Elija de qué unidad depende.']);
 
         $parent = $query->unit($this->parent);
 
         if ($parent === null) {
-            $this->addError('parent', 'Elige de qué unidad depende.');
+            $this->addError('parent', 'Elija de qué unidad depende.');
 
             return;
         }
@@ -492,13 +492,13 @@ new class extends Component
             'kind' => ['required', Rule::enum(OrgUnitKind::class)],
             ...($withParent ? ['parent' => ['required', 'string']] : []),
         ], [
-            'name.required' => 'Escribe el nombre.',
+            'name.required' => 'Escriba el nombre.',
             'name.max' => 'El nombre es demasiado largo.',
-            'code.required' => 'Escribe la clave.',
+            'code.required' => 'Escriba la clave.',
             'code.max' => 'La clave es demasiado larga.',
-            'kind.required' => 'Elige el tipo.',
-            'kind.enum' => 'Elige un tipo de la lista.',
-            'parent.required' => 'Elige de qué unidad depende.',
+            'kind.required' => 'Elija el tipo.',
+            'kind.enum' => 'Elija un tipo de la lista.',
+            'parent.required' => 'Elija de qué unidad depende.',
         ]);
 
         return ['code' => $this->code, 'name' => $this->name, 'kind' => OrgUnitKind::from($this->kind)];

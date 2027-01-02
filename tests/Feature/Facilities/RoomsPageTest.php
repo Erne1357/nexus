@@ -85,7 +85,7 @@ describe('admin', function () {
 
     it('sin elegir campus lista todos y ya no pide elegir uno en la credencial', function () {
         $this->actingAs($this->admin)->get(route('facilities.rooms'))
-            ->assertOk()->assertSee('Nuevo salón')->assertDontSee('Elige un campus en tu credencial');
+            ->assertOk()->assertSee('Nuevo salón')->assertDontSee('Elija un campus en su credencial');
 
         Livewire::actingAs($this->admin)->test('facilities::pages.rooms')->assertViewHas('rooms', listsRooms(['A-101', 'A-102', 'B-201', 'OLD-1', 'Z-900']));
     });
@@ -186,7 +186,7 @@ describe('admin', function () {
     it('rechaza el edificio de un campus donde no puede dar de alta, aunque llegue del navegador', function () {
         Livewire::actingAs($this->sub)->test('facilities::pages.rooms')
             ->call('create')->set('building_id', $this->edZ->id)->set('code', 'X-1')->set('type', 'aula')->set('capacity', '10')->call('save')
-            ->assertHasErrors('building_id')->assertSee('El edificio no es de un campus donde puedas dar de alta salones');
+            ->assertHasErrors('building_id')->assertSee('El edificio no es de un campus donde pueda dar de alta salones');
 
         expect(Room::where('code', 'X-1')->exists())->toBeFalse();
     });

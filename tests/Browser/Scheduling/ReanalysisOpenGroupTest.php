@@ -28,7 +28,7 @@ it('el jefe busca el lugar del grupo nuevo y aplica «Abrir un grupo»', functio
         ->navigate(route('scheduling.reanalysis', absolute: false))
         ->click('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-suggestions"]')
         ->assertSee('Abrir un grupo de ACF-0902 para ISIC')
-        ->assertSee('Sin docente: asígnalo en Asignación docente.')
+        ->assertSee('Sin docente: asígnelo en Asignación docente.')
         ->click("{$card} [data-testid=\"suggestion-find\"]")
         ->assertSeeIn("{$card} [data-testid=\"suggestion-schedule\"]", 'Lun y Mar 9:00–10:00')
         ->click("{$card} [data-testid=\"suggestion-apply\"]")

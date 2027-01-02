@@ -61,7 +61,7 @@ final class ProposalReviewRules
         $comment = trim($comment);
 
         if ($comment === '') {
-            throw ValidationException::withMessages(['comment' => 'Escribe por qué regresas la propuesta.']);
+            throw ValidationException::withMessages(['comment' => 'Escriba por qué regresa la propuesta.']);
         }
 
         if (mb_strlen($comment) > self::MAX_COMMENT_LENGTH) {

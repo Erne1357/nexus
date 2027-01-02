@@ -165,7 +165,7 @@ new #[Title('Carga actual')] class extends Component
         $value = trim((string) ($this->capacities[$group->id] ?? ''));
 
         if (! ctype_digit($value)) {
-            $this->addError("capacities.{$group->id}", 'Escribe un número entero de lugares.');
+            $this->addError("capacities.{$group->id}", 'Escriba un número entero de lugares.');
 
             return;
         }
@@ -280,7 +280,7 @@ new #[Title('Carga actual')] class extends Component
         $this->campus = $campus?->code;
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -295,7 +295,7 @@ new #[Title('Carga actual')] class extends Component
         $this->departments = $departments->map(fn ($department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
         if ($department === null) {
-            $this->message = "No tienes un departamento con carga en {$modality->name}.";
+            $this->message = "No tiene un departamento con carga en {$modality->name}.";
 
             return;
         }

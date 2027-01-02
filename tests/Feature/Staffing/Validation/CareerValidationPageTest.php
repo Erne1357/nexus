@@ -62,7 +62,7 @@ it('VC-01: el coordinador de ISIC ve sus materias, grupos y lugares', function (
         ->assertDontSee('Redes de Computadoras');
 
     Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
-        ->assertSee('Validas lo que ves hoy, con 0 observaciones pendientes.')
+        ->assertSee('Valida lo que ve hoy, con 0 observaciones pendientes.')
         ->assertSeeInOrder(['1', 'materias', '2', 'grupos', '60', 'lugares']);
 });
 
@@ -115,7 +115,7 @@ it('VC-02: agrega, edita y retira una observación desde el cajón', function ()
         ->and($observation->quantity)->toBe(2)
         ->and($observation->department_id)->toBe($this->world->department->id);
 
-    $page->assertSee('Validas lo que ves hoy, con 1 observación pendiente.')
+    $page->assertSee('Valida lo que ve hoy, con 1 observación pendiente.')
         ->call('editObservation', $observation->id)
         ->assertSet('kind', 'missing_group')
         ->set('kind', 'extra_group')
@@ -215,7 +215,7 @@ it('VC-01: una carrera fuera de su alcance en la dirección da 403 aunque tenga 
 
 it('1.227: la guía de la coordinadora no habla de la orden de selección', function () {
     Livewire::actingAs($this->coordinator)->test('staffing::pages.validation-career')
-        ->assertSee('Revisa que la carga traiga lo que propusiste para tu carrera.')
+        ->assertSee('Revise que la carga traiga lo que propuso para su carrera.')
         ->assertSee('Validar no frena nada: los docentes siguen eligiendo grupos.')
         ->assertDontSee('orden de selección');
 });
@@ -304,7 +304,7 @@ describe('VC-08: «Cambió» después de validar', function () {
             ->assertSeeText('Cupo 30 → 40')
             ->assertSeeHtml('data-testid="segment-cambiaron"')
             ->assertSeeHtml('data-testid="panel-changed-subjects"')
-            ->assertSeeText('sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.');
+            ->assertSeeText('sigue vigente; vuelva a validar si está de acuerdo con lo que cambió.');
 
         expect(domOf($page)->querySelector('[data-testid="validate"]')?->getAttribute('class'))->toContain('btn-primary');
 

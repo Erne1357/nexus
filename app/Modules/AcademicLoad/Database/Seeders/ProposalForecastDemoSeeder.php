@@ -142,9 +142,9 @@ final class ProposalForecastDemoSeeder extends Seeder
     public const int FIRST_OFFERING_INTAKE = 35;
 
     private const array RETURN_COMMENTS = [
-        'Los esperados de Cálculo no llenan los grupos pedidos; ajusta y vuelve a enviar.',
-        'Pides más grupos de los que podemos atender con la planta actual; revisa el estimado.',
-        'Faltan grupos para los repetidores de este semestre; agrega al menos uno.',
+        'Los esperados de Cálculo no llenan los grupos pedidos; ajuste y vuelva a enviar.',
+        'Pide más grupos de los que podemos atender con la planta actual; revise el estimado.',
+        'Faltan grupos para los repetidores de este semestre; agregue al menos uno.',
     ];
 
     private const array NOTES = [

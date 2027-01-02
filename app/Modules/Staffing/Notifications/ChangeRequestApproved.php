@@ -20,6 +20,6 @@ final class ChangeRequestApproved extends ChangeRequestNotification
 
     protected function content(): array
     {
-        return [$this->chosenAlternative() === null ? 'Tu solicitud de cambio fue aprobada' : 'Tu solicitud de cambio se aprobó con otro acomodo', 'o-check-circle', 'success'];
+        return [$this->chosenAlternative() === null ? 'Su solicitud de cambio fue aprobada' : 'Su solicitud de cambio se aprobó con otro acomodo', 'o-check-circle', 'success'];
     }
 }

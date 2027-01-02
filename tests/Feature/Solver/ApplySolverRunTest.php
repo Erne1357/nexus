@@ -312,7 +312,7 @@ it('E-10: pedir aceptar con la carga publicada da el motivo de editabilidad ante
     Queue::fake();
 
     expect(fn () => app(RequestApplySolverRun::class)->handle($run, $this->jefe))
-        ->toThrow(fn (ValidationException $e) => expect($e->errors())->toBe(['run' => ['La carga está publicada: para cambiar su horario, inicia el re-análisis.']]))
+        ->toThrow(fn (ValidationException $e) => expect($e->errors())->toBe(['run' => ['La carga está publicada: para cambiar su horario, inicie el re-análisis.']]))
         ->and($run->fresh()->status)->toBe(SolverRunStatus::Done);
     Queue::assertNothingPushed();
 });

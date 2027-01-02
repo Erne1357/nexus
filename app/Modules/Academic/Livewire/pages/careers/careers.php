@@ -157,7 +157,7 @@ new #[Title('Carreras')] class extends Component
         $career = $careers->findOrFail($id);
         $this->authorize('update', $career);
 
-        $campus = $context->campuses()->firstWhere('code', $campusCode) ?? abort(403, 'No trabajas en ese campus.');
+        $campus = $context->campuses()->firstWhere('code', $campusCode) ?? abort(403, 'No trabaja en ese campus.');
 
         $existing = $career->offerings()->where('campus_id', $campus->id)->pluck('is_active');
         $offeredNow = $existing->contains(true);

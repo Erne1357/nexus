@@ -143,7 +143,7 @@ describe('PlaceSubject', function () {
     })->with([
         'de otro plan' => [fn () => Specialty::factory()->create(), 'La especialidad no es de este plan o se quitó.'],
         'quitada' => [fn ($test) => tap($test->software)->delete(), 'La especialidad no es de este plan o se quitó.'],
-        'inactiva' => [fn ($test) => tap($test->software)->update(['is_active' => false]), 'La especialidad ISIC-ISW-2020 está inactiva: actívala antes de ponerle materias.'],
+        'inactiva' => [fn ($test) => tap($test->software)->update(['is_active' => false]), 'La especialidad ISIC-ISW-2020 está inactiva: actívela antes de ponerle materias.'],
     ]);
 
     it('una materia inactiva o borrada del catálogo no se puede poner, tampoco restaurar su fila', function (Closure $change, string $message) {
@@ -155,7 +155,7 @@ describe('PlaceSubject', function () {
             ->and($row->fresh()->trashed())->toBeTrue()
             ->and(placementActivities())->toBe(0);
     })->with([
-        'inactiva' => [fn (Subject $subject) => $subject->update(['is_active' => false]), 'SCD-1022 está inactiva en el catálogo: actívala antes de ponerla en una retícula.'],
+        'inactiva' => [fn (Subject $subject) => $subject->update(['is_active' => false]), 'SCD-1022 está inactiva en el catálogo: actívela antes de ponerla en una retícula.'],
         'borrada' => [fn (Subject $subject) => $subject->delete(), 'SCD-1022 está borrada del catálogo.'],
     ]);
 });
@@ -216,7 +216,7 @@ describe('UpdatePlacement', function () {
         'especialidad de otro plan' => [['specialty_id' => fn () => Specialty::factory()->create()->id], ['specialty_id' => ['La especialidad no es de este plan o se quitó.']]],
         'especialidad quitada' => [['specialty_id' => fn ($test) => tap($test->software)->delete()->id], ['specialty_id' => ['La especialidad no es de este plan o se quitó.']]],
         'especialidad que no es uuid' => [['specialty_id' => 'no-es-uuid'], ['specialty_id' => ['La especialidad no es de este plan o se quitó.']]],
-        'especialidad inactiva' => [['specialty_id' => fn ($test) => tap($test->software)->update(['is_active' => false])->id], ['specialty_id' => ['La especialidad ISIC-ISW-2020 está inactiva: actívala antes de ponerle materias.']]],
+        'especialidad inactiva' => [['specialty_id' => fn ($test) => tap($test->software)->update(['is_active' => false])->id], ['specialty_id' => ['La especialidad ISIC-ISW-2020 está inactiva: actívela antes de ponerle materias.']]],
     ]);
 
     it('una fila quitada mientras tanto no existe', function () {

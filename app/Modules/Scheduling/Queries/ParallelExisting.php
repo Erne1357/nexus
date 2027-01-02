@@ -48,8 +48,8 @@ final readonly class ParallelExisting
     {
         return match (true) {
             $this->hasTeacher() => $ownerCode === null
-                ? "El grupo {$this->code} tiene docente y el arreglo no le deja lugar: deja un grupo con lugares de su carrera o quítale primero el docente."
-                : "El grupo {$this->code} de {$ownerCode} tiene docente y el arreglo no le deja lugar: deja un grupo con lugares de {$ownerCode} o quítale primero el docente.",
+                ? "El grupo {$this->code} tiene docente y el arreglo no le deja lugar: deje un grupo con lugares de su carrera o quítele primero el docente."
+                : "El grupo {$this->code} de {$ownerCode} tiene docente y el arreglo no le deja lugar: deje un grupo con lugares de {$ownerCode} o quítele primero el docente.",
             $this->vetoed !== null => $this->vetoed,
             default => null,
         };
@@ -97,7 +97,7 @@ final readonly class ParallelExisting
         $room = $careers === [] ? 'de sus carreras' : 'de '.self::list($careers);
 
         return 'Los grupos '.self::list($shown).($oneCareer ? " de {$careers[0]}" : '')
-            ." tienen docente y el arreglo no les deja lugar: deja grupos con lugares {$room} o quítales primero el docente.";
+            ." tienen docente y el arreglo no les deja lugar: deje grupos con lugares {$room} o quíteles primero el docente.";
     }
 
     /**

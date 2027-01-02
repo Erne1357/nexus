@@ -15,9 +15,9 @@
     <x-header title="Docentes" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             @if ($term === null)
-                Los docentes de tu alcance con sus asignaciones y su acceso; sin periodo activo no hay horas base. Un docente no se borra: se da de baja, y su usuario con él.
+                Los docentes de su alcance con sus asignaciones y su acceso; sin periodo activo no hay horas base. Un docente no se borra: se da de baja, y su usuario con él.
             @else
-                Los docentes de tu alcance con sus asignaciones, sus horas base de {{ $term->name }} y su acceso. Un docente no se borra: se da de baja, y su usuario con él.
+                Los docentes de su alcance con sus asignaciones, sus horas base de {{ $term->name }} y su acceso. Un docente no se borra: se da de baja, y su usuario con él.
             @endif
         </x-slot:subtitle>
     </x-header>
@@ -171,7 +171,7 @@
             @if ($existingId !== null)
                 <x-alert
                     :title="'Ya existe el docente '.$existingLabel"
-                    description="No se da de alta otra vez: puedes asignarlo a este departamento sin cambiar sus datos."
+                    description="No se da de alta otra vez: puede asignarlo a este departamento sin cambiar sus datos."
                     icon="o-information-circle"
                     class="alert-info alert-soft"
                     data-testid="existing-teacher"
@@ -190,9 +190,9 @@
                             name="department_id"
                             wire:model.live="department_id"
                             :options="$targets"
-                            placeholder="Elige el departamento"
+                            placeholder="Elija el departamento"
                             :disabled="count($targets) === 1"
-                            :hint="count($targets) === 1 ? 'Das de alta docentes solo en este departamento.' : null"
+                            :hint="count($targets) === 1 ? 'Usted da de alta docentes solo en este departamento.' : null"
                         />
                     </div>
                 </div>
@@ -238,7 +238,7 @@
                 @elseif ($targetCode !== null)
                     <x-button :label="'Asignar a '.$targetCode" icon="o-link" class="btn-primary" wire:click="adscribeExisting" spinner="adscribeExisting" />
                 @else
-                    <span class="tooltip tooltip-left" data-tip="Elige el departamento.">
+                    <span class="tooltip tooltip-left" data-tip="Elija el departamento.">
                         <x-button label="Asignar" icon="o-link" class="btn-primary" disabled />
                     </span>
                 @endif

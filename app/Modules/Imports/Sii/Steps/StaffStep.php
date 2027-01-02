@@ -168,7 +168,7 @@ final class StaffStep implements SiiStep
         }
 
         if ($failed > 0) {
-            $out[] = ['level' => 'warning', 'ref' => 'alta', 'message' => "{$failed} persona(s) no se pudieron poner al día porque otra sesión las creó o chocó con ellas al mismo tiempo: corre el paso otra vez."];
+            $out[] = ['level' => 'warning', 'ref' => 'alta', 'message' => "{$failed} persona(s) no se pudieron poner al día porque otra sesión las creó o chocó con ellas al mismo tiempo: ejecute el paso otra vez."];
         }
 
         return $out;

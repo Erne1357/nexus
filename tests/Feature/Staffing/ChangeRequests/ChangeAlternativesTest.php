@@ -431,7 +431,7 @@ it('CR-03: el aviso dice que se aprobó con otro acomodo y cómo queda, a quien 
         $end = Minutes::labelOf($alone['groups'][0]['sessions'][0]['ends_at']);
         $room = $alone['groups'][0]['sessions'][0]['room'];
 
-        return $message->title === 'Tu solicitud de cambio se aprobó con otro acomodo' && str_contains($message->body, "Con otro acomodo: G queda lunes, martes, miércoles y jueves de {$start} a {$end} en {$room}");
+        return $message->title === 'Su solicitud de cambio se aprobó con otro acomodo' && str_contains($message->body, "Con otro acomodo: G queda lunes, martes, miércoles y jueves de {$start} a {$end} en {$room}");
     });
     Notification::assertSentTo($s['coordinador'], ChangeRequestPendingApplication::class,
         fn (ChangeRequestPendingApplication $notice): bool => $notice->message($s['coordinador'])->title === 'Hay un cambio aprobado por aplicar, con otro acomodo');

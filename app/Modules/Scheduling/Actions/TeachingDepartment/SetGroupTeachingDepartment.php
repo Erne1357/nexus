@@ -67,7 +67,7 @@ final class SetGroupTeachingDepartment
             $this->ensureWithoutRooms($group);
 
             if ($this->quotas->hasLiveSharedGroup($group)) {
-                throw ValidationException::withMessages(['teaching_department' => "El grupo {$group->code} tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvelo antes de cambiar el departamento que lo imparte."]);
+                throw ValidationException::withMessages(['teaching_department' => "El grupo {$group->code} tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvalo antes de cambiar el departamento que lo imparte."]);
             }
 
             $to = $department->getKey();
@@ -113,7 +113,7 @@ final class SetGroupTeachingDepartment
         $withRoom = $group->sessions()->whereNotNull('room_id')->count();
 
         if ($withRoom > 0) {
-            throw ValidationException::withMessages(['teaching_department' => "El grupo {$group->code} tiene salón en {$withRoom} ".($withRoom === 1 ? 'sesión: quítalo' : 'sesiones: quítalos').' antes de cambiar el departamento que lo imparte.']);
+            throw ValidationException::withMessages(['teaching_department' => "El grupo {$group->code} tiene salón en {$withRoom} ".($withRoom === 1 ? 'sesión: quítelo' : 'sesiones: quítelos').' antes de cambiar el departamento que lo imparte.']);
         }
     }
 }

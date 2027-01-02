@@ -76,7 +76,7 @@ final class RuleStateRules
     public static function assertReason(string $reason): void
     {
         if (mb_strlen(trim($reason)) < self::MIN_REASON) {
-            throw ValidationException::withMessages(['reason' => 'Escribe el motivo del cambio (al menos '.self::MIN_REASON.' caracteres).']);
+            throw ValidationException::withMessages(['reason' => 'Escriba el motivo del cambio (al menos '.self::MIN_REASON.' caracteres).']);
         }
     }
 

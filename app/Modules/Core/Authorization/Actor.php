@@ -373,7 +373,7 @@ final class Actor
     public function constrain(Builder $query, Permission $permission, array $columns): Builder
     {
         if (array_any($query->getQuery()->wheres, fn (array $where): bool => ($where['boolean'] ?? 'and') === 'or')) {
-            throw new LogicException('constrain() no acepta un OR suelto en la consulta. Agrupa tus condiciones con OR en un where(function …) antes de llamar a constrain().');
+            throw new LogicException('constrain() no acepta un OR suelto en la consulta. Agrupe sus condiciones con OR en un where(function …) antes de llamar a constrain().');
         }
 
         if ($permission->isPersonal()) {

@@ -14,14 +14,14 @@
     </header>
 
     <div class="flex-1 space-y-4 px-5 pt-4 pb-8">
-        <x-input label="Busca por nombre o RFC" wire:model.live.debounce.300ms="teacherSearch" icon="o-magnifying-glass" clearable autocomplete="off" hint="Incluye a los docentes dados de baja y a los de otros departamentos." data-testid="teacher-search" />
+        <x-input label="Busque por nombre o RFC" wire:model.live.debounce.300ms="teacherSearch" icon="o-magnifying-glass" clearable autocomplete="off" hint="Incluye a los docentes dados de baja y a los de otros departamentos." data-testid="teacher-search" />
 
         @error('candidate')
             <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft text-sm" :title="$message" data-testid="candidate-error" />
         @enderror
 
         @if ($candidates['tooShort'])
-            <p class="text-sm text-neutral">Escribe al menos dos letras del nombre o del RFC.</p>
+            <p class="text-sm text-neutral">Escriba al menos dos letras del nombre o del RFC.</p>
         @elseif ($candidates['items'] === [])
             <p class="text-sm text-neutral" data-testid="no-candidates">Ningún docente coincide con «{{ $candidates['search'] }}».</p>
         @else
@@ -52,13 +52,13 @@
                 @endforeach
             </ul>
             @if ($candidates['more'])
-                <p class="text-sm text-neutral">Hay más: escribe más del nombre o el RFC.</p>
+                <p class="text-sm text-neutral">Hay más: escriba más del nombre o el RFC.</p>
             @endif
         @endif
 
         <div class="flex gap-2.5 rounded-box border border-base-300 bg-base-200 p-3 text-sm">
             <x-icon name="o-information-circle" class="h-5 w-5 shrink-0 text-neutral" aria-hidden="true" />
-            <p>¿No aparece? Si es nuevo, dalo de alta en <a href="{{ route('faculty.teachers', \App\Modules\Core\Support\ValidationReturn::params($review->owner_id, $review->catalog->value)) }}" wire:navigate class="font-medium underline underline-offset-4">Docentes</a>: entra a esta revisión por revisar.</p>
+            <p>¿No aparece? Si es nuevo, delo de alta en <a href="{{ route('faculty.teachers', \App\Modules\Core\Support\ValidationReturn::params($review->owner_id, $review->catalog->value)) }}" wire:navigate class="font-medium underline underline-offset-4">Docentes</a>: entra a esta revisión por revisar.</p>
         </div>
     </div>
 </div>

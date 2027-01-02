@@ -43,7 +43,7 @@ it('dos que cambian el mismo grupo chocan, también un cierre que reparte en el 
         ->and(SuggestionBatch::clash($closeE, $expandA))->toBe('las dos cambian el mismo grupo')
         ->and(SuggestionBatch::clash($expandA, $expandB))->toBeNull()
         ->and(SuggestionBatch::clash($closeE, $expandB))->toBeNull()
-        ->and(SuggestionBatch::firstClash([$expandB, $closeE, $expandA]))->toBe('«Cerrar el grupo E» y «Ampliar el cupo de ISIC en el grupo A»: las dos cambian el mismo grupo. Aplica una y revisa la otra con las sugerencias de ahora.')
+        ->and(SuggestionBatch::firstClash([$expandB, $closeE, $expandA]))->toBe('«Cerrar el grupo E» y «Ampliar el cupo de ISIC en el grupo A»: las dos cambian el mismo grupo. Aplique una y revise la otra con las sugerencias de ahora.')
         ->and(SuggestionBatch::firstClash([$expandA, $expandB, $roomA]))->toStartWith('«Ampliar el cupo de ISIC en el grupo A» y «Cambiar el salón del grupo A»')
         ->and(SuggestionBatch::firstClash([$expandA, $expandB]))->toBeNull();
 });
@@ -115,8 +115,8 @@ it('la confirmación dice cuántas de cada tipo, qué grupos se cierran y qué h
 
     expect(SuggestionBatch::summary($chosen, $groups))->toBe(
         'Se amplían 2 cupos, se abre 1 grupo y se cierran 2 grupos. El grupo E se cancela y pierde su horario: mar 7:00–9:00 y jue 7:00–8:00. '
-        .'El grupo F se cancela; no tenía horario. Cada una se aplica por separado: si una ya no se puede, se aplican las demás y te dice cuál no.'
+        .'El grupo F se cancela; no tenía horario. Cada una se aplica por separado: si una ya no se puede, se aplican las demás y le dice cuál no.'
     )
         ->and(SuggestionBatch::summary([batchSuggestion(ReanalysisSuggestionKind::ChangeRoom, 'Cambiar A', 'A')], $groups))
-        ->toBe('1 grupo cambia de salón. Cada una se aplica por separado: si una ya no se puede, se aplican las demás y te dice cuál no.');
+        ->toBe('1 grupo cambia de salón. Cada una se aplica por separado: si una ya no se puede, se aplican las demás y le dice cuál no.');
 });

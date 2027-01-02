@@ -22,7 +22,7 @@ use Illuminate\Http\Request;
  */
 final class ForgotPasswordPage
 {
-    public const string UNAVAILABLE = 'Por ahora no se puede restablecer por correo; pide ayuda a tu administrador.';
+    public const string UNAVAILABLE = 'Por ahora no se puede restablecer por correo; pida ayuda a su administrador.';
 
     public function show(PasswordResetTokens $tokens): View
     {

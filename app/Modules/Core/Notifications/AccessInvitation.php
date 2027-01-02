@@ -12,7 +12,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * El correo de la invitación de acceso (AC-07), al correo institucional: el usuario y el enlace para activar el acceso,
- * donde elige su contraseña. Dice «Tu usuario es: …» sin llamarlo RFC, porque el del personal que invita el admin puede
+ * donde elige su contraseña. Dice «Su usuario es: …» sin llamarlo RFC, porque el del personal que invita el admin puede
  * ser un número de empleado (CF-07, supuesto por confirmar). No lleva ninguna contraseña (confirmado el 14 de noviembre de 2026: el enlace
  * basta). Va solo por `mail` (no es un aviso de la campana) y sale de la cola, después del commit, cifrado (lleva un
  * enlace vivo).
@@ -75,12 +75,12 @@ final class AccessInvitation extends Notification implements AllowsPersonalMail,
     {
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Tu acceso a Nexus')
+            ->subject('Su acceso a Nexus')
             ->greeting("Hola, {$this->name}")
-            ->line('Ya puedes entrar a Nexus, el sistema académico del ITCJ.')
-            ->line("Tu usuario es: {$this->username}")
-            ->line('Para activar tu acceso, abre el enlace y elige tu contraseña. Vence el '.$this->expiresAt->timezone(config('app.timezone'))->translatedFormat('j \d\e F \a \l\a\s H:i').'.')
+            ->line('Ya puede entrar a Nexus, el sistema académico del ITCJ.')
+            ->line("Su usuario es: {$this->username}")
+            ->line('Para activar su acceso, abra el enlace y elija su contraseña. Vence el '.$this->expiresAt->timezone(config('app.timezone'))->translatedFormat('j \d\e F \a \l\a\s H:i').'.')
             ->action('Activar mi acceso', $this->url)
-            ->line('Si no esperabas este correo, ignóralo: sin activar el enlace nadie puede entrar con tu usuario.');
+            ->line('Si no esperaba este correo, ignórelo: sin activar el enlace nadie puede entrar con su usuario.');
     }
 }

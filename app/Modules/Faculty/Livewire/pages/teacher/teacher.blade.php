@@ -94,7 +94,7 @@
                     <x-core::row-menu-item
                         label="Restablecer sin correo"
                         wire:click="resetPasswordToDefault"
-                        x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verás: dásela en persona. Se cierran sus sesiones abiertas."
+                        x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verá: entréguesela en persona. Se cierran sus sesiones abiertas."
                         data-confirm-title="¿Restablecer la contraseña de {{ $record->teacher->rfc }} sin correo?"
                         data-confirm-button="Restablecer"
                         data-confirm-tone="warning"
@@ -267,7 +267,7 @@
                 </header>
 
                 @if ($record->term === null)
-                    <p class="px-5 py-6 text-center text-neutral" data-testid="loads-no-term">Elige un periodo en la credencial para capturar la carga académica que da en otra modalidad.</p>
+                    <p class="px-5 py-6 text-center text-neutral" data-testid="loads-no-term">Elija un periodo en la credencial para capturar la carga académica que da en otra modalidad.</p>
                 @else
                     @forelse ($loads as $load)
                         <div wire:key="load-{{ $load->id }}" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-base-300 px-5 py-3 md:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)_auto]">
@@ -451,7 +451,7 @@
                         @if ($canAppoint && $record->teacher->is_active)
                             <x-button label="Nombrar jefatura" icon="o-plus" class="btn-outline btn-sm" wire:click="createHeadship" spinner="createHeadship" data-testid="add-headship" />
                         @elseif ($canAppoint)
-                            <span class="tooltip tooltip-left" data-tip="Un docente inactivo no se nombra: reactívalo primero.">
+                            <span class="tooltip tooltip-left" data-tip="Un docente inactivo no se nombra: reactívelo primero.">
                                 <x-button label="Nombrar jefatura" icon="o-plus" class="btn-outline btn-sm" disabled data-testid="add-headship" aria-label="Nombrar jefatura: un docente inactivo no se nombra" />
                             </span>
                         @endif
@@ -491,10 +491,10 @@
         <x-modal wire:model="showHeadshipModal" title="Nombrar jefatura" :subtitle="$record->teacher->name" box-class="max-w-2xl" separator>
             <x-form wire:submit="saveHeadship" no-separator>
                 <div class="grid gap-4 md:grid-cols-2">
-                    <x-select label="Cargo" name="headKind" wire:model.live="headKind" :options="$headKinds" placeholder="Elige el cargo" />
-                    <x-select label="Departamento" name="headDepartmentId" wire:model="headDepartmentId" :options="$departmentOptions" placeholder="Elige el departamento" />
+                    <x-select label="Cargo" name="headKind" wire:model.live="headKind" :options="$headKinds" placeholder="Elija el cargo" />
+                    <x-select label="Departamento" name="headDepartmentId" wire:model="headDepartmentId" :options="$departmentOptions" placeholder="Elija el departamento" />
                     @if ($headKind === \App\Modules\Core\Enums\Role::JefeProyectoDocente->value)
-                        <x-select label="Modalidad" name="headModalityId" wire:model.live="headModalityId" :options="$modalityOptions" placeholder="Elige la modalidad" />
+                        <x-select label="Modalidad" name="headModalityId" wire:model.live="headModalityId" :options="$modalityOptions" placeholder="Elija la modalidad" />
                         @if ($campusOptions !== [])
                             <x-select label="Campus (opcional)" name="headCampusId" wire:model="headCampusId" :options="$campusOptions" placeholder="Todos los campus" />
                         @endif
@@ -505,7 +505,7 @@
                     <x-input label="Hasta (si tiene)" name="headTo" wire:model="headTo" type="date" hint="Vacío es sin fecha de fin." />
                 </div>
                 @unless ($record->user)
-                    <p class="text-sm text-neutral">Todavía no tiene usuario: se le crea, sin acceso, antes de nombrarlo. Después dale acceso desde «Acciones».</p>
+                    <p class="text-sm text-neutral">Todavía no tiene usuario: se le crea, sin acceso, antes de nombrarlo. Después dele acceso desde «Acciones».</p>
                 @endunless
 
                 <x-slot:actions>
@@ -648,7 +648,7 @@
         <x-form wire:submit="saveQualification" no-separator>
             <div class="grid gap-4">
                 @if ($editingQualificationId === null)
-                    <x-input label="Buscar materia" wire:model.live.debounce.300ms="qualSearch" placeholder="Clave o nombre" icon="o-magnifying-glass" hint="Solo las de los departamentos que administras." />
+                    <x-input label="Buscar materia" wire:model.live.debounce.300ms="qualSearch" placeholder="Clave o nombre" icon="o-magnifying-glass" hint="Solo las de los departamentos que administra." />
                     <fieldset class="max-h-56 overflow-y-auto rounded-box border border-base-300" data-testid="subject-options">
                         <legend class="sr-only">Materia</legend>
                         @forelse ($subjectOptions as $option)

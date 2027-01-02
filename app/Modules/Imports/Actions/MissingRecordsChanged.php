@@ -16,6 +16,6 @@ final class MissingRecordsChanged extends RuntimeException
     {
         $confirmedText = $confirmed === 1 ? '1 registro que no viene' : "{$confirmed} registros que no vienen";
 
-        return new self("se confirmó desactivar {$confirmedText} en el archivo, pero al aplicar eran {$found} porque el catálogo cambió. No se desactivó ninguno; las filas del archivo sí se escribieron. Vuelve a subir el archivo para revisarlo.");
+        return new self("se confirmó desactivar {$confirmedText} en el archivo, pero al aplicar eran {$found} porque el catálogo cambió. No se desactivó ninguno; las filas del archivo sí se escribieron. Vuelva a subir el archivo para revisarlo.");
     }
 }

@@ -83,7 +83,7 @@
                 x-on:toggle="if ($el.open && $wire.focusDay === null) $wire.$set('focusDay', {{ $schedule['days'][0]['day'] }}, false); if (! $el.open && $wire.focusDay !== null) $wire.$set('focusDay', null, false)">
                 <summary class="flex cursor-pointer list-none items-center gap-2 rounded-box px-3 py-2.5 font-medium focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                     <x-icon name="o-chevron-right" class="h-4 w-4 transition-transform group-open:rotate-90" aria-hidden="true" />Cambiar un día
-                    <span class="ms-auto text-sm font-normal text-neutral">{{ $focus ? $focus['name'] : 'Elige un día' }}</span>
+                    <span class="ms-auto text-sm font-normal text-neutral">{{ $focus ? $focus['name'] : 'Elija un día' }}</span>
                 </summary>
                 <div class="grid gap-2.5 border-t border-base-300 px-3 py-3">
                                                         <span class="flex flex-wrap items-center gap-1" role="group" aria-label="Día que cambia">
@@ -114,7 +114,7 @@
             </h3>
             @if ($schedule['canAssign'])
                 @if ($current === null && $options === [] && $results === [] && trim($roomSearch) === '')
-                    <p class="text-sm text-neutral">Marca los días y las horas para ver los salones libres.</p>
+                    <p class="text-sm text-neutral">Marque los días y las horas para ver los salones libres.</p>
                 @else
                     <div class="grid gap-2" x-data="{ more: false }">
                         <div role="radiogroup" aria-labelledby="group-room-title" class="grid divide-y divide-base-300 overflow-hidden rounded-box border border-base-300">
@@ -131,7 +131,7 @@
                             </button>
                         @endif
                     </div>
-                    <x-input wire:model.live.debounce.400ms="roomSearch" icon="o-magnifying-glass" placeholder="Busca otro salón por clave" aria-label="Busca otro salón por clave" clearable />
+                    <x-input wire:model.live.debounce.400ms="roomSearch" icon="o-magnifying-glass" placeholder="Busque otro salón por clave" aria-label="Busque otro salón por clave" clearable />
                     @if (trim($roomSearch) !== '')
                         <div role="radiogroup" aria-label="Resultados de la búsqueda" class="grid divide-y divide-base-300 overflow-hidden rounded-box border border-base-300 empty:hidden" data-testid="group-room-results">
                             @foreach ($results as $row)

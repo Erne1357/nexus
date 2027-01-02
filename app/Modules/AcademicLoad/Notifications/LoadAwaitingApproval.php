@@ -3,7 +3,7 @@
 namespace App\Modules\AcademicLoad\Notifications;
 
 /**
- * «La carga de <depto> espera tu visto bueno»: a Subdirección cuando un campus que exige el visto bueno recibe una carga cerrada.
+ * «La carga de <depto> espera su visto bueno»: a Subdirección cuando un campus que exige el visto bueno recibe una carga cerrada.
  */
 final class LoadAwaitingApproval extends LoadClosingNotification
 {
@@ -19,7 +19,7 @@ final class LoadAwaitingApproval extends LoadClosingNotification
 
     protected function title(): string
     {
-        return "La carga de {$this->department->name} espera tu visto bueno";
+        return "La carga de {$this->department->name} espera su visto bueno";
     }
 
     protected function icon(): string

@@ -59,8 +59,8 @@ it('exige un motivo de hasta 1000 caracteres y no escribe nada', function (strin
         ->and($this->agreement->fresh()->status)->toBe(AgreementStatus::Proposed)
         ->and(Activity::query()->count())->toBe(0);
 })->with([
-    'vacío' => ['', 'Escribe por qué rechazas el acuerdo.'],
-    'solo espacios' => ['   ', 'Escribe por qué rechazas el acuerdo.'],
+    'vacío' => ['', 'Escriba por qué rechaza el acuerdo.'],
+    'solo espacios' => ['   ', 'Escriba por qué rechaza el acuerdo.'],
     'muy largo' => [fn () => str_repeat('a', 1001), 'El comentario lleva hasta 1000 caracteres.'],
 ]);
 

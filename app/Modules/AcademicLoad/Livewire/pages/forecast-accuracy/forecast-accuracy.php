@@ -209,8 +209,8 @@ new #[Title('Precisión de la proyección')] class extends Component
         if ($modality === null || $term === null) {
             $this->resetErrorBag();
             $modality === null
-                ? $this->addError('newModality', 'Elige una modalidad.')
-                : $this->addError('newTerm', 'Elige un periodo con kárdex.');
+                ? $this->addError('newModality', 'Elija una modalidad.')
+                : $this->addError('newTerm', 'Elija un periodo con kárdex.');
 
             return;
         }
@@ -218,7 +218,7 @@ new #[Title('Precisión de la proyección')] class extends Component
         $campus = $this->campusOf($modality, $campuses);
 
         if (filled($this->newCampus) && $campus === null) {
-            $this->addError('newCampus', "Elige un campus de {$modality->name}.");
+            $this->addError('newCampus', "Elija un campus de {$modality->name}.");
 
             return;
         }

@@ -85,7 +85,7 @@ final class SelectionFinishedWithPending extends SelectionNotice implements HasM
         }
 
         return $mail
-            ->line('Asígnales sus grupos a mano desde el horario de la selección: toca un grupo y usa «Asignar a…».')
+            ->line('Asígneles sus grupos a mano desde el horario de la selección: toque un grupo y use «Asignar a…».')
             ->action('Abrir el horario de la selección', route('staffing.offer', ['seleccion' => $this->selectionId]));
     }
 }

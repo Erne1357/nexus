@@ -5,7 +5,7 @@
     <div>
         <label for="exception-department-{{ $suffix }}" class="mb-1 block text-sm font-medium">Departamento</label>
         <select id="exception-department-{{ $suffix }}" wire:model="exceptionDepartment" class="select select-sm w-full" data-testid="exception-department">
-            <option value="">Elige…</option>
+            <option value="">Elija…</option>
             @foreach ($departments as $department)
                 <option value="{{ $department['id'] }}">{{ $department['name'] }}</option>
             @endforeach
@@ -15,7 +15,7 @@
     <div>
         <label for="exception-state-{{ $suffix }}" class="mb-1 block text-sm font-medium">Estado en ese departamento</label>
         <select id="exception-state-{{ $suffix }}" wire:model="exceptionState" class="select select-sm w-full" data-testid="exception-state">
-            <option value="">Elige…</option>
+            <option value="">Elija…</option>
             @foreach ($detail->allowedStates as $option)
                 <option value="{{ $option->value }}">{{ $option->label() }}</option>
             @endforeach

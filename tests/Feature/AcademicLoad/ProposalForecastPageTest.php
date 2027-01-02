@@ -135,7 +135,7 @@ describe('encabezado y aviso', function () {
         forecastPageAs($this->ofC1)
             ->assertSeeHtml('data-testid="recalc-alert"')
             ->assertSee('La proyección se recalculó el 17/11/2026 a las 6:10')
-            ->assertSee('1 materia que corregiste')
+            ->assertSee('1 materia que corrigió')
             ->call('setView', 'revisar')
             ->assertSet('view', 'revisar');
     });
@@ -218,7 +218,7 @@ describe('pestaña Revisar proyección', function () {
         $card = str_replace(mb_chr(0xA0), ' ', textOf(domOf(forecastPageAs($this->ofC1, ['vista' => 'revisar', 'motivo' => 'aparta'])->html())->querySelector('[data-testid=review-card-'.$this->large->id.']')));
 
         expect($card)->toContain('Se aparta del sugerido · grupos +50 %')
-            ->toContain('Capturaste 50 esperados y 3 grupos; Nexus sugiere 50 y 2.')
+            ->toContain('Capturó 50 esperados y 3 grupos; Nexus sugiere 50 y 2.')
             ->toContain('60 posibles')
             ->toContain('48 en la proyección')
             ->toContain('6 dependen de aprobar algo que cursan hoy')
@@ -275,7 +275,7 @@ describe('pestaña Revisar proyección', function () {
         expect($this->changed->fresh()->only(['expected_students', 'requested_groups']))->toBe(['expected_students' => 90, 'requested_groups' => 3])
             ->and($this->changed->fresh()->reviewed_by)->toBe($this->ofC1->id)
             ->and(Activity::query()->where('subject_id', $this->changed->id)->sole()->causer_id)->toBe($this->ofC1->id)
-            ->and(lastToastOf($page)['title'])->toBe('Usaste lo que sugiere Nexus');
+            ->and(lastToastOf($page)['title'])->toBe('Usó lo que sugiere Nexus');
 
         $page->assertDontSeeHtml('data-testid="review-card-'.$this->changed->id.'"')
             ->assertSeeHtml('data-testid="review-count">2<');

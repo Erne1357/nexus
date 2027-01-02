@@ -69,7 +69,7 @@
                     label="Restablecer sin correo"
                     wire:click="resetPasswordToDefault"
                     spinner="resetPasswordToDefault"
-                    x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verás: dásela en persona. Se cierran sus sesiones abiertas."
+                    x-confirm="Se le pone la contraseña por defecto y tendrá que cambiarla al entrar. No se manda ningún correo y no la verá: entréguesela en persona. Se cierran sus sesiones abiertas."
                     data-confirm-title="¿Restablecer la contraseña de {{ $person->username }} sin correo?"
                     data-confirm-button="Restablecer"
                     data-confirm-tone="warning"
@@ -90,7 +90,7 @@
     @elseif ($abilities['reactivate'])
         @if ($account->reactivateBlocker === null)
             {{-- El mensaje va aparte: unas comillas dobles dentro del atributo de un componente lo dejan sin compilar. --}}
-            @php($reactivateMessage = 'La cuenta vuelve activa y sin puestos: nómbralo otra vez si hace falta. '.($abilities['invite'] && $account->reactivationEmail !== null ? ($mailOn['invite'] ? "Le llega una invitación a {$account->reactivationEmail}." : 'La invitación no sale: su envío está apagado en Correos y colas.') : 'Queda sin acceso; captura su correo institucional.'))
+            @php($reactivateMessage = 'La cuenta vuelve activa y sin puestos: nómbrelo otra vez si hace falta. '.($abilities['invite'] && $account->reactivationEmail !== null ? ($mailOn['invite'] ? "Le llega una invitación a {$account->reactivationEmail}." : 'La invitación no sale: su envío está apagado en Correos y colas.') : 'Queda sin acceso; captura su correo institucional.'))
             <x-core::row-menu-item
                 label="Reactivar"
                 wire:click="reactivate"

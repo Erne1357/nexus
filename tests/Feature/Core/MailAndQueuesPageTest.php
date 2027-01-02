@@ -37,13 +37,13 @@ function pageFailedJob(string $name = 'App\\Jobs\\Demo'): string
 }
 
 it('el admin entra por la ruta y ve el registro de correos con sus filtros', function () {
-    MailLog::factory()->create(['to' => 'ana@itcj.test', 'subject' => 'Tu acceso']);
+    MailLog::factory()->create(['to' => 'ana@itcj.test', 'subject' => 'Su acceso']);
 
     $this->actingAs($this->admin)->get(route('core.mail-and-queues'))
         ->assertOk()
         ->assertSee('Correos y colas')
         ->assertSee('ana@itcj.test')
-        ->assertSee('Tu acceso');
+        ->assertSee('Su acceso');
 
     expect(route('core.mail-and-queues', absolute: false))->toBe('/configuracion/correos-y-colas');
 });

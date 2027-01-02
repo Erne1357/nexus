@@ -117,7 +117,7 @@ final class RequestForecastEvaluation
     private function ensureEvaluable(Term $term, Modality $modality, ?Campus $campus): void
     {
         if (! TermCode::isRegular($term->code)) {
-            throw ValidationException::withMessages(['term' => 'La proyección no calcula cursos de verano: elige un periodo Ene-Jun o Ago-Dic.']);
+            throw ValidationException::withMessages(['term' => 'La proyección no calcula cursos de verano: elija un periodo Ene-Jun o Ago-Dic.']);
         }
 
         if ($campus !== null && $modality->valid_profile?->usesRooms !== true) {

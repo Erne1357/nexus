@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class RequestCredential
 {
-    public const string DATA_INCORRECT_MESSAGE = 'Todavía no puedes pedir la reposición. Valida tus datos en el SIISAE. Si no te aparece la opción «Validar datos», espera a que se publique la convocatoria para validar datos en el SIISAE.';
+    public const string DATA_INCORRECT_MESSAGE = 'Todavía no puede pedir la reposición. Valide sus datos en el SIISAE. Si no le aparece la opción «Validar datos», espere a que se publique la convocatoria para validar datos en el SIISAE.';
 
     /**
      * @throws ValidationException
@@ -33,7 +33,7 @@ final class RequestCredential
     public function handle(Student $student, bool $reposition, bool $photo, User $by, ?string $reason = null, ?bool $siisaePhotoVisible = null, ?bool $siisaeDataCorrect = null): CredentialRequest
     {
         if (! $reposition && ! $photo) {
-            throw ValidationException::withMessages(['request' => 'Elige qué quieres pedir.']);
+            throw ValidationException::withMessages(['request' => 'Elija qué quiere pedir.']);
         }
 
         $repositionReason = null;
@@ -41,9 +41,9 @@ final class RequestCredential
         if ($reposition) {
             $repositionReason = RepositionReason::tryFrom((string) $reason);
             $errors = array_filter([
-                'reason' => $repositionReason === null ? 'Elige el motivo de la reposición.' : null,
-                'photo_visible' => $siisaePhotoVisible === null ? 'Contesta si en el SIISAE puedes ver tu fotografía.' : null,
-                'data_correct' => $siisaeDataCorrect === null ? 'Contesta si en el SIISAE tus datos son correctos.' : null,
+                'reason' => $repositionReason === null ? 'Elija el motivo de la reposición.' : null,
+                'photo_visible' => $siisaePhotoVisible === null ? 'Conteste si en el SIISAE puede ver su fotografía.' : null,
+                'data_correct' => $siisaeDataCorrect === null ? 'Conteste si en el SIISAE sus datos son correctos.' : null,
             ]);
 
             if ($errors !== []) {

@@ -38,7 +38,7 @@ final class ValidateEmptyReviews
                 $review->newQuery()->lockForUpdate()->findOrFail($review->getKey());
 
                 if ($this->contents->progress($review)['total'] > 0) {
-                    throw ValidationException::withMessages(['status' => "La revisión de {$review->heading} ya tiene registros activos: valídala desde su lista."]);
+                    throw ValidationException::withMessages(['status' => "La revisión de {$review->heading} ya tiene registros activos: valídela desde su lista."]);
                 }
 
                 $this->validateReview->handle($review, $actor);

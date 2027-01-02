@@ -2,8 +2,8 @@
 <div class="grid gap-3 sm:grid-cols-2">
     <x-input label="Clave" wire:model="form.code" data-testid="map-form-code" />
     <x-input label="Nombre" wire:model="form.name" data-testid="map-form-name" />
-    <x-select label="Categoría" wire:model="form.category" :options="$categories" placeholder="Elige una" placeholder-value="" />
-    <x-select label="Pisos" wire:model="form.floors" :options="$floorOptions" placeholder="Elige" placeholder-value="" />
+    <x-select label="Categoría" wire:model="form.category" :options="$categories" placeholder="Elija una" placeholder-value="" />
+    <x-select label="Pisos" wire:model="form.floors" :options="$floorOptions" placeholder="Elija" placeholder-value="" />
     <x-input label="Altura (m)" wire:model="form.height" inputmode="decimal" />
     <x-input label="Teléfono" wire:model="form.phone" />
 </div>

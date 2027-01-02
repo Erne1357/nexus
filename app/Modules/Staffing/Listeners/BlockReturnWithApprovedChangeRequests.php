@@ -29,7 +29,7 @@ final class BlockReturnWithApprovedChangeRequests
             ->count();
 
         if ($approved > 0) {
-            $event->block("{$approved} ".($approved === 1 ? 'solicitud de cambio aprobada sin aplicar' : 'solicitudes de cambio aprobadas sin aplicar').': aplícalas antes de volver a asignación.');
+            $event->block("{$approved} ".($approved === 1 ? 'solicitud de cambio aprobada sin aplicar' : 'solicitudes de cambio aprobadas sin aplicar').': aplíquelas antes de volver a asignación.');
         }
     }
 }

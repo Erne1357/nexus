@@ -20,7 +20,7 @@ final class RejectCredentialRequest
         $reason = trim($reason);
 
         if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => 'Escribe el motivo del rechazo.']);
+            throw ValidationException::withMessages(['reason' => 'Escriba el motivo del rechazo.']);
         }
 
         DB::transaction(function () use ($request, $reason, $by): void {

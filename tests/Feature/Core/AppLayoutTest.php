@@ -121,7 +121,7 @@ describe('tarjeta de la credencial', function () {
         $card = $page->getElementById('nexus-credential');
 
         expect($card?->getAttribute('role'))->toBe('dialog')
-            ->and($card->getAttribute('aria-label'))->toBe('Tu credencial')
+            ->and($card->getAttribute('aria-label'))->toBe('Su credencial')
             ->and($card->getAttribute('data-open'))->toBe('false')
             ->and(textOf($card->querySelector('[data-testid="credential-header"]')))->toBe('AL Ana López Administración · ALOPEZ');
     });

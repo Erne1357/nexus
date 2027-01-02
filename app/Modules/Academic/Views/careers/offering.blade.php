@@ -13,7 +13,7 @@
             wire:loading.attr="disabled"
             aria-pressed="{{ $offered ? 'true' : 'false' }}"
             aria-label="{{ ($offered ? 'Dejar de ofrecer ' : 'Ofrecer ').$career->code.' en '.$campus->code }}"
-            title="{{ $offered ? 'Se ofrece en '.$campus->name.'. Pulsa para dejar de ofrecerla.' : 'No se ofrece en '.$campus->name.'. Pulsa para ofrecerla.' }}"
+            title="{{ $offered ? 'Se ofrece en '.$campus->name.'. Pulse para dejar de ofrecerla.' : 'No se ofrece en '.$campus->name.'. Pulse para ofrecerla.' }}"
             @if ($inTable) data-testid="offering-{{ $career->code }}-{{ $campus->code }}" @endif
             @class(['btn btn-xs flex-nowrap gap-1 font-mono max-md:h-9', 'btn-success btn-soft' => $offered, 'btn-ghost text-neutral' => ! $offered])
         >

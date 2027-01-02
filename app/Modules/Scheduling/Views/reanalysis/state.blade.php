@@ -2,7 +2,7 @@
     El estado de la carga en el re-análisis (opción B): la línea del ciclo con la línea del estado debajo y, a la derecha,
     las acciones, como el estado de la carga en «Cierre de la carga».
 
-    - Publicada: «Ya puedes re-analizar la carga.» o «Todavía no se puede re-analizar.», que manda a «Lo que pide el
+    - Publicada: «Ya puede re-analizar la carga.» o «Todavía no se puede re-analizar.», que manda a «Lo que pide el
       re-análisis», e «Iniciar re-análisis» (con confirmación, ADR-0023; deshabilitado, descrito por esta línea). El
       motivo se escribe una sola vez, en la condición que falta (ensayo 8.11, E-06: salía tres veces).
     - En re-análisis: desde cuándo y quién, que docentes y alumnos siguen viendo la versión vigente y cuántos grupos ya
@@ -17,7 +17,7 @@
     $load = $state->load;
     $version = $load->current_version;
     $changed = $board?->changedGroups() ?? 0;
-    $cancelWhy = $changed > 0 ? 'Ya cambiaste '.$changed.' '.($changed === 1 ? 'grupo' : 'grupos').': ciérralo y publica la versión '.($version + 1).'.' : null;
+    $cancelWhy = $changed > 0 ? 'Usted ya cambió '.$changed.' '.($changed === 1 ? 'grupo' : 'grupos').': ciérrelo y publique la versión '.($version + 1).'.' : null;
     $when = fn ($at): string => $at->timezone(config('app.timezone'))->translatedFormat('j M Y');
     $approval = $load->modality->profile->requiresSubdireccionApproval;
 @endphp
@@ -31,7 +31,7 @@
                     <x-icon :name="$state->isAvailable() ? 'o-check-circle' : 'o-clock'" @class(['mt-0.5 h-4 w-4 shrink-0', 'text-success' => $state->isAvailable(), 'text-warning' => ! $state->isAvailable()]) aria-hidden="true" />
                     <span>
                         @if ($state->isAvailable())
-                            <b class="font-semibold">Ya puedes re-analizar la carga.</b>
+                            <b class="font-semibold">Ya puede re-analizar la carga.</b>
                             Llegaron <span class="font-mono tabular-nums">{{ number_format($state->progress['graded']) }}</span> de <span class="font-mono tabular-nums">{{ number_format($state->progress['total']) }}</span> calificaciones de {{ $state->gradesTerm }} y la proyección ya se recalculó.
                         @else
                             <b class="font-semibold">Todavía no se puede re-analizar.</b> Lo que falta se dice abajo, en «Lo que pide el re-análisis».
@@ -48,10 +48,10 @@
                         Docentes y alumnos siguen viendo la versión {{ $version }}.
                         @if ($full)
                             @if ($changed > 0)
-                                {{ $abilities['cancel'] ? 'Cambiaste' : ($changed === 1 ? 'Cambió' : 'Cambiaron') }} <span class="font-mono tabular-nums">{{ $changed }}</span> {{ $changed === 1 ? 'grupo' : 'grupos' }} contra la v{{ $version }} ·
+                                {{ $abilities['cancel'] ? 'Usted cambió' : ($changed === 1 ? 'Cambió' : 'Cambiaron') }} <span class="font-mono tabular-nums">{{ $changed }}</span> {{ $changed === 1 ? 'grupo' : 'grupos' }} contra la v{{ $version }} ·
                                 <button type="button" class="link link-hover font-semibold underline underline-offset-[3px]" wire:click="openChanges" data-testid="open-changes">Ver</button>
                             @else
-                                {{ $abilities['cancel'] ? 'Todavía no cambias nada.' : 'Todavía no cambia nada.' }}
+                                {{ $abilities['cancel'] ? 'Usted todavía no cambia nada.' : 'Todavía no cambia nada.' }}
                             @endif
                         @endif
                     </span>
@@ -75,7 +75,7 @@
                     class="btn-primary max-md:h-11"
                     wire:click="startReanalysis"
                     spinner="startReanalysis"
-                    x-confirm="La carga vuelve a editarse con el validador. Docentes y alumnos siguen viendo la versión {{ $version }} hasta que publiques la {{ $version + 1 }}."
+                    x-confirm="La carga vuelve a editarse con el validador. Docentes y alumnos siguen viendo la versión {{ $version }} hasta que publique la {{ $version + 1 }}."
                     data-confirm-title="¿Iniciar el re-análisis de {{ $load->department->name }} · {{ $load->modality->name }}?"
                     data-confirm-button="Iniciar re-análisis"
                     data-confirm-tone="primary"
@@ -96,7 +96,7 @@
                             class="btn-outline max-md:h-11"
                             wire:click="cancelReanalysis"
                             spinner="cancelReanalysis"
-                            x-confirm="No cambiaste nada: la carga vuelve a Publicada · v{{ $version }} sin crear otra versión. Puedes volver a iniciarlo después."
+                            x-confirm="No cambió nada: la carga vuelve a Publicada · v{{ $version }} sin crear otra versión. Puede volver a iniciarlo después."
                             data-confirm-title="¿Cancelar el re-análisis?"
                             data-confirm-button="Cancelar re-análisis"
                             data-confirm-tone="warning"

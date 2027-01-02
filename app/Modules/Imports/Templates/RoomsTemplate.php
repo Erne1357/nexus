@@ -99,7 +99,7 @@ class RoomsTemplate extends ImportTemplate
     protected function messages(): array
     {
         return [
-            'type.in' => 'El tipo :input no es válido: usa aula, laboratorio, taller, sala de cómputo o auditorio.',
+            'type.in' => 'El tipo :input no es válido: use aula, laboratorio, taller, sala de cómputo o auditorio.',
             'capacity.min' => 'La capacidad debe ser mayor que cero.',
         ];
     }

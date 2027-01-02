@@ -279,7 +279,7 @@ new #[Title('Plan en la revisión')] class extends Component
             'kindOptions' => array_map(fn (PrerequisiteKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], PrerequisiteKind::cases()),
             'requisiteOptions' => $panel === null ? null : PlanGridEditorQuery::requisiteOptions($panelRows, $panel, $this->requisiteSearch, $this->prerequisite_subject_id, self::REQUISITE_LIMIT),
             'cyclePath' => $panel === null || $this->cycle === null ? null : SeriationRules::cycleCodes($panelRows, $this->cycle['subject_id'], $this->cycle['prerequisite_subject_id']),
-            'editReason' => $validated ? 'La revisión de Planes ya está validada: reábrela para editar la retícula.' : null,
+            'editReason' => $validated ? 'La revisión de Planes ya está validada: reábrala para editar la retícula.' : null,
             'canMark' => $canMark,
             'markReason' => $this->markReason($review, $pending),
             'kinds' => array_map(fn (SubjectKind $kind): array => ['id' => $kind->value, 'name' => $kind->label()], SubjectKind::cases()),
@@ -448,13 +448,13 @@ new #[Title('Plan en la revisión')] class extends Component
                 throw $exception;
             }
 
-            $this->info('La retícula cambió', 'La retícula ya está al día; vuelve a intentarlo.');
+            $this->info('La retícula cambió', 'La retícula ya está al día; vuelva a intentarlo.');
 
             return;
         }
 
         if ($drop['crossed']) {
-            $this->info('Se queda en su sección', 'Para cambiarla de especialidad, usa «Especialidad» en el panel.');
+            $this->info('Se queda en su sección', 'Para cambiarla de especialidad, use «Especialidad» en el panel.');
         }
     }
 
@@ -557,7 +557,7 @@ new #[Title('Plan en la revisión')] class extends Component
             'addSemester' => ['required', 'integer'],
             'addSpecialtyId' => ['nullable', 'string'],
             'addIsRequired' => ['boolean'],
-        ], ['addSubjectId.required' => 'Elige una materia del catálogo.']);
+        ], ['addSubjectId.required' => 'Elija una materia del catálogo.']);
         $subject = $grids->subjectOrFail($data['addSubjectId']);
 
         try {
@@ -656,7 +656,7 @@ new #[Title('Plan en la revisión')] class extends Component
             'prerequisite_subject_id' => ['required', 'string'],
             'kind' => ['required', Rule::enum(PrerequisiteKind::class)],
         ], [
-            'prerequisite_subject_id.required' => 'Elige una materia de esta retícula.',
+            'prerequisite_subject_id.required' => 'Elija una materia de esta retícula.',
             'kind.enum' => 'El tipo debe ser seriación o correquisito.',
         ]);
         $subject = $placement->subject;
@@ -974,7 +974,7 @@ new #[Title('Plan en la revisión')] class extends Component
     private function markReason(CatalogReview $review, int $pending): ?string
     {
         if ($review->status === ReviewStatus::Validated) {
-            return 'La revisión ya está validada: reábrela para corregir u observar.';
+            return 'La revisión ya está validada: reábrala para corregir u observar.';
         }
 
         if ($pending === 0) {

@@ -62,7 +62,8 @@ it('comprimido no pasa del presupuesto del Inicio y su hash solo depende del con
     expect(strlen(gzencode($json, 9)))->toBeLessThan(31500)
         ->and($this->builder->hash($json))->toMatch('/^[a-f0-9]{16}$/')
         // Este es el hash del mapa de hoy; solo puede cambiar después de comparar el mapa a ojo (diseño §8, «mapa idéntico»).
-        ->and($this->builder->hash($json))->toBe('0d95d9f88274ab12')
+        // 1.243: cambió solo por la descripción del Coffee Shop, que pasó a usted (ADR-0046).
+        ->and($this->builder->hash($json))->toBe('3446d0b2419f6d56')
         ->and($this->builder->hash($this->builder->encode($this->builder->build(app(LegacyCampusMap::class)->elements()))))->toBe($this->builder->hash($json));
 });
 

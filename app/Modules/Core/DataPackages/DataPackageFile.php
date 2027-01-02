@@ -87,7 +87,7 @@ final readonly class DataPackageFile
             if ($numbers !== []) {
                 $field = array_key_first($numbers);
 
-                throw new InvalidDataPackage('operación '.($i + 1).": «{$field}» es un número ({$numbers[$field]}): pon la clave entre comillas, tal como está escrita ({$field}: \"…\").", $i + 1);
+                throw new InvalidDataPackage('operación '.($i + 1).": «{$field}» es un número ({$numbers[$field]}): ponga la clave entre comillas, tal como está escrita ({$field}: \"…\").", $i + 1);
             }
         }
 

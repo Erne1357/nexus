@@ -16,7 +16,7 @@
 @enderror
 
 <div>
-    <x-select label="Puesto" name="role" wire:model.live="role" :options="$offered" placeholder="Elige un puesto" />
+    <x-select label="Puesto" name="role" wire:model.live="role" :options="$offered" placeholder="Elija un puesto" />
     <p class="mt-1 text-sm text-neutral">{{ $roleNote }}</p>
 </div>
 
@@ -28,7 +28,7 @@
     <div class="grid gap-4 sm:grid-cols-2">
         @if (in_array('modality_id', $columns, true))
             <div data-testid="field-modality">
-                <x-select label="Modalidad" name="modality" wire:model.live="modality" :options="$options['modalities']" placeholder="Elige la modalidad" />
+                <x-select label="Modalidad" name="modality" wire:model.live="modality" :options="$options['modalities']" placeholder="Elija la modalidad" />
             </div>
         @endif
 
@@ -37,14 +37,14 @@
                 @if (in_array('campus_id', $optionalColumns, true))
                     <x-select label="Campus (opcional)" name="campus" wire:model.live="campus" :options="$options['campuses']" placeholder="Todos los campus" />
                 @else
-                    <x-select label="Campus" name="campus" wire:model.live="campus" :options="$options['campuses']" placeholder="Elige el campus" />
+                    <x-select label="Campus" name="campus" wire:model.live="campus" :options="$options['campuses']" placeholder="Elija el campus" />
                 @endif
             </div>
         @endif
 
         @if (in_array('career_id', $columns, true))
             <div data-testid="field-career">
-                <x-select label="Carrera" name="career" wire:model="career" :options="$options['careers']" :placeholder="$campus === '' && ! in_array('campus_id', $optionalColumns, true) ? 'Elige primero el campus' : 'Elige la carrera'" />
+                <x-select label="Carrera" name="career" wire:model="career" :options="$options['careers']" :placeholder="$campus === '' && ! in_array('campus_id', $optionalColumns, true) ? 'Elija primero el campus' : 'Elija la carrera'" />
             </div>
         @endif
 
@@ -56,7 +56,7 @@
                         <p class="mt-1 text-sm text-error">{{ $message }}</p>
                     @enderror
                 @else
-                    <x-select :label="$unitLabel" name="unit" wire:model="unit" :options="$options['units']" placeholder="Elige" />
+                    <x-select :label="$unitLabel" name="unit" wire:model="unit" :options="$options['units']" placeholder="Elija" />
                 @endif
             </div>
         @endif

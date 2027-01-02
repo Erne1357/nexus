@@ -495,8 +495,8 @@ describe('pestaña Estacionamientos', function () {
     });
 
     it('«Nueva fila» aparece solo con un estacionamiento elegido, y el alta abre el formulario', function () {
-        ($this->parkings)()->assertDontSeeHtml('data-testid="map-editor-new"')->assertSee('Elige un estacionamiento para dar de alta una fila.')
-            ->set('parkingFilter', $this->north->id)->assertSeeHtml('data-testid="map-editor-new"')->assertSee('Nueva fila')->assertDontSee('Elige un estacionamiento')
+        ($this->parkings)()->assertDontSeeHtml('data-testid="map-editor-new"')->assertSee('Elija un estacionamiento para dar de alta una fila.')
+            ->set('parkingFilter', $this->north->id)->assertSeeHtml('data-testid="map-editor-new"')->assertSee('Nueva fila')->assertDontSee('Elija un estacionamiento')
             ->call('startCreating')->assertSeeLivewire('facilities::components.map-element-form');
     });
 
@@ -613,7 +613,7 @@ describe('pestaña Árboles (MP-15)', function () {
         $outside = MapElement::factory()->for($this->campus)->tree()->create(['points' => mapLatLng([[301, 0]])]);
 
         ($this->trees)()->assertSet('markedTreeIds', [$outside->id])->assertSet('violationIds', [$outside->id])
-            ->assertSee('1 árbol en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévelo o quítalo.');
+            ->assertSee('1 árbol en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévalo o quítelo.');
         expect(array_column(app(MapElementQuery::class)->violations($this->campus->id), 'message'))->toBe(['Un árbol va dentro del terreno.']);
     });
 

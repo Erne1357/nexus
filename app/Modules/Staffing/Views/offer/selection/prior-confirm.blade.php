@@ -9,8 +9,8 @@
         <div role="note" class="alert alert-success alert-soft items-start text-sm" data-testid="prior-confirmed">
             <x-icon name="o-check-circle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
             <div>
-                <p class="font-semibold">Confirmaste tus horas el {{ $prior['confirmed_at']->setTimezone(config('app.timezone'))->isoFormat('D [de] MMMM [de] YYYY') }}</p>
-                <p>Tus {{ $prior['hours'] }} h de elección previa quedan justificadas.</p>
+                <p class="font-semibold">Confirmó sus horas el {{ $prior['confirmed_at']->setTimezone(config('app.timezone'))->isoFormat('D [de] MMMM [de] YYYY') }}</p>
+                <p>Sus {{ $prior['hours'] }} h de elección previa quedan justificadas.</p>
             </div>
         </div>
     @else
@@ -18,11 +18,11 @@
             <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
             <div class="min-w-0 flex-1 space-y-3">
                 <div>
-                    <p class="font-semibold">Confirma tus horas de la elección previa</p>
-                    <p>Tus grupos suman <b class="font-mono">{{ $prior['hours'] }}</b> h y tus horas frente a grupo son <b class="font-mono">{{ $prior['base'] }}</b> h ({{ $prior['base'] - LoadBand::MARGIN }} a {{ $prior['base'] + LoadBand::MARGIN }}): @if ($prior['over_by'] > 0)pasas tu margen por <b class="font-mono">{{ $prior['over_by'] }}</b> h.@else ya quedas dentro de tu margen; confirma para cerrar este pendiente.@endif</p>
+                    <p class="font-semibold">Confirme sus horas de la elección previa</p>
+                    <p>Sus grupos suman <b class="font-mono">{{ $prior['hours'] }}</b> h y sus horas frente a grupo son <b class="font-mono">{{ $prior['base'] }}</b> h ({{ $prior['base'] - LoadBand::MARGIN }} a {{ $prior['base'] + LoadBand::MARGIN }}): @if ($prior['over_by'] > 0)pasa su margen por <b class="font-mono">{{ $prior['over_by'] }}</b> h.@else ya queda dentro de su margen; confirme para cerrar este pendiente.@endif</p>
                 </div>
                 <x-checkbox wire:model="priorAcknowledged" label="Entiendo que es mi responsabilidad cubrir mis horas frente a grupo de acuerdo con mi plaza." class="checkbox-primary" aria-describedby="prior-hint prior-error" data-testid="prior-acknowledge" />
-                <p id="prior-hint" class="text-[12.5px] text-neutral">Marca la casilla para confirmar.</p>
+                <p id="prior-hint" class="text-[12.5px] text-neutral">Marque la casilla para confirmar.</p>
                 @error('acknowledged')
                     <p id="prior-error" class="text-sm font-semibold text-error" role="alert">{{ $message }}</p>
                 @enderror

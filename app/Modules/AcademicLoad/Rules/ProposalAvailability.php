@@ -75,11 +75,11 @@ final class ProposalAvailability
 
         foreach (Campus::withTrashed()->whereKey($campusIds)->orderBy('code')->get() as $campus) {
             if (! $campus->is_active || $campus->trashed()) {
-                throw ValidationException::withMessages(['career' => "{$campus->code} está inactivo: deja en cero sus grupos de {$campus->code} para enviar."]);
+                throw ValidationException::withMessages(['career' => "{$campus->code} está inactivo: deje en cero sus grupos de {$campus->code} para enviar."]);
             }
 
             if (! in_array($campus->getKey(), $offered, true) && $this->blocksOffering($career)) {
-                throw ValidationException::withMessages(['career' => "{$career->code} ya no se ofrece en {$campus->code}: deja en cero sus grupos de {$campus->code} para enviar."]);
+                throw ValidationException::withMessages(['career' => "{$career->code} ya no se ofrece en {$campus->code}: deje en cero sus grupos de {$campus->code} para enviar."]);
             }
         }
     }

@@ -37,14 +37,14 @@ final class PriorChoiceHoursPending extends SelectionTeacherNotice implements Ha
 
     public static function typeLabel(): string
     {
-        return 'Confirmar tus horas';
+        return 'Confirmar sus horas';
     }
 
     public function message(object $notifiable): NotificationMessage
     {
         return new NotificationMessage(
-            title: 'Confirma tus horas de la elección previa',
-            body: "Tus grupos suman {$this->hours} h y tus horas frente a grupo son {$this->base} h: marca que estás de acuerdo para confirmarlas",
+            title: 'Confirme sus horas de la elección previa',
+            body: "Sus grupos suman {$this->hours} h y sus horas frente a grupo son {$this->base} h: marque que está de acuerdo para confirmarlas",
             icon: 'o-exclamation-triangle',
             route: 'staffing.offer',
             termId: $this->termId,
@@ -57,10 +57,10 @@ final class PriorChoiceHoursPending extends SelectionTeacherNotice implements Ha
     {
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Confirma tus horas de carga')
+            ->subject('Confirme sus horas de carga')
             ->greeting(self::greetingFor($notifiable))
-            ->line("Tus grupos de {$this->department} ya vienen escritos en la relación de materias y suman {$this->hours} h; tus horas frente a grupo son {$this->base} h.")
-            ->line('Como pasan de lo que te toca, necesitamos que confirmes en «Oferta Académica» que estás de acuerdo con tener esas horas. Solo es marcar la casilla y confirmar.')
+            ->line("Sus grupos de {$this->department} ya vienen escritos en la relación de materias y suman {$this->hours} h; sus horas frente a grupo son {$this->base} h.")
+            ->line('Como pasan de lo que le toca, necesitamos que confirme en «Oferta Académica» que está de acuerdo con tener esas horas. Solo es marcar la casilla y confirmar.')
             ->action('Confirmar mis horas', route('staffing.offer'));
     }
 }

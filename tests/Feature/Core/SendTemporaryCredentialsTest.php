@@ -72,8 +72,8 @@ function sendCredentials(User $user, ?User $actor = null, ?string $email = null)
 function temporaryPasswordIn(TemporaryCredentials $mail): string
 {
     foreach ($mail->toMail(new AnonymousNotifiable)->introLines as $line) {
-        if (str_starts_with((string) $line, 'Tu contraseña temporal es: ')) {
-            return substr((string) $line, strlen('Tu contraseña temporal es: '));
+        if (str_starts_with((string) $line, 'Su contraseña temporal es: ')) {
+            return substr((string) $line, strlen('Su contraseña temporal es: '));
         }
     }
 
@@ -137,9 +137,9 @@ it('CF-11: manda al correo institucional su usuario, una contraseña temporal y 
         return $notifiable->routes['mail'] === 'rosa.ruiz@cdjuarez.tecnm.mx'
             && $channels === ['mail']
             && $message->greeting === 'Hola, Rosa Ruiz'
-            && str_contains($text, 'Tu usuario es: RURR800101AB1')
-            && str_contains($text, 'Tu contraseña temporal es: '.temporaryPasswordIn($mail))
-            && str_contains($text, 'te pedirá cambiarla')
+            && str_contains($text, 'Su usuario es: RURR800101AB1')
+            && str_contains($text, 'Su contraseña temporal es: '.temporaryPasswordIn($mail))
+            && str_contains($text, 'le pedirá cambiarla')
             && $message->actionUrl === route('login');
     });
 
@@ -167,7 +167,7 @@ it('CF-11: con la contraseña del correo entra por la pantalla de acceso y debe 
     sendCredentials($this->rosa);
 
     $text = $mailText();
-    preg_match('/Tu contraseña temporal es: (\S+)/u', $text, $match);
+    preg_match('/Su contraseña temporal es: (\S+)/u', $text, $match);
     $rosa = $this->rosa->fresh();
 
     expect($match)->toHaveCount(2)
@@ -184,7 +184,7 @@ it('CF-11: con la contraseña del correo entra por la pantalla de acceso y debe 
 
     $this->followingRedirects()
         ->post('/login', ['username' => 'rurr800101ab1', 'password' => $match[1]])
-        ->assertSee('Cambia tu contraseña');
+        ->assertSee('Cambie su contraseña');
     $this->assertAuthenticatedAs($rosa);
 
     $this->get('/')->assertRedirect(route('user-password.edit'));
@@ -236,7 +236,7 @@ it('CF-11: el registro de correos anota el envío con su tipo y destino, sin la 
     sendCredentials($this->rosa);
 
     $text = $mailText();
-    preg_match('/Tu contraseña temporal es: (\S+)/u', $text, $match);
+    preg_match('/Su contraseña temporal es: (\S+)/u', $text, $match);
     $log = MailLog::query()->sole();
 
     expect($log->kind)->toBe('TemporaryCredentials')

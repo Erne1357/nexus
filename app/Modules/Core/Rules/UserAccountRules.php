@@ -32,7 +32,7 @@ final class UserAccountRules
 {
     public const string STUDENT = 'Es alumno: su cuenta se activa y se desactiva con su estatus en el SII.';
 
-    public const string SELF = 'No puedes darte de baja a ti mismo.';
+    public const string SELF = 'No puede darse de baja a sí mismo.';
 
     public const string ALREADY_INACTIVE = 'La cuenta ya está dada de baja.';
 
@@ -42,7 +42,7 @@ final class UserAccountRules
 
     public const string NOT_FROM_PANEL = 'No la dio de baja el panel: no se reactiva aquí.';
 
-    public const string ACTOR_INACTIVE = 'Tu cuenta ya no está activa.';
+    public const string ACTOR_INACTIVE = 'Su cuenta ya no está activa.';
 
     public const string RESET_INACTIVE = PasswordResetRules::INACTIVE;
 
@@ -52,15 +52,15 @@ final class UserAccountRules
 
     public const string RESET_RECENT = 'Ya se le mandó un enlace hace menos de un minuto.';
 
-    public const string DEFAULT_RESET_SELF = 'No puedes restablecer tu propia contraseña.';
+    public const string DEFAULT_RESET_SELF = 'No puede restablecer su propia contraseña.';
 
     public const string INVITE_INACTIVE = PasswordResetRules::INACTIVE;
 
     public const string INVITE_HAS_ACCESS = 'Ya tiene acceso.';
 
-    public const string INVITE_NO_EMAIL = 'Captura su correo institucional.';
+    public const string INVITE_NO_EMAIL = 'Capture su correo institucional.';
 
-    public const string CREDENTIALS_OTHER_EMAIL = 'Ya usa su cuenta, que tiene otro correo: corrige el correo o usa «Restablecer y enviar por correo».';
+    public const string CREDENTIALS_OTHER_EMAIL = 'Ya usa su cuenta, que tiene otro correo: corrija el correo o use «Restablecer y enviar por correo».';
 
     /**
      * Lo que ya respondió isStudent() para cada usuario: la ficha pregunta varias veces por el mismo en un render. Vive
@@ -176,8 +176,8 @@ final class UserAccountRules
         }
 
         return $day->isToday()
-            ? 'Es el último admin vigente hoy: nombra a otra persona antes de darlo de baja.'
-            : 'El '.$day->format('d/m/Y').' nadie tendría un nombramiento de Administración vigente: nombra a otra persona antes de darlo de baja.';
+            ? 'Es el último admin vigente hoy: nombre a otra persona antes de darlo de baja.'
+            : 'El '.$day->format('d/m/Y').' nadie tendría un nombramiento de Administración vigente: nombre a otra persona antes de darlo de baja.';
     }
 
     /**

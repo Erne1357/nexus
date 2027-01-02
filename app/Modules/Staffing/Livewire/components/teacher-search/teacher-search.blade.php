@@ -6,7 +6,7 @@
 --}}
 <div class="grid gap-2" data-testid="teacher-search">
     <x-input label="Buscar otro docente · nombre o RFC" wire:model.live.debounce.300ms="term" icon="o-magnifying-glass" autocomplete="off" data-testid="teacher-search-input" />
-    <p class="text-[12.5px] text-neutral">Mínimo 3 caracteres. Busca docentes activos de cualquier departamento.</p>
+    <p class="text-[12.5px] text-neutral">Mínimo 3 caracteres. Se buscan docentes activos de cualquier departamento.</p>
 
     @if ($ready)
         @if ($results === [])

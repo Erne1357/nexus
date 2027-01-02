@@ -16,7 +16,7 @@ use Tests\Support\Staffing\AssignmentWorld;
 
 /*
 | «Asignación docente» (tarea 3.9): el jefe asigna el docente de cada grupo de su departamento con el ranking a la
-| vista; fuera del primer lugar escribe el motivo (HC-16). Dos vistas: «Por materia» (`?vista=materia`, la de
+| vista; fuera del primer lugar escriba el motivo (HC-16). Dos vistas: «Por materia» (`?vista=materia`, la de
 | entrada) y «Dos paneles» (`?vista=paneles`).
 */
 
@@ -81,7 +81,7 @@ describe('vista por materia', function () {
         expect($this->open->fresh()->teacher_id)->toBe($this->teachers[0]->id)
             ->and($assignment->ranking_position_at_assignment)->toBe(1)
             ->and($assignment->reason)->toBeNull()
-            ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Asignaste a Ana Ruiz')
+            ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Asignó a Ana Ruiz')
             ->and(lastToastOf($page)['description'])->toContain('Lugar 1 de 4');
         $page->assertDontSeeHtml('data-testid="reason-box"');
     });
@@ -92,7 +92,7 @@ describe('vista por materia', function () {
         $page = assignPage($this->jefe)->call('assign', $this->open->id, $this->teachers[0]->id, 'tarjetas');
 
         expect($this->open->fresh()->teacher_id)->toBe($this->teachers[0]->id)
-            ->and(lastToastOf($page))->type->toBe('warning')->title->toBe('Asignaste a Ana Ruiz')
+            ->and(lastToastOf($page))->type->toBe('warning')->title->toBe('Asignó a Ana Ruiz')
             ->and(lastToastOf($page)['description'])->toContain('Lugar 1 de 4')
             ->toContain('Ana Ruiz pasa su banda de horas frente a grupo (22 h, de 20 a 24): lleva ')
             ->toContain('Pasa su banda, requiere oficio de conformidad.')

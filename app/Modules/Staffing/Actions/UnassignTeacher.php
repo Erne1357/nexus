@@ -49,7 +49,7 @@ final class UnassignTeacher
             }
 
             if ($reason === '') {
-                throw ValidationException::withMessages(['reason' => 'Escribe el motivo para quitar al docente.']);
+                throw ValidationException::withMessages(['reason' => 'Escriba el motivo para quitar al docente.']);
             }
 
             $previous = $group->teacher_id;

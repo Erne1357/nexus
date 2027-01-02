@@ -154,7 +154,7 @@ final class BuildSolverInput
         }
 
         if (count($departments) !== 1) {
-            throw new InvalidArgumentException($departments === [] ? 'Pide al menos un grupo que mover.' : 'Los grupos que se mueven deben ser de un mismo departamento.');
+            throw new InvalidArgumentException($departments === [] ? 'Pida al menos un grupo que mover.' : 'Los grupos que se mueven deben ser de un mismo departamento.');
         }
 
         return $this->build($state, $term, $modality, RunScope::Department, (string) array_key_first($departments), $runId ?? 'groups:'.Str::uuid7(),
@@ -285,7 +285,7 @@ final class BuildSolverInput
         $teachers = [];
 
         foreach ((new DistinctSubjects)->check($state, ValidationScope::groups(...$groupIds)) as $violation) {
-            $teachers[$violation->subjectId] = "HC-24: {$state->teacher($violation->subjectId)?->name} tiene {$violation->related['distinct_subjects']} materias distintas en el periodo y el Reglamento docente fija {$violation->related['max']} (arts. 155 y 156). El motor no cambia docentes: corrígelo en la asignación.";
+            $teachers[$violation->subjectId] = "HC-24: {$state->teacher($violation->subjectId)?->name} tiene {$violation->related['distinct_subjects']} materias distintas en el periodo y el Reglamento docente fija {$violation->related['max']} (arts. 155 y 156). El motor no cambia docentes: corríjalo en la asignación.";
         }
 
         sort($teachers);

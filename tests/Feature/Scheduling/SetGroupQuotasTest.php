@@ -245,9 +245,9 @@ it('HC-07: los lugares propuestos quedan apartados desde la propuesta: los cupos
     app(ProposeGroupQuota::class)->handle($this->group, $this->foreign, 15, $this->actor);
 
     expect(setQuotasErrors([$this->owner->id => 20, $this->sameDept->id => 6]))
-        ->toBe(['quotas' => ['HC-07: los cupos suman 26 y las propuestas apartan 15; el grupo es de 40 lugares. Quita 1 lugar.']])
+        ->toBe(['quotas' => ['HC-07: los cupos suman 26 y las propuestas apartan 15; el grupo es de 40 lugares. Quite 1 lugar.']])
         ->and(setQuotasErrors([$this->owner->id => 40]))
-        ->toBe(['quotas' => ['HC-07: los cupos suman 40 y las propuestas apartan 15; el grupo es de 40 lugares. Quita 15 lugares.']])
+        ->toBe(['quotas' => ['HC-07: los cupos suman 40 y las propuestas apartan 15; el grupo es de 40 lugares. Quite 15 lugares.']])
         ->and(seatsOf($this->group))->toBe([$this->owner->id => 20]);
 
     setQuotas([$this->owner->id => 20, $this->sameDept->id => 5]);
@@ -294,7 +294,7 @@ it('HC-07: si datos de antes ya se pasan de la capacidad, deja guardar lo que no
     setQuotas([$this->owner->id => 10, $this->sameDept->id => 8]);
     expect(seatsOf($this->group))->toBe([$this->owner->id => 10, $this->sameDept->id => 8])
         ->and(setQuotasErrors([$this->owner->id => 11, $this->sameDept->id => 8]))
-        ->toBe(['quotas' => ['HC-07: los cupos suman 19 y las propuestas apartan 25; el grupo es de 40 lugares. Quita 4 lugares.']])
+        ->toBe(['quotas' => ['HC-07: los cupos suman 19 y las propuestas apartan 25; el grupo es de 40 lugares. Quite 4 lugares.']])
         ->and(seatsOf($this->group))->toBe([$this->owner->id => 10, $this->sameDept->id => 8]);
 });
 

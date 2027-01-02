@@ -111,8 +111,8 @@ it('exige un comentario de hasta 1000 caracteres y no escribe nada', function (s
         ->and($this->proposal->fresh()->status)->toBe(ProposalStatus::Submitted)
         ->and(Activity::query()->count())->toBe(0);
 })->with([
-    'vacío' => ['', 'Escribe por qué regresas la propuesta.'],
-    'solo espacios' => ['   ', 'Escribe por qué regresas la propuesta.'],
+    'vacío' => ['', 'Escriba por qué regresa la propuesta.'],
+    'solo espacios' => ['   ', 'Escriba por qué regresa la propuesta.'],
     'muy largo' => [fn () => str_repeat('a', 1001), 'El comentario lleva hasta 1000 caracteres.'],
 ]);
 

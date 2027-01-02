@@ -38,7 +38,7 @@
     @if ($card['canFlag'] && ! ($card['review']->catalog === \App\Modules\CatalogValidation\Enums\Catalog::Teachers && ! $editing['record']->is_active)) {{-- CV14 --}}
         <form wire:submit="addFlag" class="space-y-3 border-t border-dashed border-base-300 pt-4" data-testid="flag-form"
             x-on:pending-flag.window="$nextTick(() => { const field = $el.querySelector('[name=' + $event.detail.field + ']'); field?.scrollIntoView({ block: 'center' }); field?.focus({ preventScroll: true }) })">
-            <x-select label="Tipo de observación" name="flag" wire:model="flag" :options="$flagOptions" placeholder="Elige el tipo" placeholder-value="" />
+            <x-select label="Tipo de observación" name="flag" wire:model="flag" :options="$flagOptions" placeholder="Elija el tipo" placeholder-value="" />
             <x-textarea label="Comentario" name="comment" wire:model="comment" rows="3" hint="Obligatorio en «Otra»" />
             <x-button label="Agregar observación" type="submit" icon="o-chat-bubble-left-ellipsis" class="btn-outline btn-sm" spinner="addFlag" data-testid="add-flag" />
         </form>

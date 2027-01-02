@@ -48,7 +48,7 @@ it('RE6: con la revisión de Planes validada no ejecuta el cambio', function () 
 
     expect(fn () => app(EditPlanFromReview::class)->handle($this->plansReview->fresh(), $this->plan, $this->escolares, function () use (&$ran): void {
         $ran = true;
-    }))->toThrow(ValidationException::class, 'La revisión de Planes ya está validada: reábrela para editar la retícula.');
+    }))->toThrow(ValidationException::class, 'La revisión de Planes ya está validada: reábrala para editar la retícula.');
 
     expect($ran)->toBeFalse();
 });

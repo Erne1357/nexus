@@ -166,7 +166,7 @@
                     @if ($validated)
                         <p class="text-neutral">El catálogo ya está validado.</p>
                     @elseif ($current['canValidate'] && $current['validateReason'] === null)
-                        <p class="max-w-prose text-neutral">Ya puedes validar el catálogo. Lo que corrijas después de validar pide reabrirlo.</p>
+                        <p class="max-w-prose text-neutral">Ya puede validar el catálogo. Lo que corrija después de validar pide reabrirlo.</p>
                         <x-button label="Validar catálogo" icon="o-check" class="btn-primary" wire:click="confirm('validate', '{{ $catalogValue }}')" spinner="confirm" data-testid="validate-{{ $catalogValue }}-done" />
                     @else
                         <p class="text-neutral">Lo valida el jefe del departamento.</p>
@@ -468,8 +468,8 @@
                 @error('claim')
                     <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft text-sm" :title="$message" data-testid="release-error" />
                 @enderror
-                <p>Vas a soltar el salón <strong class="font-mono">{{ $releasing }}</strong>: regresa a «sin dueño», sale de la revisión de {{ $review->department?->name }} y pierde su marca de revisado.</p>
-                <p class="text-neutral">Otro departamento podrá reclamarlo. Solo se sueltan los que reclamaste aquí y mientras la revisión no esté validada.</p>
+                <p>Va a soltar el salón <strong class="font-mono">{{ $releasing }}</strong>: regresa a «sin dueño», sale de la revisión de {{ $review->department?->name }} y pierde su marca de revisado.</p>
+                <p class="text-neutral">Otro departamento podrá reclamarlo. Solo se sueltan los que reclamó aquí y mientras la revisión no esté validada.</p>
             </div>
 
             <x-slot:actions>
@@ -546,9 +546,9 @@
 
         <x-modal wire:model="showDisableSelected" :title="count($disableIds) === 1 ? '¿Inhabilitar a 1 docente?' : '¿Inhabilitar a '.count($disableIds).' docentes?'" box-class="max-w-lg" separator data-testid="disable-selected-modal">
             <div class="space-y-4 text-sm">
-                <p>Quedan inactivos en todo el Tec y sus cuentas se inhabilitan, aunque estén en otro departamento. Úsalo cuando no sepas qué pasó con ellos.</p>
-                <p>Los sigues viendo en esta revisión con «Inactivos». Los reactivan el admin o la Subdirección.</p>
-                <p class="text-neutral">Al que ya no se pueda inhabilitar se le omite y se te avisa. Queda en la bitácora de cada docente.</p>
+                <p>Quedan inactivos en todo el Tec y sus cuentas se inhabilitan, aunque estén en otro departamento. Úselo cuando no sepa qué pasó con ellos.</p>
+                <p>Los sigue viendo en esta revisión con «Inactivos». Los reactivan el admin o la Subdirección.</p>
+                <p class="text-neutral">Al que ya no se pueda inhabilitar se le omite y a usted se le avisa. Queda en la bitácora de cada docente.</p>
             </div>
 
             <x-slot:actions>

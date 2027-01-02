@@ -19,7 +19,7 @@
 @endphp
 <section class="mt-3 grid gap-2.5" aria-labelledby="history-title" data-testid="run-history">
     <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="history-title" class="text-lg font-bold">{{ $scopeKind === 'department' ? 'Corridas de la carga' : 'Corridas que ves de tu carrera' }} <span class="font-mono font-normal text-neutral">{{ count($runs) }}</span></h2>
+        <h2 id="history-title" class="text-lg font-bold">{{ $scopeKind === 'department' ? 'Corridas de la carga' : 'Corridas que ve de su carrera' }} <span class="font-mono font-normal text-neutral">{{ count($runs) }}</span></h2>
     </div>
     <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
         <div class="overflow-x-auto max-md:hidden">

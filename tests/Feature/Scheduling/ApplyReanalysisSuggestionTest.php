@@ -106,7 +106,7 @@ it('la misma sugerencia aplicada dos veces seguidas (dos pestañas) no suma dos 
     $suggestion = reanalysisSuggestionIn($this->world, $this->world->integral, $this->world->c2, "expand_quota:{$a->id}:{$this->isc}");
 
     expect(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe([])
-        ->and(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe(['suggestion' => ['Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.']])
+        ->and(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe(['suggestion' => ['Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.']])
         ->and($a->fresh()->capacity)->toBe(50)
         ->and(reanalysisQuotasOf($a))->toBe([$this->isc => 50]);
 });
@@ -117,7 +117,7 @@ it('«Cambiar salón» no se aplica si la sesión ya cambió de salón', functio
     $suggestion = reanalysisSuggestionIn($this->world, $this->world->integral, $this->world->c2, "change_room:{$a->id}:{$this->isc}");
     GroupSession::query()->where('group_id', $a->id)->update(['room_id' => reanalysisLargeRoom($this->world, 'L-55', 55)->id]);
 
-    expect(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe(['suggestion' => ['Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.']])
+    expect(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe(['suggestion' => ['Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.']])
         ->and($a->fresh()->capacity)->toBe(40);
 });
 
@@ -200,7 +200,7 @@ it('«Cerrar grupo» no se aplica a un grupo con docente: primero se le quita', 
     $e = $this->world->group($this->world->integral, $this->world->isc, 20, $this->world->c1, 2, day: 2);
     $suggestion = reanalysisSuggestionIn($this->world, $this->world->integral, $this->world->c1, "close_group:{$e->id}");
 
-    expect(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe(['suggestion' => ["Primero quita a {$e->teacher->name} del grupo {$e->code} en Asignación docente; luego lo puedes cerrar."]])
+    expect(applyReanalysisErrors($this->world, $suggestion, $this->jefe))->toBe(['suggestion' => ["Primero quite a {$e->teacher->name} del grupo {$e->code} en Asignación docente; luego lo puede cerrar."]])
         ->and($e->fresh()->status)->toBe(GroupStatus::Planned);
 });
 

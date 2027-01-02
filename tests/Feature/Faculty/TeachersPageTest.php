@@ -264,7 +264,7 @@ describe('admin', function () {
             ->set('department_id', $this->sc->id)
             ->set('rfc', 'PRUE000003AB1')
             ->assertHasErrors('rfc')
-            ->assertSee('Ese RFC es de un docente dado de baja: reactívalo desde la lista antes de asignarlo.')
+            ->assertSee('Ese RFC es de un docente dado de baja: reactívelo desde la lista antes de asignarlo.')
             ->assertDontSee('Asignar a SC');
     });
 
@@ -282,8 +282,8 @@ describe('admin', function () {
             ->assertOk()
             ->assertHasErrors('rfc')
             ->assertSee($change === 'baja'
-                ? 'Ese RFC es de un docente dado de baja: reactívalo desde la lista antes de asignarlo.'
-                : 'Ese RFC pertenece a un docente borrado; pide a Subdirección que lo revise.');
+                ? 'Ese RFC es de un docente dado de baja: reactívelo desde la lista antes de asignarlo.'
+                : 'Ese RFC pertenece a un docente borrado; pida a Subdirección que lo revise.');
 
         expect(TeacherDepartment::withTrashed()->where('teacher_id', $this->beto->id)->count())->toBe(1);
     })->with(['dado de baja' => 'baja', 'borrado' => 'borrado']);
@@ -298,7 +298,7 @@ describe('admin', function () {
             ->set('name', 'Otro')
             ->set('rfc', 'PRUE000002AB1')
             ->assertHasErrors('rfc')
-            ->assertSee('Ese RFC pertenece a un docente borrado; pide a Subdirección que lo revise.')
+            ->assertSee('Ese RFC pertenece a un docente borrado; pida a Subdirección que lo revise.')
             ->call('save')
             ->assertHasErrors('rfc')
             ->assertSet('showModal', true);
@@ -350,10 +350,10 @@ describe('admin', function () {
         $deactivate = $items->first(fn ($item): bool => str_starts_with(textOf($item), 'Desactivar'));
 
         expect($remove->getAttribute('aria-disabled'))->toBe('true')
-            ->and(textOf($remove))->toBe('Desasignar de Sistemas y Computación No te puedes desasignar a ti mismo de un departamento.')
+            ->and(textOf($remove))->toBe('Desasignar de Sistemas y Computación No puede desasignarse a sí mismo de un departamento.')
             ->and($remove->hasAttribute('wire:click'))->toBeFalse()
             ->and($deactivate->getAttribute('aria-disabled'))->toBe('true')
-            ->and(textOf($deactivate))->toBe('Desactivar No te puedes dar de baja a ti mismo.')
+            ->and(textOf($deactivate))->toBe('Desactivar No puede darse de baja a sí mismo.')
             ->and($deactivate->hasAttribute('wire:click'))->toBeFalse()
             ->and($own->adscriptions()->count())->toBe(1);
     })->with(['admin' => 'admin', 'jefe de SC que además es de RH (CV25)' => 'jefe']);
@@ -529,7 +529,7 @@ describe('jefe de departamento de SC, de todo el Tec', function () {
             ->set('name', 'Otro nombre')
             ->set('rfc', 'PRUE000002AB1')
             ->assertHasErrors('rfc')
-            ->assertSee('Ese RFC ya está registrado. Pide a Subdirección que lo adscriba a tu departamento.')
+            ->assertSee('Ese RFC ya está registrado. Pida a Subdirección que lo adscriba a su departamento.')
             ->assertDontSee('Beto Ruiz')
             ->assertDontSee('Asignar a')
             ->call('save')

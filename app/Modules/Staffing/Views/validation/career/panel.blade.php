@@ -9,10 +9,10 @@
 @php($changed = $validation !== null && $board->changedSinceValidation())
 @php($stamp = $validation?->validated_at->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM, HH:mm'))
 @php($number = fn (int $value): string => number_format($value, 0, '', "\u{202F}"))
-<aside class="flex min-h-0 flex-col rounded-box border border-base-300 bg-base-100 max-lg:order-first lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)]" aria-label="Tu validación" data-testid="validation-panel">
+<aside class="flex min-h-0 flex-col rounded-box border border-base-300 bg-base-100 max-lg:order-first lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)]" aria-label="Su validación" data-testid="validation-panel">
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div class="space-y-1.5">
-            <h2 class="text-base font-bold">Tu validación</h2>
+            <h2 class="text-base font-bold">Su validación</h2>
             @if ($validation)
                 <p @class(['flex items-start gap-1.5 rounded-field px-2.5 py-1.5 text-sm', 'bg-success/10 text-success' => ! $changed, 'bg-warning/15 text-base-content' => $changed]) data-testid="validation-status" @if ($changed) data-changed @endif>
                     <x-icon :name="$changed ? 'o-arrow-path' : 'o-check-circle'" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -51,8 +51,8 @@
             </section>
         @endif
 
-        <section class="space-y-2" aria-label="Tus observaciones" data-testid="my-observations">
-            <h3 class="flex flex-wrap items-center gap-2 text-sm font-bold">Tus observaciones <x-core::status-badge tone="neutral" icon="" :label="(string) count($board->observations)" class="font-mono" /></h3>
+        <section class="space-y-2" aria-label="Sus observaciones" data-testid="my-observations">
+            <h3 class="flex flex-wrap items-center gap-2 text-sm font-bold">Sus observaciones <x-core::status-badge tone="neutral" icon="" :label="(string) count($board->observations)" class="font-mono" /></h3>
             <button type="button" class="btn btn-sm w-full max-md:h-11" wire:click="openMissingSubject" data-testid="missing-subject"><x-icon name="o-plus" class="h-4 w-4" aria-hidden="true" />Falta una materia</button>
             @if ($board->observations === [])
                 <p class="text-sm text-neutral">Aún no observas nada.</p>
@@ -85,10 +85,10 @@
     <div class="shrink-0 space-y-2 border-t border-base-300 p-4" data-testid="validate-card">
         @if ($changed)
             <x-button label="Validar de nuevo" icon="o-check" class="btn-primary w-full max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
-            <p class="text-sm text-neutral" data-testid="validate-note">La validación del {{ $validation->validated_at->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM') }} sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.</p>
+            <p class="text-sm text-neutral" data-testid="validate-note">La validación del {{ $validation->validated_at->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM') }} sigue vigente; vuelva a validar si está de acuerdo con lo que cambió.</p>
         @else
             <x-button :label="$validation ? 'Validar de nuevo' : 'Validar la carga'" icon="o-check" :class="$validation ? 'btn-outline w-full max-md:h-11' : 'btn-primary w-full max-md:h-11'" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
-            <p class="text-sm text-neutral">Validas lo que ves hoy, con {{ $pending }} {{ $pending === 1 ? 'observación pendiente' : 'observaciones pendientes' }}. Si después cambia, puedes volver a validar.</p>
+            <p class="text-sm text-neutral">Valida lo que ve hoy, con {{ $pending }} {{ $pending === 1 ? 'observación pendiente' : 'observaciones pendientes' }}. Si después cambia, puede volver a validar.</p>
         @endif
     </div>
 </aside>

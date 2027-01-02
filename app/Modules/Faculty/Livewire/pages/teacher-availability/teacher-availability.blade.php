@@ -18,7 +18,7 @@
         <div class="flex flex-col items-center gap-2 rounded-box border border-dashed border-base-300 bg-base-100 px-5 py-10 text-center" data-testid="no-term">
             <x-icon name="o-calendar-days" class="h-6 w-6 text-neutral" aria-hidden="true" />
             <p class="font-semibold">Sin periodo activo</p>
-            <p class="max-w-prose text-neutral">Elige un periodo en tu credencial: la disponibilidad de {{ $teacher->name }} es de un periodo.</p>
+            <p class="max-w-prose text-neutral">Elija un periodo en su credencial: la disponibilidad de {{ $teacher->name }} es de un periodo.</p>
         </div>
     @else
         <div wire:ignore x-data="availabilityEditor(@js($editor))" class="space-y-5" data-testid="availability-editor"

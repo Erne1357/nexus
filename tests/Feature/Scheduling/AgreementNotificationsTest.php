@@ -80,7 +80,7 @@ it('al pedirse un préstamo, avisa al jefe del departamento dueño y no a quien 
     Notification::assertSentTo($this->jefeSc, AgreementReceived::class, function (AgreementReceived $notification) use ($loan): bool {
         $message = $notification->message($this->jefeSc);
 
-        return $message->title === 'Ingeniería Industrial te pide LC-201'
+        return $message->title === 'Ingeniería Industrial le pide LC-201'
             && $message->body === 'LC-201 · Lun 9:00–11:00'
             && $message->route === 'scheduling.agreements'
             && $message->parameters === ['acuerdo' => $loan->id, 'campus' => 'C2']
@@ -128,7 +128,7 @@ it('al aceptarse un préstamo, avisa al departamento que lo pidió', function ()
     Notification::assertSentTo($this->jefeIi, AgreementAnswered::class, function (AgreementAnswered $notification) use ($loan): bool {
         $message = $notification->message($this->jefeIi);
 
-        return $message->title === 'Sistemas y Computación aceptó tu préstamo'
+        return $message->title === 'Sistemas y Computación aceptó su préstamo'
             && $message->body === 'LC-201 · Lun 9:00–11:00'
             && $message->tone === 'success'
             && $message->parameters === ['acuerdo' => $loan->id, 'campus' => 'C2'];
@@ -145,7 +145,7 @@ it('al rechazarse un préstamo, avisa con el motivo y que la sesión se quedó s
     Notification::assertSentTo($this->jefeIi, AgreementAnswered::class, function (AgreementAnswered $notification): bool {
         $message = $notification->message($this->jefeIi);
 
-        return $message->title === 'Sistemas y Computación rechazó tu préstamo'
+        return $message->title === 'Sistemas y Computación rechazó su préstamo'
             && $message->body === 'Motivo: Se cruza con una práctica. La sesión se quedó sin salón.'
             && $message->tone === 'warning';
     });
@@ -195,7 +195,7 @@ it('se abre en Acuerdos y deja de abrirse si el acuerdo ya no existe o ya no se 
     $context = fn (User $user): Actor => app(Actor::class)->forUser($user);
 
     expect(AgreementReceived::unavailableReason($context($this->jefeSc), $message))->toBeNull()
-        ->and(AgreementReceived::unavailableReason($context(User::factory()->withRole(Role::Docente)->create()), $message))->toBe('Ya no decides acuerdos de ese departamento.')
+        ->and(AgreementReceived::unavailableReason($context(User::factory()->withRole(Role::Docente)->create()), $message))->toBe('Ya no decide acuerdos de ese departamento.')
         ->and(AgreementReceived::unavailableReason($context($this->jefeSc), NotificationMessage::fromArray([...$this->jefeSc->notifications()->first()->data, 'parameters' => ['acuerdo' => fakeKey(70)]])))->toBe('Ese acuerdo ya no existe.');
 
     $loan->update(['status' => 'rejected', 'decided_by' => $this->jefeSc->id, 'decided_at' => now(), 'comment' => 'No.']);
@@ -203,7 +203,7 @@ it('se abre en Acuerdos y deja de abrirse si el acuerdo ya no existe o ya no se 
     $answered = NotificationMessage::fromArray($this->jefeIi->notifications()->first()->data);
 
     expect(AgreementAnswered::unavailableReason($context($this->jefeIi), $answered))->toBeNull()
-        ->and(AgreementAnswered::unavailableReason($context($this->jefeSc), $answered))->toBe('Ya no ves los acuerdos de ese departamento.');
+        ->and(AgreementAnswered::unavailableReason($context($this->jefeSc), $answered))->toBe('Ya no ve los acuerdos de ese departamento.');
 });
 
 it('el aviso de un acuerdo ya decidido o cancelado deja de abrirse, con su motivo', function () {
@@ -229,7 +229,7 @@ it('al cancelar quien lo pidió un préstamo propuesto, avisa al jefe del depart
         $message = $notification->message($this->jefeSc);
 
         return $message->title === 'Ingeniería Industrial canceló el préstamo de LC-201 del lunes de 9:00 a 11:00'
-            && $message->body === 'Ya no tienes que decidirlo.'
+            && $message->body === 'Ya no tiene que decidirlo.'
             && $message->route === 'scheduling.agreements'
             && $message->parameters === ['acuerdo' => $loan->id, 'campus' => 'C2']
             && $message->campusId === null
@@ -306,7 +306,7 @@ it('el aviso de un préstamo cancelado se abre en Acuerdos y deja de abrirse si 
     $context = fn (User $user): Actor => app(Actor::class)->forUser($user);
 
     expect(LoanCancelled::unavailableReason($context($this->jefeSc), $message))->toBeNull()
-        ->and(LoanCancelled::unavailableReason($context(User::factory()->withRole(Role::Docente)->create()), $message))->toBe('Ya no ves los acuerdos de ese departamento.')
+        ->and(LoanCancelled::unavailableReason($context(User::factory()->withRole(Role::Docente)->create()), $message))->toBe('Ya no ve los acuerdos de ese departamento.')
         ->and(LoanCancelled::unavailableReason($context($this->jefeSc), NotificationMessage::fromArray([...$data, 'parameters' => ['acuerdo' => fakeKey(71)]])))->toBe('Ese acuerdo ya no existe.');
 });
 
@@ -383,7 +383,7 @@ describe('préstamos que cancela la sesión al cambiar', function () {
 
         Notification::assertSentToTimes($this->jefeSc, LoanCancelled::class, 1);
         Notification::assertSentTo($this->jefeSc, LoanCancelled::class, fn (LoanCancelled $notification): bool => $notification->message($this->jefeSc)->parameters === ['acuerdo' => $this->pending->id, 'campus' => 'C2']);
-        Notification::assertSentTo($jefeCb, AgreementReceived::class, fn (AgreementReceived $notification): bool => $notification->message($jefeCb)->title === 'Ingeniería Industrial te pide CB-101');
+        Notification::assertSentTo($jefeCb, AgreementReceived::class, fn (AgreementReceived $notification): bool => $notification->message($jefeCb)->title === 'Ingeniería Industrial le pide CB-101');
         Notification::assertNotSentTo($jefeCb, LoanCancelled::class);
     });
 

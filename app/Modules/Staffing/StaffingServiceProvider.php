@@ -187,7 +187,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         parent::boot();
 
         // IN-03 (1.85): el Resumen del docente es el tablero de Staffing (Core no lo conoce: lo pinta con HomePanels).
-        $this->app->make(HomePanels::class)->register('docente', 'staffing::components.teacher-summary', 'Tus clases de hoy, tu carga y lo que necesita tu atención.');
+        $this->app->make(HomePanels::class)->register('docente', 'staffing::components.teacher-summary', 'Sus clases de hoy, su carga y lo que necesita su atención.');
 
         foreach (self::REFRESH_LOADS_ON as $event) {
             Event::listen($event, QueueTeacherLoadRefresh::class);
@@ -232,7 +232,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
         $loadInProgress = LoadProgressQuery::menuCondition();
         $selectionOnScreen = static fn (Actor $context): ?string => app(SelectionTimetableQuery::class)->hasOneInViewFor($context)
             ? null
-            : 'No hay una orden de selección de tu departamento';
+            : 'No hay una orden de selección de su departamento';
 
         return [
             new NavigationItem('Carga actual', 'staffing.current-load', 'o-table-cells', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, order: -1, whyUnavailable: $loadInProgress,
@@ -244,11 +244,11 @@ final class StaffingServiceProvider extends ModuleServiceProvider
             new NavigationItem('Carga por docente', 'staffing.teacher-loads', 'o-user-group', NavigationArea::CargaAcademica, group: NavigationGroup::Asignacion, whyUnavailable: $loadInProgress,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::TeacherLoadView)),
             new NavigationItem('Validar la carga', 'staffing.validation.career', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
-                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu carrera y la validas cuando termines. Se abre con la carga en curso.',
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisa grupo por grupo la carga de su carrera y la valida cuando termine. Se abre con la carga en curso.',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationCareer)
                     && ! $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Validar la carga', 'staffing.validation.department', 'o-clipboard-document-check', NavigationArea::Academico, group: NavigationGroup::Validacion,
-                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisas grupo por grupo la carga de tu departamento y la validas cuando termines. Se abre con la carga en curso; mientras, consúltala en «Carga actual».',
+                unavailableMessage: static fn (Actor $context): ?string => 'Aquí revisa grupo por grupo la carga de su departamento y la valida cuando termine. Se abre con la carga en curso; mientras, consúltela en «Carga actual».',
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::LoadValidationDepartment)),
             new NavigationItem('Carga Semestre Actual', 'staffing.my-load', 'o-calendar-days', NavigationArea::MiEspacio,
                 visible: static fn (Actor $context): bool => $context->allowsAny(StaffingPermission::MyLoadView)),
@@ -605,7 +605,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 recipients: 'El docente de la cola, a su correo institucional o, si su departamento no validó su catálogo, al personal (SEL-13, CE-01).',
                 whenOff: 'No sale el correo. Los docentes no reciben su invitación al publicar la orden; el botón del monitor de la selección solo manda correo si «Invitación de acceso a mano» (core.access_invitation) está encendido.',
                 rules: ['CE-01', 'SEL-13'],
-                subject: 'Tu acceso a Nexus',
+                subject: 'Su acceso a Nexus',
             ),
             new MailDispatch(
                 key: 'staffing.change_alternative_moves_group',
@@ -624,62 +624,62 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 key: 'staffing.change_moved_teacher_groups',
                 module: 'staffing',
                 area: 'Solicitudes de cambio',
-                name: 'Cambió el horario de tus grupos',
+                name: 'Cambió el horario de sus grupos',
                 kind: MailDispatchKind::Automatic,
                 trigger: 'Se aplica la alternativa de una solicitud de cambio y con ella cambia el horario de grupos del docente.',
                 recipients: 'Los docentes cuyos grupos cambiaron.',
                 whenOff: 'No sale el correo; la campana sí llega.',
-                subject: 'Cambió el horario de tu grupo {grupo} / Cambió el horario de {n} de tus grupos',
+                subject: 'Cambió el horario de su grupo {grupo} / Cambió el horario de {n} de sus grupos',
                 buttons: ['Aplicar la alternativa X'],
             ),
             new MailDispatch(
                 key: 'staffing.teacher_assignment_changed',
                 module: 'staffing',
                 area: 'Asignación docente',
-                name: 'Cambió tu asignación de grupos',
+                name: 'Cambió su asignación de grupos',
                 kind: MailDispatchKind::Automatic,
                 trigger: 'La jefatura asigna, quita o reemplaza al docente de un grupo (VC-06).',
                 recipients: 'El docente.',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['VC-06'],
-                subject: 'Te asignaron el grupo {grupo} / Te quitaron el grupo {grupo}',
+                subject: 'Le asignaron el grupo {grupo} / Le quitaron el grupo {grupo}',
             ),
             new MailDispatch(
                 key: 'staffing.selection_turn_published',
                 module: 'staffing',
                 area: 'Orden de selección',
-                name: 'Tu turno de selección',
+                name: 'Su turno de selección',
                 kind: MailDispatchKind::Automatic,
                 trigger: 'Se publica la orden de selección: cada docente de la cola recibe su día y hora (SEL-11).',
                 recipients: 'El docente de la cola, a su correo institucional o, si no tiene, al personal (SEL-15).',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['SEL-11', 'SEL-15'],
-                subject: 'Tu turno de selección de carga: {día}',
+                subject: 'Su turno de selección de carga: {día}',
             ),
             new MailDispatch(
                 key: 'staffing.selection_turn_changed',
                 module: 'staffing',
                 area: 'Orden de selección',
-                name: 'Cambió tu turno de selección',
+                name: 'Cambió su turno de selección',
                 kind: MailDispatchKind::Automatic,
                 trigger: 'Se cambia, devuelve, alarga o intercambia un turno de la orden de selección (SEL-25, SEL-28, SEL-29, SEL-34).',
                 recipients: 'El docente cuyo turno cambió, a su correo institucional o, si no tiene, al personal (SEL-15).',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['SEL-15', 'SEL-25', 'SEL-28', 'SEL-29', 'SEL-34'],
-                subject: 'Tu turno de selección de carga: {día}',
+                subject: 'Su turno de selección de carga: {día}',
             ),
             new MailDispatch(
                 key: 'staffing.selection_turn_starting',
                 module: 'staffing',
                 area: 'Orden de selección',
-                name: 'Tu turno está por empezar',
+                name: 'Su turno está por empezar',
                 kind: MailDispatchKind::Scheduled,
                 trigger: 'El reloj lo manda 10 minutos antes y al empezar el turno del docente (SEL-09).',
                 recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['SEL-09', 'SEL-15'],
                 schedule: 'Cada minuto',
-                subject: 'Tu turno empieza en 10 minutos / Empieza tu turno de selección',
+                subject: 'Su turno empieza en 10 minutos / Empieza su turno de selección',
             ),
             new MailDispatch(
                 key: 'staffing.selection_extra_round',
@@ -692,7 +692,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['SEL-09', 'SEL-15'],
                 schedule: 'Cada minuto',
-                subject: 'Tienes un turno en la ronda extra de selección',
+                subject: 'Tiene un turno en la ronda extra de selección',
             ),
             new MailDispatch(
                 key: 'staffing.selection_finished_pending',
@@ -723,13 +723,13 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 key: 'staffing.selection_prior_choice_hours',
                 module: 'staffing',
                 area: 'Orden de selección',
-                name: 'Confirma tus horas',
+                name: 'Confirme sus horas',
                 kind: MailDispatchKind::Automatic,
                 trigger: 'Se publica la orden de selección y el docente con elección previa tiene grupos que pasan de sus horas base (SEL-16).',
                 recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['SEL-15', 'SEL-16'],
-                subject: 'Confirma tus horas de carga',
+                subject: 'Confirme sus horas de carga',
             ),
             new MailDispatch(
                 key: 'staffing.selection_access_held',
@@ -741,7 +741,7 @@ final class StaffingServiceProvider extends ModuleServiceProvider
                 recipients: 'El docente, a su correo institucional o, si no tiene, al personal (SEL-15).',
                 whenOff: 'No sale el correo; la campana sí llega. El paquete quita el acceso igual y su reporte dice que el aviso llegó solo por la campana.',
                 rules: ['CE-03', 'SEL-15', 'SEL-32'],
-                subject: 'Corrección: tu acceso a Nexus para la selección de carga',
+                subject: 'Corrección: su acceso a Nexus para la selección de carga',
             ),
         ];
     }

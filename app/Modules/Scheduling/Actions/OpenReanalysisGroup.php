@@ -38,7 +38,7 @@ use Spatie\Activitylog\Enums\ActivityEvent;
  * - Revisa con los candados puestos que todo siga como cuando se calculó: los grupos vivos de la materia en el campus,
  *   bloqueados, son los mismos y con la misma capacidad y cupos (`expected`; si otra pestaña ya abrió uno o amplió otro,
  *   «Esto cambió…») y cada salón sigue libre a cada hora (NewGroupPlacementQuery::conflicts(): HC-02, HC-10 y HC-11;
- *   «Esto cambió desde que buscaste el lugar…»).
+ *   «Esto cambió desde que buscó el lugar…»).
  * - Crea el grupo como CreateGroupsFromProposal: suelto (sin paquete ni fila de propuesta), planeado, con la clave
  *   provisional siguiente (al escribir sus sesiones toma la de su hora, AssignGroupCode), la capacidad de la sugerencia,
  *   el cupo de la carrera dueña y su bitácora; escribe sus sesiones con ReplaceGroupSessions (HC-04, salones del campus,
@@ -54,7 +54,7 @@ final class OpenReanalysisGroup
     /** Lo que GroupPolicy pide sobre el grupo que va a nacer. */
     public const array ABILITIES = ['manage', 'editSessions', 'assignRoom', 'manageQuotas'];
 
-    public const string CHANGED = 'Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.';
+    public const string CHANGED = 'Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.';
 
     public function __construct(
         private readonly ReplaceGroupSessions $sessions,
@@ -96,7 +96,7 @@ final class OpenReanalysisGroup
             $conflicts = $this->placements->conflicts($load, $spec, $placement);
 
             if ($conflicts !== []) {
-                throw ValidationException::withMessages(['suggestion' => 'Esto cambió desde que buscaste el lugar: '.implode(' ', $conflicts).' Vuelve a buscar horario y salón.']);
+                throw ValidationException::withMessages(['suggestion' => 'Esto cambió desde que buscó el lugar: '.implode(' ', $conflicts).' Vuelva a buscar horario y salón.']);
             }
 
             $group = $this->create($load, $spec, $actor);

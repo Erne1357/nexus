@@ -62,8 +62,8 @@
         @else
             <div class="grid items-start gap-10 desktop:grid-cols-[minmax(0,1fr)_380px] desktop:gap-14">
                 <section aria-labelledby="by-career">
-                    <h2 id="by-career" class="text-xl font-bold leading-tight">Tu carrera y semestre</h2>
-                    <p class="mt-1 mb-3 text-sm text-neutral">Elige el semestre que cursas y verás sus materias, grupos, docentes y salones.</p>
+                    <h2 id="by-career" class="text-xl font-bold leading-tight">Su carrera y semestre</h2>
+                    <p class="mt-1 mb-3 text-sm text-neutral">Elija el semestre que cursa y verá sus materias, grupos, docentes y salones.</p>
 
                     <div class="border-t border-base-300" data-testid="published-careers">
                         @foreach ($careers as $entry)
@@ -120,7 +120,7 @@
                                 </ul>
                             @endif
                         @else
-                            <p class="text-sm text-neutral">Escribe el nombre para ver su horario.</p>
+                            <p class="text-sm text-neutral">Escriba el nombre para ver su horario.</p>
                         @endif
                     </section>
 
@@ -143,7 +143,7 @@
                                     </ul>
                                 @endif
                             @else
-                                <p class="text-sm text-neutral">Escribe la clave para ver su horario.</p>
+                                <p class="text-sm text-neutral">Escriba la clave para ver su horario.</p>
                             @endif
                         </section>
                     @endif

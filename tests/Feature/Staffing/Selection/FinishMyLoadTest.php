@@ -27,7 +27,7 @@ use Tests\Support\Staffing\SelectionWorld;
 | (HC-08 justificado); con menos pasa a la ronda extra, y en la ronda extra termina.
 */
 
-const FINISH_OUT_OF_BAND = 'Es responsabilidad del docente cubrir sus horas frente a grupo de acuerdo con su plaza: marca la casilla para continuar.';
+const FINISH_OUT_OF_BAND = 'Es responsabilidad del docente cubrir sus horas frente a grupo de acuerdo con su plaza: marque la casilla para continuar.';
 
 beforeEach(function () {
     $this->freezeTime();
@@ -159,7 +159,7 @@ it('SEL-05: cerrar con menos horas y la casilla lo manda a la ronda extra', func
         ->status->toBe(SelectionEntryStatus::PendingExtra)
         ->closed_hours->toBe(5)
         ->out_of_band_acknowledged_at->not->toBeNull()
-        ->and($again['group'])->toBe(['Ya cerraste tu carga en esta ronda: vuelves a elegir en la ronda extra.']);
+        ->and($again['group'])->toBe(['Ya cerró su carga en esta ronda: vuelve a elegir en la ronda extra.']);
 });
 
 it('SEL-05: en la ronda extra, cerrar con menos horas y la casilla termina', function () {
@@ -223,7 +223,7 @@ it('fuera de su turno no cierra su carga', function () {
     [$world, $teacher] = finishLoadWorld(base: 5);
     $this->travel(31)->minutes();
 
-    expect(finishLoadErrors(fn () => finishLoadFor($world, $teacher, false))['group'])->toBe(['No es tu turno.']);
+    expect(finishLoadErrors(fn () => finishLoadFor($world, $teacher, false))['group'])->toBe(['No es su turno.']);
 });
 
 it('SEL-12 y HC-08: las horas de más aceptadas con la casilla quedan como «aceptado por el docente»; agregarle más vuelve a pedir el oficio', function () {
@@ -311,5 +311,5 @@ it('SEL-14: solo confirma un renglón sin resolver, y confirmar no deja tomar ni
     expect(finishLoadErrors(fn () => app(FinishMyLoad::class)->confirm($finished->selection, $unresolved, false, $unresolved->user))['group'])
         ->toBe(['Solo confirma su carga quien quedó sin resolver al terminar la selección.'])
         ->and(finishLoadErrors(fn () => app(PickSelectionGroup::class)->handle($finished->selection, $unresolved, $finished->group('B', [[2, '09:00', '10:00']]), $finished->room('A2'), $unresolved->user))['group'])
-        ->toBe(['Ya terminaste tu carga: solo tu jefe de departamento o el JPD la cambian.']);
+        ->toBe(['Ya terminó su carga: solo su jefe de departamento o el JPD la cambian.']);
 });

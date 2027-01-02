@@ -70,7 +70,7 @@ const sides=()=>shape==='polygon'&&!adding&&pts.length>2?pts.length:Math.max(0,p
 // El radio, en metros, de la marca de un punto: sus 9 px a la distancia del objetivo de la cámara. Lejos, mide varios metros.
 const mark=()=>9*big*2*camera.position.distanceTo(controls.target)*Math.tan(camera.fov*Math.PI/360)/(stage.clientHeight||1);
 // El aviso de que en 3D no se dibuja.
-const warn=show=>{if(show===!!note)return;if(note){note.remove();note=null}else{note=document.createElement('div');note.id='draw3d';note.dataset.testid='map-draw-3d';note.setAttribute('role','status');note.textContent='Cambia a la vista de arriba para dibujar';rootEl.appendChild(note)}};
+const warn=show=>{if(show===!!note)return;if(note){note.remove();note=null}else{note=document.createElement('div');note.id='draw3d';note.dataset.testid='map-draw-3d';note.setAttribute('role','status');note.textContent='Cambie a la vista de arriba para dibujar';rootEl.appendChild(note)}};
 // Acomoda lo que depende de la cámara; corre en cada cuadro mientras el motor está encendido.
 function place(){const top=S.view==='2d';hs.visible=top;warn(!top);
   if(!top){lb.forEach(el=>el.style.display='none');return}

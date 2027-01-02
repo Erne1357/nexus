@@ -15,7 +15,7 @@ use App\Modules\Core\Queries\KeyLookup;
 use Illuminate\Support\Str;
 
 /**
- * «Ciencias Básicas regresó tu propuesta» (tareas 2.8 y 2.9): a cada coordinador de la carrera en la modalidad, de
+ * «Ciencias Básicas regresó su propuesta» (tareas 2.8 y 2.9): a cada coordinador de la carrera en la modalidad, de
  * cualquier campus (MS18, supuesto por confirmar), con el comentario del jefe. Lleva a la propuesta con las materias de
  * ese departamento resaltadas, en el periodo y la modalidad de la propuesta (M6, MS14). Deja de poder abrirse si la
  * propuesta ya no existe o el usuario ya no coordina esa carrera en la modalidad.
@@ -43,7 +43,7 @@ final class ProposalReturned extends NexusNotification
     public function message(object $notifiable): NotificationMessage
     {
         return new NotificationMessage(
-            title: "{$this->department->name} regresó tu propuesta",
+            title: "{$this->department->name} regresó su propuesta",
             body: Str::limit($this->comment, 160),
             icon: 'o-arrow-uturn-left',
             route: 'academic-load.proposal',
@@ -64,7 +64,7 @@ final class ProposalReturned extends NexusNotification
         }
 
         if (! $context->allows(AcademicLoadPermission::ProposalSubmit, Target::of(modality: $proposal->modality_id, career: $career->getKey()))) {
-            return "Ya no coordinas {$career->name}.";
+            return "Ya no coordina {$career->name}.";
         }
 
         return parent::unavailableReason($context, $message);

@@ -250,7 +250,7 @@ final class FacultyServiceProvider extends ModuleServiceProvider
                 recipients: 'El docente, a su nuevo correo institucional.',
                 whenOff: 'No sale el correo. Al cambiar el correo se deja sin efecto la invitación pendiente y el docente queda «Pendiente»; invitarlo a mano depende de otros envíos: el administrador necesita «Invitación de acceso a mano» (core.access_invitation) encendido, y la jefatura además «Invitación al validar el catálogo» (catalog_validation.teacher_invitation).',
                 rules: ['AC-07', 'CE-01'],
-                subject: 'Tu acceso a Nexus',
+                subject: 'Su acceso a Nexus',
             ),
         ];
     }

@@ -61,7 +61,7 @@
     <span class="line-clamp-2 min-h-[2.6em] text-[15px] font-bold leading-snug" title="{{ $card['subject_name'] }}">{{ $card['subject_name'] }}</span>
     <span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
         @if ($state === 'mine')
-            @include('staffing::offer.assigned-mark', ['markKind' => 'mine', 'markLabel' => 'Tu grupo'])
+            @include('staffing::offer.assigned-mark', ['markKind' => 'mine', 'markLabel' => 'Su grupo'])
             @if ($card['prior'] ?? false)
                 @include('staffing::offer.assigned-mark', ['markKind' => 'prior'])
             @endif
@@ -69,7 +69,7 @@
             @include('staffing::offer.assigned-mark', ['markKind' => ($card['prior'] ?? false) ? 'prior' : 'taken', 'markTestid' => 'selection-taken'] + ($inQueue ? ['markTone' => 'info', 'markLabel' => ($card['prior'] ?? false) ? null : 'Asignada'] : []))
         @elseif ($state === 'clash')
             {{-- Sobre el rayado, la ficha del choque va sobre blanco (su `error/10` solo, sobre la raya oscura, baja de 4.5:1). --}}
-            <span class="inline-flex rounded bg-base-100"><x-core::conflict-chip :label="'Se empalma con tu '.$card['clash_with']" /></span>
+            <span class="inline-flex rounded bg-base-100"><x-core::conflict-chip :label="'Se empalma con su '.$card['clash_with']" /></span>
         @elseif ($inQueue)
             <span class="inline-flex h-5.5 shrink-0 items-center gap-1 whitespace-nowrap rounded border border-base-content bg-base-100 px-1.5 text-[12px] font-bold leading-none" data-testid="selection-free"><x-icon name="o-plus-circle" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Libre</span>
         @else
@@ -99,7 +99,7 @@
     @endphp
     @if ($outOfProfile)
         <span class="flex flex-wrap items-center gap-1 border-t border-base-content/10 pt-1.5 text-[12px] font-medium text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]">
-            <x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" aria-hidden="true" />Fuera de tu experiencia académica
+            <x-icon name="o-exclamation-triangle" class="h-3.5 w-3.5" aria-hidden="true" />Fuera de su experiencia académica
         </span>
     @endif
     @if ($card['can_assign'])

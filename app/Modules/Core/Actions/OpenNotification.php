@@ -54,13 +54,13 @@ final class OpenNotification
     public function handle(User $user, string $notificationId): NotificationTarget
     {
         if (! $this->context->user()?->is($user)) {
-            throw new AuthorizationException('Solo puedes abrir tus notificaciones.');
+            throw new AuthorizationException('Solo puede abrir sus notificaciones.');
         }
 
         $notification = KeyLookup::find($user->notifications()->getQuery(), $notificationId);
 
         if (! $notification instanceof DatabaseNotification) {
-            throw new AuthorizationException('Esa notificación no es tuya.');
+            throw new AuthorizationException('Esa notificación no es suya.');
         }
 
         $notification->markAsRead();
@@ -95,7 +95,7 @@ final class OpenNotification
             $modality = KeyLookup::find(Modality::query(), $message->modalityId);
 
             if (! $modality instanceof Modality || ! $context->modalities()->contains($modality)) {
-                return NotificationTarget::unavailable('Ya no trabajas en la modalidad de ese aviso.');
+                return NotificationTarget::unavailable('Usted ya no trabaja en la modalidad de ese aviso.');
             }
         }
 
@@ -103,7 +103,7 @@ final class OpenNotification
             $campus = KeyLookup::find(Campus::query(), $message->campusId);
 
             if (! $campus instanceof Campus || ! $context->campuses()->contains($campus)) {
-                return NotificationTarget::unavailable('Ya no trabajas en el campus de ese aviso.');
+                return NotificationTarget::unavailable('Usted ya no trabaja en el campus de ese aviso.');
             }
         }
 

@@ -165,7 +165,7 @@ it('pide una sesión: sin usuario no sabe quién abre', function () {
     auth()->logout();
 
     expect(fn () => openTerm(Term::factory()->create(), $this->presencial))
-        ->toThrow(AuthorizationException::class, 'Inicia sesión para abrir el periodo.');
+        ->toThrow(AuthorizationException::class, 'Inicie sesión para abrir el periodo.');
 
     expect(TermOpening::count())->toBe(0);
 });

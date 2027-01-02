@@ -42,7 +42,7 @@ it('MP-11: rechaza una coordenada a más de 100 m del terreno y acepta la que qu
 
     expect($check(385))->toBe([])                       // el terreno llega a x = 300; la esquina más lejana queda a 90 m
         ->and($check(400))->toBe(['points' => 'La coordenada 2 queda a más de 100 m del terreno del campus.'])
-        ->and($this->rules->check(MapElementKind::Green, ['points' => ($this->box)(0, 0)], null))->toBe(['points' => 'Primero captura el terreno del campus.']);
+        ->and($this->rules->check(MapElementKind::Green, ['points' => ($this->box)(0, 0)], null))->toBe(['points' => 'Primero capture el terreno del campus.']);
 });
 
 it('revisa el terreno contra el origen del campus, no contra sí mismo', function () {
@@ -191,14 +191,14 @@ it('normalizeAttributes: rechaza un valor que no se puede leer, sobre su llave',
 })->with([
     'departments como texto' => [MapElementKind::Building, 'departments', 'SC', 'Los departamentos se eligen de la lista.'],
     'departments con un no texto' => [MapElementKind::Building, 'departments', ['SC', 5], 'Los departamentos se eligen de la lista.'],
-    'category fuera del catálogo' => [MapElementKind::Building, 'category', 'Otra', 'Elige una opción de la lista.'],
-    'sport fuera del catálogo' => [MapElementKind::Court, 'sport', 'golf', 'Elige una opción de la lista.'],
-    'stall fuera del catálogo' => [MapElementKind::StallRow, 'stall', 'vip', 'Elige una opción de la lista.'],
-    'side fuera del catálogo' => [MapElementKind::StallRow, 'side', 'arriba', 'Elige una opción de la lista.'],
-    'estimated tal vez' => [MapElementKind::Entrance, 'estimated', 'tal vez', 'Elige una opción de la lista.'],
-    'floors dos' => [MapElementKind::Building, 'floors', 'dos', 'Escribe un número.'],
-    'floors 1.5' => [MapElementKind::Building, 'floors', '1.5', 'Escribe un número.'],
-    'description arreglo' => [MapElementKind::Building, 'description', ['x'], 'Escribe un texto.'],
+    'category fuera del catálogo' => [MapElementKind::Building, 'category', 'Otra', 'Elija una opción de la lista.'],
+    'sport fuera del catálogo' => [MapElementKind::Court, 'sport', 'golf', 'Elija una opción de la lista.'],
+    'stall fuera del catálogo' => [MapElementKind::StallRow, 'stall', 'vip', 'Elija una opción de la lista.'],
+    'side fuera del catálogo' => [MapElementKind::StallRow, 'side', 'arriba', 'Elija una opción de la lista.'],
+    'estimated tal vez' => [MapElementKind::Entrance, 'estimated', 'tal vez', 'Elija una opción de la lista.'],
+    'floors dos' => [MapElementKind::Building, 'floors', 'dos', 'Escriba un número.'],
+    'floors 1.5' => [MapElementKind::Building, 'floors', '1.5', 'Escriba un número.'],
+    'description arreglo' => [MapElementKind::Building, 'description', ['x'], 'Escriba un texto.'],
 ]);
 
 it('normalizeAttributes: un float entero en floors o count pasa a int', function () {
@@ -208,7 +208,7 @@ it('normalizeAttributes: un float entero en floors o count pasa a int', function
 
 it('normalizeAttributes: un float con parte decimal en floors sigue siendo falta', function () {
     expect(fn () => $this->rules->normalizeAttributes(MapElementKind::Building, ['floors' => 2.5]))
-        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(['attributes.floors' => ['Escribe un número.']]));
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(['attributes.floors' => ['Escriba un número.']]));
 });
 
 it('MP-14: una jardinera va dentro del terreno, sin el margen de 100 m', function () {

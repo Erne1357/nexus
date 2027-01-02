@@ -34,10 +34,10 @@
             <x-icon name="o-lock-closed" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
             <p class="font-semibold">La validación de este periodo no está abierta</p>
             @if ($canOpen)
-                <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Elige qué catálogos validan los jefes de departamento en {{ $term->name }}: ninguno, algunos o todos. Puedes abrir otros después.</p>
+                <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Elija qué catálogos validan los jefes de departamento en {{ $term->name }}: ninguno, algunos o todos. Puede abrir otros después.</p>
                 <x-button icon="o-lock-open" class="btn-primary mt-4" wire:click="startOpening" data-testid="open-validation-empty">Abrir validación</x-button>
             @else
-                <p class="mx-auto mt-1 max-w-prose text-sm text-neutral" data-testid="not-open-reason">Solo el administrador abre la validación de un periodo y decide qué catálogos se validan. Cuando la abra, aquí verás el avance.</p>
+                <p class="mx-auto mt-1 max-w-prose text-sm text-neutral" data-testid="not-open-reason">Solo el administrador abre la validación de un periodo y decide qué catálogos se validan. Cuando la abra, aquí verá el avance.</p>
             @endif
         </div>
     @else
@@ -223,7 +223,7 @@
                                 @elseif ($option['catalog'] === \App\Modules\CatalogValidation\Enums\Catalog::Rooms && $roomsWithoutOwner > 0)
                                     <p class="ms-8 flex items-start gap-1.5 text-sm" data-testid="rooms-without-owner">
                                         <x-icon name="o-exclamation-triangle" class="mt-0.5 h-4 w-4 flex-none text-warning" aria-hidden="true" />
-                                        <span>{{ $roomsWithoutOwner }} {{ $roomsWithoutOwner === 1 ? 'salón sin dueño: ningún jefe lo revisará' : 'salones sin dueño: ningún jefe los revisará' }}. Asígnales un departamento en <a href="{{ route('facilities.rooms') }}" wire:navigate class="link underline-offset-4">Salones</a>.</span>
+                                        <span>{{ $roomsWithoutOwner }} {{ $roomsWithoutOwner === 1 ? 'salón sin dueño: ningún jefe lo revisará' : 'salones sin dueño: ningún jefe los revisará' }}. Asígneles un departamento en <a href="{{ route('facilities.rooms') }}" wire:navigate class="link underline-offset-4">Salones</a>.</span>
                                     </p>
                                 @endif
                             @endif

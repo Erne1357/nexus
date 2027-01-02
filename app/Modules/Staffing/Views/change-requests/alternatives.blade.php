@@ -46,7 +46,7 @@
                     <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                     <div class="min-w-0 flex-1 basis-56">
                         <p class="font-semibold text-warning">Esto cambió desde que se calcularon las alternativas.</p>
-                        <p>El horario de esos grupos o lo que los rodea ya no es el mismo; las alternativas son de {{ $alternatives['computedAt']?->isToday() ? 'hoy a las '.$alternatives['computedAt']->format('G:i') : 'antes' }}. Vuelve a buscar para elegir con el horario de hoy.</p>
+                        <p>El horario de esos grupos o lo que los rodea ya no es el mismo; las alternativas son de {{ $alternatives['computedAt']?->isToday() ? 'hoy a las '.$alternatives['computedAt']->format('G:i') : 'antes' }}. Vuelva a buscar para elegir con el horario de hoy.</p>
                     </div>
                     @if ($canSearch)
                         <x-button label="Buscar otra vez" icon="o-arrow-path" class="btn-primary btn-sm max-md:h-11 max-md:min-h-11 max-md:w-full" wire:click="searchAlternatives" spinner="searchAlternatives" data-testid="search-again" />
@@ -170,7 +170,7 @@
                     <div class="grid min-w-0 gap-1">
                         <p class="font-semibold">El motor no encontró un acomodo sin choques duros.</p>
                         <p>{{ $alternatives['message'] && $alternatives['message'] !== \App\Modules\Staffing\Actions\ChangeRequests\ProposeChangeAlternatives::NONE_FOUND ? $alternatives['message'].' ' : '' }}Buscó{{ $alternatives['computedAt']?->isToday() ? ' hoy a las '.$alternatives['computedAt']->format('G:i') : '' }} moviendo solo {{ $request->group->subject?->code }} · {{ $request->group->code }} y los grupos de su departamento y su campus con los que choca; lo demás quedó fijo.</p>
-                        <p class="text-neutral">Puedes rechazarla con un comentario para que pidan otro horario, o liberar el lugar en el editor de horarios y volver a buscar.</p>
+                        <p class="text-neutral">Puede rechazarla con un comentario para que pidan otro horario, o liberar el lugar en el editor de horarios y volver a buscar.</p>
                         @if ($canSearch)
                             <div class="mt-1 flex flex-wrap gap-2">
                                 <x-button label="Buscar otra vez" icon="o-arrow-path" class="btn-sm max-md:h-11 max-md:min-h-11" wire:click="searchAlternatives" spinner="searchAlternatives" data-testid="search-again" />

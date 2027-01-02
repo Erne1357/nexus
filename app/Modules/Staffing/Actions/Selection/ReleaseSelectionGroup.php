@@ -53,13 +53,13 @@ final class ReleaseSelectionGroup
             }
 
             if ($group->teacher_id !== $teacher->getKey()) {
-                throw ValidationException::withMessages(['group' => 'Ese grupo no es tuyo.']);
+                throw ValidationException::withMessages(['group' => 'Ese grupo no es suyo.']);
             }
 
             $current = GroupTeacherAssignment::query()->current()->where('group_id', $group->id)->first();
 
             if ($current?->teacher_id !== $teacher->getKey() || $current->reason !== PickSelectionGroup::reasonFor($entry)) {
-                throw ValidationException::withMessages(['group' => 'Solo puedes eliminar la selección de los grupos que tomaste en la orden de selección.']);
+                throw ValidationException::withMessages(['group' => 'Solo puede eliminar la selección de los grupos que tomó en la orden de selección.']);
             }
 
             $withRoom = GroupSession::query()->where('group_id', $group->id)->whereNotNull('room_id')->pluck('id');
@@ -69,6 +69,6 @@ final class ReleaseSelectionGroup
             }
 
             $this->unassign->handle($group, $actor, self::REASON);
-        }), 'group', 'Otra persona está cambiando este grupo; intenta de nuevo.');
+        }), 'group', 'Otra persona está cambiando este grupo; intente de nuevo.');
     }
 }

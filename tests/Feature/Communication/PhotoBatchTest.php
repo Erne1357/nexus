@@ -139,7 +139,7 @@ it('un ZIP con más de 2000 archivos se rechaza', function () {
     }
 
     expect(fn () => app(StorePhotoBatch::class)->handle(PhotoBatchKind::Personal, zipOf($files), $this->head))
-        ->toThrow(ValidationException::class, 'El ZIP trae más de 2000 archivos; divídelo en lotes más chicos.');
+        ->toThrow(ValidationException::class, 'El ZIP trae más de 2000 archivos; divídalo en lotes más chicos.');
     expect(PhotoBatch::query()->count())->toBe(0);
 });
 

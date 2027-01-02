@@ -93,7 +93,7 @@ it('pasa de publicada a en curso en la primera hora y avisa diez minutos antes y
     Notification::assertNothingSent();
 
     advance(clockAt('08:50'));
-    Notification::assertSentTo($rows[0]->teacher->user, SelectionTurnStarting::class, fn ($n) => $n->message($rows[0]->teacher->user)->title === 'Tu turno empieza en 10 minutos');
+    Notification::assertSentTo($rows[0]->teacher->user, SelectionTurnStarting::class, fn ($n) => $n->message($rows[0]->teacher->user)->title === 'Su turno empieza en 10 minutos');
     expect($selection->fresh()->status)->toBe(SelectionStatus::Published);
 
     advance(clockAt('09:00'));

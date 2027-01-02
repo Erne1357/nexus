@@ -34,7 +34,7 @@ final class AppointCareerCoordinator
         $careerIds = array_values(array_unique($careerIds));
 
         if ($careerIds === []) {
-            throw ValidationException::withMessages(['career' => 'Elige al menos una carrera.']);
+            throw ValidationException::withMessages(['career' => 'Elija al menos una carrera.']);
         }
 
         return DB::transaction(fn (): array => array_map(

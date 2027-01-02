@@ -199,7 +199,7 @@ final class RoomsStep implements SiiStep
         }
 
         if ($collisions !== []) {
-            throw new SiiCuratedMismatch('aulas (claves que chocan al normalizar: deja una en incluir=no)', [], $this->capped($collisions));
+            throw new SiiCuratedMismatch('aulas (claves que chocan al normalizar: deje una en incluir=no)', [], $this->capped($collisions));
         }
 
         return $curated;

@@ -111,7 +111,7 @@
                 </div>
             </div>
 
-            <x-select label="Departamento" name="department_id" wire:model="department_id" :options="$departmentOptions" placeholder="Elige un departamento" />
+            <x-select label="Departamento" name="department_id" wire:model="department_id" :options="$departmentOptions" placeholder="Elija un departamento" />
 
             <x-slot:actions>
                 <x-button label="Cancelar" @click="$wire.showModal = false" />

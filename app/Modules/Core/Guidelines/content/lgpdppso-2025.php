@@ -49,7 +49,7 @@ return [
             'applications' => [
                 [
                     'rules' => ['AC-22', 'AC-23'],
-                    'explanation' => 'Al entrar por primera vez debes leer y aceptar el aviso de privacidad. Nexus guarda cuándo y qué versión aceptaste, y te lo pide de nuevo si el aviso cambia.',
+                    'explanation' => 'Al entrar por primera vez debe leer y aceptar el aviso de privacidad. Nexus guarda cuándo y qué versión aceptó, y se lo pide de nuevo si el aviso cambia.',
                     'verdict' => 'complies',
                 ],
             ],
@@ -62,7 +62,7 @@ return [
             'applications' => [
                 [
                     'rules' => ['CO-06', 'AC-20', 'AC-22', 'CO-S10'],
-                    'explanation' => 'Para tu carga, horario y kárdex Nexus no pide permiso adicional porque son parte de tu relación con el Tec. La foto es un uso aparte: hoy solo está cubierta por el aviso general, y conviene un consentimiento específico.',
+                    'explanation' => 'Para su carga, horario y kárdex Nexus no pide permiso adicional porque son parte de su relación con el Tec. La foto es un uso aparte: hoy solo está cubierta por el aviso general, y conviene un consentimiento específico.',
                     'verdict' => 'not_covered',
                     'issue' => 1249,
                 ],
@@ -142,7 +142,7 @@ return [
             'applications' => [
                 [
                     'rules' => ['AC-15', 'AC-20', 'SEL-06', 'HC-08'],
-                    'explanation' => 'Puedes ver tus datos en Nexus y pedir que se corrijan. El motor de horarios solo propone; siempre una persona valida y publica, así que nadie es evaluado sin intervención humana.',
+                    'explanation' => 'Puede ver sus datos en Nexus y pedir que se corrijan. El motor de horarios solo propone; siempre una persona valida y publica, así que nadie es evaluado sin intervención humana.',
                     'verdict' => 'not_covered',
                     'issue' => 1249,
                 ],
@@ -156,7 +156,7 @@ return [
             'applications' => [
                 [
                     'rules' => ['AC-20', 'AC-24'],
-                    'explanation' => 'Nexus ya exporta horarios en archivos. Todavía no hay un botón que te entregue todos tus datos en un archivo que puedas reutilizar.',
+                    'explanation' => 'Nexus ya exporta horarios en archivos. Todavía no hay un botón que le entregue todos sus datos en un archivo que pueda reutilizar.',
                     'verdict' => 'not_covered',
                     'issue' => 1249,
                 ],

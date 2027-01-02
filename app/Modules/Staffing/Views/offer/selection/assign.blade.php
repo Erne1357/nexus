@@ -68,5 +68,5 @@
     @else
         <p class="text-sm text-neutral">El salón lo asigna el jefe del departamento.</p>
     @endif
-    <x-textarea label="Motivo (opcional)" wire:model="reason" rows="2" placeholder="Por qué lo asignas a mano" />
+    <x-textarea label="Motivo (opcional)" wire:model="reason" rows="2" placeholder="Por qué lo asigna a mano" />
 </section>

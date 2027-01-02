@@ -83,7 +83,7 @@ it('no cambia el edificio de un espacio ni saca de salón a uno con catálogo', 
     app(UpdateMapElement::class)->handle($classroom, ['building_id' => $other->building_id, 'kind' => MapElementKind::Laboratory]);
 
     expect($classroom->fresh())->building_id->toBe($this->building->building_id)->kind->toBe(MapElementKind::Laboratory)
-        ->and(fn () => app(UpdateMapElement::class)->handle($classroom, ['kind' => MapElementKind::Office]))->toThrow(ValidationException::class, 'Este espacio tiene un salón del catálogo. Ocúltalo y crea otro.');
+        ->and(fn () => app(UpdateMapElement::class)->handle($classroom, ['kind' => MapElementKind::Office]))->toThrow(ValidationException::class, 'Este espacio tiene un salón del catálogo. Ocúltelo y cree otro.');
 });
 
 it('una entrada deja de ser estimada cuando se le guardan coordenadas, y sin cambios no se escribe nada', function () {
@@ -183,12 +183,12 @@ it('bloquea el campus antes de leer la posición y la llave libres', function ()
 it('exige edificio y piso a un espacio, edificio a una entrada y estacionamiento a una fila de cajones', function () {
     $create = fn (MapElementKind $kind, array $data): Closure => fn (): MapElement => app(CreateMapElement::class)->handle($this->campus, $kind, ['points' => mapLatLng([[2, 2], [8, 2], [8, 10], [2, 10]]), ...$data]);
 
-    expect($create(MapElementKind::Office, ['floor' => 1]))->toThrow(ValidationException::class, 'Elige el edificio.')
-        ->and($create(MapElementKind::Office, ['building_id' => $this->building->building_id]))->toThrow(ValidationException::class, 'Elige el piso.')
-        ->and($create(MapElementKind::Entrance, ['points' => mapLatLng([[20, 0]])]))->toThrow(ValidationException::class, 'Elige el edificio.')
-        ->and($create(MapElementKind::StallRow, ['points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10]]))->toThrow(ValidationException::class, 'Elige el estacionamiento.')
-        ->and($create(MapElementKind::Court, ['building_id' => $this->building->building_id]))->toThrow(ValidationException::class, 'Elige el piso.')
-        ->and($create(MapElementKind::Court, ['floor' => 1]))->toThrow(ValidationException::class, 'Elige el edificio.')
+    expect($create(MapElementKind::Office, ['floor' => 1]))->toThrow(ValidationException::class, 'Elija el edificio.')
+        ->and($create(MapElementKind::Office, ['building_id' => $this->building->building_id]))->toThrow(ValidationException::class, 'Elija el piso.')
+        ->and($create(MapElementKind::Entrance, ['points' => mapLatLng([[20, 0]])]))->toThrow(ValidationException::class, 'Elija el edificio.')
+        ->and($create(MapElementKind::StallRow, ['points' => mapLatLng([[105, 5], [130, 5]]), 'attributes' => ['count' => 10]]))->toThrow(ValidationException::class, 'Elija el estacionamiento.')
+        ->and($create(MapElementKind::Court, ['building_id' => $this->building->building_id]))->toThrow(ValidationException::class, 'Elija el piso.')
+        ->and($create(MapElementKind::Court, ['floor' => 1]))->toThrow(ValidationException::class, 'Elija el edificio.')
         ->and($create(MapElementKind::Court, ['name' => 'Cancha'])()->fresh())->building_id->toBeNull()->floor->toBeNull();
 });
 
@@ -312,7 +312,7 @@ it('no guarda sobre un cambio más nuevo: con un updated_at viejo falla sobre up
 
     expect(fn () => app(UpdateMapElement::class)->handle($office, ['name' => 'La mía'], $seen))
         ->toThrow(fn (ValidationException $e) => expect($e->errors())->toHaveKey('updated_at')
-            ->and($e->errors()['updated_at'][0])->toBe('Alguien más cambió este elemento. Ciérralo y vuelve a abrirlo.'))
+            ->and($e->errors()['updated_at'][0])->toBe('Alguien más cambió este elemento. Ciérrelo y vuelva a abrirlo.'))
         ->and($office->fresh()->name)->toBe('De otra sesión');
 
     $current = $office->fresh()->updated_at;

@@ -80,7 +80,7 @@
 
             <div x-show="tab === 'para-cerrar'" class="pt-1">
                 @if ($closing->blockers === null)
-                    <p class="py-4 text-sm text-neutral">{{ $load->status === \App\Modules\AcademicLoad\Enums\LoadStatus::Draft ? 'La carga está en borrador: todavía no tiene grupos que cerrar.' : 'La carga ya pasó el cierre. Para cambiarla, reábrela.' }}</p>
+                    <p class="py-4 text-sm text-neutral">{{ $load->status === \App\Modules\AcademicLoad\Enums\LoadStatus::Draft ? 'La carga está en borrador: todavía no tiene grupos que cerrar.' : 'La carga ya pasó el cierre. Para cambiarla, reábrala.' }}</p>
                 @else
                     @include('staffing::closing.condition-rows', ['closing' => $closing])
                     @include('staffing::closing.hour-notices', ['notices' => $closing->hourNotices(), 'flush' => true])

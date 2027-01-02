@@ -10,7 +10,7 @@
     $titles = ['create' => 'Nueva unidad', 'edit' => 'Renombrar unidad', 'move' => 'Mover unidad'];
     $subtitles = [
         'create' => 'Queda al final de las hijas de la unidad de la que depende.',
-        'edit' => 'Cambia el nombre, la clave o el tipo; el lugar se cambia con «Mover».',
+        'edit' => 'Cambie el nombre, la clave o el tipo; el lugar se cambia con «Mover».',
         'move' => $detail->unit->name,
     ];
 @endphp

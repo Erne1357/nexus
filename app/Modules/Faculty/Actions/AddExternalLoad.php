@@ -43,7 +43,7 @@ final class AddExternalLoad
                 ->first();
 
             if ($existing !== null && ! $existing->trashed()) {
-                throw ValidationException::withMessages(['source' => 'Ese origen ya tiene horas en el periodo: cámbialas.']);
+                throw ValidationException::withMessages(['source' => 'Ese origen ya tiene horas en el periodo: cámbielas.']);
             }
 
             if ($existing === null) {

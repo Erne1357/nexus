@@ -210,7 +210,7 @@ new #[Title('Cierre de la carga')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -235,7 +235,7 @@ new #[Title('Cierre de la carga')] class extends Component
             ->map(fn (Department $option): array => ['id' => $option->id, 'name' => "{$option->code} · {$option->name}"])->values()->all();
 
         if ($department === null) {
-            $this->message = "No tienes un departamento con carga en {$term->name}.";
+            $this->message = "No tiene un departamento con carga en {$term->name}.";
 
             return;
         }

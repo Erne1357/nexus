@@ -51,7 +51,7 @@ final class BlockStaffingWithHardConflicts
         ));
 
         if ($groups > 0) {
-            $event->block("{$groups} ".($groups === 1 ? 'grupo tiene' : 'grupos tienen').' choques duros: corrígelos en el editor de horarios antes de asignar docentes (HC-15).');
+            $event->block("{$groups} ".($groups === 1 ? 'grupo tiene' : 'grupos tienen').' choques duros: corríjalos en el editor de horarios antes de asignar docentes (HC-15).');
         }
 
         if (! $load->modality->profile->usesTimeBlocks) {
@@ -64,7 +64,7 @@ final class BlockStaffingWithHardConflicts
             ->count();
 
         if ($unscheduled > 0) {
-            $event->block("{$unscheduled} ".($unscheduled === 1 ? 'grupo no tiene' : 'grupos no tienen').' horario: acomódalos en el editor antes de asignar docentes.');
+            $event->block("{$unscheduled} ".($unscheduled === 1 ? 'grupo no tiene' : 'grupos no tienen').' horario: acomódelos en el editor antes de asignar docentes.');
         }
     }
 }

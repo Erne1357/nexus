@@ -29,7 +29,7 @@ it('en el primer acceso la credencial cuelga en la escena del login, provisional
 
     $response->assertSee('data-password-badge', false)
         ->assertSee('Provisional')
-        ->assertSee('Es tu primer acceso: elige una propia.')
+        ->assertSee('Es su primer acceso: elija una propia.')
         ->assertSee('Mariana Ortega Ruiz')
         ->assertSee('data-login-scene', false)
         ->assertSee('Cerrar sesión')
@@ -47,7 +47,7 @@ it('el cambio voluntario cuelga de la banda de la aplicación, con «Volver sin 
     $this->actingAs($user)->get(route('user-password.edit'))
         ->assertOk()
         ->assertSee('data-password-badge', false)
-        ->assertSee('Al guardarla se cierran tus demás sesiones abiertas.')
+        ->assertSee('Al guardarla se cierran sus demás sesiones abiertas.')
         ->assertSee('Volver sin cambiarla')
         ->assertSee('nexus-content', false)
         ->assertDontSee('data-login-scene', false);
@@ -65,7 +65,7 @@ it('al guardar cuelga el acuse con el folio de la bitácora, la fecha y sin la c
         ->assertSee('data-password-receipt', false)
         ->assertSee('Acuse del cambio')
         ->assertSee('Folio '.$entry->id)
-        ->assertSee('Quedó en la bitácora a tu nombre.')
+        ->assertSee('Quedó en la bitácora a su nombre.')
         ->assertSee('Ir al inicio')
         ->assertDontSee('Nueva-clave-2027');
 });

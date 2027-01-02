@@ -43,7 +43,7 @@ final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice impl
 
     public static function typeLabel(): string
     {
-        return 'Cambió el horario de tus grupos';
+        return 'Cambió el horario de sus grupos';
     }
 
     /**
@@ -75,7 +75,7 @@ final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice impl
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting($notifiable instanceof User ? "Hola, {$notifiable->name}" : 'Hola')
-            ->line("Se aplicó la solicitud de cambio de {$this->requested} y con ella cambió el horario de ".(count($this->groups) === 1 ? 'tu grupo:' : 'tus grupos:'));
+            ->line("Se aplicó la solicitud de cambio de {$this->requested} y con ella cambió el horario de ".(count($this->groups) === 1 ? 'su grupo:' : 'sus grupos:'));
 
         foreach ($this->lines() as $line) {
             $mail->line($line);
@@ -86,6 +86,6 @@ final class ChangeRequestMovedTeacherGroups extends ChangeAlternativeNotice impl
 
     private function title(): string
     {
-        return count($this->groups) === 1 ? "Cambió el horario de tu grupo {$this->groups[0]['label']}" : 'Cambió el horario de '.count($this->groups).' de tus grupos';
+        return count($this->groups) === 1 ? "Cambió el horario de su grupo {$this->groups[0]['label']}" : 'Cambió el horario de '.count($this->groups).' de sus grupos';
     }
 }

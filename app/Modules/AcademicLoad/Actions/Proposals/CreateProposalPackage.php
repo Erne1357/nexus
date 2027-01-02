@@ -51,7 +51,7 @@ final class CreateProposalPackage
             $proposal = $this->guard->lockEditable($proposal->getKey());
 
             if ($subjectIds === []) {
-                throw ValidationException::withMessages(['subjects' => 'Elige al menos una materia para el paquete.']);
+                throw ValidationException::withMessages(['subjects' => 'Elija al menos una materia para el paquete.']);
             }
 
             $this->guard->ensureInProposal($proposal, $subjectIds);

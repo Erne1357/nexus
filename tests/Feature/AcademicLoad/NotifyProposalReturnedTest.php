@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Notification;
 
 /*
 | Tareas 2.8 y 2.9: al regresar un departamento su parte, los coordinadores de la carrera en la modalidad, de cualquier
-| campus (MS18), reciben «<departamento> regresó tu propuesta» con el comentario del jefe, que los lleva a la propuesta
+| campus (MS18), reciben «<departamento> regresó su propuesta» con el comentario del jefe, que los lleva a la propuesta
 | con las materias de ese departamento resaltadas.
 */
 
@@ -39,13 +39,13 @@ beforeEach(function () {
 it('al regresar una parte, avisa a los coordinadores de la carrera con el comentario, y no a los de otra modalidad', function () {
     Notification::fake();
 
-    app(ReturnProposalReview::class)->handle($this->part, 'Cálculo Integral: 4 grupos para 96 esperados; revisa el estimado.', $this->jefe);
+    app(ReturnProposalReview::class)->handle($this->part, 'Cálculo Integral: 4 grupos para 96 esperados; revise el estimado.', $this->jefe);
 
     Notification::assertSentTo($this->coordinador, ProposalReturned::class, function (ProposalReturned $notification) {
         $message = $notification->message($this->coordinador);
 
-        return $message->title === 'Ciencias Básicas regresó tu propuesta'
-            && $message->body === 'Cálculo Integral: 4 grupos para 96 esperados; revisa el estimado.'
+        return $message->title === 'Ciencias Básicas regresó su propuesta'
+            && $message->body === 'Cálculo Integral: 4 grupos para 96 esperados; revise el estimado.'
             && $message->route === 'academic-load.proposal'
             && $message->parameters === ['carrera' => $this->career->id, 'depto' => 'CB']
             && $message->tone === 'warning'
@@ -61,7 +61,7 @@ it('se abre en la propuesta y deja de abrirse si ya no coordina la carrera en la
 
     expect(ProposalReturned::unavailableReason(app(Actor::class)->forUser($this->coordinador), $message))->toBeNull()
         ->and(ProposalReturned::unavailableReason(app(Actor::class)->forUser($this->otroCampus), $message))->toBeNull()
-        ->and(ProposalReturned::unavailableReason(app(Actor::class)->forUser($this->otraModalidad), $message))->toBe('Ya no coordinas Ingeniería en Sistemas Computacionales.')
+        ->and(ProposalReturned::unavailableReason(app(Actor::class)->forUser($this->otraModalidad), $message))->toBe('Ya no coordina Ingeniería en Sistemas Computacionales.')
         ->and(ProposalReturned::unavailableReason(app(Actor::class)->forUser($this->coordinador), NotificationMessage::fromArray([...$this->coordinador->notifications()->first()->data, 'parameters' => ['carrera' => fakeKey(70), 'depto' => 'CB']])))->toBe('Esa propuesta ya no existe.');
 });
 

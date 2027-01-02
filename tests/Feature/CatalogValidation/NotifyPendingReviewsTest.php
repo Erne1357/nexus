@@ -71,7 +71,7 @@ it('avisa al jefe de cada departamento con catálogos pendientes y dice cuáles'
     Notification::assertSentTo($this->jefeSistemas, CatalogReviewsPending::class, function (CatalogReviewsPending $notification) {
         $message = $notification->message($this->jefeSistemas);
 
-        return $message->title === 'Tienes catálogos por validar'
+        return $message->title === 'Tiene catálogos por validar'
             && $message->body === 'Ene-Jun 2027 · Sistemas y Computación: docentes y salones'
             && $message->route === 'catalog-validation.review'
             && $message->parameters === ['department' => $this->sistemas->id]
@@ -136,7 +136,7 @@ it('CV9: al abrir la validación avisa a los jefes y abrir el periodo no', funct
 
     expect($this->jefeSistemas->notifications()->count())->toBe(1)
         ->and($this->jefeBasicas->notifications()->count())->toBe(1)
-        ->and($this->jefeSistemas->notifications()->first()->data['title'])->toBe('Tienes catálogos por validar');
+        ->and($this->jefeSistemas->notifications()->first()->data['title'])->toBe('Tiene catálogos por validar');
 });
 
 it('CV9: avisa una vez por jefe y departamento, sin campus, con solo los catálogos recién abiertos', function () {

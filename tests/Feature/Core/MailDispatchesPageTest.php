@@ -56,7 +56,7 @@ it('quien administra la cuenta de envío enciende un envío y queda en bitácora
         ->call('toggle', $dispatch->key, true)
         ->assertSee('1 de 25 encendidos');
 
-    expect(lastToastOf($page)['title'])->toBe('Encendiste el envío «'.$dispatch->name.'»');
+    expect(lastToastOf($page)['title'])->toBe('Encendió el envío «'.$dispatch->name.'»');
 
     expect(MailDispatchState::query()->where('key', $dispatch->key)->value('enabled'))->toBeTrue()
         ->and(Activity::query()->where('event', 'mail_dispatch_toggled')->where('causer_id', $this->admin->id)->exists())->toBeTrue();
@@ -65,7 +65,7 @@ it('quien administra la cuenta de envío enciende un envío y queda en bitácora
         ->call('showTab', 'dispatches')
         ->call('toggle', $dispatch->key, false);
 
-    expect(lastToastOf($page)['title'])->toBe('Apagaste el envío «'.$dispatch->name.'»');
+    expect(lastToastOf($page)['title'])->toBe('Apagó el envío «'.$dispatch->name.'»');
 
     expect(MailDispatchState::query()->where('key', $dispatch->key)->value('enabled'))->toBeFalse();
 });

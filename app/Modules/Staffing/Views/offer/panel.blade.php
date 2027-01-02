@@ -7,7 +7,7 @@
     («Te quedan…») quedan al final.
 
     Lenguaje de la carga (tarea 1.121): la materia es `x-core::subject-link`, los salones `x-core::room-link` (al mapa) y
-    el campus `x-core::campus-tag`; el docente es «Tú» o «Asignado» sin nombre (SEL-05) en la marca lila (LV-01), o el
+    el campus `x-core::campus-tag`; el docente es «Usted» o «Asignado» sin nombre (SEL-05) en la marca lila (LV-01), o el
     faltante «Sin docente» (LV-03), igual que «Sin horario».
 --}}
 @use('App\Modules\Staffing\Enums\RankingMark')
@@ -37,13 +37,13 @@
 
         @if ($showRanking || $group['marks'] !== [])
             <section data-testid="{{ $showRanking ? 'offer-place' : 'offer-notices' }}">
-                <h3 class="mb-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $showRanking ? 'Tu lugar' : 'Avisos' }}</h3>
+                <h3 class="mb-2 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">{{ $showRanking ? 'Su lugar' : 'Avisos' }}</h3>
                 @if ($showRanking && $group['rank'] === null)
-                    <p class="text-sm text-neutral">No estás en el ranking de este grupo.</p>
+                    <p class="text-sm text-neutral">No está en el ranking de este grupo.</p>
                 @else
                     @if ($showRanking)
                         <p class="flex items-baseline gap-2"><b class="font-mono text-4xl leading-none">{{ $group['rank'] }}</b>
-                            <span class="text-sm text-neutral">de <span class="font-mono">{{ $group['total'] }}</span> docentes{{ $group['is_mine'] ? ', asignado a ti' : '' }}</span></p>
+                            <span class="text-sm text-neutral">de <span class="font-mono">{{ $group['total'] }}</span> docentes{{ $group['is_mine'] ? ', asignado a usted' : '' }}</span></p>
                     @endif
                     @php($others = array_values(array_filter($group['marks'], fn ($mark) => $mark !== RankingMark::Clash)))
                     @if ($group['marks'] !== [])
@@ -58,7 +58,7 @@
                             @if (in_array(RankingMark::Clash, $group['marks'], true))
                                 <div class="rounded-field border border-error/30 bg-error/10 px-3 py-2.5" data-testid="offer-clashes">
                                     <p class="flex items-center gap-1.5 text-sm font-semibold text-error">
-                                        <x-icon :name="RankingMark::Clash->icon()" class="h-4 w-4 shrink-0" aria-hidden="true" />Se empalma con tu horario
+                                        <x-icon :name="RankingMark::Clash->icon()" class="h-4 w-4 shrink-0" aria-hidden="true" />Se empalma con su horario
                                     </p>
                                     @if ($clashes !== [])
                                         <ul class="mt-1.5 space-y-1 text-sm">
@@ -78,12 +78,12 @@
 
         @if ($showRanking && $b !== null)
             <section data-testid="offer-breakdown">
-                <h3 class="mb-1 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu desglose</h3>
+                <h3 class="mb-1 text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Su desglose</h3>
                 <table class="table text-sm">
                     <thead>
                         <tr class="text-[11.5px] uppercase tracking-[0.09em] text-neutral">
                             <th class="ps-0 font-medium">Criterio</th>
-                            <th class="text-right font-medium">Tuyo</th>
+                            <th class="text-right font-medium">Suyo</th>
                             <th class="pe-0 text-right font-medium">Puntos</th>
                         </tr>
                     </thead>

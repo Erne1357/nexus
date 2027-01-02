@@ -83,7 +83,7 @@ final class MoveGroupToCampus
     private function ensureWithoutSharedGroup(Group $group): void
     {
         if ($this->quotas->hasLiveSharedGroup($group)) {
-            throw ValidationException::withMessages(['campus' => "El grupo {$group->code} tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvelo antes de cambiarlo de campus (MS25)."]);
+            throw ValidationException::withMessages(['campus' => "El grupo {$group->code} tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvalo antes de cambiarlo de campus (MS25)."]);
         }
     }
 
@@ -95,7 +95,7 @@ final class MoveGroupToCampus
         $withRoom = $group->sessions()->whereNotNull('room_id')->count();
 
         if ($withRoom > 0) {
-            throw ValidationException::withMessages(['campus' => "El grupo {$group->code} tiene salón en {$withRoom} ".($withRoom === 1 ? 'sesión: quítalo' : 'sesiones: quítalos').' antes de cambiarlo de campus.']);
+            throw ValidationException::withMessages(['campus' => "El grupo {$group->code} tiene salón en {$withRoom} ".($withRoom === 1 ? 'sesión: quítelo' : 'sesiones: quítelos').' antes de cambiarlo de campus.']);
         }
     }
 

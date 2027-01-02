@@ -130,7 +130,7 @@ it('SEL-16: quien está dentro de su banda no tiene nada que confirmar', functio
     [$world, , $dentro] = confirmWorld();
 
     expect(fn () => app(ConfirmPriorChoiceHours::class)->handle($world->selection->fresh(), $dentro, true, $dentro->user))
-        ->toThrow(ValidationException::class, 'quedaron dentro de tu banda');
+        ->toThrow(ValidationException::class, 'quedaron dentro de su banda');
 });
 
 it('SEL-16: confirmar dos veces es idempotente: una sola autorización y una sola bitácora', function () {
@@ -151,7 +151,7 @@ it('SEL-16: la pantalla del docente muestra el aviso con la casilla, confirma y 
     $page = Livewire::actingAs($arriba->user)->test('staffing::pages.offer')
         ->assertSeeHtml('data-testid="prior-confirm"')
         ->assertSeeHtml('data-testid="prior-acknowledge"')
-        ->assertSee('pasas tu margen por')
+        ->assertSee('pasa su margen por')
         ->call('confirmPrior', 5)
         ->assertHasErrors('acknowledged');
 
@@ -159,7 +159,7 @@ it('SEL-16: la pantalla del docente muestra el aviso con la casilla, confirma y 
         ->assertHasNoErrors()
         ->assertDontSeeHtml('data-testid="prior-confirm"')
         ->assertSeeHtml('data-testid="prior-confirmed"')
-        ->assertSee('Confirmaste tus horas el');
+        ->assertSee('Confirmó sus horas el');
 
     // Quien está dentro de su banda no ve ningún aviso.
     Livewire::actingAs($dentro->user)->test('staffing::pages.offer')
@@ -191,7 +191,7 @@ it('SEL-16: confirma con las horas que vio: si cambiaron, se rechaza y no se aut
     $extra->update(['teacher_id' => $arriba->id]);
 
     expect(fn () => app(ConfirmPriorChoiceHours::class)->handle($world->selection->fresh(), $arriba, true, $arriba->user, 5))
-        ->toThrow(ValidationException::class, 'Tus horas cambiaron; revisa y vuelve a confirmar');
+        ->toThrow(ValidationException::class, 'Sus horas cambiaron; revise y vuelva a confirmar');
     expect(TeacherHourAllowance::query()->where('teacher_id', $arriba->id)->exists())->toBeFalse();
 
     $entry = app(ConfirmPriorChoiceHours::class)->handle($world->selection->fresh(), $arriba, true, $arriba->user, 10);
@@ -217,7 +217,7 @@ it('SEL-16: quien quedó dentro de la banda al publicar no confirma aunque el je
 
     expect($world->entryOf($dentro)->prior_choice_confirm_required_at)->toBeNull()
         ->and(fn () => app(ConfirmPriorChoiceHours::class)->handle($world->selection->fresh(), $dentro, true, $dentro->user))
-        ->toThrow(ValidationException::class, 'quedaron dentro de tu banda');
+        ->toThrow(ValidationException::class, 'quedaron dentro de su banda');
     $order = collect(app(SelectionOrderQuery::class)->forSelection($world->selection->fresh(), app(Actor::class)->forUser($world->admin)))->keyBy('teacher_id');
     expect($order[$dentro->id]['confirmation'])->toBeNull()
         ->and(TeacherHourAllowance::query()->where('teacher_id', $dentro->id)->count())->toBe(1);

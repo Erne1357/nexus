@@ -38,6 +38,6 @@ final class MailAccountTest extends Notification implements HasMailDispatch
             ->subject('Correo de prueba de Nexus')
             ->greeting('Hola')
             ->line("{$this->requestedBy} pidió este correo de prueba desde Configuración → Correos y colas de Nexus.")
-            ->line("Si te llegó, el correo de Nexus ya sale por la cuenta {$this->account}. No tienes que hacer nada más.");
+            ->line("Si le llegó, el correo de Nexus ya sale por la cuenta {$this->account}. No tiene que hacer nada más.");
     }
 }

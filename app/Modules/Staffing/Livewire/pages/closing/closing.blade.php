@@ -22,7 +22,7 @@
                     <span>{{ $single ? $closing->load->modality->name.' · ' : '' }}{{ $closing->load->term->name }}</span>
                 </span>
             @else
-                Cierra la carga del departamento cuando ya no le falte nada.
+                Cierre la carga del departamento cuando ya no le falte nada.
             @endif
         </x-slot:subtitle>
         <x-slot:actions>

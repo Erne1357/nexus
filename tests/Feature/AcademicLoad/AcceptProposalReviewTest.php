@@ -169,7 +169,7 @@ it('HC-13 por columna: no acepta la parte si pide grupos en un campus que ya est
     ProposalItem::factory()->create(['career_proposal_id' => $this->proposal->id, 'subject_id' => Subject::factory()->create(['department_id' => $this->sc->id])->id, 'campus_id' => $this->campus->id, 'requested_groups' => 1]);
     $this->campus->update(['is_active' => false]);
 
-    expect(acceptErrors())->toBe(['campus' => ['C2 está inactivo y la parte pide grupos ahí: regrésala para que el coordinador deje en cero sus grupos de C2 (HC-13).']])
+    expect(acceptErrors())->toBe(['campus' => ['C2 está inactivo y la parte pide grupos ahí: regrésela para que el coordinador deje en cero sus grupos de C2 (HC-13).']])
         ->and($this->part->fresh()->status)->toBe(ProposalReviewStatus::Pending)
         ->and($this->load->fresh()->status)->toBe(LoadStatus::Draft);
 
@@ -286,7 +286,7 @@ it('usa el estado de la base y no el de los modelos que llegaron', function () {
 it('M4: sin la carga del departamento en el campus no acepta y dice que se complete la apertura en su modalidad', function () {
     $this->load->delete();
 
-    expect(acceptErrors())->toBe(['load' => ['CB no tiene carga en Presencial para el periodo 20271: completa la apertura del periodo en Presencial para crearla.']])
+    expect(acceptErrors())->toBe(['load' => ['CB no tiene carga en Presencial para el periodo 20271: complete la apertura del periodo en Presencial para crearla.']])
         ->and($this->part->fresh()->status)->toBe(ProposalReviewStatus::Pending);
 });
 

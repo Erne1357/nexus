@@ -56,7 +56,7 @@ it('AC-12: el alumno que entra con su NIP del SII va directo a cambiarlo', funct
 it('AC-12: con el NIP del SII, una petición JSON o de Livewire recibe 403', function () {
     $student = nipStudentForNotice();
 
-    $this->actingAs($student)->getJson(route('core.summary'))->assertForbidden()->assertJsonPath('message', 'Cambia tu contraseña para continuar.');
+    $this->actingAs($student)->getJson(route('core.summary'))->assertForbidden()->assertJsonPath('message', 'Cambie su contraseña para continuar.');
     $this->actingAs($student)->withHeader('X-Livewire', 'true')->get(route('core.my-position'))->assertForbidden();
 });
 
@@ -77,8 +77,8 @@ it('AC-22: el cambio del NIP es primer acceso y muestra el aviso simplificado, e
         ->get(route('user-password.edit'))
         ->assertOk()
         ->assertSee('data-login-scene', false)
-        ->assertSee('Cambia tu contraseña')
-        ->assertSee('Entraste con tu NIP del SII')
+        ->assertSee('Cambie su contraseña')
+        ->assertSee('Entró con su NIP del SII')
         ->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO')
         ->assertSee('FECHA DE REALIZACIÓN: 03/MARZO/2026.')
         ->assertSee('href="'.route('privacy-notice').'#integral"', false)
@@ -94,7 +94,7 @@ it('AC-22: sin marcar la casilla no cambia la contraseña ni guarda la aceptaci�
         ->from(route('user-password.edit'))
         ->put(route('user-password.update'), newPasswordForNotice())
         ->assertRedirect(route('user-password.edit'))
-        ->assertSessionHasErrors(['privacy_notice' => 'Para seguir, marca que leíste el aviso de privacidad y aceptas el tratamiento de tus datos personales.']);
+        ->assertSessionHasErrors(['privacy_notice' => 'Para seguir, marque que leyó el aviso de privacidad y acepta el tratamiento de sus datos personales.']);
 
     $student->refresh();
 
@@ -130,7 +130,7 @@ it('AC-22: con la casilla cambia el NIP por una propia, guarda la aceptación co
 
     $this->get(route('user-password.edit'))
         ->assertOk()
-        ->assertSee('Tu contraseña se actualizó.')
+        ->assertSee('Su contraseña se actualizó.')
         ->assertSee('Entrar a Nexus');
 
     $this->get(route('core.my-position'))->assertOk();
@@ -165,7 +165,7 @@ it('AC-22: el alumno con contraseña propia que no ha aceptado el aviso va a la 
 it('AC-22: sin aceptar el aviso, una petición JSON o de Livewire recibe 403', function () {
     $student = ownPasswordStudentForNotice();
 
-    $this->actingAs($student)->getJson(route('core.summary'))->assertForbidden()->assertJsonPath('message', 'Acepta el aviso de privacidad para continuar.');
+    $this->actingAs($student)->getJson(route('core.summary'))->assertForbidden()->assertJsonPath('message', 'Acepte el aviso de privacidad para continuar.');
     $this->actingAs($student)->withHeader('X-Livewire', 'true')->get(route('core.my-position'))->assertForbidden();
 });
 

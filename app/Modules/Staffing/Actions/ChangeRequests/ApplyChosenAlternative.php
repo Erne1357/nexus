@@ -31,7 +31,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class ApplyChosenAlternative
 {
-    public const string STALE = 'Esto cambió desde que se aprobó la alternativa: el horario de esos grupos o lo que los rodea ya no es el mismo. Acomódala a mano en el editor de horarios y luego márcala como aplicada.';
+    public const string STALE = 'Esto cambió desde que se aprobó la alternativa: el horario de esos grupos o lo que los rodea ya no es el mismo. Acomódela a mano en el editor de horarios y luego márquela como aplicada.';
 
     public function __construct(
         private readonly MarkChangeRequestApplied $mark,
@@ -113,6 +113,6 @@ final class ApplyChosenAlternative
     private static function chosen(ChangeRequest $request): array
     {
         return ChangeAlternatives::chosen($request->alternatives)
-            ?? throw ValidationException::withMessages(['alternative' => 'La solicitud no se aprobó con una alternativa del motor: acomódala en el editor de horarios y márcala como aplicada.']);
+            ?? throw ValidationException::withMessages(['alternative' => 'La solicitud no se aprobó con una alternativa del motor: acomódela en el editor de horarios y márquela como aplicada.']);
     }
 }

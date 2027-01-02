@@ -51,13 +51,13 @@ final class UserEmailChanged extends Notification implements HasMailDispatch, Sh
 
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Cambió el correo de tu cuenta de Nexus')
+            ->subject('Cambió el correo de su cuenta de Nexus')
             ->greeting("Hola, {$this->name}")
-            ->line("{$this->changedBy} cambió el correo de tu usuario {$this->username} en Nexus, el sistema académico del ITCJ, el {$when}.")
+            ->line("{$this->changedBy} cambió el correo de su usuario {$this->username} en Nexus, el sistema académico del ITCJ, el {$when}.")
             ->line($this->newEmail === null
-                ? 'Tu cuenta ya no tiene correo institucional.'
+                ? 'Su cuenta ya no tiene correo institucional.'
                 : 'El correo nuevo es '.self::maskedEmail($this->newEmail).'. Desde ahora los avisos de Nexus llegan ahí.')
-            ->line('Si no lo esperabas, habla con la administración de Nexus.');
+            ->line('Si no lo esperaba, hable con la administración de Nexus.');
     }
 
     /**

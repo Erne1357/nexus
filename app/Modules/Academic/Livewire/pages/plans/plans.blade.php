@@ -154,7 +154,7 @@
                 </div>
 
                 <div class="md:col-span-4">
-                    <x-select label="Carrera" name="career_id" wire:model="career_id" :options="$careers" placeholder="Elige la carrera" />
+                    <x-select label="Carrera" name="career_id" wire:model="career_id" :options="$careers" placeholder="Elija la carrera" />
                 </div>
                 <div class="md:col-span-2">
                     <x-input label="Versión" name="version" wire:model="version" placeholder="2010" />

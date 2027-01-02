@@ -49,7 +49,7 @@ trait LocksDraftSelections
         $notDraft = $selections->first(fn (Selection $selection): bool => $selection->status !== SelectionStatus::Draft);
 
         if ($notDraft !== null) {
-            throw ValidationException::withMessages(['selection' => "La selección de {$notDraft->department()->value('name')} está {$notDraft->status->label()}: no se cambia una elección previa con la selección publicada o en curso; asigna los grupos a mano con «Asignación docente»."]);
+            throw ValidationException::withMessages(['selection' => "La selección de {$notDraft->department()->value('name')} está {$notDraft->status->label()}: no se cambia una elección previa con la selección publicada o en curso; asigne los grupos a mano con «Asignación docente»."]);
         }
 
         return $selections;

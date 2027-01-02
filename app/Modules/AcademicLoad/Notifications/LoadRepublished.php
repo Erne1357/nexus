@@ -27,7 +27,7 @@ use Illuminate\Support\Str;
  * (RA-05, confirmado el 17 de noviembre de 2026). Cada destinatario recibe solo sus líneas (SnapshotDiff::teachers(),
  * careers() o departments(), en palabras de SnapshotDiffText):
  *
- * - el docente: «Cambiaron tus grupos en la carga de <depto>», con exactamente lo que cambió para él; lleva a su semana
+ * - el docente: «Cambiaron sus grupos en la carga de <depto>», con exactamente lo que cambió para él; lleva a su semana
  *   publicada (o a la consulta, si ya no tiene grupos en la versión nueva);
  * - los coordinadores de una carrera afectada: «La carga de <depto> cambió grupos de <carrera>»; lleva al semestre
  *   publicado de la carrera;
@@ -175,7 +175,18 @@ final class LoadRepublished extends NexusNotification implements AcademicLoadNot
      */
     public static function teacherTitle(string $department): string
     {
-        return "Cambiaron tus grupos en la carga de {$department}";
+        return "Cambiaron sus grupos en la carga de {$department}";
+    }
+
+    /**
+     * Los títulos con que se ha enviado el aviso al docente: el de hoy y el de tú de antes de ADR-0046, para reconocer los
+     * avisos que ya están en la campana y en el registro de correos.
+     *
+     * @return list<string>
+     */
+    public static function teacherTitles(string $department): array
+    {
+        return [self::teacherTitle($department), "Cambiaron tus grupos en la carga de {$department}"];
     }
 
     /**
@@ -202,7 +213,7 @@ final class LoadRepublished extends NexusNotification implements AcademicLoadNot
     private function intro(): string
     {
         return match ($this->audience) {
-            RepublicationAudience::Teacher => 'Esto cambió para ti:',
+            RepublicationAudience::Teacher => 'Esto cambió para usted:',
             RepublicationAudience::Career => "Esto cambió en los grupos con lugares de {$this->recipientLabel}:",
             RepublicationAudience::Department => "Esto cambió en los grupos que usan salones o tienen lugares de {$this->recipientLabel}:",
         };

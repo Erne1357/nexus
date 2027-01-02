@@ -355,7 +355,7 @@ describe('AZ-03: nombramiento', function () {
         RoleAssignment::factory()->for($beto)->create(['role' => Role::Directivo, 'org_unit_id' => $this->planning->id, 'valid_from' => today()->toDateString()]);
 
         expect(fn () => app(AppointRole::class)->handle($this->rosa, Role::Directivo, null, $this->planning, null, CarbonImmutable::today(), null))
-            ->toThrow(fn (ValidationException $e) => expect($e->errors()['unit'])->toBe(['Subdirección de Planeación y Vinculación ya tiene titular en esas fechas: Beto Rentería (desde '.today()->format('d/m/Y').'). Termina ese nombramiento antes de nombrar a otra persona.']));
+            ->toThrow(fn (ValidationException $e) => expect($e->errors()['unit'])->toBe(['Subdirección de Planeación y Vinculación ya tiene titular en esas fechas: Beto Rentería (desde '.today()->format('d/m/Y').'). Termine ese nombramiento antes de nombrar a otra persona.']));
 
         expect(fn () => DB::transaction(fn () => DB::table('role_assignments')->insert(['user_id' => $this->rosa->id, 'role' => Role::Directivo->value, 'org_unit_id' => $this->planning->id, 'valid_from' => today()->addDay()->toDateString()])))
             ->toThrow(QueryException::class, 'role_assignments_one_directivo')
@@ -375,7 +375,7 @@ describe('R-V2-4: credencial', function () {
         expect(textOf($credential))->toBe('SS Sergio Servicios Subdirección de Servicios Administrativos · Ene-Jun 2027');
 
         Livewire::test('core::pages.home')
-            ->assertSeeInOrder(['Subdirección de Servicios Administrativos', 'Consultas en modo lectura todo lo académico del Tec.']);
+            ->assertSeeInOrder(['Subdirección de Servicios Administrativos', 'Consulta en modo lectura todo lo académico del Tec.']);
     });
 
     it('R-V2-4: su menú tiene lo académico de lectura, y Personas y puestos, Organigrama y Bitácora (AZ-03), sin lo demás del admin', function () {

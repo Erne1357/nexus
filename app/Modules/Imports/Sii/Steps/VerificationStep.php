@@ -88,9 +88,9 @@ final class VerificationStep implements SiiStep
     {
         return match (true) {
             $migration->dryRun() => 'la corrida es un ensayo (--dry-run) y nada se escribió.',
-            ! $migration->remember('archived', fn (): bool => false) => 'el paso archivo no corrió en esta corrida, así que sii_archivo no es esta exportación (corre la migración completa o agrega --only=archivo).',
+            ! $migration->remember('archived', fn (): bool => false) => 'el paso archivo no corrió en esta corrida, así que sii_archivo no es esta exportación (ejecute la migración completa o agregue --only=archivo).',
             ! $migration->export()->has(SiiFile::HistoriaAlumno) => 'la exportación no trae historia_alumno: no hay kárdex del SII contra qué comparar.',
-            ! $migration->remember('kardex_applied', fn (): bool => false) => 'el paso kardex no corrió en esta corrida, así que el kárdex de Nexus no es el de esta exportación (agrega --only=kardex).',
+            ! $migration->remember('kardex_applied', fn (): bool => false) => 'el paso kardex no corrió en esta corrida, así que el kárdex de Nexus no es el de esta exportación (agregue --only=kardex).',
             default => null,
         };
     }

@@ -1,6 +1,6 @@
 {{--
     «Orden de selección» en un drawer de ancho `max-w-xl` (maqueta B, «b-orden»), abierto desde la barra del turno: la regla del orden
-    en un párrafo y la tabla por escalón (SEL-06 y SEL-07): lugar, docente («tú»), turno (con «empate» si comparte la
+    en un párrafo y la tabla por escalón (SEL-06 y SEL-07): lugar, docente («usted»), turno (con «empate» si comparte la
     media hora), escalón («TC → ¾» y cuántos criterios, o las horas del CSV), los cuatro criterios con su marca (y su
     texto para lectores de pantalla), antigüedad y estado. Quien no viene en el CSV va después, sin datos (SEL-10), y quien falla un criterio del CSV, al final de todo (SEL-06). Quien
     ya trae sus grupos (elección previa, SEL-16) y quien carga el jefe (SEL-27) no salen: `offer.php` solo manda a quienes tienen turno. Quien mira ve el detalle de los demás solo con permiso o con el parámetro encendido (SEL-26); si no, una sola lista por lugar, sin la explicación de los escalones. Con el orden fijo del departamento (SEL-22) va por día, sin escalón ni criterios. Un solo diseño de renglones compactos (sin tabla ancha, 1.52): lugar, nombre, estado, turno, escalón y criterios, con un lugar para etiquetas cortas por fila. Espera $order, $selection, $teacher.
@@ -72,7 +72,7 @@
                                             <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                                                 <p class="flex min-w-[10rem] flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                                                     <x-core::teacher-link :id="$row['teacher_id']" :name="$row['name']" :title="$row['name']" class="min-w-0" />
-                                                    @if ($me)<x-core::status-badge tone="info" label="tú" :icon="false" class="badge-sm" />@endif
+                                                    @if ($me)<x-core::status-badge tone="info" label="usted" :icon="false" class="badge-sm" />@endif
                                                     {{-- Lugar de las etiquetas cortas por fila: «Puesto administrativo» (SEL-07, 1.54). --}}
                                                     <span class="contents" data-slot="order-row-tags">@if ($row['admin_post'] !== null)<x-core::status-badge tone="info" label="Puesto administrativo" class="badge-sm" :title="$row['admin_post']" data-testid="order-admin-post" />@endif</span>
                                                 </p>

@@ -59,8 +59,8 @@ it('veta con la cifra de solicitudes aprobadas sin aplicar', function (int $coun
 
     expect($this->scenario['load']->fresh()->status)->toBe(LoadStatus::Adjusting);
 })->with([
-    'una' => [1, '1 solicitud de cambio aprobada sin aplicar: aplícalas antes de volver a asignación.'],
-    'varias' => [3, '3 solicitudes de cambio aprobadas sin aplicar: aplícalas antes de volver a asignación.'],
+    'una' => [1, '1 solicitud de cambio aprobada sin aplicar: aplíquelas antes de volver a asignación.'],
+    'varias' => [3, '3 solicitudes de cambio aprobadas sin aplicar: aplíquelas antes de volver a asignación.'],
 ]);
 
 it('no cuenta las solicitudes de otro departamento ni de otro campus', function () {

@@ -78,10 +78,10 @@ describe('jefe del departamento', function () {
 
         expect($drawer->get('chosen'))->toBe([$this->expandKey, $this->closeKey])
             ->and(chosenCheckbox($drawer, $this->openKey)->hasAttribute('disabled'))->toBeTrue()
-            ->and(chosenCheckbox($drawer, $this->openKey)->getAttribute('title'))->toBe('Busca primero su horario y salón para elegirla.')
+            ->and(chosenCheckbox($drawer, $this->openKey)->getAttribute('title'))->toBe('Busque primero su horario y salón para elegirla.')
             ->and(textOf(chosenApplyButton($drawer)))->toBe('Aplicar las 2 elegidas');
 
-        $drawer->set('chosen', [])->assertSee('Marca las que quieras aplicar juntas.');
+        $drawer->set('chosen', [])->assertSee('Marca las que quiera aplicar juntas.');
 
         expect(chosenApplyButton($drawer)->hasAttribute('disabled'))->toBeTrue()
             ->and(textOf(chosenApplyButton($drawer)))->toBe('Aplicar las elegidas');
@@ -95,19 +95,19 @@ describe('jefe del departamento', function () {
             ->and($button->getAttribute('data-confirm-button'))->toBe('Aplicar las 3')
             ->and($button->getAttribute('data-confirm-tone'))->toBe('error')
             ->and($button->getAttribute('x-confirm'))->toBe('Se amplía 1 cupo, se abre 1 grupo y se cierra 1 grupo. El grupo E se cancela y pierde su horario: mar 7:00–9:00. '
-                .'Cada una se aplica por separado: si una ya no se puede, se aplican las demás y te dice cuál no.');
+                .'Cada una se aplica por separado: si una ya no se puede, se aplican las demás y le dice cuál no.');
 
         $drawer->call('applyChosen')->assertDispatched('reanalysis-adjusted')->assertSet('chosen', []);
         $opened = Group::query()->where('subject_id', $this->world->integral->id)->where('campus_id', $this->world->c2->id)->whereNull('teacher_id')->where('status', '!=', GroupStatus::Cancelled->value)->sole();
 
         expect(lastToastOf($drawer)['title'])->toBe('Se aplicaron las 3 sugerencias')
-            ->and(lastToastOf($drawer)['description'])->toBe("Entran en la versión 2 al publicar. El grupo {$opened->code} de ACF-0902 para ISIC no tiene docente: asígnalo en Asignación docente.")
+            ->and(lastToastOf($drawer)['description'])->toBe("Entran en la versión 2 al publicar. El grupo {$opened->code} de ACF-0902 para ISIC no tiene docente: asígnelo en Asignación docente.")
             ->and($this->a->fresh()->capacity)->toBe(50)
             ->and($this->e->fresh()->status)->toBe(GroupStatus::Cancelled)
             ->and($drawer->get('placements'))->toBe([]);
     });
 
-    it('si una cambió desde que la elegiste, aplica las demás y dice cuál no', function () {
+    it('si una cambió desde que la eligió, aplica las demás y dice cuál no', function () {
         $drawer = chosenDrawer($this->jefe, $this->world)->set('chosen', [$this->expandKey, $this->closeKey]);
         $teacher = Teacher::factory()->create();
         $this->e->update(['teacher_id' => $teacher->id]);
@@ -115,7 +115,7 @@ describe('jefe del departamento', function () {
         $drawer->call('applyChosen')->assertDispatched('reanalysis-adjusted');
 
         expect(lastToastOf($drawer)['title'])->toBe('Se aplicó 1; 1 no')
-            ->and(lastToastOf($drawer)['description'])->toBe(e("«Cerrar el grupo E»: Primero quita a {$teacher->name} del grupo E en Asignación docente; luego lo puedes cerrar.")
+            ->and(lastToastOf($drawer)['description'])->toBe(e("«Cerrar el grupo E»: Primero quite a {$teacher->name} del grupo E en Asignación docente; luego lo puede cerrar.")
                 .' <a href="'.e(route('staffing.assign', ['grupo' => $this->e->id, 'materia' => $this->world->integral->code])).'" class="link font-semibold">Ir a Asignación docente</a> '
                 .e('Lo aplicado entra en la versión 2 al publicar.'))
             ->and($this->a->fresh()->capacity)->toBe(50)
@@ -150,7 +150,7 @@ describe('jefe del departamento', function () {
 
         expect($drawer->get('chosen'))->toBe([$this->expandKey, $this->closeKey])
             ->and($room->hasAttribute('disabled'))->toBeTrue()
-            ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$roomKey}\"] [data-testid=\"suggestion-clash\"]")))->toBe('Choca con «Ampliar el cupo de ISIC en el grupo A de 40 a 50», que ya elegiste: las dos cambian el mismo grupo. Aplícala después, con las sugerencias de ahora.')
+            ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$roomKey}\"] [data-testid=\"suggestion-clash\"]")))->toBe('Choca con «Ampliar el cupo de ISIC en el grupo A de 40 a 50», que ya eligió: las dos cambian el mismo grupo. Aplíquela después, con las sugerencias de ahora.')
             ->and(chosenCheckbox($drawer, $this->closeKey)->hasAttribute('disabled'))->toBeFalse();
 
         $drawer->set('chosen', [$this->expandKey, $roomKey])->assertSet('chosen', [$this->expandKey]);
@@ -172,7 +172,7 @@ describe('jefe del departamento', function () {
             ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$this->openKey}\"] [data-testid=\"suggestion-clash\"]")))->toContain('las dos quieren L-70 a la misma hora (lun 7:00–9:00)');
     });
 
-    it('la que cambió desde que la elegiste no se aplica sin que la veas: al aplicar lo dice, y al volver a pintar se desmarca', function () {
+    it('la que cambió desde que la eligió no se aplica sin que la veas: al aplicar lo dice, y al volver a pintar se desmarca', function () {
         $l70 = chosenLargeRoom($this->world, 'L-70', 70);
         chosenLargeRoom($this->world, 'L-80', 80);
         $roomKey = "change_room:{$this->a->id}:{$this->world->isc->id}";
@@ -184,17 +184,17 @@ describe('jefe del departamento', function () {
         $drawer->call('applyChosen')->assertNotDispatched('reanalysis-adjusted');
 
         expect(lastToastOf($drawer)['title'])->toBe('No se aplicó ninguna')
-            ->and(lastToastOf($drawer)['description'])->toEndWith('L-80»: Cambió desde que la elegiste (era «Cambiar el salón del grupo A: '.$this->world->groups['A']->sessions()->first()->room->code.' → L-70»); revísala y vuelve a elegirla.')
+            ->and(lastToastOf($drawer)['description'])->toEndWith('L-80»: Cambió desde que la eligió (era «Cambiar el salón del grupo A: '.$this->world->groups['A']->sessions()->first()->room->code.' → L-70»); revísela y vuelva a elegirla.')
             ->and(GroupSession::query()->where('group_id', $this->a->id)->value('room_id'))->toBe($before)
             ->and($drawer->get('chosen'))->toBe([])
-            ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$roomKey}\"] [data-testid=\"suggestion-changed\"]")))->toStartWith('Cambió desde que la elegiste (era «Cambiar el salón del grupo A: ');
+            ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$roomKey}\"] [data-testid=\"suggestion-changed\"]")))->toStartWith('Cambió desde que la eligió (era «Cambiar el salón del grupo A: ');
 
         $drawer = chosenDrawer($this->jefe, $this->world)->set('chosen', [$this->expandKey]);
         $this->a->update(['capacity' => 45]);
         $drawer->call('cancelEdit');
 
         expect($drawer->get('chosen'))->toBe([])
-            ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$this->expandKey}\"] [data-testid=\"suggestion-changed\"]")))->toBe('Cambió desde que la elegiste; revísala y vuelve a elegirla.');
+            ->and(textOf(domOf($drawer)->querySelector("[data-key=\"{$this->expandKey}\"] [data-testid=\"suggestion-changed\"]")))->toBe('Cambió desde que la eligió; revísela y vuelva a elegirla.');
     });
 
     it('F-06: después de aplicar el lote vienen marcadas las que siguen pudiéndose aplicar, y la cuenta dice cuántas', function () {
@@ -284,7 +284,7 @@ describe('jefe del departamento', function () {
         $drawer = chosenDrawer($this->jefe, $this->world)->set('chosen', [$this->expandKey, $this->closeKey])->call('edit', $this->expandKey);
 
         expect($drawer->get('chosen'))->toBe([$this->closeKey])
-            ->and(chosenCheckbox($drawer, $this->expandKey)->getAttribute('title'))->toBe('La estás editando: aplícala con su «Aplicar».')
+            ->and(chosenCheckbox($drawer, $this->expandKey)->getAttribute('title'))->toBe('La está editando: aplíquela con su «Aplicar».')
             ->and(textOf(chosenApplyButton($drawer)))->toBe('Aplicar la elegida');
     });
 

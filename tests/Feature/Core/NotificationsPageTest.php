@@ -97,7 +97,7 @@ it('sin notificaciones, o sin ninguna sin leer, lo dice', function () {
 
     Livewire::actingAs($ana)->test('core::pages.notifications')
         ->set('filter', 'sin-leer')
-        ->assertSee('No tienes notificaciones sin leer');
+        ->assertSee('No tiene notificaciones sin leer');
 });
 
 it('marca todas como leídas, también las de otras páginas, y no toca las de otros', function () {
@@ -146,7 +146,7 @@ it('no abre la notificación de otro usuario', function () {
         ->call('open', $beto->notifications()->value('id'))
         ->assertNoRedirect();
 
-    expect(lastToastOf($component)['title'])->toBe('Esa notificación no es tuya.')
+    expect(lastToastOf($component)['title'])->toBe('Esa notificación no es suya.')
         ->and($beto->unreadNotifications()->count())->toBe(1);
 });
 

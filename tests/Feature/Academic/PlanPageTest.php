@@ -152,7 +152,7 @@ describe('admin', function () {
         expect(textOf($page->querySelector('[data-testid="chain-info"]')))->toBe('')
             ->and($page->querySelector('[data-testid="chain-info"]')->getAttribute('aria-live'))->toBe('polite')
             ->and($page->querySelector('[data-testid="selection-bar"]')->hasAttribute('data-shown'))->toBeFalse()
-            ->and(textOf($page->documentElement))->not->toContain('Toca una materia', 'Toca una cadena');
+            ->and(textOf($page->documentElement))->not->toContain('Toque una materia', 'Toque una cadena');
 
         expect(domOf($component->call('focusChain', 0))->querySelector('[data-testid="selection-bar"]')->hasAttribute('data-shown'))->toBeTrue();
     });
@@ -499,7 +499,7 @@ describe('lugar en la retícula', function () {
             ->set(['semester' => '2', 'specialty_id' => $this->networks->id])
             ->call('savePlacement', $this->integralRow->id)
             ->assertHasErrors('specialty_id')
-            ->assertSee('La especialidad ISIC-RCS-2020 está inactiva: actívala antes de ponerle materias.')
+            ->assertSee('La especialidad ISIC-RCS-2020 está inactiva: actívela antes de ponerle materias.')
             ->set(['semester' => 'tres', 'specialty_id' => ''])
             ->call('savePlacement', $this->integralRow->id)
             ->assertHasErrors(['semester' => 'integer']);
@@ -669,7 +669,7 @@ describe('agregar materia', function () {
         $component->call('openAdd', 3)->assertSet('showAdd', true)->assertSet('addSemester', '3');
         $modal = domOf($component)->querySelector('[data-testid="add-modal"]');
 
-        expect(textOf($modal))->toContain('Agregar materia al semestre 3', 'Busca entre las 10 materias del catálogo.', 'Escribe al menos dos letras de la clave o del nombre.')
+        expect(textOf($modal))->toContain('Agregar materia al semestre 3', 'Busque entre las 10 materias del catálogo.', 'Escriba al menos dos letras de la clave o del nombre.')
             ->and(optionLabelsOf($modal->querySelector('[data-testid="add-semester"]')))->toBe(['1', '2', '3', '4'])
             ->and(optionLabelsOf($modal->querySelector('[data-testid="add-specialty"]')))->toBe(['Ninguna (tronco común)', 'Ingeniería de Software', 'Redes y Ciberseguridad']);
     });
@@ -693,7 +693,7 @@ describe('agregar materia', function () {
         expect($rows())->toBe(['BDD-2402 Bases de Datos No Relacionales Sistemas y Computación 2-3-5'])
             ->and(textOf(domOf($component)->querySelector('[data-testid="catalog-count"]')))->toBe('1 coincidencia');
 
-        $component->set('addSearch', 'b')->assertSee('Escribe al menos dos letras de la clave o del nombre.')
+        $component->set('addSearch', 'b')->assertSee('Escriba al menos dos letras de la clave o del nombre.')
             ->set('addSearch', '100%')->assertSee('Ninguna materia coincide.');
     });
 
@@ -762,14 +762,14 @@ describe('agregar materia', function () {
             ->call('openAdd', 2)
             ->call('place')
             ->assertHasErrors(['addSubjectId' => 'required'])
-            ->assertSee('Elige una materia del catálogo.')
+            ->assertSee('Elija una materia del catálogo.')
             ->call('pick', $this->fundamentals->id)
             ->call('place')
             ->assertHasErrors('addSubjectId')
             ->assertSee('AEF-1031 ya está en la retícula de este plan, en el semestre 3.')
             ->call('pick', $this->oldDatabases->id)
             ->call('place')
-            ->assertSee('IFD-1005 está inactiva en el catálogo: actívala antes de ponerla en una retícula.')
+            ->assertSee('IFD-1005 está inactiva en el catálogo: actívela antes de ponerla en una retícula.')
             ->call('pick', $this->databases->id)
             ->set('addSemester', '5')
             ->call('place')
@@ -1067,7 +1067,7 @@ describe('seriación', function () {
             ->call('select', $this->integralRow->id)
             ->call('addPrerequisite')
             ->assertHasErrors(['prerequisite_subject_id' => 'required'])
-            ->assertSee('Elige una materia de esta retícula.')
+            ->assertSee('Elija una materia de esta retícula.')
             ->call('pickRequisite', $this->calculus->id)
             ->call('addPrerequisite')
             ->assertHasErrors('prerequisite_subject_id')

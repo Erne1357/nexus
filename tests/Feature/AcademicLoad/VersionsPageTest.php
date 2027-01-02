@@ -342,10 +342,10 @@ describe('la línea y la versión elegida', function () {
         }
 
         // Lo de otra carga, de otro tipo, fallido o de antes de la versión no cuenta.
-        versionsNotice('database', title: 'Cambiaron tus grupos en la carga de Sistemas y Computación');
+        versionsNotice('database', title: 'Cambiaron sus grupos en la carga de Sistemas y Computación');
         versionsNotice('mail', status: MailStatus::Failed);
         versionsNotice('mail', at: '2027-06-26 13:00');
-        MailLog::factory()->create(['kind' => 'ProposalReturned', 'subject' => 'Cambiaron tus grupos en la carga de Ciencias Básicas', 'sent_at' => CarbonImmutable::parse('2027-06-26 14:00', 'America/Ciudad_Juarez')]);
+        MailLog::factory()->create(['kind' => 'ProposalReturned', 'subject' => 'Cambiaron sus grupos en la carga de Ciencias Básicas', 'sent_at' => CarbonImmutable::parse('2027-06-26 14:00', 'America/Ciudad_Juarez')]);
 
         versionsPageAs($this->jefe)->call('openAffected')->assertSee($text);
     })->with([
@@ -354,6 +354,13 @@ describe('la línea y la versión elegida', function () {
         'solo correo: los docentes no tienen cuenta' => [['mail'], 'Lo que se le avisó a cada docente afectado, por correo.'],
         'ninguno' => [[], 'Lo que cambió para cada docente afectado. No ha salido ningún aviso por la campana ni por correo.'],
     ]);
+
+    it('RA-06: el aviso al docente que salió con el título de tú de antes de ADR-0046 sigue contando en la campana y el correo', function () {
+        versionsNotice('database', title: 'Cambiaron tus grupos en la carga de Ciencias Básicas');
+        versionsNotice('mail', title: 'Cambiaron tus grupos en la carga de Ciencias Básicas');
+
+        versionsPageAs($this->jefe)->call('openAffected')->assertSee('Lo que se le avisó a cada docente afectado, por la campana y el correo.');
+    });
 
     it('RA-06: el resumen dice «Se avisó a» solo si el aviso ya salió y «Por avisar a» si no, con el mismo criterio que el drawer (ensayo 8.11, F-04)', function (array $notices, string $label, string $other, string $careersNote) {
         foreach ($notices as [$channel, $title]) {

@@ -183,7 +183,7 @@ new class extends Component
             $this->authorize('setCapacity', $group);
 
             if (! ctype_digit(trim($this->capacity))) {
-                $this->addError('capacity', 'Escribe un número entero de lugares.');
+                $this->addError('capacity', 'Escriba un número entero de lugares.');
 
                 return;
             }
@@ -219,7 +219,7 @@ new class extends Component
         }
 
         if ($needsReason && trim($this->reason) === '') {
-            $this->addError('reason', $this->removing ? 'Escribe el motivo para quitar al docente.' : 'Escribe por qué no eliges al primer lugar.');
+            $this->addError('reason', $this->removing ? 'Escriba el motivo para quitar al docente.' : 'Escriba por qué no elige al primer lugar.');
 
             return;
         }

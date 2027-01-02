@@ -185,7 +185,7 @@ final class Builder
         foreach ($this->queue as $index => $group) {
             if ($clock() >= $deadline) {
                 $timedOut = true;
-                $reason = "Se acabó el tiempo límite de la corrida ({$this->input->timeLimitSeconds} s) antes de llegar a este grupo; vuelve a correr con más tiempo.";
+                $reason = "Se acabó el tiempo límite de la corrida ({$this->input->timeLimitSeconds} s) antes de llegar a este grupo; vuelva a correr con más tiempo.";
 
                 foreach (array_slice($this->queue, $index) as $left) {
                     $unscheduled[$left['id']] = [$left['failure'] ?? $reason];

@@ -89,14 +89,14 @@ it('IN-03: el docente ve su ficha, las cifras, Hoy, Atención, su semana, el per
         ->assertSee('Siguiente · en 3 h 50 min')
         ->assertSeeHtml('data-testid="summary-attention"')
         ->assertSeeHtml('data-testid="summary-week"')
-        ->assertSee('Tu semana')
+        ->assertSee('Su semana')
         ->assertSeeHtml('data-testid="summary-planning"')
         ->assertSee('En preparación')
         ->assertSee('Estructura de Datos')
-        ->assertSee('Tu experiencia académica')
+        ->assertSee('Su experiencia académica')
         ->assertSee('Disponible en todo el horario.')
-        ->assertSee('Si algo cambió, avísale a tu jefe de departamento.')
-        ->assertSee('Tu acceso')
+        ->assertSee('Si algo cambió, avise a su jefe de departamento.')
+        ->assertSee('Su acceso')
         ->assertSee('PEAL800101XX1')
         ->assertSee('Cambiar contraseña');
 });
@@ -106,7 +106,7 @@ it('IN-03 (MN-12): en /mi-puesto el encabezado lleva el subtítulo del docente y
 
     $this->get('/mi-puesto')
         ->assertOk()
-        ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.')
+        ->assertSee('Sus clases de hoy, su carga y lo que necesita su atención.')
         ->assertSee('data-testid="teacher-summary"', false)
         ->assertDontSee('role-block', false);
 });
@@ -115,9 +115,9 @@ it('sin ficha de docente: el aviso y «Tu acceso»', function () {
     $this->teacher->update(['user_id' => null]);
 
     tsumPanel($this->user)
-        ->assertSee('Todavía no encontramos tu ficha de docente.')
-        ->assertSee('Pídele a tu jefe de departamento que la revise.')
-        ->assertSee('Tu acceso')
+        ->assertSee('Todavía no encontramos su ficha de docente.')
+        ->assertSee('Pida a su jefe de departamento que la revise.')
+        ->assertSee('Su acceso')
         ->assertSee('PEAL800101XX1')
         ->assertDontSeeHtml('data-testid="summary-tiles"');
 });
@@ -146,7 +146,7 @@ it('Review Focus 4: nunca aparece nada de otro docente (grupos, materias, rangos
         ->assertDontSee('Materia Ajena Dos')
         ->assertDontSee('Experiencia Ajena')
         ->assertDontSee('Óscar Nájera')
-        ->assertDontSee('Tu turno')
+        ->assertDontSee('Su turno')
         ->assertSee('Disponible en todo el horario.')
         ->assertSee('Sin experiencia académica registrada.');
 });
@@ -172,13 +172,13 @@ it('la experiencia muestra 6 y «y N más» despliega el resto en el lugar', fun
 it('con selección viva sale el turno en Atención; sin ella, no', function () {
     tsumGroup($this->planning, 'A', [[1, '07:00', '09:00']]);
 
-    tsumPanel($this->user)->assertDontSee('Tu turno');
+    tsumPanel($this->user)->assertDontSee('Su turno');
 
     $selection = Selection::factory()->create(['term_id' => $this->planning->id, 'department_id' => $this->dept->id, 'status' => SelectionStatus::Published]);
     SelectionEntry::factory()->create(['selection_id' => $selection->id, 'teacher_id' => $this->teacher->id, 'position' => 14, 'slot_starts_at' => '2026-12-08 10:30', 'slot_ends_at' => '2026-12-08 11:00']);
 
     tsumPanel($this->user)
-        ->assertSee('Tu turno: martes 8 de diciembre, 10:30–11:00')
+        ->assertSee('Su turno: martes 8 de diciembre, 10:30–11:00')
         ->assertSee('Lugar 14 de 1')
         ->assertSee('Ir a la oferta')
         ->assertSee('Selección en curso');
@@ -204,13 +204,13 @@ it('un jefe que también es docente ve el tablero con el perfil de docente y lo 
     actingAsRole($boss, Role::JefeDepartamento);
     Livewire::test('core::pages.home')
         ->assertDontSeeHtml('data-testid="teacher-summary"')
-        ->assertSee('Validas los catálogos');
+        ->assertSee('Usted valida los catálogos');
 
     actingAsRole($boss, Role::Docente);
     Livewire::test('core::pages.home')
         ->assertSeeHtml('data-testid="teacher-summary"')
         ->assertSee('Laura Pérez')
-        ->assertDontSee('Validas los catálogos');
+        ->assertDontSee('Usted valida los catálogos');
 });
 
 it('el alumno sigue viendo su tablero y no el del docente', function () {

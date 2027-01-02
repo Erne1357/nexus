@@ -131,7 +131,7 @@ new #[Title('Avance de validación')] class extends Component
         $catalogs = array_values(array_filter(array_map(fn (string $value): ?Catalog => Catalog::tryFrom($value), $this->toOpen)));
 
         if ($catalogs === []) {
-            $this->addError('toOpen', 'Marca al menos un catálogo.');
+            $this->addError('toOpen', 'Marque al menos un catálogo.');
 
             return;
         }

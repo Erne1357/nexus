@@ -359,7 +359,7 @@ describe('constrain()', function () {
         $grouped = $probe->newQuery()->where(fn (Builder $query) => $query->where('campus_id', $this->f['c1'])->orWhere('campus_id', $this->f['c3']));
 
         expect(fn () => $actor->constrain($loose, FakePermission::ViewCampus, probeColumns()))
-            ->toThrow(LogicException::class, 'Agrupa tus condiciones con OR en un where(function …) antes de llamar a constrain()')
+            ->toThrow(LogicException::class, 'Agrupe sus condiciones con OR en un where(function …) antes de llamar a constrain()')
             ->and($actor->constrain($grouped, FakePermission::ViewCampus, probeColumns())->count())->toBe($expected);
     })->with([
         'un nombramiento sin campus: solo C1, no C3 (desactivado)' => ['jefe', 45],

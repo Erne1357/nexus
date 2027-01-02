@@ -263,7 +263,7 @@ describe('coordinador', function () {
         $page = proposalPageAs($this->coordinator)->call('confirmSubmit')->call('submit');
 
         expect($this->proposal->fresh()->status)->toBe(ProposalStatus::Draft)
-            ->and(lastToastOf($page)['description'])->toContain('Pide al menos un grupo');
+            ->and(lastToastOf($page)['description'])->toContain('Pida al menos un grupo');
     });
 
     it('arma la propuesta al entrar si todavía no existe', function () {
@@ -769,7 +769,7 @@ describe('segunda crítica con volumen', function () {
             ->assertSee('Los grupos solicitados van de 0 a 30.');
 
         $page->call('saveCell', $this->networks->id, 'requested_groups', 'abc')
-            ->assertSee('Escribe un número entero.');
+            ->assertSee('Escriba un número entero.');
 
         $page->call('saveCell', $this->networks->id, 'requested_groups', '2')
             ->assertDontSeeHtml('data-testid="cell-error-SCD-1015-requested_groups"');

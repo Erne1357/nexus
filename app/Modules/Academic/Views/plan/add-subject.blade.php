@@ -11,7 +11,7 @@
 <div class="space-y-4">
     <header class="pe-8">
         <h2 id="add-title" class="text-xl font-bold leading-tight">Agregar materia al semestre <span class="font-mono">{{ $addSemester }}</span></h2>
-        <p class="mt-1 text-neutral">Busca entre las <span class="font-mono">{{ number_format($catalog['total']) }}</span> materias del catálogo.</p>
+        <p class="mt-1 text-neutral">Busque entre las <span class="font-mono">{{ number_format($catalog['total']) }}</span> materias del catálogo.</p>
     </header>
 
     <div class="space-y-2">
@@ -26,7 +26,7 @@
         />
 
         @if (! $catalog['searched'])
-            <p class="text-sm text-neutral">Escribe al menos dos letras de la clave o del nombre.</p>
+            <p class="text-sm text-neutral">Escriba al menos dos letras de la clave o del nombre.</p>
         @elseif ($catalog['subjects'] === [])
             <p class="rounded-box border border-base-300 px-3 py-2.5 text-neutral">Ninguna materia coincide.</p>
         @else

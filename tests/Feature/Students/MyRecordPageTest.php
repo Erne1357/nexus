@@ -38,7 +38,7 @@ it('AC-15: el alumno ve sus datos escolares y su acceso, con el enlace para camb
         ->assertSee('Campus II')
         ->assertSee('Activo')
         ->assertSee('l21110001@cdjuarez.tecnm.mx')
-        ->assertSee('Entras con tu NIP del SII')
+        ->assertSee('Entra con su NIP del SII')
         ->assertSee(route('user-password.edit'))
         ->assertDontSee('Beto Ruiz')
         ->assertDontSee('21110002');
@@ -48,8 +48,8 @@ it('AC-15: al cambiar su NIP la portada ya no dice que entra con él', function 
     $this->user->forceFill(['password_origin' => PasswordOrigin::User])->save();
 
     Livewire::actingAs($this->user)->test('students::pages.my-record')
-        ->assertDontSee('Entras con tu NIP del SII')
-        ->assertSee('Ya no entras con tu NIP del SII');
+        ->assertDontSee('Entra con su NIP del SII')
+        ->assertSee('Ya no entra con su NIP del SII');
 });
 
 it('AC-15: «Mis datos» aparece en el menú del alumno, que no ve el calendario del periodo en Inicio', function () {

@@ -315,7 +315,7 @@ describe('recordar', function () {
 
         progressPage()->call('remind', $this->sis->id);
 
-        Notification::assertSentTo($this->jefeSis, CatalogReviewsPending::class, fn (CatalogReviewsPending $notice) => $notice->message($this->jefeSis)->title === 'Recordatorio: te faltan catálogos por validar');
+        Notification::assertSentTo($this->jefeSis, CatalogReviewsPending::class, fn (CatalogReviewsPending $notice) => $notice->message($this->jefeSis)->title === 'Recordatorio: le faltan catálogos por validar');
         expect(Activity::query()->where('event', 'reminded')->sole()->properties->has('campuses'))->toBeFalse();
     });
 

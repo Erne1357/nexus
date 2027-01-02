@@ -242,7 +242,7 @@ trait EditsGroupSchedule
             'hours' => WeekGrid::hours($minutes),
             'kinds' => [[SessionKind::Teoria, 'o-book-open'], [SessionKind::Practica, 'o-beaker'], [SessionKind::Virtual, 'o-computer-desktop']],
             'summaries' => array_map(fn (array $row): string => $row['days'] === []
-                ? 'Marca los días de este horario'
+                ? 'Marque los días de este horario'
                 : mb_ucfirst(Minutes::dayList($row['days'])).' de '.WeekGrid::clock($row['starts_at']).' a '.WeekGrid::clock($row['ends_at']).' · '.$row['kind']->label(), $typed),
             'rowRooms' => array_map(fn (array $row): ?string => $row['room_id'] === null ? null : ($rooms[$row['room_id']] ?? null), $typed),
             'starts' => array_values(array_unique([...$panel['grid']['starts'], ...array_column($this->saved['rows'], 'starts_at')])),

@@ -54,7 +54,7 @@ it('fuera de su turno no puede tomar grupos', function () {
 
     $errors = pickSelectionErrors(fn () => pickSelectionGroupFor($later, $this->group, $this->room));
 
-    expect($errors['group'])->toBe(['No es tu turno.'])
+    expect($errors['group'])->toBe(['No es su turno.'])
         ->and($this->group->fresh()->teacher_id)->toBeNull()
         ->and(GroupTeacherAssignment::query()->count())->toBe(0);
 });
@@ -128,7 +128,7 @@ it('sin salón solo se toma cuando no hay ninguno elegible', function () {
     $errors = pickSelectionErrors(fn () => pickSelectionGroupFor($this->teacher, $this->group, null));
     $lab = $this->world->group('L', [[2, '09:00', '10:00']], space: RequiredSpace::Laboratorio);
 
-    expect($errors['room'])->toBe(['Elige un salón para el grupo.'])
+    expect($errors['room'])->toBe(['Elija un salón para el grupo.'])
         ->and(pickSelectionGroupFor($this->teacher, $lab, null)->exists)->toBeTrue()
         ->and($lab->fresh()->teacher_id)->toBe($this->teacher->id);
 });
@@ -159,7 +159,7 @@ it('no suelta un grupo que no es suyo', function () {
 
     $errors = pickSelectionErrors(fn () => app(ReleaseSelectionGroup::class)->handle($this->world->selection, $this->teacher, $this->group, $this->teacher->user));
 
-    expect($errors['group'])->toBe(['Ese grupo no es tuyo.'])
+    expect($errors['group'])->toBe(['Ese grupo no es suyo.'])
         ->and($this->group->fresh()->teacher_id)->toBe($peer->id);
 });
 
@@ -171,8 +171,8 @@ it('después de terminar ya no puede tomar ni soltar', function () {
     $pick = pickSelectionErrors(fn () => pickSelectionGroupFor($this->teacher, $other, $this->world->room('A3')));
     $release = pickSelectionErrors(fn () => app(ReleaseSelectionGroup::class)->handle($this->world->selection, $this->teacher, $this->group, $this->teacher->user));
 
-    expect($pick['group'])->toBe(['Ya terminaste tu carga: solo tu jefe de departamento o el JPD la cambian.'])
-        ->and($release['group'])->toBe(['Ya terminaste tu carga: solo tu jefe de departamento o el JPD la cambian.'])
+    expect($pick['group'])->toBe(['Ya terminó su carga: solo su jefe de departamento o el JPD la cambian.'])
+        ->and($release['group'])->toBe(['Ya terminó su carga: solo su jefe de departamento o el JPD la cambian.'])
         ->and($this->group->fresh()->teacher_id)->toBe($this->teacher->id)
         ->and($other->fresh()->teacher_id)->toBeNull();
 });
@@ -216,7 +216,7 @@ it('fuera de su turno no suelta su grupo', function () {
 
     $errors = pickSelectionErrors(fn () => app(ReleaseSelectionGroup::class)->handle($this->world->selection, $this->teacher, $this->group, $this->teacher->user));
 
-    expect($errors['group'])->toBe(['No es tu turno.'])
+    expect($errors['group'])->toBe(['No es su turno.'])
         ->and($this->group->fresh()->teacher_id)->toBe($this->teacher->id)
         ->and(GroupSession::query()->where('group_id', $this->group->id)->whereNotNull('room_id')->count())->toBe(2);
 });
@@ -226,7 +226,7 @@ it('no suelta un grupo que le asignó el jefe', function () {
 
     $errors = pickSelectionErrors(fn () => app(ReleaseSelectionGroup::class)->handle($this->world->selection, $this->teacher, $this->group, $this->teacher->user));
 
-    expect($errors['group'])->toBe(['Solo puedes eliminar la selección de los grupos que tomaste en la orden de selección.'])
+    expect($errors['group'])->toBe(['Solo puede eliminar la selección de los grupos que tomó en la orden de selección.'])
         ->and($this->group->fresh()->teacher_id)->toBe($this->teacher->id);
 });
 

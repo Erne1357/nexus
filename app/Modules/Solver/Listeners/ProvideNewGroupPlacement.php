@@ -22,7 +22,7 @@ final class ProvideNewGroupPlacement
             $placement = $this->slots->place($event->load, $event->spec);
         } catch (Throwable $exception) {
             report($exception);
-            $placement = new NewGroupPlacement([], reasons: ['El motor falló al buscar el lugar y ya quedó registrado: vuelve a intentar o ábrelo en Horarios.']);
+            $placement = new NewGroupPlacement([], reasons: ['El motor falló al buscar el lugar y ya quedó registrado: vuelva a intentar o ábralo en Horarios.']);
         }
 
         $event->providePlacement($placement);

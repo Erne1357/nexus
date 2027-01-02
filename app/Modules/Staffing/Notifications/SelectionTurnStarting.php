@@ -44,7 +44,7 @@ final class SelectionTurnStarting extends SelectionTeacherNotice implements HasM
     {
         return new NotificationMessage(
             title: $this->title(),
-            body: 'Tu turno es a las '.$this->startsAt->setTimezone(SelectionSlots::TIMEZONE)->format('H:i').'.',
+            body: 'Su turno es a las '.$this->startsAt->setTimezone(SelectionSlots::TIMEZONE)->format('H:i').'.',
             icon: 'o-clock',
             route: 'staffing.offer',
             termId: $this->termId,
@@ -56,21 +56,21 @@ final class SelectionTurnStarting extends SelectionTeacherNotice implements HasM
     public function toMail(object $notifiable): MailMessage
     {
         $start = $this->startsAt->setTimezone(SelectionSlots::TIMEZONE)->format('G:i');
-        $until = $this->endsAt === null ? '' : ' y tienes hasta las '.$this->endsAt->setTimezone(SelectionSlots::TIMEZONE)->format('G:i');
+        $until = $this->endsAt === null ? '' : ' y tiene hasta las '.$this->endsAt->setTimezone(SelectionSlots::TIMEZONE)->format('G:i');
 
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting(self::greetingFor($notifiable))
             ->line($this->started
-                ? "Empezó tu turno de selección: arrancó a las {$start}{$until}. Elige tus grupos y su salón en «Oferta Académica»."
-                : "Tu turno de selección empieza en 10 minutos, a las {$start}{$until}. Abre «Oferta Académica» para tener a la mano los grupos libres.")
-            ->line('Cuando tengas tus grupos, usa «Terminar mi carga».')
+                ? "Empezó su turno de selección: arrancó a las {$start}{$until}. Elija sus grupos y su salón en «Oferta Académica»."
+                : "Su turno de selección empieza en 10 minutos, a las {$start}{$until}. Abra «Oferta Académica» para tener a la mano los grupos libres.")
+            ->line('Cuando tenga sus grupos, use «Terminar mi carga».')
             ->action('Abrir Oferta Académica', route('staffing.offer'));
     }
 
     private function title(): string
     {
-        return $this->started ? 'Empieza tu turno de selección' : 'Tu turno empieza en 10 minutos';
+        return $this->started ? 'Empieza su turno de selección' : 'Su turno empieza en 10 minutos';
     }
 }

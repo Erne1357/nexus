@@ -89,7 +89,7 @@
 
                             @if ($needsReason)
                                 <div class="grid gap-2" data-testid="reason-form">
-                                    <p class="text-sm">@if ($removing) Escribe el motivo para quitar al docente. @else <b>{{ $chosen['name'] }}</b> {{ $chosen['position'] === null ? 'no está en el ranking' : "ocupa el lugar {$chosen['position']} de {$chosen['size']}" }}. Escribe por qué no eliges al primer lugar <span class="font-mono">(HC-16)</span>. @endif</p>
+                                    <p class="text-sm">@if ($removing) Escriba el motivo para quitar al docente. @else <b>{{ $chosen['name'] }}</b> {{ $chosen['position'] === null ? 'no está en el ranking' : "ocupa el lugar {$chosen['position']} de {$chosen['size']}" }}. Escriba por qué no elige al primer lugar <span class="font-mono">(HC-16)</span>. @endif</p>
                                     <x-textarea label="Motivo" wire:model="reason" rows="2" data-testid="reason-input" />
                                     @error('assignment') <p class="text-sm text-error" role="alert">{{ $message }}</p> @enderror
                                 </div>
@@ -104,7 +104,7 @@
                                     <div class="grid gap-3 border-t border-base-300 px-3 py-3">
                                         @if ($canRank)
                                             @if ($top === [])
-                                                <p class="rounded-box border border-dashed border-base-300 px-3 py-4 text-center text-sm text-neutral" data-testid="ranking-empty">Sin ranking: busca a un docente abajo.</p>
+                                                <p class="rounded-box border border-dashed border-base-300 px-3 py-4 text-center text-sm text-neutral" data-testid="ranking-empty">Sin ranking: busque a un docente abajo.</p>
                                             @else
                                                 <ul class="divide-y divide-base-300 overflow-hidden rounded-box border border-base-300" role="radiogroup" aria-label="Docentes sugeridos" data-testid="ranking-list">
                                                     @foreach ($top as $row)

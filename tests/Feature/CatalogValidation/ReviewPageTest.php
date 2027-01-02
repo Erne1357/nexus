@@ -146,7 +146,7 @@ describe('quién entra', function () {
     })->with(['admin', 'subdirección']);
 
     it('sin ?department=, admin y Subdirección eligen un departamento', function () {
-        reviewPage(User::factory()->admin()->create())->assertOk()->assertSee('Elige un departamento');
+        reviewPage(User::factory()->admin()->create())->assertOk()->assertSee('Elija un departamento');
     });
 });
 
@@ -228,7 +228,7 @@ describe('tablero', function () {
         reviewPage()
             ->assertSeeHtml('data-testid="card-rooms"')
             ->assertSee('Todos los campus')
-            ->assertDontSee('Elige un campus');
+            ->assertDontSee('Elija un campus');
     });
 
     it('con varios puestos responde al perfil activo: como coordinador no entra', function () {
@@ -277,7 +277,7 @@ describe('tablero', function () {
 
         reviewPage($this->escolares)
             ->call('confirm', 'validate', 'subjects')
-            ->assertSee('Vas a validar')
+            ->assertSee('Va a validar')
             ->call('confirmed')
             ->assertHasNoErrors();
 
@@ -420,7 +420,7 @@ describe('corregir desde el drawer', function () {
             ->set('name', 'Otro nombre')
             ->call('save')
             ->assertHasErrors('status')
-            ->assertSee('reábrela para corregir u observar');
+            ->assertSee('reábrala para corregir u observar');
 
         expect($this->subject->fresh()->name)->toBe('Programación Orientada a Objetos');
     });
@@ -531,11 +531,11 @@ describe('observaciones', function () {
             ->set('name', 'Programación Orientada a Objetos I')
             ->set($draft)
             ->call('save')
-            ->assertHasErrors([$field => 'Agrega la observación o quítala antes de guardar.'])
+            ->assertHasErrors([$field => 'Agregue la observación o quítela antes de guardar.'])
             ->assertDispatched('pending-flag', field: $field)
             ->assertSet('showDrawer', true)
             ->assertSet('editingId', $this->subject->id)
-            ->assertSee('Agrega la observación o quítala antes de guardar.');
+            ->assertSee('Agregue la observación o quítela antes de guardar.');
 
         expect($this->subject->fresh()->name)->toBe('Programación Orientada a Objetos')
             ->and(CatalogReviewMark::query()->where('record_id', $this->subject->id)->exists())->toBeFalse()
@@ -598,7 +598,7 @@ describe('acciones de fila', function () {
         reviewPage($this->escolares, ['catalogo' => 'subjects'])
             ->assertDontSeeHtml("wire:click=\"toggleActive('{$this->subject->id}')\"")
             ->assertDontSeeHtml('data-testid="flag-SCD-1027"')
-            ->assertSee('La revisión ya está validada: reábrela para observar.');
+            ->assertSee('La revisión ya está validada: reábrala para observar.');
     });
 
     it('las filas de docentes tienen un control habilitado que abre el drawer de observaciones, también en lectura y con la revisión validada', function (string $who) {
@@ -998,23 +998,23 @@ describe('marcas de revisado (CV7)', function () {
             ->set('segment', 'nada')->assertSet('segment', 'por-revisar');
     });
 
-    it('sin nada por revisar la lista abre en «Todos», y «Por revisar» vacío dice «Revisaste los N» con Validar catálogo', function () {
+    it('sin nada por revisar la lista abre en «Todos», y «Por revisar» vacío dice «Revisó los N» con Validar catálogo', function () {
         reviewMarkAll(Catalog::Subjects);
 
         reviewPage($this->escolares, ['catalogo' => 'subjects'])->assertSet('segment', 'todas')->assertSee('SCD-1027');
 
         reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'por-revisar'])
             ->assertSeeHtml('data-testid="all-reviewed"')
-            ->assertSee('Revisaste las 2 materias.')
+            ->assertSee('Revisó las 2 materias.')
             ->assertSeeHtml("wire:click=\"confirm('validate', 'subjects')\"")
             ->assertSeeHtml('data-testid="validate-subjects-done"');
 
         Subject::factory()->create(['code' => 'SCD-1099', 'department_id' => $this->sis->id]);
         reviewMarkAll(Catalog::Subjects);
 
-        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'por-revisar'])->assertSee('Revisaste las 3 materias.');
+        reviewPage($this->escolares, ['catalogo' => 'subjects', 'revision' => 'por-revisar'])->assertSee('Revisó las 3 materias.');
         reviewPage(User::factory()->admin()->create(), ['department' => ReviewOwner::SCHOOL_SERVICES, 'catalogo' => 'subjects', 'revision' => 'por-revisar'])
-            ->assertSee('Revisaste las 3 materias.')->assertSee('Lo valida el jefe del departamento.')
+            ->assertSee('Revisó las 3 materias.')->assertSee('Lo valida el jefe del departamento.')
             ->assertDontSeeHtml('data-testid="validate-subjects-done"');
     });
 
@@ -1097,7 +1097,7 @@ describe('docentes: baja y alta (CV8, CV-S8, CV-S9)', function () {
         expect($teacher->fresh()->is_active)->toBeTrue()
             ->and($teacher->adscriptions()->sole()->department_id)->toBe($this->sis->id)
             ->and(CatalogReviewMark::query()->where('record_id', $teacher->id)->exists())->toBeTrue()
-            ->and(lastToastOf($component)['title'])->toBe('Agregaste a Ricardo Peña Montoya');
+            ->and(lastToastOf($component)['title'])->toBe('Agregó a Ricardo Peña Montoya');
     });
 
     it('CV-S9: dice qué pasa con cada docente que encuentra: ya está, se agrega como adicional o queda como principal', function () {
@@ -1254,7 +1254,7 @@ describe('revisión por registro (opción A)', function () {
             ->assertSee('¿Desasignar a Eduardo Carrasco de Sistemas y Computación?')
             ->assertSee('Sigue como docente de Eléctrica-Electrónica, que pasa a ser su asignación principal.')
             ->call('askDischarge', $mainThere->id)
-            ->assertSee('Sigue como docente de Eléctrica-Electrónica, su asignación principal. Solo deja de aparecer en tu departamento')
+            ->assertSee('Sigue como docente de Eléctrica-Electrónica, su asignación principal. Solo deja de aparecer en este departamento')
             ->call('dischargeTeacher')
             ->assertHasNoErrors();
 
@@ -1278,7 +1278,7 @@ describe('revisión por registro (opción A)', function () {
         Teacher::factory()->create(['institutional_email' => 'ocupado@cdjuarez.tecnm.mx']);
 
         reviewPage($this->jefe, ['catalogo' => 'teachers'])
-            ->call('saveEmail', $teacher->id, '  ')->assertReturned(['saved' => false, 'error' => 'Escribe el usuario de su correo institucional.'])
+            ->call('saveEmail', $teacher->id, '  ')->assertReturned(['saved' => false, 'error' => 'Escriba el usuario de su correo institucional.'])
             ->call('saveEmail', $teacher->id, 'ana@gmail.com')->assertReturned(fn (array $result): bool => $result['saved'] === false && str_contains($result['error'], '@cdjuarez.tecnm.mx'))
             ->call('saveEmail', $teacher->id, 'ocupado')->assertReturned(fn (array $result): bool => $result['saved'] === false && str_contains($result['error'], 'ocupado@cdjuarez.tecnm.mx'))
             ->call('saveEmail', $teacher->id, 'Ana.Torres@CDJUAREZ.tecnm.mx')->assertReturned(['saved' => true, 'error' => null]);

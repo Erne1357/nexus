@@ -18,7 +18,7 @@
         <header class="desktop:col-start-1 desktop:pt-2">
             <h1 class="text-[30px] leading-[1.15] font-bold tracking-[-0.01em] text-balance max-md:text-[26px]">Aviso de privacidad</h1>
             <p class="mt-2.5 max-w-[66ch] text-[15px] text-pretty text-neutral">
-                Cómo trata tus datos personales el Tecnológico Nacional de México (TecNM), al que pertenece el Instituto Tecnológico de Ciudad Juárez. Es el texto oficial, copiado tal cual: primero el aviso simplificado y después el integral.
+                Cómo trata sus datos personales el Tecnológico Nacional de México (TecNM), al que pertenece el Instituto Tecnológico de Ciudad Juárez. Es el texto oficial, copiado tal cual: primero el aviso simplificado y después el integral.
             </p>
             <p class="mt-3 flex items-center gap-1.5 text-sm text-neutral">
                 <x-icon name="o-calendar" class="h-4 w-4 shrink-0" />

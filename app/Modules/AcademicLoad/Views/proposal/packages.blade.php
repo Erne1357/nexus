@@ -107,7 +107,7 @@
                     </div>
 
                     <div class="flex min-w-0 flex-col gap-1">
-                        <span class="{{ $label }}">{{ $mine ? 'Abres' : 'Abre' }}</span>
+                        <span class="{{ $label }}">Abre</span>
                         <span class="{{ $figure }}" data-testid="packages-open-{{ $campusCode }}">{{ $figures['opens'] }}</span>
                         @if ($status)
                             <span @class(['flex items-start gap-1 text-xs font-medium', $statusTone[$status['tone']][1]]) data-testid="packages-status-{{ $campusCode }}">
@@ -126,7 +126,7 @@
     @if ($packages->packages === [])
         <div class="flex flex-wrap items-start gap-x-3 gap-y-3 border-t border-base-300 px-4 py-4 @min-[40rem]:px-5" data-testid="packages-empty">
             <x-icon name="o-rectangle-group" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" />
-            <p class="min-w-0 flex-1 basis-64 text-sm"><span class="font-semibold">Todavía no hay paquetes.</span> <span class="text-neutral">Arma el primero con las materias de 1.º y, si hace falta, alguna de 2.º; luego di cuántos abre {{ $count > 1 ? 'cada campus' : 'el campus' }}.</span></p>
+            <p class="min-w-0 flex-1 basis-64 text-sm"><span class="font-semibold">Todavía no hay paquetes.</span> <span class="text-neutral">Arme el primero con las materias de 1.º y, si hace falta, alguna de 2.º; luego di cuántos abre {{ $count > 1 ? 'cada campus' : 'el campus' }}.</span></p>
             @if ($packagesManageable && $packages->firstSemester !== [])
                 <x-button label="Armar paquete con las materias de 1.º" icon="o-rectangle-group" class="btn-sm btn-outline max-md:min-h-11 max-md:w-full" wire:click="newPackage(true)" spinner="newPackage" data-opener data-testid="packages-first" />
             @endif

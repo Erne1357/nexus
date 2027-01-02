@@ -6,7 +6,7 @@
 <div>
     <x-header title="Personal" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
-            Quién trabaja contigo en Nexus como personal de área de {{ $unit->name }} y qué pestañas usa cada quien.
+            Quién trabaja con usted en Nexus como personal de área de {{ $unit->name }} y qué pestañas usa cada quien.
         </x-slot:subtitle>
     </x-header>
 
@@ -85,7 +85,7 @@
                             <x-input name="findPerson" wire:model.live.debounce.300ms="findPerson" placeholder="Nombre o usuario" aria-label="Filtrar por nombre o usuario" icon="o-magnifying-glass" clearable data-testid="staff-find" />
 
                             @if ($candidates === [])
-                                <p class="text-sm text-neutral" data-testid="staff-found-none">Nadie de tu personal adscrito coincide con «{{ $findPerson }}».</p>
+                                <p class="text-sm text-neutral" data-testid="staff-found-none">Nadie de su personal adscrito coincide con «{{ $findPerson }}».</p>
                             @else
                                 <ul class="max-h-80 divide-y divide-base-300 overflow-y-auto rounded border border-base-300" data-testid="staff-found" aria-label="Personal adscrito">
                                     @foreach ($candidates as $candidate)

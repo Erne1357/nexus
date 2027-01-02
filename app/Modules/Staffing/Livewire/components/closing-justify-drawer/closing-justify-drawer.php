@@ -62,7 +62,7 @@ new class extends Component
     {
         $this->validate(
             ['justification' => ['required', 'string', 'max:500']],
-            ['justification.required' => 'Escribe la justificación, o quítala.'],
+            ['justification.required' => 'Escriba la justificación, o quítela.'],
             ['justification' => 'justificación'],
         );
 

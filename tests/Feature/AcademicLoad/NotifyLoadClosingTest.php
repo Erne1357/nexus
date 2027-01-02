@@ -69,7 +69,7 @@ it('al cerrar en una modalidad que exige visto bueno, avisa a Subdirección', fu
 
     app(CloseLoad::class)->handle($s['load'], $s['jefe']);
 
-    Notification::assertSentTo($s['subdireccion'], LoadAwaitingApproval::class, fn (LoadAwaitingApproval $n) => $n->message($s['subdireccion'])->title === 'La carga de Sistemas y Computación espera tu visto bueno');
+    Notification::assertSentTo($s['subdireccion'], LoadAwaitingApproval::class, fn (LoadAwaitingApproval $n) => $n->message($s['subdireccion'])->title === 'La carga de Sistemas y Computación espera su visto bueno');
     Notification::assertNotSentTo([$s['jefe'], $s['otroJefe'], $s['admin'], $s['proyecto']], LoadAwaitingApproval::class);
 });
 

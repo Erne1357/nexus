@@ -18,7 +18,7 @@
         <x-icon name="o-inbox" class="h-5 w-5 shrink-0 text-neutral" aria-hidden="true" />
         <div class="min-w-0 flex-1">
             <p id="empty-reviews" class="font-semibold">{{ $emptyCount === 1 ? '1 catálogo sin registros' : $emptyCount.' catálogos sin registros' }}</p>
-            <p class="text-sm text-neutral">{{ $emptyReviews->map(fn ($review) => $review->catalog->label())->join(', ', ' y ') }}: no hay nada que revisar. {{ $emptyCount === 1 ? 'Valídalo' : 'Valídalos' }} en un paso.</p>
+            <p class="text-sm text-neutral">{{ $emptyReviews->map(fn ($review) => $review->catalog->label())->join(', ', ' y ') }}: no hay nada que revisar. {{ $emptyCount === 1 ? 'Valídelo' : 'Valídelos' }} en un paso.</p>
         </div>
         <x-button :label="$emptyCount === 1 ? 'Validarlo' : 'Validarlos'" icon="o-check" class="btn-outline btn-sm max-md:h-11 max-md:w-full" wire:click="confirmEmpty" spinner="confirmEmpty" data-testid="validate-empty" />
     </section>
@@ -63,7 +63,7 @@
         @elseif ($progress['schoolServices'])
             <p class="flex items-center gap-2 text-sm font-medium text-success" data-testid="review-lock"><x-icon name="o-lock-open" class="h-4 w-4" aria-hidden="true" />Todo validado: ya no detiene la carga de ningún departamento</p>
         @elseif ($progress['waiting'] > 0)
-            <p class="flex items-start gap-2 text-sm font-medium text-neutral" data-testid="review-lock"><x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />Todo lo tuyo está validado. La carga sale de borrador cuando Servicios Escolares valide materias, planes y carreras.</p>
+            <p class="flex items-start gap-2 text-sm font-medium text-neutral" data-testid="review-lock"><x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />Todo lo suyo está validado. La carga sale de borrador cuando Servicios Escolares valide materias, planes y carreras.</p>
         @else
             <p class="flex items-center gap-2 text-sm font-medium text-success" data-testid="review-lock"><x-icon name="o-lock-open" class="h-4 w-4" aria-hidden="true" />Todo validado: la carga puede salir de borrador</p>
         @endif

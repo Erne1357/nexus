@@ -45,8 +45,8 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements HasMai
     public function message(object $notifiable): NotificationMessage
     {
         return new NotificationMessage(
-            title: 'Tu acceso llega antes de tu turno',
-            body: "Tu acceso a Nexus estará disponible desde las {$this->opensAt()} del {$this->day()}, {$this->minutesBefore} minutos antes de tu turno de selección.",
+            title: 'Su acceso llega antes de su turno',
+            body: "Su acceso a Nexus estará disponible desde las {$this->opensAt()} del {$this->day()}, {$this->minutesBefore} minutos antes de su turno de selección.",
             icon: 'o-clock',
             route: 'staffing.offer',
             termId: $this->termId,
@@ -59,11 +59,11 @@ final class SelectionAccessHeld extends SelectionTeacherNotice implements HasMai
     {
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Corrección: tu acceso a Nexus para la selección de carga')
+            ->subject('Corrección: su acceso a Nexus para la selección de carga')
             ->greeting(self::greetingFor($notifiable))
-            ->line("Te llegó una invitación para entrar a Nexus por la orden de selección de carga de {$this->department}. Esa invitación queda sin efecto: no la uses.")
-            ->line("Tu acceso estará disponible a partir de {$this->minutesBefore} minutos antes de tu turno: tu turno es el {$this->day()} a las {$this->clock($this->startsAt)}, así que podrás entrar desde las {$this->opensAt()}.")
-            ->line('A esa hora te llegarán por correo tu usuario y una contraseña temporal.')
+            ->line("Le llegó una invitación para entrar a Nexus por la orden de selección de carga de {$this->department}. Esa invitación queda sin efecto: no la uses.")
+            ->line("Su acceso estará disponible a partir de {$this->minutesBefore} minutos antes de su turno: su turno es el {$this->day()} a las {$this->clock($this->startsAt)}, así que podrá entrar desde las {$this->opensAt()}.")
+            ->line('A esa hora le llegarán por correo su usuario y una contraseña temporal.')
             ->line('Disculpa la confusión.');
     }
 

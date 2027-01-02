@@ -51,7 +51,7 @@ trait WithModalityScope
 
         return (blank($this->modalidad) ? null : $options->firstWhere('code', $this->modalidad))
             ?? $this->defaultModality($options)
-            ?? abort(403, 'No trabajas en ninguna modalidad activa.');
+            ?? abort(403, 'No trabaja en ninguna modalidad activa.');
     }
 
     /**

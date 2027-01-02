@@ -83,7 +83,7 @@ final class ResetSelectionToDraft
             $selection->setRawAttributes(Selection::query()->lockForUpdate()->findOrFail($selection->getKey())->getAttributes(), sync: true);
 
             if ($selection->status === SelectionStatus::Cancelled) {
-                throw ValidationException::withMessages(['status' => 'La selección está cancelada: no vuelve a borrador; crea una nueva.']);
+                throw ValidationException::withMessages(['status' => 'La selección está cancelada: no vuelve a borrador; cree una nueva.']);
             }
 
             $from = $selection->status;

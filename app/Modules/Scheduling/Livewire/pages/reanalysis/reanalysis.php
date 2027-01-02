@@ -270,7 +270,7 @@ new #[Title('Re-análisis de la carga')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -279,7 +279,7 @@ new #[Title('Re-análisis de la carga')] class extends Component
         $seesLoads = $context->allowsAny(AcademicLoadPermission::LoadView);
 
         if (! $seesLoads && $query->careerIdsFor($context, $modality->getKey()) === []) {
-            $this->message = "No ves la propuesta de ninguna carrera en {$modality->name}.";
+            $this->message = "No ve la propuesta de ninguna carrera en {$modality->name}.";
 
             return;
         }
@@ -305,7 +305,7 @@ new #[Title('Re-análisis de la carga')] class extends Component
         if ($load === null) {
             $this->message = $seesLoads
                 ? "No hay cargas publicadas en {$modality->name} en {$term->name}: el re-análisis empieza con una carga publicada."
-                : "Ninguna carga con materias de tu carrera está publicada en {$modality->name} en {$term->name}.";
+                : "Ninguna carga con materias de su carrera está publicada en {$modality->name} en {$term->name}.";
 
             return;
         }

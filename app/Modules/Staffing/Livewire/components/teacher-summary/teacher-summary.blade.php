@@ -9,9 +9,9 @@
 @endphp
 <div class="space-y-4" data-testid="teacher-summary">
     @if ($summary === null)
-        <x-alert title="Todavía no encontramos tu ficha de docente." description="Pídele a tu jefe de departamento que la revise." icon="o-information-circle" class="alert-info" data-testid="summary-empty" />
+        <x-alert title="Todavía no encontramos su ficha de docente." description="Pida a su jefe de departamento que la revise." icon="o-information-circle" class="alert-info" data-testid="summary-empty" />
         <section class="space-y-3 rounded-box border border-base-300 bg-base-100 p-4 md:p-5" aria-labelledby="summary-access-title" data-testid="summary-access">
-            <h2 id="summary-access-title" class="text-base font-bold">Tu acceso</h2>
+            <h2 id="summary-access-title" class="text-base font-bold">Su acceso</h2>
             <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
                 <dt class="text-neutral">Usuario</dt>
                 <dd class="font-mono font-medium">{{ $user->username }}</dd>
@@ -36,7 +36,7 @@
         @endphp
 
         {{-- Ficha --}}
-        <section class="flex items-start gap-4 rounded-box border border-base-300 bg-base-100 p-4 md:items-center md:p-5" aria-label="Tus datos" data-testid="summary-identity">
+        <section class="flex items-start gap-4 rounded-box border border-base-300 bg-base-100 p-4 md:items-center md:p-5" aria-label="Sus datos" data-testid="summary-identity">
             {{-- CO-04 (1.103): la foto del docente (URL firmada de 2 horas, de lo suyo); sin foto, sus iniciales. --}}
             @if (($photo = \App\Modules\Core\Support\StaffPhotoUrl::for($user, mini: true)) !== null)
                 <img src="{{ $photo }}" alt="" data-testid="summary-photo" class="aspect-3/4 w-[4.5rem] shrink-0 rounded-md border border-base-300 bg-base-200 object-cover object-top md:w-24" />
@@ -78,7 +78,7 @@
         </section>
 
         {{-- Cuatro cifras --}}
-        <section @class(['grid grid-cols-2 overflow-hidden rounded-box border border-base-300 bg-base-100', 'desktop:grid-cols-4' => $tileCount === 4, 'desktop:grid-cols-3' => $tileCount === 3, 'desktop:grid-cols-2' => $tileCount === 2, 'desktop:grid-cols-1' => $tileCount === 1]) aria-label="Tus cifras" data-testid="summary-tiles">
+        <section @class(['grid grid-cols-2 overflow-hidden rounded-box border border-base-300 bg-base-100', 'desktop:grid-cols-4' => $tileCount === 4, 'desktop:grid-cols-3' => $tileCount === 3, 'desktop:grid-cols-2' => $tileCount === 2, 'desktop:grid-cols-1' => $tileCount === 1]) aria-label="Sus cifras" data-testid="summary-tiles">
             <div class="flex flex-col gap-1.5 px-4 py-3.5 md:px-5">
                 <span class="{{ $label }}">Hoy</span>
                 <span class="font-mono text-[26px] font-semibold leading-none tabular-nums" data-testid="tile-today">{{ $today['state'] === 'between_terms' ? '—' : $tiles['today_count'] }}@if ($today['state'] !== 'between_terms') <span class="font-sans text-base font-normal text-neutral">{{ $tiles['today_count'] === 1 ? 'clase' : 'clases' }}</span>@endif</span>
@@ -132,7 +132,7 @@
                         ])) }}.
                     </p>
                 @elseif ($today['state'] === 'none')
-                    <p class="px-4 py-3 md:px-5" data-testid="today-none"><b>Hoy no tienes clases.</b>@if ($today['next'] !== null) <span class="text-neutral">{{ $today['next']['day_label'] }} a las <span class="font-mono">{{ $today['next']['time'] }}</span>, {{ $today['next']['subject'] }}.</span>@endif</p>
+                    <p class="px-4 py-3 md:px-5" data-testid="today-none"><b>Hoy no tiene clases.</b>@if ($today['next'] !== null) <span class="text-neutral">{{ $today['next']['day_label'] }} a las <span class="font-mono">{{ $today['next']['time'] }}</span>, {{ $today['next']['subject'] }}.</span>@endif</p>
                 @else
                     <ol data-testid="today-items">
                         @foreach ($today['items'] as $item)
@@ -236,16 +236,16 @@
                         @else
                             <x-core::status-badge tone="info" label="En preparación" icon="o-clock" />
                         @endif
-                        <a href="{{ $planning['my_load_url'] }}" wire:navigate class="ml-auto inline-flex items-center gap-1 font-medium text-primary">Ver tu carga <x-icon name="o-arrow-right" class="h-4 w-4" aria-hidden="true" /></a>
+                        <a href="{{ $planning['my_load_url'] }}" wire:navigate class="ml-auto inline-flex items-center gap-1 font-medium text-primary">Ver su carga <x-icon name="o-arrow-right" class="h-4 w-4" aria-hidden="true" /></a>
                     </div>
                     <div class="space-y-3 px-4 py-3 md:px-5">
                         @if ($planning['published'] !== [])
                             <p class="flex flex-wrap gap-x-4 text-sm text-neutral" data-testid="planning-published">@include('staffing::shared.published', ['stamps' => $planning['published']])</p>
                         @endif
                         @if (! in_array($planning['badge'], ['published', 'sii'], true))
-                            <p class="text-neutral">Tu jefe de departamento está armando la carga; puede cambiar hasta que se publique.</p>
+                            <p class="text-neutral">Su jefe de departamento está armando la carga; puede cambiar hasta que se publique.</p>
                         @endif
-                        <div class="grid grid-cols-3 overflow-hidden rounded-box border border-base-300" role="group" aria-label="Tus horas de {{ $planning['term_name'] }}" data-testid="planning-hours">
+                        <div class="grid grid-cols-3 overflow-hidden rounded-box border border-base-300" role="group" aria-label="Sus horas de {{ $planning['term_name'] }}" data-testid="planning-hours">
                             <div class="min-w-0 px-3 py-2.5">
                                 <span class="{{ $label }}">{{ $planTile['limit_label'] ?? '' }}</span>
                                 <b class="block font-mono text-[26px] leading-tight">{{ $h['limit'] }}<small class="font-sans text-sm font-normal text-neutral"> h</small></b>
@@ -279,11 +279,11 @@
                             </div>
                         </div>
                     @empty
-                        <p class="border-t border-base-300 px-4 py-3 text-neutral md:px-5" data-testid="planning-empty">Aún no tienes grupos de {{ $planning['term_name'] }}.@if ($planning['badge'] === 'selection') En tu turno los tomas en la oferta.@endif</p>
+                        <p class="border-t border-base-300 px-4 py-3 text-neutral md:px-5" data-testid="planning-empty">Aún no tiene grupos de {{ $planning['term_name'] }}.@if ($planning['badge'] === 'selection') En su turno los toma en la oferta.@endif</p>
                     @endforelse
                     @if ($planning['requests'] !== [])
                         <div class="space-y-1.5 border-t border-base-300 px-4 py-3 md:px-5" data-testid="planning-requests">
-                            <h3 class="{{ $label }}">Tus solicitudes</h3>
+                            <h3 class="{{ $label }}">Sus solicitudes</h3>
                             @foreach ($planning['requests'] as $request)
                                 <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                                     <span class="min-w-0 text-sm">Grupo <span class="font-mono font-semibold">{{ $request['group_code'] }}</span> · {{ $request['subject'] }}</span>
@@ -300,7 +300,7 @@
                 {{-- Experiencia académica --}}
                 <section class="rounded-box border border-base-300 bg-base-100" aria-labelledby="summary-experience-title" data-testid="summary-experience">
                     <div class="flex items-baseline justify-between gap-3 border-b border-base-300 px-4 py-3 md:px-5">
-                        <h2 id="summary-experience-title" class="text-base font-bold">Tu experiencia académica</h2>
+                        <h2 id="summary-experience-title" class="text-base font-bold">Su experiencia académica</h2>
                         <span class="text-sm text-neutral"><span class="font-mono">{{ $experience['total'] }}</span> {{ $experience['total'] === 1 ? 'materia' : 'materias' }}</span>
                     </div>
                     @if ($experience['total'] === 0)
@@ -324,13 +324,13 @@
                 @if ($availability !== null)
                     <section class="rounded-box border border-base-300 bg-base-100" aria-labelledby="summary-availability-title" data-testid="summary-availability">
                         <div class="flex items-baseline justify-between gap-3 border-b border-base-300 px-4 py-3 md:px-5">
-                            <h2 id="summary-availability-title" class="text-base font-bold">Tu disponibilidad</h2>
+                            <h2 id="summary-availability-title" class="text-base font-bold">Su disponibilidad</h2>
                             <span class="text-sm text-neutral">{{ $availability['term_name'] }}</span>
                         </div>
                         <div class="space-y-2 px-4 py-3 md:px-5">
                             @if ($availability['all_available'])
                                 <p><b>Disponible en todo el horario.</b></p>
-                                <p class="text-sm text-neutral">Si algo cambió, avísale a tu jefe de departamento.</p>
+                                <p class="text-sm text-neutral">Si algo cambió, avise a su jefe de departamento.</p>
                             @else
                                 <p class="text-sm text-neutral"><b class="font-mono text-base-content">{{ $availability['available'] }}</b> de <span class="font-mono">{{ $availability['total'] }}</span> h de la cuadrícula disponibles.</p>
                                 <dl class="grid gap-x-4 gap-y-1.5 sm:grid-cols-[auto_1fr]">
@@ -350,7 +350,7 @@
 
                 {{-- Tu acceso (IN-01) --}}
                 <section class="space-y-3 rounded-box border border-base-300 bg-base-100 p-4 md:p-5" aria-labelledby="summary-access-title" data-testid="summary-access">
-                    <h2 id="summary-access-title" class="text-base font-bold">Tu acceso</h2>
+                    <h2 id="summary-access-title" class="text-base font-bold">Su acceso</h2>
                     <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
                         <dt class="text-neutral">Usuario</dt>
                         <dd class="font-mono font-medium">{{ $summary->account['username'] }}</dd>

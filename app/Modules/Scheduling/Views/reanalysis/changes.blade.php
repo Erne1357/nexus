@@ -7,7 +7,7 @@
 <div class="flex min-h-dvh flex-col">
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
-            <h2 id="changes-title" class="text-xl font-bold leading-tight">{{ $mine ? 'Lo que ya cambiaste' : 'Lo que ya cambió' }}</h2>
+            <h2 id="changes-title" class="text-xl font-bold leading-tight">Lo que ya cambió</h2>
             <p class="mt-1 text-sm text-neutral">
                 Contra la versión {{ $load->current_version }}@if ($load->published_at) publicada el {{ $load->published_at->timezone(config('app.timezone'))->translatedFormat('j M Y') }}@endif.
                 Al publicar la {{ $load->current_version + 1 }} se avisa a los afectados.
@@ -18,7 +18,7 @@
 
     <div class="flex-1 px-5 py-2">
         @if ($entries === [])
-            <p class="py-4 text-neutral">{{ $mine ? 'Todavía no cambias nada: puedes cancelar el re-análisis y la carga vuelve a Publicada sin otra versión.' : 'Todavía no cambia nada contra la versión publicada.' }}</p>
+            <p class="py-4 text-neutral">{{ $mine ? 'Usted todavía no cambia nada: puede cancelar el re-análisis y la carga vuelve a Publicada sin otra versión.' : 'Todavía no cambia nada contra la versión publicada.' }}</p>
         @else
             <ul class="grid" data-testid="changes-list">
                 @foreach ($entries as $entry)

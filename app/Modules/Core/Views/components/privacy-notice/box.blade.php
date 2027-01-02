@@ -16,6 +16,6 @@
     </div>
 
     <a href="{{ route('privacy-notice') }}#integral" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 self-start py-1 text-[14px] font-medium text-primary underline decoration-base-300 underline-offset-[3px] hover:decoration-current">
-        <x-icon name="o-arrow-top-right-on-square" class="h-4 w-4" />Lee el aviso integral<span class="sr-only"> (se abre en otra pestaña)</span>
+        <x-icon name="o-arrow-top-right-on-square" class="h-4 w-4" />Lea el aviso integral<span class="sr-only"> (se abre en otra pestaña)</span>
     </a>
 </div>

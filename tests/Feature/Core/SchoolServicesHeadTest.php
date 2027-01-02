@@ -167,9 +167,9 @@ describe('AZ-02: credencial', function () {
         $this->actingAs($this->servicesHead);
 
         Livewire::test('core::pages.home')
-            ->assertSeeInOrder(['Jefe del Departamento de Servicios Escolares', 'Validas cada periodo las materias, los planes de estudio y las carreras de todo el Tec', 'asignas semestre a las materias de la migración del SII'])
+            ->assertSeeInOrder(['Jefe del Departamento de Servicios Escolares', 'Usted valida cada periodo las materias, los planes de estudio y las carreras de todo el Tec', 'asigna semestre a las materias de la migración del SII'])
             ->assertDontSee('Jefe de departamento académico')
-            ->assertDontSee('Validas los catálogos');
+            ->assertDontSee('Usted valida los catálogos');
     });
 
     it('AZ-02: en «Actuando como» su renglón nombra la unidad una sola vez', function () {

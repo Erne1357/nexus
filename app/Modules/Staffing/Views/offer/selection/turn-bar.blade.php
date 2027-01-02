@@ -32,7 +32,7 @@
                         <span class="absolute inline-flex h-full w-full rounded-full bg-info opacity-40 motion-safe:animate-ping"></span>
                         <span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-info"></span>
                     </span>
-                    Es tu turno
+                    Es su turno
                 </p>
                 <p class="flex items-baseline gap-1.5 max-md:col-start-2 max-md:row-span-2 max-md:row-start-1">
                     <span class="font-mono text-[26px] font-semibold leading-[1.1] tabular-nums md:text-4xl" role="timer" aria-live="off" data-testid="selection-countdown" data-ends-at="{{ $bar['ends_at'] }}" wire:key="countdown-{{ $bar['ends_at'] }}"
@@ -40,7 +40,7 @@
                         x-text="left">{{ $bar['left'] }}</span>
                     <span class="text-sm text-neutral max-md:hidden">para terminar</span>
                 </p>
-                <p class="text-[13px] leading-tight text-neutral">Tu turno termina a las {{ $bar['until'] }}</p>
+                <p class="text-[13px] leading-tight text-neutral">Su turno termina a las {{ $bar['until'] }}</p>
             </div>
         @else
             @php($icon = match ($kind) { 'other' => 'o-eye', 'published' => 'o-calendar-days', 'done', 'finished' => 'o-check-circle', 'extra' => 'o-arrow-path', default => 'o-clock' })
@@ -50,9 +50,9 @@
                     @case ('finished')
                         <p class="leading-tight"><b class="md:text-[17px]">La selección terminó</b></p>
                         @if ($bar['confirmable'])
-                            <p class="text-sm text-neutral">Quedaste sin resolver: confirma tu carga con lo que llevas. Ya no tomas grupos ni eliminas selecciones.</p>
+                            <p class="text-sm text-neutral">Quedó sin resolver: confirme su carga con lo que lleva. Ya no toma grupos ni elimina selecciones.</p>
                         @elseif ($bar['in_queue'])
-                            <p class="text-sm text-neutral">Solo consulta: los cambios los hacen tu jefe de departamento o el JPD.</p>
+                            <p class="text-sm text-neutral">Solo consulta: los cambios los hacen su jefe de departamento o el JPD.</p>
                         @elseif ($bar['unresolved'] !== [])
                             <p class="text-sm text-neutral" data-testid="selection-unresolved"><b class="text-base-content">{{ count($bar['unresolved']) }} sin resolver:</b> {{ implode(', ', $bar['unresolved']) }}; terminaron {{ $bar['done'] }} de {{ $bar['total'] }}</p>
                         @else
@@ -61,24 +61,24 @@
                         @break
                     @case ('other')
                         <p class="leading-tight"><b class="md:text-[17px]">En turno: {{ $bar['current'] }}</b> <span class="text-neutral md:text-[15px]">hasta las {{ $bar['until'] }}</span></p>
-                        <p class="text-sm text-neutral max-md:hidden">Solo consulta hasta tu turno.</p>
+                        <p class="text-sm text-neutral max-md:hidden">Solo consulta hasta su turno.</p>
                         @break
                     @case ('published')
                         <p class="leading-tight"><b class="md:text-[17px]">La selección empieza el {{ $bar['starts']?->isoFormat('dddd D [de] MMMM') }} a las {{ $bar['starts']?->format('G:i') }}</b></p>
                         <p class="text-sm text-neutral max-md:hidden">
                             @if ($bar['published'])
-                                El orden se publicó el {{ $bar['published']->isoFormat('dddd D') }}. Mientras tanto, revisa la oferta.
+                                El orden se publicó el {{ $bar['published']->isoFormat('dddd D') }}. Mientras tanto, revise la oferta.
                             @else
-                                Mientras tanto, revisa la oferta.
+                                Mientras tanto, revise la oferta.
                             @endif
                         </p>
                         @break
                     @case ('done')
-                        <p class="leading-tight"><b class="md:text-[17px]">Terminaste tu carga</b></p>
-                        <p class="text-sm text-neutral max-md:hidden">Tus grupos quedan a tu nombre; solo tu jefe de departamento o el JPD la cambian.</p>
+                        <p class="leading-tight"><b class="md:text-[17px]">Terminó su carga</b></p>
+                        <p class="text-sm text-neutral max-md:hidden">Sus grupos quedan a su nombre; solo su jefe de departamento o el JPD la cambian.</p>
                         @break
                     @case ('extra')
-                        <p class="leading-tight"><b class="md:text-[17px]">Vuelves a elegir en la ronda extra</b></p>
+                        <p class="leading-tight"><b class="md:text-[17px]">Vuelve a elegir en la ronda extra</b></p>
                         <p class="text-sm text-neutral max-md:hidden">En el mismo orden, cuando termine la primera ronda.</p>
                         @break
                     @case ('manager')
@@ -110,12 +110,12 @@
 
     @if ($kind === 'manager' || ($kind === 'finished' && ! $bar['in_queue']))
         @if ($assigns)
-            <p class="flex items-center gap-1.5 text-sm text-neutral max-desktop:hidden"><x-icon name="o-user-plus" class="h-4 w-4" aria-hidden="true" />{{ $kind === 'finished' ? 'Asignas o quitas el docente de cualquier grupo.' : 'Asignas cualquier grupo, a cualquier hora.' }}</p>
+            <p class="flex items-center gap-1.5 text-sm text-neutral max-desktop:hidden"><x-icon name="o-user-plus" class="h-4 w-4" aria-hidden="true" />{{ $kind === 'finished' ? 'Usted asigna o quita el docente de cualquier grupo.' : 'Usted asigna cualquier grupo, a cualquier hora.' }}</p>
         @endif
     @else
         @if (in_array($kind, ['other', 'published', 'idle', 'extra'], true) && $mineSlot !== null)
             <div class="grid leading-tight md:border-s md:border-base-300 md:ps-5" data-testid="selection-my-slot">
-                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu turno</span>
+                <span class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Su turno</span>
                 <b class="md:text-[17px]">{{ $mineSlot }}</b>
                 <span class="text-[13px] text-neutral">{{ $bar['mine_in'] ? $bar['mine_in'].', ' : '' }}lugar {{ $bar['position'] }} de {{ $bar['total'] }}</span>
             </div>

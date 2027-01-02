@@ -391,7 +391,7 @@ new #[Title('Asignación docente')] class extends Component
 
         $this->validate(
             ['reason' => ['required', 'string']],
-            ['reason.required' => 'Escribe por qué no eliges al primer lugar.'],
+            ['reason.required' => 'Escriba por qué no elige al primer lugar.'],
         );
 
         $group = $this->assignableGroup($this->pending['group'], $query);
@@ -441,7 +441,7 @@ new #[Title('Asignación docente')] class extends Component
         $group = $this->assignableGroup($this->unassigning['group'], $query);
         $this->validate(
             ['unassignReason' => ['required', 'string', 'max:500']],
-            ['unassignReason.required' => 'Escribe el motivo para quitar al docente.'],
+            ['unassignReason.required' => 'Escriba el motivo para quitar al docente.'],
             ['unassignReason' => 'motivo'],
         );
 
@@ -459,7 +459,7 @@ new #[Title('Asignación docente')] class extends Component
 
         ['code' => $code, 'subject' => $subject, 'teacher' => $teacher] = $this->unassigning;
         $this->reset('unassignReason', 'unassigning', 'showUnassign');
-        $this->success(e("Quitaste a {$teacher}"), e("{$code} · {$subject} queda sin docente."));
+        $this->success(e("Quitó a {$teacher}"), e("{$code} · {$subject} queda sin docente."));
     }
 
     public function cancelUnassign(): void
@@ -489,7 +489,7 @@ new #[Title('Asignación docente')] class extends Component
         }
 
         $this->vetoReasons = $this->blockers = [];
-        $this->success('La carga pasó a Asignación', e('Ya puedes asignar los docentes de los grupos.'));
+        $this->success('La carga pasó a Asignación', e('Ya puede asignar los docentes de los grupos.'));
     }
 
     /**
@@ -532,7 +532,7 @@ new #[Title('Asignación docente')] class extends Component
             'multiCampus' => $scope['campusOptions']->count() > 1,
             'assignableCampuses' => $writable,
             'limitedTo' => $limitedTo,
-            'campusReadOnly' => $limitedTo === null ? null : "Solo consulta: asignas los grupos de {$limitedTo['own']}.",
+            'campusReadOnly' => $limitedTo === null ? null : "Solo consulta: asigna los grupos de {$limitedTo['own']}.",
             'board' => $board,
             'visible' => $visible,
             'sections' => $this->view === 'materia' ? $this->sections($board, $visible) : [],
@@ -605,7 +605,7 @@ new #[Title('Asignación docente')] class extends Component
         $this->campus = $campus?->code;
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -621,7 +621,7 @@ new #[Title('Asignación docente')] class extends Component
         $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
         if ($department === null) {
-            $this->message = "No tienes un departamento con asignación docente en {$modality->name}.";
+            $this->message = "No tiene un departamento con asignación docente en {$modality->name}.";
 
             return;
         }
@@ -843,8 +843,8 @@ new #[Title('Asignación docente')] class extends Component
         $this->expanded = array_values(array_diff($this->expanded, [$group->id]));
         // HC-08 es aviso desde la tarea 1.50: se asigna, y el aviso que dio AssignTeacher dice que falta el oficio.
         $notice === null
-            ? $this->success(e("Asignaste a {$teacher->name}"), e("{$group->code} · {$group->subject->name}. {$place}."))
-            : $this->warning(e("Asignaste a {$teacher->name}"), e("{$group->code} · {$group->subject->name}. {$place}. {$notice}"));
+            ? $this->success(e("Asignó a {$teacher->name}"), e("{$group->code} · {$group->subject->name}. {$place}."))
+            : $this->warning(e("Asignó a {$teacher->name}"), e("{$group->code} · {$group->subject->name}. {$place}. {$notice}"));
     }
 
     /**

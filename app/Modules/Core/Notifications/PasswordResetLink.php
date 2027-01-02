@@ -52,19 +52,19 @@ final class PasswordResetLink extends Notification implements HasMailDispatch
     {
         $message = (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Restablece tu contraseña de Nexus')
+            ->subject('Restablezca su contraseña de Nexus')
             ->greeting("Hola, {$this->name}")
-            ->line("Se pidió restablecer la contraseña de tu usuario {$this->username} en Nexus, el sistema académico del ITCJ.");
+            ->line("Se pidió restablecer la contraseña de su usuario {$this->username} en Nexus, el sistema académico del ITCJ.");
 
         if (MailConnectionQuery::keepsMailInClear()) {
             return $message
-                ->line('Este servidor todavía no manda correos, así que este no lleva el enlace. Pide el enlace otra vez cuando el correo esté configurado, o pídele al administrador del sistema que restablezca tu contraseña.')
-                ->line('Si no lo pediste, ignora este correo: tu contraseña no cambia.');
+                ->line('Este servidor todavía no manda correos, así que este no lleva el enlace. Pida el enlace otra vez cuando el correo esté configurado, o pídale al administrador del sistema que restablezca su contraseña.')
+                ->line('Si no lo pidió, ignore este correo: su contraseña no cambia.');
         }
 
         return $message
             ->action('Elegir una contraseña nueva', $this->url)
             ->line("El enlace vence en {$this->minutes} minutos y sirve una sola vez.")
-            ->line('Si no lo pediste, ignora este correo: tu contraseña no cambia.');
+            ->line('Si no lo pidió, ignore este correo: su contraseña no cambia.');
     }
 }

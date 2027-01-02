@@ -59,7 +59,7 @@ it('rechaza un nombre vacío, demasiado largo o que ya usa otro mapeo de la plan
     ImportMapping::factory()->create(['template' => 'test-campuses', 'name' => 'Borrado'])->delete();
 
     expect(importMappingErrors(fn () => newImportMapping($this->admin, name: '   ')))
-        ->toBe(['name' => ['Escribe un nombre para el mapeo.']])
+        ->toBe(['name' => ['Escriba un nombre para el mapeo.']])
         ->and(importMappingErrors(fn () => newImportMapping($this->admin, name: str_repeat('a', 256))))
         ->toBe(['name' => ['El nombre del mapeo no puede pasar de 255 caracteres.']])
         ->and(importMappingErrors(fn () => newImportMapping($this->admin, name: 'Borrado')))
@@ -86,7 +86,7 @@ it('deja usar el mismo nombre en otra plantilla', function () {
 
 it('rechaza una plantilla que no existe', function () {
     expect(importMappingErrors(fn () => newImportMapping($this->admin, template: 'nope')))
-        ->toBe(['template' => ['Elige una plantilla de importación.']]);
+        ->toBe(['template' => ['Elija una plantilla de importación.']]);
 });
 
 it('rechaza columnas hacia campos que la plantilla no tiene', function () {

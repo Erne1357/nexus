@@ -480,7 +480,7 @@ final class ScheduleEditorQuery
      */
     public function campusMoveBlockedReason(Group $group): ?string
     {
-        return $this->quotas->hasLiveSharedGroup($group) ? 'Tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvelo en Acuerdos antes de cambiarlo de campus.' : null;
+        return $this->quotas->hasLiveSharedGroup($group) ? 'Tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvalo en Acuerdos antes de cambiarlo de campus.' : null;
     }
 
     /**
@@ -560,7 +560,7 @@ final class ScheduleEditorQuery
         }
 
         if ($selection['career'] === '' && $careers === []) {
-            return [...$empty, 'message' => 'Este campus no ofrece carreras cuyos horarios puedas ver.'];
+            return [...$empty, 'message' => 'Este campus no ofrece carreras cuyos horarios pueda ver.'];
         }
 
         $career = $this->navigation->careerOrFail($actor, $term, $campus, $modality, $selection['career'] !== '' ? $selection['career'] : $careers[0]['id']);
@@ -925,7 +925,7 @@ final class ScheduleEditorQuery
     private function readOnlyReason(string $career, ?string $department, array $editCampuses = []): string
     {
         if ($editCampuses !== []) {
-            return 'Solo lectura: solo puedes editar los grupos de '.implode(' y ', $editCampuses).'.';
+            return 'Solo lectura: solo puede editar los grupos de '.implode(' y ', $editCampuses).'.';
         }
 
         return "Solo lectura: acomodan sus sesiones el coordinador de {$career} y el jefe de ".($department ?? 'su departamento').'.';

@@ -39,7 +39,7 @@ final class LoanCancelled extends NexusNotification
 
         return new NotificationMessage(
             title: "{$agreement->fromDepartment->name} canceló el préstamo de {$agreement->room?->code} del {$this->when($agreement)}",
-            body: $agreement->decided_at === null ? 'Ya no tienes que decidirlo.' : 'Estaba aceptado: el salón ya no queda prestado a esa hora.',
+            body: $agreement->decided_at === null ? 'Ya no tiene que decidirlo.' : 'Estaba aceptado: el salón ya no queda prestado a esa hora.',
             icon: $agreement->kind->icon(),
             route: 'scheduling.agreements',
             parameters: AgreementText::parameters($agreement),
@@ -66,7 +66,7 @@ final class LoanCancelled extends NexusNotification
         }
 
         if (! $context->allows(AcademicLoadPermission::AgreementView, Target::of(modality: $agreement->modality_id, unit: $agreement->to_department_id))) {
-            return 'Ya no ves los acuerdos de ese departamento.';
+            return 'Ya no ve los acuerdos de ese departamento.';
         }
 
         return parent::unavailableReason($context, $message);

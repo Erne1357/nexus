@@ -27,7 +27,7 @@ final class RejectChangeRequest
         $comment = trim($comment);
 
         if ($comment === '') {
-            throw ValidationException::withMessages(['comment' => 'Escribe por qué se rechaza la solicitud.']);
+            throw ValidationException::withMessages(['comment' => 'Escriba por qué se rechaza la solicitud.']);
         }
 
         $request = $this->locks->guard(fn (): ChangeRequest => DB::transaction(function () use ($request, $actor, $comment): ChangeRequest {

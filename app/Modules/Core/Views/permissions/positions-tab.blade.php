@@ -185,7 +185,7 @@
 
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div class="w-full md:w-72">
-                    <x-input wire:model.live.debounce.300ms="effectiveSearch" placeholder="Busca en sus permisos" aria-label="Buscar en sus permisos" icon="o-magnifying-glass" clearable />
+                    <x-input wire:model.live.debounce.300ms="effectiveSearch" placeholder="Busque en sus permisos" aria-label="Buscar en sus permisos" icon="o-magnifying-glass" clearable />
                 </div>
                 @unless ($current['locked'])
                     <div class="join max-md:grid max-md:w-full max-md:grid-cols-2" role="group" aria-label="Mostrar">

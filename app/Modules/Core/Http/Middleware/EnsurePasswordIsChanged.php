@@ -36,7 +36,7 @@ final class EnsurePasswordIsChanged
 
         if ($user instanceof User && AccessRequirements::mustChangePassword($user) && ! $request->routeIs(...self::ALLOWED_ROUTES)) {
             if ($request->expectsJson() || $request->hasHeader('X-Livewire')) {
-                return new JsonResponse(['message' => 'Cambia tu contraseña para continuar.'], Response::HTTP_FORBIDDEN);
+                return new JsonResponse(['message' => 'Cambie su contraseña para continuar.'], Response::HTTP_FORBIDDEN);
             }
 
             return redirect()->guest(route('user-password.edit'));

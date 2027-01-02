@@ -39,7 +39,7 @@
                             </div>
 
                             @if ($row['invalid'])
-                                <x-alert icon="o-exclamation-triangle" class="alert-warning" title="El valor guardado no es válido; se usa el de omisión. Guarda uno nuevo para repararlo." />
+                                <x-alert icon="o-exclamation-triangle" class="alert-warning" title="El valor guardado no es válido; se usa el de omisión. Guarde uno nuevo para repararlo." />
                             @endif
 
                             @if (! $module['editable'])

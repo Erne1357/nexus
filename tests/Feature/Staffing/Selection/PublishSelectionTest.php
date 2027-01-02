@@ -98,7 +98,7 @@ it('publicar avisa a cada docente su hora', function () {
     Notification::assertSentTo($s['teacherUser'], SelectionTurnPublished::class, function (SelectionTurnPublished $notification) use ($s): bool {
         $message = $notification->message($s['teacherUser'])->toArray();
 
-        return str_starts_with($message['body'], 'Tu turno de selección es el ')
+        return str_starts_with($message['body'], 'Su turno de selección es el ')
             && str_contains($message['body'], ' de '.$s['entry']->slot_starts_at->setTimezone('America/Ciudad_Juarez')->format('H:i').' a ');
     });
     Notification::assertCount(1);

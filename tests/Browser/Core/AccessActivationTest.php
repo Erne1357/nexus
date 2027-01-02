@@ -23,7 +23,7 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
     $teacher = User::factory()->withRole(Role::Docente)->create(['username' => 'PEAA800101XX1', 'name' => 'Ana Pérez', 'email' => null, 'password' => null]);
 
     // El enlace se arma después de levantar el servidor de la prueba, para que su firma sea la de esa dirección.
-    $page = visit('/login')->assertSee('¿Olvidaste tu contraseña?');
+    $page = visit('/login')->assertSee('¿Olvidó su contraseña?');
 
     mailDispatchOn('core.access_invitation');
     Notification::fake();
@@ -36,7 +36,7 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
     });
 
     $page->navigate($link)
-        ->assertSee('Activa tu acceso')
+        ->assertSee('Active su acceso')
         ->assertSee('PEAA800101XX1')
         ->assertDontSee('Contraseña actual')
         ->assertSee('Al menos 8 caracteres')
@@ -50,8 +50,8 @@ it('AC-07, AC-08 e IN-01: el docente activa su acceso con su propia contraseña 
 
     // Lo que era el Inicio está en Mi espacio › Resumen (tarea 1.24.1); con el perfil Docente es su tablero (1.85, IN-03).
     $page->navigate(route('core.summary', absolute: false))
-        ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.')
-        ->assertSee('Tu acceso')
+        ->assertSee('Sus clases de hoy, su carga y lo que necesita su atención.')
+        ->assertSee('Su acceso')
         ->assertSee('ana.perez@cdjuarez.tecnm.mx')
         ->assertDontSee('Calendario')
         ->assertDontSee('Validación de catálogos')

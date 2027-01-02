@@ -135,7 +135,7 @@ new class extends Component
         }
 
         $this->show = false;
-        $this->success('Tomaste '.self::label($group), $room === null ? 'Sin salón: lo asigna la jefatura.' : "En el {$room->code}.");
+        $this->success('Tomó '.self::label($group), $room === null ? 'Sin salón: lo asigna la jefatura.' : "En el {$room->code}.");
         $this->dispatch('selection-changed');
     }
 
@@ -157,7 +157,7 @@ new class extends Component
         }
 
         $this->show = false;
-        $this->success('Eliminaste tu selección de '.self::label($group), 'Vuelve a quedar libre.');
+        $this->success('Eliminó su selección de '.self::label($group), 'Vuelve a quedar libre.');
         $this->dispatch('selection-changed');
     }
 
@@ -180,7 +180,7 @@ new class extends Component
         $teacher = $changesTeacher ? $timetable->queueTeacher($selection, $this->teacherId) : null;
 
         if ($changesTeacher && $teacher === null) {
-            $this->addError('teacherId', 'Elige un docente del orden de selección.');
+            $this->addError('teacherId', 'Elija un docente del orden de selección.');
 
             return;
         }
@@ -200,7 +200,7 @@ new class extends Component
         }
 
         if (! $changesTeacher && $room === null) {
-            $this->addError('teacherId', 'Elige otro docente o un salón.');
+            $this->addError('teacherId', 'Elija otro docente o un salón.');
 
             return;
         }
@@ -230,7 +230,7 @@ new class extends Component
         }
 
         $this->show = false;
-        $title = $changesTeacher ? 'Asignaste '.self::label($group)." a {$teacher->name}" : 'Cambiaste el salón de '.self::label($group);
+        $title = $changesTeacher ? 'Asignó '.self::label($group)." a {$teacher->name}" : 'Cambió el salón de '.self::label($group);
         $warnings = $room === null ? [] : $timetable->roomWarnings($group);
 
         $warnings === []
@@ -265,7 +265,7 @@ new class extends Component
 
         $this->validate(
             ['unassignReason' => ['required', 'string', 'max:500']],
-            ['unassignReason.required' => 'Escribe el motivo para quitar al docente.'],
+            ['unassignReason.required' => 'Escriba el motivo para quitar al docente.'],
             ['unassignReason' => 'motivo'],
         );
 
@@ -278,7 +278,7 @@ new class extends Component
         }
 
         $this->show = false;
-        $this->success('Quitaste a '.($previous ?? 'el docente').' de '.self::label($group), 'El grupo queda libre.');
+        $this->success('Quitó a '.($previous ?? 'el docente').' de '.self::label($group), 'El grupo queda libre.');
         $this->dispatch('selection-changed');
     }
 

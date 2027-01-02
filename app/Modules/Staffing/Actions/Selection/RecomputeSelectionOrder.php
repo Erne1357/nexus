@@ -201,7 +201,7 @@ final class RecomputeSelectionOrder
         $withTurn = $selection->entries()->with('teacher:id,name')->whereIn('teacher_id', $prior)->whereNull('prior_choice_at')->whereNotNull('slot_starts_at')->get();
 
         if ($withTurn->isNotEmpty()) {
-            throw ValidationException::withMessages(['teacher' => $withTurn->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22): para darle elección previa, primero vuelve a cargar el orden sin él.")->all()]);
+            throw ValidationException::withMessages(['teacher' => $withTurn->map(fn ($entry): string => "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22): para darle elección previa, primero vuelva a cargar el orden sin él.")->all()]);
         }
 
         $draft = $selection->status === SelectionStatus::Draft;

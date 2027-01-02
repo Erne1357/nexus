@@ -64,7 +64,7 @@ it('M6, M7: la coordinadora de C2 cambia su columna, ve la de C1 bloqueada y env
         ->assertValue('#cell-'.$this->inC2->id.'-requested_groups', '2')
         ->assertSeeIn('[data-testid=row-ACF-0901] [data-row-total]', '7')
         ->click('@submit-proposal')
-        ->assertSeeIn('@submit-notice', 'Héctor Villalobos Ríos (C1), que coordina contigo')
+        ->assertSeeIn('@submit-notice', 'Héctor Villalobos Ríos (C1), que coordina con usted')
         ->click('@confirm-submit')
         ->assertSee('Enviada')
         ->assertNoJavaScriptErrors();

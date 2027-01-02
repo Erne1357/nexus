@@ -137,8 +137,8 @@ it('CF-S3: al cambiar el correo avisa al anterior quién lo cambió y cuándo, c
 
     $text = implode("\n", [...$mail->introLines, ...$mail->outroLines]);
 
-    expect($mail->subject)->toBe('Cambió el correo de tu cuenta de Nexus')
-        ->and($text)->toContain('Ada Admin cambió el correo de tu usuario RURR800101AB1')
+    expect($mail->subject)->toBe('Cambió el correo de su cuenta de Nexus')
+        ->and($text)->toContain('Ada Admin cambió el correo de su usuario RURR800101AB1')
         ->and($text)->toContain('14 de noviembre de 2026 a las 10:00')
         ->and($text)->toContain('ro•••@cdjuarez.tecnm.mx')
         ->and($text)->not->toContain('rosa.almanza')
@@ -154,7 +154,7 @@ it('CF-S3: si se quita el correo, el aviso al anterior lo dice', function () {
     updateProfile($this->rosa, ['email' => '']);
 
     Notification::assertSentOnDemand(UserEmailChanged::class, fn (UserEmailChanged $notice, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'rosa.ruiz@cdjuarez.tecnm.mx'
-        && in_array('Tu cuenta ya no tiene correo institucional.', $notice->toMail($notifiable)->introLines, true));
+        && in_array('Su cuenta ya no tiene correo institucional.', $notice->toMail($notifiable)->introLines, true));
 });
 
 it('CF-S3: sin correo anterior no se avisa, y cambiar solo el nombre tampoco', function () {

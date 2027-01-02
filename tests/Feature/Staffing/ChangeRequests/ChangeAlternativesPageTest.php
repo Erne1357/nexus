@@ -40,7 +40,7 @@ it('sin buscar: el jefe ve «Lo pedido» con sus choques, «Buscar alternativas�
         ->assertSeeHtml('data-testid="search-alternatives"')
         ->assertDontSee('Alternativa A')
         ->assertSeeHtml('data-testid="approve-blocked"')
-        ->assertSee('Recházala o busca alternativas.');
+        ->assertSee('Rechácela o busque alternativas.');
 });
 
 it('buscar trae las alternativas como pestañas A, B y C, con su veredicto y la cadena de movimientos', function () {
@@ -67,7 +67,7 @@ it('la pestaña abierta decide qué se aprueba: en «Lo pedido» se aprueba lo p
     altPage($this->w->jefe, $request)
         ->set('alternative', 'pedido')
         ->assertSee('Aprobar lo pedido')
-        ->assertSee('No se puede aprobar lo pedido: deja 4 choques duros. Elige una alternativa o recházala.')
+        ->assertSee('No se puede aprobar lo pedido: deja 4 choques duros. Elija una alternativa o rechácela.')
         ->call('approve')
         ->assertHasErrors('status');
 
@@ -116,7 +116,7 @@ it('sin alternativa: dice que el motor no encontró un acomodo sin choques duros
         ->assertSeeHtml('data-testid="alternatives-none"')
         ->assertSee('El motor no encontró un acomodo sin choques duros.')
         ->assertSee('Sin alternativa')
-        ->assertSee('Recházala, o libera el lugar en el editor y busca otra vez.');
+        ->assertSee('Rechácela, o libere el lugar en el editor y busque otra vez.');
 });
 
 it('buscando: mientras el motor corre en la cola la pantalla pregunta cada 2 segundos, y un cálculo colgado sale como fallido', function () {
@@ -139,7 +139,7 @@ it('buscando: mientras el motor corre en la cola la pantalla pregunta cada 2 seg
         ->assertDontSeeHtml('wire:poll.2s="pollAlternatives"')
         ->assertSeeHtml('data-testid="alternatives-failed"')
         ->assertDontSeeHtml('data-testid="search-alternatives"')
-        ->assertSee('vuelve a pedirlas');
+        ->assertSee('vuelva a pedirlas');
 });
 
 it('el poll lee solo las alternativas mientras siguen calculándose y, al terminar, pinta y avisa solo a quien decide', function () {

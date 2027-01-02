@@ -41,7 +41,7 @@
                         <x-icon name="o-check-circle" class="h-4 w-4" x-show="! allChosen()" />
                         <x-icon name="o-minus-circle" class="h-4 w-4" x-show="allChosen()" x-cloak />
                         @php
-                            $chooseLabel = count($selectable) > $maxBulk ? "Elegir los primeros {$maxBulk} de ".count($selectable).' que puedes aceptar' : 'Elegir los '.count($selectable).' que puedes aceptar';
+                            $chooseLabel = count($selectable) > $maxBulk ? "Elegir los primeros {$maxBulk} de ".count($selectable).' que puede aceptar' : 'Elegir los '.count($selectable).' que puede aceptar';
                         @endphp
                         <span x-text="allChosen() ? 'Quitar la selección' : @js($chooseLabel)">{{ $chooseLabel }}</span>
                     </button>
@@ -108,7 +108,7 @@
             @empty
                 <p class="flex items-center gap-2.5 border-b border-base-300 px-3.5 py-4 text-neutral" data-testid="group-empty-{{ $key }}">
                     @if ($key === 'decide' && ! $filtered)
-                        <x-icon name="o-check-circle" class="h-[18px] w-[18px] shrink-0 text-success" aria-hidden="true" />No tienes acuerdos por decidir.
+                        <x-icon name="o-check-circle" class="h-[18px] w-[18px] shrink-0 text-success" aria-hidden="true" />No tiene acuerdos por decidir.
                     @else
                         Sin acuerdos aquí.
                     @endif
@@ -140,7 +140,7 @@
             <x-icon name="o-check" class="h-4 w-4" wire:loading.remove wire:target="acceptMany" />
             <span x-text="'Aceptar ' + $wire.selected.length">Aceptar {{ count($selected) }}</span>
         </button>
-        <p id="bulk-limit" class="basis-full text-sm text-error" role="alert" x-show="$wire.selected.length > {{ $maxBulk }}" x-cloak>Se aceptan hasta {{ $maxBulk }} a la vez: quita algunos de la selección.</p>
+        <p id="bulk-limit" class="basis-full text-sm text-error" role="alert" x-show="$wire.selected.length > {{ $maxBulk }}" x-cloak>Se aceptan hasta {{ $maxBulk }} a la vez: quite algunos de la selección.</p>
         @error('selected')
             <p class="basis-full text-sm text-error" role="alert" data-testid="bulk-error">{{ $message }}</p>
         @enderror

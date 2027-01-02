@@ -337,7 +337,7 @@ new #[Title('Propuesta de carrera')] class extends Component
         }
 
         unset($this->reviewErrors[$item->id]);
-        $this->success($choice === ResolveForecastChange::USE ? 'Usaste lo que sugiere Nexus' : 'Mantuviste lo que capturaste', e($this->rowText($resolved)));
+        $this->success($choice === ResolveForecastChange::USE ? 'Usó lo que sugiere Nexus' : 'Mantuvo lo que capturó', e($this->rowText($resolved)));
     }
 
     /**
@@ -359,7 +359,7 @@ new #[Title('Propuesta de carrera')] class extends Component
 
         unset($this->reviewErrors[$item->id]);
         $this->keepRow($applied->subject_id);
-        $this->success('Usaste lo que sugiere Nexus', e($this->rowText($applied)));
+        $this->success('Usó lo que sugiere Nexus', e($this->rowText($applied)));
     }
 
     /**
@@ -539,7 +539,7 @@ new #[Title('Propuesta de carrera')] class extends Component
 
             foreach (self::CELL_FIELDS as $field) {
                 if (! is_numeric($row[$field] ?? null) || (int) $row[$field] != $row[$field]) {
-                    $this->addError("form.{$id}.{$field}", 'Escribe un número.');
+                    $this->addError("form.{$id}.{$field}", 'Escriba un número.');
                 }
             }
 
@@ -597,8 +597,8 @@ new #[Title('Propuesta de carrera')] class extends Component
         unset($this->cellErrors[$cell]);
 
         if (! preg_match('/^\d+$/', trim($value))) {
-            $this->cellErrors[$cell] = 'Escribe un número entero.';
-            $this->error('No se guardó', 'Escribe un número entero.');
+            $this->cellErrors[$cell] = 'Escriba un número entero.';
+            $this->error('No se guardó', 'Escriba un número entero.');
 
             return;
         }
@@ -985,7 +985,7 @@ new #[Title('Propuesta de carrera')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -1004,7 +1004,7 @@ new #[Title('Propuesta de carrera')] class extends Component
         $this->careers = $careers->map(fn (Career $career): array => ['id' => $career->id, 'name' => "{$career->code} · {$career->name}"])->all();
 
         if ($career === null) {
-            $this->message = "No hay carreras de {$modality->name} cuya propuesta puedas ver.";
+            $this->message = "No hay carreras de {$modality->name} cuya propuesta pueda ver.";
 
             return;
         }
@@ -1189,8 +1189,8 @@ new #[Title('Propuesta de carrera')] class extends Component
 
         if (! preg_match('/^\d+$/', trim($value))) {
             $this->rejections++;
-            $this->cellErrors[$cell] = 'Escribe un número entero.';
-            $this->error('No se guardó', 'Escribe un número entero.');
+            $this->cellErrors[$cell] = 'Escriba un número entero.';
+            $this->error('No se guardó', 'Escriba un número entero.');
 
             return;
         }

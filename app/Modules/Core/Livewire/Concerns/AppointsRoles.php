@@ -178,9 +178,9 @@ trait AppointsRoles
             'from' => ['required', 'date'],
             'to' => ['nullable', 'date'],
         ], [
-            'role.required' => 'Elige un puesto de la lista.',
-            'role.in' => 'Elige un puesto de la lista.',
-            'from.required' => 'Escribe la fecha de inicio.',
+            'role.required' => 'Elija un puesto de la lista.',
+            'role.in' => 'Elija un puesto de la lista.',
+            'from.required' => 'Escriba la fecha de inicio.',
             'from.date' => 'La fecha de inicio no es válida.',
             'to.date' => 'La fecha de fin no es válida.',
         ]);
@@ -192,7 +192,7 @@ trait AppointsRoles
         // Solo el campo vacío es «Todos los campus» (AZ-S17): un id que no es de un campus no se vuelve un nombramiento
         // de todos los campus.
         if (in_array('campus_id', $columns, true) && $this->campus !== '' && $campus === null) {
-            throw ValidationException::withMessages(['campus' => 'Elige el campus.']);
+            throw ValidationException::withMessages(['campus' => 'Elija el campus.']);
         }
 
         if ($role === Role::Coordinador) {
@@ -223,7 +223,7 @@ trait AppointsRoles
         if ($modality === null) {
             $none = $this->careers === [] && $this->career === '';
 
-            throw ValidationException::withMessages(['modality' => 'Elige la modalidad.', ...($none ? ['career' => 'Elige al menos una carrera.'] : [])]);
+            throw ValidationException::withMessages(['modality' => 'Elija la modalidad.', ...($none ? ['career' => 'Elija al menos una carrera.'] : [])]);
         }
 
         $careers = $this->careers !== [] ? $this->careers : ($this->career === '' ? [] : [$this->career]);

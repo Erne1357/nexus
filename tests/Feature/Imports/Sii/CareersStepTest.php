@@ -253,7 +253,7 @@ it('una fila curada sin grupo detiene la migración antes de escribir', function
     File::put($this->curated.'/planes.csv', str_replace('X,9,XXX-2010-999,XXX-2010-999,', 'X,9,XXX-2010-999,,', str_replace('A2,2,AAA-2010-224-A2,AAA-2010-224,', 'A2,2,AAA-2010-224-A2, ,', SII_CURATED_PLANS)));
 
     expect(fn () => careersStepBatches($this->dir, $this->curated))
-        ->toThrow(SiiCuratedMismatch::class, 'El catálogo curado planes no es válido: filas sin grupo (pon la clave oficial del plan que agrupa sus materias) [A2/2, X/9].');
+        ->toThrow(SiiCuratedMismatch::class, 'El catálogo curado planes no es válido: filas sin grupo (ponga la clave oficial del plan que agrupa sus materias) [A2/2, X/9].');
 
     File::put($this->curated.'/planes.csv', "sii_carrera,sii_reticula,plan,carrera,modalidad,incluir,alumnos_vigentes,nota\nA,1,AAA-2010-224,AAA,presencial,si,0,\nA2,2,AAA-2010-224-A2,AAA,distancia,si,0,\nA,3,AAA-2004-100,AAA,presencial,si,0,\nB,1,BBB-2010-300,BBB,presencial,si,0,\nC,1,CCC-2005-200,CCC,presencial,si,0,\nD,1,DDD-2010-1,DDD,presencial,si,0,\nD,2,DDD-IS-80-160,DDD,presencial,si,0,\nX,9,XXX-2010-999,XXX,presencial,no,0,\n");
 

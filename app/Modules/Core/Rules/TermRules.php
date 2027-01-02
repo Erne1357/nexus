@@ -235,7 +235,7 @@ final class TermRules
         }
 
         if ($value === null || (is_string($value) && trim($value) === '')) {
-            throw ValidationException::withMessages([$field => 'Escribe la fecha.']);
+            throw ValidationException::withMessages([$field => 'Escriba la fecha.']);
         }
 
         try {

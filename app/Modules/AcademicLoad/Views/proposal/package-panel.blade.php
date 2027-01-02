@@ -110,7 +110,7 @@
                     <x-alert icon="o-exclamation-triangle" class="alert-error alert-soft text-sm" :title="$message" data-testid="package-error" />
                 @enderror
 
-                <x-alert icon="o-information-circle" class="alert-info alert-soft text-sm" :title="'Las materias del paquete son de la carrera: si las cambias, '.$where.'.'" data-testid="package-shared" />
+                <x-alert icon="o-information-circle" class="alert-info alert-soft text-sm" :title="'Las materias del paquete son de la carrera: si las cambia, '.$where.'.'" data-testid="package-shared" />
             </div>
 
             <div class="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-base-300 bg-base-100 px-5 py-3">

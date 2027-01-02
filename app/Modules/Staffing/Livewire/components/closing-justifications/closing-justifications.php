@@ -129,7 +129,7 @@ new class extends Component
 
         $this->resetValidation();
         $this->validateSelection();
-        $this->validate(['bulkReason' => ['required', 'string', 'max:500']], ['bulkReason.required' => 'Escribe la justificación.'], ['bulkReason' => 'justificación']);
+        $this->validate(['bulkReason' => ['required', 'string', 'max:500']], ['bulkReason.required' => 'Escriba la justificación.'], ['bulkReason' => 'justificación']);
 
         // Solo grupos de esta carga y, de ellos, los que siguen en la vista: uno que cambió mientras estaba elegido (se
         // justificó en otro lado, ya tiene docente) no se toca, y se dice. La Action vuelve a preguntar la policy por grupo.
@@ -239,7 +239,7 @@ new class extends Component
     {
         $this->validate(
             ['selected' => ['required', 'array', 'max:'.JustifyGroups::MAX], 'selected.*' => ['string']],
-            ['selected.required' => 'Elige los grupos que vas a justificar.', 'selected.max' => 'Justifica hasta '.JustifyGroups::MAX.' grupos por vez.'],
+            ['selected.required' => 'Elija los grupos que va a justificar.', 'selected.max' => 'Justifique hasta '.JustifyGroups::MAX.' grupos por vez.'],
         );
     }
 

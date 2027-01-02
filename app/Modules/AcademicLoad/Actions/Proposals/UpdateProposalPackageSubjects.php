@@ -40,7 +40,7 @@ final class UpdateProposalPackageSubjects
             $package = ProposalPackage::query()->lockForUpdate()->findOrFail($package->getKey());
 
             if ($subjectIds === []) {
-                throw ValidationException::withMessages(['subjects' => 'Elige al menos una materia para el paquete.']);
+                throw ValidationException::withMessages(['subjects' => 'Elija al menos una materia para el paquete.']);
             }
 
             $current = $package->subjects()->pluck('subject_id')->all();

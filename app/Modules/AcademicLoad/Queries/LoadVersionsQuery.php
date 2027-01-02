@@ -168,8 +168,8 @@ final class LoadVersionsQuery
      * Si ya salió el aviso de la republicación de una versión y por dónde les llegó a los docentes (RA-05, RA-06; ensayo
      * 8.11, E-04 y F-04). Lo leen el resumen de la versión y el drawer «Ver por docente o carrera», con una sola lectura:
      *
-     * - `bell` y `mail`: el aviso al docente, reconocido por su título (LoadRepublished::teacherTitle(), que también es el
-     *   asunto del correo): `bell` si se guardó alguna campana y `mail` si salió algún correo (el registro de correos,
+     * - `bell` y `mail`: el aviso al docente, reconocido por su título (LoadRepublished::teacherTitles(), el de hoy y el
+     *   anterior, que también es el asunto del correo): `bell` si se guardó alguna campana y `mail` si salió algún correo (el registro de correos,
      *   CF-S8, con estado «enviado»). Es el canal que dice el drawer;
      * - `sent`: si ya salió algún aviso, al docente o a la coordinación de una carrera o a los jefes de otro departamento
      *   (los títulos que empiezan con LoadRepublished::othersTitlePrefix()). El resumen dice «Se avisó a» o, si no,
@@ -186,7 +186,7 @@ final class LoadVersionsQuery
     {
         $load->loadMissing(['department' => fn ($query) => $query->withTrashed()]);
         $department = (string) $load->department?->name;
-        $teacher = $this->channels($load, $from, $until, fn (Builder $query, string $column): Builder => $query->where($column, LoadRepublished::teacherTitle($department)));
+        $teacher = $this->channels($load, $from, $until, fn (Builder $query, string $column): Builder => $query->whereIn($column, LoadRepublished::teacherTitles($department)));
 
         if ($teacher['bell'] || $teacher['mail']) {
             return [...$teacher, 'sent' => true];

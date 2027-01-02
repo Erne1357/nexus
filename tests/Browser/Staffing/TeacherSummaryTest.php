@@ -46,13 +46,13 @@ it('IN-03: el docente entra y ve su tablero en el Resumen', function () {
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
         ->navigate('/resumen')
-        ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.')
+        ->assertSee('Sus clases de hoy, su carga y lo que necesita su atención.')
         ->assertSee('Marisol Quiñones')
         ->assertSee('Programación Estructurada')
         ->assertSee('Siguiente')
         ->assertSee('Ene-Jun 2027')
         ->assertSee('Estructura de Datos')
-        ->assertSee('Tu acceso')
+        ->assertSee('Su acceso')
         ->assertNoJavaScriptErrors();
 });
 
@@ -66,7 +66,7 @@ it('IN-03: a 390 px el tablero no se desborda, en claro y en oscuro', function (
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
         ->navigate('/resumen')
-        ->assertSee('Tu acceso')
+        ->assertSee('Su acceso')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth');
 
     $page->screenshot(fullPage: true, filename: "teacher-summary-390-{$scheme}")

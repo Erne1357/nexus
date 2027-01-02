@@ -49,7 +49,7 @@
             @endif
 
             <div class="space-y-4">
-                <x-select label="Motivo" name="deactivationReason" wire:model="deactivationReason" :options="$reasons" placeholder="Elige el motivo" data-testid="deactivate-reason" />
+                <x-select label="Motivo" name="deactivationReason" wire:model="deactivationReason" :options="$reasons" placeholder="Elija el motivo" data-testid="deactivate-reason" />
                 <x-textarea label="Nota (opcional)" name="deactivationNote" wire:model="deactivationNote" rows="3" data-testid="deactivate-note" />
             </div>
         @endif

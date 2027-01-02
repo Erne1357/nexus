@@ -239,7 +239,7 @@ describe('el departamento por su nombre y el plural', function () {
 
         $component = headPage()
             ->call('confirm', 'validate', 'teachers')
-            ->assertSeeHtml('Vas a validar <strong>Docentes de Sistemas y Computación</strong>')
+            ->assertSeeHtml('Va a validar <strong>Docentes de Sistemas y Computación</strong>')
             ->assertDontSee('Docentes de 110100')
             ->call('confirmed');
 
@@ -251,7 +251,7 @@ describe('el departamento por su nombre y el plural', function () {
 
         $component = headPage($this->escolares)
             ->call('confirm', 'validate', 'subjects')
-            ->assertSeeHtml('Vas a validar <strong>Materias de todo el Tec</strong>')
+            ->assertSeeHtml('Va a validar <strong>Materias de todo el Tec</strong>')
             ->assertSee('la carga académica de ningún departamento')
             ->call('confirmed');
 
@@ -466,10 +466,10 @@ describe('solo lectura de admin y Subdirección (CV-S1)', function () {
 
     it('la cabecera le habla a quien mira; al jefe, a quien revisa', function (string $who) {
         headPage(headViewer($who), ['department' => $this->sis->id])
-            ->assertSee('Consulta cómo va la revisión de los catálogos de cada departamento')
-            ->assertDontSee('Revisa cada registro');
+            ->assertSee('Consulte cómo va la revisión de los catálogos de cada departamento')
+            ->assertDontSee('Revise cada registro');
 
-        headPage()->assertSee('Revisa cada registro de los catálogos del departamento')->assertDontSee('Consulta cómo va');
+        headPage()->assertSee('Revise cada registro de los catálogos del departamento')->assertDontSee('Consulte cómo va');
     })->with(['admin', 'subdirección']);
 
     it('CV-S14: un departamento que se desactivó con su validación abierta sigue abriéndose, para que su jefe la termine', function () {

@@ -10,12 +10,12 @@
             :credential="$credential"
             printed
             heading="Aviso de privacidad"
-            lead="Antes de seguir en Nexus, lee cómo trata tus datos personales el Tecnológico Nacional de México."
+            lead="Antes de seguir en Nexus, lea cómo trata sus datos personales el Tecnológico Nacional de México."
         >
             <x-core::privacy-notice.box />
 
             <p class="text-[14.5px] text-pretty">
-                Con «Acepto» confirmas que leíste el aviso de privacidad y aceptas el tratamiento de tus datos personales.
+                Con «Acepto» confirma que leyó el aviso de privacidad y acepta el tratamiento de sus datos personales.
             </p>
 
             <div class="flex flex-wrap items-center gap-3">

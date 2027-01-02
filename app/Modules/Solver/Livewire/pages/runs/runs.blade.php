@@ -139,7 +139,7 @@
                         <x-icon name="o-x-circle" class="h-5 w-5 shrink-0" aria-hidden="true" />
                         <div class="grid gap-1">
                             <b>No terminó.</b>
-                            <span class="text-base-content">{{ $run->error ?: 'La corrida no terminó.' }} Vuelve a correrla; si se repite, avisa a administración del sistema.</span>
+                            <span class="text-base-content">{{ $run->error ?: 'La corrida no terminó.' }} Vuelva a correrla; si se repite, avise a administración del sistema.</span>
                         </div>
                     </div>
                     @if ($can['launch'])

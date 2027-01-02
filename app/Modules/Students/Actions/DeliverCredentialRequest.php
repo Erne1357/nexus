@@ -24,7 +24,7 @@ final class DeliverCredentialRequest
             CredentialRequestRules::assertStatus($locked, $locked->wants_reposition ? [Status::Lista] : [Status::Lista, Status::Citada], 'entregar');
 
             if ($locked->wants_photo && $locked->photo_updated_at === null) {
-                throw ValidationException::withMessages(['request' => 'Sube la foto del alumno antes de entregar.']);
+                throw ValidationException::withMessages(['request' => 'Suba la foto del alumno antes de entregar.']);
             }
 
             $locked->forceFill(['status' => Status::Entregada, 'delivered_at' => now(), 'handled_by' => $by->getKey()])->save();

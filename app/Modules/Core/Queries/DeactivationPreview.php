@@ -62,7 +62,7 @@ final readonly class DeactivationPreview
 
         $actions = array_map(fn (array $department): string => "«Desasignar de {$department['code']}»", $this->teacherDepartments);
 
-        return 'Sigue en el catálogo de docentes. Para darlo de baja como docente, usa '
+        return 'Sigue en el catálogo de docentes. Para darlo de baja como docente, use '
             .($actions === [] ? 'Docentes.' : Arr::join($actions, ', ', ' y ').' en Docentes.');
     }
 }

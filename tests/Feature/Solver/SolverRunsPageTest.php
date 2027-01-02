@@ -204,7 +204,7 @@ it('E-10: con la carga publicada, «Aceptar» sale deshabilitado con el motivo r
     $page->call('$refresh')->assertSeeHtml('data-testid="run-accept-disabled"')
         ->assertDontSeeHtml('data-testid="run-accept"')
         ->assertSeeHtml('data-testid="run-published-note"')
-        ->assertSee('La carga está publicada: para cambiar su horario, inicia el re-análisis')
+        ->assertSee('La carga está publicada: para cambiar su horario, inicie el re-análisis')
         ->assertSee('las corridas sirven para explorar; no se pueden aceptar hasta que se inicie el re-análisis')
         ->assertSeeHtml('data-testid="launch-open"')
         ->call('openAccept')
@@ -219,7 +219,7 @@ it('E-10: aceptar por una petición vieja con la carga publicada da el motivo de
     AcademicLoad::query()->sole()->forceFill(['status' => LoadStatus::Published])->save();
     GroupSession::factory()->for($this->second)->inRoom($this->room)->on(5, '13:00', '14:00')->create();
 
-    $page->call('apply')->assertSet('showStale', false)->assertSee('La carga está publicada: para cambiar su horario, inicia el re-análisis');
+    $page->call('apply')->assertSet('showStale', false)->assertSee('La carga está publicada: para cambiar su horario, inicie el re-análisis');
 
     expect(SolverRun::query()->sole()->status)->toBe(SolverRunStatus::Done);
 });
@@ -240,7 +240,7 @@ it('el coordinador ve las suyas y las de departamento de su carrera, no las de o
 
     $page = runsPage($this->coordinador)
         ->assertSet('scopeKind', 'career')
-        ->assertSee('Corridas que ves de tu carrera');
+        ->assertSee('Corridas que ve de su carrera');
 
     expect(array_map(fn (array $row): string => $row['run']->id, $page->viewData('runs')))->toEqualCanonicalizing([$department->id, $own->id])
         ->and($page->viewData('can')['apply'])->toBeFalse();

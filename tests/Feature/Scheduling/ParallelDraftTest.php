@@ -82,7 +82,7 @@ it('al mover esperados recalcula el arreglo y dice cuántos quedan sin lugar o d
 
     expect(parallelDraftCodes($draft))->toBe([['IIND' => 35], ['ISIC' => 35], ['ISIC' => 35]])
         ->and($draft->left)->toBe([$this->iind->id => 5, $this->isic->id => 5])
-        ->and($draft->warning())->toBe('Quedan de menos 5 de IIND y 5 de ISIC: no caben en ningún grupo. Puedes armar así, pero esos alumnos no tendrán grupo.');
+        ->and($draft->warning())->toBe('Quedan de menos 5 de IIND y 5 de ISIC: no caben en ningún grupo. Puede armar así, pero esos alumnos no tendrán grupo.');
 
     $more = ParallelDraft::of($row, [$this->isic->id => 2, $this->iind->id => 1], [[$this->iind->id => 5]]);
 
@@ -100,7 +100,7 @@ it('HC-07: un mixto cuyos cupos pasan su capacidad no se arma y dice cuál', fun
     expect($draft->overs())->toBe([2])
         ->and($draft->slots[2]->over())->toBe(3)
         ->and($draft->slotName(2))->toBe('Mixto 1')
-        ->and($draft->blockedReason())->toBe('Mixto 1 pasa su capacidad por 3 lugares (HC-07): quita esperados de ese grupo.');
+        ->and($draft->blockedReason())->toBe('Mixto 1 pasa su capacidad por 3 lugares (HC-07): quite esperados de ese grupo.');
 });
 
 it('la parte pendiente se ve pero no se arma hasta aceptarla', function () {
@@ -136,7 +136,7 @@ it('coloca los grupos que ya existen como ArmParallelGroups y bloquea si uno con
     $blocked = ParallelDraft::suggested(parallelDraftRow());
 
     expect(array_map(fn ($group): string => $group->code, $blocked->blocked))->toBe(['1'])
-        ->and($blocked->blockedReason())->toBe('El grupo 1 de ISIC tiene docente y el arreglo no le deja lugar: deja un grupo con lugares de ISIC o quítale primero el docente.');
+        ->and($blocked->blockedReason())->toBe('El grupo 1 de ISIC tiene docente y el arreglo no le deja lugar: deje un grupo con lugares de ISIC o quítele primero el docente.');
 });
 
 it('G-05: varios grupos con docente sin lugar se nombran todos; de cuatro en adelante, los dos primeros y cuántos más', function (int $groups, string $reason) {
@@ -149,8 +149,8 @@ it('G-05: varios grupos con docente sin lugar se nombran todos; de cuatro en ade
 
     expect(ParallelDraft::suggested(parallelDraftRow())->blockedReason())->toBe($reason);
 })->with([
-    'tres' => [3, 'Los grupos 2 y 3 de ISIC tienen docente y el arreglo no les deja lugar: deja grupos con lugares de ISIC o quítales primero el docente.'],
-    'cinco' => [5, 'Los grupos 2, 3 y 2 más de ISIC tienen docente y el arreglo no les deja lugar: deja grupos con lugares de ISIC o quítales primero el docente.'],
+    'tres' => [3, 'Los grupos 2 y 3 de ISIC tienen docente y el arreglo no les deja lugar: deje grupos con lugares de ISIC o quíteles primero el docente.'],
+    'cinco' => [5, 'Los grupos 2, 3 y 2 más de ISIC tienen docente y el arreglo no les deja lugar: deje grupos con lugares de ISIC o quíteles primero el docente.'],
 ]);
 
 it('G-05: los grupos con docente de varias carreras llevan cada uno su carrera', function () {
@@ -161,7 +161,7 @@ it('G-05: los grupos con docente de varias carreras llevan cada uno su carrera',
     array_map(fn ($group) => $this->world->withTeacher($group), [$first, $second, $third]);
 
     expect(ParallelDraft::suggested(parallelDraftRow())->blockedReason())
-        ->toBe('Los grupos 2 de IIND y 3 de ILOG tienen docente y el arreglo no les deja lugar: deja grupos con lugares de IIND y ILOG o quítales primero el docente.');
+        ->toBe('Los grupos 2 de IIND y 3 de ILOG tienen docente y el arreglo no les deja lugar: deje grupos con lugares de IIND y ILOG o quíteles primero el docente.');
 });
 
 it('un grupo de una sola carrera lleva toda la capacidad del grupo que se queda', function () {
@@ -188,7 +188,7 @@ it('ignora lo que no es un número, las carreras que no cuentan y las columnas v
         ->and(parallelDraftCodes($draft))->toBe([['IIND' => 35]])
         ->and($draft->slotName(0))->toBe('Mixto 2');
 
-    expect(ParallelDraft::of(parallelDraftRow(), [], [])->blockedReason())->toBe('Pon alumnos en al menos un grupo para armar.');
+    expect(ParallelDraft::of(parallelDraftRow(), [], [])->blockedReason())->toBe('Ponga alumnos en al menos un grupo para armar.');
 });
 
 it('sabe si es la sugerencia de Nexus', function () {

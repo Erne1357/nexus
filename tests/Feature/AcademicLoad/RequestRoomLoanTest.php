@@ -181,8 +181,8 @@ it('rechaza un salón sin dueño, del propio departamento o de otro campus, sin 
         ->and(InterdepartmentalAgreement::query()->count())->toBe(0)
         ->and(Activity::query()->count())->toBe(0);
 })->with([
-    'sin dueño' => [fn (Room $room) => $room->update(['department_id' => null]), 'El salón es de tu departamento o no tiene dueño: no necesita préstamo.'],
-    'del propio departamento' => [fn (Room $room, $t) => $room->update(['department_id' => $t->from->id]), 'El salón es de tu departamento o no tiene dueño: no necesita préstamo.'],
+    'sin dueño' => [fn (Room $room) => $room->update(['department_id' => null]), 'El salón es de su departamento o no tiene dueño: no necesita préstamo.'],
+    'del propio departamento' => [fn (Room $room, $t) => $room->update(['department_id' => $t->from->id]), 'El salón es de su departamento o no tiene dueño: no necesita préstamo.'],
     'de otro campus' => [function (Room $room) {
         $other = Campus::factory()->create();
         $room->update(['building_id' => Building::factory()->create(['campus_id' => $other->id])->id, 'campus_id' => $other->id]);
@@ -256,7 +256,7 @@ it('HC-10, RC-01: con Apagado, pedir el préstamo de un salón propio sigue rech
     RuleSetting::factory()->create(['rule' => 'HC-10', 'state' => RuleState::Off]);
     app()->forgetInstance(RuleConfig::class);
 
-    expect(requestLoanErrors(['from' => $this->owner]))->toBe(['room_id' => ['El salón es de tu departamento o no tiene dueño: no necesita préstamo.']]);
+    expect(requestLoanErrors(['from' => $this->owner]))->toBe(['room_id' => ['El salón es de su departamento o no tiene dueño: no necesita préstamo.']]);
 });
 
 it('D9: guarda el request_id y solo el primer renglón de la solicitud avisa al dueño', function () {

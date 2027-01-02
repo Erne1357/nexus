@@ -143,7 +143,7 @@ it('rechaza un último día anterior al inicio de uno que ya empezó', function 
 
 it('AZ-S12: no termina el único nombramiento de Administración que seguiría vigente', function () {
     $mine = $this->admin->roleAssignments()->where('role', Role::Admin)->sole();
-    $message = 'Es el único nombramiento de Administración que seguiría vigente; nombra a otra persona antes de terminarlo.';
+    $message = 'Es el único nombramiento de Administración que seguiría vigente; nombre a otra persona antes de terminarlo.';
     $fails = fn () => expect(fn () => endOn($mine, '2026-12-15'))->toThrow(function (ValidationException $exception) use ($message): void {
         expect($exception->errors()['lastDay'])->toBe([$message]);
     });
@@ -191,7 +191,7 @@ it('nadie termina al último admin vigente', function () {
     $future->roleAssignments()->update(['valid_to' => '2026-12-20']);
 
     expect(fn () => endOn($theirs, '2026-12-17'))->toThrow(function (ValidationException $exception): void {
-        expect($exception->errors()['lastDay'])->toBe(['El 21/12/2026 nadie tendría un nombramiento de Administración vigente; nombra a otra persona antes de terminarlo.']);
+        expect($exception->errors()['lastDay'])->toBe(['El 21/12/2026 nadie tendría un nombramiento de Administración vigente; nombre a otra persona antes de terminarlo.']);
     })->and(endOn($future->roleAssignments()->sole(), '2026-12-17'))->toBe(AssignmentEnding::Ended)
         ->and($theirs->fresh()->valid_to)->toBeNull();
 });
@@ -202,7 +202,7 @@ it('AZ-S12: dos terminaciones con fecha futura no dejan ningún día sin admin',
 
     expect(endOn($beto, '2026-11-30'))->toBe(AssignmentEnding::Ended)
         ->and(fn () => endOn($ana, '2026-11-15'))->toThrow(function (ValidationException $exception): void {
-            expect($exception->errors()['lastDay'])->toBe(['El 01/12/2026 nadie tendría un nombramiento de Administración vigente; nombra a otra persona antes de terminarlo.']);
+            expect($exception->errors()['lastDay'])->toBe(['El 01/12/2026 nadie tendría un nombramiento de Administración vigente; nombre a otra persona antes de terminarlo.']);
         })
         ->and($ana->fresh()->valid_to)->toBeNull();
 });
@@ -213,7 +213,7 @@ it('AZ-S12: no quita al sucesor programado si deja días sin admin', function ()
     $successor = RoleAssignment::factory()->for(User::factory()->create(['name' => 'Beto Bravo']))->create(['role' => Role::Admin, 'valid_from' => '2027-01-01']);
 
     expect(fn () => endOn($successor, '2026-11-03'))->toThrow(function (ValidationException $exception): void {
-        expect($exception->errors()['lastDay'])->toBe(['Es el único nombramiento de Administración que seguiría vigente; nombra a otra persona antes de terminarlo.']);
+        expect($exception->errors()['lastDay'])->toBe(['Es el único nombramiento de Administración que seguiría vigente; nombre a otra persona antes de terminarlo.']);
     })->and(RoleAssignment::find($successor->id))->not->toBeNull();
 
     User::factory()->admin()->create();

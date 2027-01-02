@@ -69,7 +69,7 @@ it('una fila con edificio, tipo, capacidad y dueño válidos no trae errores ni 
 it('tipo desconocido, capacidad cero o no entera y departamento inexistente son error con su mensaje', function (array $changes, string $field, string $message) {
     expect($this->template->validate(importRoomRow($changes), $this->context)->errors)->toBe([$field => [$message]]);
 })->with([
-    'tipo desconocido' => [['type' => 'Gimnasio'], 'type', 'El tipo Gimnasio no es válido: usa aula, laboratorio, taller, sala de cómputo o auditorio.'],
+    'tipo desconocido' => [['type' => 'Gimnasio'], 'type', 'El tipo Gimnasio no es válido: use aula, laboratorio, taller, sala de cómputo o auditorio.'],
     'capacidad cero' => [['capacity' => '0'], 'capacity', 'La capacidad debe ser mayor que cero.'],
     'capacidad con letras' => [['capacity' => 'muchos'], 'capacity', 'El campo capacidad debe ser un número entero.'],
     'departamento inexistente' => [['department' => 'ZZ'], 'department', 'No hay un departamento con la clave ZZ.'],

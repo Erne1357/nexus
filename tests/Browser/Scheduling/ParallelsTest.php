@@ -47,7 +47,7 @@ it('el jefe abre Paralelos desde la bandeja, mueve esperados entre mixtos y arma
         ->assertSeeIn('#nexus-confirm', '¿Armar los paralelos de Cálculo Integral en Campus I?')
         ->assertSeeIn('#nexus-confirm', 'Quedan 4 grupos: nacen 4 nuevos.')
         ->click('@confirm-accept')
-        ->waitForText('Armaste los paralelos de ACF-0902 en C1')
+        ->waitForText('Armó los paralelos de ACF-0902 en C1')
         ->assertSeeIn('@parallels-state-ACF-0902-C1', 'Armada')
         ->assertNoJavaScriptErrors();
 

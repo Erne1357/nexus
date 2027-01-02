@@ -31,7 +31,7 @@
         @enderror
 
         <div>
-            <x-select label="Puesto" name="role" wire:model.live="role" :options="$offered" placeholder="Elige un puesto" />
+            <x-select label="Puesto" name="role" wire:model.live="role" :options="$offered" placeholder="Elija un puesto" />
             <p class="mt-1 text-sm text-neutral">El puesto de docente se maneja en la ficha del docente.</p>
         </div>
 
@@ -145,13 +145,13 @@
             </section>
         @elseif (in_array('career_id', $columns, true))
             <div data-testid="field-career">
-                <x-select label="Carrera" name="career" wire:model="career" :options="$options['careers']" placeholder="Elige la carrera" />
+                <x-select label="Carrera" name="career" wire:model="career" :options="$options['careers']" placeholder="Elija la carrera" />
             </div>
         @endif
 
         @if (in_array('org_unit_id', $columns, true))
             <div data-testid="field-unit">
-                <x-select :label="$roleCase->unitLabel() ?? 'Departamento académico'" name="unit" wire:model="unit" :options="$options['units']" placeholder="Elige" />
+                <x-select :label="$roleCase->unitLabel() ?? 'Departamento académico'" name="unit" wire:model="unit" :options="$options['units']" placeholder="Elija" />
             </div>
         @endif
 

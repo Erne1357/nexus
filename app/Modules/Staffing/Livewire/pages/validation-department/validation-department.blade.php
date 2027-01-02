@@ -43,7 +43,7 @@
                 @endif
             </div>
 
-            <p class="flex max-w-[75ch] items-start gap-2.5 text-[15px] leading-relaxed" data-testid="validation-guide"><x-icon name="o-information-circle" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" /><span>Revisa cada grupo de tu departamento: horario, salón, cupo y docente. Si algo está mal, ábrelo y corrígelo; al guardar queda revisado. Cuando termines, valida la carga.</span></p>
+            <p class="flex max-w-[75ch] items-start gap-2.5 text-[15px] leading-relaxed" data-testid="validation-guide"><x-icon name="o-information-circle" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" /><span>Revise cada grupo de su departamento: horario, salón, cupo y docente. Si algo está mal, ábralo y corríjalo; al guardar queda revisado. Cuando termine, valide la carga.</span></p>
 
         <div x-data="catalogReviewList({})" x-on:keydown.window="onKey($event)" data-pending="{{ json_encode($pendingIds) }}" data-can-mark="true" class="space-y-3">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-3" data-testid="validation-toolbar" x-data="{ search: {{ $q !== '' ? 'true' : 'false' }} }">
@@ -65,14 +65,14 @@
                     <select wire:model.live="carrera" aria-label="Carrera" class="select h-10 w-full max-md:h-11 md:w-32 md:min-w-0" data-testid="career-filter">
                         <option value="">Carrera: todas</option>
                         @if ($careerGroups['own'] !== [])
-                            <optgroup label="De tu departamento">
+                            <optgroup label="De su departamento">
                                 @foreach ($careerGroups['own'] as $career)
                                     <option value="{{ $career['code'] }}">{{ $career['code'] }} · {{ $career['name'] }} ({{ $career['count'] }})</option>
                                 @endforeach
                             </optgroup>
                         @endif
                         @if ($careerGroups['others'] !== [])
-                            <optgroup label="Otras carreras donde impartes">
+                            <optgroup label="Otras carreras donde imparte">
                                 @foreach ($careerGroups['others'] as $career)
                                     <option value="{{ $career['code'] }}">{{ $career['code'] }} · {{ $career['name'] }} ({{ $career['count'] }})</option>
                                 @endforeach
@@ -116,7 +116,7 @@
                 @if ($rows === [])
                     <div class="px-5 py-8 text-center text-neutral" data-testid="validation-none">
                         @if ($total > 0 && $pendingGroups === 0 && ($revision === 'por-revisar' || $revision === ''))
-                            Revisaste los {{ $total }} grupos.
+                            Revisó los {{ $total }} grupos.
                         @else
                             No hay grupos con ese filtro.
                         @endif
@@ -180,7 +180,7 @@
                         <span class="inline-flex items-center gap-1.5"><kbd class="kbd kbd-sm font-mono">R</kbd> marcar revisado (o los elegidos)</span>
                         <span class="inline-flex items-center gap-1.5"><kbd class="kbd kbd-sm font-mono">Enter</kbd> abrir el grupo</span>
                     </span>
-                    <span class="lg:hidden">Toca la clave del grupo para abrirlo y corregirlo; al guardar queda revisado.</span>
+                    <span class="lg:hidden">Toque la clave del grupo para abrirlo y corregirlo; al guardar queda revisado.</span>
                 </p>
             </section>
         </div>
@@ -192,7 +192,7 @@
         <x-modal wire:model="showValidate" title="Validar la carga" box-class="max-w-lg" separator data-testid="validate-modal">
             <div class="space-y-3 text-sm">
                 <p>Faltan {{ $pendingGroups }} {{ $pendingGroups === 1 ? 'grupo' : 'grupos' }} por revisar. La validación queda anotada con ese número.</p>
-                <p class="text-neutral">Validar no detiene la selección ni cierra la carga. Si después cambia, puedes volver a validar.</p>
+                <p class="text-neutral">Validar no detiene la selección ni cierra la carga. Si después cambia, puede volver a validar.</p>
             </div>
             <x-slot:actions>
                 <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">

@@ -76,13 +76,13 @@ it('CO-07: una casilla no disponible va deshabilitada y muestra el motivo de ava
 
     credentialPage($user)
         ->assertSeeHtml('data-testid="reason-reposition"')
-        ->assertSee('Ya tienes una abierta.')
+        ->assertSee('Ya tiene una abierta.')
         ->assertDontSeeHtml('data-testid="reason-photo"');
 
     Setting::query()->updateOrCreate(['scope' => SettingScope::Global, 'scope_id' => null, 'key' => 'students.credential_photo_days'], ['value' => 30]);
     CredentialRequest::factory()->for($student)->delivered(now()->subDay())->create(['wants_reposition' => false, 'wants_photo' => true]);
 
-    credentialPage($user)->assertSeeHtml('data-testid="reason-photo"')->assertSee('Podrás pedirla desde el');
+    credentialPage($user)->assertSeeHtml('data-testid="reason-photo"')->assertSee('Podrá pedirla desde el');
 });
 
 it('CO-07: pedir un tipo no disponible no crea nada y dice por qué', function () {
@@ -136,7 +136,7 @@ it('CO-07 (C4): con una reposición abierta puede pedir la foto, y la reposició
 
     credentialPage($user)
         ->assertSeeHtml('data-testid="credential-request-open"')
-        ->assertSee('Ya tienes una abierta.')
+        ->assertSee('Ya tiene una abierta.')
         ->set('wantsPhoto', true)
         ->call('requestCredential')
         ->assertHasNoErrors();
@@ -157,7 +157,7 @@ it('CO-S2: con dos abiertas cancela la solicitada y no la citada', function () {
 it('CO-07: enviar el drawer sin marcar nada muestra «Elige qué quieres pedir.»', function () {
     [, $user] = credentialStudent();
 
-    credentialPage($user)->call('requestCredential')->assertHasErrors(['request'])->assertSee('Elige qué quieres pedir.');
+    credentialPage($user)->call('requestCredential')->assertHasErrors(['request'])->assertSee('Elija qué quiere pedir.');
 });
 
 it('CO-12: marcar la reposición abre el motivo y, al elegirlo, las preguntas del SIISAE', function () {
@@ -175,9 +175,9 @@ it('CO-12: marcar la reposición abre el motivo y, al elegirlo, las preguntas de
         ->assertSeeHtml('data-testid="siisae-block"')
         ->assertSee('Sistema Integral de Servicios Administrativos y Estudiantiles del TecNM-ITCJ')
         ->assertSeeHtml('href="http://siisae.cdjuarez.tecnm.mx/login/login"')
-        ->assertSee('¿En el SIISAE puedes ver tu fotografía?')
-        ->assertSee('¿En el SIISAE tus datos son correctos?')
-        ->assertSee('Contesta el motivo y las dos preguntas del SIISAE.')
+        ->assertSee('¿En el SIISAE puede ver su fotografía?')
+        ->assertSee('¿En el SIISAE sus datos son correctos?')
+        ->assertSee('Conteste el motivo y las dos preguntas del SIISAE.')
         ->set('wantsReposition', false)
         ->assertDontSeeHtml('data-testid="reposition-questions"')
         ->assertSet('repositionReason', null);
@@ -201,10 +201,10 @@ it('CO-12: con los datos incorrectos muestra el aviso con el enlace, deshabilita
         ->set('siisaePhotoVisible', 'si')
         ->set('siisaeDataCorrect', 'no')
         ->assertSeeHtml('data-testid="data-blocked"')
-        ->assertSee('Todavía no puedes pedir la reposición.')
-        ->assertSee('Si no te aparece la opción «Validar datos», espera a que se publique la convocatoria para validar datos en el SIISAE.')
+        ->assertSee('Todavía no puede pedir la reposición.')
+        ->assertSee('Si no le aparece la opción «Validar datos», espere a que se publique la convocatoria para validar datos en el SIISAE.')
         ->assertSeeHtml('data-testid="siisae-link-blocked"')
-        ->assertSee('Primero valida tus datos en el SIISAE.')
+        ->assertSee('Primero valide sus datos en el SIISAE.')
         ->assertSeeHtml('data-testid="credential-request-submit"')
         ->call('requestCredential')
         ->assertHasErrors(['data_correct']);
@@ -223,7 +223,7 @@ it('CO-12: sin foto en el SIISAE marca la foto y la bloquea, y la pide con la re
         ->assertSet('wantsPhoto', true)
         ->assertSeeHtml('data-testid="photo-added"')
         ->assertSeeHtml('data-testid="reason-photo-locked"')
-        ->assertSee('Se agregó porque no ves tu foto en el SIISAE.');
+        ->assertSee('Se agregó porque no ve su foto en el SIISAE.');
 
     // Si cambia su respuesta, la foto que marcó el cuestionario se desmarca.
     $page->set('siisaePhotoVisible', 'si')->assertSet('wantsPhoto', false)->assertDontSeeHtml('data-testid="photo-added"');

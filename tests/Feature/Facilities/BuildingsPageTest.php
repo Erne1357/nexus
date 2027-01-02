@@ -70,7 +70,7 @@ describe('admin', function () {
 
     it('sin elegir campus lista todos y ya no pide elegir uno en la credencial', function () {
         $this->actingAs($this->admin)->get(route('facilities.buildings'))
-            ->assertOk()->assertDontSee('Elige un campus en tu credencial')->assertSee('Nuevo edificio');
+            ->assertOk()->assertDontSee('Elija un campus en su credencial')->assertSee('Nuevo edificio');
 
         Livewire::actingAs($this->admin)->test('facilities::pages.buildings')->assertViewHas('buildings', listsBuildings(['A', 'B', 'OLD', 'Z']));
     });
@@ -104,7 +104,7 @@ describe('admin', function () {
 
     it('da de alta un edificio en el campus que elige en el formulario y avisa con un toast escapado', function () {
         $component = Livewire::actingAs($this->admin)->test('facilities::pages.buildings')
-            ->call('create')->assertSet('showModal', true)->assertSet('campus_id', '')->assertSee('Elige el campus')
+            ->call('create')->assertSet('showModal', true)->assertSet('campus_id', '')->assertSee('Elija el campus')
             ->set('code', ' c ')->set('name', '<b>Edificio C</b>')->set('campus_id', $this->c1->id)->call('save')->assertHasNoErrors()->assertSet('showModal', false);
 
         $building = Building::where('code', 'C')->sole();

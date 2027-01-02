@@ -92,7 +92,7 @@
             <div
                 id="nexus-credential"
                 role="dialog"
-                aria-label="Tu credencial"
+                aria-label="Su credencial"
                 tabindex="-1"
                 data-open="false"
                 x-bind:data-open="cardOpen ? 'true' : 'false'"

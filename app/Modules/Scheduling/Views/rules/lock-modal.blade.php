@@ -10,7 +10,7 @@
     @elseif ($isPhysical)
         <p class="text-sm">Es un choque físico: un docente, un salón o un grupo no pueden estar en dos lugares a la vez. Siempre bloquea.</p>
     @else
-        <p class="text-sm">La respalda un artículo oficial ({{ \Illuminate\Support\Str::after($lock->guidelineArticle, '#') }}) y no se puede apagar. Puedes elegir entre Bloquea y Avisa.</p>
+        <p class="text-sm">La respalda un artículo oficial ({{ \Illuminate\Support\Str::after($lock->guidelineArticle, '#') }}) y no se puede apagar. Puede elegir entre Bloquea y Avisa.</p>
     @endif
     <x-slot:actions>
         @if ($lock !== null && ! $isPhysical)

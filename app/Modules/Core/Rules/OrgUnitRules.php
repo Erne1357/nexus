@@ -88,16 +88,16 @@ final class OrgUnitRules
 
         if ($children > 0) {
             $blockers[] = $children === 1
-                ? 'Tiene 1 unidad hija activa; muévela o desactívala primero.'
-                : "Tiene {$children} unidades hijas activas; muévelas o desactívalas primero.";
+                ? 'Tiene 1 unidad hija activa; muévala o desactívela primero.'
+                : "Tiene {$children} unidades hijas activas; muévalas o desactívelas primero.";
         }
 
         $assignments = RoleAssignment::query()->notEnded()->where('org_unit_id', $unit->getKey())->count();
 
         if ($assignments > 0) {
             $blockers[] = $assignments === 1
-                ? 'Tiene 1 nombramiento vigente o por empezar; termínalo en Personas y puestos.'
-                : "Tiene {$assignments} nombramientos vigentes o por empezar; termínalos en Personas y puestos.";
+                ? 'Tiene 1 nombramiento vigente o por empezar; termínelo en Personas y puestos.'
+                : "Tiene {$assignments} nombramientos vigentes o por empezar; termínelos en Personas y puestos.";
         }
 
         return $blockers;
@@ -107,7 +107,7 @@ final class OrgUnitRules
     {
         $parent = $unit->parent_id === null ? null : OrgUnit::withTrashed()->find($unit->parent_id);
 
-        return $parent !== null && ($parent->trashed() || ! $parent->is_active) ? "Activa primero {$parent->name}." : null;
+        return $parent !== null && ($parent->trashed() || ! $parent->is_active) ? "Active primero {$parent->name}." : null;
     }
 
     /**
@@ -210,8 +210,8 @@ final class OrgUnitRules
 
         return match (true) {
             ! $held => null,
-            $unit->code === OrgTree::SCHOOL_SERVICES => "Nexus usa la clave {$unit->code} para el jefe de Servicios Escolares; termina su nombramiento antes de cambiarla.",
-            default => "Nexus usa la clave {$unit->code} para el jefe y el personal de Comunicación y Difusión; termina sus nombramientos antes de cambiarla.",
+            $unit->code === OrgTree::SCHOOL_SERVICES => "Nexus usa la clave {$unit->code} para el jefe de Servicios Escolares; termine su nombramiento antes de cambiarla.",
+            default => "Nexus usa la clave {$unit->code} para el jefe y el personal de Comunicación y Difusión; termine sus nombramientos antes de cambiarla.",
         };
     }
 

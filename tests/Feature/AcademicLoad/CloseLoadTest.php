@@ -122,7 +122,7 @@ it('bloquea con un grupo compartido que el departamento propuso y sigue sin resp
 
     expect(fn () => app(CloseLoad::class)->handle($this->load, $this->user))->toThrow(
         fn (ValidationException $e) => expect($e->errors()['status'])->toBe([
-            '2 grupos compartidos que propuso el departamento siguen sin respuesta: espera la respuesta o cancélalos en Acuerdos.',
+            '2 grupos compartidos que propuso el departamento siguen sin respuesta: espere la respuesta o cancélelos en Acuerdos.',
         ]),
     );
 
@@ -134,7 +134,7 @@ it('bloquea con acuerdos que esperan la respuesta del departamento', function ()
 
     expect(fn () => app(CloseLoad::class)->handle($this->load, $this->user))->toThrow(
         fn (ValidationException $e) => expect($e->errors()['status'])->toBe([
-            '1 acuerdo espera la respuesta del departamento: acéptalo o recházalo en Acuerdos.',
+            '1 acuerdo espera la respuesta del departamento: acéptelo o rechácelo en Acuerdos.',
         ]),
     );
 });

@@ -100,7 +100,7 @@ final class StudentsServiceProvider extends ModuleServiceProvider
         });
 
         // AC-15 (1.67): el Resumen del alumno es el tablero de Students (Core no lo conoce: lo pinta con HomePanels).
-        $this->app->make(HomePanels::class)->register('alumno', 'students::components.student-summary', 'Tu avance, lo que cursas y lo que necesita tu atención.');
+        $this->app->make(HomePanels::class)->register('alumno', 'students::components.student-summary', 'Su avance, lo que cursa y lo que necesita su atención.');
 
         // CE-01: el correo institucional del alumno que no lo tiene en su usuario es el que sale de su número de control
         // (AC-13). Core no conoce a Students.
@@ -212,7 +212,7 @@ final class StudentsServiceProvider extends ModuleServiceProvider
                 recipients: 'El alumno, a su correo institucional.',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['CE-01'],
-                subject: 'Te citaron por tu solicitud de credencial / Cambió la cita de tu solicitud de credencial / Tu credencial está lista para recoger / Tu solicitud de credencial se entregó / Rechazaron tu solicitud de credencial',
+                subject: 'Le citaron por su solicitud de credencial / Cambió la cita de su solicitud de credencial / Su credencial está lista para recoger / Su solicitud de credencial se entregó / Rechazaron su solicitud de credencial',
             ),
         ];
     }

@@ -30,7 +30,7 @@ final class MicrosoftMailCallback
         $code = $request->query('code');
 
         if ($verifier === null) {
-            MicrosoftSignIn::notify($session, 'error', 'No se conectó la cuenta de envío', 'El regreso de Microsoft no corresponde a una conexión que hayas iniciado aquí en los últimos 10 minutos. Vuelve a pulsar «Conectar con Microsoft».');
+            MicrosoftSignIn::notify($session, 'error', 'No se conectó la cuenta de envío', 'El regreso de Microsoft no corresponde a una conexión que usted haya iniciado aquí en los últimos 10 minutos. Vuelva a pulsar «Conectar con Microsoft».');
 
             return $back;
         }
@@ -51,7 +51,7 @@ final class MicrosoftMailCallback
             return $back;
         }
 
-        MicrosoftSignIn::notify($session, 'success', 'Cuenta de envío conectada', "El correo de Nexus sale como {$connection->account_email}. Manda un correo de prueba para revisarlo.");
+        MicrosoftSignIn::notify($session, 'success', 'Cuenta de envío conectada', "El correo de Nexus sale como {$connection->account_email}. Mande un correo de prueba para revisarlo.");
 
         return $back;
     }

@@ -52,7 +52,7 @@ final class UpdateUserPassword implements UpdatesUserPasswords
             'password' => ['required', 'string', Password::defaults(), 'confirmed', 'different:current_password', $this->defaultPassword->rejectionRule()],
             ...($acceptsNotice ? ['privacy_notice' => ['accepted']] : []),
         ], [
-            'privacy_notice.accepted' => 'Para seguir, marca que leíste el aviso de privacidad y aceptas el tratamiento de tus datos personales.',
+            'privacy_notice.accepted' => 'Para seguir, marque que leyó el aviso de privacidad y acepta el tratamiento de sus datos personales.',
         ])->validate();
 
         DB::transaction(function () use ($user, $validated, $acceptsNotice): void {

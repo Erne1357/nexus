@@ -137,7 +137,7 @@ final class PublishedExports
     public function fail(PublishedExport $export, Throwable $exception): void
     {
         report($exception);
-        Cache::put($this->failedKey($export), 'No se pudo generar el archivo. Vuelve a intentarlo en unos minutos.', now()->addMinutes(self::FAILED_MINUTES));
+        Cache::put($this->failedKey($export), 'No se pudo generar el archivo. Vuelva a intentarlo en unos minutos.', now()->addMinutes(self::FAILED_MINUTES));
         Cache::forget($this->pendingKey($export));
     }
 

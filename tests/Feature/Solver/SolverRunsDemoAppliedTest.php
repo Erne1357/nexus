@@ -80,5 +80,5 @@ it('con la demo: acepta una de verdad con los choques recalculados, las listas s
         ->assertOk()
         ->assertSet('runId', $careerRun->id)
         ->assertSeeHtml('data-testid="run-compare"')
-        ->assertSee(['Corridas que ves de tu carrera', 'Corriendo', 'Aplicada', 'En cola', 'Cancelada', 'Descartada', 'Fallida']);
+        ->assertSee(['Corridas que ve de su carrera', 'Corriendo', 'Aplicada', 'En cola', 'Cancelada', 'Descartada', 'Fallida']);
 });

@@ -175,7 +175,7 @@ it('nunca desactiva más de los que confirmó el admin: si al aplicar hay más, 
     expect(fn () => applyDeactivatingMissing($batch, $this->admin, 1))->toThrow(MissingRecordsChanged::class)
         ->and($batch->fresh())
         ->status->toBe(BatchStatus::Failed)
-        ->failure_reason->toBe('La aplicación se interrumpió: se confirmó desactivar 1 registro que no viene en el archivo, pero al aplicar eran 2 porque el catálogo cambió. No se desactivó ninguno; las filas del archivo sí se escribieron. Vuelve a subir el archivo para revisarlo.')
+        ->failure_reason->toBe('La aplicación se interrumpió: se confirmó desactivar 1 registro que no viene en el archivo, pero al aplicar eran 2 porque el catálogo cambió. No se desactivó ninguno; las filas del archivo sí se escribieron. Vuelva a subir el archivo para revisarlo.')
         ->deactivated_rows->toBe(0)
         ->and(Campus::where('code', 'C9')->exists())->toBeTrue()
         ->and($c2->fresh()->is_active)->toBeTrue()

@@ -82,9 +82,9 @@
                 <div class="min-w-0 space-y-2.5">
                     <p class="max-w-[70ch] text-sm" data-testid="review-what">
                         @if ($state === \App\Modules\AcademicLoad\Enums\SuggestionState::Changed)
-                            Ahora sugiere <span class="font-mono font-semibold">{{ $card->suggestion->newExpected }}</span> esperados y <span class="font-mono font-semibold">{{ $card->suggestion->newGroups }}</span> grupos; cuando corregiste sugería <span class="font-mono">{{ $cardItem->suggested_expected_students }}</span> y <span class="font-mono">{{ $cardItem->suggested_groups }}</span>. Capturaste <span class="font-mono font-semibold">{{ $cardItem->expected_students }}</span> y <span class="font-mono font-semibold">{{ $cardItem->requested_groups }}</span>.
+                            Ahora sugiere <span class="font-mono font-semibold">{{ $card->suggestion->newExpected }}</span> esperados y <span class="font-mono font-semibold">{{ $card->suggestion->newGroups }}</span> grupos; cuando corrigió sugería <span class="font-mono">{{ $cardItem->suggested_expected_students }}</span> y <span class="font-mono">{{ $cardItem->suggested_groups }}</span>. Capturó <span class="font-mono font-semibold">{{ $cardItem->expected_students }}</span> y <span class="font-mono font-semibold">{{ $cardItem->requested_groups }}</span>.
                         @elseif ($state === \App\Modules\AcademicLoad\Enums\SuggestionState::Captured)
-                            Capturaste <span class="font-mono font-semibold">{{ $cardItem->expected_students }}</span> esperados y <span class="font-mono font-semibold">{{ $cardItem->requested_groups }}</span> grupos; Nexus sugiere <span class="font-mono font-semibold">{{ $card->suggestedExpected() }}</span> y @include('academic-load::proposal.suggested-groups', ['forecastRow' => $card]).
+                            Capturó <span class="font-mono font-semibold">{{ $cardItem->expected_students }}</span> esperados y <span class="font-mono font-semibold">{{ $cardItem->requested_groups }}</span> grupos; Nexus sugiere <span class="font-mono font-semibold">{{ $card->suggestedExpected() }}</span> y @include('academic-load::proposal.suggested-groups', ['forecastRow' => $card]).
                         @elseif ($card->has(\App\Modules\AcademicLoad\Enums\ForecastReason::NoUptake))
                             Tiene elegibles, pero nadie la ha tomado en los últimos {{ $projection->settings->historyTerms }} {{ $projection->termType() }}. Nexus sugiere <span class="font-mono font-semibold">{{ $card->suggestedExpected() }}</span> esperados y @include('academic-load::proposal.suggested-groups', ['forecastRow' => $card, 'noun' => true]).
                         @elseif ($specialtyId !== null && $card->has(\App\Modules\AcademicLoad\Enums\ForecastReason::Specialty))
@@ -133,7 +133,7 @@
         @empty
             <div class="flex items-start gap-3 px-5 py-5" data-testid="review-empty">
                 <x-icon name="o-check-circle" class="h-6 w-6 shrink-0 text-success" aria-hidden="true" />
-                <p class="text-sm"><span class="font-semibold">Nada por revisar{{ $currentReason ? ' con este motivo' : '' }}.</span> <span class="text-neutral">Lo que corriges aparece aquí si se aparta {{ $threshold }} % o más de lo sugerido o si la proyección cambia.</span></p>
+                <p class="text-sm"><span class="font-semibold">Nada por revisar{{ $currentReason ? ' con este motivo' : '' }}.</span> <span class="text-neutral">Lo que corrija aparece aquí si se aparta {{ $threshold }} % o más de lo sugerido o si la proyección cambia.</span></p>
             </div>
         @endforelse
     </div>

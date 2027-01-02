@@ -275,7 +275,7 @@ describe('sección «Modalidades»', function () {
             ->call('prepareOpen', $this->m2->id)
             ->assertSet('showOpen', true)
             ->assertSee('Abrir Ene-Jun 2027 en Presencial')
-            ->assertSee('Revisa lo que se crea antes de abrir.')
+            ->assertSee('Revise lo que se crea antes de abrir.')
             ->assertSee('4')
             ->assertSee('cargas académicas en borrador')
             ->assertSeeInOrder(['D1', 'D2'])
@@ -284,7 +284,7 @@ describe('sección «Modalidades»', function () {
             ->assertSee('Salones · bloques de 60 min · lunes a viernes, 7:00 a 21:00')
             ->assertSee('Usa el calendario general del periodo')
             ->assertSeeHtml('wire:click="openIn(')
-            ->assertSee('Queda en la bitácora con tu nombre.')
+            ->assertSee('Queda en la bitácora con su nombre.')
             ->assertSee('Abrir en Presencial');
 
         expect(TermOpening::count())->toBe(0)->and(AcademicLoad::count())->toBe(0);
@@ -568,7 +568,7 @@ describe('panel de una etapa', function () {
             ->call('saveStage')
             ->assertHasErrors(['general.ends_on', "own.{$this->m2->id}.starts_on"])
             ->assertSee('La fecha de fin no puede ser anterior a la de inicio.')
-            ->assertSee('Escribe la fecha.')
+            ->assertSee('Escriba la fecha.')
             ->assertSet('showDrawer', true);
 
         expect(TermStage::count())->toBe(0);
@@ -581,7 +581,7 @@ describe('panel de una etapa', function () {
         $page->set('general.starts_on', '')
             ->call('saveStage')
             ->assertHasErrors('general.starts_on')
-            ->assertSee('Escribe la fecha.');
+            ->assertSee('Escriba la fecha.');
 
         expect(TermStage::count())->toBe(0);
     });

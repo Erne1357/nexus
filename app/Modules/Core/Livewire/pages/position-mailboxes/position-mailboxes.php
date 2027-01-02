@@ -212,7 +212,7 @@ new #[Title('Buzones de puesto')] class extends Component
      */
     protected function messages(): array
     {
-        return ['role.required' => 'Elige el puesto.', 'email.required' => 'Escribe el correo institucional del buzón.'];
+        return ['role.required' => 'Elija el puesto.', 'email.required' => 'Escriba el correo institucional del buzón.'];
     }
 
     private function openDrawer(): void

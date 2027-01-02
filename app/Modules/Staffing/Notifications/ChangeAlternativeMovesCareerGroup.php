@@ -92,7 +92,7 @@ final class ChangeAlternativeMovesCareerGroup extends ChangeAlternativeNotice im
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
             ->subject($this->title())
             ->greeting($notifiable instanceof User ? "Hola, {$notifiable->name}" : 'Hola')
-            ->line("El jefe del departamento aprobó la solicitud de cambio de {$this->requested} con la alternativa {$this->letter} del motor, que mueve un grupo de tu carrera para hacerle lugar.")
+            ->line("El jefe del departamento aprobó la solicitud de cambio de {$this->requested} con la alternativa {$this->letter} del motor, que mueve un grupo de su carrera para hacerle lugar.")
             ->line($this->line())
             ->line('El cambio se escribe en el horario cuando quien lo aplica lo deja aplicado.')
             ->action('Ver el grupo en el editor', route('scheduling.editor', ['grupo' => $this->group['group_id']]));

@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  *   conserva lo escrito y lo dice en su bitácora y en BatchApplied (supuesto por confirmar).
  *
  * Solo actúa sobre un lote atorado. Una aplicación que ya quedó fallida (InterruptImportBatch, cuando la cola sí corrió
- * el failed() del job) no se reanuda aunque lo escrito se pudiera reanudar: se vuelve a subir el archivo (supuesto por
+ * el failed() del job) no se reanuda aunque lo escrito se pudiera reanudar: se vuelva a subir el archivo (supuesto por
  * confirmar).
  *
  * No encola nada: la página encola la validación, la aplicación o, si quedó fallido, el archivo de errores, según el
@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class RetryStalledBatch
 {
-    public const string DEACTIVATING_REASON = 'La aplicación se atoró sin avanzar: el proceso de la cola se detuvo antes de terminar. Lo que alcanzó a escribirse se queda. Como se eligió desactivar los que no vienen en el archivo, no se reanuda: vuelve a subir el archivo para revisar otra vez cuáles se desactivan.';
+    public const string DEACTIVATING_REASON = 'La aplicación se atoró sin avanzar: el proceso de la cola se detuvo antes de terminar. Lo que alcanzó a escribirse se queda. Como se eligió desactivar los que no vienen en el archivo, no se reanuda: vuelva a subir el archivo para revisar otra vez cuáles se desactivan.';
 
     public function __construct(
         private readonly ImportBatchQuery $batches,

@@ -30,7 +30,7 @@
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="conflicts-no-context">
             <x-icon name="o-map-pin" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
             <p class="font-semibold">No hay un periodo activo.</p>
-            <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">El tablero muestra la carga de una modalidad en un periodo: elige el periodo en tu credencial, arriba a la derecha.</p>
+            <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">El tablero muestra la carga de una modalidad en un periodo: elija el periodo en su credencial, arriba a la derecha.</p>
         </div>
     @else
         <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -50,7 +50,7 @@
         @if ($summary->groups === 0)
             <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="conflicts-empty">
                 <x-icon name="o-squares-2x2" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
-                <p class="font-semibold">Todavía no hay grupos que puedas ver en {{ $shownCampus?->name ?? $shownModality->name }}.</p>
+                <p class="font-semibold">Todavía no hay grupos que pueda ver en {{ $shownCampus?->name ?? $shownModality->name }}.</p>
                 <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Los grupos nacen cuando un jefe acepta la parte de su departamento en una propuesta de carrera.</p>
             </div>
         @elseif ($view !== 'departamentos')

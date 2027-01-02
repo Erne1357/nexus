@@ -127,7 +127,7 @@ describe('jefe del departamento que decide', function () {
             ->set('comment', '   ')
             ->call('reject', $this->loan->id)
             ->assertHasErrors(['comment' => 'required'])
-            ->assertSee('Escribe por qué rechazas el acuerdo.')
+            ->assertSee('Escriba por qué rechaza el acuerdo.')
             ->assertSet('rejecting', true);
 
         expect($this->loan->fresh()->status)->toBe(AgreementStatus::Proposed)
@@ -191,7 +191,7 @@ describe('jefe del departamento que decide', function () {
         agreementsAs($this->jefeSc, ['acuerdo' => $this->share->id])
             ->assertSet('mobileDetail', true)
             ->assertSee('Cupo de')
-            ->assertSee('Si aceptas, se abre el cupo de ISC en SCC-1013 3A con 8 lugares.');
+            ->assertSee('Si acepta, se abre el cupo de ISC en SCC-1013 3A con 8 lugares.');
 
         $foreign = InterdepartmentalAgreement::factory()->create([
             'term_id' => $this->term->id, 'campus_id' => $this->campus->id, 'from_department_id' => $this->ii->id, 'to_department_id' => $this->cb->id,
@@ -207,13 +207,13 @@ describe('jefe del departamento que decide', function () {
             ->set('kind', '')
             ->set('search', 'no existe')
             ->assertSee('Sin acuerdos aquí.')
-            ->assertDontSee('No tienes acuerdos por decidir.');
+            ->assertDontSee('No tiene acuerdos por decidir.');
     });
 
-    it('sin acuerdos por decidir dice «No tienes acuerdos por decidir.»', function () {
+    it('sin acuerdos por decidir dice «No tiene acuerdos por decidir.»', function () {
         InterdepartmentalAgreement::query()->update(['status' => AgreementStatus::Accepted, 'decided_by' => $this->jefeIi->id, 'decided_at' => now()]);
 
-        agreementsAs($this->jefeSc)->assertSee('No tienes acuerdos por decidir.');
+        agreementsAs($this->jefeSc)->assertSee('No tiene acuerdos por decidir.');
     });
 
     it('no puede cancelar lo que no pidió', function () {
@@ -250,7 +250,7 @@ describe('decidir uno tras otro', function () {
             ->assertSet('agreementId', $this->loan->id)
             ->assertSet('mobileDetail', false)
             ->assertSee('Aceptado por')
-            ->assertSee('No tienes acuerdos por decidir.');
+            ->assertSee('No tiene acuerdos por decidir.');
     });
 
     it('la lista nombra al otro departamento y deja la clave en segundo plano', function () {
@@ -392,7 +392,7 @@ describe('aceptar varios', function () {
             ->call('acceptMany')
             ->assertOk()
             ->assertSet('bulkResult.accepted', 1)
-            ->assertSet('bulkResult.failed.0.message', 'No se pudo aceptar por un error inesperado; intenta de nuevo.')
+            ->assertSet('bulkResult.failed.0.message', 'No se pudo aceptar por un error inesperado; intente de nuevo.')
             ->assertDontSee('Falla simulada')
             ->assertSet('selected', [$this->share->id]);
 
@@ -409,12 +409,12 @@ describe('aceptar varios', function () {
         ]);
 
         agreementsAs($this->jefeSc)
-            ->assertSee('Elegir los primeros 50 de 52 que puedes aceptar')
+            ->assertSee('Elegir los primeros 50 de 52 que puede aceptar')
             ->assertSee('Se aceptan hasta 50 a la vez.')
             ->set('selected', [...$many->pluck('id')->all(), $this->share->id, $this->loan->id])
             ->call('acceptMany')
             ->assertHasErrors(['selected' => 'max'])
-            ->assertSee('Acepta hasta 50 a la vez.');
+            ->assertSee('Acepte hasta 50 a la vez.');
 
         expect(InterdepartmentalAgreement::query()->where('status', AgreementStatus::Accepted)->count())->toBe(0);
     });
@@ -474,7 +474,7 @@ describe('aceptar varios', function () {
             ->call('acceptMany')
             ->assertOk()
             ->assertSet('bulkResult.accepted', 1)
-            ->assertSet('bulkResult.failed.0.message', 'No se pudo aceptar por un error de la base de datos; intenta de nuevo.')
+            ->assertSet('bulkResult.failed.0.message', 'No se pudo aceptar por un error de la base de datos; intente de nuevo.')
             ->assertSet('selected', [$this->share->id]);
 
         expect($this->loan->fresh()->status)->toBe(AgreementStatus::Accepted)
@@ -508,7 +508,7 @@ describe('aceptar varios', function () {
             ->assertSeeHtml('wire:model="selected"')
             ->assertDontSeeHtml('wire:model.live="selected"')
             ->assertSee('No se puede aceptar: ACF-0901 1B lo ocupa de 10:00 a 12:00 (HC-02).')
-            ->assertSee('Elegir los 2 que puedes aceptar')
+            ->assertSee('Elegir los 2 que puede aceptar')
             ->assertSeeHtml('data-testid="bulk-accept"')
             ->set('kind', 'room_loan')
             ->assertSet('selected', []);
@@ -613,7 +613,7 @@ describe('subdirección', function () {
         agreementsAs($subdireccion)
             ->assertOk()
             ->assertSee('LC-201 · Lun 9:00–11:00')
-            ->assertSee('Solo ves este acuerdo: lo decide el jefe de Sistemas y Computación.')
+            ->assertSee('Solo ve este acuerdo: lo decide el jefe de Sistemas y Computación.')
             ->assertDontSeeHtml('data-testid="agreement-cancel"')
             ->call('accept', $this->loan->id)->assertForbidden();
 

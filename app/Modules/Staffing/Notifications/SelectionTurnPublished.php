@@ -51,8 +51,8 @@ final class SelectionTurnPublished extends SelectionTeacherNotice implements Has
     public function message(object $notifiable): NotificationMessage
     {
         return new NotificationMessage(
-            title: 'Ya puedes consultar tu turno de selección',
-            body: 'Tu turno de selección es el '.$this->day().' de '.$this->clock($this->startsAt, 'H:i').' a '.$this->clock($this->endsAt, 'H:i'),
+            title: 'Ya puede consultar su turno de selección',
+            body: 'Su turno de selección es el '.$this->day().' de '.$this->clock($this->startsAt, 'H:i').' a '.$this->clock($this->endsAt, 'H:i'),
             icon: 'o-clock',
             route: 'staffing.offer',
             termId: $this->termId,
@@ -65,11 +65,11 @@ final class SelectionTurnPublished extends SelectionTeacherNotice implements Has
     {
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Tu turno de selección de carga: '.$this->day())
+            ->subject('Su turno de selección de carga: '.$this->day())
             ->greeting(self::greetingFor($notifiable))
             ->line("Ya se publicó el orden de selección de carga de {$this->department}.")
-            ->line('Tu turno es el '.$this->day().' de '.$this->clock($this->startsAt).' a '.$this->clock($this->endsAt).'. En tu turno eliges tus grupos y su salón en «Oferta Académica».')
-            ->line('Te avisamos otra vez 10 minutos antes y cuando empiece. Si alguien termina antes, tu turno no se recorre.')
+            ->line('Su turno es el '.$this->day().' de '.$this->clock($this->startsAt).' a '.$this->clock($this->endsAt).'. En su turno elige sus grupos y su salón en «Oferta Académica».')
+            ->line('Le avisamos otra vez 10 minutos antes y cuando empiece. Si alguien termina antes, su turno no se recorre.')
             ->action('Ver mi turno en Oferta Académica', route('staffing.offer'));
     }
 

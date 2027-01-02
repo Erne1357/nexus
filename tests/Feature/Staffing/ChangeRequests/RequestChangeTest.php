@@ -126,7 +126,7 @@ it('decisión 3: una sola abierta por docente y grupo, en otro grupo sí, y tras
     $s = changeScenario();
     $first = askChange($s);
 
-    expect(fn () => askChange($s))->toThrow(ValidationException::class, 'Ya tienes una solicitud abierta para este grupo.');
+    expect(fn () => askChange($s))->toThrow(ValidationException::class, 'Ya tiene una solicitud abierta para este grupo.');
 
     $other = Group::factory()->create([
         'term_id' => $s['group']->term_id, 'campus_id' => $s['group']->campus_id, 'subject_id' => $s['group']->subject_id, 'teacher_id' => $s['teacher']->id,

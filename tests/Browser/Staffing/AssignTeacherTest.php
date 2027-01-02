@@ -31,7 +31,7 @@ it('HC-16: el jefe asigna al primer lugar y luego al segundo con un motivo', fun
         ->assertSee('Asignación docente')
         ->assertSee('Programación Orientada a Objetos')
         ->click('[data-testid="assign-button"][data-rank="1"]')
-        ->assertSee('Asignaste a Ana Ruiz')
+        ->assertSee('Asignó a Ana Ruiz')
         ->click('@state-todos')
         ->assertSee('Con docente')
         ->click('@change-teacher')
@@ -39,7 +39,7 @@ it('HC-16: el jefe asigna al primer lugar y luego al segundo con un motivo', fun
         ->assertSee('Ocupa el lugar 2 de 3 del ranking.')
         ->fill('@reason-input', 'Coordina el laboratorio de la materia.')
         ->click('@confirm-assign')
-        ->assertSee('Asignaste a Beto Salas')
+        ->assertSee('Asignó a Beto Salas')
         ->assertNoJavaScriptErrors();
 
     $history = GroupTeacherAssignment::query()->where('group_id', $this->group->id)->orderBy('assigned_at')->get();

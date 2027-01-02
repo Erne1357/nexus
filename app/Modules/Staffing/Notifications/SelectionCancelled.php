@@ -43,7 +43,7 @@ final class SelectionCancelled extends SelectionTeacherNotice implements HasMail
     {
         return new NotificationMessage(
             title: 'Se canceló la selección de '.$this->department,
-            body: 'Tu turno ya no corre. Si se vuelve a publicar, te llega tu nueva hora.',
+            body: 'Su turno ya no corre. Si se vuelve a publicar, le llega su nueva hora.',
             icon: 'o-x-circle',
             route: 'staffing.offer',
             termId: $this->termId,
@@ -62,7 +62,7 @@ final class SelectionCancelled extends SelectionTeacherNotice implements HasMail
             ->subject('Se canceló la selección de carga de '.$this->department)
             ->greeting(self::greetingFor($notifiable))
             ->line("Se canceló la orden de selección de carga de {$this->department}{$when}.")
-            ->line('Tu turno ya no corre. Si se vuelve a publicar, te llega por aquí tu nueva hora.')
+            ->line('Su turno ya no corre. Si se vuelve a publicar, le llega por aquí su nueva hora.')
             ->action('Abrir Oferta Académica', route('staffing.offer'));
     }
 }

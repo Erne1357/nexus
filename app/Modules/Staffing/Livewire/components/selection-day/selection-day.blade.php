@@ -81,7 +81,7 @@
                                     @else
                                         @if ($access['credentials_failed'])
                                             {{-- El detalle del error está en «Correos y colas». --}}
-                                            <span class="inline-flex items-center gap-1 font-semibold text-warning" data-testid="day-credentials-failed-{{ $entryId }}"><x-icon name="o-exclamation-triangle" class="h-4 w-4" aria-hidden="true" />El correo de credenciales no salió: vuelve a enviarlas</span>
+                                            <span class="inline-flex items-center gap-1 font-semibold text-warning" data-testid="day-credentials-failed-{{ $entryId }}"><x-icon name="o-exclamation-triangle" class="h-4 w-4" aria-hidden="true" />El correo de credenciales no salió: vuelva a enviarlas</span>
                                         @elseif ($access['credentials_at'])
                                             <span>Credenciales enviadas el {{ $access['credentials_at']->locale('es')->isoFormat($when) }}</span>
                                         @elseif ($access['invited_at'])
@@ -188,7 +188,7 @@
                         <p class="flex items-start gap-1 text-sm text-info" data-testid="day-move-before-start"><x-icon name="o-information-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Es antes del inicio de la selección: la selección empezará a esa hora.</span></p>
                     @endif
                     @if ($moveOverlaps !== [])
-                        <p class="flex items-start gap-1 text-sm text-info" data-testid="day-move-overlap"><x-icon name="o-arrows-up-down" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Se encimaría con el turno de {{ implode(', ', $moveOverlaps) }}. Puedes guardarlo así: eligen a la vez.</span></p>
+                        <p class="flex items-start gap-1 text-sm text-info" data-testid="day-move-overlap"><x-icon name="o-arrows-up-down" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>Se encimaría con el turno de {{ implode(', ', $moveOverlaps) }}. Puede guardarlo así: eligen a la vez.</span></p>
                     @endif
                 </div>
 
@@ -264,12 +264,12 @@
             @if ($credentialsRow['access']['credentials_failed'])
                 <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" title="El correo anterior de credenciales no salió." description="Nadie tiene esa contraseña: estas credenciales la reemplazan. El detalle del error está en «Correos y colas»." data-testid="credentials-previous-failed" />
             @elseif ($credentialsRow['access']['credentials_at'])
-                <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" :title="'Ya se le mandaron credenciales el '.$credentialsRow['access']['credentials_at']->locale('es')->isoFormat($when).'.'" description="Si se las vuelves a enviar, la contraseña de ese correo deja de servir: solo sirve la del correo nuevo." data-testid="credentials-already-sent" />
+                <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" :title="'Ya se le mandaron credenciales el '.$credentialsRow['access']['credentials_at']->locale('es')->isoFormat($when).'.'" description="Si se las vuelve a enviar, la contraseña de ese correo deja de servir: solo sirve la del correo nuevo." data-testid="credentials-already-sent" />
             @endif
             @if ($credentialsRow['access']['own_password'])
                 <x-alert icon="o-exclamation-triangle" class="alert-warning mt-3" title="El docente ya eligió su contraseña" description="Se reemplaza por la temporal: la suya deja de servir y se cierran sus sesiones abiertas." />
             @endif
-            <p class="mt-2 text-sm text-neutral">El correo sale de la cola en unos segundos. Si después no se pudiera entregar, la contraseña ya cambió: reenvíalo desde «Correos y colas» o vuelve a enviar credenciales.</p>
+            <p class="mt-2 text-sm text-neutral">El correo sale de la cola en unos segundos. Si después no se pudiera entregar, la contraseña ya cambió: reenvíelo desde «Correos y colas» o vuelva a enviar credenciales.</p>
         @endif
         @error('credentials')
             <x-alert :title="$message" icon="o-x-circle" class="alert-error mt-3" data-testid="credentials-error" />

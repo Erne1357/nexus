@@ -280,7 +280,7 @@ it('CF-11: «Enviar credenciales» primero dice a qué correo van; al confirmar 
 
     $password = null;
     Notification::assertSentOnDemand(TemporaryCredentials::class, function (TemporaryCredentials $mail, array $channels, AnonymousNotifiable $notifiable) use (&$password): bool {
-        $password = Str::after(collect($mail->toMail($notifiable)->introLines)->first(fn (string $line): bool => str_starts_with($line, 'Tu contraseña temporal es: ')), ': ');
+        $password = Str::after(collect($mail->toMail($notifiable)->introLines)->first(fn (string $line): bool => str_starts_with($line, 'Su contraseña temporal es: ')), ': ');
 
         return $notifiable->routes['mail'] === 'docente.uno.ficticio@cdjuarez.tecnm.mx';
     });
@@ -410,7 +410,7 @@ it('CF-11: si el último correo de credenciales no salió, la línea de acceso l
     MailLog::factory()->create(['kind' => 'TemporaryCredentials', 'to' => 'docente.uno.ficticio@cdjuarez.tecnm.mx', 'user_id' => $uno->user_id, 'status' => MailStatus::Failed, 'error' => 'Unsupported mail transport []', 'sent_at' => dayTabClock('08:03')]);
 
     $tab = dayTab($this->world)
-        ->assertSee('El correo de credenciales no salió: vuelve a enviarlas')
+        ->assertSee('El correo de credenciales no salió: vuelva a enviarlas')
         ->assertDontSee('Credenciales enviadas el')
         ->assertDontSee('Unsupported mail transport')
         ->assertSeeHtml('data-testid="day-credentials-'.$uno->id.'"')
@@ -445,7 +445,7 @@ it('CF-11 y CE-03: credenciales en cola cuyo envío se apaga antes de salir deja
 
     expect(MailLog::query()->where('kind', 'TemporaryCredentials')->sole()->status)->toBe(MailStatus::Failed);
 
-    dayTab($this->world)->assertSee('El correo de credenciales no salió: vuelve a enviarlas');
+    dayTab($this->world)->assertSee('El correo de credenciales no salió: vuelva a enviarlas');
 });
 
 it('CF-11: si ya usa su cuenta con otro correo, el modal dice el motivo de Core y que no cambió nada', function () {
@@ -478,7 +478,7 @@ it('SEL-30: dice por qué no aplica una acción de turno: a quien está en su tu
     [$ahoraEntry, $vencidoEntry] = [$this->world->entryOf($ahora), $this->world->entryOf($vencido)];
 
     dayTab($this->world)
-        ->assertSeeInOrder(['Docente Vencido Ficticio', 'Se acabó su turno', 'Su turno ya terminó: para darle otro, usa «Cambiar turno».'])
+        ->assertSeeInOrder(['Docente Vencido Ficticio', 'Se acabó su turno', 'Su turno ya terminó: para darle otro, use «Cambiar turno».'])
         ->assertSeeHtml('data-testid="day-move-'.$vencidoEntry->id.'"')
         ->assertDontSeeHtml('data-testid="day-extend-'.$vencidoEntry->id.'"')
         ->assertSeeInOrder(['Docente Ahora Ficticio', 'En su turno', 'Su turno ya empezó: ya no se intercambia.'])

@@ -37,17 +37,17 @@
                 @endif
                 @if ($sending['sharedTenant'] !== null)
                     <p class="max-w-prose text-sm" data-testid="sending-shared-tenant">
-                        <span class="font-mono font-semibold">MICROSOFT_GRAPH_TENANT_ID</span> dice «{{ $sending['sharedTenant'] }}», un inquilino común de Microsoft: así podría conectarse una cuenta personal o de otra organización. Pon el «Directory (tenant) ID» de la app de Azure del ITCJ y reinicia Nexus.
+                        <span class="font-mono font-semibold">MICROSOFT_GRAPH_TENANT_ID</span> dice «{{ $sending['sharedTenant'] }}», un inquilino común de Microsoft: así podría conectarse una cuenta personal o de otra organización. Ponga el «Directory (tenant) ID» de la app de Azure del ITCJ y reinicie Nexus.
                     </p>
                 @endif
                 @break
 
             @case ($States::Disconnected)
-                <p class="max-w-prose text-sm">Ninguna cuenta de Microsoft 365 manda el correo de Nexus. Conéctala con la cuenta que será el remitente, por ejemplo un buzón institucional.</p>
+                <p class="max-w-prose text-sm">Ninguna cuenta de Microsoft 365 manda el correo de Nexus. Conéctela con la cuenta que será el remitente, por ejemplo un buzón institucional.</p>
                 @break
 
             @case ($States::Expired)
-                <p class="max-w-prose text-sm">Microsoft ya no renueva la conexión de <span class="font-semibold break-all">{{ $connection->account_email }}</span>: reconéctala para que el correo vuelva a salir.</p>
+                <p class="max-w-prose text-sm">Microsoft ya no renueva la conexión de <span class="font-semibold break-all">{{ $connection->account_email }}</span>: reconéctela para que el correo vuelva a salir.</p>
                 @break
 
             @default
@@ -86,7 +86,7 @@
 
         @if ($sending['fromMismatch'])
             <x-alert icon="o-exclamation-triangle" class="alert-warning alert-soft text-sm" data-testid="sending-from">
-                MAIL_FROM_ADDRESS dice <span class="font-mono break-all">{{ $sending['fromMismatch'] }}</span>, pero Microsoft manda como la cuenta conectada: el remitente será <span class="font-mono break-all">{{ $connection->account_email }}</span>. Pon la misma cuenta en MAIL_FROM_ADDRESS.
+                MAIL_FROM_ADDRESS dice <span class="font-mono break-all">{{ $sending['fromMismatch'] }}</span>, pero Microsoft manda como la cuenta conectada: el remitente será <span class="font-mono break-all">{{ $connection->account_email }}</span>. Ponga la misma cuenta en MAIL_FROM_ADDRESS.
             </x-alert>
         @endif
 
@@ -134,7 +134,7 @@
                         icon="o-link-slash"
                         class="btn-ghost max-sm:h-11"
                         wire:click="disconnectAccount"
-                        x-confirm="Se borra la conexión y el correo de Nexus deja de salir hasta que conectes otra cuenta. Queda en la bitácora."
+                        x-confirm="Se borra la conexión y el correo de Nexus deja de salir hasta que usted conecte otra cuenta. Queda en la bitácora."
                         data-confirm-title="¿Desconectar {{ $connection->account_email }}?"
                         data-confirm-button="Desconectar"
                         data-confirm-tone="error"

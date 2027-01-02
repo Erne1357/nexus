@@ -242,7 +242,7 @@ final class ChangeRequestsDemoSeeder extends Seeder
             'comment' => 'Se aprueba con la alternativa del motor; la coordinación la acomoda en el editor.'],
         'y' => ['phase' => 'alternative', 'kind' => 'schedule', 'shape' => self::HARD, 'by' => 'teacher', 'campus' => 'last', 'target' => self::APPLIED_ALTERNATIVE, 'description' => null,
             'reason' => 'Me cambiaron el horario de mi plaza en la preparatoria y a la hora actual ya no llego.',
-            'comment' => 'La hora que pediste choca; se aprueba con la alternativa del motor, que no deja choques.'],
+            'comment' => 'La hora que pidió choca; se aprueba con la alternativa del motor, que no deja choques.'],
         'x' => ['phase' => 'alternative', 'kind' => 'schedule', 'shape' => self::CLASH, 'by' => 'teacher', 'campus' => 'last', 'target' => self::STALE, 'description' => null,
             'reason' => 'Así la clase queda seguida de mi otra materia y no tengo horas muertas ese día.',
             'comment' => null],
@@ -290,14 +290,14 @@ final class ChangeRequestsDemoSeeder extends Seeder
             'comment' => null],
         'a1' => ['phase' => 'after', 'kind' => 'room', 'shape' => self::CLEAN, 'by' => 'teacher', 'campus' => 'first', 'target' => self::APPROVED, 'description' => null,
             'reason' => 'El salón asignado no tiene proyector y la materia es con presentaciones.',
-            'comment' => 'Aprobada: el salón que pides está libre a esas horas.'],
+            'comment' => 'Aprobada: el salón que pide está libre a esas horas.'],
         'a2' => ['phase' => 'after', 'kind' => 'schedule', 'shape' => self::TEXT, 'by' => 'coordinator', 'campus' => 'last', 'target' => self::APPROVED,
             'description' => 'Partir la sesión de dos horas en dos de una hora, en días distintos.',
             'reason' => 'El laboratorio solo está libre una hora seguida esos días.',
             'comment' => 'De acuerdo; la coordinación lo acomoda en el editor de horarios.'],
         'z' => ['phase' => 'after', 'kind' => 'schedule', 'shape' => self::HARD, 'by' => 'teacher', 'campus' => 'last', 'target' => self::APPROVED_ALTERNATIVE, 'description' => null,
             'reason' => 'Tengo junta de academia a esa hora durante todo el semestre.',
-            'comment' => 'La hora que pediste deja choques; se aprueba con la alternativa del motor.'],
+            'comment' => 'La hora que pidió deja choques; se aprueba con la alternativa del motor.'],
     ];
 
     /** La pendiente con alternativas de la demo mezclada (modo `showcase`). */

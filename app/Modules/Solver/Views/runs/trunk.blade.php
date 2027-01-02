@@ -12,7 +12,7 @@
     <div role="note" class="alert alert-warning alert-soft items-start" data-testid="trunk-warning">
         <x-icon name="o-exclamation-triangle" class="h-5 w-5 shrink-0" aria-hidden="true" />
         <div class="grid min-w-0 gap-1 text-base-content">
-            <b>{{ $first['name'] }} todavía no tiene horario en <span class="font-mono">{{ $first['without'] }}</span> {{ $first['without'] === 1 ? 'grupo que comparte' : 'grupos que comparten' }} alumnos con {{ $scopeKind === 'department' ? 'esta carga' : 'tu carrera' }}.</b>
+            <b>{{ $first['name'] }} todavía no tiene horario en <span class="font-mono">{{ $first['without'] }}</span> {{ $first['without'] === 1 ? 'grupo que comparte' : 'grupos que comparten' }} alumnos con {{ $scopeKind === 'department' ? 'esta carga' : 'su carrera' }}.</b>
             @if ($others !== [])
                 <span>También {{ collect($others)->map(fn (array $row): string => "{$row['name']} ({$row['without']})")->join(', ', ' y ') }}.</span>
             @endif

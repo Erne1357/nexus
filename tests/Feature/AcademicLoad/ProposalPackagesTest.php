@@ -312,7 +312,7 @@ it('UpdateProposalItem no deja bajar los grupos de los que salen de paquetes, pe
 
     $errors = packageErrors(fn () => app(UpdateProposalItem::class)->handle($item, 30, 1, null, $this->actor));
 
-    expect($errors['requested_groups'][0])->toBe('2 grupos salen de paquetes; cambia los paquetes para bajarlos.')
+    expect($errors['requested_groups'][0])->toBe('2 grupos salen de paquetes; cambie los paquetes para bajarlos.')
         ->and($item->fresh()->requested_groups)->toBe(5);
 
     app(UpdateProposalItem::class)->handle($item, 30, 2, null, $this->actor);

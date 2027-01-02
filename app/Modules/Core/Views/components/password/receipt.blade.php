@@ -21,7 +21,7 @@ el color del fondo, que asoma por las muescas. --}}
     </div>
     @if ($receipt)
         <p class="mt-2 text-[14.5px]">{{ $receipt['at'] }}</p>
-        <p class="mt-1 text-[13.5px] text-pretty text-neutral">Quedó en la bitácora a tu nombre. El acuse no lleva tu contraseña.</p>
+        <p class="mt-1 text-[13.5px] text-pretty text-neutral">Quedó en la bitácora a su nombre. El acuse no lleva su contraseña.</p>
     @else
         {{ $slot }}
     @endif

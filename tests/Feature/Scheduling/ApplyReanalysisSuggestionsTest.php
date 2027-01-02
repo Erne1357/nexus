@@ -99,7 +99,7 @@ it('si una cambió desde que se calculó, aplica las demás y dice cuál no y po
     $result = app(ApplyReanalysisSuggestions::class)->handle($this->world->load, [$expand, $close], [], $this->jefe);
 
     expect(array_map(fn (ReanalysisSuggestion $suggestion): string => $suggestion->key, $result->applied))->toBe([$this->expandKey])
-        ->and(batchFailuresOf($result))->toBe([$this->closeKey => 'Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.'])
+        ->and(batchFailuresOf($result))->toBe([$this->closeKey => 'Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.'])
         ->and($this->a->fresh()->capacity)->toBe(50)
         ->and($this->e->fresh()->status)->toBe(GroupStatus::Planned);
 });
@@ -110,7 +110,7 @@ it('un grupo que otra pestaña canceló solo detiene su sugerencia, no el lote',
 
     $result = app(ApplyReanalysisSuggestions::class)->handle($this->world->load, [$expand, $close], [], $this->jefe);
 
-    expect(batchFailuresOf($result))->toBe([$this->closeKey => 'Un grupo de la sugerencia ya no está en la carga: vuelve a abrir las sugerencias.'])
+    expect(batchFailuresOf($result))->toBe([$this->closeKey => 'Un grupo de la sugerencia ya no está en la carga: vuelva a abrir las sugerencias.'])
         ->and($this->a->fresh()->capacity)->toBe(50);
 });
 
@@ -134,7 +134,7 @@ it('«Abrir un grupo» sin el lugar del motor no se aplica y lo dice; las demás
 
     $result = app(ApplyReanalysisSuggestions::class)->handle($this->world->load, [$expand, $open], [], $this->jefe);
 
-    expect(batchFailuresOf($result))->toBe([$this->openKey => 'Busca otra vez el horario y el salón del grupo nuevo.'])
+    expect(batchFailuresOf($result))->toBe([$this->openKey => 'Busque otra vez el horario y el salón del grupo nuevo.'])
         ->and($this->a->fresh()->capacity)->toBe(50)
         ->and(Group::query()->where('subject_id', $this->world->integral->id)->where('campus_id', $this->world->c2->id)->count())->toBe(3);
 });
@@ -150,7 +150,7 @@ it('rechaza el lote sin aplicar nada si dos elegidas cambian el mismo grupo o la
     $batch = app(ApplyReanalysisSuggestions::class);
 
     expect(fn () => $batch->handle($this->world->load, [$expandA, $expandB, $roomB], [], $this->jefe))
-        ->toThrow(ValidationException::class, "«{$expandB->title}» y «{$roomB->title}»: las dos cambian el mismo grupo. Aplica una y revisa la otra con las sugerencias de ahora.")
+        ->toThrow(ValidationException::class, "«{$expandB->title}» y «{$roomB->title}»: las dos cambian el mismo grupo. Aplique una y revise la otra con las sugerencias de ahora.")
         ->and(fn () => $batch->handle($this->world->load, [$openIsic, $expandA, $openIind], [], $this->jefe))
         ->toThrow(ValidationException::class, 'las dos abren un grupo, y se abre uno por vez')
         ->and($this->a->fresh()->capacity)->toBe(40)
@@ -183,7 +183,7 @@ it('no aplica nada con la carga fuera de re-análisis ni con el lote vacío', fu
     [$expand] = batchSuggestionsIn($this->world, $this->expandKey);
     $batch = app(ApplyReanalysisSuggestions::class);
 
-    expect(fn () => $batch->handle($this->world->load, [], [], $this->jefe))->toThrow(ValidationException::class, 'Elige al menos una sugerencia.');
+    expect(fn () => $batch->handle($this->world->load, [], [], $this->jefe))->toThrow(ValidationException::class, 'Elija al menos una sugerencia.');
 
     $this->world->load->update(['status' => LoadStatus::Closed]);
 

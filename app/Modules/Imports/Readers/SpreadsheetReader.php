@@ -140,7 +140,7 @@ final class SpreadsheetReader
             'csv', 'txt' => new CsvReader($this->csvOptions[$path] ??= $this->detectCsvOptions($path)),
             // Las filas vacías se conservan para que la numeración sea la del archivo; rows() las salta.
             'xlsx' => new XlsxReader(new XlsxOptions(SHOULD_PRESERVE_EMPTY_ROWS: true)),
-            default => throw new UnreadableFile('Guarda el archivo como .xlsx o .csv para importarlo.'),
+            default => throw new UnreadableFile('Guarde el archivo como .xlsx o .csv para importarlo.'),
         };
     }
 

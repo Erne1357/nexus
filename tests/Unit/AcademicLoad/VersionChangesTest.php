@@ -132,9 +132,9 @@ it('por docente da a cada uno, por nombre, las líneas que le avisaron (RA-05)',
     expect(array_column($teachers, 'name'))->toBe(['Ana Ruiz', 'Jorge Esparza'])
         ->and($teachers[0]['lines'])->toBe([
             'Grupo nuevo: ACF-0902 Cálculo Integral, grupo E (C2), lunes 7:00 a 8:00 en D-14, martes 7:00 a 9:00 sin salón y miércoles 7:00 a 8:00 en D-14.',
-            'Ya no impartes ACF-0902 Cálculo Integral, grupo A (C2).',
+            'Ya no imparte ACF-0902 Cálculo Integral, grupo A (C2).',
         ])
-        ->and($teachers[1]['lines'])->toBe(['Ahora impartes ACF-0902 Cálculo Integral, grupo A (C2), lunes 7:00 a 8:00 en D-14, martes 7:00 a 9:00 sin salón y miércoles 7:00 a 8:00 en D-14.']);
+        ->and($teachers[1]['lines'])->toBe(['Ahora imparte ACF-0902 Cálculo Integral, grupo A (C2), lunes 7:00 a 8:00 en D-14, martes 7:00 a 9:00 sin salón y miércoles 7:00 a 8:00 en D-14.']);
 });
 
 it('por carrera da a cada una, por clave y con su nombre, las líneas de sus grupos (RA-05)', function () {

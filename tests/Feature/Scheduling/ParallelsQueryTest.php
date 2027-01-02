@@ -172,7 +172,7 @@ it('señala el grupo con docente que la sugerencia tendría que cancelar', funct
     $row = parallelsRow();
 
     expect(array_map(fn ($group): string => $group->code, $row->blocked()))->toBe(['2'])
-        ->and($row->arrangeBlockedReason())->toBe('El grupo 2 de ISIC tiene docente y el arreglo no le deja lugar: deja un grupo con lugares de ISIC o quítale primero el docente.');
+        ->and($row->arrangeBlockedReason())->toBe('El grupo 2 de ISIC tiene docente y el arreglo no le deja lugar: deje un grupo con lugares de ISIC o quítele primero el docente.');
 });
 
 it('una carrera sin esperados no cuenta: no suma grupos pedidos ni cambia por qué no hay nada que juntar', function () {

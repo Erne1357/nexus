@@ -94,7 +94,7 @@ new #[Title('Disponibilidad')] class extends Component
         $term = $this->term($terms);
 
         if ($term === null) {
-            $this->error('No se guardó la disponibilidad', 'Elige un periodo en tu credencial.');
+            $this->error('No se guardó la disponibilidad', 'Elija un periodo en su credencial.');
 
             return false;
         }

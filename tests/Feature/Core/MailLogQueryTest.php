@@ -12,8 +12,8 @@ use Carbon\CarbonImmutable;
 */
 
 beforeEach(function () {
-    $this->a = MailLog::factory()->create(['to' => 'ana@itcj.test', 'subject' => 'Tu acceso a Nexus', 'kind' => 'AccessInvitation', 'sent_at' => '2026-11-10 09:00:00']);
-    $this->b = MailLog::factory()->failed()->create(['to' => 'beto@itcj.test', 'subject' => 'Restablece tu contraseña', 'kind' => 'PasswordResetLink', 'sent_at' => '2026-11-12 09:00:00']);
+    $this->a = MailLog::factory()->create(['to' => 'ana@itcj.test', 'subject' => 'Su acceso a Nexus', 'kind' => 'AccessInvitation', 'sent_at' => '2026-11-10 09:00:00']);
+    $this->b = MailLog::factory()->failed()->create(['to' => 'beto@itcj.test', 'subject' => 'Restablezca su contraseña', 'kind' => 'PasswordResetLink', 'sent_at' => '2026-11-12 09:00:00']);
     $this->c = MailLog::factory()->create(['to' => 'carla@itcj.test', 'subject' => 'Aviso', 'kind' => 'NexusNotification', 'sent_at' => '2026-11-14 09:00:00']);
 });
 

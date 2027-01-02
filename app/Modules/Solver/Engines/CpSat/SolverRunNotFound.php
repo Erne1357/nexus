@@ -12,6 +12,6 @@ final class SolverRunNotFound extends RuntimeException
 {
     public function __construct(public readonly string $serviceRunId)
     {
-        parent::__construct('El servicio del motor ya no tiene esta corrida (pudo reiniciarse): vuelve a lanzarla.');
+        parent::__construct('El servicio del motor ya no tiene esta corrida (pudo reiniciarse): vuelva a lanzarla.');
     }
 }

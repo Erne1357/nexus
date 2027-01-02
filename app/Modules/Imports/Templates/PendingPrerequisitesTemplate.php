@@ -150,7 +150,7 @@ class PendingPrerequisitesTemplate extends ImportTemplate
         }
 
         if (isset($places['grid'][$row['subject']], $places['grid'][$row['prerequisite']])) {
-            return $issues->withError('subject', "Las dos materias ya están en la retícula del plan {$row['plan']}: impórtalo como seriación.");
+            return $issues->withError('subject', "Las dos materias ya están en la retícula del plan {$row['plan']}: impórtelo como seriación.");
         }
 
         $issues = parent::check($row, $context, $issues);

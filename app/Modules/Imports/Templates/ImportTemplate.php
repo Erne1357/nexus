@@ -143,7 +143,7 @@ abstract class ImportTemplate
 
         foreach ($row as $field => $value) {
             if (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
-                $encoding = $encoding->withError($field, 'El texto no es UTF-8 válido: guarda el archivo en UTF-8 o vuelve a exportarlo.');
+                $encoding = $encoding->withError($field, 'El texto no es UTF-8 válido: guarde el archivo en UTF-8 o vuelva a exportarlo.');
             }
         }
 

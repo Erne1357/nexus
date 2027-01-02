@@ -7,7 +7,7 @@
     <header class="flex items-start gap-3 border-b border-base-300 px-5 pt-5 pb-4">
         <div>
             <h2 id="create-user-title" class="text-xl font-bold">Dar de alta</h2>
-            <p class="text-sm text-neutral">Nace sin acceso; después lo nombras en su ficha.</p>
+            <p class="text-sm text-neutral">Nace sin acceso; después lo nombra en su ficha.</p>
         </div>
         <button type="button" class="btn btn-ghost btn-sm btn-square ms-auto max-md:size-11" @click="$wire.showCreate = false" aria-label="Cerrar"><x-icon name="o-x-mark" class="h-5 w-5" aria-hidden="true" /></button>
     </header>

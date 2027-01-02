@@ -192,7 +192,7 @@ describe('admin', function () {
             ->assertSee("La aplicación se atoró: no avanza desde el {$since}, con 1 de 2 filas revisadas.")
             ->assertDontSee('Aplicando…')
             ->assertDontSeeHtml('wire:poll')
-            ->assertSeeHtml('x-confirm="Se escriben en Campus (prueba) las filas que faltan; las ya escritas no se repiten. El lote sigue siendo de quien lo empezó a aplicar, y tú quedas en la bitácora como quien lo reanudó."')
+            ->assertSeeHtml('x-confirm="Se escriben en Campus (prueba) las filas que faltan; las ya escritas no se repiten. El lote sigue siendo de quien lo empezó a aplicar, y usted queda en la bitácora como quien lo reanudó."')
             ->call('retryStalled')
             ->assertHasNoErrors();
 
@@ -210,7 +210,7 @@ describe('admin', function () {
         $this->travel(41)->minutes();
 
         wizardForBatch($this->admin, $this->batch)
-            ->assertSee('no se reanuda: márcalo como fallido y vuelve a subir el archivo.')
+            ->assertSee('no se reanuda: márquelo como fallido y vuelva a subir el archivo.')
             ->assertSeeHtml('data-confirm-title="¿Marcar como fallido?"')
             ->call('retryStalled')
             ->assertSee(RetryStalledBatch::DEACTIVATING_REASON)

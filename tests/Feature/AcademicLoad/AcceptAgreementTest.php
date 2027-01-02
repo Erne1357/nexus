@@ -62,7 +62,7 @@ it('un préstamo cuyo salón ya no es del departamento no se acepta, sin escribi
     $this->agreement->room->update(['department_id' => Department::factory()->create()->id]);
 
     expect(fn () => app(AcceptAgreement::class)->handle($this->agreement, $this->actor))
-        ->toThrow(ValidationException::class, 'El salón ya no es de tu departamento.')
+        ->toThrow(ValidationException::class, 'El salón ya no es de su departamento.')
         ->and($this->agreement->fresh()->status)->toBe(AgreementStatus::Proposed)
         ->and(Activity::query()->count())->toBe(0);
 });
@@ -71,7 +71,7 @@ it('un préstamo cuyo salón perdió su dueño no se acepta', function () {
     $this->agreement->room->update(['department_id' => null]);
 
     expect(fn () => app(AcceptAgreement::class)->handle($this->agreement, $this->actor))
-        ->toThrow(ValidationException::class, 'El salón ya no es de tu departamento.');
+        ->toThrow(ValidationException::class, 'El salón ya no es de su departamento.');
 });
 
 it('un grupo compartido cuya carrera ya no es del departamento no se acepta, sin escribir', function () {
@@ -79,7 +79,7 @@ it('un grupo compartido cuya carrera ya no es del departamento no se acepta, sin
     $shared->career->update(['department_id' => Department::factory()->create()->id]);
 
     expect(fn () => app(AcceptAgreement::class)->handle($shared, $this->actor))
-        ->toThrow(ValidationException::class, 'La carrera ya no es de tu departamento.')
+        ->toThrow(ValidationException::class, 'La carrera ya no es de su departamento.')
         ->and($shared->fresh()->status)->toBe(AgreementStatus::Proposed)
         ->and(Activity::query()->count())->toBe(0);
 });

@@ -86,7 +86,7 @@ it('traduce también el deadlock que Laravel envuelve al salir de una transacci�
     $deadlock->errorInfo = ['40P01', 7, 'deadlock detected'];
 
     expect(fn () => $this->rule->guard(fn () => throw new DeadlockException($deadlock->getMessage(), 0, $deadlock), 'status'))
-        ->toThrow(fn (ValidationException $e) => expect($e->errors()['status'])->toBe(['Otra persona está cambiando esta carga; intenta de nuevo.']));
+        ->toThrow(fn (ValidationException $e) => expect($e->errors()['status'])->toBe(['Otra persona está cambiando esta carga; intente de nuevo.']));
 });
 
 it('traduce un deadlock de la base a un error de validación y deja pasar los demás errores', function () {
@@ -94,7 +94,7 @@ it('traduce un deadlock de la base a un error de validación y deja pasar los de
     $deadlock->errorInfo = ['40P01', 7, 'deadlock detected'];
 
     expect(fn () => $this->rule->guard(fn () => throw $deadlock))
-        ->toThrow(fn (ValidationException $e) => expect($e->errors()['session'])->toBe(['Otra persona está cambiando esta carga; intenta de nuevo.']))
+        ->toThrow(fn (ValidationException $e) => expect($e->errors()['session'])->toBe(['Otra persona está cambiando esta carga; intente de nuevo.']))
         ->and(fn () => $this->rule->guard(fn () => throw new QueryException('pgsql', 'select', [], new PDOException('otro')), 'quotas'))
         ->toThrow(QueryException::class);
 });

@@ -55,7 +55,7 @@ final class SetAssignmentPermissions
             }
 
             if (! $actor->allows(CorePermission::UnitStaffAppoint, Target::of(unit: $unit->getKey())) && ! $actor->allows(CorePermission::AssignmentAppoint)) {
-                throw ValidationException::withMessages(['tabs' => 'No repartes las pestañas del personal de esta unidad.']);
+                throw ValidationException::withMessages(['tabs' => 'Usted no reparte las pestañas del personal de esta unidad.']);
             }
 
             $before = $this->tabs->given($unit->code, $locked->permission_limit);

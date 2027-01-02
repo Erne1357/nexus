@@ -125,7 +125,7 @@ it('CE-03: cada aviso de la familia del orden de selección pide su correo, pero
     'al empezar' => [fn () => new SelectionTurnStarting('term', 'modality', CarbonImmutable::now(), true), 'staffing.selection_turn_starting'],
     'la ronda extra' => [fn () => new SelectionExtraRoundScheduled('term', 'modality', CarbonImmutable::now()), 'staffing.selection_extra_round'],
     'la cancelación' => [fn () => new SelectionCancelled('term', 'modality', 'Sistemas y Computación', CarbonImmutable::now()), 'staffing.selection_cancelled'],
-    'confirma tus horas' => [fn () => new PriorChoiceHoursPending('term', 'modality', 'Sistemas y Computación', 20, 12), 'staffing.selection_prior_choice_hours'],
+    'confirme sus horas' => [fn () => new PriorChoiceHoursPending('term', 'modality', 'Sistemas y Computación', 20, 12), 'staffing.selection_prior_choice_hours'],
     'los pendientes al jefe' => [fn () => new SelectionFinishedWithPending('term', 'modality', 'Sistemas y Computación', 'selection-id', ['Docente Uno Ficticio']), 'staffing.selection_finished_pending'],
 ]);
 

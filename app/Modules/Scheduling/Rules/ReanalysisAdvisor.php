@@ -436,7 +436,7 @@ final class ReanalysisAdvisor
         $warning = $group->teacherName === null ? null
             : "{$group->teacherName} imparte el grupo {$group->code} ({$hours} h a la semana): al cerrarlo deja de impartirlo y se le avisa al republicar (RA-05).";
         $blocked = $group->teacherName === null ? null
-            : "Primero quita a {$group->teacherName} del grupo {$group->code} en Asignación docente; luego lo puedes cerrar.";
+            : "Primero quite a {$group->teacherName} del grupo {$group->code} en Asignación docente; luego lo puede cerrar.";
 
         return new ReanalysisSuggestion(
             key: "close_group:{$group->id}",
@@ -474,8 +474,8 @@ final class ReanalysisAdvisor
                 title: "Hace falta abrir un grupo para {$code}",
                 evidence: $evidence,
                 effect: [$opening === null
-                    ? 'Ábrelo en Horarios: la materia no tiene campus en esta modalidad.'
-                    : "Ábrelo en Horarios: {$code} no tiene un plan vigente con la materia."],
+                    ? 'Ábralo en Horarios: la materia no tiene campus en esta modalidad.'
+                    : "Ábralo en Horarios: {$code} no tiene un plan vigente con la materia."],
                 careerId: $careerId,
                 expected: $this->expectedOf(array_map(fn (AdvisorGroup $group): string => $group->id, $groups)),
             );
@@ -489,7 +489,7 @@ final class ReanalysisAdvisor
             effect: [
                 "Grupo nuevo en {$spec->campusCode}, suelto, con la clave que le toque por su hora.",
                 "Capacidad {$spec->capacity} · {$spec->seats} lugares para {$code} (semestre {$spec->semester}).",
-                'Sin docente: asígnalo en Asignación docente.',
+                'Sin docente: asígnelo en Asignación docente.',
             ],
             careerId: $careerId,
             seats: $spec->seats,

@@ -95,7 +95,7 @@ new class extends Component
         $this->authorize('assignRoom', $session->group);
 
         if ($roomId === '') {
-            $this->addError('roomId', 'Elige un salón.');
+            $this->addError('roomId', 'Elija un salón.');
 
             return;
         }

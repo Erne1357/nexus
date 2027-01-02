@@ -129,7 +129,7 @@ it('CF-06 y CF-07: el aviso de «Reactivar» dice a qué correo irá la invitaci
 
     $item = domOf($this->actingAs($this->admin)->get(route('core.people.show', $this->rosa->id)))->querySelector('[data-testid="account-reactivate"]');
 
-    expect($item->getAttribute('x-confirm'))->toBe('La cuenta vuelve activa y sin puestos: nómbralo otra vez si hace falta. '.$tail);
+    expect($item->getAttribute('x-confirm'))->toBe('La cuenta vuelve activa y sin puestos: nómbrelo otra vez si hace falta. '.$tail);
 })->with([
     'con correo institucional' => ['rosa.ruiz@cdjuarez.tecnm.mx', 'Le llega una invitación a rosa.ruiz@cdjuarez.tecnm.mx.'],
     'sin correo' => [null, 'Queda sin acceso; captura su correo institucional.'],

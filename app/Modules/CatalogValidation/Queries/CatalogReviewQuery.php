@@ -32,7 +32,7 @@ final class CatalogReviewQuery
     private const array SCHOOL_SERVICES_OVERSIGHT = [CatalogValidationPermission::ReviewView, CatalogValidationPermission::ReviewResolveFlag];
 
     /** Por qué no se abren materias, planes ni carreras sin jefe de Servicios Escolares (CV15, confirmado el 20 de noviembre de 2026). */
-    public const string SCHOOL_SERVICES_HEADLESS = 'Nombra al jefe de Servicios Escolares antes de abrir materias, planes y carreras: sin él nadie los valida y ninguna carga saldría de borrador.';
+    public const string SCHOOL_SERVICES_HEADLESS = 'Nombre al jefe de Servicios Escolares antes de abrir materias, planes y carreras: sin él nadie los valida y ninguna carga saldría de borrador.';
 
     public function __construct(
         private readonly CatalogContentsQuery $contents,

@@ -36,11 +36,11 @@ final class ConfirmPriorChoiceHours
 
     public const string NOT_PRIOR = 'Solo confirma sus horas quien trae elección previa.';
 
-    public const string NOT_REQUIRED = 'No tienes horas por confirmar: al publicar la selección tus horas quedaron dentro de tu banda.';
+    public const string NOT_REQUIRED = 'No tiene horas por confirmar: al publicar la selección sus horas quedaron dentro de su banda.';
 
-    public const string CHANGED = 'Tus horas cambiaron; revisa y vuelve a confirmar.';
+    public const string CHANGED = 'Sus horas cambiaron; revise y vuelva a confirmar.';
 
-    public const string ACKNOWLEDGE = 'Marca la casilla de que estás de acuerdo con tener más horas frente a grupo que tu plaza para continuar.';
+    public const string ACKNOWLEDGE = 'Marque la casilla de que está de acuerdo con tener más horas frente a grupo que su plaza para continuar.';
 
     public const string NOT_OPEN = 'La selección no está publicada: todavía no hay horas que confirmar.';
 

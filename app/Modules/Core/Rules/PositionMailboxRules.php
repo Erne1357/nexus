@@ -41,7 +41,7 @@ final class PositionMailboxRules
         $role = Role::tryFrom((string) ($data['role'] ?? ''));
 
         if ($role === null || PositionRef::columnsOf($role) === []) {
-            throw ValidationException::withMessages(['role' => 'Elige un puesto que tenga alcance: jefatura, coordinación, subdirección o personal de área.']);
+            throw ValidationException::withMessages(['role' => 'Elija un puesto que tenga alcance: jefatura, coordinación, subdirección o personal de área.']);
         }
 
         $allowed = PositionRef::columnsOf($role);
@@ -61,7 +61,7 @@ final class PositionMailboxRules
             }
 
             if (! Str::isUuid($value) || ! $this->exists($role, $column, $value)) {
-                throw ValidationException::withMessages([$this->field($column) => "Elige {$this->article($column)} de la lista."]);
+                throw ValidationException::withMessages([$this->field($column) => "Elija {$this->article($column)} de la lista."]);
             }
 
             $scope[$column] = $value;
@@ -108,7 +108,7 @@ final class PositionMailboxRules
 
     public function taken(string $email): ValidationException
     {
-        return ValidationException::withMessages(['role' => "Ese puesto ya tiene un buzón activo ({$email}): edítalo o desactívalo primero."]);
+        return ValidationException::withMessages(['role' => "Ese puesto ya tiene un buzón activo ({$email}): edítelo o desactívelo primero."]);
     }
 
     private function exists(Role $role, string $column, string $id): bool

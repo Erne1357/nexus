@@ -24,7 +24,7 @@
                 <x-icon name="o-clock" class="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                 <h2 id="waiting-title" class="font-semibold">Correos en espera sin buzón</h2>
                 <x-core::status-badge tone="warning" :label="$unattendedTotal === 1 ? '1 correo' : $unattendedTotal.' correos'" />
-                <p class="w-full text-sm text-neutral">Ya llegaron a la campana de quien ocupa el puesto. Su correo sale en cuanto captures el buzón.</p>
+                <p class="w-full text-sm text-neutral">Ya llegaron a la campana de quien ocupa el puesto. Su correo sale en cuanto usted capture el buzón.</p>
             </header>
 
             <ul class="divide-y divide-base-300">
@@ -103,7 +103,7 @@
             @endscope
 
             <x-slot:empty>
-                <x-icon name="o-inbox-stack" :label="$search === '' ? 'Todavía no hay buzones de puesto. Agrega el primero o captura uno de los que esperan.' : 'Ningún buzón coincide con la búsqueda.'" />
+                <x-icon name="o-inbox-stack" :label="$search === '' ? 'Todavía no hay buzones de puesto. Agregue el primero o capture uno de los que esperan.' : 'Ningún buzón coincide con la búsqueda.'" />
             </x-slot:empty>
         </x-table>
 
@@ -140,7 +140,7 @@
         <section class="mt-6 overflow-hidden rounded-box border border-base-300 bg-base-100" aria-labelledby="held-title" data-testid="held-mails">
             <header class="border-b border-base-300 px-4 py-3">
                 <h2 id="held-title" class="font-semibold">Correos de puesto en espera o con falla</h2>
-                <p class="text-sm text-neutral">Uno por aviso. Un correo que falló varias veces deja de intentarse solo: reinténtalo o descártalo. Descartar no quita la campana de quien lo recibió.</p>
+                <p class="text-sm text-neutral">Uno por aviso. Un correo que falló varias veces deja de intentarse solo: reinténtelo o descártelo. Descartar no quita la campana de quien lo recibió.</p>
             </header>
 
             <ul class="divide-y divide-base-300">
@@ -195,7 +195,7 @@
 
     <p class="mt-4 flex items-start gap-2.5 rounded-box border border-base-300 bg-base-100 px-4 py-3 text-sm" data-testid="mailboxes-note">
         <x-icon name="o-information-circle" class="mt-0.5 h-5 w-5 shrink-0 text-neutral" aria-hidden="true" />
-        <span>Un buzón vale para el alcance que fija; lo que dejas vacío es «todas». Si a un puesto le sirven varios, gana el más específico. Los avisos de persona (contraseña, invitación, avisos al docente) siguen yendo al correo institucional de cada quien.</span>
+        <span>Un buzón vale para el alcance que fija; lo que deja vacío es «todas». Si a un puesto le sirven varios, gana el más específico. Los avisos de persona (contraseña, invitación, avisos al docente) siguen yendo al correo institucional de cada quien.</span>
     </p>
 
     <x-drawer wire:model.live="showDrawer" right close-on-escape class="w-full max-w-xl p-0!" role="dialog" aria-modal="true" aria-labelledby="mailbox-drawer-title" data-testid="mailbox-drawer">

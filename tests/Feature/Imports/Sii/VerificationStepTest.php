@@ -402,9 +402,9 @@ it('no verifica y dice por qué si falta algo de la corrida', function (bool $dr
     }
 })->with([
     'en seco' => [true, ['archived', 'kardex_applied'], true, 'la corrida es un ensayo (--dry-run) y nada se escribió.'],
-    'sin el archivo de esta corrida' => [false, ['kardex_applied'], true, 'el paso archivo no corrió en esta corrida, así que sii_archivo no es esta exportación (corre la migración completa o agrega --only=archivo).'],
+    'sin el archivo de esta corrida' => [false, ['kardex_applied'], true, 'el paso archivo no corrió en esta corrida, así que sii_archivo no es esta exportación (ejecute la migración completa o agregue --only=archivo).'],
     'sin historia en la exportación' => [false, ['archived'], false, 'la exportación no trae historia_alumno: no hay kárdex del SII contra qué comparar.'],
-    'sin el kárdex de esta corrida' => [false, ['archived'], true, 'el paso kardex no corrió en esta corrida, así que el kárdex de Nexus no es el de esta exportación (agrega --only=kardex).'],
+    'sin el kárdex de esta corrida' => [false, ['archived'], true, 'el paso kardex no corrió en esta corrida, así que el kárdex de Nexus no es el de esta exportación (agregue --only=kardex).'],
 ]);
 
 it('anota en _corrida la carpeta, cuándo y si la corrida quedó verificada o con diferencias', function () {

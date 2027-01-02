@@ -127,7 +127,7 @@ it('HC-07: un mixto que pasa su capacidad se marca en su columna y no deja armar
     parallelsPageOpen(parallelsPageAs($this->jefe))
         ->set("mixed.0.{$this->iind->id}", 13)
         ->assertSeeHtml('data-testid="parallels-over-0"')
-        ->assertSee('Mixto 1 pasa su capacidad por 3 lugares (HC-07): quita esperados de ese grupo.')
+        ->assertSee('Mixto 1 pasa su capacidad por 3 lugares (HC-07): quite esperados de ese grupo.')
         ->assertSeeHtml('data-testid="parallels-arm" disabled');
 });
 

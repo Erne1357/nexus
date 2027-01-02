@@ -229,9 +229,9 @@ it('RA-06: el correo dice la versión, el motivo, lo que cambió y lleva a lo pu
 
     $mail = $notice->toMail($this->movedUser);
 
-    expect($mail->subject)->toBe('Cambiaron tus grupos en la carga de '.$this->load->department->name)
+    expect($mail->subject)->toBe('Cambiaron sus grupos en la carga de '.$this->load->department->name)
         ->and($mail->introLines[0])->toBe("Se publicó la versión 2 de la carga de {$this->load->department->name} en Presencial, {$this->load->term->name}, después de su re-análisis.")
-        ->and($mail->introLines[1])->toBe('Esto cambió para ti:')
+        ->and($mail->introLines[1])->toBe('Esto cambió para usted:')
         ->and($mail->introLines[2])->toEndWith('horario de lunes 7:00 a 9:00 a miércoles 7:00 a 9:00.')
         ->and($mail->actionUrl)->toBe(route('published.teacher', ['periodo' => '20271', 'modalidad' => 'pres', 'docente' => $this->moved->id]));
 });
@@ -288,7 +288,7 @@ it('RA-05: quien es docente afectado y coordinador de una carrera afectada recib
     $titles = Notification::sent($both, LoadRepublished::class)->map(fn (LoadRepublished $notice): string => $notice->message($both)->title)->all();
 
     expect($titles)->toHaveCount(2)
-        ->and($titles)->toContain('Cambiaron tus grupos en la carga de '.$this->load->department->name)
+        ->and($titles)->toContain('Cambiaron sus grupos en la carga de '.$this->load->department->name)
         ->and($titles)->toContain('La carga de '.$this->load->department->name.' cambió grupos de ISC');
 });
 

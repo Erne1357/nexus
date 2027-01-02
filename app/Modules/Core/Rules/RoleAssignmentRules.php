@@ -70,7 +70,7 @@ final class RoleAssignmentRules
 
         if (in_array('modality_id', $columns, true)) {
             if ($modality === null) {
-                $errors['modality'] = 'Elige la modalidad.';
+                $errors['modality'] = 'Elija la modalidad.';
             } elseif ($modality->trashed() || ! $modality->is_active) {
                 $errors['modality'] = "La modalidad {$modality->name} está inactiva.";
             }
@@ -81,7 +81,7 @@ final class RoleAssignmentRules
         if (in_array('campus_id', $columns, true) || in_array('campus_id', $optional, true)) {
             if ($campus === null) {
                 if (in_array('campus_id', $columns, true)) {
-                    $errors['campus'] = 'Elige el campus.';
+                    $errors['campus'] = 'Elija el campus.';
                 }
             } elseif ($campus->trashed() || ! $campus->is_active) {
                 $errors['campus'] = "El campus {$campus->code} está inactivo.";
@@ -97,10 +97,10 @@ final class RoleAssignmentRules
         if (in_array('org_unit_id', $columns, true)) {
             if ($unit === null) {
                 $errors['unit'] = match ($role) {
-                    Role::Directivo => 'Elige la Dirección o la subdirección.',
-                    Role::Subdireccion => 'Elige la subdirección.',
-                    Role::JefeDepartamento, Role::Personal => 'Elige la unidad.',
-                    default => 'Elige el departamento académico.',
+                    Role::Directivo => 'Elija la Dirección o la subdirección.',
+                    Role::Subdireccion => 'Elija la subdirección.',
+                    Role::JefeDepartamento, Role::Personal => 'Elija la unidad.',
+                    default => 'Elija el departamento académico.',
                 };
             } elseif (! in_array($unit->kind, $role->unitKinds(), true)) {
                 $errors['unit'] = match ($role) {
@@ -125,7 +125,7 @@ final class RoleAssignmentRules
 
         if (in_array('career_id', $columns, true)) {
             if ($careerId === null) {
-                $errors['career'] = 'Elige la carrera.';
+                $errors['career'] = 'Elija la carrera.';
             } elseif ($campusUsable && ! array_key_exists($careerId, $this->labels->careerOptions($campus->getKey()))) {
                 $errors['career'] = "Esa carrera no se ofrece en {$campus->code}.";
             } elseif ($campus === null && ! array_key_exists($careerId, $this->labels->careerOptions(null))) {
@@ -435,8 +435,8 @@ final class RoleAssignmentRules
         }
 
         return $all
-            ? 'Es el único nombramiento de Administración que seguiría vigente; nombra a otra persona antes de terminarlo.'
-            : 'El '.CarbonImmutable::parse($first)->format('d/m/Y').' nadie tendría un nombramiento de Administración vigente; nombra a otra persona antes de terminarlo.';
+            ? 'Es el único nombramiento de Administración que seguiría vigente; nombre a otra persona antes de terminarlo.'
+            : 'El '.CarbonImmutable::parse($first)->format('d/m/Y').' nadie tendría un nombramiento de Administración vigente; nombre a otra persona antes de terminarlo.';
     }
 
     /**
@@ -564,7 +564,7 @@ final class RoleAssignmentRules
         $who = $occupant === null ? '' : ": {$occupant->user->name} (desde {$occupant->valid_from->format('d/m/Y')})";
 
         return ValidationException::withMessages([
-            'unit' => "{$unit->name} ya tiene {$holder} en esas fechas{$who}. Termina ese nombramiento antes de nombrar a otra persona.",
+            'unit' => "{$unit->name} ya tiene {$holder} en esas fechas{$who}. Termine ese nombramiento antes de nombrar a otra persona.",
         ]);
     }
 

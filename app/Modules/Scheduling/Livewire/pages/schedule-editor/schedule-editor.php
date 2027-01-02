@@ -152,7 +152,7 @@ new #[Title('Editor de horarios')] class extends Component
         $campus = $this->requiredCampus();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -381,7 +381,7 @@ new #[Title('Editor de horarios')] class extends Component
         $days = $group->id === $this->patternFor ? $this->patternDays : $editor->patternDays($group);
 
         if ($block === null || $days === []) {
-            $this->error('No se colocó', e($block === null ? 'Esa hora no está en el horario de la modalidad.' : 'Marca en «Días» al menos un día para colocar el grupo.'));
+            $this->error('No se colocó', e($block === null ? 'Esa hora no está en el horario de la modalidad.' : 'Marque en «Días» al menos un día para colocar el grupo.'));
 
             return;
         }
