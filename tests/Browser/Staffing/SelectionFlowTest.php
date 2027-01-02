@@ -95,7 +95,7 @@ it('a 390 px, el docente sin grupos abre su turno en «Todos los grupos» con lo
         ->assertVisible('[data-testid="selection-rooms"]')
         ->click('input[name="selection-room"][value="'.$room->id.'"]')
         ->click('[data-testid="selection-take"]')
-        ->waitForText('Tomaste')
+        ->waitForText('Tomó')
         // Tomar el primer grupo no cambia el filtro y su ficha sigue a la vista, ya como suya.
         ->assertAttribute('[data-testid="selection-picks-todos"]', 'aria-pressed', 'true')
         ->assertVisible('[data-testid="selection-card-'.$group->id.'"] [data-assigned-mark="mine"]')

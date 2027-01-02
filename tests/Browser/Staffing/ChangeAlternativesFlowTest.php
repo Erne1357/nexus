@@ -32,7 +32,7 @@ it('el jefe busca alternativas, elige la A y la aprueba', function () {
         ->assertSee('Aprobar con la alternativa A')
         ->fill('[data-testid="decision-comment"]', 'Va la A: H cambia de salón.')
         ->click('[data-testid="approve-alternative"]')
-        ->waitForText('Aprobaste la solicitud con la alternativa A')
+        ->waitForText('Aprobó la solicitud con la alternativa A')
         ->assertSeeIn('[data-testid="request-chosen"]', 'Lo aprobado · alternativa A')
         ->assertSeeIn('[data-testid="load-status"]', 'Ajustes')
         ->assertNoJavaScriptErrors();

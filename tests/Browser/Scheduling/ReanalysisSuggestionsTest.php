@@ -32,7 +32,7 @@ it('el jefe abre las sugerencias de una materia faltante y aplica «Ampliar cupo
         ->click("[data-key=\"{$key}\"] [data-testid=\"suggestion-apply\"]")
         ->assertSee('Sugerencia aplicada')
         ->assertDontSee('Ampliar el cupo de ISIC en el grupo A de 40 a 50')
-        ->assertSee('Ya ajustaste A: cupo 40 → 50')
+        ->assertSee('Ya ajustó A: cupo 40 → 50')
         ->assertNoJavaScriptErrors();
 
     expect($a->fresh()->capacity)->toBe(50);

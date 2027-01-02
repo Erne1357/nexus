@@ -64,7 +64,7 @@ it('la docente pide un cambio de horario, el jefe lo aprueba y la coordinadora l
         ->assertSeeIn('[data-testid="request-detail"]', 'Los lunes atiendo residencias en Campus I.')
         ->fill('[data-testid="decision-comment"]', 'De acuerdo, el bloque de 10:00 está libre.')
         ->click('[data-testid="approve-request"]')
-        ->waitForText('Aprobaste la solicitud')
+        ->waitForText('Aprobó la solicitud')
         ->assertSeeIn('[data-testid="load-status"]', 'Ajustes')
         ->assertSeeIn('[data-testid="request-detail"]', 'La aplica la coordinación de ISC en el editor de horarios.')
         ->assertNoJavaScriptErrors()
@@ -79,7 +79,7 @@ it('la docente pide un cambio de horario, el jefe lo aprueba y la coordinadora l
         ->navigate(route('staffing.change-requests', absolute: false).'?solicitud='.$request->id)
         ->assertSeeIn('[data-testid="request-detail"]', 'De acuerdo, el bloque de 10:00 está libre.')
         ->click('[data-testid="apply-request"]')
-        ->waitForText('Marcaste la solicitud como aplicada')
+        ->waitForText('Marcó la solicitud como aplicada')
         ->assertSeeIn('[data-testid="load-status"]', 'Asignación')
         ->assertSeeIn('[data-testid="request-history"]', 'Aplicó')
         ->assertNoJavaScriptErrors();

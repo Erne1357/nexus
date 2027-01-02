@@ -127,7 +127,7 @@ it('capturas de la propuesta por modalidad: C2 con C1 de solo lectura, sin campu
         ->script("document.documentElement.dataset.theme = 'nexus-dark'");
     $page->screenshot(filename: 'propuesta-tabla-c2-oscuro-1280');
     $page->script("document.documentElement.dataset.theme = 'nexus'");
-    $page->click('@submit-proposal')->assertSee('que coordina contigo')->screenshot(filename: 'propuesta-enviar-c2-1280');
+    $page->click('@submit-proposal')->assertSee('que coordina con usted')->screenshot(filename: 'propuesta-enviar-c2-1280');
     $page->assertNoJavaScriptErrors();
 });
 
