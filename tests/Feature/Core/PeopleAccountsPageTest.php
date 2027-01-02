@@ -71,7 +71,7 @@ it('CF-S3 y CF-07: da de alta sin acceso, con el correo en minúsculas, le manda
         ->and($rosa->password)->toBeNull()
         ->and(UserAccess::of($rosa))->toBe(UserAccess::Invited)
         ->and($rosa->access_invited_by)->toBe($this->admin->id)
-        ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Usuario dado de alta')->description->toBe('Invitación enviada a rosa.ruiz@cdjuarez.tecnm.mx. Nómbralo en su ficha.')
+        ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Usuario dado de alta')->description->toBe('Invitación enviada a rosa.ruiz@cdjuarez.tecnm.mx. Nómbrelo en su ficha.')
         ->and(activitySince()->where('event', 'created')->sole()->causer_id)->toBe($this->admin->id)
         ->and(activitySince()->where('event', 'access-invited')->sole()->causer_id)->toBe($this->admin->id);
     Notification::assertSentOnDemand(AccessInvitation::class, fn (AccessInvitation $invitation, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes['mail'] === 'rosa.ruiz@cdjuarez.tecnm.mx'
@@ -86,7 +86,7 @@ it('CF-S3 y CF-07: el correo es opcional; sin él queda sin acceso y no se manda
 
     expect($user->email)->toBeNull()
         ->and(UserAccess::of($user))->toBe(UserAccess::None)
-        ->and(lastToastOf($page))->description->toBe('777 queda sin acceso hasta que captures su correo institucional. Nómbralo en su ficha.');
+        ->and(lastToastOf($page))->description->toBe('777 queda sin acceso hasta que usted capture su correo institucional. Nómbrelo en su ficha.');
     Notification::assertNothingSent();
 });
 
@@ -97,7 +97,7 @@ it('CF-07: si quien da de alta no puede invitar, el alta queda sin acceso y no s
     $page = peopleAccountsPage()->call('openCreate')->set('newUsername', 'RURR800101AB1')->set('newName', 'Rosa Ruiz')->set('newEmail', 'rosa.ruiz@cdjuarez.tecnm.mx')->call('createUser')->assertHasNoErrors();
 
     expect(UserAccess::of(User::where('username', 'RURR800101AB1')->sole()))->toBe(UserAccess::None)
-        ->and(lastToastOf($page))->description->toBe('RURR800101AB1 queda sin acceso: no puedes mandarle la invitación. Nómbralo en su ficha.');
+        ->and(lastToastOf($page))->description->toBe('RURR800101AB1 queda sin acceso: usted no puede mandarle la invitación. Nómbrelo en su ficha.');
     Notification::assertNothingSent();
 });
 
@@ -128,8 +128,8 @@ it('CF-S3: los errores salen junto a su campo y no da de alta', function (array 
 
     expect(User::where('username', 'NUEVO')->exists())->toBeFalse();
 })->with([
-    'sin usuario' => [['newUsername' => '  '], 'newUsername', 'Escribe el usuario.'],
-    'sin nombre' => [['newName' => ''], 'newName', 'Escribe el nombre.'],
+    'sin usuario' => [['newUsername' => '  '], 'newUsername', 'Escriba el usuario.'],
+    'sin nombre' => [['newName' => ''], 'newName', 'Escriba el nombre.'],
     'nombre largo' => [['newName' => str_repeat('a', 161)], 'newName', 'El nombre no puede pasar de 160 caracteres.'],
     'usuario repetido' => [['newUsername' => 'TOMADO'], 'newUsername', 'Ya existe un usuario con ese nombre de usuario.'],
     'otro dominio' => [['newEmail' => 'nuevo@gmail.com'], 'newEmail', 'El correo institucional debe terminar en @cdjuarez.tecnm.mx.'],

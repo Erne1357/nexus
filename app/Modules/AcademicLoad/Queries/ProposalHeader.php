@@ -155,7 +155,7 @@ final readonly class ProposalHeader
         }, $others);
 
         $to = array_values(array_filter([
-            $names === [] ? null : $this->join($names).(count($names) === 1 ? ', que coordina contigo' : ', que coordinan contigo'),
+            $names === [] ? null : $this->join($names).(count($names) === 1 ? ', que coordina con usted' : ', que coordinan con usted'),
             $this->pendingDepartments === [] ? null : 'los jefes de '.$this->join($this->pendingDepartments),
         ]));
 

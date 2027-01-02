@@ -34,7 +34,7 @@ it('está en la banda de toda pantalla con sesión, en diferido para no sumar co
 
 it('muestra cuántas no ha leído y las recientes del usuario, sin las de otros', function () {
     $ana = User::factory()->create();
-    $ana->notify(new BellNotice('Tienes catálogos por validar'));
+    $ana->notify(new BellNotice('Tiene catálogos por validar'));
     $ana->notify(new BellNotice('Ya leída'));
     $ana->notifications()->where('data->title', 'Ya leída')->first()->markAsRead();
     User::factory()->create()->notify(new BellNotice('Aviso de Beto'));
@@ -43,7 +43,7 @@ it('muestra cuántas no ha leído y las recientes del usuario, sin las de otros'
     Livewire::actingAs($ana)->test('core::components.bell')
         ->assertSeeHtml('aria-label="Notificaciones: 1 sin leer"')
         ->assertSeeHtml('data-testid="bell-count"')
-        ->assertSee('Tienes catálogos por validar')
+        ->assertSee('Tiene catálogos por validar')
         ->assertSee('Ya leída')
         ->assertDontSee('Aviso de Beto')
         ->assertSee('hace 5 minutos');
@@ -99,7 +99,7 @@ it('no abre la notificación de otro usuario', function () {
         ->call('open', $beto->notifications()->value('id'))
         ->assertNoRedirect();
 
-    expect(lastToastOf($component)['title'])->toBe('Esa notificación no es tuya.')
+    expect(lastToastOf($component)['title'])->toBe('Esa notificación no es suya.')
         ->and($beto->unreadNotifications()->count())->toBe(1);
 });
 

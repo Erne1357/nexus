@@ -62,7 +62,7 @@
                     <span class="grid size-[52px] place-items-center rounded-full border border-base-300 bg-base-200">
                         <x-icon name="o-bell" class="w-6 h-6" />
                     </span>
-                    <b class="text-base font-semibold text-base-content">{{ $onlyUnread ? 'No tienes notificaciones sin leer' : 'Sin notificaciones' }}</b>
+                    <b class="text-base font-semibold text-base-content">{{ $onlyUnread ? 'No tiene notificaciones sin leer' : 'Sin notificaciones' }}</b>
                 </div>
             @else
                 <ul role="list">

@@ -5,7 +5,7 @@
     @if ($panel !== null)
         {{-- MN-12: el tablero del docente y del alumno es su «Mi puesto», sin cambios de contenido (HomePanels). --}}
         <x-header title="Mi puesto" separator>
-            <x-slot:subtitle class="text-neutral!">{{ $panelSubtitle ?? 'Lo tuyo en Nexus.' }}</x-slot:subtitle>
+            <x-slot:subtitle class="text-neutral!">{{ $panelSubtitle ?? 'Lo suyo en Nexus.' }}</x-slot:subtitle>
         </x-header>
         @livewire($panel, [], 'home-panel')
     @else
@@ -32,7 +32,7 @@
 
             <div class="grid gap-4 lg:grid-cols-2">
                 <section class="rounded-box border border-base-300 bg-base-100 p-4 md:p-5" aria-labelledby="board-todo-title" data-testid="board-todo">
-                    <h2 id="board-todo-title" class="text-base font-bold">Lo que te toca hoy</h2>
+                    <h2 id="board-todo-title" class="text-base font-bold">Lo que le toca hoy</h2>
                     @if ($board['pending'] === [])
                         <p class="mt-3 text-neutral" data-testid="board-todo-empty">Nada pendiente por hoy</p>
                     @else
@@ -55,7 +55,7 @@
 
                 @if ($board['team'] !== [] || $board['notices']->isNotEmpty())
                     <section class="rounded-box border border-base-300 bg-base-100 p-4 md:p-5" aria-labelledby="board-team-title" data-testid="board-team-notices">
-                        <h2 id="board-team-title" class="text-base font-bold">{{ $board['team'] === [] ? 'Avisos' : 'Tu equipo y avisos' }}</h2>
+                        <h2 id="board-team-title" class="text-base font-bold">{{ $board['team'] === [] ? 'Avisos' : 'Su equipo y avisos' }}</h2>
                         @if ($board['team'] !== [])
                             <ul class="mt-2 divide-y divide-base-300" data-testid="board-team">
                                 @foreach ($board['team'] as $member)

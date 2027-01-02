@@ -1178,7 +1178,7 @@ document.addEventListener('alpine:init', () => {
                     toast: {
                         type: 'error',
                         title,
-                        description: 'No hubo respuesta del servidor. Revisa tu conexión y vuelve a intentarlo.',
+                        description: 'No hubo respuesta del servidor. Revise su conexión y vuelva a intentarlo.',
                         icon: this.$refs.errorIcon?.innerHTML ?? '',
                         css: 'alert-error',
                         timeout: 5000,
@@ -1211,7 +1211,7 @@ document.addEventListener('alpine:init', () => {
 
                 window.nexusConfirm({
                     title: '¿Salir sin guardar?',
-                    message: `Tienes ${blocks}; se pierden al salir.`,
+                    message: `Tiene ${blocks}; se pierden al salir.`,
                     button: 'Salir sin guardar',
                     tone: 'warning',
                     run: () => {
@@ -2018,10 +2018,10 @@ document.addEventListener('livewire:init', () => {
             const roleChanged = response.headers?.get('X-Nexus-Role-Changed') === '1';
 
             window.nexusConfirm({
-                title: roleChanged ? 'Tu perfil cambió' : 'La página venció',
+                title: roleChanged ? 'Su perfil cambió' : 'La página venció',
                 message: roleChanged
-                    ? 'Cambió en otra pestaña o por un cambio en tus puestos. Recarga la página para seguir con el perfil de ahora.'
-                    : 'Tu sesión cambió o expiró, por ejemplo si entraste con otra cuenta o cambiaste de perfil en otra pestaña. Recarga la página para seguir.',
+                    ? 'Cambió en otra pestaña o por un cambio en sus puestos. Recargue la página para seguir con el perfil de ahora.'
+                    : 'Su sesión cambió o expiró, por ejemplo si entró con otra cuenta o cambió de perfil en otra pestaña. Recargue la página para seguir.',
                 button: 'Recargar',
                 tone: 'primary',
                 run: () => window.location.reload(),
@@ -2122,7 +2122,7 @@ document.addEventListener('alpine:init', () => {
                 run: () => {
                     // Si Livewire volvió a pintar la lista mientras el diálogo estaba abierto, el botón ya no existe.
                     if (!el.isConnected) {
-                        window.toast?.({ toast: { type: 'warning', title: 'La lista cambió mientras confirmabas. Vuelve a intentarlo.', position: 'toast-top toast-end', timeout: 4000 } });
+                        window.toast?.({ toast: { type: 'warning', title: 'La lista cambió mientras confirmaba. Vuelva a intentarlo.', position: 'toast-top toast-end', timeout: 4000 } });
 
                         return;
                     }

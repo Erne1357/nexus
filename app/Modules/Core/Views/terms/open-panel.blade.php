@@ -1,6 +1,6 @@
 {{--
     El panel «Abrir el periodo» de una modalidad (core::pages.term; U4 opción A), dentro del x-drawer: «Abrir {periodo} en
-    {modalidad}» (o «Completar la apertura …» si ya estaba abierto) con «Revisa lo que se crea antes de abrir.»; «Se
+    {modalidad}» (o «Completar la apertura …» si ya estaba abierto) con «Revise lo que se crea antes de abrir.»; «Se
     crea», una tarjeta por lo que dicen los módulos de la derecha (hoy, las cargas en borrador, con sus departamentos
     como chips); y «Con qué trabaja»: el perfil de flujo, los campus y el calendario. Confirmar llama a `openIn` o
     `completeIn`; `close()` es del x-drawer. Espera `$term`, `$openModality` y `$openPreview` (TermQuery::openingPreview).
@@ -15,7 +15,7 @@
     <header class="flex items-start gap-3 border-b border-base-300 py-4 ps-5 pe-3">
         <div class="min-w-0 flex-1">
             <h2 id="open-drawer-title" class="text-xl font-bold leading-tight">{{ $verb }} {{ $term->name }} en {{ $openModality->name }}</h2>
-            <p class="mt-0.5 text-sm text-neutral">{{ $completing ? 'Se crea solo lo que falta.' : 'Revisa lo que se crea antes de abrir.' }}</p>
+            <p class="mt-0.5 text-sm text-neutral">{{ $completing ? 'Se crea solo lo que falta.' : 'Revise lo que se crea antes de abrir.' }}</p>
         </div>
         <x-button icon="o-x-mark" class="btn-ghost btn-sm btn-circle max-md:size-11" @click="close()" aria-label="Cerrar el panel" />
     </header>
@@ -68,7 +68,7 @@
                 <dt class="text-neutral">Calendario</dt>
                 <dd data-testid="open-calendar">
                     @if ($openPreview['ownWindows'] === 0)
-                        Usa el calendario general del periodo. En cada etapa puedes darle una ventana propia.
+                        Usa el calendario general del periodo. En cada etapa puede darle una ventana propia.
                     @else
                         Tiene ventana propia en {{ $openPreview['ownWindows'] }} {{ $openPreview['ownWindows'] === 1 ? 'etapa' : 'etapas' }}; en las demás usa la general.
                     @endif
@@ -78,7 +78,7 @@
     </div>
 
     <footer class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-base-300 bg-base-100 py-3 ps-5 pe-4">
-        <p class="text-sm text-neutral">Queda en la bitácora con tu nombre.</p>
+        <p class="text-sm text-neutral">Queda en la bitácora con su nombre.</p>
         <div class="ms-auto flex gap-2 max-md:w-full">
             <x-button label="Cancelar" class="max-md:h-11 max-md:flex-1" @click="close()" />
             <x-button

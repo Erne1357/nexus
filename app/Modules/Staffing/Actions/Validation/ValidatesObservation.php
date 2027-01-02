@@ -26,11 +26,11 @@ trait ValidatesObservation
         }
 
         if ($kind === LoadObservationKind::Other && $note === null) {
-            throw ValidationException::withMessages(['note' => 'Escribe la nota de la observación.']);
+            throw ValidationException::withMessages(['note' => 'Escriba la nota de la observación.']);
         }
 
         if ($kind->needsQuantity() && ($quantity === null || $quantity < 1)) {
-            throw ValidationException::withMessages(['quantity' => 'Indica la cantidad, mayor que cero.']);
+            throw ValidationException::withMessages(['quantity' => 'Indique la cantidad, mayor que cero.']);
         }
 
         if ($kind->needsQuantity() && $quantity > QuotaRules::MAX_SEATS) {

@@ -203,9 +203,9 @@ it('CF-07: aceptar la invitación del admin deja la contraseña propia y cierra 
         ->and(app(AcceptAccessInvitation::class)->handle($rosa->id, $hash, ['password' => 'Otra-clave-2027', 'password_confirmation' => 'Otra-clave-2027']))->toBeNull();
 });
 
-it('CF-07: el correo dice «Tu usuario es: …» sin llamarlo RFC, porque el del personal puede ser un número de empleado', function () {
+it('CF-07: el correo dice «Su usuario es: …» sin llamarlo RFC, porque el del personal puede ser un número de empleado', function () {
     $mail = (new AccessInvitation('40312', 'Rosa Ruiz', 'https://nexus.test/acceso/x', now()->toImmutable()))->toMail(new AnonymousNotifiable);
 
-    expect($mail->introLines)->toContain('Tu usuario es: 40312')
+    expect($mail->introLines)->toContain('Su usuario es: 40312')
         ->and(implode(' ', $mail->introLines))->not->toContain('RFC');
 });

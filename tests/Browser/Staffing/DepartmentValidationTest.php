@@ -44,7 +44,7 @@ it('1.225: a 1280×720 el panel y el botón de validar quedan a la vista y a 390
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
         ->navigate('/validacion/carga/departamento')
-        ->waitForText('Tu validación')
+        ->waitForText('Su validación')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
         ->assertScript('(() => { const r = document.querySelector("[data-testid=validate]").getBoundingClientRect(); return r.right <= window.innerWidth && r.bottom <= window.innerHeight; })()');
 
@@ -67,7 +67,7 @@ it('1.227: la coordinadora a 1280×720 ve «Acciones» y el panel sin recortes, 
         ->press('Entrar')
         ->assertPathIs('/mi-puesto')
         ->navigate('/validacion/carga/carrera')
-        ->waitForText('Tu validación')
+        ->waitForText('Su validación')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
         ->assertScript("({$inside})('[data-testid=subject-actions-toggle]')")
         ->assertScript("({$inside})('[data-testid=validation-panel]')")

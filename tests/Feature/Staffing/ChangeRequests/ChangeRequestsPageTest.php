@@ -244,8 +244,8 @@ describe('detalle', function () {
         crRequest($this->g2, $this->w->otherTeacherUser, 'approved');
         crRequest($this->g2, $this->w->coordIind, 'approved', ['kind' => 'room']);
 
-        crPage($this->w->coordIsc)->assertSee('3 aprobadas por aplicar en el departamento · 1 de tu carrera.');
-        crPage($this->w->jefeSc)->assertSee('3 aprobadas por aplicar en el departamento. Al aplicarlas')->assertDontSee('de tu carrera');
+        crPage($this->w->coordIsc)->assertSee('3 aprobadas por aplicar en el departamento · 1 de su carrera.');
+        crPage($this->w->jefeSc)->assertSee('3 aprobadas por aplicar en el departamento. Al aplicarlas')->assertDontSee('de su carrera');
     });
 });
 
@@ -271,7 +271,7 @@ describe('decidir', function () {
         $request = crRequest($this->g1, $this->w->teacherUser, 'pending');
         $page = crPage($this->w->jefeSc, ['solicitud' => $request->id]);
 
-        $page->set('comment', '  ')->call('reject')->assertHasErrors(['comment'])->assertSee('Para rechazar, escribe un comentario.');
+        $page->set('comment', '  ')->call('reject')->assertHasErrors(['comment'])->assertSee('Para rechazar, escriba un comentario.');
         expect($request->fresh()->status)->toBe(ChangeRequestStatus::Pending);
 
         $page->set('comment', 'Ese bloque está ocupado.')->call('reject')->assertHasNoErrors();
@@ -452,7 +452,7 @@ describe('nueva solicitud (coordinador, confirmado el 7 de noviembre de 2026)', 
             ->call('openRequest')
             ->call('sendRequest')
             ->assertHasErrors(['requestGroupId' => 'required', 'proposal' => 'required', 'reason' => 'required'])
-            ->assertSee('Elige el grupo.');
+            ->assertSee('Elija el grupo.');
     });
 
     it('sin grupos que se puedan pedir, el botón queda deshabilitado con su motivo', function () {
@@ -460,7 +460,7 @@ describe('nueva solicitud (coordinador, confirmado el 7 de noviembre de 2026)', 
 
         crPage($this->w->coordIsc)
             ->assertSeeHtml('data-testid="new-request" disabled')
-            ->assertSee('No hay grupos de tu carrera con la carga en Asignación o Ajustes.');
+            ->assertSee('No hay grupos de su carrera con la carga en Asignación o Ajustes.');
     });
 
     it('el docente, el jefe y la Subdirección no ven «Nueva solicitud» ni pueden abrirla', function (string $who) {

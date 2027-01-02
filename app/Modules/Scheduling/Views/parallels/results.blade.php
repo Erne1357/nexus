@@ -107,7 +107,7 @@
     </div>
 
     @if ($draft->overs() !== [])
-        <p class="flex items-start gap-2 text-sm text-error" data-testid="parallels-hc07"><x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ collect($draft->overs())->map(fn ($index) => $draft->slotName($index).' pasa su capacidad por '.$draft->slots[$index]->over())->join('; ') }} (HC-07). Quita esperados en «Reparto de los esperados» para armar.</span></p>
+        <p class="flex items-start gap-2 text-sm text-error" data-testid="parallels-hc07"><x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span>{{ collect($draft->overs())->map(fn ($index) => $draft->slotName($index).' pasa su capacidad por '.$draft->slots[$index]->over())->join('; ') }} (HC-07). Quite esperados en «Reparto de los esperados» para armar.</span></p>
     @elseif ($draft->slots !== [])
         <p class="flex items-start gap-2 text-sm text-neutral"><x-icon name="o-check-circle" class="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" /><span>Ningún grupo pasa su capacidad (HC-07): los cupos de cada grupo caben en sus lugares.</span></p>
     @endif

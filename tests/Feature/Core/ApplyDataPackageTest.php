@@ -237,10 +237,10 @@ it('una clave escrita como número falla y pide comillas, para no cambiarla en s
     expect(dataPackageSettings())->toBe([])
         ->and(DataPackageRun::query()->exists())->toBeFalse();
 })->with([
-    'con guion bajo' => ['1_01', 'operación 1: «valor» es un número (101): pon la clave entre comillas'],
-    'entero' => ['20271', 'operación 1: «valor» es un número (20271): pon la clave entre comillas'],
-    'hexadecimal' => ['0x1F', 'pon la clave entre comillas'],
-    'decimal' => ['1.50', 'pon la clave entre comillas'],
+    'con guion bajo' => ['1_01', 'operación 1: «valor» es un número (101): ponga la clave entre comillas'],
+    'entero' => ['20271', 'operación 1: «valor» es un número (20271): ponga la clave entre comillas'],
+    'hexadecimal' => ['0x1F', 'ponga la clave entre comillas'],
+    'decimal' => ['1.50', 'ponga la clave entre comillas'],
 ]);
 
 it('un campo anidado con una errata falla y lo nombra', function (string $operation, string $message) {

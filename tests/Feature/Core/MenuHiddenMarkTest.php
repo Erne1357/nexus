@@ -284,7 +284,7 @@ describe('MN-02: el aviso de la pantalla oculta', function () {
         $page = domOf($this->actingAs(User::factory()->admin()->create())->get(route('staffing.closing-board'))->assertOk());
         $note = $page->querySelector('#nexus-content [role="note"]');
 
-        expect(textOf($note))->toBe('Oculta para los demás. No hay carga en curso en Ene-Jun 2027. Tú la ves porque administras Nexus; en el menú de los demás no aparece.')
+        expect(textOf($note))->toBe('Oculta para los demás. No hay carga en curso en Ene-Jun 2027. Usted la ve porque administra Nexus; en el menú de los demás no aparece.')
             ->and($note->querySelector('svg'))->not->toBeNull();
     });
 

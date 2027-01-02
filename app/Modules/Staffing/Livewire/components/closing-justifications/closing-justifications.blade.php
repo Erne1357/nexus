@@ -174,7 +174,7 @@
                     <x-icon name="o-pencil" class="h-4 w-4" aria-hidden="true" />
                     <span x-text="'Justificar ' + $wire.selected.length + ($wire.selected.length === 1 ? ' grupo' : ' grupos')">Justificar {{ count($selected) }} {{ count($selected) === 1 ? 'grupo' : 'grupos' }}</span>
                 </button>
-                <p id="bulk-limit" class="basis-full text-sm text-error" role="alert" x-show="$wire.selected.length > {{ $max }}" x-cloak>Se justifican hasta {{ $max }} a la vez: quita algunos de la selección.</p>
+                <p id="bulk-limit" class="basis-full text-sm text-error" role="alert" x-show="$wire.selected.length > {{ $max }}" x-cloak>Se justifican hasta {{ $max }} a la vez: quite algunos de la selección.</p>
                 @error('selected')
                     <p class="basis-full text-sm text-error" role="alert" data-testid="bulk-error">{{ $message }}</p>
                 @enderror

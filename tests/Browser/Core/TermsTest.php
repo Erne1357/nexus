@@ -113,7 +113,7 @@ it('M4: el admin abre el periodo en Presencial desde la ficha, revisa lo que se 
         ->assertSee('No abierto en este periodo');
 
     $page->click('@open-PRES')
-        ->waitForText('Revisa lo que se crea antes de abrir.')
+        ->waitForText('Revise lo que se crea antes de abrir.')
         ->assertSee('Salones · bloques de 60 min')
         ->click('@confirm-open')
         ->waitForText('Periodo abierto en Presencial')

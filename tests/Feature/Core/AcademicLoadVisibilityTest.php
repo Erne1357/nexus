@@ -96,12 +96,12 @@ final class HiddenMyLoadMailNotice extends NexusNotification implements HasMailD
 
     public function message(object $notifiable): NotificationMessage
     {
-        return new NotificationMessage(title: 'Cambió el horario de tus grupos', body: 'Detalle', icon: 'o-bell', route: 'staffing.my-load');
+        return new NotificationMessage(title: 'Cambió el horario de sus grupos', body: 'Detalle', icon: 'o-bell', route: 'staffing.my-load');
     }
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject('Cambió el horario de tus grupos')->action('Ver mi carga', route('staffing.my-load'));
+        return (new MailMessage)->subject('Cambió el horario de sus grupos')->action('Ver mi carga', route('staffing.my-load'));
     }
 }
 
@@ -347,7 +347,7 @@ describe('MN-05: el menú', function () {
         $this->actingAs($this->admin);
         $note = domOf(Livewire::test('core::components.hidden-notice', ['route' => 'scheduling.editor']))->querySelector('[role="note"]');
 
-        expect(textOf($note))->toBe('Oculta para los demás. La carga académica está oculta en Parámetros. Tú la ves porque administras Nexus; en el menú de los demás no aparece.');
+        expect(textOf($note))->toBe('Oculta para los demás. La carga académica está oculta en Parámetros. Usted la ve porque administra Nexus; en el menú de los demás no aparece.');
     });
 
     it('oculta, la banda no ubica la carga para quien no la ve, y al admin sí', function () {
@@ -440,10 +440,10 @@ describe('MN-05: las rutas', function () {
 
         Livewire::actingAs($this->docente)->test('core::components.bell')
             ->assertSee('Mira la oferta')
-            ->assertSee('Cambió el horario de tus grupos')
+            ->assertSee('Cambió el horario de sus grupos')
             ->assertDontSee('Tu horario publicado');
 
-        expect(MailLog::query()->pluck('subject')->all())->toBe(['Cambió el horario de tus grupos'])
+        expect(MailLog::query()->pluck('subject')->all())->toBe(['Cambió el horario de sus grupos'])
             ->and(is_subclass_of(ChangeRequestMovedTeacherGroups::class, AcademicLoadNotice::class))->toBeFalse()
             ->and(is_subclass_of(ChangeAlternativeMovesCareerGroup::class, AcademicLoadNotice::class))->toBeTrue();
     });

@@ -673,7 +673,7 @@ final class AcademicLoadServiceProvider extends ModuleServiceProvider
                 recipients: 'Los docentes afectados, las coordinaciones de las carreras afectadas y las jefaturas de otros departamentos con grupos compartidos o salones prestados (a su correo de puesto).',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['CE-02', 'MN-05'],
-                subject: 'Cambiaron tus grupos en la carga de {depto} / La carga de {depto} cambió grupos de {carrera} / La carga de {depto} cambió préstamos de salón o grupos compartidos de {departamento}',
+                subject: 'Cambiaron sus grupos en la carga de {depto} / La carga de {depto} cambió grupos de {carrera} / La carga de {depto} cambió préstamos de salón o grupos compartidos de {departamento}',
                 buttons: ['Publicar versión N'],
             ),
         ];

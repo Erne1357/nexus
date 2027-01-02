@@ -109,7 +109,7 @@ it('no carga el archivo completo: entrega las filas conforme se piden', function
 it('rechaza con un mensaje en español lo que no puede leer', function (string $path, string $message) {
     expect(fn () => (new SpreadsheetReader)->header($path))->toThrow(UnreadableFile::class, $message);
 })->with([
-    'Excel antiguo' => [fn () => spreadsheetFile('xls', 'x'), 'Guarda el archivo como .xlsx o .csv para importarlo.'],
+    'Excel antiguo' => [fn () => spreadsheetFile('xls', 'x'), 'Guarde el archivo como .xlsx o .csv para importarlo.'],
     'sin encabezado' => [fn () => spreadsheetFile('csv', ''), 'El archivo está vacío: no tiene encabezado.'],
     'encabezado repetido' => [fn () => spreadsheetFile('csv', "clave,clave\nA,B\n"), 'La columna «clave» se repite en el encabezado.'],
     'archivo que ya no existe' => [fn () => sys_get_temp_dir().'/no-existe.csv', 'No se encontró el archivo que se subió.'],

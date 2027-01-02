@@ -89,10 +89,10 @@ new #[Title('Ficha del alumno')] class extends Component
         $this->authorize('managePhotos', Student::class);
 
         $this->validate(['photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [
-            'photo.required' => 'Elige la foto.',
+            'photo.required' => 'Elija la foto.',
             'photo.mimes' => 'Solo jpg, png o webp.',
             'photo.max' => 'La foto pesa más de 10 MB.',
-            'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
+            'photo.uploaded' => 'No se pudo subir la foto. Revise que pese menos de 10 MB.',
         ]);
 
         $student = $students->findOrFail($this->studentId);

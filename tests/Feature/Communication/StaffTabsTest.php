@@ -62,7 +62,7 @@ it('CO-14: «Nombrar» no marca ninguna pestaña de inicio y pide al menos una; 
         ->assertSet('tabs', [])
         ->call('choosePerson', $this->pablo->id)
         ->call('appoint')
-        ->assertHasErrors(['tabs' => 'Elige al menos una pestaña.']);
+        ->assertHasErrors(['tabs' => 'Elija al menos una pestaña.']);
 
     expect(RoleAssignment::query()->where('user_id', $this->pablo->id)->exists())->toBeFalse();
 
@@ -126,12 +126,12 @@ it('CO-14: la jefa no da lo que ella no tiene: la casilla sale deshabilitada con
     $dom = domOf($page);
 
     expect($dom->querySelector('[data-testid="tab-option-staff_photos"] input')->hasAttribute('disabled'))->toBeTrue()
-        ->and(textOf($dom->querySelector('[data-testid="tab-option-staff_photos"]')))->toContain('No la tienes en tu unidad.')
+        ->and(textOf($dom->querySelector('[data-testid="tab-option-staff_photos"]')))->toContain('No la tiene en su unidad.')
         ->and($dom->querySelector('[data-testid="tab-option-student_photos"] input')->hasAttribute('disabled'))->toBeFalse();
 
     $page->set('editTabs', ['student_photos', 'staff_photos'])->call('saveTabs')->assertHasErrors(['editTabs']);
 
-    expect($page->errors()->first('editTabs'))->toBe('No puedes dar «Fotos del personal»: No la tienes en tu unidad.')
+    expect($page->errors()->first('editTabs'))->toBe('No puede dar «Fotos del personal»: No la tiene en su unidad.')
         ->and($sara->fresh()->permission_limit)->toBe([StudentsPermission::PhotoManage->value]);
 });
 

@@ -50,7 +50,7 @@ it('lo que era el Inicio queda como Mi puesto (MN-12)', function () {
     actingAsRole($user, Role::Docente)
         ->get(route('core.my-position'))
         ->assertOk()
-        ->assertSee('Tus clases de hoy, tu carga y lo que necesita tu atención.');
+        ->assertSee('Sus clases de hoy, su carga y lo que necesita su atención.');
 
     actingAsRole($user, Role::Docente)
         ->get('/')

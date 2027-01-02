@@ -23,7 +23,7 @@ return [
             'applications' => [
                 [
                     'rules' => ['AC-22', 'AC-23'],
-                    'explanation' => 'Nexus muestra el aviso oficial del TecNM y registra que lo aceptaste. Todavía falta documentar, dato por dato, para qué se guarda y un aviso propio del Instituto.',
+                    'explanation' => 'Nexus muestra el aviso oficial del TecNM y registra que lo aceptó. Todavía falta documentar, dato por dato, para qué se guarda y un aviso propio del Instituto.',
                     'verdict' => 'not_covered',
                     'issue' => 1249,
                 ],

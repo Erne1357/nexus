@@ -281,7 +281,7 @@ final class ArmParallelGroups
             $career = $careers->get($id) ?? throw ValidationException::withMessages(['groups' => 'Una carrera del arreglo no existe.']);
 
             if (! $items->has($id)) {
-                throw ValidationException::withMessages(['groups' => "{$career->code} no tiene aceptada su parte con {$subject->name} en {$campus->code}: acéptala antes de armar."]);
+                throw ValidationException::withMessages(['groups' => "{$career->code} no tiene aceptada su parte con {$subject->name} en {$campus->code}: acéptela antes de armar."]);
             }
 
             if ($career->trashed() || ! $offered->has($id)) {

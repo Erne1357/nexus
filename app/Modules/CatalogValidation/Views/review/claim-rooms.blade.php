@@ -16,7 +16,7 @@
     </header>
 
     <div class="flex-1 space-y-4 px-5 pt-4 pb-8">
-        <p class="text-sm text-neutral">Elige los salones que usa tu departamento: pasan a ser suyos y entran a tu revisión de Salones por revisar. El primero que reclama un salón se lo queda. Reclamar no es obligatorio para validar.</p>
+        <p class="text-sm text-neutral">Elija los salones que usa su departamento: pasan a ser del departamento y entran a su revisión de Salones por revisar. El primero que reclama un salón se lo queda. Reclamar no es obligatorio para validar.</p>
 
         <x-input wire:model.live.debounce.300ms="claimSearch" aria-label="Buscar salones" placeholder="Clave o nombre" icon="o-magnifying-glass" clearable autocomplete="off" data-testid="claim-search" />
 

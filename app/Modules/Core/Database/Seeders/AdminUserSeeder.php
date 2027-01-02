@@ -47,12 +47,12 @@ class AdminUserSeeder extends Seeder
         }
 
         if (! app()->environment('local', 'testing')) {
-            throw new RuntimeException('Define ADMIN_INITIAL_PASSWORD para crear el usuario admin fuera de local y testing.');
+            throw new RuntimeException('Defina ADMIN_INITIAL_PASSWORD para crear el usuario admin fuera de local y testing.');
         }
 
         $password = Str::password(20);
 
-        $this->command?->warn("Usuario admin creado con la contraseña inicial {$password} (fíjala con ADMIN_INITIAL_PASSWORD).");
+        $this->command?->warn("Usuario admin creado con la contraseña inicial {$password} (fíjela con ADMIN_INITIAL_PASSWORD).");
 
         return $password;
     }

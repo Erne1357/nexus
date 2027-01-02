@@ -66,7 +66,7 @@ final class SubmitCareerProposal
             $involved = $this->involvedDepartments($proposal);
 
             if ($involved === []) {
-                throw ValidationException::withMessages(['requested_groups' => 'Pide al menos un grupo antes de enviar la propuesta.']);
+                throw ValidationException::withMessages(['requested_groups' => 'Pida al menos un grupo antes de enviar la propuesta.']);
             }
 
             $this->availability->ensureRequestedColumns($proposal->career, ProposalItem::query()

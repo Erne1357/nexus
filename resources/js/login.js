@@ -450,7 +450,7 @@ document.addEventListener('alpine:init', () => {
             this.busy = false;
             this.error = refused
                 ? (data.errors?.username?.[0] ?? data.errors?.password?.[0] ?? data.message ?? '')
-                : 'No se pudo entrar. Revisa tu conexión e intenta de nuevo en un momento.';
+                : 'No se pudo entrar. Revise su conexión e intente de nuevo en un momento.';
             this.markInvalid(Boolean(refused));
             this.sway();
             if (refused) {

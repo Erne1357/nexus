@@ -1,6 +1,6 @@
 <div>
     <x-header :title="$panel !== null ? 'Resumen' : 'Hola, '.$name" separator>
-        <x-slot:subtitle class="text-neutral!">{{ ($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de tu rol aparecen en el menú conforme se habilitan.' }}</x-slot:subtitle>
+        <x-slot:subtitle class="text-neutral!">{{ ($panel !== null ? $panelSubtitle : null) ?? 'Las pantallas de su rol aparecen en el menú conforme se habilitan.' }}</x-slot:subtitle>
     </x-header>
 
     @if ($panel !== null)
@@ -8,8 +8,8 @@
         @livewire($panel, [], 'home-panel')
     @elseif ($blocks === [])
         <x-alert
-            title="Todavía no tienes un rol vigente en Nexus."
-            description="Pide al equipo de sistemas que te asigne el tuyo."
+            title="Todavía no tiene un rol vigente en Nexus."
+            description="Pida al equipo de sistemas que le asigne el suyo."
             icon="o-information-circle"
             class="alert-info"
         />
@@ -38,7 +38,7 @@
                     {{-- D12: lo suyo del docente, su acceso. --}}
                     @if ($block['account'] !== null)
                         <div class="mt-4 border-t border-base-300 pt-3" data-testid="role-block-account">
-                            <h3 class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Tu acceso</h3>
+                            <h3 class="text-[11.5px] font-medium uppercase tracking-[0.09em] text-neutral">Su acceso</h3>
                             <dl class="mt-2 grid gap-2">
                                 <div>
                                     <dt class="text-sm text-neutral">Usuario</dt>

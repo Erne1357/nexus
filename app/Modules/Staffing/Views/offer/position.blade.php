@@ -4,7 +4,7 @@
     oferta lo incluye solo con el lugar a la vista (SEL-21) o, en una ficha suya, para «Asignado a ti».
 --}}
 @if ($group['is_mine'])
-    @include('staffing::offer.assigned-mark', ['markKind' => 'mine', 'markLabel' => 'Asignado a ti'])
+    @include('staffing::offer.assigned-mark', ['markKind' => 'mine', 'markLabel' => 'Asignado a usted'])
 @elseif ($group['rank'] === null)
     <span class="badge badge-neutral badge-soft h-6.5 whitespace-nowrap font-medium" data-testid="offer-position">Sin lugar</span>
 @else

@@ -36,7 +36,7 @@ final class ComputeChangeAlternatives implements ShouldQueue
      */
     public const int QUEUE_STALE_AFTER = 1800;
 
-    public const string FAILED_MESSAGE = 'El motor no pudo calcular las alternativas: vuelve a pedirlas.';
+    public const string FAILED_MESSAGE = 'El motor no pudo calcular las alternativas: vuelva a pedirlas.';
 
     public int $tries = 1;
 

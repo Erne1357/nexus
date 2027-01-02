@@ -25,7 +25,7 @@ use App\Modules\Faculty\Models\Teacher;
 | edificio y queda revisado, CV-S10, CV7); en Docentes escribe en la búsqueda sin que los atajos corran, marca registros
 | con el teclado (J, Espacio, R), captura un correo institucional en el recuadro de la fila (AC-06), pide la baja
 | de un docente desde «Acciones» con el motivo «Jubilación» (CV26), marca los
-| que faltan juntos con «Elegir los N por revisar» y, con todo revisado, valida el catálogo desde «Revisaste los N
+| que faltan juntos con «Elegir los N por revisar» y, con todo revisado, valida el catálogo desde «Revisó los N
 | docentes». En la segunda prueba, el jefe valida en un paso el catálogo sin registros (CV7, D5) y, con Docentes ya
 | validado, sigue el enlace «N sin correo institucional» y captura el correo en la fila: la revisión sigue validada
 | (CV-S2, D11), y ve quién validó sin recargar. En la tercera, el jefe de Servicios Escolares, que valida las materias
@@ -70,7 +70,7 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
         ->assertSeeIn('@room-campus', 'Campus I')
         ->click('@save-record')
         ->waitForText('Salón actualizado')
-        ->assertSee('Revisaste el único salón.');
+        ->assertSee('Revisó el único salón.');
 
     expect($room->fresh())->building_id->toBe($north->id)->campus_id->toBe($c1->id);
 
@@ -111,7 +111,7 @@ it('el jefe revisa salones y docentes registro por registro, con teclado y en lo
         ->click('@choose-all-pending')
         ->assertSee('Marcar 2 como revisados')
         ->click('@mark-selected')
-        ->waitForText('Revisaste los 7 docentes.')
+        ->waitForText('Revisó los 7 docentes.')
         ->click('@validate-teachers-done')
         ->click('@confirm-accept')
         ->waitForText('Revisión validada')
@@ -150,7 +150,7 @@ it('el jefe valida en un paso los catálogos sin registros y, ya validados sus d
         ->assertSeeIn('@empty-reviews', '1 catálogo sin registros')
         ->assertSeeIn('@empty-reviews', 'Salones')
         ->click('@validate-empty')
-        ->waitForText('Vas a validar Salones de Ciencias Básicas')
+        ->waitForText('Va a validar Salones de Ciencias Básicas')
         ->click('@confirm-empty')
         ->waitForText('1 catálogo validado')
         ->assertMissing('@empty-reviews')
@@ -162,7 +162,7 @@ it('el jefe valida en un paso los catálogos sin registros y, ya validados sus d
         ->waitForText('0 de 2 revisados')
         ->click('@select-page')
         ->click('@mark-selected')
-        ->waitForText('Revisaste los 2 docentes.')
+        ->waitForText('Revisó los 2 docentes.')
         ->click('@validate-teachers-done')
         ->click('@confirm-accept')
         ->waitForText('Revisión validada')
@@ -205,7 +205,7 @@ it('CV13: el jefe no pierde una observación a medias al oprimir «Guardar»: la
         ->select('flag', 'missing_data')
         ->fill('comment', 'Faltan las horas de práctica.')
         ->click('@save-record')
-        ->waitForText('Agrega la observación o quítala antes de guardar.')
+        ->waitForText('Agregue la observación o quítela antes de guardar.')
         ->assertVisible('@record-panel')
         ->assertSee('0 de 1 revisados')
         ->click('@add-flag')
@@ -243,7 +243,7 @@ it('CV13: en celular, «Guardar» con el tipo elegido y la vista arriba lleva la
 
     $page->fill('name', 'Programación Orientada a Objetos I')
         ->click('@save-record')
-        ->waitForText('Agrega la observación o quítala antes de guardar.')
+        ->waitForText('Agregue la observación o quítela antes de guardar.')
         ->wait(0.5)
         ->assertScript(<<<'JS'
             (() => {

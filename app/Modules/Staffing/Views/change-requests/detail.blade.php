@@ -99,7 +99,7 @@
                         <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
                         <div class="min-w-0">
                             <p class="font-semibold text-warning">Esto cambió desde que se aprobó la alternativa.</p>
-                            <p>El horario de esos grupos o lo que los rodea ya no es el mismo: no se puede escribir tal cual. Acomódala a mano en el editor de horarios y luego márcala como aplicada.</p>
+                            <p>El horario de esos grupos o lo que los rodea ya no es el mismo: no se puede escribir tal cual. Acomódela a mano en el editor de horarios y luego márquela como aplicada.</p>
                         </div>
                     </div>
                 @endif
@@ -186,14 +186,14 @@
                     @endunless
                 @enderror
                 @if ($withAlternative && $staleChoice)
-                    <p class="text-sm text-error" id="approve-why" data-testid="approve-stale">Las alternativas son de antes de un cambio en el horario: busca otra vez.</p>
+                    <p class="text-sm text-error" id="approve-why" data-testid="approve-stale">Las alternativas son de antes de un cambio en el horario: busque otra vez.</p>
                 @elseif (! $withAlternative && $blockedClashes > 0)
                     <p class="text-sm text-error" id="approve-why" data-testid="approve-blocked">{{ $hasAlternatives
-                        ? "No se puede aprobar lo pedido: deja {$blockedClashes} {$plural($blockedClashes)}. Elige una alternativa o recházala."
+                        ? "No se puede aprobar lo pedido: deja {$blockedClashes} {$plural($blockedClashes)}. Elija una alternativa o rechácela."
                         : "No se puede aprobar: el cambio deja {$blockedClashes} {$plural($blockedClashes)}. ".match ($alternatives['status'] ?? null) {
-                            'computing' => 'Recházala o espera las alternativas del motor.',
-                            'none' => 'Recházala, o libera el lugar en el editor y busca otra vez.',
-                            default => 'Recházala o busca alternativas.',
+                            'computing' => 'Rechácela o espere las alternativas del motor.',
+                            'none' => 'Rechácela, o libere el lugar en el editor y busque otra vez.',
+                            default => 'Rechácela o busque alternativas.',
                         } }}</p>
                 @endif
                 <div class="flex flex-wrap justify-end gap-2">
@@ -217,7 +217,7 @@
         @endphp
         <footer class="sticky bottom-0 z-10 space-y-2.5 border-t border-base-300 bg-base-100 px-5 py-3 max-md:px-4 [@media(max-height:44rem)]:static" data-testid="request-application">
             @if ($canApply && $chosenLetter !== null)
-                <p class="text-sm max-md:text-[12.5px]">Escribe de una vez el horario de {{ $chosenGroups === 1 ? 'su grupo' : "los {$chosenGroups} grupos de su cadena" }}, o ábrela en el editor con sus sesiones por colocar.</p>
+                <p class="text-sm max-md:text-[12.5px]">Escriba de una vez el horario de {{ $chosenGroups === 1 ? 'su grupo' : "los {$chosenGroups} grupos de su cadena" }}, o ábrala en el editor con sus sesiones por colocar.</p>
                 @error('status')
                     <p class="text-sm text-error">{{ $message }}</p>
                 @enderror
@@ -227,7 +227,7 @@
                     @endunless
                 @enderror
                 @if ($staleAlternatives)
-                    <p class="text-sm text-error" id="apply-why" data-testid="apply-stale">La alternativa ya no se puede escribir tal cual: acomódala en el editor.</p>
+                    <p class="text-sm text-error" id="apply-why" data-testid="apply-stale">La alternativa ya no se puede escribir tal cual: acomódela en el editor.</p>
                 @endif
                 {{-- En celular: la principal a todo el ancho y debajo, en una fila, el editor y «Marcar aplicada»; desde 768 px,
                      el editor y la principal en una fila y «¿La acomodaste a mano? Marcar como aplicada» debajo. --}}
@@ -239,11 +239,11 @@
                     <x-button class="btn-ghost whitespace-nowrap max-md:order-3 max-md:h-11 max-md:min-h-11 max-md:flex-1 max-md:px-2 md:hidden" wire:click="markApplied" spinner="markApplied" data-testid="apply-request-compact">Marcar aplicada</x-button>
                 </div>
                 <div class="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-sm text-neutral max-md:hidden">
-                    <span>¿La acomodaste a mano?</span>
+                    <span>¿La acomodó a mano?</span>
                     <x-button label="Marcar como aplicada" icon="o-check-badge" class="btn-ghost btn-sm" wire:click="markApplied" spinner="markApplied" data-testid="apply-request" />
                 </div>
             @elseif ($canApply)
-                <p class="text-sm">{{ $isSchedule ? 'Acomoda el cambio en el editor de horarios y luego márcala como aplicada.' : 'Asigna el salón y luego márcala como aplicada.' }}</p>
+                <p class="text-sm">{{ $isSchedule ? 'Acomode el cambio en el editor de horarios y luego márquela como aplicada.' : 'Asigne el salón y luego márquela como aplicada.' }}</p>
                 @error('status')
                     <p class="text-sm text-error">{{ $message }}</p>
                 @enderror

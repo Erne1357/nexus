@@ -15,7 +15,7 @@
         @endif
     </h2>
     <div class="px-3 pb-2">
-        <x-input icon="o-magnifying-glass" placeholder="Busca una materia o clave" wire:model.live.debounce.250ms="subjectSearch" aria-label="Buscar una materia por clave o nombre" data-testid="subject-search" clearable />
+        <x-input icon="o-magnifying-glass" placeholder="Busque una materia o clave" wire:model.live.debounce.250ms="subjectSearch" aria-label="Buscar una materia por clave o nombre" data-testid="subject-search" clearable />
     </div>
     <div class="grid min-h-0 content-start gap-1.5 overflow-y-auto px-3 pb-3" data-testid="subject-list">
         @forelse ($materias as $row)
@@ -67,7 +67,7 @@
             </div>
         @empty
             <p class="px-1 py-5 text-center text-neutral" data-testid="subjects-empty">
-                {{ $subjectSearch === '' ? 'Tu departamento no imparte grupos en '.$term->name.' en este campus.' : 'Ninguna materia coincide con «'.$subjectSearch.'».' }}
+                {{ $subjectSearch === '' ? 'Su departamento no imparte grupos en '.$term->name.' en este campus.' : 'Ninguna materia coincide con «'.$subjectSearch.'».' }}
             </p>
         @endforelse
     </div>

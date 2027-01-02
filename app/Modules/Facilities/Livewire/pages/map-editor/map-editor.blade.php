@@ -24,7 +24,7 @@
             const point = this.$refs.point;
             (navigator.clipboard?.writeText(point.textContent) ?? Promise.reject()).then(
                 () => { this.copyLabel = 'Copiado'; },
-                () => { window.getSelection().selectAllChildren(point); this.copyLabel = 'Cópiala a mano'; },
+                () => { window.getSelection().selectAllChildren(point); this.copyLabel = 'Cópiela a mano'; },
             );
         },
         sync() {
@@ -90,10 +90,10 @@
                 @if ($treeCount !== null)
                     <div class="space-y-3" data-testid="map-editor-trees">
                         <p class="text-lg font-bold tabular-nums" data-testid="map-trees-count">{{ number_format($treeCount) }} {{ $treeCount === 1 ? 'árbol' : 'árboles' }}</p>
-                        <p class="text-sm text-neutral">Toca el suelo para agregar un árbol, arrástralo para moverlo y, con uno elegido, oprime Supr (o Retroceso) para quitarlo.</p>
+                        <p class="text-sm text-neutral">Toque el suelo para agregar un árbol, arrástrelo para moverlo y, con uno elegido, oprima Supr (o Retroceso) para quitarlo.</p>
                         @if (count($markedTreeIds) > 0)
                             <x-alert icon="o-exclamation-triangle" class="alert-warning" data-testid="map-trees-marked">
-                                {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol' : 'árboles' }} en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévelo o quítalo.
+                                {{ count($markedTreeIds) }} {{ count($markedTreeIds) === 1 ? 'árbol' : 'árboles' }} en rojo. Dentro de un edificio, un árbol no se publica; fuera del terreno, impide publicar. Muévalo o quítelo.
                             </x-alert>
                         @endif
                         @if ($selectedTreeId !== null)
@@ -133,7 +133,7 @@
                             <x-select wire:model.live="parkingFilter" :options="$parkingOptions" placeholder="Todos los estacionamientos" placeholder-value="" aria-label="Estacionamiento" data-testid="map-filter-parking" />
                         </div>
                         @if ($newLabel === null)
-                            <p class="mb-3 text-sm text-neutral">Elige un estacionamiento para dar de alta una fila.</p>
+                            <p class="mb-3 text-sm text-neutral">Elija un estacionamiento para dar de alta una fila.</p>
                         @endif
                     @endif
 

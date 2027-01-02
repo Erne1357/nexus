@@ -14,7 +14,7 @@
             <span @class(['max-[1200px]:hidden' => $inTable])>Editar</span>
         </x-button>
     @else
-        <span class="tooltip tooltip-left" data-tip="No tienes permiso para editar.">
+        <span class="tooltip tooltip-left" data-tip="No tiene permiso para editar.">
             <x-button icon="o-pencil-square" aria-label="Editar {{ $row->title }}" class="btn-ghost btn-sm" disabled>
                 <span @class(['max-[1200px]:hidden' => $inTable])>Editar</span>
             </x-button>
@@ -23,20 +23,20 @@
 
     <x-core::row-menu :name="$row->title" :compact="$inTable">
         @can('update', $row)
-            <x-core::row-menu-item label="Subir" wire:click="move('{{ $row->id }}', -1)" :disabled="$first || $filtered" :reason="$filtered ? 'Quita el filtro para cambiar el orden.' : ($first ? 'Ya es el primero.' : null)" />
-            <x-core::row-menu-item label="Bajar" wire:click="move('{{ $row->id }}', 1)" :disabled="$last || $filtered" :reason="$filtered ? 'Quita el filtro para cambiar el orden.' : ($last ? 'Ya es el último.' : null)" />
+            <x-core::row-menu-item label="Subir" wire:click="move('{{ $row->id }}', -1)" :disabled="$first || $filtered" :reason="$filtered ? 'Quite el filtro para cambiar el orden.' : ($first ? 'Ya es el primero.' : null)" />
+            <x-core::row-menu-item label="Bajar" wire:click="move('{{ $row->id }}', 1)" :disabled="$last || $filtered" :reason="$filtered ? 'Quite el filtro para cambiar el orden.' : ($last ? 'Ya es el último.' : null)" />
             <x-core::row-menu-item
                 :label="$row->is_active ? 'Desactivar' : 'Activar'"
                 wire:click="toggleActive('{{ $row->id }}')"
-                x-confirm="{{ $row->is_active ? 'Deja de verse en la pantalla de acceso hasta que lo actives.' : 'Vuelve a verse en la pantalla de acceso mientras esté vigente.' }}"
+                x-confirm="{{ $row->is_active ? 'Deja de verse en la pantalla de acceso hasta que usted lo active.' : 'Vuelve a verse en la pantalla de acceso mientras esté vigente.' }}"
                 data-confirm-title="{{ ($row->is_active ? '¿Desactivar «' : '¿Activar «').$row->title.'»?' }}"
                 data-confirm-button="{{ $row->is_active ? 'Desactivar' : 'Activar' }}"
                 data-confirm-tone="{{ $row->is_active ? 'error' : 'primary' }}"
                 :spinner="'toggleActive(\''.$row->id.'\')'"
             />
         @else
-            <x-core::row-menu-item label="Subir" reason="No tienes permiso para cambiar el orden." disabled />
-            <x-core::row-menu-item :label="$row->is_active ? 'Desactivar' : 'Activar'" reason="No tienes permiso para cambiar el estado." disabled />
+            <x-core::row-menu-item label="Subir" reason="No tiene permiso para cambiar el orden." disabled />
+            <x-core::row-menu-item :label="$row->is_active ? 'Desactivar' : 'Activar'" reason="No tiene permiso para cambiar el estado." disabled />
         @endcan
 
         @can('delete', $row)
@@ -51,7 +51,7 @@
                 :spinner="'delete(\''.$row->id.'\')'"
             />
         @else
-            <x-core::row-menu-item label="Borrar" reason="No tienes permiso para borrar." disabled />
+            <x-core::row-menu-item label="Borrar" reason="No tiene permiso para borrar." disabled />
         @endcan
     </x-core::row-menu>
 </div>

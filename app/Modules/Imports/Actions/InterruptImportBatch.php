@@ -28,8 +28,8 @@ final class InterruptImportBatch
             }
 
             $reason = match ($locked->status) {
-                BatchStatus::Validating => 'La validación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Vuelve a subir el archivo; si se repite, avisa al equipo de Nexus.',
-                BatchStatus::Applying => 'La aplicación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Lo que alcanzó a escribirse se queda; vuelve a subir el archivo para terminar.',
+                BatchStatus::Validating => 'La validación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Vuelva a subir el archivo; si se repite, avise al equipo de Nexus.',
+                BatchStatus::Applying => 'La aplicación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Lo que alcanzó a escribirse se queda; vuelva a subir el archivo para terminar.',
                 default => null,
             };
 

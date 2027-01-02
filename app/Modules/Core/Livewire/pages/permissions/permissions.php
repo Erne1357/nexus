@@ -202,7 +202,7 @@ new #[Title('Puestos y permisos')] class extends Component
         $this->authorize('managePositions', PermissionSet::class);
 
         if ($this->addRoleId === '') {
-            $this->addError('addRoleId', 'Elige un rol.');
+            $this->addError('addRoleId', 'Elija un rol.');
 
             return;
         }
@@ -256,7 +256,7 @@ new #[Title('Puestos y permisos')] class extends Component
         $keys = array_values(array_unique($this->looseKeys));
 
         if ($keys === []) {
-            $this->addError('looseKeys', 'Elige al menos un permiso.');
+            $this->addError('looseKeys', 'Elija al menos un permiso.');
 
             return;
         }
@@ -380,7 +380,7 @@ new #[Title('Puestos y permisos')] class extends Component
 
         if ($set === null) {
             $set = $create->handle($this->name, $this->description, $this->permissions);
-            $this->success('Rol creado', e("«{$set->name}» con ".$this->plural(count($this->permissions), 'permiso', 'permisos').'. Dáselo a un puesto.'));
+            $this->success('Rol creado', e("«{$set->name}» con ".$this->plural(count($this->permissions), 'permiso', 'permisos').'. Déselo a un puesto.'));
         } else {
             $set = $update->handle($set, ['name' => $this->name, 'description' => $this->description, 'permissions' => $this->permissions]);
             $this->success('Rol guardado', e("«{$set->name}» vale desde la siguiente acción de cada usuario."));
@@ -551,7 +551,7 @@ new #[Title('Puestos y permisos')] class extends Component
     private function closeEditorOfDeletedRole(): void
     {
         $this->closeDrawers();
-        $this->warning('El rol ya no existe', 'Lo borraron mientras lo editabas; no se guardó nada.');
+        $this->warning('El rol ya no existe', 'Lo borraron mientras usted lo editaba; no se guardó nada.');
     }
 
     /**
@@ -777,8 +777,8 @@ new #[Title('Puestos y permisos')] class extends Component
             'toggleReason' => $factory ? 'Los roles de fábrica no se desactivan.' : null,
             'deleteReason' => match (true) {
                 $factory => 'Los roles de fábrica no se borran.',
-                $assigned === 1 => 'Lo tiene un puesto: quítaselo primero.',
-                $assigned > 1 => "Lo tienen {$assigned} puestos: quítaselo primero.",
+                $assigned === 1 => 'Lo tiene un puesto: quíteselo primero.',
+                $assigned > 1 => "Lo tienen {$assigned} puestos: quíteselo primero.",
                 default => null,
             },
             'assigned' => $assigned,
@@ -983,7 +983,7 @@ new #[Title('Puestos y permisos')] class extends Component
             'isNew' => $set === null,
             'id' => $set['id'] ?? null,
             'title' => $set === null ? 'Nuevo rol' : 'Editar rol',
-            'subtitle' => $set['name'] ?? 'Un paquete de permisos que das a uno o más puestos.',
+            'subtitle' => $set['name'] ?? 'Un paquete de permisos que usted da a uno o más puestos.',
             'factoryLabel' => $factory?->listLabel(),
             'follows' => $factory !== null && $set['follows_factory'],
             'edited' => $factory !== null && ! $set['follows_factory'],

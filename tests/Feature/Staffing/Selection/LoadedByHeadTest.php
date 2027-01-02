@@ -365,14 +365,14 @@ it('SEL-27: en su «Oferta Académica» quien carga el jefe ve un aviso en lugar
 
     Livewire::actingAs($head->user)->test('staffing::pages.offer')
         ->assertSeeHtml('data-testid="selection-head-loaded"')
-        ->assertSee('Tu carga la captura la jefatura de tu departamento')
+        ->assertSee('Su carga la captura la jefatura de su departamento')
         ->assertSeeHtml('data-testid="selection-order-open"')
         ->assertDontSeeHtml('data-testid="selection-turn-bar"');
 
     Livewire::actingAs($head->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $world->selection->id])
         ->call('open', $world->group('A')->id)
-        ->assertSee('Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.')
-        ->assertDontSee('Eliges solo en tu turno.');
+        ->assertSee('Su carga la captura la jefatura de su departamento: su jefe de departamento o el JPD le asignan sus grupos.')
+        ->assertDontSee('Solo puede elegir en su turno.');
 
     Livewire::actingAs($peer->user)->test('staffing::pages.offer')
         ->assertSeeHtml('data-testid="selection-turn-bar"')
@@ -396,22 +396,22 @@ it('SEL-27: en la «Oferta» de la selección, quien carga el jefe ve su grupo c
     $card = domOf($page->html())->querySelector('[data-testid="selection-card-'.$own->id.'"]');
 
     expect($card?->getAttribute('data-state'))->toBe('mine')
-        ->and(textOf($card))->toContain('Tu grupo');
+        ->and(textOf($card))->toContain('Su grupo');
 
     $drawer = Livewire::actingAs($head->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $world->selection->id]);
 
     foreach ([$own, $free, $clash] as $group) {
         $drawer->call('open', $group->id)
-            ->assertSee('Tu carga la captura la jefatura de tu departamento: tu jefe de departamento o el JPD te asignan tus grupos.')
-            ->assertDontSee('Eliges solo en tu turno.')
-            ->assertDontSee('Puedes tomarla')
+            ->assertSee('Su carga la captura la jefatura de su departamento: su jefe de departamento o el JPD le asignan sus grupos.')
+            ->assertDontSee('Solo puede elegir en su turno.')
+            ->assertDontSee('Puede tomarla')
             ->assertDontSee('Elimina esa selección para tomar este.')
             ->assertDontSee('eliminar esta selección')
             ->assertDontSeeHtml('data-testid="selection-take"')
             ->assertDontSeeHtml('data-testid="selection-release"');
     }
 
-    $drawer->call('open', $own->id)->assertSee('Tu grupo');
+    $drawer->call('open', $own->id)->assertSee('Su grupo');
 });
 
 describe('con los turnos que mueve el administrador (SEL-25, SEL-28 a SEL-30)', function () {
@@ -492,7 +492,7 @@ describe('con el orden fijo del departamento (SEL-22)', function () {
         $this->honorarios->update(['loaded_by_head' => true]);
 
         expect(fn () => headFixedOrder($this->world, [$this->listed, $this->honorarios], $this->start))
-            ->toThrow(ValidationException::class, 'Docente Honorarios lo carga el jefe (SEL-27): no lleva turno; quítalo del orden o cambia su ficha a «Elige en su turno» o «Según su plaza».');
+            ->toThrow(ValidationException::class, 'Docente Honorarios lo carga el jefe (SEL-27): no lleva turno; quítelo del orden o cambie su ficha a «Elige en su turno» o «Según su plaza».');
     });
 
     it('SEL-27: la docente de honorarios del departamento que no viene en el orden entra a la cola sin turno y no gasta un turno', function () {
@@ -516,7 +516,7 @@ describe('con el orden fijo del departamento (SEL-22)', function () {
             ->and($this->world->entryOf($this->listed)->hasTurn())->toBeTrue();
 
         expect(fn () => app(PublishSelection::class)->handle($this->world->selection->fresh(), $this->world->admin))
-            ->toThrow(ValidationException::class, 'Docente Listada tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».');
+            ->toThrow(ValidationException::class, 'Docente Listada tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelva a cargar el orden sin él o cambie su ficha a «Elige en su turno» o «Según su plaza».');
 
         expect($this->world->selection->fresh()->status)->toBe(SelectionStatus::Draft);
     });

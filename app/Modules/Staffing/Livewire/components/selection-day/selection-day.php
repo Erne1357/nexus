@@ -110,7 +110,7 @@ new class extends Component
         $minutes = $add ?? filter_var($this->minutes, FILTER_VALIDATE_INT, ['options' => ['default' => null]]);
 
         if ($minutes === null) {
-            $this->addError('minutes', 'Escribe cuántos minutos más.');
+            $this->addError('minutes', 'Escriba cuántos minutos más.');
 
             return;
         }
@@ -159,7 +159,7 @@ new class extends Component
         $startsAt = $this->moveStart();
 
         if ($startsAt === null) {
-            $this->addError('moveOn', 'Escribe la fecha y la hora de inicio.');
+            $this->addError('moveOn', 'Escriba la fecha y la hora de inicio.');
 
             return;
         }
@@ -192,7 +192,7 @@ new class extends Component
         $this->resetErrorBag('swapWith');
 
         if ($this->swapWith === '') {
-            $this->addError('swapWith', 'Elige con quién intercambiar el turno.');
+            $this->addError('swapWith', 'Elija con quién intercambiar el turno.');
 
             return;
         }
@@ -368,7 +368,7 @@ new class extends Component
         }
 
         if ($e instanceof AuthorizationException) {
-            return 'No puedes mandarle credenciales.';
+            return 'No puede mandarle credenciales.';
         }
 
         report($e);

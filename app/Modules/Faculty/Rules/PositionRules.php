@@ -148,7 +148,7 @@ final class PositionRules
         $fixed = $kind->fixedHours();
 
         if ($hours === null || $hours === '') {
-            return $fixed ?? throw ValidationException::withMessages(['base_hours' => 'Indica las horas base.']);
+            return $fixed ?? throw ValidationException::withMessages(['base_hours' => 'Indique las horas base.']);
         }
 
         if (! is_int($hours) && ! preg_match('/^\d{1,4}$/', trim($hours))) {

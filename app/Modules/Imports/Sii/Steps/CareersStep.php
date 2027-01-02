@@ -187,7 +187,7 @@ final class CareersStep implements SiiStep
         $withoutGroup = array_map('strval', array_keys(array_filter($plans, fn (array $row): bool => trim($row['grupo'] ?? '') === '')));
 
         if ($withoutGroup !== []) {
-            throw SiiCuratedMismatch::invalid('planes', 'filas sin grupo (pon la clave oficial del plan que agrupa sus materias)', $this->capped($withoutGroup));
+            throw SiiCuratedMismatch::invalid('planes', 'filas sin grupo (ponga la clave oficial del plan que agrupa sus materias)', $this->capped($withoutGroup));
         }
 
         $included = [];

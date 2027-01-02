@@ -44,7 +44,7 @@ final class GrantPositionPermissions
         sort($keys);
 
         if ($keys === []) {
-            throw ValidationException::withMessages(['permissions' => 'Elige al menos un permiso.']);
+            throw ValidationException::withMessages(['permissions' => 'Elija al menos un permiso.']);
         }
 
         $this->rules->ensureGrantable([$role], $keys, 'permissions');

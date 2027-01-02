@@ -188,7 +188,7 @@ new #[Title('Acuerdos')] class extends Component
 
         $this->afterDecision([$id]);
         $this->openNextPending($row, $context, $query);
-        $this->success('Aceptaste '.$this->summary($row), e($row['from']['name']));
+        $this->success('Aceptó '.$this->summary($row), e($row['from']['name']));
     }
 
     /**
@@ -221,7 +221,7 @@ new #[Title('Acuerdos')] class extends Component
                 $message = (string) collect($e->errors())->flatten()->first();
             } catch (QueryException|DeadlockException $e) {
                 report($e);
-                $message = 'No se pudo aceptar por un error de la base de datos; intenta de nuevo.';
+                $message = 'No se pudo aceptar por un error de la base de datos; intente de nuevo.';
             }
 
             $failed[] = ['label' => Minutes::dayLabel((int) $day->day).' '.Minutes::labelOf($day->starts_at).'–'.Minutes::labelOf($day->ends_at), 'message' => $message];
@@ -232,7 +232,7 @@ new #[Title('Acuerdos')] class extends Component
         $this->openNextPending($row, $context, $query);
 
         $failed === []
-            ? $this->success('Aceptaste '.$this->summary($row, all: true), e($row['from']['name']))
+            ? $this->success('Aceptó '.$this->summary($row, all: true), e($row['from']['name']))
             : $this->warning('Aceptados '.count($accepted), count($failed) === 1 ? 'Un día no se aceptó: el motivo está arriba de la lista.' : count($failed).' días no se aceptaron: los motivos están arriba de la lista.');
     }
 
@@ -265,7 +265,7 @@ new #[Title('Acuerdos')] class extends Component
 
         $this->validate(
             ['comment' => ['required', 'string', 'max:'.AgreementRules::MAX_COMMENT_LENGTH]],
-            ['comment.required' => 'Escribe por qué rechazas el acuerdo.', 'comment.max' => 'El motivo lleva hasta '.AgreementRules::MAX_COMMENT_LENGTH.' caracteres.'],
+            ['comment.required' => 'Escriba por qué rechaza el acuerdo.', 'comment.max' => 'El motivo lleva hasta '.AgreementRules::MAX_COMMENT_LENGTH.' caracteres.'],
         );
 
         $row = $query->row($agreement);
@@ -282,7 +282,7 @@ new #[Title('Acuerdos')] class extends Component
 
         $this->afterDecision([$id]);
         $this->openNextPending($row, $context, $query);
-        $this->warning('Rechazaste '.$this->summary($row), is_int($cleared) && $cleared > 0 ? 'La sesión se quedó sin salón.' : e($row['from']['name']));
+        $this->warning('Rechazó '.$this->summary($row), is_int($cleared) && $cleared > 0 ? 'La sesión se quedó sin salón.' : e($row['from']['name']));
     }
 
     public function cancel(string $id, Actor $context, AgreementsInboxQuery $query, WithdrawGroupQuotaProposal $withdraw, CancelRoomLoan $cancelLoan): void
@@ -313,7 +313,7 @@ new #[Title('Acuerdos')] class extends Component
 
         $this->afterDecision([$id]);
         $this->mobileDetail = false;
-        $this->info('Cancelaste '.$this->summary($row, all: true), is_int($cleared) && $cleared > 0 ? 'La sesión se quedó sin salón.' : e($row['to']['name']));
+        $this->info('Canceló '.$this->summary($row, all: true), is_int($cleared) && $cleared > 0 ? 'La sesión se quedó sin salón.' : e($row['to']['name']));
     }
 
     /**
@@ -332,7 +332,7 @@ new #[Title('Acuerdos')] class extends Component
         abort_if($this->termId === null, 404);
         $this->validate(
             ['selected' => ['required', 'array', 'max:'.self::MAX_BULK], 'selected.*' => ['string']],
-            ['selected.required' => 'Elige los acuerdos que vas a aceptar.', 'selected.max' => 'Acepta hasta '.self::MAX_BULK.' a la vez.'],
+            ['selected.required' => 'Elija los acuerdos que va a aceptar.', 'selected.max' => 'Acepte hasta '.self::MAX_BULK.' a la vez.'],
         );
 
         $open = $this->agreementId === '' ? null : $this->findOrNull($this->agreementId, $context, $query);
@@ -372,10 +372,10 @@ new #[Title('Acuerdos')] class extends Component
                 $message = (string) collect($e->errors())->flatten()->first();
             } catch (QueryException|DeadlockException $e) {
                 report($e);
-                $message = 'No se pudo aceptar por un error de la base de datos; intenta de nuevo.';
+                $message = 'No se pudo aceptar por un error de la base de datos; intente de nuevo.';
             } catch (Throwable $e) {
                 report($e);
-                $message = 'No se pudo aceptar por un error inesperado; intenta de nuevo.';
+                $message = 'No se pudo aceptar por un error inesperado; intente de nuevo.';
             }
 
             try {
@@ -682,7 +682,7 @@ new #[Title('Acuerdos')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }

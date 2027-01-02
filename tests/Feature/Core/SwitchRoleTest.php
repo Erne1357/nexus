@@ -41,7 +41,7 @@ it('rechaza un puesto que no tiene', function () {
     actingAsRole($this->user, Role::JefeDepartamento);
 
     expect(fn () => app(SwitchRole::class)->handle(Role::Subdireccion))
-        ->toThrow(AuthorizationException::class, 'No tienes ese puesto.')
+        ->toThrow(AuthorizationException::class, 'No tiene ese puesto.')
         ->and(app(Actor::class)->activeRole())->toBe(Role::JefeDepartamento);
 });
 

@@ -143,7 +143,7 @@ it('CF-10: al entrar con la contraseña por defecto el usuario llega a cambiarla
 
     $this->followingRedirects()
         ->post('/login', ['username' => 'RURR800101AB1', 'password' => app(DefaultPassword::class)->value()])
-        ->assertSee('Cambia tu contraseña');
+        ->assertSee('Cambie su contraseña');
 });
 
 it('CF-08: «sendingBlocker» dice que no hay cuenta de envío solo con el transporte microsoft-graph', function () {

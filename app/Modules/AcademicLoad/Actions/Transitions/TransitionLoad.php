@@ -60,7 +60,7 @@ final class TransitionLoad
 
             if ($from === LoadStatus::Published && (! $modality->is_active || $modality->trashed())) {
                 throw ValidationException::withMessages([
-                    'status' => "La modalidad {$modality->name} no está activa: actívala primero para reabrir su carga publicada.",
+                    'status' => "La modalidad {$modality->name} no está activa: actívela primero para reabrir su carga publicada.",
                 ]);
             }
 

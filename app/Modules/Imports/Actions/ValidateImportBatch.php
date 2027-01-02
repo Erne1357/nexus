@@ -91,7 +91,7 @@ final class ValidateImportBatch
             return $this->fail($batch, $exception->getMessage());
         } catch (Throwable $exception) {
             try {
-                $this->fail($batch, 'La validación se interrumpió por un error inesperado. Vuelve a subir el archivo; si se repite, avisa al equipo de Nexus.');
+                $this->fail($batch, 'La validación se interrumpió por un error inesperado. Vuelva a subir el archivo; si se repite, avise al equipo de Nexus.');
             } catch (Throwable $failure) {
                 // Si la base ya no acepta escrituras (transacción abortada), manda el error original.
                 report($failure);

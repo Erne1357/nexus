@@ -65,7 +65,7 @@
                     <section class="rounded-box border border-base-300 bg-base-100 p-6 text-center" data-testid="credential-expired">
                         <x-icon name="o-clock" class="mx-auto w-10 h-10 text-warning" />
                         <h1 class="mt-3 text-lg font-bold">Este código ya venció</h1>
-                        <p class="mt-1 text-neutral">El código de la credencial cambia cada 30 segundos. Pide que te muestren el código actual y escanéalo de nuevo.</p>
+                        <p class="mt-1 text-neutral">El código de la credencial cambia cada 30 segundos. Pida que le muestren el código actual y escanéelo de nuevo.</p>
                     </section>
                     @break
 

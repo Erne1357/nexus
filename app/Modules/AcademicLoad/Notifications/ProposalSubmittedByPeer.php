@@ -69,7 +69,7 @@ final class ProposalSubmittedByPeer extends NexusNotification
         }
 
         if (! $context->allows(AcademicLoadPermission::ProposalSubmit, Target::of(modality: $proposal->modality_id, career: $career->getKey()))) {
-            return "Ya no coordinas {$career->name}.";
+            return "Ya no coordina {$career->name}.";
         }
 
         return parent::unavailableReason($context, $message);

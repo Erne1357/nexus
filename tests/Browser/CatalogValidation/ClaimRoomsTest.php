@@ -51,7 +51,7 @@ it('el jefe reclama salones sin dueño desde su revisión y los ve por revisar',
         ->click('@claim-select-C2-B-202')
         ->assertSee('Reclamar 2 seleccionados')
         ->click('@claim-confirm')
-        ->waitForText('Reclamaste 2 salones')
+        ->waitForText('Reclamó 2 salones')
         ->assertDontSee('Reclamar 2 seleccionados')
         ->assertSee('Reclamado');
 

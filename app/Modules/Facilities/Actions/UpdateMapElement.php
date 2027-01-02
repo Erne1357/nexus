@@ -72,7 +72,7 @@ final class UpdateMapElement
 
             // shortcut: `updated_at` llega en segundos; dos cambios dentro del mismo segundo no se distinguen. Subir a un número de versión si hace falta.
             if ($expected !== null && $element->updated_at?->getTimestamp() !== $expected->getTimestamp()) {
-                throw ValidationException::withMessages(['updated_at' => 'Alguien más cambió este elemento. Ciérralo y vuelve a abrirlo.']);
+                throw ValidationException::withMessages(['updated_at' => 'Alguien más cambió este elemento. Ciérrelo y vuelva a abrirlo.']);
             }
 
             $old = $element->only(self::FIELDS);
@@ -140,7 +140,7 @@ final class UpdateMapElement
             }
 
             if ($element->room_id !== null && ! $data['kind']->hasCatalogRoom()) {
-                throw ValidationException::withMessages(['kind' => 'Este espacio tiene un salón del catálogo. Ocúltalo y crea otro.']);
+                throw ValidationException::withMessages(['kind' => 'Este espacio tiene un salón del catálogo. Ocúltelo y cree otro.']);
             }
         }
 

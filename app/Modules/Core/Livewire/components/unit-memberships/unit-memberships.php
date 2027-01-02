@@ -73,7 +73,7 @@ new class extends Component
         $this->authorize('manage', StaffUnitMembership::class);
 
         if ($this->unitId === '') {
-            $this->addError('unitId', 'Elige la unidad.');
+            $this->addError('unitId', 'Elija la unidad.');
 
             return;
         }

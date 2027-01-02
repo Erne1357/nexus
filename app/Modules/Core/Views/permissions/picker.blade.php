@@ -9,7 +9,7 @@
 <div class="space-y-2.5">
     <div class="flex flex-wrap items-center gap-2.5">
         <div class="min-w-52 flex-1">
-            <x-input wire:model.live.debounce.300ms="pickerSearch" placeholder="Busca un permiso o su clave" aria-label="Buscar permiso" icon="o-magnifying-glass" clearable />
+            <x-input wire:model.live.debounce.300ms="pickerSearch" placeholder="Busque un permiso o su clave" aria-label="Buscar permiso" icon="o-magnifying-glass" clearable />
         </div>
         <div class="join max-md:grid max-md:w-full max-md:grid-cols-2" role="group" aria-label="Mostrar">
             <button type="button" wire:click="$set('pickerMarked', false)" aria-pressed="{{ $pickerMarked ? 'false' : 'true' }}" @class(['btn join-item max-md:min-h-11', 'btn-primary' => ! $pickerMarked])>Todos</button>

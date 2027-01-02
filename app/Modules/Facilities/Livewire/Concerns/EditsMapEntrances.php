@@ -57,7 +57,7 @@ trait EditsMapEntrances
         return [
             'buildingOptions' => $buildings,
             'buildingName' => Arr::first($buildings, fn (array $building): bool => $building['id'] === $this->form['building_id'])['name'] ?? '',
-            'saveNote' => ($this->form['estimated'] ?? false) ? 'Esta entrada es estimada. Revisa su coordenada: al guardar queda confirmada, aunque no cambies nada.' : null,
+            'saveNote' => ($this->form['estimated'] ?? false) ? 'Esta entrada es estimada. Revise su coordenada: al guardar queda confirmada, aunque no cambie nada.' : null,
         ];
     }
 

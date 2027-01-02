@@ -163,7 +163,7 @@ class StudyPlansTemplate extends ImportTemplate
         }
 
         if ($existing !== null && $existing->is_active && $row['current'] === false) {
-            $issues = $issues->withWarning('current', "El SII ya no marca vigente el plan {$row['code']}: sigue activo; desactívalo a mano si ya no se ofrece.");
+            $issues = $issues->withWarning('current', "El SII ya no marca vigente el plan {$row['code']}: sigue activo; desactívelo a mano si ya no se ofrece.");
         }
 
         if ($row['intake'] === true) {

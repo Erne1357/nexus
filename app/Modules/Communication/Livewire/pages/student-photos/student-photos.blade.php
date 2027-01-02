@@ -179,7 +179,7 @@
                                     <progress class="progress progress-primary w-full" value="{{ $batch->processed }}" max="{{ $batch->total }}" aria-label="Avance del lote"></progress>
                                 @endif
                             @elseif ($batch->status === \App\Modules\Communication\Enums\PhotoBatchStatus::Fallido)
-                                <p class="text-sm text-error" data-testid="zip-failed">El lote falló{{ $batch->error ? ": {$batch->error}" : '.' }} Revisa el ZIP y súbelo de nuevo.</p>
+                                <p class="text-sm text-error" data-testid="zip-failed">El lote falló{{ $batch->error ? ": {$batch->error}" : '.' }} Revise el ZIP y súbalo de nuevo.</p>
                             @else
                                 <div class="flex flex-wrap gap-2" data-testid="zip-summary">
                                     @foreach (\App\Modules\Communication\Enums\PhotoOutcome::cases() as $outcome)

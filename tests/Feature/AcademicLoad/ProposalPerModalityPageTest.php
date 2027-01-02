@@ -164,7 +164,7 @@ it('M6: los totales y la confirmación de envío dicen los alumnos posibles y lo
     $table = textOf(domOf($modal)->querySelector('[data-testid="submit-totals"]'));
 
     expect($table)->toContain('Posibles')->toContain('612')->toContain('174')->toContain('786')
-        ->and(textOf(domOf($modal)->querySelector('[data-testid="submit-notice"]')))->toContain('Héctor Villalobos (C1), que coordina contigo');
+        ->and(textOf(domOf($modal)->querySelector('[data-testid="submit-notice"]')))->toContain('Héctor Villalobos (C1), que coordina con usted');
 });
 
 it('las cifras de solo lectura y los alumnos posibles dicen su campus a los lectores de pantalla', function () {

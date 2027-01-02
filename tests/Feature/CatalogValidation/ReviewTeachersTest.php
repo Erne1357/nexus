@@ -196,7 +196,7 @@ describe('dar de baja (CV8)', function () {
     it('CV8: con el motivo «Otro» pide el texto y no da de baja', function (?string $text) {
         $teacher = Teacher::factory()->adscribedTo($this->sc)->create();
 
-        expect(teachersErrors(fn () => app(DischargeReviewTeacher::class)->handle($this->review, $teacher, $this->jefe, DischargeReason::Other, $text)))->toBe(['reason' => ['Escribe el motivo.']])
+        expect(teachersErrors(fn () => app(DischargeReviewTeacher::class)->handle($this->review, $teacher, $this->jefe, DischargeReason::Other, $text)))->toBe(['reason' => ['Escriba el motivo.']])
             ->and(inTeachersReview($teacher))->toBeTrue()
             ->and(Activity::query()->where('event', 'discharged')->exists())->toBeFalse();
     })->with(['sin texto' => [null], 'en blanco' => ['   ']]);

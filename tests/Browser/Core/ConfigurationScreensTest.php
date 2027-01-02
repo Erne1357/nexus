@@ -56,7 +56,7 @@ it('CF-S5: tocar el renglón abre el cajón aunque el renglón que lleva la pág
 });
 
 it('CF-S8: las tres pestañas de «Correos y colas» cambian sin errores de JavaScript', function () {
-    MailLog::factory()->create(['to' => 'rebeca.lopez@cdjuarez.tecnm.mx', 'subject' => 'Tu acceso a Nexus']);
+    MailLog::factory()->create(['to' => 'rebeca.lopez@cdjuarez.tecnm.mx', 'subject' => 'Su acceso a Nexus']);
     User::factory()->create([
         'username' => 'LOPR850312KT4',
         'name' => 'Rebeca López Ponce',
@@ -68,12 +68,12 @@ it('CF-S8: las tres pestañas de «Correos y colas» cambian sin errores de Java
 
     signInToConfiguration()
         ->navigate('/configuracion/correos-y-colas')
-        ->assertSeeIn('[data-testid="mail-table"] table', 'Tu acceso a Nexus')
+        ->assertSeeIn('[data-testid="mail-table"] table', 'Su acceso a Nexus')
         ->click('@tab-invitations')
         ->assertSeeIn('[data-testid="invitations-table"] table', 'LOPR850312KT4')
         ->click('@tab-queues')
         ->assertPresent('@failed-table')
         ->click('@tab-mail')
-        ->assertSeeIn('[data-testid="mail-table"] table', 'Tu acceso a Nexus')
+        ->assertSeeIn('[data-testid="mail-table"] table', 'Su acceso a Nexus')
         ->assertNoJavaScriptErrors();
 });

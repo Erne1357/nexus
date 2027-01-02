@@ -19,7 +19,7 @@
             <span aria-hidden="true">·</span>
             <span><b class="font-mono font-semibold tabular-nums text-base-content">{{ number_format($block->seats) }}</b> cupos en <b class="font-mono font-semibold tabular-nums text-base-content">{{ $block->groups }}</b> {{ $block->groups === 1 ? 'grupo' : 'grupos' }}</span>
             @if ($block->touched !== [])
-                <span class="flex min-w-0 basis-full items-start gap-1 text-info md:ms-2 md:basis-auto" data-testid="block-touched"><x-icon name="o-pencil-square" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ $mine ? 'Ya ajustaste' : 'Ya se ajustó' }} {{ implode('; ', $block->touched) }}</span></span>
+                <span class="flex min-w-0 basis-full items-start gap-1 text-info md:ms-2 md:basis-auto" data-testid="block-touched"><x-icon name="o-pencil-square" class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span>{{ $mine ? 'Ya ajustó' : 'Ya se ajustó' }} {{ implode('; ', $block->touched) }}</span></span>
             @endif
         </p>
         @if ($withSuggestions)

@@ -20,7 +20,7 @@
                 <x-icon name="o-scale" class="h-6 w-6" aria-hidden="true" />
             </span>
             <h2 class="text-xl font-bold">Todavía no hay evaluaciones</h2>
-            <p class="max-w-[60ch] text-neutral">Elige un periodo con kárdex: Nexus calcula la proyección como si corriera antes de ese periodo y aquí ves, carrera por carrera, de qué lado de la meta del 15&nbsp;% quedó.</p>
+            <p class="max-w-[60ch] text-neutral">Elija un periodo con kárdex: Nexus calcula la proyección como si corriera antes de ese periodo y aquí ve, carrera por carrera, de qué lado de la meta del 15&nbsp;% quedó.</p>
             @include('academic-load::forecast-accuracy.evaluate-button', ['canRun' => $canRun, 'class' => 'mt-1.5'])
         </section>
     @else

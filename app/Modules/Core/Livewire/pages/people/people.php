@@ -184,9 +184,9 @@ new #[Title('Personas y puestos')] class extends Component
             'newName' => ['required', 'string', 'max:160'],
             'newEmail' => ['nullable', 'string', 'max:255'],
         ], [
-            'newUsername.required' => 'Escribe el usuario.',
+            'newUsername.required' => 'Escriba el usuario.',
             'newUsername.max' => 'El usuario no puede pasar de 255 caracteres.',
-            'newName.required' => 'Escribe el nombre.',
+            'newName.required' => 'Escriba el nombre.',
             'newName.max' => 'El nombre no puede pasar de 160 caracteres.',
             'newEmail.max' => 'El correo no puede pasar de 255 caracteres.',
         ]);
@@ -213,19 +213,19 @@ new #[Title('Personas y puestos')] class extends Component
         $redirectTo = route('core.people.show', $user->id);
 
         if ($user->email === null) {
-            $this->success('Usuario dado de alta', e("{$user->username} queda sin acceso hasta que captures su correo institucional. Nómbralo en su ficha."), redirectTo: $redirectTo);
+            $this->success('Usuario dado de alta', e("{$user->username} queda sin acceso hasta que usted capture su correo institucional. Nómbrelo en su ficha."), redirectTo: $redirectTo);
 
             return;
         }
 
         if (Gate::denies('invite', $user)) {
-            $this->success('Usuario dado de alta', e("{$user->username} queda sin acceso: no puedes mandarle la invitación. Nómbralo en su ficha."), redirectTo: $redirectTo);
+            $this->success('Usuario dado de alta', e("{$user->username} queda sin acceso: usted no puede mandarle la invitación. Nómbrelo en su ficha."), redirectTo: $redirectTo);
 
             return;
         }
 
         if (! MailDispatches::enabled(AccessInvitation::MANUAL)) {
-            $this->warning('Usuario dado de alta', e("{$user->username} queda sin acceso: la invitación no se mandó porque su envío está apagado en Correos y colas. Mándala desde su ficha cuando se encienda."), redirectTo: $redirectTo);
+            $this->warning('Usuario dado de alta', e("{$user->username} queda sin acceso: la invitación no se mandó porque su envío está apagado en Correos y colas. Mándela desde su ficha cuando se encienda."), redirectTo: $redirectTo);
 
             return;
         }
@@ -233,12 +233,12 @@ new #[Title('Personas y puestos')] class extends Component
         try {
             $email = $inviteUser->handle($user, auth()->user());
         } catch (ValidationException $exception) {
-            $this->warning('Usuario dado de alta', e("{$user->username} queda sin acceso: la invitación no salió (".collect($exception->errors())->flatten()->first().'). Mándala desde su ficha.'), redirectTo: $redirectTo);
+            $this->warning('Usuario dado de alta', e("{$user->username} queda sin acceso: la invitación no salió (".collect($exception->errors())->flatten()->first().'). Mándela desde su ficha.'), redirectTo: $redirectTo);
 
             return;
         }
 
-        $this->success('Usuario dado de alta', e("Invitación enviada a {$email}. Nómbralo en su ficha."), redirectTo: $redirectTo);
+        $this->success('Usuario dado de alta', e("Invitación enviada a {$email}. Nómbrelo en su ficha."), redirectTo: $redirectTo);
     }
 
     public function showTab(string $tab): void

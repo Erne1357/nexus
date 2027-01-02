@@ -388,9 +388,9 @@ new #[Title('Reglas de la carga')] class extends Component
             'exceptionDepartment' => ['required', 'in:'.implode(',', array_diff($free, $taken))],
             'exceptionState' => ['required', 'in:'.implode(',', array_map(fn (RuleState $s): string => $s->value, $definition->allowedStates))],
         ], [
-            'exceptionDepartment.required' => 'Elige el departamento.',
+            'exceptionDepartment.required' => 'Elija el departamento.',
             'exceptionDepartment.in' => 'Ese departamento ya tiene excepción en esta regla.',
-            'exceptionState.required' => 'Elige el estado de la excepción.',
+            'exceptionState.required' => 'Elija el estado de la excepción.',
             'exceptionState.in' => 'Esa regla no admite ese estado (RC-03).',
         ]);
 
@@ -515,8 +515,8 @@ new #[Title('Reglas de la carga')] class extends Component
     {
         $this->authorize('update', RuleSetting::class);
         $this->validate(['reason' => ['required', 'string', 'min:10', 'max:1000']], [
-            'reason.required' => 'Escribe el motivo del cambio (mínimo 10 letras).',
-            'reason.min' => 'Escribe el motivo del cambio (mínimo 10 letras).',
+            'reason.required' => 'Escriba el motivo del cambio (mínimo 10 letras).',
+            'reason.min' => 'Escriba el motivo del cambio (mínimo 10 letras).',
         ]);
         abort_unless(ConflictRuleCatalog::has($this->rule), 404);
 

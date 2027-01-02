@@ -30,7 +30,7 @@
             <x-core::status-badge tone="warning" icon="o-arrow-path" label="Cambió" data-testid="subject-changed" />
         @endif
         @if ($row->observation)
-            <x-core::status-badge :tone="$row->observation->isPending() ? 'warning' : 'success'" icon="o-flag" :label="'Tu observación: '.($row->observation->isPending() ? 'pendiente' : 'atendida')" data-testid="observation-badge" />
+            <x-core::status-badge :tone="$row->observation->isPending() ? 'warning' : 'success'" icon="o-flag" :label="'Su observación: '.($row->observation->isPending() ? 'pendiente' : 'atendida')" data-testid="observation-badge" />
         @endif
     </div>
 @endif

@@ -77,7 +77,7 @@ final class ReanalysisRepublicationDemoSeeder extends Seeder
 
     private const string CANCEL_REASON = 'Se cierra el grupo en el re-análisis: sobran lugares con las calificaciones nuevas.';
 
-    private const string RETURN_REASON = 'Revisa los cupos de los grupos compartidos antes de publicar: dos carreras siguen cortas.';
+    private const string RETURN_REASON = 'Revise los cupos de los grupos compartidos antes de publicar: dos carreras siguen cortas.';
 
     private const string CORRECTION_REASON = 'Corrección: cambian salones por el mantenimiento del edificio.';
 

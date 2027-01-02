@@ -77,7 +77,7 @@ trait WithCampusFilter
 
         return $options->firstWhere('code', session()->get(Campus::LAST_CHOSEN_KEY))
             ?? $options->first()
-            ?? abort(403, 'No trabajas en ningún campus activo.');
+            ?? abort(403, 'No trabaja en ningún campus activo.');
     }
 
     /**

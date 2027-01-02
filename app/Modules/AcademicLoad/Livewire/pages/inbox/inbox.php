@@ -235,7 +235,7 @@ new #[Title('Bandeja del departamento')] class extends Component
         $this->showAccept = false;
         $this->reviewId = null;
         $this->goToNext($query, $review);
-        $this->success("Aceptaste la parte de {$review->proposal->career->code}", e($review->department->name));
+        $this->success("Aceptó la parte de {$review->proposal->career->code}", e($review->department->name));
     }
 
     /**
@@ -258,7 +258,7 @@ new #[Title('Bandeja del departamento')] class extends Component
 
         $this->validate(
             ['comment' => ['required', 'string', 'max:'.ProposalReviewRules::MAX_COMMENT_LENGTH]],
-            ['comment.required' => 'Escribe por qué la regresas.', 'comment.max' => 'El comentario lleva hasta '.ProposalReviewRules::MAX_COMMENT_LENGTH.' caracteres.'],
+            ['comment.required' => 'Escriba por qué la regresa.', 'comment.max' => 'El comentario lleva hasta '.ProposalReviewRules::MAX_COMMENT_LENGTH.' caracteres.'],
         );
 
         try {
@@ -273,7 +273,7 @@ new #[Title('Bandeja del departamento')] class extends Component
         $this->reviewId = null;
         $this->comment = '';
         $this->goToNext($query, $review);
-        $this->warning("Regresaste la parte de {$review->proposal->career->code}", e($review->department->name));
+        $this->warning("Regresó la parte de {$review->proposal->career->code}", e($review->department->name));
     }
 
     /**
@@ -384,7 +384,7 @@ new #[Title('Bandeja del departamento')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -403,7 +403,7 @@ new #[Title('Bandeja del departamento')] class extends Component
         $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
         if ($department === null) {
-            $this->message = "No tienes un departamento con bandeja en {$modality->name}.";
+            $this->message = "No tiene un departamento con bandeja en {$modality->name}.";
 
             return;
         }
@@ -495,7 +495,7 @@ new #[Title('Bandeja del departamento')] class extends Component
         if ($inbox->pendingCatalogs !== []) {
             // CV15: si solo falta lo de Servicios Escolares, el jefe no tiene nada que validar.
             return $inbox->pendingOwnCatalogs()
-                ? 'Valida los catálogos del departamento para poder aceptar.'
+                ? 'Valide los catálogos del departamento para poder aceptar.'
                 : 'Falta que Servicios Escolares valide materias, planes y carreras para poder aceptar.';
         }
 

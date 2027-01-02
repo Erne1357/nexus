@@ -87,8 +87,8 @@ it('MS18: el envío avisa a los demás coordinadores, con su campus, y a los jef
         ['id' => 'u3', 'name' => 'Rocío Barraza', 'keys' => ['c1', 'c2']],
     ], pending: ['CB', 'SC', 'CEA']);
 
-    expect($header->submitNotice('u2'))->toBe('Se avisa a Héctor Villalobos (C1) y Rocío Barraza (C1 y C2), que coordinan contigo, y a los jefes de CB, SC y CEA.')
+    expect($header->submitNotice('u2'))->toBe('Se avisa a Héctor Villalobos (C1) y Rocío Barraza (C1 y C2), que coordinan con usted, y a los jefes de CB, SC y CEA.')
         ->and(proposalHeader([['id' => 'u2', 'name' => 'Daniela Quintero', 'keys' => ['c2']]], pending: ['CB'])->submitNotice('u2'))->toBe('Se avisa a los jefes de CB.')
-        ->and(proposalHeader([['id' => 'u1', 'name' => 'Héctor Villalobos', 'keys' => ['c1']]])->submitNotice('u2'))->toBe('Se avisa a Héctor Villalobos (C1), que coordina contigo.')
+        ->and(proposalHeader([['id' => 'u1', 'name' => 'Héctor Villalobos', 'keys' => ['c1']]])->submitNotice('u2'))->toBe('Se avisa a Héctor Villalobos (C1), que coordina con usted.')
         ->and(proposalHeader()->submitNotice('u2'))->toBe('');
 });

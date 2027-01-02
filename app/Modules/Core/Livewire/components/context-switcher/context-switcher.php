@@ -123,7 +123,7 @@ new class extends Component
     {
         try {
             if (! $context->worksLoad()) {
-                throw new AuthorizationException('Tu puesto no trabaja la carga.');
+                throw new AuthorizationException('Su puesto no trabaja la carga.');
             }
 
             $term = blank($this->loadTermId) ? null : $terms->findOrFail($this->loadTermId);

@@ -118,7 +118,7 @@ it('las tarjetas (debajo de lg) traen el cupo de solo lectura, y «Falta la mate
         ->assertSeeHtml('data-testid="card-capacity-B"')
         ->assertDontSeeHtml('Cambiar espacio de SCC-1013')
         ->assertDontSeeHtml('data-testid="see-groups"')
-        ->assertSeeText('Toca la clave del grupo para abrirlo y corregirlo');
+        ->assertSeeText('Toque la clave del grupo para abrirlo y corregirlo');
 });
 
 it('el JPD de otro departamento no abre Sistemas (403)', function () {
@@ -245,7 +245,7 @@ it('el admin ve una sola entrada «Validar la carga» en el menú', function () 
 
 it('1.225: la guía aparece bajo el título y la franja de cierre ya no está en esta página', function () {
     departmentValidationPage($this->proyecto)
-        ->assertSeeText('Revisa cada grupo de tu departamento: horario, salón, cupo y docente.')
+        ->assertSeeText('Revise cada grupo de su departamento: horario, salón, cupo y docente.')
         ->assertDontSeeLivewire('staffing::components.closing-strip');
 });
 
@@ -305,8 +305,8 @@ it('1.225: el filtro de carrera separa las del departamento de las ajenas', func
         ->and(array_column($groups['others'], 'code'))->toContain('IMEC')->not->toContain('ISIC');
 
     departmentValidationPage($this->proyecto)
-        ->assertSeeHtml('<optgroup label="De tu departamento">')
-        ->assertSeeHtml('<optgroup label="Otras carreras donde impartes">');
+        ->assertSeeHtml('<optgroup label="De su departamento">')
+        ->assertSeeHtml('<optgroup label="Otras carreras donde imparte">');
 });
 
 it('1.225: el lote por materia marca solo los grupos visibles de una materia, del departamento y no cancelados', function () {
@@ -434,7 +434,7 @@ describe('VC-08: «Cambió» después de revisar o validar', function () {
             ->assertSeeHtml('data-testid="validation-changes"')
             ->assertSeeText('SCC-1013 · C')
             ->assertSeeText('Cupo 30 → 40')
-            ->assertSeeText('sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.');
+            ->assertSeeText('sigue vigente; vuelva a validar si está de acuerdo con lo que cambió.');
 
         expect(domOf($page)->querySelector('[data-testid="validate"]')?->getAttribute('class'))->toContain('btn-primary');
 

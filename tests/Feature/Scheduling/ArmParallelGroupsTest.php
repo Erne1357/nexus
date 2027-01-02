@@ -125,7 +125,7 @@ it('un grupo con docente nunca se cancela: si el arreglo no le deja lugar, recha
     $this->world->withTeacher($isic1);
     $this->world->withTeacher($iind1);
 
-    expect(armParallelsErrors([['ISIC' => 30, 'IIND' => 5]]))->toBe(['groups' => ['El grupo 2 de IIND tiene docente y el arreglo no le deja lugar: deja un grupo con lugares de IIND o quítale primero el docente.']])
+    expect(armParallelsErrors([['ISIC' => 30, 'IIND' => 5]]))->toBe(['groups' => ['El grupo 2 de IIND tiene docente y el arreglo no le deja lugar: deje un grupo con lugares de IIND o quítele primero el docente.']])
         ->and(Group::query()->where('status', GroupStatus::Cancelled)->count())->toBe(0)
         ->and(armedSeats($isic1))->toBe(['ISIC' => 35]);
 });
@@ -174,7 +174,7 @@ it('una carrera con su parte pendiente no se arma hasta aceptarla', function () 
     $this->world->groupsOf($this->world->request($this->isic, 30, 1));
     $this->world->request($this->iind, 5, 1, 'pending');
 
-    expect(armParallelsErrors([['ISIC' => 30, 'IIND' => 5]]))->toBe(['groups' => ['IIND no tiene aceptada su parte con Cálculo Integral en C1: acéptala antes de armar.']])
+    expect(armParallelsErrors([['ISIC' => 30, 'IIND' => 5]]))->toBe(['groups' => ['IIND no tiene aceptada su parte con Cálculo Integral en C1: acéptela antes de armar.']])
         ->and(GroupQuota::query()->count())->toBe(1);
 });
 

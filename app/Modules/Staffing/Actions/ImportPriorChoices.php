@@ -109,7 +109,7 @@ final class ImportPriorChoices
                 if (count($candidates) !== 1) {
                     $problem = $candidates === []
                         ? "No hay un docente activo del departamento de la materia que se llame «{$row->teacherName}»."
-                        : "«{$row->teacherName}» coincide con más de un docente del departamento (".count($candidates).'): resuélvelo a mano.';
+                        : "«{$row->teacherName}» coincide con más de un docente del departamento (".count($candidates).'): resuélvalo a mano.';
                 } else {
                     $teacher = $candidates[0];
                 }
@@ -125,7 +125,7 @@ final class ImportPriorChoices
                 $byTeacher[$key]['ids'][$teacher] = true;
 
                 if (count($byTeacher[$key]['ids']) > 1) {
-                    $problem = "«{$row->teacherName}» empata con docentes distintos en los departamentos de sus materias: resuélvelo a mano.";
+                    $problem = "«{$row->teacherName}» empata con docentes distintos en los departamentos de sus materias: resuélvalo a mano.";
                 }
             }
 
@@ -211,7 +211,7 @@ final class ImportPriorChoices
             // Un error de base (deadlock, restricción) de un docente no detiene a los demás: se reporta y sigue. Con la
             // transacción externa de --dry-run, la de RecordPriorChoice es un savepoint que ya se deshizo.
             report($exception);
-            $this->fail($report, $item, 'La base de datos rechazó el registro; vuelve a correr el comando.');
+            $this->fail($report, $item, 'La base de datos rechazó el registro; vuelva a correr el comando.');
         }
     }
 
@@ -366,7 +366,7 @@ final class ImportPriorChoices
                 ? $groups->first()
                 : ($groups->isEmpty()
                     ? "No hay un grupo de {$row->subjectKey} en {$campus->code} ({$modality->code}) para el plan {$row->planCode}, semestre {$semester}, que empiece a las ".($start === null ? '(hora ilegible)' : Minutes::label($start)).'.'
-                    : "Hay {$groups->count()} grupos de {$row->subjectKey} en {$campus->code} para el plan {$row->planCode}, semestre {$semester}, a las ".Minutes::label($start).': resuélvelo a mano.');
+                    : "Hay {$groups->count()} grupos de {$row->subjectKey} en {$campus->code} para el plan {$row->planCode}, semestre {$semester}, a las ".Minutes::label($start).': resuélvalo a mano.');
         }
 
         if ($position === null) {

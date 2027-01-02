@@ -81,7 +81,7 @@ final class MicrosoftGraph
         $problems = ($missing = $this->missingVariables()) === [] ? [] : ['Faltan variables de la app de Azure en el .env: '.implode(', ', $missing).'.'];
 
         if (($tenant = $this->sharedTenant()) !== null) {
-            $problems[] = "MICROSOFT_GRAPH_TENANT_ID dice «{$tenant}», que no es el del ITCJ: pon el «Directory (tenant) ID» de la app de Azure.";
+            $problems[] = "MICROSOFT_GRAPH_TENANT_ID dice «{$tenant}», que no es el del ITCJ: ponga el «Directory (tenant) ID» de la app de Azure.";
         }
 
         return $problems;
@@ -152,11 +152,11 @@ final class MicrosoftGraph
         $scope = $response->json('scope');
 
         if (is_string($scope) && stripos($scope, 'Mail.Send') === false) {
-            throw new MicrosoftGraphError('Microsoft no dio el permiso Mail.Send: agrégalo en API permissions de la app de Azure (Microsoft Graph, Delegated) y vuelve a conectar.');
+            throw new MicrosoftGraphError('Microsoft no dio el permiso Mail.Send: agréguelo en API permissions de la app de Azure (Microsoft Graph, Delegated) y vuelva a conectar.');
         }
 
         if (! is_string($response->json('refresh_token')) || $response->json('refresh_token') === '') {
-            throw new MicrosoftGraphError('Microsoft no dio el permiso offline_access, sin el cual la conexión vence en una hora: agrégalo en API permissions de la app de Azure y vuelve a conectar.');
+            throw new MicrosoftGraphError('Microsoft no dio el permiso offline_access, sin el cual la conexión vence en una hora: agréguelo en API permissions de la app de Azure y vuelva a conectar.');
         }
 
         return $this->tokens($response, null);

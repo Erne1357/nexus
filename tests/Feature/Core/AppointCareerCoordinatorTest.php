@@ -79,7 +79,7 @@ it('MS19: si una carrera no sirve, no se nombra ninguna', function () {
 
 it('MS19: pide al menos una carrera, no repite una carrera dos veces y rechaza una modalidad inactiva', function () {
     expect(fn () => appointCoordinator($this->rosa, $this->c2, []))
-        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(['career' => ['Elige al menos una carrera.']]));
+        ->toThrow(fn (ValidationException $exception) => expect($exception->errors())->toBe(['career' => ['Elija al menos una carrera.']]));
 
     expect(appointCoordinator($this->rosa, $this->c2, [$this->careers[0]->id, $this->careers[0]->id]))->toHaveCount(1);
 

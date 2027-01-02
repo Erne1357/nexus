@@ -18,13 +18,13 @@ it('arma asunto, cuerpo HTML, destinatarios y Responder a, y guarda el correo en
         ->cc('cora@cdjuarez.tecnm.mx')
         ->bcc('dani@cdjuarez.tecnm.mx')
         ->replyTo(new Address('soporte@cdjuarez.tecnm.mx', 'Soporte'))
-        ->subject('Tu acceso a Nexus')
+        ->subject('Su acceso a Nexus')
         ->text('Texto plano')
         ->html('<p>Hola</p>');
 
     expect(GraphMessage::payload($email))->toBe([
         'message' => [
-            'subject' => 'Tu acceso a Nexus',
+            'subject' => 'Su acceso a Nexus',
             'body' => ['contentType' => 'HTML', 'content' => '<p>Hola</p>'],
             'toRecipients' => [
                 ['emailAddress' => ['address' => 'ana@cdjuarez.tecnm.mx', 'name' => 'Ana Ruiz']],

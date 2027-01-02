@@ -180,7 +180,7 @@ it('CV-S2: rechaza corregir una revisión validada', function () {
     $career = Career::factory()->create(['department_id' => $this->department->id]);
 
     expect(cvCorrectErrors($review, $career, ['name' => 'Otro']))
-        ->toBe(['status' => ['La revisión ya está validada: reábrela para corregir u observar.']])
+        ->toBe(['status' => ['La revisión ya está validada: reábrala para corregir u observar.']])
         ->and($career->fresh()->name)->not->toBe('Otro');
 });
 

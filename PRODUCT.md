@@ -46,7 +46,7 @@ Lo que hoy se acuerda de palabra o en Excel queda explícito y auditable.
 
 ## Capabilities and Constraints
 
-- Interfaz en español, con tuteo ("Elige el archivo que exportaste del SII"), como la que ya existe.
+- Interfaz en español, de usted ("Elija el archivo que exportó del SII"), sin excepción por rol ([ADR-0046](docs/decisiones/0046-voz-de-usted.md)).
 - Altamente responsiva: desde el celular hasta monitores grandes y el proyector. La captura pesada se optimiza para escritorio, pero ninguna pantalla se rompe en móvil.
 - Tema claro y tema oscuro.
 - Roles con alcance por campus, departamento o carrera. Lo que el rol no permite se muestra deshabilitado con su motivo; lo de otro alcance no se muestra.

@@ -165,7 +165,7 @@ class TeacherEmailsTemplate extends ImportTemplate
             [
                 'label' => 'Ya tenían otro correo',
                 'one' => 'Ya tenía otro correo',
-                'hint' => 'Su correo no se cambia; si el del archivo es el bueno, corrígelo en su ficha.',
+                'hint' => 'Su correo no se cambia; si el del archivo es el bueno, corríjalo en su ficha.',
                 'rows' => $this->withError($batch, 'email', self::OTHER_EMAIL),
             ],
         ];

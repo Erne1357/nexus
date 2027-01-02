@@ -87,15 +87,15 @@ enum Role: string
     public function description(): string
     {
         return match ($this) {
-            self::Admin => 'Tienes acceso a todo Nexus. Tus acciones quedan en la bitácora como las de cualquier usuario.',
-            self::Subdireccion => 'Cuando se pide, das el visto bueno final antes de publicar la carga académica.',
-            self::Directivo => 'Consultas en modo lectura todo lo académico del Tec.',
-            self::JefeDepartamento => 'Validas los catálogos de tu departamento, asignas docentes y salones a los grupos de sus materias y cierras su carga.',
-            self::JefeProyectoDocente => 'Junto con el jefe de departamento, asignas docentes a los grupos de tu modalidad según la prioridad de base; si tu nombramiento es de un campus, solo los de ese campus.',
-            self::Coordinador => 'Analizas el avance de los alumnos de tu carrera en tu modalidad, propones qué materias y cuántos grupos abrir y revisas que los horarios y la carga cubran a tus alumnos; si tu nombramiento es de un campus, ves toda la propuesta y cambias lo de tu campus.',
-            self::Personal => 'Trabajas en Nexus lo que tu área tiene a su cargo.',
-            self::Docente => 'Consultas tu propia carga: los grupos que impartes y sus horarios.',
-            self::Alumno => 'Consultas tus datos escolares en «Mis datos», y ahí mismo puedes cambiar tu contraseña cuando quieras.',
+            self::Admin => 'Tiene acceso a todo Nexus. Sus acciones quedan en la bitácora como las de cualquier usuario.',
+            self::Subdireccion => 'Cuando se pide, da el visto bueno final antes de publicar la carga académica.',
+            self::Directivo => 'Consulta en modo lectura todo lo académico del Tec.',
+            self::JefeDepartamento => 'Usted valida los catálogos de su departamento, asigna docentes y salones a los grupos de sus materias y cierra su carga.',
+            self::JefeProyectoDocente => 'Junto con el jefe de departamento, asigna docentes a los grupos de su modalidad según la prioridad de base; si su nombramiento es de un campus, solo los de ese campus.',
+            self::Coordinador => 'Analiza el avance de los alumnos de su carrera en su modalidad, propone qué materias y cuántos grupos abrir y revisa que los horarios y la carga cubran a sus alumnos; si su nombramiento es de un campus, ve toda la propuesta y cambia lo de su campus.',
+            self::Personal => 'Trabaja en Nexus lo que su área tiene a su cargo.',
+            self::Docente => 'Consulta su propia carga: los grupos que imparte y sus horarios.',
+            self::Alumno => 'Consulta sus datos escolares en «Mis datos», y ahí mismo puede cambiar su contraseña cuando quiera.',
         };
     }
 
@@ -178,10 +178,10 @@ enum Role: string
         $only = fn (string $code): bool => array_all($units, fn (array $unit): bool => $unit['code'] === $code);
 
         return match (true) {
-            $only(OrgTree::COMMUNICATION) => 'Manejas lo que se ve al entrar a Nexus, las fotos y las credenciales.',
+            $only(OrgTree::COMMUNICATION) => 'Maneja lo que se ve al entrar a Nexus, las fotos y las credenciales.',
             $only(OrgTree::HUMAN_RESOURCES) => 'Bajas y plazas de los docentes de todo el Tec.',
-            $this === self::JefeDepartamento && $only(OrgTree::SCHOOL_SERVICES) => 'Validas cada periodo las materias, los planes de estudio y las carreras de todo el Tec, y asignas semestre a las materias de la migración del SII que esperan validación, en la pestaña «Por validar» de cada plan de estudios.',
-            default => 'Tu área todavía no tiene funciones en Nexus.',
+            $this === self::JefeDepartamento && $only(OrgTree::SCHOOL_SERVICES) => 'Usted valida cada periodo las materias, los planes de estudio y las carreras de todo el Tec, y asigna semestre a las materias de la migración del SII que esperan validación, en la pestaña «Por validar» de cada plan de estudios.',
+            default => 'Su área todavía no tiene funciones en Nexus.',
         };
     }
 

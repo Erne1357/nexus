@@ -72,8 +72,8 @@ it('HEADSHIPS son el jefe de departamento y el jefe de proyecto docente', functi
 });
 
 it('cada puesto describe lo que hace en Nexus para Inicio', function () {
-    expect(Role::Docente->description())->toBe('Consultas tu propia carga: los grupos que impartes y sus horarios.')
-        ->and(Role::Directivo->description())->toBe('Consultas en modo lectura todo lo académico del Tec.');
+    expect(Role::Docente->description())->toBe('Consulta su propia carga: los grupos que imparte y sus horarios.')
+        ->and(Role::Directivo->description())->toBe('Consulta en modo lectura todo lo académico del Tec.');
 
     foreach (Role::cases() as $role) {
         expect($role->description())->not->toBe('');
@@ -100,7 +100,7 @@ it('R-V2-4: el directivo se nombra por su unidad; con varias o sin unidad, «Dir
         ->and(Role::Directivo->titleOn([$direction]))->toBe('Dirección')
         ->and(Role::Directivo->titleOn([$direction, $planning]))->toBe('Directivo')
         ->and(Role::Directivo->titleOn([]))->toBe('Directivo')
-        ->and(Role::Directivo->descriptionOn([$planning]))->toBe('Consultas en modo lectura todo lo académico del Tec.')
+        ->and(Role::Directivo->descriptionOn([$planning]))->toBe('Consulta en modo lectura todo lo académico del Tec.')
         ->and(Role::Directivo->listLabel())->toBe('Directivo')
         ->and(Role::Directivo->unitLabel())->toBe('Unidad');
 });
@@ -140,7 +140,7 @@ it('R-V2-4: los títulos de unidad no académica', function () {
         ->and(Role::JefeDepartamento->titleOn([$office]))->toBe('Titular de la Coordinación General Campus II')
         ->and(Role::JefeDepartamento->titleOn([$hr, $office]))->toBe('Jefe de departamento')
         ->and(Role::JefeDepartamento->descriptionOn([$hr]))->toBe('Bajas y plazas de los docentes de todo el Tec.') // CV25
-        ->and(Role::JefeDepartamento->descriptionOn([$division]))->toBe('Tu área todavía no tiene funciones en Nexus.')
+        ->and(Role::JefeDepartamento->descriptionOn([$division]))->toBe('Su área todavía no tiene funciones en Nexus.')
         ->and(Role::JefeDepartamento->unitLabel())->toBe('Unidad');
 });
 
@@ -157,10 +157,10 @@ it('CO-01: el personal de área se nombra por su unidad, con el patrón del jefe
         ->and(Role::Personal->titleOn([$office]))->toBe('Personal de la Coordinación General Campus II')
         ->and(Role::Personal->titleOn([$communication, $hr]))->toBe('Personal de área')
         ->and(Role::Personal->titleOn([]))->toBe('Personal de área')
-        ->and(Role::Personal->descriptionOn([$communication]))->toBe('Manejas lo que se ve al entrar a Nexus, las fotos y las credenciales.')
-        ->and(Role::JefeDepartamento->descriptionOn([$communication]))->toBe('Manejas lo que se ve al entrar a Nexus, las fotos y las credenciales.')
+        ->and(Role::Personal->descriptionOn([$communication]))->toBe('Maneja lo que se ve al entrar a Nexus, las fotos y las credenciales.')
+        ->and(Role::JefeDepartamento->descriptionOn([$communication]))->toBe('Maneja lo que se ve al entrar a Nexus, las fotos y las credenciales.')
         ->and(Role::Personal->descriptionOn([$hr]))->toBe('Bajas y plazas de los docentes de todo el Tec.') // CV25
-        ->and(Role::Personal->descriptionOn([$services]))->toBe('Tu área todavía no tiene funciones en Nexus.')
+        ->and(Role::Personal->descriptionOn([$services]))->toBe('Su área todavía no tiene funciones en Nexus.')
         ->and(Role::Personal->unitLabel())->toBe('Unidad')
         ->and(Role::Personal->isExclusive())->toBeFalse();
 });

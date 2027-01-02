@@ -189,7 +189,7 @@ new class extends Component
             'newCareer' => ['required', Rule::in($addable->keys()->all())],
             'newSeats' => $this->seatRules(),
         ], [
-            'newCareer.*' => 'Elige una carrera.',
+            'newCareer.*' => 'Elija una carrera.',
             'newSeats.*' => $this->seatMessage(),
         ]);
 
@@ -208,7 +208,7 @@ new class extends Component
         $this->reset('newCareer', 'newSeats');
         $this->written();
         $this->quotas[$career['id']] = $seats;
-        $this->success('Propuesta enviada', e("Espera al jefe de {$career['department']['name']}."));
+        $this->success('Propuesta enviada', e("Espere al jefe de {$career['department']['name']}."));
         $this->dispatch('quotas-saved', groupId: $group->id);
     }
 

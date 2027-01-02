@@ -51,7 +51,7 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
-                    <x-select label="Día" name="day" wire:model="day" :options="$dayOptions" placeholder="Elige el día" />
+                    <x-select label="Día" name="day" wire:model="day" :options="$dayOptions" placeholder="Elija el día" />
                 </div>
                 <x-input label="Desde" name="starts_at" wire:model="starts_at" type="time" />
                 <x-input label="Hasta" name="ends_at" wire:model="ends_at" type="time" />

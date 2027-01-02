@@ -108,7 +108,7 @@ it('AZ-S17: un campus que no existe se rechaza y no nombra a nadie', function ()
         ->set('campus', fakeKey(999_999))
         ->set('careers', [$this->isc->id])
         ->call('appoint')
-        ->assertHasErrors(['campus' => 'Elige el campus.'])
+        ->assertHasErrors(['campus' => 'Elija el campus.'])
         ->assertSet('showModal', true);
 
     expect(RoleAssignment::where('user_id', $this->beto->id)->exists())->toBeFalse();
@@ -117,7 +117,7 @@ it('AZ-S17: un campus que no existe se rechaza y no nombra a nadie', function ()
 it('sin carreras elegidas pide elegir al menos una', function () {
     drawerPage($this->beto)->call('openAppoint')
         ->call('appoint')
-        ->assertHasErrors(['career' => 'Elige al menos una carrera.']);
+        ->assertHasErrors(['career' => 'Elija al menos una carrera.']);
 
     expect(RoleAssignment::where('user_id', $this->beto->id)->exists())->toBeFalse();
 });

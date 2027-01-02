@@ -55,7 +55,7 @@ final class SessionTimeout
     /** Minutos que sigue valiendo la cookie después de que el login la leyó (una segunda carga seguida todavía lleva el aviso). */
     public const int COOKIE_GRACE_MINUTES = 1;
 
-    public const string NOTICE = 'Tu sesión se cerró por inactividad. Vuelve a entrar.';
+    public const string NOTICE = 'Su sesión se cerró por inactividad. Vuelva a entrar.';
 
     public function __construct(private readonly Actor $actor) {}
 
@@ -151,12 +151,12 @@ final class SessionTimeout
                 type: SettingType::Integer, default: self::DEFAULT_MINUTES, rules: $bounds, unit: 'minutos'),
             new SettingDefinition(self::PROFILE_SETTING, ...$common,
                 label: 'Cierre por inactividad por perfil',
-                help: 'Si lo llenas, le gana al valor general: el del alumno, o el de todo el personal, con o sin puesto. Vacío, vale el general.',
+                help: 'Si lo llena, le gana al valor general: el del alumno, o el de todo el personal, con o sin puesto. Vacío, vale el general.',
                 type: SettingType::IntegerTable, default: array_fill_keys(array_keys(self::profileFields()), null), rules: $bounds,
                 fields: self::profileFields(), unit: 'minutos', optionalFields: true),
             new SettingDefinition(self::ROLE_SETTING, ...$common,
                 label: 'Cierre por inactividad por puesto',
-                help: 'Si lo llenas, le gana al del perfil y al general mientras la persona actúa con ese puesto. Vacío, vale el de su perfil o el general.',
+                help: 'Si lo llena, le gana al del perfil y al general mientras la persona actúa con ese puesto. Vacío, vale el de su perfil o el general.',
                 type: SettingType::IntegerTable, default: array_fill_keys(array_keys(self::roleFields()), null), rules: $bounds,
                 fields: self::roleFields(), unit: 'minutos', optionalFields: true),
         ];

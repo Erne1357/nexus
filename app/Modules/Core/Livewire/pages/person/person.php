@@ -282,7 +282,7 @@ new #[Title('Ficha de la persona')] class extends Component
         $this->authorize('end', $assignment);
 
         $this->validate(['lastDay' => ['required', 'date']], [
-            'lastDay.required' => 'Escribe la fecha de fin.',
+            'lastDay.required' => 'Escriba la fecha de fin.',
             'lastDay.date' => 'La fecha de fin no es válida.',
         ]);
 
@@ -305,7 +305,7 @@ new #[Title('Ficha de la persona')] class extends Component
         // Quien terminó su propio puesto de Administración desde hoy ya no ve esta pantalla: vuelve a Inicio en lugar
         // de un 403 al volver a pintarla.
         if ($assignment->user_id === auth()->id() && Gate::denies('viewAny', RoleAssignment::class)) {
-            $this->success('Terminaste tu puesto de Administración.', e('Último día: '.$day->format('d/m/Y')), redirectTo: route('home'));
+            $this->success('Terminó su puesto de Administración.', e('Último día: '.$day->format('d/m/Y')), redirectTo: route('home'));
 
             return;
         }

@@ -185,7 +185,7 @@ new #[Title('Validar la carga')] class extends Component
         $this->resetErrorBag();
 
         if ($kind->needsQuantity() && $quantity === null) {
-            $this->addError('quantity', 'Indica la cantidad, mayor que cero.');
+            $this->addError('quantity', 'Indique la cantidad, mayor que cero.');
 
             return;
         }
@@ -208,7 +208,7 @@ new #[Title('Validar la carga')] class extends Component
                 }
 
                 if ($subject === null) {
-                    $this->addError($kind === LoadObservationKind::MissingSubject ? 'kind' : 'observation', $kind === LoadObservationKind::MissingSubject ? 'Elige la materia que falta.' : 'Esa materia ya no está en la carga.');
+                    $this->addError($kind === LoadObservationKind::MissingSubject ? 'kind' : 'observation', $kind === LoadObservationKind::MissingSubject ? 'Elija la materia que falta.' : 'Esa materia ya no está en la carga.');
 
                     return;
                 }
@@ -268,7 +268,7 @@ new #[Title('Validar la carga')] class extends Component
         $department = KeyLookup::find(Department::query(), (string) ($this->teachingChoice[$groupId] ?? ''));
 
         if ($department === null) {
-            $this->addError("teaching.{$groupId}", 'Elige un departamento.');
+            $this->addError("teaching.{$groupId}", 'Elija un departamento.');
 
             return;
         }
@@ -296,7 +296,7 @@ new #[Title('Validar la carga')] class extends Component
         $action->handle(Auth::user(), (string) $this->termId, (string) $this->modalityId, $this->career);
 
         $this->showValidate = false;
-        $this->success('Carga validada', 'Si después cambia, puedes volver a validar.');
+        $this->success('Carga validada', 'Si después cambia, puede volver a validar.');
     }
 
     public function with(CareerLoadQuery $query, EntityLinkUrls $links): array
@@ -409,7 +409,7 @@ new #[Title('Validar la carga')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }

@@ -184,9 +184,9 @@ describe('pantalla del plan', function () {
 
         $this->modern->subject->update(['is_active' => false]);
         $tab->set('semester', '3')->call('place')->assertHasErrors('pending');
-        expect($tab->errors()->get('pending'))->toBe(['AE22 está inactiva en el catálogo: actívala antes de ponerla en una retícula.']);
+        expect($tab->errors()->get('pending'))->toBe(['AE22 está inactiva en el catálogo: actívela antes de ponerla en una retícula.']);
 
-        expect(textOf(domOf($tab)->querySelector('[data-testid="pending-error"]')))->toBe('AE22 está inactiva en el catálogo: actívala antes de ponerla en una retícula.')
+        expect(textOf(domOf($tab)->querySelector('[data-testid="pending-error"]')))->toBe('AE22 está inactiva en el catálogo: actívela antes de ponerla en una retícula.')
             ->and($this->modern->fresh()->resolved_at)->toBeNull();
         $tab->assertSet('showDrawer', true);
     });

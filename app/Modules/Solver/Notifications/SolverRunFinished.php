@@ -57,7 +57,7 @@ final class SolverRunFinished extends NexusNotification
         }
 
         if (! $context->allowsAny(SolverPermission::DepartmentRunView) && ! $context->allowsAny(SolverPermission::CareerRunView)) {
-            return 'Ya no puedes ver las corridas del motor.';
+            return 'Ya no puede ver las corridas del motor.';
         }
 
         return parent::unavailableReason($context, $message);

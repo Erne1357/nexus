@@ -848,7 +848,7 @@ describe('carga académica en otra modalidad', function () {
         Term::query()->update(['is_current' => false]);
 
         teacherRecord($this->admin, $this->ana)->set('tab', 'perfil')
-            ->assertSee('Elige un periodo en la credencial')
+            ->assertSee('Elija un periodo en la credencial')
             ->call('createLoad')->assertForbidden();
 
         expect(TeacherExternalLoad::count())->toBe(0);
@@ -955,7 +955,7 @@ describe('disponibilidad', function () {
         $this->term->update(['is_current' => false]);
 
         teacherRecord($this->admin, $this->ana)->set('tab', 'disponibilidad')
-            ->assertSee('Elige un periodo en tu credencial')
+            ->assertSee('Elija un periodo en su credencial')
             ->assertDontSee('Editar disponibilidad');
     });
 });

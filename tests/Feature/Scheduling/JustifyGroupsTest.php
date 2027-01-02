@@ -94,7 +94,7 @@ it('un deadlock aborta el lote completo con un mensaje claro: no sigue con los d
     });
 
     expect(fn () => justifyGroupsOf([$first, $second]))->toThrow(
-        fn (ValidationException $e) => expect($e->errors())->toBe(['groups' => ['Otra persona está cambiando estas cargas: no se justificó ningún grupo. Intenta de nuevo.']]),
+        fn (ValidationException $e) => expect($e->errors())->toBe(['groups' => ['Otra persona está cambiando estas cargas: no se justificó ningún grupo. Intente de nuevo.']]),
     );
     expect($attempts)->toBe(1)
         ->and($second->fresh()->close_justification)->toBeNull();
@@ -114,7 +114,7 @@ it('el motivo es obligatorio', function () {
     $group = $this->world->group(teacher: false);
 
     expect(fn () => justifyGroupsOf([$group], '   '))->toThrow(
-        fn (ValidationException $e) => expect($e->errors())->toBe(['justification' => ['Escribe la justificación.']]),
+        fn (ValidationException $e) => expect($e->errors())->toBe(['justification' => ['Escriba la justificación.']]),
     );
 });
 
@@ -123,7 +123,7 @@ it('justifica hasta 200 grupos por vez', function () {
     $ids = [$group->id, ...array_map(fn (): string => (string) Str::uuid7(), range(1, 200))];
 
     expect(fn () => justifyGroupsOf([], ids: $ids))->toThrow(
-        fn (ValidationException $e) => expect($e->errors())->toBe(['groups' => ['Justifica hasta 200 grupos por vez.']]),
+        fn (ValidationException $e) => expect($e->errors())->toBe(['groups' => ['Justifique hasta 200 grupos por vez.']]),
     );
     expect($group->fresh()->close_justification)->toBeNull();
 

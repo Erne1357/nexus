@@ -398,7 +398,7 @@ describe('Editar rol', function () {
 
         permissionsPage()->call('openNewRole')->call('saveRole')->assertHasErrors(['name']);
         permissionsPage()->call('openNewRole')->set('name', 'CONSULTA')->set('permissions', ['core.term.view'])->call('saveRole')->assertHasErrors(['name' => ['Ya hay un rol que se llama «CONSULTA».']]);
-        permissionsPage()->call('openNewRole')->set('name', 'Otro')->call('saveRole')->assertHasErrors(['permissions' => ['Elige al menos un permiso.']]);
+        permissionsPage()->call('openNewRole')->set('name', 'Otro')->call('saveRole')->assertHasErrors(['permissions' => ['Elija al menos un permiso.']]);
 
         expect(PermissionSet::query()->whereNull('factory_role')->count())->toBe(1);
     });
@@ -528,7 +528,7 @@ describe('Roles', function () {
         $dom = domOf($page);
 
         expect(textOf($dom->querySelector('[data-testid="role-row-Docente (de fábrica)"]')))->toContain('Los roles de fábrica no se borran.', 'Los roles de fábrica no se desactivan.')
-            ->and(textOf($dom->querySelector('[data-testid="role-row-Asignado"]')))->toContain('Lo tiene un puesto: quítaselo primero.');
+            ->and(textOf($dom->querySelector('[data-testid="role-row-Asignado"]')))->toContain('Lo tiene un puesto: quíteselo primero.');
 
         $page->call('deleteRole', $free->id)->assertHasNoErrors();
 

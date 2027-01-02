@@ -68,7 +68,7 @@
                         <p class="text-lg font-bold leading-tight">{{ $picked['name'] }}</p>
                         <p class="font-mono text-neutral">{{ $picked['primary'] }}@if ($picked['secondary'] !== null) · {{ $picked['secondary'] }}@endif · {{ $picked['theory_hours'] }}-{{ $picked['practice_hours'] }}-{{ $picked['credits'] }}</p>
                     </div>
-                    <x-select label="Semestre" wire:model="semester" :options="$semesterOptions" placeholder="Elige el semestre" placeholder-value="" data-testid="place-semester"
+                    <x-select label="Semestre" wire:model="semester" :options="$semesterOptions" placeholder="Elija el semestre" placeholder-value="" data-testid="place-semester"
                         :hint="$picked['suggested_semester'] !== null ? 'Sugerido: '.$picked['suggested_semester'].($picked['suggested_semester'] > $offeredSemesters ? ' (aún no se ofrece en esta retícula)' : '') : null" />
                 </form>
             @endif

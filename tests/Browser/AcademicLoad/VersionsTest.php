@@ -73,7 +73,7 @@ it('el jefe recorre las versiones de su carga y ve lo que se avisó por docente 
         ->click('@open-affected')
         ->waitForText('Versión 2: por docente o carrera')
         ->assertSeeIn('@affected-teachers', 'Ana Ruiz Varela')
-        ->assertSeeIn('@affected-teachers', 'Ya no impartes ACF-0902 Cálculo Integral, grupo A (C2).')
+        ->assertSeeIn('@affected-teachers', 'Ya no imparte ACF-0902 Cálculo Integral, grupo A (C2).')
         ->screenshot(filename: 'versions-drawer-1440')
         ->click('@affected-by-carrera')
         ->assertSeeIn('@affected-careers', 'Ingeniería en Sistemas Computacionales')

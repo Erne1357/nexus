@@ -149,7 +149,7 @@ final class ApplyReanalysisSuggestion
             ->keyBy('id');
 
         if ($groups->count() !== count($suggestion->groupIds())) {
-            throw ValidationException::withMessages(['suggestion' => 'Un grupo de la sugerencia ya no está en la carga: vuelve a abrir las sugerencias.']);
+            throw ValidationException::withMessages(['suggestion' => 'Un grupo de la sugerencia ya no está en la carga: vuelva a abrir las sugerencias.']);
         }
 
         return $groups->toBase();
@@ -180,7 +180,7 @@ final class ApplyReanalysisSuggestion
         }
 
         if ($changed) {
-            throw ValidationException::withMessages(['suggestion' => 'Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.']);
+            throw ValidationException::withMessages(['suggestion' => 'Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.']);
         }
     }
 
@@ -221,7 +221,7 @@ final class ApplyReanalysisSuggestion
             $room = Room::query()->whereKey($move['to']->id)->where('is_active', true)->first();
 
             if ($room === null || ! GroupSession::query()->whereKey($move['sessionId'])->where('group_id', $group->id)->exists()) {
-                throw ValidationException::withMessages(['suggestion' => 'La sesión o el salón de la sugerencia ya no están: vuelve a abrir las sugerencias.']);
+                throw ValidationException::withMessages(['suggestion' => 'La sesión o el salón de la sugerencia ya no están: vuelva a abrir las sugerencias.']);
             }
 
             $rooms[$move['sessionId']] = $room;

@@ -294,7 +294,7 @@ condiciona a un jefe al abrir es lo de Servicios Escolares: sin su jefe, materia
   `InviteReviewTeachersJob`; con el envío `catalog_validation.teacher_invitation` apagado (CE-03) no invita ni marca a
   nadie (sigue en [Acceso y cuenta](01-acceso-y-cuenta.md)).
 - **Observación resuelta.** `NotifyFlaggerOnFlagResolved`, en la cola, avisa al jefe que la puso.
-- **Tarjeta de Inicio.** `ReportValidationHomeCard`: al jefe, «Tienes N catálogos por validar» con la fecha límite; a
+- **Tarjeta de Inicio.** `ReportValidationHomeCard`: al jefe, «Tiene N catálogos por validar» con la fecha límite; a
   la Subdirección y al admin, «X de Y departamentos validados».
 - **Sin aviso.** Poner una observación, empezar, validar o reabrir una revisión no avisa a nadie: los eventos
   `CatalogReviewFlagged`, `CatalogReviewStarted` y `CatalogReviewReopened` no tienen quién los escuche.

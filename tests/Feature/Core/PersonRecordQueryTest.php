@@ -204,7 +204,7 @@ it('AZ-S12: revisa la cobertura de Administración una vez por nombramiento vige
 
     expect($coverage)->toBe(1)
         ->and($alone['earliestLastDay'])->toBeNull()
-        ->and($alone['endBlocker'])->toBe('Es el único nombramiento de Administración que seguiría vigente; nombra a otra persona antes de terminarlo.');
+        ->and($alone['endBlocker'])->toBe('Es el único nombramiento de Administración que seguiría vigente; nombre a otra persona antes de terminarlo.');
 });
 
 it('AZ-S12: con el único sucesor programado, «Terminar…» queda habilitado y el primer último día posible es la víspera del sucesor', function () {

@@ -65,7 +65,7 @@
         @endif
         @if ($row['conflicts'] !== [] && $row['selectable'])
             <span class="mt-2 grid gap-2" x-show="selected === @js($row['id'])" x-cloak data-testid="room-preview">
-                <span class="text-sm text-neutral">Si eliges {{ $row['code'] }}, la sesión se guarda y queda marcada:</span>
+                <span class="text-sm text-neutral">Si elige {{ $row['code'] }}, la sesión se guarda y queda marcada:</span>
                 @foreach ($row['conflicts'] as $conflict)
                     @php($loan = $conflict['rule'] === 'HC-10')
                     <span class="flex items-start gap-2 rounded-field border px-3 py-2 text-sm {{ $conflict['hard'] && ! $loan ? 'border-error/40 bg-error/10' : 'border-warning/40 bg-warning/10' }}">

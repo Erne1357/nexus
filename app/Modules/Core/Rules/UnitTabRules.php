@@ -56,7 +56,7 @@ final class UnitTabRules
             }
 
             if (! $actor->allows($permission, Target::of(unit: $unit->getKey()))) {
-                return 'No la tienes en tu unidad.';
+                return 'No la tiene en su unidad.';
             }
         }
 
@@ -90,7 +90,7 @@ final class UnitTabRules
             $wanted = in_array($tab->key, $tabKeys, true);
 
             if ($wanted !== $had && ($reason = $this->blocker($actor, $unit, $tab)) !== null) {
-                throw ValidationException::withMessages(['tabs' => 'No puedes '.($wanted ? 'dar' : 'quitar')." «{$tab->label}»: {$reason}"]);
+                throw ValidationException::withMessages(['tabs' => 'No puede '.($wanted ? 'dar' : 'quitar')." «{$tab->label}»: {$reason}"]);
             }
 
             if ($wanted) {

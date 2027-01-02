@@ -79,7 +79,7 @@ describe('CV10: el aviso al jefe que la puso', function () {
             $message = $notice->message($this->jefe);
 
             return $channels === ['database']
-                && $message->title === 'Se resolvió tu observación'
+                && $message->title === 'Se resolvió su observación'
                 && $message->body === 'Sobre TOAA800101AA1 · Ana Torres («Debe desactivarse»): Se dio de baja en el SII.'
                 && $message->route === 'catalog-validation.review'
                 && $message->parameters === ['department' => $this->sis->id, 'catalogo' => 'teachers']
@@ -121,7 +121,7 @@ describe('CV10: el aviso al jefe que la puso', function () {
 
         app(ResolveFlag::class)->handle($this->review, $this->flag, $this->admin, 'Hecho');
 
-        expect($this->jefe->notifications()->sole()->data)->toMatchArray(['title' => 'Se resolvió tu observación', 'role' => 'jefe_departamento']);
+        expect($this->jefe->notifications()->sole()->data)->toMatchArray(['title' => 'Se resolvió su observación', 'role' => 'jefe_departamento']);
     });
 
     it('no se puede abrir si el departamento ya no existe o el usuario ya no es su jefe', function () {
@@ -130,7 +130,7 @@ describe('CV10: el aviso al jefe que la puso', function () {
 
         expect(CatalogReviewFlagResolvedNotice::unavailableReason($context($this->jefe), $message))->toBeNull()
             ->and(CatalogReviewFlagResolvedNotice::unavailableReason($context(User::factory()->withRole(Role::JefeDepartamento, ['department_id' => Department::factory()->create()->id])->create()), $message))
-            ->toBe('Ya no eres jefe de Sistemas y Computación.');
+            ->toBe('Usted ya no es jefe de Sistemas y Computación.');
 
         $this->sis->delete();
 

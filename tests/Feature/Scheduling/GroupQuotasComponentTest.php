@@ -98,7 +98,7 @@ it('proponer a otra carrera de otro departamento crea el acuerdo y la muestra «
         ->assertHasNoErrors()
         ->assertDispatched('quotas-saved')
         ->assertSee('Propuesto · aparta 5 lugares')
-        ->assertSee('Espera al jefe de Sistemas')
+        ->assertSee('Espere al jefe de Sistemas')
         ->assertSeeText('25 de 40 lugares repartidos')
         ->assertSee('5 apartados por propuestas');
 
@@ -190,7 +190,7 @@ it('HC-07: los lugares que aparta una propuesta cuentan para el error y no dejan
         ->set('quotas.'.$this->owner->id, 30)
         ->assertSeeHtml('data-testid="quotas-over"')
         ->assertSeeText('con los que apartan las propuestas')
-        ->assertSeeText('Quita 5 lugares.')
+        ->assertSeeText('Quite 5 lugares.')
         ->call('save')
         ->assertHasErrors('quotas');
 
@@ -204,7 +204,7 @@ it('HC-07: lo apartado son los lugares guardados de la propuesta: bajarlos en el
         ->set('quotas.'.$this->foreign->id, 5)
         ->set('quotas.'.$this->owner->id, 30)
         ->assertSeeText('45 de 40 lugares repartidos')
-        ->assertSeeText('Quita 5 lugares.')
+        ->assertSeeText('Quite 5 lugares.')
         ->call('save')
         ->assertHasErrors('quotas');
 

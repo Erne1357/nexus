@@ -31,7 +31,7 @@
                 <div class="flex-1 space-y-6 px-5 pt-4 pb-6">
                     <section class="space-y-2" aria-labelledby="suggestions-demand">
                         <h3 id="suggestions-demand" class="text-base font-bold">Demanda por carrera</h3>
-                        <p class="text-[13px] text-neutral">Esperados con las calificaciones del semestre actual contra los cupos de la versión {{ $load->current_version }} y los de ahora, con lo que ya ajustaste.</p>
+                        <p class="text-[13px] text-neutral">Esperados con las calificaciones del semestre actual contra los cupos de la versión {{ $load->current_version }} y los de ahora, con lo que ya ajustó.</p>
                         {{-- Desde 768 px, la tabla. En celular (F-07 del ensayo 8.11), sin desplazarse de lado: cada carrera apilada en dos
                              columnas, la clave y su clase arriba y debajo sus cifras en dos líneas, cada una con su etiqueta (como el
                              encabezado de la tabla): Esperados y Cupos, Ahora y Dif.; un filete entre carreras. La clase va arriba a la
@@ -119,7 +119,7 @@
                     @elseif ($batch)
                         <p id="suggestions-chosen-count" class="me-auto text-[13px] text-neutral max-md:w-full" aria-live="polite" data-testid="suggestions-chosen-count">
                             @if ($count === 0)
-                                Marca las que quieras aplicar juntas.
+                                Marque las que quiera aplicar juntas.
                             @else
                                 <span class="font-mono font-semibold tabular-nums text-base-content">{{ $count }}</span> {{ $count === 1 ? 'elegida' : 'elegidas' }} · cada una se aplica por separado.
                             @endif

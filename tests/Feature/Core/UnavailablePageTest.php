@@ -77,7 +77,7 @@ it('Horarios antes de su etapa dice cuándo abre', function () {
 
     $page = app(UnavailablePageQuery::class)->for('scheduling.editor', app(Actor::class));
 
-    expect($page['hint'])->toContain('El editor de horarios abre en la etapa Horarios y cupos, el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'), 'revisa la carga de tu departamento en «Validar la carga»');
+    expect($page['hint'])->toContain('El editor de horarios abre en la etapa Horarios y cupos, el '.$opens->locale('es')->translatedFormat('j \d\e F \d\e Y'), 'revise la carga de su departamento en «Validar la carga»');
 });
 
 it('Horarios dice cuándo abre con la ventana propia de la modalidad del puesto, no la general ni la de otra', function () {

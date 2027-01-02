@@ -235,9 +235,9 @@ final class TeacherSummaryQuery
                 'over' => $h['remaining'] < 0 && ! $h['no_plaza'],
                 'caption' => match (true) {
                     $h['no_plaza'] => TeacherHourLimit::NO_PLAZA_LABEL,
-                    $h['remaining'] < 0 => $h['administrative'] !== null ? 'Pasas del tope de tu plaza' : 'Pasas de tu carga',
-                    $h['remaining'] === 0 => 'Llegas a tu tope',
-                    default => 'Para llegar a tu tope',
+                    $h['remaining'] < 0 => $h['administrative'] !== null ? 'Pasa del tope de su plaza' : 'Pasa de su carga',
+                    $h['remaining'] === 0 => 'Llega a su tope',
+                    default => 'Para llegar a su tope',
                 },
             ],
         ];
@@ -273,7 +273,7 @@ final class TeacherSummaryQuery
                 'kind' => 'selection_turn',
                 'tone' => 'info',
                 'icon' => 'o-clock',
-                'title' => $turn['in_turn'] && $end !== null ? 'Es tu turno, hasta las '.$end->format('G:i') : ($slot === null ? 'Tu turno de selección' : 'Tu turno: '.$slot),
+                'title' => $turn['in_turn'] && $end !== null ? 'Es su turno, hasta las '.$end->format('G:i') : ($slot === null ? 'Su turno de selección' : 'Su turno: '.$slot),
                 'detail' => $place,
                 'url' => $offer,
             ];
@@ -286,12 +286,12 @@ final class TeacherSummaryQuery
                 'kind' => 'hours',
                 'tone' => 'warning',
                 'icon' => 'o-document-text',
-                'title' => 'Pasas de tu banda de horas',
+                'title' => 'Pasa de su banda de horas',
                 'detail' => $h['administrative'] !== null
-                    ? "Pasas del tope de {$h['administrative_cap']} h de tu plaza administrativa: Nexus no deja asignarte más clases."
+                    ? "Pasa del tope de {$h['administrative_cap']} h de su plaza administrativa: Nexus no deja asignarle más clases."
                     : (($h['honorarios_eligible'] ?? true) === false
-                        ? 'Pasas tu banda de horas frente a grupo: requiere oficio de conformidad.'
-                        : 'Te pasas de tus horas de nombramiento: '.($h['extra_label'] ?? $h['extra'].' h extra · honorarios por autorizar (jefe de depto)').'.'),
+                        ? 'Pasa su banda de horas frente a grupo: requiere oficio de conformidad.'
+                        : 'Se pasa de sus horas de nombramiento: '.($h['extra_label'] ?? $h['extra'].' h extra · honorarios por autorizar (jefe de depto)').'.'),
                 'url' => $myLoad,
             ];
         }
@@ -329,8 +329,8 @@ final class TeacherSummaryQuery
                 'kind' => 'experience',
                 'tone' => 'info',
                 'icon' => 'o-academic-cap',
-                'title' => $outside->count() === 1 ? 'Una materia de tu carga no está en tu experiencia académica' : $outside->count().' materias de tu carga no están en tu experiencia académica',
-                'detail' => $outside->take(3)->implode(', ').($outside->count() > 3 ? ' y '.($outside->count() - 3).' más' : '').'. Es informativo: no bloquea tu carga.',
+                'title' => $outside->count() === 1 ? 'Una materia de su carga no está en su experiencia académica' : $outside->count().' materias de su carga no están en su experiencia académica',
+                'detail' => $outside->take(3)->implode(', ').($outside->count() > 3 ? ' y '.($outside->count() - 3).' más' : '').'. Es informativo: no bloquea su carga.',
                 'url' => null,
             ];
         }
@@ -351,14 +351,14 @@ final class TeacherSummaryQuery
         if ($during && $inLoad !== null && $inLoad['groups'] !== []) {
             $term = $inProgress;
             $load = $inLoad;
-            $title = 'Tu semana';
+            $title = 'Su semana';
             $provisional = false;
             $footer = ' · '.$term->name.' termina el '.$term->ends_on->locale('es')->isoFormat('D [de] MMMM');
             $today = $now->isoWeekday();
         } elseif (! $during && $planLoad !== null && $planLoad['groups'] !== []) {
             $term = $planningTerm;
             $load = $planLoad;
-            $title = 'Tu semana desde el '.$term->starts_on->locale('es')->isoFormat('D [de] MMMM');
+            $title = 'Su semana desde el '.$term->starts_on->locale('es')->isoFormat('D [de] MMMM');
             $provisional = $planLoad['published'] === [] && $planLoad['offer'] === null;
             $footer = ' · '.$term->name;
             $today = 0;
@@ -494,10 +494,10 @@ final class TeacherSummaryQuery
     {
         return match (true) {
             $h['no_plaza'] => 'Sin plaza docente',
-            $h['administrative'] !== null => 'Tope con tu plaza administrativa',
+            $h['administrative'] !== null => 'Tope con su plaza administrativa',
             $h['honorarios_cap'] !== null => 'Tope de honorarios',
             $h['limit'] > $h['band_limit'] => 'Autorizadas',
-            default => 'Tope de tu carga',
+            default => 'Tope de su carga',
         };
     }
 
@@ -512,7 +512,7 @@ final class TeacherSummaryQuery
             $h['no_plaza'] => TeacherHourLimit::NO_PLAZA_LABEL,
             $h['administrative'] !== null => "{$h['administrative_cap']} h − plaza administrativa {$h['administrative']} h",
             $h['honorarios_cap'] !== null => null,
-            default => "Frente a grupo {$h['teaching']} h ({$h['band_from']} a {$h['band_to']})".($h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '').($h['limit'] > $h['band_limit'] ? ' · con tu casilla' : ''),
+            default => "Frente a grupo {$h['teaching']} h ({$h['band_from']} a {$h['band_to']})".($h['tolerance'] > 0 ? " + {$h['tolerance']} de tolerancia" : '').($h['limit'] > $h['band_limit'] ? ' · con su casilla' : ''),
         };
     }
 

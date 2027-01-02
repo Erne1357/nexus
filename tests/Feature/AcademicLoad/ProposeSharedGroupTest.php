@@ -129,7 +129,7 @@ it('si el índice único gana la carrera, el mensaje es el mismo', function () {
 it('rechaza una carrera del propio departamento sin escribir', function () {
     $own = Career::factory()->create(['department_id' => $this->from->id]);
 
-    expect(proposeSharedErrors(['career' => $own]))->toBe(['career_id' => ['La carrera es de tu departamento: su cupo no necesita acuerdo.']])
+    expect(proposeSharedErrors(['career' => $own]))->toBe(['career_id' => ['La carrera es de su departamento: el cupo no necesita acuerdo.']])
         ->and(InterdepartmentalAgreement::query()->count())->toBe(0);
 });
 

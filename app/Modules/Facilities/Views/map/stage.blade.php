@@ -10,7 +10,7 @@
 <div id="ubicatec-root" wire:ignore data-map="{{ $mapUrl }}" data-initial="{{ $lugar }}" data-testid="{{ $testid }}" class="{{ $class }}">
     <script type="application/json" id="ubicatec-data">@json($map)</script>
     <three-d-stage name="ubicatec-campus" background="var(--color-base-200, #E9E4DC)"></three-d-stage>
-    <div id="ut-loading" role="status"><span class="ut-wait">Cargando el mapa…</span><div class="ut-fail"><b>No se pudo mostrar el mapa en 3D en este navegador.</b><p class="ut-why"></p><p>Cierra todas las ventanas del navegador y vuelve a abrirlo, o prueba con otro navegador. En Chrome o Edge, revisa en Configuración → Sistema que esté activa «Usar aceleración de gráficos cuando esté disponible». Si sigue igual, toma una captura de este aviso y compártela con el equipo de Nexus.</p><p class="ut-detail ut-mono"></p></div></div>
+    <div id="ut-loading" role="status"><span class="ut-wait">Cargando el mapa…</span><div class="ut-fail"><b>No se pudo mostrar el mapa en 3D en este navegador.</b><p class="ut-why"></p><p>Cierre todas las ventanas del navegador y vuelva a abrirlo, o pruebe con otro navegador. En Chrome o Edge, revise en Configuración → Sistema que esté activa «Usar aceleración de gráficos cuando esté disponible». Si sigue igual, tome una captura de este aviso y compártala con el equipo de Nexus.</p><p class="ut-detail ut-mono"></p></div></div>
     <div id="labels"></div>
     <div id="tip"></div>
     <aside id="panel">
@@ -40,6 +40,6 @@
     </div>
     <div id="floors"><span class="ut-fl-t" id="fl-name">Edificio</span><div class="ut-seg" id="fl-seg"></div><button class="ut-fl-x" id="fl-x" title="Cerrar planta" aria-label="Cerrar planta">✕</button></div>
     <div id="kindlg"></div>
-    <div id="pickhint">Toca el mapa para fijar tu punto de partida</div>
+    <div id="pickhint">Toque el mapa para fijar su punto de partida</div>
     <button type="button" id="compass" aria-label="Orientar al norte" title="Orientar al norte"><span class="ut-nd"></span><span class="ut-nl">N</span></button>
 </div>

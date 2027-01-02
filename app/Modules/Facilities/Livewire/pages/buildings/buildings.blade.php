@@ -10,7 +10,7 @@
 <div>
     <x-header title="Edificios" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
-            Los edificios de tus campus, donde están sus salones. Un edificio no se borra: se desactiva.
+            Los edificios de sus campus, donde están sus salones. Un edificio no se borra: se desactiva.
         </x-slot:subtitle>
     </x-header>
 
@@ -33,7 +33,7 @@
                 @if ($canCreate)
                     <x-button label="Nuevo edificio" icon="o-plus" class="btn-primary" wire:click="create" spinner="create" />
                 @else
-                    <x-button label="Nuevo edificio" icon="o-plus" class="btn-primary" disabled title="Tu rol no administra edificios." />
+                    <x-button label="Nuevo edificio" icon="o-plus" class="btn-primary" disabled title="Su rol no administra edificios." />
                 @endif
             </x-slot:action>
         </x-core::catalog-toolbar>
@@ -103,7 +103,7 @@
                 <div class="grid gap-4 md:grid-cols-6">
                     @if ($editingId === null)
                         <div class="md:col-span-6">
-                            <x-select label="Campus" name="campus_id" wire:model="campus_id" :options="$creatableCampuses" placeholder="Elige el campus" />
+                            <x-select label="Campus" name="campus_id" wire:model="campus_id" :options="$creatableCampuses" placeholder="Elija el campus" />
                         </div>
                     @endif
                     <div class="md:col-span-2">

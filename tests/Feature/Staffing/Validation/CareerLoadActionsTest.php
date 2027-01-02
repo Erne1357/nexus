@@ -94,7 +94,7 @@ it('VC-02: retirar una observación pendiente la oculta y no se retira dos veces
 
     expect($withdrawn->withdrawn_by)->toBe($this->coordinator->id)
         ->and(LoadObservation::query()->visible()->count())->toBe(0)
-        ->and(fn () => app(WithdrawLoadObservation::class)->handle($observation, $this->coordinator))->toThrow(ValidationException::class, 'Ya la retiraste')
+        ->and(fn () => app(WithdrawLoadObservation::class)->handle($observation, $this->coordinator))->toThrow(ValidationException::class, 'Ya la retiró')
         ->and(fn () => app(UpdateLoadObservation::class)->handle($observation, $this->coordinator, LoadObservationKind::ExtraGroup, 1, null))->toThrow(ValidationException::class);
 });
 

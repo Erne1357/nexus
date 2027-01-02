@@ -34,7 +34,7 @@ it('RE5: no marca el plan revisado con materias por colocar', function () {
     StudyPlanSubjectPending::factory()->count(3)->create(['study_plan_id' => $this->plan->id]);
 
     expect(fn () => app(MarkRecordsReviewed::class)->handle($this->plansReview, [$this->plan->id], $this->escolares))
-        ->toThrow(ValidationException::class, 'El plan ISIC-2010-224 tiene 3 materias por colocar: colócalas o descártalas antes de marcarlo revisado.');
+        ->toThrow(ValidationException::class, 'El plan ISIC-2010-224 tiene 3 materias por colocar: colóquelas o descártelas antes de marcarlo revisado.');
 
     expect(CatalogReviewMark::query()->count())->toBe(0);
 });

@@ -14,7 +14,7 @@
             <x-input label="Nombre" wire:model="form.name" data-testid="map-form-name" />
         @endif
         @if ($withSport)
-            <x-select label="Deporte" wire:model="form.sport" :options="$sportOptions" placeholder="Elige uno" placeholder-value="" data-testid="map-form-sport" />
+            <x-select label="Deporte" wire:model="form.sport" :options="$sportOptions" placeholder="Elija uno" placeholder-value="" data-testid="map-form-sport" />
         @endif
     </div>
 @endunless

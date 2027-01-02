@@ -86,7 +86,7 @@ beforeEach(function () {
 it('guarda el mensaje en la base con una llave UUIDv7 distinta por destinatario', function () {
     [$ana, $beto] = User::factory()->count(2)->create();
 
-    Notification::send([$ana, $beto], notice('Tienes catálogos por validar', 'home', ['department' => 'x']));
+    Notification::send([$ana, $beto], notice('Tiene catálogos por validar', 'home', ['department' => 'x']));
 
     $stored = DatabaseNotification::query()->orderBy('id')->get();
 
@@ -94,7 +94,7 @@ it('guarda el mensaje en la base con una llave UUIDv7 distinta por destinatario'
         ->and($stored->pluck('id')->unique())->toHaveCount(2)
         ->and($stored->every(fn (DatabaseNotification $notification): bool => Str::isUuid($notification->id, 7)))->toBeTrue()
         ->and($stored->first()->data)->toEqual([
-            'title' => 'Tienes catálogos por validar',
+            'title' => 'Tiene catálogos por validar',
             'body' => 'Detalle del aviso',
             'icon' => 'o-bell',
             'tone' => 'info',
@@ -166,7 +166,7 @@ it('solo abre notificaciones del usuario de la sesión', function () {
     $this->actingAs($beto);
 
     expect(fn () => app(OpenNotification::class)->handle($ana, $ana->notifications()->value('id')))
-        ->toThrow(AuthorizationException::class, 'Solo puedes abrir tus notificaciones.');
+        ->toThrow(AuthorizationException::class, 'Solo puede abrir sus notificaciones.');
 });
 
 it('si ya no trabaja en el campus del aviso, avisa en lugar de llevarlo', function () {
@@ -179,7 +179,7 @@ it('si ya no trabaja en el campus del aviso, avisa en lugar de llevarlo', functi
     $target = app(OpenNotification::class)->handle($coordinador, $coordinador->notifications()->value('id'));
 
     expect($target->url)->toBeNull()
-        ->and($target->problem)->toBe('Ya no trabajas en el campus de ese aviso.');
+        ->and($target->problem)->toBe('Usted ya no trabaja en el campus de ese aviso.');
 });
 
 it('abrirla deja la credencial en el periodo del aviso y abre la pantalla en su campus (?campus=)', function () {
@@ -309,7 +309,7 @@ it('un aviso que ya no se puede abrir no cambia el perfil', function () {
         ->call('open', $ana->notifications()->value('id'))
         ->assertNoRedirect();
 
-    expect(lastToastOf($component))->toMatchArray(['type' => 'warning', 'title' => 'Ya no trabajas en el campus de ese aviso.'])
+    expect(lastToastOf($component))->toMatchArray(['type' => 'warning', 'title' => 'Usted ya no trabaja en el campus de ese aviso.'])
         ->and(session(Actor::ACTIVE_ROLE))->toBe(Role::Coordinador->value)
         ->and($ana->fresh()->last_role)->toBeNull()
         ->and(session('core.recent_pages'))->toBe(['academico' => '/campus']);

@@ -30,7 +30,7 @@ final class CatalogReviewRules
     public function ensureOpen(CatalogReview $review): void
     {
         if ($review->status === ReviewStatus::Validated) {
-            throw ValidationException::withMessages(['status' => 'La revisión ya está validada: reábrela para corregir u observar.']);
+            throw ValidationException::withMessages(['status' => 'La revisión ya está validada: reábrala para corregir u observar.']);
         }
     }
 
@@ -150,7 +150,7 @@ final class CatalogReviewRules
     {
         $materias = $total === 1 ? '1 materia por colocar' : "{$total} materias por colocar";
 
-        return "El plan {$code} tiene {$materias}: colócalas o descártalas antes de marcarlo revisado.";
+        return "El plan {$code} tiene {$materias}: colóquelas o descártelas antes de marcarlo revisado.";
     }
 
     /**
@@ -166,7 +166,7 @@ final class CatalogReviewRules
         }
 
         if ($review->status === ReviewStatus::Validated) {
-            throw ValidationException::withMessages(['status' => 'La revisión de Planes ya está validada: reábrela para editar la retícula.']);
+            throw ValidationException::withMessages(['status' => 'La revisión de Planes ya está validada: reábrala para editar la retícula.']);
         }
     }
 }

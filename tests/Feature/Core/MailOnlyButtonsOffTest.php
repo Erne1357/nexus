@@ -271,7 +271,7 @@ describe('«¿Olvidaste tu contraseña?»', function () {
     });
 
     it('el inicio de sesión deshabilita el enlace y la pantalla de restablecer dice que por ahora no se puede', function () {
-        $message = 'Por ahora no se puede restablecer por correo; pide ayuda a tu administrador.';
+        $message = 'Por ahora no se puede restablecer por correo; pida ayuda a su administrador.';
 
         $login = domOf($this->get(route('login'))->assertOk());
         $forgot = domOf($this->get(route('password.request'))->assertOk());

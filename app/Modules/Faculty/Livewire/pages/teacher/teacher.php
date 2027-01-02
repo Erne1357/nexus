@@ -304,7 +304,7 @@ new #[Title('Ficha del docente')] class extends Component
                 : match (true) {
                     ! $removesSomewhere => 'Lo hace Recursos Humanos, la Subdirección o el administrador.',
                     ! $reach->covers($context, FacultyPermission::TeacherDepartmentRemove, $adscription->department_id) => 'Solo quien administra ese departamento lo quita.',
-                    $isSelf => 'No te puedes desasignar a ti mismo de un departamento.',
+                    $isSelf => 'No puede desasignarse a sí mismo de un departamento.',
                     $adscriptionCount === 1 && ! $reach->covers($context, FacultyPermission::TeacherDepartmentRemoveLast, $adscription->department_id) => 'Es su último departamento: lo desasigna Recursos Humanos.',
                     default => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
                 };
@@ -372,7 +372,7 @@ new #[Title('Ficha del docente')] class extends Component
             'canAddPosition' => Gate::allows('addPosition', $teacher),
             'canManagePositions' => Gate::allows('managePositions', $teacher),
             'deactivateReason' => $context->allows(FacultyPermission::TeacherDeactivate)
-                ? 'No te puedes dar de baja a ti mismo.'
+                ? 'No puede darse de baja a sí mismo.'
                 : 'Solo el administrador y la Subdirección dan de baja.',
             'degrees' => array_map(fn (TeacherDegree $degree): array => ['id' => $degree->value, 'name' => $degree->label()], TeacherDegree::cases()),
             'categoryOptions' => PositionCategories::options(PositionKind::tryFrom($this->kind), $this->category),
@@ -532,8 +532,8 @@ new #[Title('Ficha del docente')] class extends Component
         } catch (Throwable $exception) {
             report($exception);
             $this->error('No se mandó el enlace', e($mail->sendingBlocker() !== null
-                ? $mail->sendingBlocker().'. Usa «Restablecer sin correo».'
-                : 'El correo no salió. Inténtalo otra vez en unos minutos.'));
+                ? $mail->sendingBlocker().'. Use «Restablecer sin correo».'
+                : 'El correo no salió. Inténtelo otra vez en unos minutos.'));
 
             return;
         }
@@ -568,7 +568,7 @@ new #[Title('Ficha del docente')] class extends Component
             return;
         } catch (Throwable $exception) {
             report($exception);
-            $this->error('No se restableció', 'No se pudo poner la contraseña por defecto. Revisa la configuración e inténtalo otra vez.');
+            $this->error('No se restableció', 'No se pudo poner la contraseña por defecto. Revise la configuración e inténtelo otra vez.');
 
             return;
         }
@@ -659,12 +659,12 @@ new #[Title('Ficha del docente')] class extends Component
             'headCampusId' => ['nullable', 'string'],
             'headFrom' => ['required', 'date_format:Y-m-d'],
             'headTo' => ['nullable', 'date_format:Y-m-d'],
-        ], ['headKind.in' => 'Elige un cargo de la lista.']);
+        ], ['headKind.in' => 'Elija un cargo de la lista.']);
         $role = Role::from($data['headKind']);
         $campus = $role === Role::JefeProyectoDocente ? $people->campus($data['headCampusId']) : null;
 
         if (! $teacher->is_active) {
-            $this->addError('headKind', 'El docente está inactivo: reactívalo antes de nombrarlo.');
+            $this->addError('headKind', 'El docente está inactivo: reactívelo antes de nombrarlo.');
 
             return;
         }
@@ -672,7 +672,7 @@ new #[Title('Ficha del docente')] class extends Component
         // Solo el campo vacío es «Todos los campus» (AZ-S17): un id que no es de un campus es un error, no un jefe de
         // proyecto docente de todos los campus.
         if ($role === Role::JefeProyectoDocente && filled($data['headCampusId'] ?? null) && $campus === null) {
-            $this->addError('headCampusId', 'Elige el campus.');
+            $this->addError('headCampusId', 'Elija el campus.');
 
             return;
         }
@@ -686,7 +686,7 @@ new #[Title('Ficha del docente')] class extends Component
             $user = $teacher->user;
 
             if ($user === null) {
-                $this->addError('headKind', 'No se pudo darle usuario al docente: revisa su acceso.');
+                $this->addError('headKind', 'No se pudo darle usuario al docente: revise su acceso.');
 
                 return;
             }
@@ -1117,7 +1117,7 @@ new #[Title('Ficha del docente')] class extends Component
 
     private function activeTermOrFail(Actor $context): Term
     {
-        return $context->loadTerm() ?? abort(403, 'Elige un periodo en la credencial.');
+        return $context->loadTerm() ?? abort(403, 'Elija un periodo en la credencial.');
     }
 
     /**

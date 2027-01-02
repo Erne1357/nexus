@@ -33,14 +33,14 @@ final class BlockClosingWithPendingChangeRequests
 
         if ($pending > 0) {
             $event->block($pending === 1
-                ? '1 solicitud de cambio pendiente: apruébala o recházala en Solicitudes de cambio antes de cerrar.'
-                : "{$pending} solicitudes de cambio pendientes: apruébalas o recházalas en Solicitudes de cambio antes de cerrar.");
+                ? '1 solicitud de cambio pendiente: apruébela o rechácela en Solicitudes de cambio antes de cerrar.'
+                : "{$pending} solicitudes de cambio pendientes: apruébelas o rechácelas en Solicitudes de cambio antes de cerrar.");
         }
 
         if ($approved > 0) {
             $event->block($approved === 1
-                ? '1 solicitud de cambio aprobada sin aplicar: aplícala en Solicitudes de cambio antes de cerrar.'
-                : "{$approved} solicitudes de cambio aprobadas sin aplicar: aplícalas en Solicitudes de cambio antes de cerrar.");
+                ? '1 solicitud de cambio aprobada sin aplicar: aplíquela en Solicitudes de cambio antes de cerrar.'
+                : "{$approved} solicitudes de cambio aprobadas sin aplicar: aplíquelas en Solicitudes de cambio antes de cerrar.");
         }
     }
 }

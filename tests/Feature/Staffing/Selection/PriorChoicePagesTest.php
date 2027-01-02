@@ -91,7 +91,7 @@ it('SEL-16: el paso 2 sigue pidiendo el CSV aunque la cola ya tenga renglones ag
 
     Livewire::actingAs($this->world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $this->world->selection->id])
         ->set('step', 2)
-        ->assertSee('Sube el CSV de criterios');
+        ->assertSee('Suba el CSV de criterios');
 });
 
 it('SEL-16: el paso 5 no pide fecha de inicio cuando todos los renglones son elección previa, y sí si hay alguien con turno', function () {
@@ -99,7 +99,7 @@ it('SEL-16: el paso 5 no pide fecha de inicio cuando todos los renglones son ele
 
     // Hay alguien con turno (Docente Espera): se pide la fecha y no pasa al paso 6.
     Livewire::actingAs($this->world->admin)->test('staffing::pages.selection-admin', ['seleccion' => $this->world->selection->id])
-        ->set('step', 4)->call('goTo', 6)->assertSet('step', 5)->assertSee('Elige cuándo empieza');
+        ->set('step', 4)->call('goTo', 6)->assertSet('step', 5)->assertSee('Elija cuándo empieza');
 
     $this->world->entryOf($this->espera)->update(['status' => SelectionEntryStatus::Done, 'prior_choice_at' => now(), 'slot_starts_at' => null, 'slot_ends_at' => null]);
 

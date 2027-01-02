@@ -11,7 +11,7 @@ it('muestra la pantalla de confirmación de contraseña en español', function (
     $this->actingAs(User::factory()->create())
         ->get(route('password.confirm'))
         ->assertOk()
-        ->assertSee('Confirma tu contraseña')
+        ->assertSee('Confirme su contraseña')
         ->assertSee('Confirmar');
 });
 

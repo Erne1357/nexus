@@ -33,7 +33,7 @@ final class EnsurePrivacyNoticeAccepted
 
         if ($user instanceof User && ! $request->routeIs(...self::ALLOWED_ROUTES) && AccessRequirements::mustAcceptPrivacyNotice($user)) {
             if ($request->expectsJson() || $request->hasHeader('X-Livewire')) {
-                return new JsonResponse(['message' => 'Acepta el aviso de privacidad para continuar.'], Response::HTTP_FORBIDDEN);
+                return new JsonResponse(['message' => 'Acepte el aviso de privacidad para continuar.'], Response::HTTP_FORBIDDEN);
             }
 
             return redirect()->guest(route('privacy-notice.accept'));

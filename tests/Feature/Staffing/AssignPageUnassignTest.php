@@ -73,7 +73,7 @@ describe('quitar el docente', function () {
         expect($this->group->fresh()->teacher_id)->toBeNull()
             ->and(GroupTeacherAssignment::query()->sole()->replaced_by)->toBe($this->jefe->id)
             ->and(Activity::query()->where('event', 'teacher_unassigned')->sole()->properties['reason'])->toBe('El grupo se cierra en el re-análisis.')
-            ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Quitaste a Beto Salas')
+            ->and(lastToastOf($page))->type->toBe('success')->title->toBe('Quitó a Beto Salas')
             ->and(lastToastOf($page)['description'])->toContain('G · Programación Orientada a Objetos queda sin docente');
     });
 
@@ -167,7 +167,7 @@ describe('quitar el docente', function () {
 
     it('F-02: sin docente, el grupo ya se cancela (CancelGroup, como al armar paralelos)', function () {
         expect(fn () => app(CancelGroup::class)->handle($this->group->fresh(), $this->jefe))
-            ->toThrow(ValidationException::class, 'El grupo G tiene docente: quítalo antes de cancelarlo.');
+            ->toThrow(ValidationException::class, 'El grupo G tiene docente: quítelo antes de cancelarlo.');
 
         unassignPage($this->jefe, ['estado' => 'todos'])
             ->call('askUnassign', $this->group->id)
@@ -193,7 +193,7 @@ describe('F-02: «Cerrar grupo» del re-análisis después de quitar el docente'
             return app(ReanalysisSuggestionsQuery::class)->for($world->load->fresh(), $block)->find("close_group:{$e->id}");
         };
 
-        expect($suggestion()->blockedReason)->toBe("Primero quita a {$e->teacher->name} del grupo {$e->code} en Asignación docente; luego lo puedes cerrar.");
+        expect($suggestion()->blockedReason)->toBe("Primero quite a {$e->teacher->name} del grupo {$e->code} en Asignación docente; luego lo puede cerrar.");
 
         onCampusPage(null);
         unassignPage($jefe, ['estado' => 'todos'])

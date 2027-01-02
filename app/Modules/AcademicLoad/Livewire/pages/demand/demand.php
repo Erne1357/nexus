@@ -287,7 +287,7 @@ new #[Title('Demanda por materia')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -309,7 +309,7 @@ new #[Title('Demanda por materia')] class extends Component
             abort_if($this->careerCode !== '' && $career === null, 403);
 
             if ($career === null) {
-                $this->message = "No tienes una carrera de {$modality->name} cuya demanda puedas ver.";
+                $this->message = "No tiene una carrera de {$modality->name} cuya demanda pueda ver.";
 
                 return;
             }
@@ -325,7 +325,7 @@ new #[Title('Demanda por materia')] class extends Component
             $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
             if ($department === null) {
-                $this->message = "No tienes un departamento cuya demanda puedas ver en {$modality->name}.";
+                $this->message = "No tiene un departamento cuya demanda pueda ver en {$modality->name}.";
 
                 return;
             }

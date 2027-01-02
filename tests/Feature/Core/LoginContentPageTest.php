@@ -242,5 +242,5 @@ it('CF-S6: con un filtro activo, «Subir» y «Bajar» se deshabilitan con su mo
 
     $filtered = Livewire::actingAs($this->admin)->test('core::pages.login-content')->set('search', 'Beta')->html();
 
-    expect($moves($filtered))->toBe(['Subir Quita el filtro para cambiar el orden.|true', 'Bajar Quita el filtro para cambiar el orden.|true']);
+    expect($moves($filtered))->toBe(['Subir Quite el filtro para cambiar el orden.|true', 'Bajar Quite el filtro para cambiar el orden.|true']);
 });

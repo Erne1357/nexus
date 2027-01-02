@@ -209,7 +209,7 @@ it('retoma cada paso que se cayó a la mitad, deja cada caso con sus revisiones 
         ->and($cea->current_version)->toBe(1)
         ->and(app(ReanalysisChangesQuery::class)->changedGroups($cea))->toBeGreaterThan(3)
         ->and($cea->transitions()->where('from_status', LoadStatus::Closed->value)->where('to_status', LoadStatus::Reanalysis->value)->count())->toBe(1)
-        ->and(fn () => app(CancelReanalysis::class)->handle($cea, $head('cea')))->toThrow(ValidationException::class, 'Ya cambiaste');
+        ->and(fn () => app(CancelReanalysis::class)->handle($cea, $head('cea')))->toThrow(ValidationException::class, 'Usted ya cambió');
 
     // CB: versión 2 por re-análisis con cada tipo de cambio, versión 3 por corrección, y sin re-análisis habilitado.
     $cb = $load('CB');

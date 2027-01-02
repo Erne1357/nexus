@@ -35,7 +35,7 @@ final class AssignRoomOwner
         $rooms = collect($roomIds)->unique()->map(fn (string $id): Room => KeyLookup::findOrFail(Room::query(), $id));
 
         if ($rooms->isEmpty()) {
-            throw ValidationException::withMessages(['selected' => 'Elige al menos un salón.']);
+            throw ValidationException::withMessages(['selected' => 'Elija al menos un salón.']);
         }
 
         $rooms->each(fn (Room $room) => Gate::forUser($actor)->authorize('update', $room));

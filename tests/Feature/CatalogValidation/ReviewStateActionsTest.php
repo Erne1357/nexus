@@ -261,7 +261,7 @@ describe('ValidateEmptyReviews (CV7, D5)', function () {
         Career::factory()->create(['department_id' => $this->department->id]);
 
         expect(cvErrorsOf(fn () => app(ValidateEmptyReviews::class)->handle([$this->rooms, $this->careers], $this->actor)))
-            ->toBe(['status' => ['La revisión de Carreras de todo el Tec ya tiene registros activos: valídala desde su lista.']])
+            ->toBe(['status' => ['La revisión de Carreras de todo el Tec ya tiene registros activos: valídela desde su lista.']])
             ->and($this->rooms->fresh()->status)->toBe(ReviewStatus::Pending)
             ->and($this->careers->fresh()->status)->toBe(ReviewStatus::Pending)
             ->and(Activity::query()->where('event', 'validated')->exists())->toBeFalse();

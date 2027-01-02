@@ -25,7 +25,7 @@ it('lleva el primer acceso a la pantalla de cambio de contraseña', function () 
     $this->followingRedirects()
         ->post('/login', ['username' => '19110001', 'password' => 'Inicial-2026'])
         ->assertOk()
-        ->assertSee('Cambia tu contraseña');
+        ->assertSee('Cambie su contraseña');
 });
 
 it('no deja ver otras páginas hasta cambiar la contraseña', function () {
@@ -40,7 +40,7 @@ it('deja ver la pantalla de cambio de contraseña en el primer acceso', function
         ->assertOk()
         ->assertSee('Contraseña actual')
         ->assertSee('Nueva contraseña')
-        ->assertSee('Confirma la nueva contraseña')
+        ->assertSee('Confirme la nueva contraseña')
         ->assertSee('Cerrar sesión');
 });
 
@@ -65,7 +65,7 @@ it('cambia la contraseña, apaga must_change_password y muestra el acuse en la e
 
     $this->get(route('user-password.edit'))
         ->assertOk()
-        ->assertSee('Tu contraseña se actualizó.')
+        ->assertSee('Su contraseña se actualizó.')
         ->assertSee('Entrar a Nexus')
         ->assertSee('href="'.url('/').'"', false)
         ->assertSee('data-login-scene', false);
@@ -187,7 +187,7 @@ it('en un cambio voluntario regresa a la pantalla de cambio y avisa que la contr
         ->assertSessionHas('status', 'password-updated');
 
     $this->get(route('user-password.edit'))
-        ->assertSee('Tu contraseña se actualizó.')
+        ->assertSee('Su contraseña se actualizó.')
         ->assertSee('Ir al inicio')
         ->assertDontSee('data-login-scene', false);
 });
@@ -197,7 +197,7 @@ it('responde 403 a una petición JSON o de Livewire mientras la contraseña siga
         ->withHeaders($headers)
         ->get('/')
         ->assertForbidden()
-        ->assertJson(['message' => 'Cambia tu contraseña para continuar.']);
+        ->assertJson(['message' => 'Cambie su contraseña para continuar.']);
 })->with([
     'JSON' => [['Accept' => 'application/json']],
     'Livewire' => [['X-Livewire' => '1']],

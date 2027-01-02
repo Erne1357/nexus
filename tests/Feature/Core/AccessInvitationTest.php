@@ -85,7 +85,7 @@ describe('enviar', function () {
                 && str_contains($text, 'ABCD800101XX1')
                 && ! str_contains($text, app(DefaultPassword::class)->value())
                 && ! str_contains(mb_strtolower($text), 'contraseña inicial')
-                && str_contains($text, 'elige tu contraseña');
+                && str_contains($text, 'elija su contraseña');
         });
 
         $log = Activity::where('event', 'access-invited')->sole();

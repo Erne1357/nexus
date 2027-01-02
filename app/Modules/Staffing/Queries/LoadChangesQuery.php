@@ -127,7 +127,7 @@ final class LoadChangesQuery
             'canceled' => $canceled,
             'canceled_text' => array_combine($canceled, array_map(fn (string $id): string => 'Se canceló el grupo '.($before[$id]['letter'] ?? ''), $canceled)) ?: [],
             'removed' => $removed,
-            'removed_text' => array_combine($removed, array_map(fn (string $id): string => 'Salió de tu carga el grupo '.($before[$id]['letter'] ?? ''), $removed)) ?: [],
+            'removed_text' => array_combine($removed, array_map(fn (string $id): string => 'Salió de su carga el grupo '.($before[$id]['letter'] ?? ''), $removed)) ?: [],
         ];
     }
 

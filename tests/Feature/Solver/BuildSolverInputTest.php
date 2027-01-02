@@ -711,7 +711,7 @@ it('HC-24: la entrada del motor avisa del docente con más de 3 materias distint
     $after = buildInputForDepartment();
     $notice = collect($after->warnings)->first(fn (string $warning): bool => str_starts_with($warning, 'HC-24:'));
 
-    expect($notice)->toContain('materias distintas')->toContain('arts. 155 y 156')->toContain('corrígelo en la asignación')
+    expect($notice)->toContain('materias distintas')->toContain('arts. 155 y 156')->toContain('corríjalo en la asignación')
         ->and(collect($after->warnings)->filter(fn (string $warning): bool => str_starts_with($warning, 'HC-24:')))->toHaveCount(1)
         ->and($after->input->groups)->toEqual($before->input->groups)
         ->and(array_map(fn ($teacher) => $teacher->id, $after->input->teachers))->toBe(array_map(fn ($teacher) => $teacher->id, $before->input->teachers));

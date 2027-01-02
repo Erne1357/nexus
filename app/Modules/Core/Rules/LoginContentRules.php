@@ -73,7 +73,7 @@ final class LoginContentRules
         ], [
             'file.max' => 'El archivo pesa más de 10 MB.',
             'file.mimes' => 'El archivo debe ser un pdf.',
-            'file.required' => 'Sube el archivo que se descarga.',
+            'file.required' => 'Suba el archivo que se descarga.',
         ]);
 
         return [
@@ -110,7 +110,7 @@ final class LoginContentRules
         return Validator::make($data, $rules, [
             'link_url.regex' => 'El enlace debe empezar con http:// o https://.',
             'url.regex' => 'El enlace debe empezar con http:// o https://.',
-            'url.required' => 'Escribe el enlace.',
+            'url.required' => 'Escriba el enlace.',
             'ends_at.after' => 'El fin debe ser después del inicio.',
             ...$messages,
         ], $attributes)->validate();

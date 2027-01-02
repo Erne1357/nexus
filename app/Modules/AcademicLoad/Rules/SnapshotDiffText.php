@@ -42,9 +42,9 @@ final class SnapshotDiffText
 
         return match ($entry['kind']) {
             'added' => "Grupo nuevo: {$group}{$schedule}.",
-            'assigned' => "Ahora impartes {$group}{$schedule}.",
+            'assigned' => "Ahora imparte {$group}{$schedule}.",
             'cancelled' => "Se canceló {$group}.",
-            'unassigned' => "Ya no impartes {$group}.",
+            'unassigned' => "Ya no imparte {$group}.",
             default => "{$group}: ".self::changes($entry['changes'] ?? []).'.',
         };
     }

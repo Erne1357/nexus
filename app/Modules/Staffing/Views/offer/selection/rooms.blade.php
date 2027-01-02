@@ -33,7 +33,7 @@
 @endphp
 <section class="space-y-3" aria-labelledby="selection-room-title" data-testid="selection-rooms">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 id="selection-room-title" class="text-base font-bold">Elige el salón</h3>
+        <h3 id="selection-room-title" class="text-base font-bold">Elija el salón</h3>
         <p class="text-[12.5px] text-neutral">
             {{ $space['label'] }} para <span class="font-mono">{{ $card['capacity'] }}</span>:
             @if ($limited)
@@ -50,15 +50,15 @@
             <div>
                 @if ($options['validated'] ?? true)
                     <p class="font-semibold">No queda ningún salón que se pueda elegir</p>
-                    <p>Puedes tomarlo sin salón; lo asigna la jefatura.</p>
+                    <p>Puede tomarlo sin salón; lo asigna la jefatura.</p>
                 @else
-                    <p class="font-semibold">El catálogo de salones de tu departamento aún no está validado</p>
-                    <p>El jefe asignará el salón. Puedes tomar el grupo sin salón.</p>
+                    <p class="font-semibold">El catálogo de salones de su departamento aún no está validado</p>
+                    <p>El jefe asignará el salón. Puede tomar el grupo sin salón.</p>
                 @endif
             </div>
         </div>
     @else
-        <div role="tablist" aria-label="Cómo eliges el salón" class="tabs tabs-border">
+        <div role="tablist" aria-label="Cómo elige el salón" class="tabs tabs-border">
             @foreach (['lista' => ['o-list-bullet', 'Lista'], 'mapa' => ['o-map', 'Mapa']] as $tab => [$icon, $label])
                 <button type="button" role="tab" aria-selected="{{ $roomTab === $tab ? 'true' : 'false' }}" wire:click="$set('roomTab', '{{ $tab }}')"
                     @class(['tab gap-1.5 max-md:h-11', 'tab-active font-semibold' => $roomTab === $tab]) data-testid="selection-room-tab-{{ $tab }}">
@@ -78,7 +78,7 @@
                 @else
                     <div class="flex items-center gap-3 rounded-field border border-dashed border-base-300 px-4 py-5 text-sm text-neutral" data-testid="selection-map-placeholder">
                         <x-icon name="o-map" class="h-5 w-5 flex-none" aria-hidden="true" />
-                        <p>El mapa aún no está disponible. Elige el salón en la lista.</p>
+                        <p>El mapa aún no está disponible. Elija el salón en la lista.</p>
                     </div>
                 @endif
 

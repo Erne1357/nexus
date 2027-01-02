@@ -55,7 +55,7 @@ it('un 419 sin cabecera se avisa en español con el diálogo de Nexus y no con e
     $page->script(expireNextLivewireRequest());
 
     $page->assertSee('La página venció')
-        ->assertSee('Tu sesión cambió o expiró')
+        ->assertSee('Su sesión cambió o expiró')
         ->assertSee('Recargar')
         ->assertScript('window.__nativeDialogs', 0);
 });
@@ -64,7 +64,7 @@ it('un 419 con la cabecera del cambio de perfil dice que el perfil cambió', fun
     $page = signInForPageExpired();
     $page->script(expireNextLivewireRequest(['X-Nexus-Role-Changed' => '1']));
 
-    $page->assertSee('Tu perfil cambió')
+    $page->assertSee('Su perfil cambió')
         ->assertDontSee('La página venció')
         ->assertScript('window.__nativeDialogs', 0);
 });

@@ -93,7 +93,7 @@
                         <p class="font-credential text-[1.5cqw] leading-tight text-primary/70">{{ parse_url((string) config('app.url'), PHP_URL_HOST) }}</p>
                     @else
                         <p class="font-credential text-[2.4cqw] leading-tight font-semibold text-primary" data-testid="credential-not-current">Credencial no vigente</p>
-                        <p class="font-credential text-[1.6cqw] leading-snug text-primary/75">Acude a Servicios Escolares si crees que es un error.</p>
+                        <p class="font-credential text-[1.6cqw] leading-snug text-primary/75">Acuda a Servicios Escolares si cree que es un error.</p>
                     @endif
                 </div>
             </section>

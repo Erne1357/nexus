@@ -148,7 +148,7 @@ describe('vista por carrera y semestre', function () {
         $other = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => Career::factory()->create()->id])->create();
 
         conflictsPage($other)
-            ->assertSee('Todavía no hay grupos que puedas ver en Presencial.')
+            ->assertSee('Todavía no hay grupos que pueda ver en Presencial.')
             ->assertDontSee('Ana Pérez');
     });
 });

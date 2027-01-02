@@ -74,13 +74,13 @@ it('CE-02: el correo del buzón tiene que ser institucional', function (string $
 })->with(['jefatura@gmail.com', 'jefatura@itcj.edu.mx', 'no-es-correo', '']);
 
 it('CE-02: solo puestos con alcance tienen buzón', function (string $role) {
-    expect(fn () => saveHeadMailbox(['role' => $role, 'org_unit_id' => null]))->toThrow(ValidationException::class, 'Elige un puesto que tenga alcance');
+    expect(fn () => saveHeadMailbox(['role' => $role, 'org_unit_id' => null]))->toThrow(ValidationException::class, 'Elija un puesto que tenga alcance');
 })->with(['admin', 'docente', 'alumno', 'no-existe']);
 
 it('CE-02: el puesto solo lleva el alcance que su rol admite y que existe', function () {
     expect(fn () => saveHeadMailbox(['career_id' => careerKey(1)]))->toThrow(ValidationException::class, 'El puesto Jefe de departamento académico no lleva carrera.')
-        ->and(fn () => saveHeadMailbox(['org_unit_id' => fakeKey(99)]))->toThrow(ValidationException::class, 'Elige una unidad de la lista.')
-        ->and(fn () => saveHeadMailbox(['role' => 'coordinador', 'org_unit_id' => null, 'career_id' => 'no-uuid']))->toThrow(ValidationException::class, 'Elige una carrera de la lista.');
+        ->and(fn () => saveHeadMailbox(['org_unit_id' => fakeKey(99)]))->toThrow(ValidationException::class, 'Elija una unidad de la lista.')
+        ->and(fn () => saveHeadMailbox(['role' => 'coordinador', 'org_unit_id' => null, 'career_id' => 'no-uuid']))->toThrow(ValidationException::class, 'Elija una carrera de la lista.');
 });
 
 it('CE-02: un coordinador puede tener buzón por carrera, modalidad y campus; vacío es «todos»', function () {
@@ -97,7 +97,7 @@ it('CE-02: un coordinador puede tener buzón por carrera, modalidad y campus; va
 it('CE-02: un puesto tiene un solo buzón activo, aunque otra sesión gane la carrera', function () {
     saveHeadMailbox();
 
-    expect(fn () => saveHeadMailbox(['email' => 'otra@cdjuarez.tecnm.mx']))->toThrow(ValidationException::class, 'Ese puesto ya tiene un buzón activo (jefatura_syc@cdjuarez.tecnm.mx): edítalo o desactívalo primero.');
+    expect(fn () => saveHeadMailbox(['email' => 'otra@cdjuarez.tecnm.mx']))->toThrow(ValidationException::class, 'Ese puesto ya tiene un buzón activo (jefatura_syc@cdjuarez.tecnm.mx): edítelo o desactívelo primero.');
 
     $other = OrgUnit::factory()->create();
     PositionMailbox::creating(function () use ($other): void {

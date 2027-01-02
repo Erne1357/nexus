@@ -83,7 +83,7 @@ function reanalysisScenario(?Modality $modality = null): array
 }
 
 /**
- * El jefe del departamento 10 (solo hay uno por departamento): quien inicia el re-análisis.
+ * El jefe del departamento 10 (solo hay uno por departamento): quien inicie el re-análisis.
  */
 function reanalysisHead(): User
 {
@@ -195,7 +195,7 @@ it('RA-02: no cuentan los alumnos de baja, de otra modalidad ni lo que cursan en
     expect(app(ReanalysisAvailabilityQuery::class)->reasons($s['load']))->toBe([]);
 });
 
-it('RA-01: inicia el re-análisis, con su historial, su bitácora y el evento, sin tocar la versión publicada', function () {
+it('RA-01: inicie el re-análisis, con su historial, su bitácora y el evento, sin tocar la versión publicada', function () {
     Event::fake([LoadTransitioned::class]);
     $s = reanalysisScenario();
     $s['jefe'] = reanalysisHead();
@@ -218,7 +218,7 @@ it('RA-01: inicia el re-análisis, con su historial, su bitácora y el evento, s
     Event::assertDispatched(LoadTransitioned::class, fn (LoadTransitioned $event): bool => $event->from === LoadStatus::Published && $event->to === LoadStatus::Reanalysis);
 });
 
-it('RA-02: no inicia el re-análisis sin lo que lo habilita, y la carga sigue publicada', function () {
+it('RA-02: no inicie el re-análisis sin lo que lo habilita, y la carga sigue publicada', function () {
     $s = reanalysisScenario();
     $s['batch']->update(['applied_at' => now()->subDays(6)]);
 
@@ -435,7 +435,7 @@ it('RA-01 y RA-02: al recalcularse la proyección, avisa por la campana al jefe 
 
     app(NotifyReanalysisAvailableOnForecastsComputed::class)->handle(new DemandForecastsComputed($s['load']->term_id, $s['load']->modality_id, null, []));
 
-    Notification::assertSentTo($jefe, ReanalysisAvailable::class, fn (ReanalysisAvailable $notice): bool => $notice->message($jefe)->title === 'Ya puedes re-analizar la carga de '.$s['load']->department->name
+    Notification::assertSentTo($jefe, ReanalysisAvailable::class, fn (ReanalysisAvailable $notice): bool => $notice->message($jefe)->title === 'Ya puede re-analizar la carga de '.$s['load']->department->name
         && $notice->message($jefe)->route === 'scheduling.reanalysis'
         && $notice->message($jefe)->modalityId === $s['load']->modality_id);
     Notification::assertNotSentTo([$otherHead, $subdireccion, $coordinador, $this->admin], ReanalysisAvailable::class);

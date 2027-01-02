@@ -85,7 +85,7 @@ it('al tocar una materia resalta su cadena y la barra de selección dice qué pi
 
     $page->assertScript($focused, false)
         ->assertScript($barShown, false)
-        ->assertDontSee('Toca una materia')
+        ->assertDontSee('Toque una materia')
         ->click('[data-chain-chip][data-chain="0"]')
         ->assertSeeIn('[data-testid="selection-bar"]', 'Cadena de Cálculo Diferencial: 2 materias.')
         ->assertScript($onChain('ACF-0901'), true)

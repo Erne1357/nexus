@@ -84,14 +84,14 @@ it('crea el grupo suelto y sin docente, con el cupo de la carrera y sus sesiones
 
 it('aplicada dos veces seguidas (dos pestañas) solo abre un grupo', function () {
     expect(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement))->toBe([])
-        ->and(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement))->toBe(['suggestion' => ['Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.']])
+        ->and(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement))->toBe(['suggestion' => ['Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.']])
         ->and(newReanalysisGroups($this->world))->toBe(3);
 });
 
 it('no se aplica si otro grupo de la materia cambió de capacidad o de cupos', function () {
     $this->world->groups['A']->update(['capacity' => 50]);
 
-    expect(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement))->toBe(['suggestion' => ['Esto cambió desde que abriste las sugerencias; vuelve a abrirlas.']])
+    expect(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement))->toBe(['suggestion' => ['Esto cambió desde que abrió las sugerencias; vuelva a abrirlas.']])
         ->and(newReanalysisGroups($this->world))->toBe(2);
 });
 
@@ -102,8 +102,8 @@ it('HC-02 y HC-11: si el salón sugerido ya se ocupó o se bloqueó a esa hora, 
     GroupSession::factory()->for($other)->inRoom(Room::query()->whereKey($session['roomId'])->sole())->on($session['day'], $session['startsAt'], $session['endsAt'])->create();
 
     expect(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement)['suggestion'][0])
-        ->toStartWith("Esto cambió desde que buscaste el lugar: {$code} ya está ocupado (HC-02) el lunes")
-        ->toEndWith('Vuelve a buscar horario y salón.')
+        ->toStartWith("Esto cambió desde que buscó el lugar: {$code} ya está ocupado (HC-02) el lunes")
+        ->toEndWith('Vuelva a buscar horario y salón.')
         ->and(newReanalysisGroups($this->world))->toBe(2);
 
     GroupSession::query()->where('group_id', $other->id)->where('day', $session['day'])->delete();
@@ -117,7 +117,7 @@ it('HC-10: si el salón sugerido pasó a otro departamento, no crea nada: el gru
     Room::query()->whereKey($session['roomId'])->update(['department_id' => Department::factory()->create(['name' => 'Sistemas'])->id]);
 
     expect(openReanalysisGroupErrors($this->world, $this->jefe, $this->suggestion, $this->placement)['suggestion'][0])
-        ->toBe("Esto cambió desde que buscaste el lugar: {$this->placement->roomCode($session['roomId'])} es de Sistemas y el grupo nuevo no tiene préstamo (HC-10) el lunes 9:00–10:00. {$this->placement->roomCode($session['roomId'])} es de Sistemas y el grupo nuevo no tiene préstamo (HC-10) el martes 9:00–10:00. Vuelve a buscar horario y salón.")
+        ->toBe("Esto cambió desde que buscó el lugar: {$this->placement->roomCode($session['roomId'])} es de Sistemas y el grupo nuevo no tiene préstamo (HC-10) el lunes 9:00–10:00. {$this->placement->roomCode($session['roomId'])} es de Sistemas y el grupo nuevo no tiene préstamo (HC-10) el martes 9:00–10:00. Vuelva a buscar horario y salón.")
         ->and(newReanalysisGroups($this->world))->toBe(2);
 });
 

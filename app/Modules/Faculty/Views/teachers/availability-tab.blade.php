@@ -21,7 +21,7 @@
     </header>
 
     @if ($availability === null)
-        <p class="px-5 py-6 text-center text-neutral">Elige un periodo en tu credencial para ver su disponibilidad: es de un periodo.</p>
+        <p class="px-5 py-6 text-center text-neutral">Elija un periodo en su credencial para ver su disponibilidad: es de un periodo.</p>
     @else
         <div class="space-y-4 p-5 max-md:p-3.5">
             <p class="flex flex-wrap gap-x-5 gap-y-1 text-neutral">

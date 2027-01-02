@@ -9,7 +9,7 @@
 <div>
     <div class="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <div class="w-full md:w-[440px]">
-            <x-input wire:model.live.debounce.300ms="whoSearch" placeholder="Busca un permiso o su clave" aria-label="Buscar permiso" icon="o-magnifying-glass" clearable />
+            <x-input wire:model.live.debounce.300ms="whoSearch" placeholder="Busque un permiso o su clave" aria-label="Buscar permiso" icon="o-magnifying-glass" clearable />
         </div>
         <span class="text-sm text-neutral">{{ number_format($who['total']) }} {{ $who['total'] === 1 ? 'permiso' : 'permisos' }}</span>
     </div>

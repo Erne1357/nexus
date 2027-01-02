@@ -111,7 +111,7 @@ describe('lenguaje de la carga (tarea 1.121)', function () {
         $freeCard = $dom->querySelector('[data-testid="offer-group-'.$free->id.'"]');
 
         expect($mineCard->getAttribute('class'))->toContain(AssignedSurface::SURFACE)
-            ->and(trim($mineCard->querySelector('[data-assigned-mark="mine"]')?->textContent ?? ''))->toBe('Asignado a ti')
+            ->and(trim($mineCard->querySelector('[data-assigned-mark="mine"]')?->textContent ?? ''))->toBe('Asignado a usted')
             ->and($theirCard->getAttribute('class'))->toContain('bg-assigned')->not->toContain(AssignedSurface::SURFACE)
             ->and($theirCard->querySelector('[data-testid="offer-taken"]')?->getAttribute('data-assigned-mark'))->toBe('taken')
             ->and($theirCard->textContent)->not->toContain('Óscar Nájera')
@@ -199,7 +199,7 @@ it('LV-03: un grupo sin salón dice «Sin salón» en la ficha y en el panel, no
     $page->call('open', $group->id);
 
     expect(offerText($page, '[data-testid="offer-drawer"]'))->toContain('Sin salón')->not->toContain('-2 h')
-        ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Te quedan 0 h y con este grupo tendrías 2 h de más.');
+        ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Le quedan 0 h y con este grupo tendría 2 h de más.');
 });
 
 it('SEL-21: con el parámetro encendido muestra su propio lugar («3 de 18»), «tu mejor lugar» por materia y «Asignado a ti»', function () {
@@ -212,8 +212,8 @@ it('SEL-21: con el parámetro encendido muestra su propio lugar («3 de 18»), �
     offerRank($second, $this->me, 1);
 
     $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')
-        ->assertSee('Asignado a ti')
-        ->assertSee('Tu mejor lugar')
+        ->assertSee('Asignado a usted')
+        ->assertSee('Su mejor lugar')
         ->assertSeeHtml('data-testid="offer-best-'.$subject->code.'"');
 
     expect(offerText($page, '[data-testid="offer-group-'.$first->id.'"] [data-testid="offer-position"]'))->toBe('3 de 2');
@@ -228,8 +228,8 @@ it('SEL-21: con el parámetro encendido el panel muestra solo SU desglose y nada
 
     $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')
         ->call('open', $group->id)
-        ->assertSee('Tu desglose')
-        ->assertSeeInOrder(['Criterio', 'Tuyo', 'Puntos'])
+        ->assertSee('Su desglose')
+        ->assertSeeInOrder(['Criterio', 'Suyo', 'Puntos'])
         ->assertSee('Preferente')
         ->assertSee('4.5')
         ->assertSeeHtml('data-testid="offer-remaining"');
@@ -248,8 +248,8 @@ it('SEL-21: con el parámetro encendido el panel de un docente sin evaluación d
     offerRank($ranked, $this->me, 1, ['evaluation' => null, 'flags' => ['sin_evaluacion', 'choque']]);
 
     Livewire::actingAs($this->user)->test('staffing::pages.offer')
-        ->call('open', $ranked->id)->assertSee('sin evaluación')->assertSee('Se empalma con tu horario')
-        ->call('open', $unranked->id)->assertSee('No estás en el ranking de este grupo.');
+        ->call('open', $ranked->id)->assertSee('sin evaluación')->assertSee('Se empalma con su horario')
+        ->call('open', $unranked->id)->assertSee('No está en el ranking de este grupo.');
 });
 
 it('HC-01: el panel dice con cuál de SUS grupos choca el grupo y a qué hora', function () {
@@ -265,7 +265,7 @@ it('HC-01: el panel dice con cuál de SUS grupos choca el grupo y a qué hora', 
 
     $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $offered->id);
 
-    expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Se empalma con tu horario A4 Ingeniería Económica, C1 Lu 8:00–10:00')
+    expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Se empalma con su horario A4 Ingeniería Económica, C1 Lu 8:00–10:00')
         ->and(offerText($page, '[data-testid="offer-group-'.$offered->id.'"] [data-testid="offer-marks"]'))->toBe('Choque');
 });
 
@@ -315,7 +315,7 @@ it('SEL-21: con el parámetro encendido, «Entre tus 3 primeros» cuenta exactam
 
     $page = Livewire::actingAs($this->user)->test('staffing::pages.offer');
 
-    expect(offerText($page, '[data-testid="offer-state-top"]'))->toBe('Entre tus 3 primeros 1');
+    expect(offerText($page, '[data-testid="offer-state-top"]'))->toBe('Entre sus 3 primeros 1');
 
     $page->set('state', 'top')->assertSee('TOP1')
         ->assertDontSee('SIN1')->assertDontSee('CHO1')->assertDontSee('NOD1')->assertDontSee('MIO1')->assertDontSee('LEJ1')
@@ -377,9 +377,9 @@ describe('SEL-21: sin su lugar en el ranking', function () {
 
         $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')
             ->assertSee('1-A')->assertSee('1C')->assertSee('1D')
-            ->assertSee('Asignado a ti')
-            ->assertDontSee('Tu mejor lugar')
-            ->assertDontSee('Entre tus 3 primeros')
+            ->assertSee('Asignado a usted')
+            ->assertDontSee('Su mejor lugar')
+            ->assertDontSee('Entre sus 3 primeros')
             ->assertDontSee('Sin lugar')
             ->assertDontSeeHtml('data-testid="offer-best-')
             ->assertDontSeeHtml('data-testid="offer-position"')
@@ -413,7 +413,7 @@ describe('SEL-21: sin su lugar en el ranking', function () {
 
         offerRanking(false);
 
-        $page->call('selectionChanged')->assertOk()->assertSee('TOP1')->assertSee('LEJ1')->assertDontSee('Entre tus 3 primeros');
+        $page->call('selectionChanged')->assertOk()->assertSee('TOP1')->assertSee('LEJ1')->assertDontSee('Entre sus 3 primeros');
     });
 
     it('por omisión el panel no muestra su lugar ni su desglose, y sí sus avisos, con cuál de sus grupos choca y sus horas', function () {
@@ -425,17 +425,17 @@ describe('SEL-21: sin su lugar en el ranking', function () {
         offerRank($offered, $this->colleague, 1);
 
         $page = Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $offered->id)
-            ->assertSee('Se empalma con tu horario')
+            ->assertSee('Se empalma con su horario')
             ->assertSee('No disponible')
-            ->assertDontSee('Tu lugar')
-            ->assertDontSee('Tu desglose')
+            ->assertDontSee('Su lugar')
+            ->assertDontSee('Su desglose')
             ->assertDontSee('Puntaje')
-            ->assertDontSee('No estás en el ranking')
+            ->assertDontSee('No está en el ranking')
             ->assertDontSeeHtml('data-testid="offer-place"')
             ->assertDontSeeHtml('data-testid="offer-breakdown"');
 
-        expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Se empalma con tu horario A4 Ingeniería Económica, C1 Lu 8:00–10:00')
-            ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Te quedan 8 h y con este grupo te quedarían 4 h.')
+        expect(offerText($page, '[data-testid="offer-clashes"]'))->toBe('Se empalma con su horario A4 Ingeniería Económica, C1 Lu 8:00–10:00')
+            ->and(offerText($page, '[data-testid="offer-remaining"]'))->toBe('Le quedan 8 h y con este grupo le quedarían 4 h.')
             ->and(offerText($page, '[data-testid="offer-drawer"]'))->not->toContain('2 de 2');
     });
 
@@ -444,7 +444,7 @@ describe('SEL-21: sin su lugar en el ranking', function () {
 
         Livewire::actingAs($this->user)->test('staffing::pages.offer')->call('open', $unranked->id)
             ->assertSee('Carrera dueña')
-            ->assertDontSee('No estás en el ranking')
+            ->assertDontSee('No está en el ranking')
             ->assertDontSeeHtml('data-testid="offer-place"');
     });
 });
@@ -482,7 +482,7 @@ describe('alcance', function () {
         $this->me->adscriptions()->delete();
         offerGroup($this->sc, $this->c2, ['code' => '1-A']);
 
-        Livewire::actingAs($this->user)->test('staffing::pages.offer')->assertSee('No estás asignado')->assertDontSee('1-A');
+        Livewire::actingAs($this->user)->test('staffing::pages.offer')->assertSee('No está asignado')->assertDontSee('1-A');
     });
 
     it('la ruta pide sesión y aparece en Carga académica solo para el docente (MN-05)', function () {

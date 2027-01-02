@@ -132,7 +132,7 @@ return [
         'Coffee Shop' => [
             'code' => 'CS', 'name' => null, 'category' => 'Comida',
             'departments' => [],
-            'photo' => 'Coffee-Shop.webp', 'description' => 'Puesto de café frente al gimnasio, donde puedes comprar café, matcha, paninis y otros snacks.', 'phone' => '+52 (656) 3308840', 'synonyms' => 'cafe comida', 'height' => 4,
+            'photo' => 'Coffee-Shop.webp', 'description' => 'Puesto de café frente al gimnasio, donde puede comprar café, matcha, paninis y otros snacks.', 'phone' => '+52 (656) 3308840', 'synonyms' => 'cafe comida', 'height' => 4,
         ],
     ],
     // Llave: nombre del espacio. De SPACE_INFO.

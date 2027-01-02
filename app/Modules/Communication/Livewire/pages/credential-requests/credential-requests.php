@@ -146,11 +146,11 @@ new #[Title('Solicitudes de credencial')] class extends Component
             'scheduleTime' => ['required', 'date_format:H:i'],
             'place' => ['required', 'string', 'max:200'],
         ], [
-            'scheduleDate.required' => 'Elige la fecha de la cita.',
+            'scheduleDate.required' => 'Elija la fecha de la cita.',
             'scheduleDate.date_format' => 'La fecha no es válida.',
-            'scheduleTime.required' => 'Elige la hora de la cita.',
+            'scheduleTime.required' => 'Elija la hora de la cita.',
             'scheduleTime.date_format' => 'La hora no es válida.',
-            'place.required' => 'Escribe el lugar de la cita.',
+            'place.required' => 'Escriba el lugar de la cita.',
         ]);
 
         $at = CarbonImmutable::createFromFormat('Y-m-d H:i', "{$this->scheduleDate} {$this->scheduleTime}", 'America/Ciudad_Juarez');
@@ -165,10 +165,10 @@ new #[Title('Solicitudes de credencial')] class extends Component
         $this->authorize('managePhotos', Student::class);
 
         $this->validate(['photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [
-            'photo.required' => 'Elige la foto.',
+            'photo.required' => 'Elija la foto.',
             'photo.mimes' => 'Solo jpg, png o webp.',
             'photo.max' => 'La foto pesa más de 10 MB.',
-            'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
+            'photo.uploaded' => 'No se pudo subir la foto. Revise que pese menos de 10 MB.',
         ]);
 
         $request = $this->current();
@@ -228,7 +228,7 @@ new #[Title('Solicitudes de credencial')] class extends Component
     {
         $this->authorizeManage();
 
-        $this->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Escribe el motivo del rechazo.']);
+        $this->validate(['reason' => ['required', 'string', 'max:500']], ['reason.required' => 'Escriba el motivo del rechazo.']);
 
         $this->run(fn (CredentialRequest $request) => $reject->handle($request, $this->reason, auth()->user()), 'Solicitud rechazada');
         $this->reset('showReject', 'reason');
@@ -261,8 +261,8 @@ new #[Title('Solicitudes de credencial')] class extends Component
             'repositionDays' => ['required', 'integer', 'min:0', 'max:3650'],
             'photoDays' => ['required', 'integer', 'min:0', 'max:3650'],
         ], [
-            'repositionDays.*' => 'Escribe un número de días entre 0 y 3650.',
-            'photoDays.*' => 'Escribe un número de días entre 0 y 3650.',
+            'repositionDays.*' => 'Escriba un número de días entre 0 y 3650.',
+            'photoDays.*' => 'Escriba un número de días entre 0 y 3650.',
         ]);
 
         $update->handle([

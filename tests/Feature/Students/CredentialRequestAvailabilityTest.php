@@ -26,7 +26,7 @@ test('CO-07: el plazo cuenta desde la última entregada; 0 es sin límite; el me
 
     $availability = CredentialRequestRules::availability($student, $now);
 
-    expect($availability['reposition'])->toBe('Podrás pedirla desde el 29 de junio de 2027.')
+    expect($availability['reposition'])->toBe('Podrá pedirla desde el 29 de junio de 2027.')
         ->and($availability['photo'])->toBeNull()
         ->and(CredentialRequestRules::availability($student, $now->addDays(121))['reposition'])->toBeNull();
 });
@@ -37,7 +37,7 @@ test('CO-07: una abierta del mismo tipo bloquea ese tipo y no el otro', function
     CredentialRequest::factory()->for($student)->create(['wants_reposition' => true, 'wants_photo' => false, 'status' => CredentialRequestStatus::Citada]);
 
     expect(CredentialRequestRules::availability($student, CarbonImmutable::now()))
-        ->toBe(['reposition' => 'Ya tienes una abierta.', 'photo' => null]);
+        ->toBe(['reposition' => 'Ya tiene una abierta.', 'photo' => null]);
 });
 
 test('CO-07: el plazo es por día calendario de Ciudad Juárez: se puede pedir desde las 00:00 del día, no desde la hora de la entrega', function () {
@@ -48,6 +48,6 @@ test('CO-07: el plazo es por día calendario de Ciudad Juárez: se puede pedir d
     CredentialRequest::factory()->for($student)->delivered($delivered)->create(['wants_reposition' => true, 'wants_photo' => false]);
 
     expect(CredentialRequestRules::availability($student, CarbonImmutable::parse('2027-03-01 23:59', 'America/Ciudad_Juarez'))['reposition'])
-        ->toBe('Podrás pedirla desde el 2 de marzo de 2027.')
+        ->toBe('Podrá pedirla desde el 2 de marzo de 2027.')
         ->and(CredentialRequestRules::availability($student, CarbonImmutable::parse('2027-03-02 00:00', 'America/Ciudad_Juarez'))['reposition'])->toBeNull();
 });

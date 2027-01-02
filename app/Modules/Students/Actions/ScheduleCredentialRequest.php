@@ -21,7 +21,7 @@ final class ScheduleCredentialRequest
         $place = trim($place);
 
         if ($place === '') {
-            throw ValidationException::withMessages(['place' => 'Escribe el lugar de la cita.']);
+            throw ValidationException::withMessages(['place' => 'Escriba el lugar de la cita.']);
         }
 
         if ($at->lt(now())) {

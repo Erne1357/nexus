@@ -71,7 +71,7 @@ final class SetFixedSelectionOrder
             $withHead = array_values(array_filter($turns, fn (array $turn): bool => in_array($turn['teacher']->getKey(), $heads, true)));
 
             if ($withHead !== []) {
-                throw ValidationException::withMessages(['turns' => array_map(fn (array $turn): string => "{$turn['teacher']->name} lo carga el jefe (SEL-27): no lleva turno; quítalo del orden o cambia su ficha a «Elige en su turno» o «Según su plaza».", $withHead)]);
+                throw ValidationException::withMessages(['turns' => array_map(fn (array $turn): string => "{$turn['teacher']->name} lo carga el jefe (SEL-27): no lleva turno; quítelo del orden o cambie su ficha a «Elige en su turno» o «Según su plaza».", $withHead)]);
             }
 
             $before = $selection->entries()->whereNotNull('teacher_id')->pluck('teacher_id')->all();
@@ -134,7 +134,7 @@ final class SetFixedSelectionOrder
         }
 
         if ($weekdays === [] || array_diff($weekdays, [1, 2, 3, 4, 5, 6, 7]) !== []) {
-            $errors[] = 'Elige al menos un día de la semana válido para la ronda extra.';
+            $errors[] = 'Elija al menos un día de la semana válido para la ronda extra.';
         }
 
         if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $windowStarts) !== 1 || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $windowEnds) !== 1 || $windowStarts >= $windowEnds) {

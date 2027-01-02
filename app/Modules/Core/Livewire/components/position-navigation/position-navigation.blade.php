@@ -64,7 +64,7 @@
                     type="search"
                     autocomplete="off"
                     aria-label="Buscar en el menú"
-                    placeholder="Busca una pantalla…"
+                    placeholder="Busque una pantalla…"
                     x-model="query"
                     x-on:keydown.enter.prevent="openFirst()"
                     class="min-w-0 flex-1 bg-transparent text-base text-base-content caret-primary outline-none placeholder:text-secondary-muted [&::-webkit-search-cancel-button]:hidden"

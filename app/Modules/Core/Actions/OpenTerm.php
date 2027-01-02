@@ -39,7 +39,7 @@ final class OpenTerm
      */
     public function handle(Term $term, Modality $modality): array
     {
-        $openedBy = $this->auth->guard()->id() ?? throw new AuthorizationException('Inicia sesión para abrir el periodo.');
+        $openedBy = $this->auth->guard()->id() ?? throw new AuthorizationException('Inicie sesión para abrir el periodo.');
 
         return DB::transaction(function () use ($term, $modality, $openedBy): array {
             $current = Modality::withTrashed()->sharedLock()->findOrFail($modality->getKey());

@@ -235,7 +235,7 @@ new #[Title('Importaciones')] class extends Component
         $definition = $templates->get($this->template);
 
         if ($definition->requiresCampus() && $this->importCampus($context) === null) {
-            $this->addError('campusCode', 'Elige el campus al que pertenece el archivo.');
+            $this->addError('campusCode', 'Elija el campus al que pertenece el archivo.');
 
             return;
         }
@@ -298,7 +298,7 @@ new #[Title('Importaciones')] class extends Component
         ]);
 
         if ($this->file->getFilename() !== $this->readFile) {
-            $this->addError('file', 'El archivo cambió después de revisar sus columnas: vuelve al paso 1 y revísalas otra vez.');
+            $this->addError('file', 'El archivo cambió después de revisar sus columnas: vuelva al paso 1 y revíselas otra vez.');
 
             return;
         }
@@ -427,7 +427,7 @@ new #[Title('Importaciones')] class extends Component
             $missing = $batches->missingSummary($batch, $template, new ImportContext($context->user(), $batch->campus))['missing'];
 
             if ($confirmedMissing === null || $missing > $confirmedMissing) {
-                $this->error('Revisa los que se desactivan', e("Ahora son {$missing} registros que no vienen en el archivo: revisa la lista y vuelve a aplicar."));
+                $this->error('Revise los que se desactivan', e("Ahora son {$missing} registros que no vienen en el archivo: revise la lista y vuelva a aplicar."));
 
                 return;
             }
@@ -506,9 +506,9 @@ new #[Title('Importaciones')] class extends Component
     protected function messages(): array
     {
         return [
-            'template.required' => 'Elige una plantilla de importación.',
-            'file.required' => 'Elige el archivo que exportaste del SII.',
-            'file.file' => 'Elige el archivo que exportaste del SII.',
+            'template.required' => 'Elija una plantilla de importación.',
+            'file.required' => 'Elija el archivo que exportó del SII.',
+            'file.file' => 'Elija el archivo que exportó del SII.',
             'file.extensions' => 'El archivo debe ser .xlsx, .csv o .txt.',
             'assignments.*.in' => 'El archivo no tiene esa columna.',
         ];
@@ -573,7 +573,7 @@ new #[Title('Importaciones')] class extends Component
         return [
             'template' => ['required', 'string', function (string $attribute, mixed $value, Closure $fail) use ($templates): void {
                 if (! $templates->has($value)) {
-                    $fail('Elige una plantilla de importación.');
+                    $fail('Elija una plantilla de importación.');
                 }
             }],
             'file' => ['required', 'file', 'extensions:xlsx,csv,txt'],
@@ -611,12 +611,12 @@ new #[Title('Importaciones')] class extends Component
         if ($batch->deactivate_missing) {
             return [
                 'title' => $title,
-                'description' => "{$stopped} Lo escrito se queda. Como se eligió desactivar los que no vienen en el archivo, no se reanuda: márcalo como fallido y vuelve a subir el archivo.",
+                'description' => "{$stopped} Lo escrito se queda. Como se eligió desactivar los que no vienen en el archivo, no se reanuda: márquelo como fallido y vuelva a subir el archivo.",
                 'action' => ! $canApply ? null : [
                     'label' => 'Marcar como fallido',
                     'icon' => 'o-x-circle',
                     'title' => '¿Marcar como fallido?',
-                    'message' => 'El lote queda fallido y lo que alcanzó a escribirse se queda. Para terminar, vuelve a subir el archivo y revisa otra vez cuáles se desactivan.',
+                    'message' => 'El lote queda fallido y lo que alcanzó a escribirse se queda. Para terminar, vuelva a subir el archivo y revise otra vez cuáles se desactivan.',
                     'tone' => 'error',
                 ],
             ];
@@ -629,7 +629,7 @@ new #[Title('Importaciones')] class extends Component
                 'label' => 'Reanudar la aplicación',
                 'icon' => 'o-play',
                 'title' => '¿Reanudar la aplicación?',
-                'message' => "Se escriben en {$template} las filas que faltan; las ya escritas no se repiten. El lote sigue siendo de quien lo empezó a aplicar, y tú quedas en la bitácora como quien lo reanudó.",
+                'message' => "Se escriben en {$template} las filas que faltan; las ya escritas no se repiten. El lote sigue siendo de quien lo empezó a aplicar, y usted queda en la bitácora como quien lo reanudó.",
                 'tone' => 'warning',
             ],
         ];
@@ -645,7 +645,7 @@ new #[Title('Importaciones')] class extends Component
             ApplyQueuedBatch::dispatch($batch, $user, $confirmedMissing);
         } catch (Throwable $exception) {
             report($exception);
-            $this->error('La cola no respondió', 'El lote sigue validado: intenta aplicarlo otra vez en un momento.');
+            $this->error('La cola no respondió', 'El lote sigue validado: intente aplicarlo otra vez en un momento.');
 
             return;
         }
@@ -672,7 +672,7 @@ new #[Title('Importaciones')] class extends Component
             ValidateQueuedBatch::dispatch($batch);
         } catch (Throwable $exception) {
             report($exception);
-            $this->error('La cola no respondió', 'El archivo quedó subido: usa «Validar de nuevo» en un momento.');
+            $this->error('La cola no respondió', 'El archivo quedó subido: use «Validar de nuevo» en un momento.');
         }
     }
 

@@ -183,7 +183,7 @@ it('RA-10: con un grupo cambiado, cancelar se rechaza con cuántos y la carga si
     $this->session->update(['day' => 3]);
 
     expect(fn () => app(CancelReanalysis::class)->handle($this->load->fresh(), cancelReanalysisHead()))->toThrow(
-        fn (ValidationException $e) => expect($e->errors()['status'])->toBe(['Ya cambiaste 1 grupo desde la versión 1: ciérralo y publica la versión 2.']),
+        fn (ValidationException $e) => expect($e->errors()['status'])->toBe(['Usted ya cambió 1 grupo desde la versión 1: ciérrelo y publique la versión 2.']),
     );
 
     expect($this->load->fresh()->status)->toBe(LoadStatus::Reanalysis)
@@ -195,7 +195,7 @@ it('RA-10: cambiar el docente o quitar un grupo cuenta como cambio', function (C
     $change($this);
 
     expect(fn () => app(CancelReanalysis::class)->handle($this->load->fresh(), $this->admin))->toThrow(
-        fn (ValidationException $e) => expect($e->errors()['status'][0])->toContain("Ya cambiaste {$groups} grupo"),
+        fn (ValidationException $e) => expect($e->errors()['status'][0])->toContain("Usted ya cambió {$groups} grupo"),
     );
 })->with([
     'otro docente' => [fn ($t) => $t->taught->update(['teacher_id' => cancelReanalysisTeacher()->id]), 1],
@@ -218,7 +218,7 @@ it('RA-10: la comparación es estricta: cambiar el tipo de una sesión impide ca
         ->and(app(ReanalysisChangesQuery::class)->changedGroups($this->load->fresh()))->toBe(1);
 
     expect(fn () => app(CancelReanalysis::class)->handle($this->load->fresh(), cancelReanalysisHead()))->toThrow(
-        fn (ValidationException $e) => expect($e->errors()['status'])->toBe(['Ya cambiaste 1 grupo desde la versión 1: ciérralo y publica la versión 2.']),
+        fn (ValidationException $e) => expect($e->errors()['status'])->toBe(['Usted ya cambió 1 grupo desde la versión 1: ciérrelo y publique la versión 2.']),
     );
     expect($this->load->fresh()->status)->toBe(LoadStatus::Reanalysis);
 });
@@ -236,7 +236,7 @@ it('RA-10: cambiar la justificación de un grupo sin docente o sin salón impide
 
     expect(app(ReanalysisChangesQuery::class)->changedGroups($this->load->fresh()))->toBe(1);
     expect(fn () => app(CancelReanalysis::class)->handle($this->load->fresh(), cancelReanalysisHead()))->toThrow(
-        fn (ValidationException $e) => expect($e->errors()['status'][0])->toContain('Ya cambiaste 1 grupo'),
+        fn (ValidationException $e) => expect($e->errors()['status'][0])->toContain('Usted ya cambió 1 grupo'),
     );
 });
 

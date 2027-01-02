@@ -11,8 +11,8 @@
 @if ($detail === null)
     <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="rule-detail-empty">
         <x-icon name="o-cursor-arrow-rays" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
-        <p class="font-semibold">Elige una regla</p>
-        <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Verás su estado, sus parámetros y las excepciones por departamento.</p>
+        <p class="font-semibold">Elija una regla</p>
+        <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Verá su estado, sus parámetros y las excepciones por departamento.</p>
     </div>
 @else
     <article class="space-y-5 pb-5" data-testid="rule-detail">
@@ -45,7 +45,7 @@
                                 $locked = ! in_array($option, $detail->allowedStates, true);
                             @endphp
                             <button type="button" wire:click="pickState('{{ $option->value }}')" @class(['btn btn-sm join-item max-md:min-h-11', 'btn-active' => $shownState === $option->value, 'opacity-60' => $locked])
-                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" title="Tiene candado: toca para ver por qué" @endif data-testid="state-{{ $option->value }}">
+                                aria-pressed="{{ $shownState === $option->value ? 'true' : 'false' }}" @if ($locked) data-locked="true" title="Tiene candado: toque para ver por qué" @endif data-testid="state-{{ $option->value }}">
                                 @if ($locked)<x-icon name="o-lock-closed" class="h-3.5 w-3.5" aria-hidden="true" />@endif{{ $option->label() }}
                             </button>
                         @endforeach

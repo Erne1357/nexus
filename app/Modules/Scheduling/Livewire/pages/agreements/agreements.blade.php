@@ -91,7 +91,7 @@
                 @if ($detail === null)
                     <div class="m-auto grid justify-items-center gap-2 p-6 text-neutral">
                         <x-icon name="o-arrows-right-left" class="h-5 w-5" />
-                        <span>Elige un acuerdo de la lista.</span>
+                        <span>Elija un acuerdo de la lista.</span>
                     </div>
                 @else
                     @include('scheduling::agreements.detail')

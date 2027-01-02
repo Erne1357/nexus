@@ -134,7 +134,7 @@ describe('CV15: abrir', function () {
         Livewire::actingAs($this->admin)->test('catalog-validation::pages.progress')
             ->call('startOpening')
             ->assertSeeHtml('data-testid="open-blocked-subjects"')
-            ->assertSee('Nombra al jefe de Servicios Escolares antes de abrir materias, planes y carreras')
+            ->assertSee('Nombre al jefe de Servicios Escolares antes de abrir materias, planes y carreras')
             ->assertDontSeeHtml('data-testid="open-blocked-teachers"')
             ->set('toOpen', ['subjects'])
             ->call('openValidation')
@@ -509,10 +509,10 @@ describe('CV15: avance, Inicio y avisos', function () {
 
     it('CV-S13: Inicio le dice al jefe de Servicios Escolares sus catálogos por validar, y al jefe académico solo los suyos', function () {
         actingAsRole($this->escolares, Role::JefeDepartamento);
-        Livewire::test('core::pages.home')->assertSee('Tienes 3 catálogos por validar');
+        Livewire::test('core::pages.home')->assertSee('Tiene 3 catálogos por validar');
 
         actingAsRole($this->jefe, Role::JefeDepartamento);
-        Livewire::test('core::pages.home')->assertSee('Tienes 2 catálogos por validar');
+        Livewire::test('core::pages.home')->assertSee('Tiene 2 catálogos por validar');
     });
 
     it('CV-S13: al admin le cuenta a Servicios Escolares como un departamento más; a Subdirección, no (CV-S1)', function () {

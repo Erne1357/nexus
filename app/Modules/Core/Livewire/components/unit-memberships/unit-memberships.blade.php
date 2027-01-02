@@ -25,7 +25,7 @@
     @if ($mayManage)
         <form wire:submit="add" class="mt-3 flex flex-wrap items-end gap-2" data-testid="membership-add">
             <div class="min-w-0 flex-1">
-                <x-select label="Agregar unidad" name="unitId" wire:model="unitId" :options="$unitOptions" placeholder="Elige" data-testid="membership-unit" />
+                <x-select label="Agregar unidad" name="unitId" wire:model="unitId" :options="$unitOptions" placeholder="Elija" data-testid="membership-unit" />
             </div>
             <x-button label="Agregar" type="submit" icon="o-plus" class="btn-outline max-md:h-11" spinner="add" data-testid="membership-add-submit" />
         </form>

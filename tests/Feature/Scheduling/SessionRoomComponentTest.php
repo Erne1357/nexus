@@ -86,7 +86,7 @@ it('HC-10: un salón de otro departamento cambia el botón a «Asignar y pedir p
         ->assertSee('De Metal-Mecánica')
         ->assertSeeHtml('data-room="MM-L2" data-asks-loan="1"')
         ->assertSeeHtml('data-room="CC-05" data-asks-loan="0"')
-        ->assertSee('Si eliges MM-L2, la sesión se guarda y queda marcada:')
+        ->assertSee('Si elige MM-L2, la sesión se guarda y queda marcada:')
         ->call('assign', $this->foreign->id)
         ->assertHasNoErrors()
         ->assertSee('Préstamo pendiente');

@@ -16,10 +16,10 @@ final class CredentialRequestRules
 {
     public const string TIMEZONE = 'America/Ciudad_Juarez';
 
-    public const string OPEN_MESSAGE = 'Ya tienes una abierta.';
+    public const string OPEN_MESSAGE = 'Ya tiene una abierta.';
 
     /**
-     * CO-07: por tipo, null si el alumno puede pedirlo, o el motivo en español: «Ya tienes una abierta.» o «Podrás
+     * CO-07: por tipo, null si el alumno puede pedirlo, o el motivo en español: «Ya tiene una abierta.» o «Podrás
      * pedirla desde el 12 de mayo de 2027.» (el plazo del tipo contado desde su última solicitud entregada; 0 es sin
      * límite).
      *
@@ -71,7 +71,7 @@ final class CredentialRequestRules
         $from = CarbonImmutable::parse($last)->setTimezone(self::TIMEZONE)->startOfDay()->addDays($days);
 
         return $from->greaterThan($now)
-            ? 'Podrás pedirla desde el '.$from->locale('es')->isoFormat('D [de] MMMM [de] YYYY').'.'
+            ? 'Podrá pedirla desde el '.$from->locale('es')->isoFormat('D [de] MMMM [de] YYYY').'.'
             : null;
     }
 }

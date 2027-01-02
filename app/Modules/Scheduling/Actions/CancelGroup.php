@@ -65,7 +65,7 @@ final class CancelGroup
             $this->editability->ensure($group, 'grupos', $key);
 
             if ($group->teacher_id !== null) {
-                throw ValidationException::withMessages([$key => "El grupo {$group->code} tiene docente: quítalo antes de cancelarlo."]);
+                throw ValidationException::withMessages([$key => "El grupo {$group->code} tiene docente: quítelo antes de cancelarlo."]);
             }
 
             $veto = new GroupsCancelling([$group->getKey() => SessionRules::label($group)]);

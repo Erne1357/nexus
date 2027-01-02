@@ -55,7 +55,7 @@
             <button type="button" class="btn btn-primary btn-disabled max-md:h-11" aria-disabled="true" aria-describedby="accept-why" tabindex="0" data-testid="run-accept-disabled">
                 <x-icon name="o-check" class="h-4 w-4" aria-hidden="true" />Aceptar corrida
             </button>
-            <span id="accept-why" class="flex items-center gap-1 text-xs text-neutral"><x-icon name="o-lock-closed" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Se está aplicando: espera a que termine.</span>
+            <span id="accept-why" class="flex items-center gap-1 text-xs text-neutral"><x-icon name="o-lock-closed" class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Se está aplicando: espere a que termine.</span>
         </span>
     @endif
 

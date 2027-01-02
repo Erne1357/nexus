@@ -31,7 +31,7 @@ final class LoadObservationResolved extends NexusNotification
     public function message(object $notifiable): NotificationMessage
     {
         return new NotificationMessage(
-            title: 'Atendieron tu observación',
+            title: 'Atendieron su observación',
             body: "{$this->subjectName} · {$this->resolverName}",
             icon: 'o-check-circle',
             route: 'staffing.validation.career',

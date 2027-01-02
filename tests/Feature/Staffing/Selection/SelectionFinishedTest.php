@@ -229,9 +229,9 @@ it('SEL-14: en «Oferta», el docente sin resolver confirma su carga con el mism
 
     Livewire::actingAs($this->dos->user)->test('staffing::pages.offer')
         ->assertSeeHtml('data-testid="selection-confirm"')
-        ->assertSee('Quedaste sin resolver')
+        ->assertSee('Quedó sin resolver')
         ->set('showFinish', true)
-        ->assertSee('¿Confirmar tu carga?')
+        ->assertSee('¿Confirmar su carga?')
         ->assertSeeHtml('data-testid="selection-confirm-submit"')
         ->call('confirm')
         ->assertHasNoErrors()
@@ -262,7 +262,7 @@ it('decisión 8: un JPD que también está en la cola ve la selección terminada
     $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer');
 
     $page->assertSee('1 sin resolver')
-        ->assertSee('Asignas o quitas el docente de cualquier grupo.')
+        ->assertSee('Usted asigna o quita el docente de cualquier grupo.')
         ->assertDontSee('Solo consulta: los cambios los hacen');
 
     Livewire::actingAs($this->uno->user)->test('staffing::components.selection-group-drawer', ['selectionId' => $this->world->selection->id])

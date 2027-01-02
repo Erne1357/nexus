@@ -32,7 +32,7 @@ final class RefreshMailToken
             $fresh = MailConnection::query()->whereKey($connection->getKey())->lockForUpdate()->first();
 
             if ($fresh === null) {
-                return new MicrosoftGraphError('No hay una cuenta de envío conectada: conéctala en Configuración → Correos y colas.');
+                return new MicrosoftGraphError('No hay una cuenta de envío conectada: conéctela en Configuración → Correos y colas.');
             }
 
             if ($fresh->expired_at !== null) {
@@ -88,6 +88,6 @@ final class RefreshMailToken
 
     private static function expired(MailConnection $connection): MicrosoftGraphError
     {
-        return new MicrosoftGraphError("La conexión de la cuenta de envío {$connection->account_email} venció. Reconecta la cuenta de envío en Configuración → Correos y colas.");
+        return new MicrosoftGraphError("La conexión de la cuenta de envío {$connection->account_email} venció. Reconecte la cuenta de envío en Configuración → Correos y colas.");
     }
 }

@@ -76,7 +76,7 @@ final class UpdateProposalItem
     {
         return $this->change($item, $actor, function (ProposalItem $locked) use ($actor): array {
             if ($locked->campus === null || ($locked->campus->is_active && ! $locked->campus->trashed())) {
-                throw ValidationException::withMessages(['item' => ($locked->campus?->code ?? 'La fila').' está activo: corrige la fila como siempre.']);
+                throw ValidationException::withMessages(['item' => ($locked->campus?->code ?? 'La fila').' está activo: corrija la fila como siempre.']);
             }
 
             return $this->withCapture($locked, ['requested_groups' => 0, 'package_groups' => 0], $actor);
@@ -111,11 +111,11 @@ final class UpdateProposalItem
                     $state = $this->forecasts->stateFor($locked, $forecast, $settings);
 
                     if ($state->state === SuggestionState::Changed) {
-                        throw ValidationException::withMessages(['item' => 'La proyección cambió después de corregirla: usa «Usar N» para tomar lo que sugiere ahora.']);
+                        throw ValidationException::withMessages(['item' => 'La proyección cambió después de corregirla: use «Usar N» para tomar lo que sugiere ahora.']);
                     }
 
                     if ($forecast === null || $state->state === SuggestionState::None) {
-                        throw ValidationException::withMessages(['item' => 'Ya no hay proyección de esta materia: corrígela en el panel.']);
+                        throw ValidationException::withMessages(['item' => 'Ya no hay proyección de esta materia: corríjala en el panel.']);
                     }
 
                     if ($state->state === SuggestionState::Suggested) {
@@ -125,7 +125,7 @@ final class UpdateProposalItem
                     $groups = $state->effectiveGroups ?? $forecast->suggested_groups;
 
                     if ($groups > ProposalItemRules::MAX_REQUESTED_GROUPS) {
-                        throw ValidationException::withMessages(['item' => 'Con los grupos de paquetes pasaría de '.ProposalItemRules::MAX_REQUESTED_GROUPS.' grupos: cambia los paquetes.']);
+                        throw ValidationException::withMessages(['item' => 'Con los grupos de paquetes pasaría de '.ProposalItemRules::MAX_REQUESTED_GROUPS.' grupos: cambie los paquetes.']);
                     }
 
                     $valuesChanged = $locked->expected_students !== $forecast->expected_students || $locked->requested_groups !== $groups;
@@ -229,7 +229,7 @@ final class UpdateProposalItem
             $values = $data($item);
 
             if (isset($values['requested_groups']) && ! array_key_exists('package_groups', $values) && $values['requested_groups'] < $item->package_groups) {
-                throw ValidationException::withMessages(['requested_groups' => "{$item->package_groups} grupos salen de paquetes; cambia los paquetes para bajarlos."]);
+                throw ValidationException::withMessages(['requested_groups' => "{$item->package_groups} grupos salen de paquetes; cambie los paquetes para bajarlos."]);
             }
 
             $old = $item->only(array_keys($values));

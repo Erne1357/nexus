@@ -95,7 +95,7 @@ it('deja cerrar una carga completa', function () {
 it('HC-15: veta cerrar con un grupo con choques duros, calculados en ese momento', function () {
     closingGroup(room: closingRoom(capacity: 20));
 
-    expect(closingVeto()->reasons())->toBe(['HC-15: 1 grupo tiene choques duros: corrígelo en el editor de horarios.']);
+    expect(closingVeto()->reasons())->toBe(['HC-15: 1 grupo tiene choques duros: corríjalo en el editor de horarios.']);
 });
 
 it('RC-01 (C7): con HC-12 de fábrica en Avisa no veta cerrar ni publicar; en Bloquea, sí (HC-15)', function () {
@@ -109,7 +109,7 @@ it('RC-01 (C7): con HC-12 de fábrica en Avisa no veta cerrar ni publicar; en Bl
     RuleSetting::factory()->create(['rule' => 'HC-12', 'state' => RuleState::Blocks]); // C7: de fábrica HC-12 solo avisa
     app()->forgetInstance(RuleConfig::class);
 
-    expect(closingVeto()->reasons())->toBe(['HC-15: 1 grupo tiene choques duros: corrígelo en el editor de horarios.']);
+    expect(closingVeto()->reasons())->toBe(['HC-15: 1 grupo tiene choques duros: corríjalo en el editor de horarios.']);
 });
 
 it('HC-15: veta cerrar con grupos sin horario', function () {
@@ -147,7 +147,7 @@ it('HC-15: veta cerrar con un docente dado de baja, aunque el grupo tenga justif
     closingGroup(teacher: $deleted);
     $deleted->delete();
 
-    expect(closingVeto()->reasons())->toBe(['HC-15: 2 grupos tienen un docente dado de baja: asígnales otro.']);
+    expect(closingVeto()->reasons())->toBe(['HC-15: 2 grupos tienen un docente dado de baja: asígneles otro.']);
 });
 
 it('M1: cuenta los grupos de la carga en cualquier campus de su modalidad', function () {

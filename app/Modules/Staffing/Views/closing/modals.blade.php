@@ -44,7 +44,7 @@
     <div class="space-y-4" x-data="{ filled: false }" x-init="$watch(() => $wire.showReopen, () => filled = false)">
         @if ($load)
             <p class="text-sm">
-                {{ $returning ? "La carga regresa a {$destination} con tus comentarios y la jefatura del departamento la corrige." : "La carga regresa a {$destination} y la jefatura del departamento vuelve a editarla." }}
+                {{ $returning ? "La carga regresa a {$destination} con sus comentarios y la jefatura del departamento la corrige." : "La carga regresa a {$destination} y la jefatura del departamento vuelve a editarla." }}
                 @if ($load->status === \App\Modules\AcademicLoad\Enums\LoadStatus::Published || $reopenTo === \App\Modules\AcademicLoad\Enums\LoadStatus::Reanalysis)
                     Mientras tanto se sigue viendo la versión publicada{{ $load->current_version > 0 ? ' (v'.$load->current_version.')' : '' }}.
                 @endif
@@ -52,7 +52,7 @@
         @endif
         <x-textarea :label="$returning ? 'Comentarios' : 'Motivo'" wire:model="reopenReason" rows="4" x-on:input="filled = $event.target.value.trim() !== ''" data-testid="reopen-reason" />
         <div class="modal-action mt-0 flex-wrap items-center">
-            <p class="me-auto text-sm text-neutral" x-show="! filled">{{ $returning ? 'Escribe tus comentarios para regresarla.' : 'Escribe el motivo para reabrirla.' }}</p>
+            <p class="me-auto text-sm text-neutral" x-show="! filled">{{ $returning ? 'Escriba sus comentarios para regresarla.' : 'Escriba el motivo para reabrirla.' }}</p>
             <x-button label="Cancelar" class="btn-ghost" @click="$wire.showReopen = false" />
             <x-button :label="$returning ? 'Regresar con comentarios' : 'Reabrir carga'" :icon="$returning ? 'o-arrow-uturn-left' : 'o-lock-open'" class="btn-primary" wire:click="reopen" spinner="reopen" x-bind:disabled="! filled" data-testid="confirm-reopen" />
         </div>

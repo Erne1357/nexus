@@ -93,7 +93,7 @@ final class SuggestionBatch
         foreach ($suggestions as $index => $one) {
             foreach (array_slice($suggestions, $index + 1) as $other) {
                 if (($reason = self::clash($one, $other, $placements)) !== null) {
-                    return "«{$one->title}» y «{$other->title}»: {$reason}. Aplica una y revisa la otra con las sugerencias de ahora.";
+                    return "«{$one->title}» y «{$other->title}»: {$reason}. Aplique una y revise la otra con las sugerencias de ahora.";
                 }
             }
         }
@@ -146,7 +146,7 @@ final class SuggestionBatch
                 : "El grupo {$code} se cancela y pierde su horario: ".self::listed($sessions).'.';
         }
 
-        $lines[] = 'Cada una se aplica por separado: si una ya no se puede, se aplican las demás y te dice cuál no.';
+        $lines[] = 'Cada una se aplica por separado: si una ya no se puede, se aplican las demás y le dice cuál no.';
 
         return implode(' ', $lines);
     }

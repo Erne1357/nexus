@@ -207,7 +207,7 @@ final class PublishSelection
 
         if ($requireStart && ($selection->starts_at === null || ! $selection->starts_at->isFuture())) {
             $reasons[] = $selection->hasFixedOrder()
-                ? 'El primer turno del orden fijo ya pasó: vuelve a cargar el orden del departamento con fechas nuevas (SEL-22).'
+                ? 'El primer turno del orden fijo ya pasó: vuelva a cargar el orden del departamento con fechas nuevas (SEL-22).'
                 : 'La fecha de inicio debe estar en el futuro.';
         }
 
@@ -224,12 +224,12 @@ final class PublishSelection
                 ->whereHas('teacher', fn (Builder $teacher) => $teacher->where('loaded_by_head', true))->orderBy('position')->get();
 
             foreach ($listed as $entry) {
-                $reasons[] = "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelve a cargar el orden sin él o cambia su ficha a «Elige en su turno» o «Según su plaza».";
+                $reasons[] = "{$entry->teacher?->name} tiene turno en el orden fijo del departamento (SEL-22) y su ficha dice que lo carga el jefe (SEL-27): vuelva a cargar el orden sin él o cambie su ficha a «Elige en su turno» o «Según su plaza».";
             }
         }
 
         if ($unresolved > 0) {
-            $reasons[] = "Hay {$unresolved} nombres sin empatar con un docente: resuélvelos o descártalos.";
+            $reasons[] = "Hay {$unresolved} nombres sin empatar con un docente: resuélvalos o descártelos.";
         }
 
         $loads = $selection->loads()->with('department')->get();

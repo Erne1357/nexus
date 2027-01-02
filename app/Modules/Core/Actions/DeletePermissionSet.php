@@ -38,7 +38,7 @@ final class DeletePermissionSet
             if ($positions !== []) {
                 $names = implode(', ', array_map(fn (Role $role): string => $role->listLabel(), $positions));
 
-                throw ValidationException::withMessages(['permission_set' => "Quita «{$set->name}» de los puestos que lo tienen antes de borrarlo: {$names}."]);
+                throw ValidationException::withMessages(['permission_set' => "Quite «{$set->name}» de los puestos que lo tienen antes de borrarlo: {$names}."]);
             }
 
             $old = ['name' => $set->name, 'permissions' => $this->rules->keysOf($set)];

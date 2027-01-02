@@ -41,7 +41,7 @@
     @if ($over > 0)
         <div role="alert" class="flex items-start gap-2 rounded-field border border-error/40 bg-error/10 px-3 py-2 text-sm text-error" data-testid="quotas-over">
             <x-icon name="o-x-circle" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span class="text-base-content"><b class="font-mono">HC-07</b> La suma de lugares por carrera{{ $proposed > 0 ? ', con los que apartan las propuestas,' : '' }} no puede pasar la capacidad del grupo (<span class="font-mono">{{ $capacity }}</span>). Quita <span class="font-mono">{{ $over }}</span> {{ $over === 1 ? 'lugar' : 'lugares' }}.</span>
+            <span class="text-base-content"><b class="font-mono">HC-07</b> La suma de lugares por carrera{{ $proposed > 0 ? ', con los que apartan las propuestas,' : '' }} no puede pasar la capacidad del grupo (<span class="font-mono">{{ $capacity }}</span>). Quite <span class="font-mono">{{ $over }}</span> {{ $over === 1 ? 'lugar' : 'lugares' }}.</span>
         </div>
     @endif
 
@@ -77,7 +77,7 @@
                         <x-core::status-badge tone="success" label="Aceptado" />
                     @elseif ($proposedRow)
                         <x-core::status-badge tone="warning" :label="'Propuesto · aparta '.$row['seats'].($row['seats'] === 1 ? ' lugar' : ' lugares')" />
-                        <small>Espera al jefe de {{ $row['decides']['name'] }}.</small>
+                        <small>Espere al jefe de {{ $row['decides']['name'] }}.</small>
                         @if ($row['edited'] && $canManage)
                             <button type="button" wire:click="changeProposal('{{ $row['career_id'] }}')" class="btn btn-xs btn-outline">Cambiar lugares (se propone de nuevo)</button>
                         @endif
@@ -96,7 +96,7 @@
         <b>Agregar carrera</b>
         <div class="flex flex-wrap items-end gap-3">
             <div class="min-w-44 flex-1">
-                <x-select label="Carrera" wire:model.live="newCareer" :options="$options" placeholder="Elige una carrera" :disabled="! $canManage || ! $hasAddable" omit-error />
+                <x-select label="Carrera" wire:model.live="newCareer" :options="$options" placeholder="Elija una carrera" :disabled="! $canManage || ! $hasAddable" omit-error />
             </div>
             <div>
                 <x-input label="Lugares" wire:model.live="newSeats" type="number" min="1" max="{{ $maxSeats }}" inputmode="numeric" class="w-24 text-right font-mono" :disabled="! $canManage" omit-error />
@@ -123,7 +123,7 @@
         @if ($reason)
             <span class="me-auto flex min-w-0 items-start gap-1.5 text-sm text-neutral" data-testid="quotas-reason"><x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{{ $reason }}</span>
         @elseif ($over > 0)
-            <span class="me-auto flex items-center gap-1.5 text-sm text-error"><x-icon name="o-x-circle" class="h-4 w-4" aria-hidden="true" />Corrige los lugares para guardar.</span>
+            <span class="me-auto flex items-center gap-1.5 text-sm text-error"><x-icon name="o-x-circle" class="h-4 w-4" aria-hidden="true" />Corrija los lugares para guardar.</span>
         @endif
         <x-button wire:click="save" class="btn-primary" label="Guardar cupos" icon="o-check" spinner="save" :disabled="! $canManage || $over > 0" data-testid="save-quotas" />
     </footer>

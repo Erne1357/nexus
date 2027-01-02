@@ -31,7 +31,7 @@ class HeldPositionMailFactory extends Factory
             'campus_id' => null,
             'modality_id' => null,
             'kind' => 'CatalogReviewsPending',
-            'subject' => 'Tienes catálogos por validar',
+            'subject' => 'Tiene catálogos por validar',
             'notification' => 'N;',
             'held_at' => now(),
         ];

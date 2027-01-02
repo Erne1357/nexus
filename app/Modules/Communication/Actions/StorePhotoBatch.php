@@ -63,7 +63,7 @@ final class StorePhotoBatch
     private function assertZip(UploadedFile $zip): void
     {
         if ($zip->getSize() > self::MAX_BYTES) {
-            throw ValidationException::withMessages(['zip' => 'El ZIP pesa más de 19 MB. Súbelo en varios lotes.']);
+            throw ValidationException::withMessages(['zip' => 'El ZIP pesa más de 19 MB. Súbalo en varios lotes.']);
         }
 
         $archive = new ZipArchive;
@@ -77,7 +77,7 @@ final class StorePhotoBatch
         $archive->close();
 
         if ($entries > self::MAX_ENTRIES) {
-            throw ValidationException::withMessages(['zip' => 'El ZIP trae más de 2000 archivos; divídelo en lotes más chicos.']);
+            throw ValidationException::withMessages(['zip' => 'El ZIP trae más de 2000 archivos; divídalo en lotes más chicos.']);
         }
     }
 }

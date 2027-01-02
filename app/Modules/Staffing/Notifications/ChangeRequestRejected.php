@@ -19,6 +19,6 @@ final class ChangeRequestRejected extends ChangeRequestNotification
 
     protected function content(): array
     {
-        return ['Tu solicitud de cambio fue rechazada', 'o-x-circle', 'warning'];
+        return ['Su solicitud de cambio fue rechazada', 'o-x-circle', 'warning'];
     }
 }

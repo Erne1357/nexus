@@ -1,6 +1,6 @@
 {{--
     La marca de un grupo con docente en las pantallas del docente (LV-01; DESIGN.md, «Lenguaje de la carga», maqueta A
-    «pill-you» y «pill-as»): el lila dice «tiene docente» y la marca dice de quién sin nombrarlo. `mine`: «Tú» en píldora
+    «pill-you» y «pill-as»): el lila dice «tiene docente» y la marca dice de quién sin nombrarlo. `mine`: «Usted» en píldora
     lila sólida con `o-check-circle`; `taken`: «Asignado» con `o-lock-closed` en píldora con filete lila, sin el nombre
     (SEL-05); `prior`: el docente lo trae por elección previa (SEL-16), «Elección previa» con el candado. El color nunca va
     solo: lleva el icono y el texto. Con `$markTone = 'info'`, `taken` y `prior` van con filete y texto `info` (el grupo de
@@ -8,7 +8,7 @@
     Espera $markKind ('mine', 'taken' o 'prior'); opcionales $markLabel (otro texto), $markTone y $markTestid.
 --}}
 @php
-    $markText = $markLabel ?? match ($markKind) { 'mine' => 'Tú', 'prior' => 'Elección previa', default => 'Asignado' };
+    $markText = $markLabel ?? match ($markKind) { 'mine' => 'Usted', 'prior' => 'Elección previa', default => 'Asignado' };
     $markInfo = ($markTone ?? null) === 'info' && $markKind !== 'mine';
 @endphp
 <span @class([

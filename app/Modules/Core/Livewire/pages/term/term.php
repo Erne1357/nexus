@@ -195,7 +195,7 @@ new #[Title('Ficha del periodo')] class extends Component
         try {
             $source = $terms->findOrFail($this->sourceId);
         } catch (ModelNotFoundException) {
-            $this->addError('sourceId', 'Elige un periodo de la lista.');
+            $this->addError('sourceId', 'Elija un periodo de la lista.');
 
             return;
         }

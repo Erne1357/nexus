@@ -16,6 +16,6 @@
             <button type="button" class="btn btn-ghost btn-sm max-md:min-h-11" wire:click="discardRuleChanges">Descartar</button>
             <button type="button" class="btn btn-primary btn-sm max-md:min-h-11" wire:click="saveRuleChanges" aria-disabled="{{ mb_strlen(trim($reason)) < 10 ? 'true' : 'false' }}" data-testid="rule-save">Guardar</button>
         </div>
-        @if (mb_strlen(trim($reason)) < 10)<p class="mt-1 text-end text-xs text-neutral">Escribe el motivo del cambio para guardar.</p>@endif
+        @if (mb_strlen(trim($reason)) < 10)<p class="mt-1 text-end text-xs text-neutral">Escriba el motivo del cambio para guardar.</p>@endif
     @endif
 </div>

@@ -309,7 +309,7 @@ describe('coordinador', function () {
     it('el drawer lleva a la propuesta de su carrera y no a la bandeja', function () {
         demandPageAs($this->coordinator)
             ->call('open', 'ACF-0901')
-            ->assertSee('(tu carrera)')
+            ->assertSee('(su carrera)')
             ->assertSeeHtml('data-testid="demand-open-proposal"')
             ->assertDontSeeHtml('data-testid="demand-open-inbox"');
     });
@@ -362,7 +362,7 @@ describe('sin tablero', function () {
     it('sin periodo activo lo dice', function () {
         $this->term->update(['is_current' => false]);
 
-        demandPageAs($this->jefe)->assertSee('No hay un periodo activo: elige uno en tu credencial.');
+        demandPageAs($this->jefe)->assertSee('No hay un periodo activo: elija uno en su credencial.');
     });
 
     it('con el periodo sin abrir en la modalidad lo dice', function () {

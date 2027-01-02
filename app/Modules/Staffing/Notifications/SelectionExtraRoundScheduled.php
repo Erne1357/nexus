@@ -41,8 +41,8 @@ final class SelectionExtraRoundScheduled extends SelectionTeacherNotice implemen
     public function message(object $notifiable): NotificationMessage
     {
         return new NotificationMessage(
-            title: 'Tienes un turno en la ronda extra',
-            body: 'Tu nuevo turno es el '.$this->startsAt->setTimezone(SelectionSlots::TIMEZONE)->format('d/m/Y \a \l\a\s H:i').'.',
+            title: 'Tiene un turno en la ronda extra',
+            body: 'Su nuevo turno es el '.$this->startsAt->setTimezone(SelectionSlots::TIMEZONE)->format('d/m/Y \a \l\a\s H:i').'.',
             icon: 'o-arrow-path',
             route: 'staffing.offer',
             termId: $this->termId,
@@ -57,10 +57,10 @@ final class SelectionExtraRoundScheduled extends SelectionTeacherNotice implemen
 
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Tienes un turno en la ronda extra de selección')
+            ->subject('Tiene un turno en la ronda extra de selección')
             ->greeting(self::greetingFor($notifiable))
-            ->line('Tu carga quedó incompleta en tu turno, así que vuelves a elegir en la ronda extra, en el mismo orden.')
-            ->line('Tu nuevo turno es el '.$start->translatedFormat('l j \d\e F').' a las '.$start->format('G:i').'. Lo que ya elegiste sigue a tu nombre.')
+            ->line('Su carga quedó incompleta en su turno, así que vuelve a elegir en la ronda extra, en el mismo orden.')
+            ->line('Su nuevo turno es el '.$start->translatedFormat('l j \d\e F').' a las '.$start->format('G:i').'. Lo que ya eligió sigue a su nombre.')
             ->action('Ver mi turno en Oferta Académica', route('staffing.offer'));
     }
 }

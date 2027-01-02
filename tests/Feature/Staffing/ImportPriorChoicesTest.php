@@ -307,7 +307,7 @@ it('1.40: dos grupos de la misma materia, plan, semestre y hora son ambiguos y e
     ]);
 
     expect($report['recorded'])->toBe(0)
-        ->and(collect($report['errors'])->pluck('message')->join(' '))->toContain('resuélvelo a mano')
+        ->and(collect($report['errors'])->pluck('message')->join(' '))->toContain('resuélvalo a mano')
         ->and(Group::query()->whereNotNull('teacher_id')->count())->toBe(0);
 });
 

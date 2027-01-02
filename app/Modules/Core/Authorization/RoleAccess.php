@@ -32,7 +32,7 @@ final class RoleAccess
     /**
      * Lo que ve quien no tiene ningún perfil habilitado, al entrar o con la sesión abierta.
      */
-    public const string DENIED_MESSAGE = 'Tu acceso a Nexus todavía no está habilitado.';
+    public const string DENIED_MESSAGE = 'Su acceso a Nexus todavía no está habilitado.';
 
     /** @var array<string, bool>|null por campo */
     private ?array $table = null;

@@ -38,7 +38,7 @@ final class PermissionSetRules
         $name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
 
         if ($name === '') {
-            throw ValidationException::withMessages(['name' => 'Escribe el nombre del rol.']);
+            throw ValidationException::withMessages(['name' => 'Escriba el nombre del rol.']);
         }
 
         if (mb_strlen($name) > self::NAME_MAX) {
@@ -103,7 +103,7 @@ final class PermissionSetRules
         sort($keys);
 
         if ($keys === []) {
-            throw ValidationException::withMessages([$field => 'Elige al menos un permiso.']);
+            throw ValidationException::withMessages([$field => 'Elija al menos un permiso.']);
         }
 
         $problems = [];

@@ -54,12 +54,12 @@ it('desactiva una hoja y la vuelve a activar, con bitácora y evento', function 
 });
 
 it('no desactiva con hijas activas', function () {
-    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($this->parent, false), 'unit', ['Tiene 1 unidad hija activa; muévela o desactívala primero.']);
+    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($this->parent, false), 'unit', ['Tiene 1 unidad hija activa; muévala o desactívela primero.']);
 
     OrgUnit::factory()->create(['parent_id' => $this->parent->id]);
     OrgUnit::factory()->inactive()->create(['parent_id' => $this->parent->id]);
 
-    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($this->parent, false), 'unit', ['Tiene 2 unidades hijas activas; muévelas o desactívalas primero.']);
+    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($this->parent, false), 'unit', ['Tiene 2 unidades hijas activas; muévalas o desactívelas primero.']);
 
     expect($this->parent->fresh()->is_active)->toBeTrue();
 });
@@ -75,11 +75,11 @@ it('no desactiva con nombramientos vigentes o por empezar; los terminados no cue
     app(SetOrgUnitActive::class)->handle($sub, true);
     RoleAssignment::factory()->create(['role' => Role::Subdireccion, 'org_unit_id' => $sub->id, 'valid_from' => '2026-07-01', 'valid_to' => null]);
 
-    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($sub, false), 'unit', ['Tiene 1 nombramiento vigente o por empezar; termínalo en Personas y puestos.']);
+    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($sub, false), 'unit', ['Tiene 1 nombramiento vigente o por empezar; termínelo en Personas y puestos.']);
 
     RoleAssignment::factory()->create(['role' => Role::Docente, 'org_unit_id' => $sub->id, 'valid_from' => '2027-01-01', 'valid_to' => null]);
 
-    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($sub, false), 'unit', ['Tiene 2 nombramientos vigentes o por empezar; termínalos en Personas y puestos.']);
+    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($sub, false), 'unit', ['Tiene 2 nombramientos vigentes o por empezar; termínelos en Personas y puestos.']);
     expect($academic->fresh()->is_active)->toBeTrue();
 });
 
@@ -89,7 +89,7 @@ it('AZ-S13: la Dirección no se desactiva; un departamento académico se desacti
 
     activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($root, false), 'unit', [
         'La Dirección es la raíz: no se desactiva.',
-        'Tiene 2 unidades hijas activas; muévelas o desactívalas primero.',
+        'Tiene 2 unidades hijas activas; muévalas o desactívelas primero.',
     ]);
     activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($department, false), 'unit', [
         'Es un departamento académico: su nombre, su clave y su estado se editan en Administración › Departamentos.',
@@ -122,7 +122,7 @@ it('no activa una unidad cuya madre está inactiva', function () {
     app(SetOrgUnitActive::class)->handle($this->leaf, false);
     app(SetOrgUnitActive::class)->handle($this->parent, false);
 
-    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($this->leaf, true), 'unit', ['Activa primero Madre.']);
+    activeInvalid(fn () => app(SetOrgUnitActive::class)->handle($this->leaf, true), 'unit', ['Active primero Madre.']);
     expect($this->leaf->fresh()->is_active)->toBeFalse();
 });
 

@@ -96,7 +96,7 @@ it('MS9: se rechaza si alguna de sus sesiones tiene salón', function () {
     $room = Room::factory()->create(['code' => 'LC-1', 'building_id' => Building::factory()->create(['campus_id' => $this->c2->id])->id]);
     GroupSession::factory()->for($this->group)->inRoom($room)->on(1, '07:00', '09:00')->create();
 
-    expect(fn () => moveGroup())->toThrow(ValidationException::class, 'El grupo D tiene salón en 1 sesión: quítalo antes de cambiarlo de campus.')
+    expect(fn () => moveGroup())->toThrow(ValidationException::class, 'El grupo D tiene salón en 1 sesión: quítelo antes de cambiarlo de campus.')
         ->and($this->group->fresh()->campus_id)->toBe($this->c2->id);
 });
 
@@ -161,7 +161,7 @@ it('MS25: se rechaza mientras el grupo tenga un acuerdo de grupo compartido prop
     ]);
 
     if ($refused) {
-        expect(fn () => moveGroup())->toThrow(ValidationException::class, 'El grupo D tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvelo antes de cambiarlo de campus (MS25).')
+        expect(fn () => moveGroup())->toThrow(ValidationException::class, 'El grupo D tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvalo antes de cambiarlo de campus (MS25).')
             ->and($this->group->fresh()->campus_id)->toBe($this->c2->id);
 
         return;
@@ -188,7 +188,7 @@ it('MS25: el cajón dice por qué no se cambia de campus antes del clic, con el 
     }
 
     $drawer->assertSeeHtml('data-testid="group-campus-blocked"')
-        ->assertSee('Tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvelo en Acuerdos antes de cambiarlo de campus.')
+        ->assertSee('Tiene un acuerdo de grupo compartido propuesto o aceptado: resuélvalo en Acuerdos antes de cambiarlo de campus.')
         ->assertSeeHtml('aria-describedby="group-campus-blocked"')
         ->assertDontSeeHtml('data-testid="group-campus-move"')
         ->assertDontSee('(MS25)')
@@ -217,7 +217,7 @@ it('M15: no cambia de campus mientras tenga cupo de otra carrera que el campus n
 
     $careers = $offerActive === true ? 'el cupo de ITIC: Campus I no ofrece esa carrera' : 'los cupos de IIND y ITIC: Campus I no ofrece esas carreras';
 
-    expect(fn () => moveGroup())->toThrow(ValidationException::class, "Quita primero {$careers} (M15).")
+    expect(fn () => moveGroup())->toThrow(ValidationException::class, "Quite primero {$careers} (M15).")
         ->and($this->group->fresh()->campus_id)->toBe($this->c2->id);
 })->with([
     'sin oferta en el campus nuevo' => [null],
@@ -241,7 +241,7 @@ it('M15: el cajón dice antes del clic qué cupo quitar, con el botón deshabili
     Livewire::test('scheduling::components.group-drawer', ['termId' => $this->term->id, 'campusId' => $this->c2->id])
         ->call('open', $this->group->id)
         ->assertSeeHtml('data-testid="group-campus-blocked"')
-        ->assertSee('Quita primero el cupo de ITIC: Campus I no ofrece esa carrera.')
+        ->assertSee('Quite primero el cupo de ITIC: Campus I no ofrece esa carrera.')
         ->assertDontSee('(M15)')
         ->assertSeeHtml('aria-describedby="group-campus-blocked"')
         ->assertDontSeeHtml('data-testid="group-campus-move"')
@@ -269,7 +269,7 @@ it('M15: con varios campus, solo se deshabilita el que no ofrece la carrera del 
 
     Livewire::test('scheduling::components.group-drawer', ['termId' => $this->term->id, 'campusId' => $this->c2->id])
         ->call('open', $this->group->id)
-        ->assertSee('Quita primero el cupo de ITIC: Campus I no ofrece esa carrera.')
+        ->assertSee('Quite primero el cupo de ITIC: Campus I no ofrece esa carrera.')
         ->assertViewHas('campusOptions', [
             ['id' => 'C1', 'name' => 'Campus I', 'disabled' => true],
             ['id' => 'C3', 'name' => 'Campus III', 'disabled' => false],

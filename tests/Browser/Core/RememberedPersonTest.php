@@ -47,7 +47,7 @@ it('con Recordarme la siguiente visita muestra a la persona y pide solo la contr
 it('¿No eres tú? la olvida', function () {
     signInAndOut(remember: true)
         ->assertSee('María Ficticia Luna')
-        ->click('¿No eres tú?')
+        ->click('¿No es usted?')
         ->assertScript("String(localStorage.getItem('nexus.login.persona'))", 'null')
         ->assertScript("document.querySelector('form [name=username]').offsetParent !== null", true)
         ->assertScript("document.querySelector('form [name=username]').value", '')

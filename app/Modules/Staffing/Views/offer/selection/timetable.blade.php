@@ -21,10 +21,10 @@
             </button>
             <div id="selection-legend-list" class="max-md:hidden max-md:w-full max-md:px-2 max-md:pb-3" x-bind:class="{ 'max-md:hidden': ! open }">
                 <ul aria-labelledby="selection-legend-title" class="flex flex-wrap gap-x-7 gap-y-2.5 text-[15px] font-semibold max-md:grid max-md:grid-cols-2">
-                    <li class="inline-flex items-center gap-2.5"><span class="grid h-7 w-11 flex-none place-items-center rounded-field border-2 border-s-8 border-assigned-border bg-assigned-border/30 text-assigned-content" aria-hidden="true"><x-icon name="o-check-circle" class="h-4 w-4" /></span>Tu grupo</li>
+                    <li class="inline-flex items-center gap-2.5"><span class="grid h-7 w-11 flex-none place-items-center rounded-field border-2 border-s-8 border-assigned-border bg-assigned-border/30 text-assigned-content" aria-hidden="true"><x-icon name="o-check-circle" class="h-4 w-4" /></span>Su grupo</li>
                     <li class="inline-flex items-center gap-2.5"><span class="grid h-7 w-11 flex-none place-items-center rounded-field border border-info bg-info/45 text-base-content" aria-hidden="true"><x-icon name="o-lock-closed" class="h-4 w-4" /></span>Asignada</li>
                     <li class="inline-flex items-center gap-2.5"><span class="grid h-7 w-11 flex-none place-items-center rounded-field border border-base-content/55 bg-base-200 text-base-content" aria-hidden="true"><x-icon name="o-plus-circle" class="h-4 w-4" /></span>Libre</li>
-                    <li class="inline-flex items-center gap-2.5"><span class="grid h-7 w-11 flex-none place-items-center rounded-field border border-dashed border-base-content/55 bg-[image:repeating-linear-gradient(135deg,var(--color-base-200)_0_6px,color-mix(in_srgb,var(--color-base-content)_15%,var(--color-base-200))_6px_12px)] text-error" aria-hidden="true"><x-icon name="o-x-circle" class="h-4 w-4" /></span>Se empalma con tu horario</li>
+                    <li class="inline-flex items-center gap-2.5"><span class="grid h-7 w-11 flex-none place-items-center rounded-field border border-dashed border-base-content/55 bg-[image:repeating-linear-gradient(135deg,var(--color-base-200)_0_6px,color-mix(in_srgb,var(--color-base-content)_15%,var(--color-base-200))_6px_12px)] text-error" aria-hidden="true"><x-icon name="o-x-circle" class="h-4 w-4" /></span>Se empalma con su horario</li>
                 </ul>
             </div>
         </div>
@@ -58,11 +58,11 @@
                         </p>
                     @endunless
                     @if ($strip['mine'])
-                        <p class="inline-flex items-center gap-1 text-[12.5px] font-bold text-assigned-content max-md:ms-auto"><x-icon name="o-check-circle" class="h-3.5 w-3.5" aria-hidden="true" />Tu hora</p>
+                        <p class="inline-flex items-center gap-1 text-[12.5px] font-bold text-assigned-content max-md:ms-auto"><x-icon name="o-check-circle" class="h-3.5 w-3.5" aria-hidden="true" />Su hora</p>
                     @endif
                 </div>
                 @if ($empty)
-                    <p class="self-center px-3.5 py-2 text-[13px] text-neutral">{{ match (true) { $strip['groups'] === [] => 'Sin grupos a esta hora', $picks === 'mios' && $search === '' => 'No tienes grupo a esta hora', default => 'Ninguno con el filtro' } }}</p>
+                    <p class="self-center px-3.5 py-2 text-[13px] text-neutral">{{ match (true) { $strip['groups'] === [] => 'Sin grupos a esta hora', $picks === 'mios' && $search === '' => 'No tiene grupo a esta hora', default => 'Ninguno con el filtro' } }}</p>
                 @else
                     <div class="grid min-w-0 gap-2 p-2 md:grid-cols-[repeat(auto-fill,minmax(15.5rem,1fr))] md:p-2.5 min-[1920px]:grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))]">
                         @foreach ($strip['visible'] as $card)

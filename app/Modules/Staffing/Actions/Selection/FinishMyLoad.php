@@ -43,7 +43,7 @@ final class FinishMyLoad
 {
     use GuardsSelectionTurn;
 
-    public const string OUT_OF_BAND = 'Es responsabilidad del docente cubrir sus horas frente a grupo de acuerdo con su plaza: marca la casilla para continuar.';
+    public const string OUT_OF_BAND = 'Es responsabilidad del docente cubrir sus horas frente a grupo de acuerdo con su plaza: marque la casilla para continuar.';
 
     public const string NOT_UNRESOLVED = 'Solo confirma su carga quien quedó sin resolver al terminar la selección.';
 

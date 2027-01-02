@@ -53,7 +53,7 @@ describe('admin', function () {
     it('sin campus en la página lista los alumnos de todos los campus, con su columna Campus', function () {
         studentsPageAs($this->admin)
             ->assertViewHas('students', listsStudents(['24111234', '24111241', '24111258', '24119999']))
-            ->assertDontSee('Elige un campus en tu credencial')
+            ->assertDontSee('Elija un campus en su credencial')
             ->assertSeeInOrder(['Control', 'Nombre', 'Campus', 'Carrera']);
     });
 

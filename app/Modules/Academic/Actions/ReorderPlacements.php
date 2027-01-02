@@ -54,7 +54,7 @@ final class ReorderPlacements
             $expected = $current->keys()->all();
 
             if (count($ids) !== count($expected) || array_diff($ids, $expected) !== [] || count(array_unique($ids)) !== count($ids)) {
-                throw ValidationException::withMessages(['placements' => 'El orden no corresponde a las materias del semestre: la retícula cambió, recárgala.']);
+                throw ValidationException::withMessages(['placements' => 'El orden no corresponde a las materias del semestre: la retícula cambió, recárguela.']);
             }
 
             $moved = false;

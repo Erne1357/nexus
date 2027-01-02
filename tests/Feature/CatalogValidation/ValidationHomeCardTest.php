@@ -46,7 +46,7 @@ it('CV-S13: al jefe le dice cuántos catálogos le faltan, la fecha límite y lo
 
     homeAs($this->jefe, Role::JefeDepartamento)
         ->assertSeeHtml('data-testid="home-card-catalog-validation"')
-        ->assertSee('Tienes 1 catálogo por validar · fecha límite 27 nov')
+        ->assertSee('Tiene 1 catálogo por validar · fecha límite 27 nov')
         ->assertSee('Ir a validar')
         ->assertSeeHtml('href="'.route('catalog-validation.review').'"');
 });

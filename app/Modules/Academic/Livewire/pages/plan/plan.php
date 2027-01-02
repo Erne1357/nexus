@@ -507,13 +507,13 @@ new #[Title('Retícula del plan')] class extends Component
         try {
             $move->handle($placement, $placement->semester, $drop['height'], auth()->user());
         } catch (ValidationException) {
-            $this->info('La retícula cambió', 'Ya está al día; vuelve a intentarlo.');
+            $this->info('La retícula cambió', 'Ya está al día; vuelva a intentarlo.');
 
             return;
         }
 
         if ($drop['crossed']) {
-            $this->info('Se queda en su sección', 'Para cambiarla de especialidad, usa «Especialidad» en el panel.');
+            $this->info('Se queda en su sección', 'Para cambiarla de especialidad, use «Especialidad» en el panel.');
         }
     }
 
@@ -613,7 +613,7 @@ new #[Title('Retícula del plan')] class extends Component
             'addSemester' => ['required', 'integer'],
             'addSpecialtyId' => ['nullable', 'string'],
             'addIsRequired' => ['boolean'],
-        ], ['addSubjectId.required' => 'Elige una materia del catálogo.']);
+        ], ['addSubjectId.required' => 'Elija una materia del catálogo.']);
 
         $subject = $grids->subjectOrFail($data['addSubjectId']);
 
@@ -684,7 +684,7 @@ new #[Title('Retícula del plan')] class extends Component
             'prerequisite_subject_id' => ['required', 'string'],
             'kind' => ['required', Rule::enum(PrerequisiteKind::class)],
         ], [
-            'prerequisite_subject_id.required' => 'Elige una materia de esta retícula.',
+            'prerequisite_subject_id.required' => 'Elija una materia de esta retícula.',
             'kind.enum' => 'El tipo debe ser seriación o correquisito.',
         ]);
 

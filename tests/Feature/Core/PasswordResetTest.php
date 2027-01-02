@@ -90,7 +90,7 @@ function submitNewPassword(string $link, string $password = 'Nueva-clave-2027', 
 
 describe('pedir el enlace', function () {
     it('AC-16: la pantalla de acceso lleva a pedir el enlace, que pide el usuario y no el correo', function () {
-        $this->get(route('login'))->assertOk()->assertSee(route('password.request'))->assertSee('¿Olvidaste tu contraseña?');
+        $this->get(route('login'))->assertOk()->assertSee(route('password.request'))->assertSee('¿Olvidó su contraseña?');
 
         $this->get(route('password.request'))
             ->assertOk()
@@ -129,7 +129,7 @@ describe('pedir el enlace', function () {
             ->and($log->description)->toBe('Se generó un enlace para restablecer la contraseña de PEAA800101XX1, que va a ana.perez@cdjuarez.tecnm.mx')
             ->and(json_encode($log->getAttributes()))->not->toContain(resetFormFields($link)['token']);
 
-        $this->get(route('password.request'))->assertSee('te llegará un enlace')->assertSee('Solicitud recibida')->assertSee('data-login-scene', false);
+        $this->get(route('password.request'))->assertSee('le llegará un enlace')->assertSee('Solicitud recibida')->assertSee('data-login-scene', false);
     });
 
     it('AC-16: responde igual y no manda nada a quien no puede restablecer por correo', function (array $attributes, string $username) {
@@ -168,7 +168,7 @@ describe('pedir el enlace', function () {
 
         expect($mail->actionUrl)->toBeNull()
             ->and($text)->not->toContain(str_repeat('a', 64))
-            ->and($text)->toContain('Pide el enlace otra vez cuando el correo esté configurado');
+            ->and($text)->toContain('Pida el enlace otra vez cuando el correo esté configurado');
     })->with(['log', 'array']);
 
     it('AC-16: la petición no busca al usuario: siempre encola el mismo trabajo, que solo lleva el usuario escrito', function () {
@@ -201,7 +201,7 @@ describe('pedir el enlace', function () {
 
         requestResetLink('PEAA800101XX1', '10.0.0.4')
             ->assertRedirect(route('password.request'))
-            ->assertSessionHasErrors(['username' => 'Ya se pidieron varios enlaces. Intenta de nuevo en 15 minutos.']);
+            ->assertSessionHasErrors(['username' => 'Ya se pidieron varios enlaces. Intente de nuevo en 15 minutos.']);
 
         Queue::assertPushed(SendPasswordResetLinkJob::class, 3);
     });
@@ -302,7 +302,7 @@ describe('restablecer', function () {
 
         $this->get($link)
             ->assertOk()
-            ->assertSee('Elige una contraseña nueva')
+            ->assertSee('Elija una contraseña nueva')
             ->assertSee('PEAA800101XX1')
             ->assertSee('name="password_confirmation"', false)
             ->assertSee('data-login-scene', false)
@@ -333,7 +333,7 @@ describe('restablecer', function () {
             ->and($user->getRememberToken())->not->toBe($before->getRememberToken())
             ->and(DB::table('password_reset_tokens')->count())->toBe(0);
 
-        $this->get(route('login'))->assertSee('Tu contraseña quedó lista');
+        $this->get(route('login'))->assertSee('Su contraseña quedó lista');
 
         $this->post(route('login'), ['username' => 'PEAA800101XX1', 'password' => 'Nueva-clave-2027']);
         $this->assertAuthenticatedAs($user);
@@ -462,7 +462,7 @@ describe('restablecer', function () {
         $this->staff->forceFill(['must_change_password' => true])->save();
         $link = resetLinkFor($this->staff);
 
-        $this->actingAs($this->staff)->get($link)->assertOk()->assertSee('Elige una contraseña nueva');
+        $this->actingAs($this->staff)->get($link)->assertOk()->assertSee('Elija una contraseña nueva');
         submitNewPassword($link)->assertRedirect(route('login'));
 
         expect($this->staff->fresh()->must_change_password)->toBeFalse();
@@ -472,7 +472,7 @@ describe('restablecer', function () {
         $admin = User::factory()->admin()->create();
         $link = resetLinkFor($this->staff);
 
-        $this->actingAs($admin)->get($link)->assertOk()->assertSee('Elige una contraseña nueva');
+        $this->actingAs($admin)->get($link)->assertOk()->assertSee('Elija una contraseña nueva');
         submitNewPassword($link)->assertRedirect(route('login'));
 
         expect(Hash::check('Nueva-clave-2027', $this->staff->fresh()->password))->toBeTrue();

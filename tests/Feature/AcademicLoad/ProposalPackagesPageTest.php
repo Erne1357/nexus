@@ -132,7 +132,7 @@ describe('el bloque y sus cifras', function () {
             ->assertSee('Cada paquete abre un grupo de cada una de sus materias.');
 
         expect(strpos($page->html(), 'data-testid="packages"'))->toBeLessThan(strpos($page->html(), 'data-testid="proposal-table"'))
-            ->and(packagesPageText($page, 'packages-column-C1'))->toContain('Campus I')->toContain('Nuevo ingreso')->toContain('Abres')
+            ->and(packagesPageText($page, 'packages-column-C1'))->toContain('Campus I')->toContain('Nuevo ingreso')->toContain('Abre')
             ->and(packagesPageText($page, 'packages-suggested-C1'))->toBe('5')
             ->and(packagesPageText($page, 'packages-open-C1'))->toBe('5')
             ->and(packagesPageText($page, 'packages-status-C1'))->toBe('Alcanza: 175 lugares')
@@ -294,7 +294,7 @@ describe('acciones desde la página', function () {
             ->call('newPackage')
             ->call('savePackage')
             ->assertHasErrors(['packageSubjects'])
-            ->assertSee('Elige al menos una materia para el paquete.')
+            ->assertSee('Elija al menos una materia para el paquete.')
             ->assertSet('showPackage', true);
 
         expect(ProposalPackage::query()->count())->toBe(0);
@@ -373,8 +373,8 @@ describe('acciones desde la página', function () {
         $page = packagesPageAs($this->ofC1)->call('savePackageCount', $package->id, $this->c1->id, 'dos');
 
         expect(packagesPageCount($package, $this->c1))->toBe(5)
-            ->and(lastToastOf($page))->toMatchArray(['type' => 'error', 'description' => 'Escribe un número entero.'])
-            ->and(packagesPageText($page, 'package-count-error-P1-C1'))->toBe('Escribe un número entero.');
+            ->and(lastToastOf($page))->toMatchArray(['type' => 'error', 'description' => 'Escriba un número entero.'])
+            ->and(packagesPageText($page, 'package-count-error-P1-C1'))->toBe('Escriba un número entero.');
     });
 
     it('el tope de paquetes lo dice la Action, en un toast y en la celda', function () {

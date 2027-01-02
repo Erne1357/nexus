@@ -134,9 +134,9 @@ final class StudentSummaryQuery
     private static function why(SubjectStanding $standing, bool $own): string
     {
         return match ($standing) {
-            SubjectStanding::ReprobadaPrioridad => $own ? 'La reprobaste en ordinario: tienes prioridad para seleccionarla.' : 'La reprobó en ordinario: tiene prioridad para seleccionarla.',
-            SubjectStanding::ACursoEspecial => $own ? 'La reprobaste en repetición: solo puedes cursarla en curso especial.' : 'La reprobó en repetición: solo puede cursarla en curso especial.',
-            default => $own ? 'La reprobaste en curso especial: te das de baja en automático.' : 'La reprobó en curso especial: se da de baja en automático.',
+            SubjectStanding::ReprobadaPrioridad => $own ? 'La reprobó en ordinario: tiene prioridad para seleccionarla.' : 'La reprobó en ordinario: tiene prioridad para seleccionarla.',
+            SubjectStanding::ACursoEspecial => $own ? 'La reprobó en repetición: solo puede cursarla en curso especial.' : 'La reprobó en repetición: solo puede cursarla en curso especial.',
+            default => $own ? 'La reprobó en curso especial: se le da de baja en automático.' : 'La reprobó en curso especial: se da de baja en automático.',
         };
     }
 

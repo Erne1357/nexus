@@ -267,7 +267,7 @@ final readonly class LoadClosing
 
         return match ($load->status) {
             LoadStatus::Draft => ['tone' => 'neutral', 'icon' => 'o-pencil', 'title' => 'En borrador', 'detail' => 'La carga no tiene grupos: nacen al aceptar la parte del departamento en una propuesta de carrera.'],
-            LoadStatus::Proposed => ['tone' => 'info', 'icon' => 'o-document-text', 'title' => $missing > 0 ? 'En Propuesta · '.mb_strtolower($this->missingLabel()) : 'En Propuesta', 'detail' => $missing > 0 ? $this->shortList() : 'Para cerrarla, primero pásala a asignación docente.'],
+            LoadStatus::Proposed => ['tone' => 'info', 'icon' => 'o-document-text', 'title' => $missing > 0 ? 'En Propuesta · '.mb_strtolower($this->missingLabel()) : 'En Propuesta', 'detail' => $missing > 0 ? $this->shortList() : 'Para cerrarla, primero pásela a asignación docente.'],
             LoadStatus::Staffing => match (true) {
                 $missing > 0 => ['tone' => $this->hasHardConflicts() ? 'error' : 'warning', 'icon' => $this->hasHardConflicts() ? 'o-x-circle' : 'o-exclamation-triangle', 'title' => $this->missingLabel().' para cerrar', 'detail' => $this->shortList()],
                 $this->activeGroups === 0 => ['tone' => 'neutral', 'icon' => 'o-minus-circle', 'title' => 'Sin grupos', 'detail' => 'La carga no tiene grupos activos: no hay nada que cerrar.'],
@@ -277,7 +277,7 @@ final readonly class LoadClosing
                 'tone' => 'info',
                 'icon' => 'o-arrow-path-rounded-square',
                 'title' => $reached !== null && in_array($reached['from'], [LoadStatus::Closed, LoadStatus::Approved, LoadStatus::Published], true) ? "Reabierta{$on}" : 'En Ajustes',
-                'detail' => $missing > 0 ? $this->missingLabel().": {$this->shortList()}" : 'Para cerrarla otra vez, vuelve a asignación.',
+                'detail' => $missing > 0 ? $this->missingLabel().": {$this->shortList()}" : 'Para cerrarla otra vez, vuelva a asignación.',
             ],
             LoadStatus::Closed => ['tone' => 'success', 'icon' => 'o-lock-closed', 'title' => "Cerrada{$on}", 'detail' => $by.($load->modality->profile->requiresSubdireccionApproval ? 'espera el visto bueno de Subdirección' : 'falta publicarla')],
             LoadStatus::Approved => ['tone' => 'success', 'icon' => 'o-check-badge', 'title' => "Con visto bueno{$on}", 'detail' => "{$by}falta publicarla"],

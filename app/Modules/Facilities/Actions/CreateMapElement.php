@@ -144,9 +144,9 @@ final class CreateMapElement
         $needsFloor = $kind->isInterior() || ($maybeInterior && $values['building_id'] !== null);
 
         $missing = array_filter([
-            'building_id' => $needsBuilding && $values['building_id'] === null ? 'Elige el edificio.' : null,
-            'floor' => $needsFloor && $values['floor'] === null ? 'Elige el piso.' : null,
-            'parent_id' => $kind === MapElementKind::StallRow && $values['parent_id'] === null ? 'Elige el estacionamiento.' : null,
+            'building_id' => $needsBuilding && $values['building_id'] === null ? 'Elija el edificio.' : null,
+            'floor' => $needsFloor && $values['floor'] === null ? 'Elija el piso.' : null,
+            'parent_id' => $kind === MapElementKind::StallRow && $values['parent_id'] === null ? 'Elija el estacionamiento.' : null,
         ]);
 
         if ($missing !== []) {

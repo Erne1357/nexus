@@ -123,7 +123,7 @@
                     <label @class(['flex items-start gap-3 rounded-field border border-base-300 px-3 py-2.5', 'cursor-pointer has-checked:border-primary has-checked:bg-primary/5' => $launch['careers'] !== [], 'text-neutral' => $launch['careers'] === []])>
                         <input type="radio" class="radio radio-sm mt-0.5" value="career" wire:model.live="launchScope" @disabled($launch['careers'] === []) @if ($launch['careers'] === []) aria-describedby="why-career" @endif />
                         <span class="grid min-w-0 gap-1">
-                            <b class="text-base-content">{{ $scopeKind === 'career' ? 'Tu carrera' : 'Una carrera' }}</b>
+                            <b class="text-base-content">{{ $scopeKind === 'career' ? 'Su carrera' : 'Una carrera' }}</b>
                             <small class="text-sm">Para explorar y comparar; los demás grupos entran fijos y no se acepta.</small>
                             @if (count($launch['careers']) > 1)
                                 <label class="select select-sm w-full">
@@ -190,7 +190,7 @@
                 </fieldset>
             </form>
             <footer class="flex flex-wrap items-center justify-end gap-2 border-t border-base-300 px-5 py-3 max-sm:flex-col-reverse max-sm:items-stretch">
-                <span class="me-auto text-sm text-neutral max-sm:me-0">{{ $launchScope === 'career' ? 'Es para explorar; la acepta el jefe del departamento.' : 'Nada se escribe hasta que aceptas una corrida.' }}</span>
+                <span class="me-auto text-sm text-neutral max-sm:me-0">{{ $launchScope === 'career' ? 'Es para explorar; la acepta el jefe del departamento.' : 'Nada se escribe hasta que acepte una corrida.' }}</span>
                 <button type="button" class="btn btn-ghost max-sm:h-11" wire:click="$set('showLaunch', false)">Cancelar</button>
                 <x-button type="submit" form="launch-form" class="btn-primary max-sm:h-11" icon="o-play" label="Lanzar corrida" spinner="launch" data-testid="launch-submit" />
             </footer>
@@ -283,7 +283,7 @@
         @if ($showStale)
             <div class="grid gap-2 pe-6">
                 <h2 id="stale-title" class="text-lg leading-snug font-bold">La carga cambió desde la corrida {{ $number }}</h2>
-                <p id="stale-text" class="text-neutral">Corrió {{ mb_strtolower($when($run->created_at)) }}; desde entonces cambió la carga o lo que el motor tomó como fijo. No se escribió nada: vuelve a correrla.</p>
+                <p id="stale-text" class="text-neutral">Corrió {{ mb_strtolower($when($run->created_at)) }}; desde entonces cambió la carga o lo que el motor tomó como fijo. No se escribió nada: vuelva a correrla.</p>
             </div>
             <x-slot:actions>
                 <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">

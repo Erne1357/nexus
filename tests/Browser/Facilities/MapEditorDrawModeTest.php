@@ -24,7 +24,7 @@ it('en 3D no se dibuja y el visor lo dice', function () {
     // En 3D las etiquetas y las manijas se esconden, el aviso sale y un toque no agrega nada.
     $page->script(mapEditorOnce('window.__click("#v3")'));
     $page->assertScript(mapEditorDrawState('active', 'view', 'handles'), [true, '3d', 0])
-        ->assertSeeIn('[data-testid=map-draw-3d]', 'Cambia a la vista de arriba para dibujar')
+        ->assertSeeIn('[data-testid=map-draw-3d]', 'Cambie a la vista de arriba para dibujar')
         ->assertScript('getComputedStyle(document.querySelector("#ubicatec-root .ut-mea")).display', 'none')
         ->assertScript('document.querySelector("three-d-stage")._scene.getObjectByName("manijas").visible', false)
         ->assertScript(mapEditorCameraStill(), true);

@@ -83,7 +83,7 @@ it('MN-12: sin pendientes dice Nada pendiente por hoy y sin medidores no pinta l
 
     $page = domOf(Livewire::test('core::pages.my-position'));
 
-    expect(textOf($page->querySelector('[data-testid="board-todo"]')))->toContain('Lo que te toca hoy', 'Nada pendiente por hoy')
+    expect(textOf($page->querySelector('[data-testid="board-todo"]')))->toContain('Lo que le toca hoy', 'Nada pendiente por hoy')
         ->and($page->querySelector('[data-testid="board-progress"]'))->toBeNull();
 });
 
@@ -164,7 +164,7 @@ it('MN-12: la Subdirección no tiene caja de equipo, dice Institución y conserv
         ->and($data['subtitle'])->toContain('Institución')
         ->and($data['progressTitle'])->toBe('Avance de la institución')
         ->and($page->querySelector('[data-testid="board-team"]'))->toBeNull()
-        ->and(textOf($page->querySelector('[data-testid="board-team-notices"]')))->toContain('Avisos', 'Aviso de prueba')->not->toContain('Tu equipo');
+        ->and(textOf($page->querySelector('[data-testid="board-team-notices"]')))->toContain('Avisos', 'Aviso de prueba')->not->toContain('Su equipo');
 });
 
 it('MN-12: el encabezado dice el periodo de carga y el estado de la carga', function () {

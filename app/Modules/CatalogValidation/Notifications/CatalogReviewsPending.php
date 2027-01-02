@@ -26,7 +26,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
- * «Tienes catálogos por validar» (tarea 2.9) y su recordatorio (tarea 2.5): al jefe de un departamento o de Servicios
+ * «Tiene catálogos por validar» (tarea 2.9) y su recordatorio (tarea 2.5): al jefe de un departamento o de Servicios
  * Escolares (CV15), con los catálogos que le faltan del periodo. Lleva a la validación de catálogos de ese departamento
  * o de Servicios Escolares (tarea 2.4; `?department=` es ReviewOwner::id), con la credencial en el periodo del aviso; no
  * lleva campus, porque la validación es de todo el Tec (decisión 6). Deja de poder abrirse si el departamento se borró
@@ -161,8 +161,8 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
             ->subject($this->title())
             ->greeting("Hola, {$notifiable->name}")
             ->line($this->reminder
-                ? "En {$this->owner->name} te falta validar en {$this->term->name}:"
-                : "Se abrió la validación de catálogos de {$this->term->name}. En {$this->owner->name} te falta validar:");
+                ? "En {$this->owner->name} le falta validar en {$this->term->name}:"
+                : "Se abrió la validación de catálogos de {$this->term->name}. En {$this->owner->name} le falta validar:");
 
         foreach ($this->ordered() as $catalog) {
             $mail->line($catalog->label().($this->reminder ? ': '.$this->progressLabel($catalog) : ''));
@@ -174,7 +174,7 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
 
         return $mail
             ->action('Ir a validar', route('catalog-validation.review', ['department' => $this->owner->id]))
-            ->line('Revisa cada registro y valida el catálogo cuando esté completo.');
+            ->line('Revise cada registro y valide el catálogo cuando esté completo.');
     }
 
     public static function unavailableReason(Actor $context, NotificationMessage $message): ?string
@@ -184,7 +184,7 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
         if ($owner === ReviewOwner::SCHOOL_SERVICES) {
             return CatalogReviewQuery::allowsOn($context, CatalogValidationPermission::ReviewValidate, $owner)
                 ? parent::unavailableReason($context, $message)
-                : 'Ya no eres jefe de Servicios Escolares.';
+                : 'Usted ya no es jefe de Servicios Escolares.';
         }
 
         $department = KeyLookup::find(Department::query(), $owner);
@@ -194,7 +194,7 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
         }
 
         if (! CatalogReviewQuery::allowsOn($context, CatalogValidationPermission::ReviewValidate, $department->getKey())) {
-            return "Ya no eres jefe de {$department->name}.";
+            return "Usted ya no es jefe de {$department->name}.";
         }
 
         return parent::unavailableReason($context, $message);
@@ -202,7 +202,7 @@ final class CatalogReviewsPending extends NexusNotification implements HasMailDi
 
     private function title(): string
     {
-        return $this->reminder ? 'Recordatorio: te faltan catálogos por validar' : 'Tienes catálogos por validar';
+        return $this->reminder ? 'Recordatorio: le faltan catálogos por validar' : 'Tiene catálogos por validar';
     }
 
     /**

@@ -163,7 +163,7 @@ it('no avisa si la transacción externa se revierte', function () {
 it('exige al menos una materia con grupos y no escribe nada', function () {
     proposalRowIn($this->cb, 0);
 
-    expect(submitErrors())->toBe(['requested_groups' => ['Pide al menos un grupo antes de enviar la propuesta.']])
+    expect(submitErrors())->toBe(['requested_groups' => ['Pida al menos un grupo antes de enviar la propuesta.']])
         ->and($this->proposal->fresh()->status)->toBe(ProposalStatus::Draft)
         ->and(ProposalReview::query()->count())->toBe(0)
         ->and(Activity::query()->count())->toBe(0);
@@ -321,8 +321,8 @@ it('HC-13: no envía grupos pedidos en un campus que ya no ofrece la carrera o q
     };
 
     expect(submitErrors())->toBe(['career' => [$change === 'offer'
-        ? 'ISC ya no se ofrece en C1: deja en cero sus grupos de C1 para enviar.'
-        : 'C1 está inactivo: deja en cero sus grupos de C1 para enviar.']])
+        ? 'ISC ya no se ofrece en C1: deje en cero sus grupos de C1 para enviar.'
+        : 'C1 está inactivo: deje en cero sus grupos de C1 para enviar.']])
         ->and($this->proposal->fresh()->status)->toBe(ProposalStatus::Draft)
         ->and(ProposalReview::query()->count())->toBe(0);
 })->with(['oferta inactiva' => ['offer'], 'campus inactivo' => ['campus']]);
@@ -347,7 +347,7 @@ it('HC-13, RC-01: con Apagado envía aunque la carrera ya no se ofrezca en ning�
     CareerCampus::query()->update(['is_active' => false]);
     $c1->update(['is_active' => false]);
 
-    expect(submitErrors())->toBe(['career' => ['C1 está inactivo: deja en cero sus grupos de C1 para enviar.']]);
+    expect(submitErrors())->toBe(['career' => ['C1 está inactivo: deje en cero sus grupos de C1 para enviar.']]);
 
     $c1->update(['is_active' => true]);
 

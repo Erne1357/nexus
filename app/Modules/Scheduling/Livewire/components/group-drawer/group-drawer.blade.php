@@ -71,7 +71,7 @@
                             <h3 id="group-campus-title" class="text-base font-semibold">Campus</h3>
                             <p class="text-sm text-neutral">Es de {{ $currentCampus->name }}. Para cambiarlo, la carga debe estar abierta y sus sesiones sin salón.</p>
                             <div class="flex flex-wrap items-end gap-2">
-                                <x-select wire:model="targetCampus" :options="$campusOptions" placeholder="Elige el campus" placeholder-value="" aria-label="Campus nuevo" class="min-w-40 flex-1" data-testid="group-campus-select" :disabled="$moveBlocked" />
+                                <x-select wire:model="targetCampus" :options="$campusOptions" placeholder="Elija el campus" placeholder-value="" aria-label="Campus nuevo" class="min-w-40 flex-1" data-testid="group-campus-select" :disabled="$moveBlocked" />
                                 @if ($moveBlocked)
                                     <button type="button" class="btn btn-outline max-sm:h-11" disabled aria-describedby="group-campus-blocked" data-testid="group-campus-move-disabled">Cambiar de campus</button>
                                 @else

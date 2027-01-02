@@ -53,7 +53,7 @@ describe('en la ficha del personal', function () {
             ->assertSee('Puede seleccionarla')
             ->assertSee('Su semestre')
             ->assertSee('Ya cumple lo que piden')
-            ->assertDontSee('Tu acceso')
+            ->assertDontSee('Su acceso')
             ->assertDontSee('Cambiar contraseña')
             ->assertDontSeeHtml('data-testid="student-grid"');
     });
@@ -129,15 +129,15 @@ describe('en el Resumen del alumno', function () {
             ->assertSeeHtml('data-testid="summary-credential"')
             ->assertSeeHtml('data-testid="summary-access"')
             ->assertSee('Daniela Ortiz')
-            ->assertSee('Tu semestre')
-            ->assertSee('La reprobaste en ordinario: tienes prioridad para seleccionarla.')
+            ->assertSee('Su semestre')
+            ->assertSee('La reprobó en ordinario: tiene prioridad para seleccionarla.')
             ->assertSeeHtml('data-testid="average-general"')
             ->assertDontSeeHtml('data-testid="role-block"');
     });
 
     it('1.85: el encabezado del alumno lleva el subtítulo que Students registró en HomePanels', function () {
         Livewire::actingAs($this->alumno)->test('core::pages.home')
-            ->assertSee('Tu avance, lo que cursas y lo que necesita tu atención.');
+            ->assertSee('Su avance, lo que cursa y lo que necesita su atención.');
     });
 
     it('AC-15: «Puede seleccionarla» es visible para el alumno, que va a su retícula por «Mis datos»', function () {

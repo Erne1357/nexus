@@ -87,7 +87,7 @@ it('el jefe busca el horario y el salón una sola vez, al abrir la tarjeta, y ap
     $group = Group::query()->where('subject_id', $this->world->integral->id)->where('campus_id', $this->world->c2->id)->latest('id')->first();
 
     expect(lastToastOf($drawer)['title'])->toBe('Grupo abierto')
-        ->and(lastToastOf($drawer)['description'])->toContain("El grupo {$group->code} de ACF-0902 para ISIC: Lun y Mar 9:00–10:00. Asígnale docente en Asignación docente.")
+        ->and(lastToastOf($drawer)['description'])->toContain("El grupo {$group->code} de ACF-0902 para ISIC: Lun y Mar 9:00–10:00. Asígnele docente en Asignación docente.")
         ->and($group->teacher_id)->toBeNull()
         ->and(GroupQuota::query()->where('group_id', $group->id)->pluck('max_seats', 'career_id')->all())->toBe([$this->world->isc->id => 35])
         ->and(GroupSession::query()->where('group_id', $group->id)->count())->toBe(2)
@@ -118,7 +118,7 @@ it('si la sugerencia cambió desde que se buscó el lugar, «Editar» pide busca
 
     $drawer->call('edit', $this->openKey)->assertSet('editing', null);
 
-    expect(lastToastOf($drawer)['description'])->toBe('Las sugerencias cambiaron desde que buscaste el lugar: vuelve a buscar horario y salón.')
+    expect(lastToastOf($drawer)['description'])->toBe('Las sugerencias cambiaron desde que buscó el lugar: vuelva a buscar horario y salón.')
         ->and($drawer->get('placements'))->toHaveCount(1);
 
     $drawer->dispatch('open-reanalysis-suggestions', subjectId: $this->world->integral->id, campusId: $this->world->c1->id);
@@ -152,7 +152,7 @@ it('si el salón se ocupó antes de aplicar, no abre nada, lo dice y pide buscar
     $drawer->call('apply', $this->openKey);
 
     expect(lastToastOf($drawer)['title'])->toBe('No se aplicó la sugerencia')
-        ->and(lastToastOf($drawer)['description'])->toStartWith('Esto cambió desde que buscaste el lugar:')
+        ->and(lastToastOf($drawer)['description'])->toStartWith('Esto cambió desde que buscó el lugar:')
         ->and(integralGroupsInC2($this->world))->toBe(2)
         ->and(openGroupCard($drawer, $this->openKey)->querySelector('[data-testid="suggestion-find"]'))->not->toBeNull();
 });

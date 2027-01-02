@@ -178,7 +178,7 @@ new #[Title('Carga por docente')] class extends Component
         $this->authorizeView();
 
         RefreshTeacherLoads::dispatch($this->termId);
-        $this->success('Calculando la carga', 'Recarga la página en unos segundos.');
+        $this->success('Calculando la carga', 'Recargue la página en unos segundos.');
     }
 
     /**
@@ -325,7 +325,7 @@ new #[Title('Carga por docente')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -342,7 +342,7 @@ new #[Title('Carga por docente')] class extends Component
         $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
         if ($chosen === null) {
-            $this->message = "No tienes un departamento con carga por docente en {$modality->name}.";
+            $this->message = "No tiene un departamento con carga por docente en {$modality->name}.";
 
             return;
         }

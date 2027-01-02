@@ -43,11 +43,11 @@ final class JustifyGroups
         $groupIds = array_values(array_unique(array_filter($groupIds, fn (mixed $id): bool => is_string($id) && Str::isUuid($id))));
 
         if ($justification === '') {
-            throw ValidationException::withMessages(['justification' => 'Escribe la justificación.']);
+            throw ValidationException::withMessages(['justification' => 'Escriba la justificación.']);
         }
 
         if (count($groupIds) > self::MAX) {
-            throw ValidationException::withMessages(['groups' => 'Justifica hasta '.self::MAX.' grupos por vez.']);
+            throw ValidationException::withMessages(['groups' => 'Justifique hasta '.self::MAX.' grupos por vez.']);
         }
 
         $groups = Group::query()
@@ -82,6 +82,6 @@ final class JustifyGroups
             }
 
             return ['justified' => $justified, 'skipped' => $skipped];
-        }), 'groups', 'Otra persona está cambiando estas cargas: no se justificó ningún grupo. Intenta de nuevo.');
+        }), 'groups', 'Otra persona está cambiando estas cargas: no se justificó ningún grupo. Intente de nuevo.');
     }
 }

@@ -124,7 +124,7 @@ final class UpdateModality
     private function ensureCanDeactivate(Modality $modality, int $others): void
     {
         if ($others === 0) {
-            throw ValidationException::withMessages(['is_active' => "No se puede desactivar {$modality->name}: es la única modalidad activa. Activa otra primero."]);
+            throw ValidationException::withMessages(['is_active' => "No se puede desactivar {$modality->name}: es la única modalidad activa. Active otra primero."]);
         }
 
         $event = new ModalityDeactivating($modality);
@@ -141,7 +141,7 @@ final class UpdateModality
             return "{$term->code} ({$count} ".($count === 1 ? 'carga sin publicar' : 'cargas sin publicar').')';
         })->implode(', ');
 
-        throw ValidationException::withMessages(['is_active' => "No se puede desactivar {$modality->name}: tiene periodos abiertos con cargas sin publicar: {$lines}. Publícalas primero."]);
+        throw ValidationException::withMessages(['is_active' => "No se puede desactivar {$modality->name}: tiene periodos abiertos con cargas sin publicar: {$lines}. Publíquelas primero."]);
     }
 
     /**

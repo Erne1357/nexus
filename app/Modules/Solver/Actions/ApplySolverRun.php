@@ -67,9 +67,9 @@ use Throwable;
  */
 final class ApplySolverRun
 {
-    public const string PUBLISHED_MESSAGE = 'La carga está publicada: para cambiar su horario, inicia el re-análisis.';
+    public const string PUBLISHED_MESSAGE = 'La carga está publicada: para cambiar su horario, inicie el re-análisis.';
 
-    public const string STALE_MESSAGE = 'La carga cambió desde que se lanzó esta corrida: vuelve a correrla.';
+    public const string STALE_MESSAGE = 'La carga cambió desde que se lanzó esta corrida: vuelva a correrla.';
 
     public function __construct(
         private readonly BuildSolverInput $builder,

@@ -242,7 +242,7 @@ describe('pantalla de la revisión de Salones', function () {
         claimPage()->call('openClaim')
             ->call('claimRooms', [$this->a->id, $this->b->id])->assertHasNoErrors()
             ->assertSee('Reclamado')->assertSee('A-101')
-            ->call('askRelease', $this->a->id)->assertSet('showRelease', true)->assertSee('Vas a soltar el salón')
+            ->call('askRelease', $this->a->id)->assertSet('showRelease', true)->assertSee('Va a soltar el salón')
             ->call('releaseRoom')->assertHasNoErrors()->assertSet('showRelease', false);
 
         expect($this->a->fresh()->department_id)->toBeNull()->and($this->b->fresh()->department_id)->toBe($this->sis->id);
@@ -260,7 +260,7 @@ describe('pantalla de la revisión de Salones', function () {
     it('CV16: con la revisión validada el botón lo explica y el servidor lo rechaza', function () {
         claimReview()->update(['status' => ReviewStatus::Validated, 'validated_by' => $this->jefe->id, 'validated_at' => now()]);
 
-        claimPage()->assertSeeHtml('data-testid="claim-why"')->assertSee('reábrela para reclamar salones')
+        claimPage()->assertSeeHtml('data-testid="claim-why"')->assertSee('reábrala para reclamar salones')
             ->call('openClaim')->assertHasErrors('status')->assertSet('showClaim', false)
             ->call('claimRooms', [$this->a->id])->assertHasErrors('claim');
 

@@ -265,7 +265,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 recipients: 'Cada docente, a su correo institucional.',
                 whenOff: 'No sale el correo. Los docentes no reciben su invitación al validarse su catálogo, y la jefatura tampoco puede invitar desde la ficha porque sigue este mismo envío (supuesto por confirmar). Solo queda la «Invitación de acceso a mano» del administrador, y esa necesita su envío (core.access_invitation) encendido.',
                 rules: ['AC-07', 'AC-09', 'CE-01'],
-                subject: 'Tu acceso a Nexus',
+                subject: 'Su acceso a Nexus',
             ),
             new MailDispatch(
                 key: 'catalog_validation.teacher_change_notice',
@@ -289,7 +289,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 recipients: 'Los jefes con catálogos por validar, al correo de su puesto.',
                 whenOff: 'No sale el correo; la campana sí llega.',
                 rules: ['CE-01'],
-                subject: 'Tienes catálogos por validar',
+                subject: 'Tiene catálogos por validar',
                 buttons: ['Abrir validación'],
             ),
             new MailDispatch(
@@ -302,7 +302,7 @@ final class CatalogValidationServiceProvider extends ModuleServiceProvider
                 recipients: 'Los jefes que todavía tienen catálogos pendientes, al correo de su puesto.',
                 whenOff: 'No sale el correo; la campana sí llega. «Recordar» sigue activo, muestra el aviso y dice que el recordatorio llegó solo por la campana.',
                 rules: ['CE-01'],
-                subject: 'Recordatorio: te faltan catálogos por validar',
+                subject: 'Recordatorio: le faltan catálogos por validar',
                 buttons: ['Recordar', 'Recordar a todos los pendientes'],
             ),
         ];

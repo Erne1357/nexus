@@ -34,7 +34,7 @@ final class SwitchRole
         $user = $this->context->user();
 
         if ($user === null || ! in_array($role, $this->context->heldRoles(), true)) {
-            throw new AuthorizationException('No tienes ese puesto.');
+            throw new AuthorizationException('No tiene ese puesto.');
         }
 
         $from = $this->context->activeRole();

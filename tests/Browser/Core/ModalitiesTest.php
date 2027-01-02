@@ -72,7 +72,7 @@ it('capturas de Modalidades, el panel de perfil, Campus y «Abrir el periodo» e
     $page->resize(390, 844)->navigate('/campus')->assertSee('Campus II')->screenshot(filename: 'campus-390');
 
     foreach ([390, 768, 1280, 1920, 2560] as $width) {
-        $page->resize($width, 1000)->navigate(route('core.terms.show', $this->term->id, absolute: false))->click('@open-PRES')->waitForText('Revisa lo que se crea antes de abrir.')->screenshot(filename: "abrir-periodo-{$width}");
+        $page->resize($width, 1000)->navigate(route('core.terms.show', $this->term->id, absolute: false))->click('@open-PRES')->waitForText('Revise lo que se crea antes de abrir.')->screenshot(filename: "abrir-periodo-{$width}");
     }
 
     $page->resize(1280, 1000)->navigate(route('core.terms.show', $this->term->id, absolute: false))->click('@stage-scheduling')->waitForText('Etapa 3 de 8')->screenshot(filename: 'etapa-1280');
@@ -89,6 +89,6 @@ it('capturas en oscuro de Modalidades y «Abrir el periodo»', function () {
         ->navigate(route('core.terms.show', $this->term->id, absolute: false));
     $page->script("document.documentElement.dataset.theme = 'nexus-dark'");
 
-    $page->click('@open-PRES')->waitForText('Revisa lo que se crea antes de abrir.')->screenshot(filename: 'abrir-periodo-oscuro-1280')
+    $page->click('@open-PRES')->waitForText('Revise lo que se crea antes de abrir.')->screenshot(filename: 'abrir-periodo-oscuro-1280')
         ->assertNoJavaScriptErrors();
 });

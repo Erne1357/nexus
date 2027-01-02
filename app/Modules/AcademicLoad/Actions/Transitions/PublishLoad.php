@@ -117,7 +117,7 @@ final class PublishLoad
     private static function publishable(AcademicLoad $load): array
     {
         return $load->status === LoadStatus::Reanalysis
-            ? ["La carga está en {$load->status->label()}: no puede pasar a Publicada; ciérrala primero, o cancela el re-análisis si no cambió nada."]
+            ? ["La carga está en {$load->status->label()}: no puede pasar a Publicada; ciérrela primero, o cancele el re-análisis si no cambió nada."]
             : [];
     }
 

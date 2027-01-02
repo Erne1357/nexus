@@ -92,7 +92,7 @@ it('un plan activo que el SII ya no marca vigente sigue activo, con advertencia:
     $issues = $this->template->validate($row, $this->context);
     $plan = $this->template->apply($row, $this->context);
 
-    expect($issues->warnings)->toBe(['current' => ['El SII ya no marca vigente el plan ISIC-2010-224: sigue activo; desactívalo a mano si ya no se ofrece.']])
+    expect($issues->warnings)->toBe(['current' => ['El SII ya no marca vigente el plan ISIC-2010-224: sigue activo; desactívelo a mano si ya no se ofrece.']])
         ->and($plan->fresh()->is_active)->toBeTrue();
 });
 

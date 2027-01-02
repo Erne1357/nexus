@@ -51,11 +51,11 @@ final class TemporaryCredentials extends Notification implements HasMailDispatch
     {
         return (new MailMessage)
             ->metadata(MailDispatches::HEADER, $this->mailDispatch())
-            ->subject('Tus datos para entrar a Nexus')
+            ->subject('Sus datos para entrar a Nexus')
             ->greeting("Hola, {$this->name}")
-            ->line("Tu usuario es: {$this->username}")
-            ->line("Tu contraseña temporal es: {$this->password}")
-            ->line('Al entrar, Nexus te pedirá cambiarla por una que elijas tú.')
+            ->line("Su usuario es: {$this->username}")
+            ->line("Su contraseña temporal es: {$this->password}")
+            ->line('Al entrar, Nexus le pedirá cambiarla por una que elija usted.')
             ->action('Entrar a Nexus', route('login'));
     }
 }

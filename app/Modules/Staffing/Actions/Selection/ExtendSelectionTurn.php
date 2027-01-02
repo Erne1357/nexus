@@ -44,7 +44,7 @@ final class ExtendSelectionTurn
     {
         return MoveSelectionTurn::refusal($selection, $entry) ?? match (true) {
             $entry->slot_ends_at === null => 'No tiene turno.',
-            $entry->status !== SelectionEntryStatus::Waiting || $entry->slot_ends_at->lessThanOrEqualTo($now ?? CarbonImmutable::now()) => 'Su turno ya terminó: para darle otro, usa «Cambiar turno».',
+            $entry->status !== SelectionEntryStatus::Waiting || $entry->slot_ends_at->lessThanOrEqualTo($now ?? CarbonImmutable::now()) => 'Su turno ya terminó: para darle otro, use «Cambiar turno».',
             default => null,
         };
     }

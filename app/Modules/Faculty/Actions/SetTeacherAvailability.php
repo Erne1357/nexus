@@ -171,7 +171,7 @@ final class SetTeacherAvailability
             $kind = $kind instanceof AvailabilityKind ? $kind : (is_string($kind) ? AvailabilityKind::tryFrom($kind) : null);
 
             if (! is_int($day) || ! is_string($time) || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/D', $time) !== 1 || $kind === null) {
-                throw self::invalid('Una celda de la cuadrícula no es válida. Vuelve a cargar la página.');
+                throw self::invalid('Una celda de la cuadrícula no es válida. Vuelva a cargar la página.');
             }
 
             $dayName = AvailabilityRanges::DAY_NAMES[$day] ?? null;

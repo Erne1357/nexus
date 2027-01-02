@@ -65,7 +65,7 @@
             <x-icon name="o-clock" class="h-7 w-7 shrink-0 text-neutral" aria-hidden="true" />
             <div>
                 <h2 class="text-base font-bold">La carga de {{ $load->department->name }} está publicada</h2>
-                <p class="mt-1 max-w-[70ch] text-neutral">Cuando la jefatura inicie el re-análisis con las calificaciones de {{ $state->gradesTerm }}, aquí verás cómo cambió la demanda de {{ $careerCodes }} en sus materias.</p>
+                <p class="mt-1 max-w-[70ch] text-neutral">Cuando la jefatura inicie el re-análisis con las calificaciones de {{ $state->gradesTerm }}, aquí verá cómo cambió la demanda de {{ $careerCodes }} en sus materias.</p>
             </div>
         </section>
     @else
@@ -108,7 +108,7 @@
                 <x-alert icon="o-information-circle" class="alert-info alert-soft items-start" role="note" data-testid="coordinator-note">
                     <div class="grid gap-0.5">
                         <b class="font-semibold">Solo consulta: los ajustes los hace la jefatura de {{ $load->department->name }}.</b>
-                        <span>{{ $state->startedBy ?? 'La jefatura' }} abre, cierra y amplía grupos. Aquí ves cómo cambió la demanda de {{ $careerCodes }} en las materias de esta carga, contra la versión {{ $load->current_version }} publicada.</span>
+                        <span>{{ $state->startedBy ?? 'La jefatura' }} abre, cierra y amplía grupos. Aquí ve cómo cambió la demanda de {{ $careerCodes }} en las materias de esta carga, contra la versión {{ $load->current_version }} publicada.</span>
                     </div>
                 </x-alert>
             @endif
@@ -151,7 +151,7 @@
 
                 @if ($board->blocks === [])
                     <p class="rounded-box border border-base-300 bg-base-100 px-4 py-6 text-center text-neutral" data-testid="reanalysis-no-blocks">
-                        {{ $board->rowCount === 0 ? 'La proyección no tiene materias de esta carga'.($careerIds === null ? '' : ' para tu carrera').' y la versión publicada no las ofrece.' : 'Ninguna materia con estos filtros.' }}
+                        {{ $board->rowCount === 0 ? 'La proyección no tiene materias de esta carga'.($careerIds === null ? '' : ' para su carrera').' y la versión publicada no las ofrece.' : 'Ninguna materia con estos filtros.' }}
                     </p>
                 @else
                     <ul class="grid rounded-box border border-base-300 bg-base-100" data-testid="reanalysis-blocks">

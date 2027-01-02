@@ -186,7 +186,7 @@ it('deja el lote fallido con el motivo si el archivo no se puede leer', function
 
     expect($batch->fresh())
         ->status->toBe(BatchStatus::Failed)
-        ->failure_reason->toBe('Guarda el archivo como .xlsx o .csv para importarlo.');
+        ->failure_reason->toBe('Guarde el archivo como .xlsx o .csv para importarlo.');
 });
 
 it('solo valida un lote recién subido', function () {
@@ -216,7 +216,7 @@ it('un lote fallido también deja bitácora con el motivo y avisa', function () 
 
     expect(Activity::sole())
         ->event->toBe('failed')
-        ->description->toBe('No se pudo validar campus.xls: Guarda el archivo como .xlsx o .csv para importarlo.');
+        ->description->toBe('No se pudo validar campus.xls: Guarde el archivo como .xlsx o .csv para importarlo.');
 
     Event::assertDispatched(BatchValidated::class);
 });
@@ -294,7 +294,7 @@ it('un texto con UTF-8 inválido es error de su fila y no tumba el lote', functi
         ->valid_rows->toBe(1)
         ->error_rows->toBe(1)
         ->and(validatedRows($batch)[3]['errors'])
-        ->toBe(['name' => ['El texto no es UTF-8 válido: guarda el archivo en UTF-8 o vuelve a exportarlo.']]);
+        ->toBe(['name' => ['El texto no es UTF-8 válido: guarde el archivo en UTF-8 o vuelva a exportarlo.']]);
 });
 
 it('la bitácora de la validación es de quien subió el lote', function () {

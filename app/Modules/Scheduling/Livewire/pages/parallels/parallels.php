@@ -248,7 +248,7 @@ new #[Title('Paralelos')] class extends Component
 
         $this->closeDrawer();
         $this->loaded = null;
-        $title = "Armaste los paralelos de {$row->subject->code} en {$row->campus->code}";
+        $title = "Armó los paralelos de {$row->subject->code} en {$row->campus->code}";
 
         match (true) {
             $result->lostSchedules() !== [] => $this->warning($title, e($this->lostLine($result))),
@@ -341,7 +341,7 @@ new #[Title('Paralelos')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -360,7 +360,7 @@ new #[Title('Paralelos')] class extends Component
         $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}"])->all();
 
         if ($department === null) {
-            $this->message = "No tienes un departamento con bandeja en {$modality->name}.";
+            $this->message = "No tiene un departamento con bandeja en {$modality->name}.";
 
             return;
         }

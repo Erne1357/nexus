@@ -335,7 +335,7 @@ new #[Title('Orden de selección')] class extends Component
         }
 
         if ($startsAt === false) {
-            $this->addError('startsOn', 'Escribe la fecha y la hora de inicio.');
+            $this->addError('startsOn', 'Escriba la fecha y la hora de inicio.');
 
             return;
         }
@@ -414,7 +414,7 @@ new #[Title('Orden de selección')] class extends Component
         }
 
         if ($startsAt === false) {
-            $this->addError('moveOn', 'Escribe la fecha y la hora de inicio.');
+            $this->addError('moveOn', 'Escriba la fecha y la hora de inicio.');
 
             return;
         }
@@ -725,10 +725,10 @@ new #[Title('Orden de selección')] class extends Component
     private function blockers(Selection $selection, int $step): array
     {
         return match ($step) {
-            1 => $selection->loads()->exists() ? [] : ['Deja al menos una carga incluida.'],
+            1 => $selection->loads()->exists() ? [] : ['Deje al menos una carga incluida.'],
             2 => $this->csvBlockers($selection),
             3 => ($n = $this->unreviewed($selection)) > 0 ? ["Faltan {$n} ".($n === 1 ? 'materia' : 'materias').' por revisar.'] : [],
-            5 => $this->withoutTurns($selection) ? [] : ($selection->starts_at === null ? ['Elige cuándo empieza.'] : ($selection->starts_at->isFuture() ? [] : ['La fecha de inicio debe estar en el futuro.'])),
+            5 => $this->withoutTurns($selection) ? [] : ($selection->starts_at === null ? ['Elija cuándo empieza.'] : ($selection->starts_at->isFuture() ? [] : ['La fecha de inicio debe estar en el futuro.'])),
             default => [],
         };
     }
@@ -752,7 +752,7 @@ new #[Title('Orden de selección')] class extends Component
         }
 
         if (! $selection->entries()->where('source', SelectionEntrySource::Csv)->exists()) {
-            return ['Sube el CSV de criterios.'];
+            return ['Suba el CSV de criterios.'];
         }
 
         $n = $selection->entries()->whereNull('teacher_id')->count();

@@ -151,8 +151,8 @@ describe('admin', function () {
         // Encendió la opción y apretó «Aplicar» antes de que la página mostrara cuántos se desactivan.
         $page = deactivationWizard($this->admin, $this->batch)->set('deactivateMissing', true)->call('apply');
 
-        expect(lastToastOf($page))->type->toBe('error')->title->toBe('Revisa los que se desactivan')
-            ->description->toBe('Ahora son 2 registros que no vienen en el archivo: revisa la lista y vuelve a aplicar.');
+        expect(lastToastOf($page))->type->toBe('error')->title->toBe('Revise los que se desactivan')
+            ->description->toBe('Ahora son 2 registros que no vienen en el archivo: revise la lista y vuelva a aplicar.');
         Queue::assertNothingPushed();
     });
 
@@ -163,7 +163,7 @@ describe('admin', function () {
 
         $page->call('apply', 2);
 
-        expect(lastToastOf($page))->description->toBe('Ahora son 3 registros que no vienen en el archivo: revisa la lista y vuelve a aplicar.');
+        expect(lastToastOf($page))->description->toBe('Ahora son 3 registros que no vienen en el archivo: revise la lista y vuelva a aplicar.');
         Queue::assertNothingPushed();
         $page->assertSee('Aplicar 2 filas y desactivar 3');
     });

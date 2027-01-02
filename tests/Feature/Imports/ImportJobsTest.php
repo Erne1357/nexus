@@ -123,7 +123,7 @@ it('si el proceso muere a media validación, el lote queda fallido, sin filas ni
 
     expect($batch->fresh())
         ->status->toBe(BatchStatus::Failed)
-        ->failure_reason->toBe('La validación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Vuelve a subir el archivo; si se repite, avisa al equipo de Nexus.')
+        ->failure_reason->toBe('La validación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Vuelva a subir el archivo; si se repite, avise al equipo de Nexus.')
         ->processed_rows->toBe(0)
         ->and(ImportRow::count())->toBe(0)
         ->and($entry->subject->is($batch))->toBeTrue()
@@ -147,7 +147,7 @@ it('si el proceso muere a media aplicación, el lote queda fallido con lo que al
 
     expect($batch->fresh())
         ->status->toBe(BatchStatus::Failed)
-        ->failure_reason->toBe('La aplicación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Lo que alcanzó a escribirse se queda; vuelve a subir el archivo para terminar.')
+        ->failure_reason->toBe('La aplicación se interrumpió antes de terminar: el proceso de la cola se detuvo o pasó del tiempo máximo. Lo que alcanzó a escribirse se queda; vuelva a subir el archivo para terminar.')
         ->and(ImportRow::where('status', RowStatus::Applied)->count())->toBe(1)
         ->and($entry->causer->is($this->admin))->toBeTrue()
         ->and($entry->properties->only(array_keys($counts))->all())->toBe($counts);

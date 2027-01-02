@@ -18,10 +18,10 @@
     'sin_salon' => ['key' => 'no_room', 'label' => 'Sin salón', 'icon' => 'o-map-pin', 'tone' => 'text-[color-mix(in_oklab,var(--color-warning)_85%,var(--color-base-content))]'],
     'choque' => ['key' => 'clash', 'label' => 'Con choque', 'icon' => 'o-exclamation-triangle', 'tone' => 'text-error'],
 ])
-<aside class="flex min-h-0 flex-col rounded-box border border-base-300 bg-base-100 max-lg:order-first lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)]" aria-label="Tu validación" data-testid="validation-panel">
+<aside class="flex min-h-0 flex-col rounded-box border border-base-300 bg-base-100 max-lg:order-first lg:sticky lg:top-4 lg:max-h-[calc(100dvh-6rem)]" aria-label="Su validación" data-testid="validation-panel">
     <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-            <h2 class="text-base font-bold">Tu validación</h2>
+            <h2 class="text-base font-bold">Su validación</h2>
             @if ($validation)
                 <p @class(['flex w-full items-start gap-1.5 rounded-field px-2.5 py-1.5 text-sm', 'bg-success/10 text-success' => ! $changedSince, 'bg-warning/15 text-base-content' => $changedSince]) data-testid="validation-status" @if ($changedSince) data-changed @endif>
                     <x-icon :name="$changedSince ? 'o-arrow-path' : 'o-check-circle'" class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -146,11 +146,11 @@
         @else
             <x-button :label="$validation ? 'Validar de nuevo' : 'Validar la carga'" icon="o-check" class="btn-primary w-full max-md:h-11" wire:click="confirmValidate" spinner="confirmValidate" data-testid="validate" />
             @if (! $changedSince)
-                <p class="text-sm text-neutral" data-testid="validate-note">Todo revisado. Si después cambia algo, la validación se queda y se te dice qué cambió.</p>
+                <p class="text-sm text-neutral" data-testid="validate-note">Todo revisado. Si después cambia algo, la validación se queda y se le dice qué cambió.</p>
             @endif
         @endif
         @if ($changedSince)
-            <p class="text-sm text-neutral" data-testid="validate-note">La validación del {{ $validation->validated_at->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM') }} sigue vigente; vuelve a validar si estás de acuerdo con lo que cambió.</p>
+            <p class="text-sm text-neutral" data-testid="validate-note">La validación del {{ $validation->validated_at->timezone('America/Ciudad_Juarez')->locale('es')->isoFormat('D MMM') }} sigue vigente; vuelva a validar si está de acuerdo con lo que cambió.</p>
         @endif
         @if ($reviewByTeacher)
             <a href="{{ $reviewByTeacher }}" wire:navigate class="flex min-h-9 items-center justify-center gap-1.5 text-sm font-semibold underline underline-offset-4 max-md:min-h-11" data-testid="review-by-teacher">Revisar por docente <x-icon name="o-arrow-right" class="h-4 w-4" aria-hidden="true" /></a>

@@ -87,7 +87,7 @@ describe('validate', function () {
 
         expect($row['name'])->toBe("Ingenier\xEDa")
             ->and($issues->errors)->toBe([
-                'name' => ['El texto no es UTF-8 válido: guarda el archivo en UTF-8 o vuelve a exportarlo.'],
+                'name' => ['El texto no es UTF-8 válido: guarde el archivo en UTF-8 o vuelva a exportarlo.'],
             ]);
     });
 

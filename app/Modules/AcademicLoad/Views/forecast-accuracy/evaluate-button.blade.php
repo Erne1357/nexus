@@ -5,5 +5,5 @@
 <x-button label="Evaluar un periodo" icon="o-plus" wire:click="openEvaluate" spinner="openEvaluate"
     @class(['btn-primary', $class ?? ''])
     :disabled="! $canRun"
-    :title="$canRun ? null : 'No tienes permiso para evaluar la proyección.'"
+    :title="$canRun ? null : 'No tiene permiso para evaluar la proyección.'"
     data-testid="open-evaluate" />

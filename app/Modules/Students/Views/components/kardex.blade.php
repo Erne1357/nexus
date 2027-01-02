@@ -19,6 +19,6 @@
                 </div>
             @endforeach
         @empty
-            <p class="px-5 py-6 text-center text-neutral">{{ $audience === 'alumno' ? 'Tu kárdex todavía no se importa.' : 'El kárdex de este alumno todavía no se importa.' }}</p>
+            <p class="px-5 py-6 text-center text-neutral">{{ $audience === 'alumno' ? 'Su kárdex todavía no se importa.' : 'El kárdex de este alumno todavía no se importa.' }}</p>
         @endforelse
     </div>

@@ -31,7 +31,7 @@ final class SetActiveContext
     public function handle(?Term $term, TermSlot $slot = TermSlot::Load): void
     {
         if ($this->context->user() === null) {
-            throw new AuthorizationException('Inicia sesión para elegir el periodo.');
+            throw new AuthorizationException('Inicie sesión para elegir el periodo.');
         }
 
         $this->session->put($slot === TermSlot::View ? Actor::VIEW_TERM : Actor::ACTIVE_TERM, $term?->getKey());

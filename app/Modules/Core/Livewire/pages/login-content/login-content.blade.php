@@ -47,7 +47,7 @@
             @if ($canManage)
                 <x-button label="Dar de alta" icon="o-plus" class="btn-primary" wire:click="create" spinner="create" data-testid="create" />
             @else
-                <span class="tooltip tooltip-left" data-tip="No tienes permiso para dar de alta {{ $isNotices ? 'avisos' : 'atajos' }}.">
+                <span class="tooltip tooltip-left" data-tip="No tiene permiso para dar de alta {{ $isNotices ? 'avisos' : 'atajos' }}.">
                     <x-button label="Dar de alta" icon="o-plus" class="btn-primary w-full" disabled />
                 </span>
             @endif

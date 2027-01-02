@@ -173,7 +173,7 @@ describe('alcance (DM-24)', function () {
         $button = domOf($page)->querySelector('[data-testid="open-evaluate"]');
 
         expect($button->hasAttribute('disabled'))->toBeTrue()
-            ->and($button->getAttribute('title'))->toBe('No tienes permiso para evaluar la proyección.');
+            ->and($button->getAttribute('title'))->toBe('No tiene permiso para evaluar la proyección.');
 
         $page->call('evaluate')->assertForbidden();
         Livewire::actingAs($coordinator)->test('academic-load::pages.forecast-accuracy')->call('openEvaluate')->assertForbidden();

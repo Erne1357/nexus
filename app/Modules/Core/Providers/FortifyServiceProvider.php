@@ -317,6 +317,6 @@ final class FortifyServiceProvider extends ServiceProvider
 
         return redirect()->route('password.request')
             ->withInput(is_string($request->input('username')) ? $request->only('username') : [])
-            ->withErrors(['username' => 'Ya se pidieron varios enlaces. Intenta de nuevo en '.$minutes.($minutes === 1 ? ' minuto.' : ' minutos.')]);
+            ->withErrors(['username' => 'Ya se pidieron varios enlaces. Intente de nuevo en '.$minutes.($minutes === 1 ? ' minuto.' : ' minutos.')]);
     }
 }

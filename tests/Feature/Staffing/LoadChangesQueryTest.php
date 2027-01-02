@@ -269,6 +269,6 @@ it('VC-08: con huella, un grupo que salió de la carga sin cancelarse (reasignad
     $result = ($this->changes)()->sinceValidation($validation->fresh(), ($this->fresh)($this->a));
 
     expect($result['removed'])->toBe([$this->b->id])
-        ->and($result['removed_text'])->toBe([$this->b->id => 'Salió de tu carga el grupo B'])
+        ->and($result['removed_text'])->toBe([$this->b->id => 'Salió de su carga el grupo B'])
         ->and($result['canceled'])->toBe([]);
 });

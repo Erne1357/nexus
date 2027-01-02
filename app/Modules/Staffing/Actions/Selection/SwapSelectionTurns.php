@@ -62,7 +62,7 @@ final class SwapSelectionTurns
             $second = $rows->find($other->getKey());
 
             $refusal = match (true) {
-                $entry->getKey() === $other->getKey() => 'Elige a otro docente: es el mismo docente.',
+                $entry->getKey() === $other->getKey() => 'Elija a otro docente: es el mismo docente.',
                 $first === null || $second === null => 'El otro docente no está en esta selección.',
                 default => self::refusalOf($selection, $first) ?? self::refusalOf($selection, $second) ?? (
                     $first->slot_starts_at->equalTo($second->slot_starts_at) && $first->slot_ends_at->equalTo($second->slot_ends_at)

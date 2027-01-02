@@ -53,6 +53,6 @@ final class LocksChangeRequestScope
      */
     public function guard(Closure $work): mixed
     {
-        return $this->editability->guard($work, 'status', 'Otra persona está decidiendo esta solicitud; intenta de nuevo.');
+        return $this->editability->guard($work, 'status', 'Otra persona está decidiendo esta solicitud; intente de nuevo.');
     }
 }

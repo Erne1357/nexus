@@ -56,9 +56,9 @@ use InvalidArgumentException;
  */
 final class ChooseChangeAlternative
 {
-    public const string STALE = 'Esto cambió desde que se calcularon las alternativas: el horario de esos grupos o lo que los rodea ya no es el mismo. Vuelve a pedirlas.';
+    public const string STALE = 'Esto cambió desde que se calcularon las alternativas: el horario de esos grupos o lo que los rodea ya no es el mismo. Vuelva a pedirlas.';
 
-    public const string NOT_FOUND = 'Esa alternativa ya no está entre las que calculó el motor: vuelve a pedirlas.';
+    public const string NOT_FOUND = 'Esa alternativa ya no está entre las que calculó el motor: vuelva a pedirlas.';
 
     public function __construct(
         private readonly ApproveChangeRequest $approve,

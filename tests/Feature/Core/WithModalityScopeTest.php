@@ -98,7 +98,7 @@ describe('WithModalityScope', function () {
         $this->actingAs($this->admin);
 
         expect(fn () => Livewire::test(modalityScopePage())->instance()->shown())
-            ->toThrow(HttpException::class, 'No trabajas en ninguna modalidad activa.');
+            ->toThrow(HttpException::class, 'No trabaja en ninguna modalidad activa.');
     });
 
     it('sus métodos no se pueden llamar desde el navegador', function (string $method) {

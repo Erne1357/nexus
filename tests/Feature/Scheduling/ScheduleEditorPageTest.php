@@ -473,7 +473,7 @@ describe('coordinador de la carrera dueña', function () {
             ->and($dom->querySelector('select[wire\\:model\\.live="startsAt"]'))->toBeNull()
             ->and($dom->querySelector('[data-testid=room-section]')?->getAttribute('x-show'))->toBe('! dirty')
             ->and($gate?->getAttribute('x-show'))->toBe('dirty')
-            ->and(textOf($gate))->toContain('Guarda el horario para ver los salones libres a esa hora', 'Descartar cambios')
+            ->and(textOf($gate))->toContain('Guarde el horario para ver los salones libres a esa hora', 'Descartar cambios')
             ->and(textOf($save))->toBe('Guardar horario')
             ->and($save?->getAttribute('x-bind:disabled'))->toBe('! dirty');
 
@@ -817,7 +817,7 @@ describe('otro campus', function () {
         $page = Livewire::withQueryParams(['campus' => $this->campus->code, 'semestre' => '3'])->actingAs($elsewhere)->test(SCHEDULE_EDITOR)
             ->assertSee('ACF-0904 · A')
             ->call('pick', $this->calcGroup->id)
-            ->assertSee('Solo lectura: solo puedes editar los grupos de C1.');
+            ->assertSee('Solo lectura: solo puede editar los grupos de C1.');
 
         $page->call('place', $this->calcGroup->id, 1, '07:00')->assertForbidden();
         expect($this->calcGroup->sessions()->count())->toBe(0);
@@ -837,7 +837,7 @@ describe('modalidad', function () {
         $session = GroupSession::factory()->for($this->calcGroup)->on(1, '07:00', '09:00')->create();
 
         editorDrawerAs($elsewhere, SESSION_DRAWER)->call('open', $session->id)
-            ->assertSee('Solo lectura: solo puedes editar los grupos de C1.');
+            ->assertSee('Solo lectura: solo puede editar los grupos de C1.');
         editorDrawerAs($this->coordinator, SESSION_DRAWER)->call('open', $session->id)
             ->assertDontSee('Solo lectura');
     });
@@ -1269,7 +1269,7 @@ describe('Colocar por patrón (D3)', function () {
 
         expect(editorSessionsOf($this->networks))->toBe([])
             ->and(lastToastOf($page))->toMatchArray(['type' => 'error', 'title' => 'No se colocó'])
-            ->and(lastToastOf($page)['description'])->toContain('Marca en «Días» al menos un día');
+            ->and(lastToastOf($page)['description'])->toContain('Marque en «Días» al menos un día');
     });
 
     it('en celular, la hora de la lista del día coloca por patrón con los chips', function () {

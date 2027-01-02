@@ -58,7 +58,7 @@ it('abrir Árboles pasa a la vista de arriba, y en 3D un toque no agrega árbole
     // el aviso del dibujo.
     $page->assertScript($this->notice, null);
     $page->script(mapEditorOnce('window.__tap(65, 18)'));
-    $page->assertScript($this->notice, 'Cambia a la vista de arriba para dibujar')
+    $page->assertScript($this->notice, 'Cambie a la vista de arriba para dibujar')
         ->assertScript('window.__placed', 0);
 
     // Un toque en una copa elige ese árbol, aunque el punto del suelo de ese toque quede metros atrás.
@@ -89,7 +89,7 @@ it('abrir Árboles pasa a la vista de arriba, y en 3D un toque no agrega árbole
     $page->script(mapEditorOnce('window.__click("#v3")'));
     $page->assertScript('window.UbicaTec.state.view', '3d')->assertScript(mapEditorCameraStill(), true);
     $page->script(mapEditorOnce('window.__tap(65, 18)'));
-    $page->assertScript($this->notice, 'Cambia a la vista de arriba para dibujar');
+    $page->assertScript($this->notice, 'Cambie a la vista de arriba para dibujar');
     $page->script(mapEditorOnce('window.__click("#v2")'));
     $page->assertScript('[window.UbicaTec.state.view, '.$this->notice.']', ['2d', null])
         ->assertScript('window.__placed', 0)

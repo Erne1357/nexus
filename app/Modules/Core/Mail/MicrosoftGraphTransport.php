@@ -47,7 +47,7 @@ final class MicrosoftGraphTransport extends AbstractTransport
 
     private const int DEFAULT_RETRY_AFTER_SECONDS = 30;
 
-    private const string BUSY = 'Microsoft está frenando el envío; intenta en un minuto.';
+    private const string BUSY = 'Microsoft está frenando el envío; intente en un minuto.';
 
     public function __construct(
         private readonly MicrosoftGraph $graph,
@@ -76,10 +76,10 @@ final class MicrosoftGraphTransport extends AbstractTransport
         }
 
         $connection = $this->connections->current()
-            ?? throw new TransportException('No hay una cuenta de envío conectada: conéctala en Configuración → Correos y colas.');
+            ?? throw new TransportException('No hay una cuenta de envío conectada: conéctela en Configuración → Correos y colas.');
 
         if ($connection->expired_at !== null) {
-            throw new TransportException("La conexión de la cuenta de envío {$connection->account_email} venció. Reconecta la cuenta de envío en Configuración → Correos y colas.");
+            throw new TransportException("La conexión de la cuenta de envío {$connection->account_email} venció. Reconecte la cuenta de envío en Configuración → Correos y colas.");
         }
 
         // MailManager conserva el transporte entre trabajos: el contexto se pide cada vez, nunca en el constructor.
@@ -110,7 +110,7 @@ final class MicrosoftGraphTransport extends AbstractTransport
             $seconds = max(1, RateLimiter::availableIn(self::PACE_KEY));
 
             if (! $canWait) {
-                throw new TransportException('Nexus llegó al límite de correos por minuto de Microsoft; intenta en un minuto.');
+                throw new TransportException('Nexus llegó al límite de correos por minuto de Microsoft; intente en un minuto.');
             }
 
             if ($seconds > $budget) {

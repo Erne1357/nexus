@@ -236,8 +236,8 @@ final class QuotaRules
         $places = $missing === 1 ? '1 lugar' : "{$missing} lugares";
 
         throw ValidationException::withMessages(['max_seats' => $held > 0
-            ? "HC-07: el grupo ya tiene {$taken} de {$capacity} lugares repartidos o apartados; caben ".max(0, $capacity - $taken).". Rechaza o retira {$places} de otras propuestas (o baja cupos) para poder aceptarlo."
-            : "HC-07: el grupo ya tiene {$taken} de {$capacity} lugares repartidos; caben ".max(0, $capacity - $taken).". Baja {$places} de los cupos para poder aceptarlo.",
+            ? "HC-07: el grupo ya tiene {$taken} de {$capacity} lugares repartidos o apartados; caben ".max(0, $capacity - $taken).". Rechace o retire {$places} de otras propuestas (o baje cupos) para poder aceptarlo."
+            : "HC-07: el grupo ya tiene {$taken} de {$capacity} lugares repartidos; caben ".max(0, $capacity - $taken).". Baje {$places} de los cupos para poder aceptarlo.",
         ]);
     }
 
@@ -253,7 +253,7 @@ final class QuotaRules
         $over = $total + $held - $capacity;
 
         return ValidationException::withMessages([
-            $key => "HC-07: los cupos suman {$total} y las propuestas apartan {$held}; el grupo es de {$capacity} lugares. Quita {$over} ".($over === 1 ? 'lugar' : 'lugares').'.',
+            $key => "HC-07: los cupos suman {$total} y las propuestas apartan {$held}; el grupo es de {$capacity} lugares. Quite {$over} ".($over === 1 ? 'lugar' : 'lugares').'.',
         ]);
     }
 

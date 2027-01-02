@@ -14,7 +14,7 @@
             @if ($canStart && $blockers === [])
                 <x-button label="Pasar a asignación docente" icon="o-arrow-right-circle" class="btn-primary shrink-0 max-md:h-11 max-md:min-h-11 max-md:w-full" wire:click="startStaffing" spinner="startStaffing" data-testid="start-staffing" />
             @elseif ($canStart)
-                <span class="shrink-0 max-md:w-full" title="Corrige primero el horario del departamento.">
+                <span class="shrink-0 max-md:w-full" title="Corrija primero el horario del departamento.">
                     <button type="button" disabled class="btn btn-primary max-md:h-11 max-md:min-h-11 max-md:w-full" aria-describedby="staffing-blockers-title" data-testid="start-staffing-disabled">
                         <x-icon name="o-arrow-right-circle" class="h-5 w-5" />Pasar a asignación docente
                     </button>
@@ -27,7 +27,7 @@
         <div class="alert alert-warning alert-soft grid-flow-row grid-cols-[auto_minmax(0,1fr)] items-start text-sm" data-testid="staffing-blockers">
             <x-icon name="o-exclamation-triangle" class="mt-0.5 h-5 w-5" aria-hidden="true" />
             <div class="grid min-w-0 gap-2">
-                <p id="staffing-blockers-title" class="font-semibold">Para pasarla a Asignación, primero corrige el horario:</p>
+                <p id="staffing-blockers-title" class="font-semibold">Para pasarla a Asignación, primero corrija el horario:</p>
                 <ul class="list-disc space-y-0.5 ps-5">
                     @if (($blockers['conflicted'] ?? 0) > 0)
                         <li><span class="font-mono font-semibold tabular-nums">{{ $blockers['conflicted'] }}</span> {{ $blockers['conflicted'] === 1 ? 'grupo tiene' : 'grupos tienen' }} choques duros en su horario.</li>
@@ -66,5 +66,5 @@
 @elseif (! $canAssign)
     <p class="flex items-center gap-2 text-sm text-neutral" data-testid="read-only"><x-icon name="o-eye" class="h-4 w-4 shrink-0" />{{ $readOnlyReason }}</p>
 @elseif ($limitedTo !== null)
-    <p class="flex items-center gap-2 text-sm text-neutral" data-testid="read-only-campus"><x-icon name="o-eye" class="h-4 w-4 shrink-0" />Asignas solo los grupos de {{ $limitedTo['own'] }}; los de {{ $limitedTo['others'] }} son de consulta.</p>
+    <p class="flex items-center gap-2 text-sm text-neutral" data-testid="read-only-campus"><x-icon name="o-eye" class="h-4 w-4 shrink-0" />Asigna solo los grupos de {{ $limitedTo['own'] }}; los de {{ $limitedTo['others'] }} son de consulta.</p>
 @endif

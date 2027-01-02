@@ -46,11 +46,11 @@ final class RequestTeacherChange
         $reason = $request === TeacherRequest::Discharge ? $reason : null;
 
         if ($request === TeacherRequest::Discharge && $reason === null) {
-            throw ValidationException::withMessages(['reason' => 'Elige el motivo.']);
+            throw ValidationException::withMessages(['reason' => 'Elija el motivo.']);
         }
 
         if ($comment === null && ($request === TeacherRequest::MissingPosition || $reason === TeacherRequestReason::Other)) {
-            throw ValidationException::withMessages(['comment' => $request === TeacherRequest::MissingPosition ? 'Escribe qué plaza falta.' : 'Escribe el motivo.']);
+            throw ValidationException::withMessages(['comment' => $request === TeacherRequest::MissingPosition ? 'Escriba qué plaza falta.' : 'Escriba el motivo.']);
         }
 
         return DB::transaction(function () use ($review, $teacher, $request, $reason, $comment, $actor, $notify): CatalogReviewFlag {

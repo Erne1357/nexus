@@ -19,7 +19,7 @@ it('cierra la sesión de un usuario desactivado en su siguiente petición y lo m
     $this->from('/')
         ->get('/')
         ->assertRedirect('/login')
-        ->assertSessionHasErrors(['username' => 'Tu sesión terminó. Vuelve a iniciar sesión.']);
+        ->assertSessionHasErrors(['username' => 'Su sesión terminó. Vuelva a iniciar sesión.']);
 
     $this->assertGuest();
 });
@@ -57,7 +57,7 @@ it('AC-01: cierra la sesión de un usuario al que le quitan el acceso (contrase�
     $this->from('/')
         ->get('/')
         ->assertRedirect('/login')
-        ->assertSessionHasErrors(['username' => 'Tu sesión terminó. Vuelve a iniciar sesión.']);
+        ->assertSessionHasErrors(['username' => 'Su sesión terminó. Vuelva a iniciar sesión.']);
 
     $this->assertGuest();
 });
@@ -86,7 +86,7 @@ it('responde 401 a una petición JSON o de Livewire de un usuario desactivado y 
         ->withHeaders($headers)
         ->get('/')
         ->assertUnauthorized()
-        ->assertJson(['message' => 'Tu sesión terminó. Vuelve a iniciar sesión.']);
+        ->assertJson(['message' => 'Su sesión terminó. Vuelva a iniciar sesión.']);
 
     $this->assertGuest();
 })->with([

@@ -35,7 +35,7 @@ final class AgreementRules
         $comment = trim($comment);
 
         if ($comment === '') {
-            throw ValidationException::withMessages(['comment' => 'Escribe por qué rechazas el acuerdo.']);
+            throw ValidationException::withMessages(['comment' => 'Escriba por qué rechaza el acuerdo.']);
         }
 
         if (mb_strlen($comment) > self::MAX_COMMENT_LENGTH) {
@@ -82,7 +82,7 @@ final class AgreementRules
         }
 
         if ($room->department_id === null || $room->department_id === $from->getKey()) {
-            throw ValidationException::withMessages(['room_id' => 'El salón es de tu departamento o no tiene dueño: no necesita préstamo.']);
+            throw ValidationException::withMessages(['room_id' => 'El salón es de su departamento o no tiene dueño: no necesita préstamo.']);
         }
     }
 
@@ -128,7 +128,7 @@ final class AgreementRules
             $owner = Room::query()->whereKey($agreement->room_id)->sharedLock()->value('department_id');
 
             if ($owner !== $agreement->to_department_id) {
-                throw ValidationException::withMessages(['room_id' => 'El salón ya no es de tu departamento.']);
+                throw ValidationException::withMessages(['room_id' => 'El salón ya no es de su departamento.']);
             }
 
             return;
@@ -137,7 +137,7 @@ final class AgreementRules
         $owner = Career::query()->withTrashed()->whereKey($agreement->career_id)->sharedLock()->value('department_id');
 
         if ($owner !== $agreement->to_department_id) {
-            throw ValidationException::withMessages(['career_id' => 'La carrera ya no es de tu departamento.']);
+            throw ValidationException::withMessages(['career_id' => 'La carrera ya no es de su departamento.']);
         }
     }
 
@@ -150,7 +150,7 @@ final class AgreementRules
     public function ensureCareerNeedsAgreement(Career $career, Department $from): void
     {
         if ($career->department_id === $from->getKey()) {
-            throw ValidationException::withMessages(['career_id' => 'La carrera es de tu departamento: su cupo no necesita acuerdo.']);
+            throw ValidationException::withMessages(['career_id' => 'La carrera es de su departamento: el cupo no necesita acuerdo.']);
         }
     }
 

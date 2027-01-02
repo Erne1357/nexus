@@ -195,7 +195,7 @@ new #[Title('Correos y colas')] class extends Component
             return;
         }
 
-        $this->success(($enabled ? 'Encendiste' : 'Apagaste')." el envío «{$dispatch->name}»");
+        $this->success(($enabled ? 'Encendió' : 'Apagó')." el envío «{$dispatch->name}»");
     }
 
     /**
@@ -243,7 +243,7 @@ new #[Title('Correos y colas')] class extends Component
         $this->authorizeSending();
 
         if (($problems = $graph->configurationProblems()) !== []) {
-            $this->error('La app de Azure no está configurada', e(implode(' ', $problems).' Corrige el .env y reinicia Nexus.'));
+            $this->error('La app de Azure no está configurada', e(implode(' ', $problems).' Corrija el .env y reinicie Nexus.'));
 
             return;
         }
@@ -274,14 +274,14 @@ new #[Title('Correos y colas')] class extends Component
         $connection = $connections->current();
 
         if ($connection === null || $connection->expired_at !== null) {
-            $this->warning('Primero conecta la cuenta de envío', 'Usa «Conectar con Microsoft».');
+            $this->warning('Primero conecte la cuenta de envío', 'Use «Conectar con Microsoft».');
 
             return;
         }
 
         try {
             $to = $send->handle(auth()->user(), $connection);
-            $this->success('Correo de prueba enviado', e("Revisa la bandeja de {$to}."));
+            $this->success('Correo de prueba enviado', e("Revise la bandeja de {$to}."));
         } catch (TransportExceptionInterface $exception) {
             $this->error('No salió el correo de prueba', e(RedactsSecrets::redact($exception->getMessage())), timeout: 10000);
         } catch (ValidationException $exception) {

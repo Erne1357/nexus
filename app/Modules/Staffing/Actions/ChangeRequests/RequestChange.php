@@ -55,17 +55,17 @@ final class RequestChange
         $reason = trim($reason);
 
         if ($description === '') {
-            throw ValidationException::withMessages(['description' => 'Describe qué cambio pides.']);
+            throw ValidationException::withMessages(['description' => 'Describa qué cambio pide.']);
         }
 
         if ($reason === '') {
-            throw ValidationException::withMessages(['reason' => 'Escribe el motivo del cambio.']);
+            throw ValidationException::withMessages(['reason' => 'Escriba el motivo del cambio.']);
         }
 
         try {
-            $request = $this->editability->guard(fn (): ChangeRequest => DB::transaction(fn (): ChangeRequest => $this->create($group, $actor, $kind, $description, $reason, $structured)), 'group', 'Otra persona está cambiando este grupo; intenta de nuevo.');
+            $request = $this->editability->guard(fn (): ChangeRequest => DB::transaction(fn (): ChangeRequest => $this->create($group, $actor, $kind, $description, $reason, $structured)), 'group', 'Otra persona está cambiando este grupo; intente de nuevo.');
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['group' => 'Ya tienes una solicitud abierta para este grupo.']);
+            throw ValidationException::withMessages(['group' => 'Ya tiene una solicitud abierta para este grupo.']);
         }
 
         $this->assessAfterCommit($request);
@@ -176,7 +176,7 @@ final class RequestChange
         $teacherId = $group->teacher?->user_id === $actor->getKey() ? $group->teacher_id : null;
 
         if ($teacherId !== null && ChangeRequest::query()->open()->where('group_id', $group->getKey())->where('teacher_id', $teacherId)->exists()) {
-            throw ValidationException::withMessages(['group' => 'Ya tienes una solicitud abierta para este grupo.']);
+            throw ValidationException::withMessages(['group' => 'Ya tiene una solicitud abierta para este grupo.']);
         }
 
         $request = ChangeRequest::query()->create([

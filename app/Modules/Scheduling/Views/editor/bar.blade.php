@@ -29,7 +29,7 @@
                             class="btn btn-sm min-w-9 px-1.5 font-bold shadow-none aria-pressed:btn-primary not-aria-pressed:border-base-300 not-aria-pressed:bg-base-100 max-md:h-11 max-md:min-w-11">{{ $day['day'] === 6 ? 'Sá' : $day['short'] }}</button>
                     @endforeach
                 </span>
-                <span class="text-[13px] text-neutral" data-testid="pattern-hint">{{ $patternDays === [] ? 'Marca los días donde va el grupo' : 'Toca una hora: se coloca '.$patternLabel }}</span>
+                <span class="text-[13px] text-neutral" data-testid="pattern-hint">{{ $patternDays === [] ? 'Marque los días donde va el grupo' : 'Toque una hora: se coloca '.$patternLabel }}</span>
             </span>
         @endif
         <span class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13px] text-neutral">

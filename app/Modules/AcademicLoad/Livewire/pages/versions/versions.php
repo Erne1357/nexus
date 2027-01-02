@@ -204,7 +204,7 @@ new #[Title('Versiones publicadas')] class extends Component
             'icon' => $icon,
             'filename' => $export?->filename(),
             'url' => $export !== null && Gate::allows('download', $export) ? route('published.export', [...$parameters, 'tipo' => $type, ...$query]) : null,
-            'reason' => $export === null ? 'No hay nada publicado que exportar.' : (Gate::allows('download', $export) ? null : 'No tienes permiso para descargarlo.'),
+            'reason' => $export === null ? 'No hay nada publicado que exportar.' : (Gate::allows('download', $export) ? null : 'No tiene permiso para descargarlo.'),
         ];
 
         return [
@@ -229,7 +229,7 @@ new #[Title('Versiones publicadas')] class extends Component
         $term = $context->loadTerm();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -246,7 +246,7 @@ new #[Title('Versiones publicadas')] class extends Component
 
         if ($load === null) {
             $this->message = $this->department === ''
-                ? "Ninguna carga que ves en {$modality->name} tiene versiones publicadas en {$term->name}."
+                ? "Ninguna carga que usted ve en {$modality->name} tiene versiones publicadas en {$term->name}."
                 : "La carga de ese departamento en {$modality->name} todavía no tiene versiones publicadas en {$term->name}.";
 
             return;

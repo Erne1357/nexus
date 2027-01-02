@@ -76,7 +76,7 @@ it('SEL-32 y CE-03: con su envío apagado, quita el acceso igual y la correcció
 it('SEL-32: la corrección dice desde qué hora tendrá acceso, 15 minutos antes de su turno', function () {
     $notice = new SelectionAccessHeld($this->world->term->id, $this->world->selection->modality_id, 'Sistemas', CarbonImmutable::parse('2030-01-10 09:00', 'America/Ciudad_Juarez'), 15);
 
-    expect(implode(' ', $notice->toMail($this->thursday->user)->introLines))->toContain('podrás entrar desde las 8:45')
+    expect(implode(' ', $notice->toMail($this->thursday->user)->introLines))->toContain('podrá entrar desde las 8:45')
         ->and($notice->mailDispatch())->toBe('staffing.selection_access_held');
 });
 

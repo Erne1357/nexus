@@ -216,7 +216,7 @@ it('RA-05 y RA-06: al republicar avisa al docente afectado por la campana y el c
         && count($notice->lines()) === 1
         && str_contains($notice->lines()[0], 'grupo A')
         && str_contains($notice->lines()[0], 'horario de lunes 7:00 a 9:00 a miércoles 7:00 a 9:00')
-        && $notice->message($this->teacherUser)->title === 'Cambiaron tus grupos en la carga de '.$this->load->department->name
+        && $notice->message($this->teacherUser)->title === 'Cambiaron sus grupos en la carga de '.$this->load->department->name
         && $notice->message($this->teacherUser)->route === 'published.teacher'
         && $notice->message($this->teacherUser)->parameters['docente'] === $this->teacher->id);
     Notification::assertNotSentTo([$this->otherUser, $this->publisher], LoadRepublished::class);
@@ -233,9 +233,9 @@ it('RA-06: el docente sin usuario pero con correo institucional recibe el aviso 
 
     Notification::assertSentOnDemand(LoadRepublished::class, fn (LoadRepublished $notice, array $channels, AnonymousNotifiable $notifiable): bool => $notifiable->routes === ['mail' => 'jesus.delgado@cdjuarez.tecnm.mx']
         && $channels === ['mail']
-        && str_starts_with($notice->lines()[0], 'Ya no impartes ')
+        && str_starts_with($notice->lines()[0], 'Ya no imparte ')
         && $notice->message($notifiable)->route === 'published.index');
-    Notification::assertSentTo($this->teacherUser, LoadRepublished::class, fn (LoadRepublished $notice): bool => str_starts_with($notice->lines()[0], 'Ahora impartes '));
+    Notification::assertSentTo($this->teacherUser, LoadRepublished::class, fn (LoadRepublished $notice): bool => str_starts_with($notice->lines()[0], 'Ahora imparte '));
 });
 
 it('RA-06: el correo de verdad llega al institucional de la ficha del docente y la campana queda guardada', function () {

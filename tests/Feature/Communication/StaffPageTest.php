@@ -139,7 +139,7 @@ it('un alumno no aparece en la lista, aunque estuviera adscrito', function () {
         ->assertDontSee('Pablo Alumno')
         ->assertDontSee('Pablo Baja')
         ->set('findPerson', '21110001')
-        ->assertSee('Nadie de tu personal adscrito coincide con «21110001».');
+        ->assertSee('Nadie de su personal adscrito coincide con «21110001».');
 
     $page->call('choosePerson', $student->id)->assertNotFound();
     Livewire::actingAs($this->head)->test('communication::pages.staff')->call('openAppoint')->call('choosePerson', $inactive->id)->assertNotFound();

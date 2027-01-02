@@ -75,7 +75,7 @@ final class PositionBoardQuery
      */
     private function unitName(?string $unit): string
     {
-        return $unit === null ? 'tu unidad' : trim((string) preg_replace('/\s*\([^()]*\)\s*$/u', '', $unit));
+        return $unit === null ? 'su unidad' : trim((string) preg_replace('/\s*\([^()]*\)\s*$/u', '', $unit));
     }
 
     /**

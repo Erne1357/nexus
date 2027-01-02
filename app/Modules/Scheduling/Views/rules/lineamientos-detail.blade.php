@@ -5,8 +5,8 @@
 @if ($guidelineDetail === null)
     <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="guideline-detail-empty">
         <x-icon name="o-book-open" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
-        <p class="font-semibold">Elige un documento</p>
-        <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Verás sus artículos y cómo los aplica Nexus.</p>
+        <p class="font-semibold">Elija un documento</p>
+        <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Verá sus artículos y cómo los aplica Nexus.</p>
     </div>
 @else
     @php

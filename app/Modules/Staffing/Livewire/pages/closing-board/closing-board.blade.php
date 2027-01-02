@@ -32,7 +32,7 @@
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="board-empty">
             <x-icon name="o-lock-closed" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
             <p class="font-semibold">No hay un periodo activo.</p>
-            <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Elige uno en tu credencial, arriba a la derecha.</p>
+            <p class="mx-auto mt-1 max-w-prose text-sm text-neutral">Elija uno en su credencial, arriba a la derecha.</p>
         </div>
     @else
         @php($kpis = $board['kpis'])

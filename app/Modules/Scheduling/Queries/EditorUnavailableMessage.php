@@ -32,7 +32,7 @@ final class EditorUnavailableMessage
         if ($statuses->isNotEmpty() && $statuses->every(fn (LoadStatus $status): bool => in_array($status, [LoadStatus::Closed, LoadStatus::Approved, LoadStatus::Published], true))) {
             $state = $statuses->contains(LoadStatus::Published) ? 'publicada' : 'cerrada';
 
-            return "La carga de tu departamento ya está {$state}; los horarios se consultan en «Horarios publicados».";
+            return "La carga de su departamento ya está {$state}; los horarios se consultan en «Horarios publicados».";
         }
 
         $opensOn = $this->opensOn($context);
@@ -44,7 +44,7 @@ final class EditorUnavailableMessage
         $own = $context->allowsAny(AcademicLoadPermission::LoadView) ? 'departamento' : 'carrera';
 
         return 'El editor de horarios abre en la etapa '.Stage::Scheduling->label().', el '.$opensOn->locale('es')->translatedFormat('j \d\e F \d\e Y')
-            .". Mientras, revisa la carga de tu {$own} en «Validar la carga».";
+            .". Mientras, revise la carga de su {$own} en «Validar la carga».";
     }
 
     /**

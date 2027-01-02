@@ -14,7 +14,7 @@ use App\Modules\Core\Notifications\NotificationMessage;
 use App\Modules\Core\Queries\KeyLookup;
 
 /**
- * «Se resolvió tu observación» (CV10, confirmado el 14 de noviembre de 2026): al jefe que puso una observación,
+ * «Se resolvió su observación» (CV10, confirmado el 14 de noviembre de 2026): al jefe que puso una observación,
  * cuando alguien más la marca como resuelta, con el registro, el tipo de la observación y la nota de lo que se hizo (o
  * quién la resolvió, si no dejó nota). Solo va a la campana. Lleva a la revisión de ese catálogo del departamento (o de
  * Servicios Escolares, CV15), en el periodo de la revisión. Deja de poder abrirse si el departamento se borró o el usuario ya no ve sus revisiones.
@@ -39,7 +39,7 @@ final class CatalogReviewFlagResolvedNotice extends NexusNotification
         $about = 'Sobre '.ValidationProgressQuery::recordLabel($flag->review->catalog, $flag->flaggable)." («{$flag->label()}»)";
 
         return new NotificationMessage(
-            title: 'Se resolvió tu observación',
+            title: 'Se resolvió su observación',
             body: $flag->resolution_note !== null
                 ? "{$about}: {$flag->resolution_note}"
                 : "{$about}. La resolvió ".($flag->resolver?->name ?? 'un usuario ya dado de baja').', sin nota.',
@@ -58,7 +58,7 @@ final class CatalogReviewFlagResolvedNotice extends NexusNotification
         if ($owner === ReviewOwner::SCHOOL_SERVICES) {
             return CatalogReviewQuery::allowsOn($context, CatalogValidationPermission::ReviewView, $owner)
                 ? parent::unavailableReason($context, $message)
-                : 'Ya no eres jefe de Servicios Escolares.';
+                : 'Usted ya no es jefe de Servicios Escolares.';
         }
 
         $department = KeyLookup::find(Department::query(), $owner);
@@ -68,7 +68,7 @@ final class CatalogReviewFlagResolvedNotice extends NexusNotification
         }
 
         if (! CatalogReviewQuery::allowsOn($context, CatalogValidationPermission::ReviewView, $department->getKey())) {
-            return "Ya no eres jefe de {$department->name}.";
+            return "Usted ya no es jefe de {$department->name}.";
         }
 
         return parent::unavailableReason($context, $message);

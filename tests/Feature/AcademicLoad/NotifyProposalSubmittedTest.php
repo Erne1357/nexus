@@ -123,7 +123,7 @@ it('deja de poder abrirse si el usuario ya no es jefe del departamento o la prop
     app(NotifyProposalSubmitted::class)->handle($this->proposal, [$this->cb->id]);
     $message = NotificationMessage::fromArray($this->jefeCb->notifications()->first()->data);
 
-    expect(ProposalSubmitted::unavailableReason(app(Actor::class)->forUser($this->jefeSc), $message))->toBe('Ya no eres jefe de Ciencias Básicas.')
+    expect(ProposalSubmitted::unavailableReason(app(Actor::class)->forUser($this->jefeSc), $message))->toBe('Ya no es jefe de Ciencias Básicas.')
         ->and(ProposalSubmitted::unavailableReason(app(Actor::class)->forUser($this->jefeCb), NotificationMessage::fromArray([...$this->jefeCb->notifications()->first()->data, 'parameters' => ['depto' => 'CB', 'carrera' => fakeKey(77)]])))->toBe('Esa propuesta ya no existe.');
 });
 

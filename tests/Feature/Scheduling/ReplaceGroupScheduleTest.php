@@ -167,5 +167,5 @@ it('con la carga cerrada LoadEditability lo impide y no cambia nada', function (
 });
 
 it('pide al menos un día', function () {
-    expect(fn () => replaceSchedule([scheduleRow([], '10:00', '11:00')], null))->toThrow(ValidationException::class, 'Marca al menos un día');
+    expect(fn () => replaceSchedule([scheduleRow([], '10:00', '11:00')], null))->toThrow(ValidationException::class, 'Marque al menos un día');
 });

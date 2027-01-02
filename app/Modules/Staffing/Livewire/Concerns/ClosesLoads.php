@@ -130,7 +130,7 @@ trait ClosesLoads
         Gate::authorize('reopen', $load);
         $this->validate(
             ['reopenReason' => ['required', 'string', 'max:500']],
-            ['reopenReason.required' => 'Escribe el motivo para reabrir la carga.'],
+            ['reopenReason.required' => 'Escriba el motivo para reabrir la carga.'],
             ['reopenReason' => 'motivo'],
         );
 
@@ -265,7 +265,7 @@ trait ClosesLoads
                 'primary' => true,
                 'reason' => match (true) {
                     ! Gate::allows('startStaffing', $load) => 'Vuelve a asignación la jefatura del departamento.',
-                    $conflicted > 0 => $conflicted === 1 ? 'Un grupo tiene choques duros: corrígelo antes de volver a asignación.' : "{$conflicted} grupos tienen choques duros: corrígelos antes de volver a asignación.",
+                    $conflicted > 0 => $conflicted === 1 ? 'Un grupo tiene choques duros: corríjalo antes de volver a asignación.' : "{$conflicted} grupos tienen choques duros: corríjalos antes de volver a asignación.",
                     $closing->approvedRequests > 0 => $closing->approvedRequests === 1 ? 'Una solicitud de cambio aprobada sigue sin aplicar.' : "{$closing->approvedRequests} solicitudes de cambio aprobadas siguen sin aplicar.",
                     default => null,
                 },
@@ -282,7 +282,7 @@ trait ClosesLoads
                 'primary' => true,
                 'reason' => match (true) {
                     ! Gate::allows('close', $load) => 'Cierran la jefatura del departamento y Subdirección.',
-                    $status === LoadStatus::Proposed => 'La carga sigue en Propuesta: primero pásala a asignación docente.',
+                    $status === LoadStatus::Proposed => 'La carga sigue en Propuesta: primero pásela a asignación docente.',
                     $missing > 0 => $closing->missingLabel().' para cerrar.',
                     default => null,
                 },

@@ -21,7 +21,7 @@ use Tests\Support\Scheduling\ReanalysisWorld;
 
 /*
 | «Re-análisis de la carga» (tarea 8.2, pantalla, #602; opción B «Por materia», elegida por el usuario el 17 de noviembre
-| de 2026): el jefe inicia el re-análisis de su carga publicada cuando llegan las calificaciones del semestre actual
+| de 2026): el jefe inicie el re-análisis de su carga publicada cuando llegan las calificaciones del semestre actual
 | (RA-01, RA-02), ve la diferencia de demanda por materia y campus (RA-04, RA-09), lo cancela mientras no cambie nada
 | (RA-10) o lo cierra en «Cierre de la carga». El coordinador ve solo su carrera y no ajusta (RA-07). Subdirección ve.
 */
@@ -95,7 +95,7 @@ describe('jefe del departamento', function () {
             ->assertSee('Ciencias Básicas')
             ->assertSee('Ago-Dic 2027')
             ->assertSee('Publicada · v1')
-            ->assertSee('Ya puedes re-analizar la carga.')
+            ->assertSee('Ya puede re-analizar la carga.')
             ->assertSee('Kárdex importado después de la publicación')
             ->assertSee('Calificaciones nuevas de Ene-Jun 2027')
             ->assertSee('1 de 2 capturadas (50 %)')
@@ -141,7 +141,7 @@ describe('jefe del departamento', function () {
             ->and(domOf($page)->querySelector('[data-check="grades"]')->getAttribute('data-state'))->toBe('pending');
     });
 
-    it('RA-01: inicia el re-análisis desde la pantalla y ve los bloques por materia y campus', function () {
+    it('RA-01: inicie el re-análisis desde la pantalla y ve los bloques por materia y campus', function () {
         $this->world->published()->gradesArrived();
 
         $page = reanalysisPage($this->jefe)->call('startReanalysis');
@@ -151,7 +151,7 @@ describe('jefe del departamento', function () {
 
         $page->assertSee('En re-análisis')
             ->assertSee('Sergio Valdez')
-            ->assertSee('Todavía no cambias nada.')
+            ->assertSee('Usted todavía no cambia nada.')
             ->assertSee('Cálculo Integral');
 
         expect(reanalysisRowsOf($page))->toBe([
@@ -238,15 +238,15 @@ describe('jefe del departamento', function () {
         GroupQuota::query()->where('group_id', $this->world->groups['B']->id)->update(['max_seats' => 35]);
 
         $page = reanalysisPage($this->jefe)
-            ->assertSee('Ya cambiaste 1 grupo: ciérralo y publica la versión 2.');
+            ->assertSee('Usted ya cambió 1 grupo: ciérrelo y publique la versión 2.');
 
-        expect(textOf(domOf($page)->querySelector('[data-testid="reanalysis-line"]')))->toContain('Cambiaste 1 grupo contra la v1 · Ver')
+        expect(textOf(domOf($page)->querySelector('[data-testid="reanalysis-line"]')))->toContain('Usted cambió 1 grupo contra la v1 · Ver')
             ->and(domOf($page)->querySelector('[data-testid="cancel-reanalysis"]')->hasAttribute('disabled'))->toBeTrue()
-            ->and(textOf(domOf($page)->querySelector('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-touched"]')))->toContain('Ya ajustaste B: cupo 30 → 35');
+            ->and(textOf(domOf($page)->querySelector('[data-subject="ACF-0902"][data-campus="C2"] [data-testid="block-touched"]')))->toContain('Ya ajustó B: cupo 30 → 35');
 
         $page->call('openChanges')
             ->assertSet('showChanges', true)
-            ->assertSee('Lo que ya cambiaste')
+            ->assertSee('Lo que ya cambió')
             ->assertSeeText('ACF-0902 · grupo B')
             ->assertSee('Cupo 30 → 35');
 
@@ -349,7 +349,7 @@ describe('coordinador (RA-07)', function () {
         $other = $this->world->coordinator(Career::factory()->create(['code' => 'IGEM']));
 
         reanalysisPage($other)
-            ->assertSee('Ninguna carga con materias de tu carrera está publicada')
+            ->assertSee('Ninguna carga con materias de su carrera está publicada')
             ->assertDontSeeHtml('data-testid="reanalysis-block"');
     });
 });
@@ -535,7 +535,7 @@ describe('consultas', function () {
         $queries(); // la primera vuelta llena las cachés de permisos y catálogos
         $few = $queries();
         $rowsBefore = count(domOf(reanalysisPage($this->jefe))->querySelectorAll('[data-testid="reanalysis-block"]'));
-        // Después de publicar: más renglones de demanda y grupos nuevos que aparecen también en «Lo que ya cambiaste».
+        // Después de publicar: más renglones de demanda y grupos nuevos que aparecen también en «Lo que ya cambió».
         $this->world->addSubjects(6);
         $queries(); // la primera vuelta con materias nuevas pregunta una vez por sus enlaces (LV-02); la memoria de la petición los guarda
         $many = $queries();

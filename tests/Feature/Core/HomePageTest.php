@@ -30,8 +30,8 @@ it('saluda al usuario y muestra solo el bloque del perfil activo', function () {
 
     Livewire::test('core::pages.home')
         ->assertSee('Hola, Ana López')
-        ->assertSeeInOrder(['Jefe de departamento académico', 'Validas los catálogos'])
-        ->assertDontSee('Consultas tu propia carga')
+        ->assertSeeInOrder(['Jefe de departamento académico', 'Usted valida los catálogos'])
+        ->assertDontSee('Consulta su propia carga')
         ->assertDontSee('Coordinador de carrera')
         ->assertDontSee('Administración');
 
@@ -40,7 +40,7 @@ it('saluda al usuario y muestra solo el bloque del perfil activo', function () {
     // IN-03 (1.85): con el perfil de docente el Inicio es el tablero del docente (HomePanels de Staffing), no el bloque de siempre.
     Livewire::test('core::pages.home')
         ->assertSeeHtml('data-testid="teacher-summary"')
-        ->assertDontSee('Validas los catálogos');
+        ->assertDontSee('Usted valida los catálogos');
 });
 
 it('al coordinador le muestra solo el bloque de coordinación de carrera', function () {
@@ -48,7 +48,7 @@ it('al coordinador le muestra solo el bloque de coordinación de carrera', funct
 
     Livewire::test('core::pages.home')
         ->assertSee('Coordinador de carrera')
-        ->assertSee('propones qué materias y cuántos grupos abrir')
+        ->assertSee('propone qué materias y cuántos grupos abrir')
         ->assertDontSee('Jefe de departamento académico')
         ->assertDontSee('Administración');
 });
@@ -58,7 +58,7 @@ it('al admin le muestra el bloque de administración y no uno por cada rol', fun
 
     Livewire::test('core::pages.home')
         ->assertSee('Administración')
-        ->assertSee('Tienes acceso a todo Nexus')
+        ->assertSee('Tiene acceso a todo Nexus')
         ->assertDontSee('Coordinador de carrera')
         ->assertDontSee('Jefe de departamento académico');
 });
@@ -70,7 +70,7 @@ it('a quien no tiene un rol vigente le dice que pida uno', function () {
     $this->actingAs($user);
 
     Livewire::test('core::pages.home')
-        ->assertSee('Todavía no tienes un rol vigente en Nexus')
+        ->assertSee('Todavía no tiene un rol vigente en Nexus')
         ->assertDontSee('Coordinador de carrera');
 });
 
@@ -78,7 +78,7 @@ it('IN-01 (D12): el bloque del docente muestra lo suyo: su usuario, su correo in
     $this->actingAs(User::factory()->withRole(Role::Docente)->create(['username' => 'PEAA800101XX1', 'email' => 'ana.perez@cdjuarez.tecnm.mx']));
 
     Livewire::test('core::pages.home')
-        ->assertSeeInOrder(['Tu acceso', 'Usuario', 'PEAA800101XX1', 'Correo institucional', 'ana.perez@cdjuarez.tecnm.mx'])
+        ->assertSeeInOrder(['Su acceso', 'Usuario', 'PEAA800101XX1', 'Correo institucional', 'ana.perez@cdjuarez.tecnm.mx'])
         ->assertSeeHtml('href="'.route('user-password.edit').'"')
         ->assertSee('Cambiar contraseña');
 });
@@ -90,7 +90,7 @@ it('IN-01 (D12): sin correo institucional lo dice, y el bloque de otro puesto no
     Livewire::test('core::pages.home')->assertSee('Sin correo institucional');
 
     actingAsRole($user, Role::JefeDepartamento);
-    Livewire::test('core::pages.home')->assertDontSee('Tu acceso')->assertDontSee('PEAA800101XX1');
+    Livewire::test('core::pages.home')->assertDontSee('Su acceso')->assertDontSee('PEAA800101XX1');
 });
 
 it('se muestra dentro del layout de la aplicación', function () {

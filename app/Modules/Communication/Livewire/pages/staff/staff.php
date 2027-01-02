@@ -147,13 +147,13 @@ new #[Title('Personal')] class extends Component
             'from' => ['required', 'date'],
             'to' => ['nullable', 'date'],
         ], [
-            'from.required' => 'Escribe desde cuándo.',
+            'from.required' => 'Escriba desde cuándo.',
             'from.date' => 'La fecha de inicio no es válida.',
             'to.date' => 'La fecha de fin no es válida.',
         ]);
 
         if ($this->personId === null) {
-            $this->addError('personId', 'Elige a la persona.');
+            $this->addError('personId', 'Elija a la persona.');
 
             return;
         }
@@ -163,7 +163,7 @@ new #[Title('Personal')] class extends Component
 
         // CO-14: «Nombrar» pide al menos una pestaña (supuesto por confirmar), y solo de las que quien nombra puede dar.
         if ($tabKeys === []) {
-            $this->addError('tabs', 'Elige al menos una pestaña.');
+            $this->addError('tabs', 'Elija al menos una pestaña.');
 
             return;
         }
@@ -223,7 +223,7 @@ new #[Title('Personal')] class extends Component
         $assignment = $query->assignmentOf($unit, $this->endingId);
 
         $this->validate(['lastDay' => ['required', 'date']], [
-            'lastDay.required' => 'Escribe el último día.',
+            'lastDay.required' => 'Escriba el último día.',
             'lastDay.date' => 'El último día no es válido.',
         ]);
 

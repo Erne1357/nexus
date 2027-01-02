@@ -321,7 +321,7 @@ new #[Title('Corridas del motor')] class extends Component
         try {
             $run = $launch->handle($term, $modality, $scope, $scopeId, $this->launchEngine, $this->launchLimit, $context->user());
         } catch (AuthorizationException) {
-            $this->error('No se lanzó', e($scope === RunScope::Department ? 'No lanzas corridas de esta carga.' : 'No lanzas corridas de esa carrera.'));
+            $this->error('No se lanzó', e($scope === RunScope::Department ? 'No lanza corridas de esta carga.' : 'No lanza corridas de esa carrera.'));
 
             return;
         } catch (ValidationException $exception) {
@@ -439,7 +439,7 @@ new #[Title('Corridas del motor')] class extends Component
             return;
         }
 
-        $this->success('Aplicando la corrida', e('Se escribe en segundo plano; te avisa la campana al terminar.'));
+        $this->success('Aplicando la corrida', e('Se escribe en segundo plano; le avisa la campana al terminar.'));
     }
 
     /**
@@ -686,7 +686,7 @@ new #[Title('Corridas del motor')] class extends Component
         $this->modalidad = $modality->code;
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -716,7 +716,7 @@ new #[Title('Corridas del motor')] class extends Component
 
             if ($chosen === null) {
                 abort_if($wanted !== null, 403);
-                $this->message = "No tienes una carga ni una carrera con corridas en {$modality->name}.";
+                $this->message = "No tiene una carga ni una carrera con corridas en {$modality->name}.";
 
                 return;
             }

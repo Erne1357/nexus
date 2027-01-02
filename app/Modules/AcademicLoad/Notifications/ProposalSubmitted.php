@@ -70,7 +70,7 @@ final class ProposalSubmitted extends NexusNotification
         }
 
         if (! $context->allows(AcademicLoadPermission::ProposalReviewDecide, Target::of(modality: $proposal->modality_id, unit: $department->getKey()))) {
-            return "Ya no eres jefe de {$department->name}.";
+            return "Ya no es jefe de {$department->name}.";
         }
 
         return parent::unavailableReason($context, $message);

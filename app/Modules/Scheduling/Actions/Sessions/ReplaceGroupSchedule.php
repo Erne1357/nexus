@@ -50,7 +50,7 @@ final class ReplaceGroupSchedule
         $candidates = self::candidates($rows, $room);
 
         if ($candidates === []) {
-            throw ValidationException::withMessages(['schedule' => 'Marca al menos un día.']);
+            throw ValidationException::withMessages(['schedule' => 'Marque al menos un día.']);
         }
 
         $this->validator->forget();

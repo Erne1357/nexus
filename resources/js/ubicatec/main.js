@@ -31,7 +31,7 @@ function explain(root, err) {
     const gpu = gl1?.getExtension('WEBGL_debug_renderer_info');
     const message = String(err?.message ?? err);
     root.querySelector('.ut-why').textContent = !message.startsWith('Error creating WebGL context')
-        ? 'No se pudo descargar o arrancar el visor 3D; revisa la conexión y recarga la página.'
+        ? 'No se pudo descargar o arrancar el visor 3D; revise la conexión y recargue la página.'
         : gl2
           ? 'La tarjeta de video no respondió al crear el mapa; recarga la página.'
           : gl1

@@ -68,7 +68,7 @@ final class ReportValidationHomeCard
         $event->add(new HomeCard(
             key: 'catalog-validation',
             title: 'Validación de catálogos',
-            body: ($pending === 1 ? 'Tienes 1 catálogo por validar' : "Tienes {$pending} catálogos por validar").($deadline === null ? '' : ' · fecha límite '.StageTimeline::dateLabel($deadline)),
+            body: ($pending === 1 ? 'Tiene 1 catálogo por validar' : "Tiene {$pending} catálogos por validar").($deadline === null ? '' : ' · fecha límite '.StageTimeline::dateLabel($deadline)),
             actionLabel: 'Ir a validar',
             url: route('catalog-validation.review'),
             icon: 'o-clipboard-document-check',

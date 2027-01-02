@@ -23,7 +23,7 @@
             />
         @endif
     </div>
-    <p class="text-[13px] text-neutral">Contra los lugares de ahora, con el umbral de <span class="font-mono">{{ $advice?->threshold }} %</span> (Parámetros). Aplicar pasa por las reglas del horario: si rompe una regla dura, no se aplica y te dice cuál.</p>
+    <p class="text-[13px] text-neutral">Contra los lugares de ahora, con el umbral de <span class="font-mono">{{ $advice?->threshold }} %</span> (Parámetros). Aplicar pasa por las reglas del horario: si rompe una regla dura, no se aplica y le dice cuál.</p>
 
     @if ($adjustReason !== null)
         <p id="suggestions-readonly" class="flex items-start gap-2 rounded-box border border-info/30 bg-info/10 px-3 py-2 text-sm" data-testid="suggestions-readonly">
@@ -38,9 +38,9 @@
             <div class="grid gap-0.5">
                 @if ($block->onlyFirstSemester())
                     <p class="font-semibold">Primer semestre: no se clasifica</p>
-                    <p class="text-sm text-neutral">El kárdex nuevo no dice nada de los que van a entrar (RA-09). Si hace falta, ajusta los grupos de {{ $block->subjectCode }} en Horarios.</p>
+                    <p class="text-sm text-neutral">El kárdex nuevo no dice nada de los que van a entrar (RA-09). Si hace falta, ajuste los grupos de {{ $block->subjectCode }} en Horarios.</p>
                 @elseif ($discardedCount > 0)
-                    <p class="font-semibold">Descartaste todas las sugerencias de {{ $block->subjectCode }}</p>
+                    <p class="font-semibold">Descartó todas las sugerencias de {{ $block->subjectCode }}</p>
                     <p class="text-sm text-neutral">Vuelven al recargar la página o con «Volver a mostrar».</p>
                 @else
                     <p class="font-semibold">Sin sugerencias</p>

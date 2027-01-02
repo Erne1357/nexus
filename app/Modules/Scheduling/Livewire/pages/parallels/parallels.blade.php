@@ -68,7 +68,7 @@
 
         @if (! $canArrange)
             <x-alert icon="o-eye" class="alert-info alert-soft text-sm" data-testid="parallels-read-only">
-                <span><b class="font-semibold">Solo consulta.</b> Arma los grupos la jefatura de {{ $parallels->department->name }}, que imparte las materias; tú ves lo que se arma.</span>
+                <span><b class="font-semibold">Solo consulta.</b> Arma los grupos la jefatura de {{ $parallels->department->name }}, que imparte las materias; usted ve lo que se arma.</span>
             </x-alert>
         @endif
 

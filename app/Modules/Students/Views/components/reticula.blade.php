@@ -15,7 +15,7 @@
     $standings = SubjectStanding::cases();
 @endphp
 @if ($record->semesters === [] && $record->unplaced === [])
-    <p class="text-neutral" data-testid="student-grid-empty">{{ $audience === 'alumno' ? 'Tu plan todavía no tiene materias en la retícula.' : 'Su plan todavía no tiene materias en la retícula.' }}</p>
+    <p class="text-neutral" data-testid="student-grid-empty">{{ $audience === 'alumno' ? 'Su plan todavía no tiene materias en la retícula.' : 'Su plan todavía no tiene materias en la retícula.' }}</p>
 @else
 @if ($record->semesters !== [])
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-neutral" data-testid="standing-legend">

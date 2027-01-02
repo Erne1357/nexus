@@ -37,11 +37,11 @@ final class AgreementsAnswered
 
         return array_values(array_filter([
             $proposed === 0 ? null : ($proposed === 1
-                ? '1 grupo compartido que propuso el departamento sigue sin respuesta: espera la respuesta o cancélalo en Acuerdos.'
-                : "{$proposed} grupos compartidos que propuso el departamento siguen sin respuesta: espera la respuesta o cancélalos en Acuerdos."),
+                ? '1 grupo compartido que propuso el departamento sigue sin respuesta: espere la respuesta o cancélelo en Acuerdos.'
+                : "{$proposed} grupos compartidos que propuso el departamento siguen sin respuesta: espere la respuesta o cancélelos en Acuerdos."),
             $awaiting === 0 ? null : ($awaiting === 1
-                ? '1 acuerdo espera la respuesta del departamento: acéptalo o recházalo en Acuerdos.'
-                : "{$awaiting} acuerdos esperan la respuesta del departamento: acéptalos o recházalos en Acuerdos."),
+                ? '1 acuerdo espera la respuesta del departamento: acéptelo o rechácelo en Acuerdos.'
+                : "{$awaiting} acuerdos esperan la respuesta del departamento: acéptelos o rechácelos en Acuerdos."),
         ]));
     }
 

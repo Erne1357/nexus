@@ -44,7 +44,7 @@ final class MarkProposalItemReviewed
                 $state = $this->forecasts->stateFor($locked, $forecast, DemandSettings::fromSettings());
 
                 if ($state->state === SuggestionState::Changed) {
-                    throw ValidationException::withMessages(['item' => 'La proyección cambió después de corregirla: usa «Usar N» o «Mantener».']);
+                    throw ValidationException::withMessages(['item' => 'La proyección cambió después de corregirla: use «Usar N» o «Mantener».']);
                 }
 
                 if ($locked->reviewed_at !== null || ForecastReason::for($state, $forecast, $this->forecasts->isSpecialty($locked)) === []) {

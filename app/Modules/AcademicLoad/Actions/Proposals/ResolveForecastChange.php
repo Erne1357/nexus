@@ -40,7 +40,7 @@ final class ResolveForecastChange
     public function handle(ProposalItem $item, string $choice, User $actor): ProposalItem
     {
         if (! in_array($choice, [self::USE, self::KEEP], true)) {
-            throw ValidationException::withMessages(['choice' => 'Elige usar la proyección nueva o conservar lo capturado.']);
+            throw ValidationException::withMessages(['choice' => 'Elija usar la proyección nueva o conservar lo capturado.']);
         }
 
         return $this->update->change($item, $actor, function (ProposalItem $locked) use ($choice, $actor): array {

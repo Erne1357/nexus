@@ -46,7 +46,7 @@ final class ClaimRooms
         $ids = collect($roomIds)->filter(fn (mixed $id): bool => is_string($id) && Str::isUuid($id))->unique()->sort()->values();
 
         if ($ids->isEmpty()) {
-            throw ValidationException::withMessages(['claim' => 'Elige al menos un salón.']);
+            throw ValidationException::withMessages(['claim' => 'Elija al menos un salón.']);
         }
 
         return DB::transaction(function () use ($review, $ids, $actor): array {

@@ -41,7 +41,7 @@ it('un clic en el visor avisa el punto del suelo y el edificio tocado, sin abrir
     $selected = 'window.getSelection().toString() === document.querySelector("[data-testid=map-editor-point] .font-mono").textContent';
     $page->script(mapEditorOnce('(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("denegado")); return true; })()'));
     $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-copy]")'));
-    $page->assertScript($selected, true)->assertSee('Cópiala a mano');
+    $page->assertScript($selected, true)->assertSee('Cópiela a mano');
     $page->script(mapEditorOnce('(() => { window.getSelection().removeAllRanges(); Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }); return true; })()'));
     $page->script(mapEditorOnce('window.__click("[data-testid=map-editor-copy]")'));
     $page->assertScript($selected, true);

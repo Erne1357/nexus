@@ -83,7 +83,7 @@ new #[Title('Parámetros')] class extends Component
                 $this->addError('values.'.$field, $messages[0]);
             }
 
-            $this->error('Revisa los valores marcados', 'No se guardó nada de este módulo.');
+            $this->error('Revise los valores marcados', 'No se guardó nada de este módulo.');
 
             return;
         }

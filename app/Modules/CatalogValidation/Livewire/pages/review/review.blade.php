@@ -16,11 +16,11 @@
     <x-header title="Validación de catálogos" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-4!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
             @if ($viewOnly)
-                Consulta cómo va la revisión de los catálogos de cada departamento y resuelve sus observaciones. Cada jefe de departamento corrige y valida sus docentes y salones; Servicios Escolares, las materias, los planes y las carreras de todo el Tec.
+                Consulte cómo va la revisión de los catálogos de cada departamento y resuelva sus observaciones. Cada jefe de departamento corrige y valida sus docentes y salones; Servicios Escolares, las materias, los planes y las carreras de todo el Tec.
             @elseif ($department?->isSchoolServices())
-                Revisa cada registro de las materias, los planes de estudio y las carreras de todo el Tec. Con todos revisados, valida el catálogo; mientras no esté validado, la carga académica de ningún departamento puede salir de borrador.
+                Revise cada registro de las materias, los planes de estudio y las carreras de todo el Tec. Con todos revisados, valide el catálogo; mientras no esté validado, la carga académica de ningún departamento puede salir de borrador.
             @else
-                Revisa cada registro de los catálogos del departamento. Con todos revisados, valida el catálogo; con los catálogos validados, la carga académica puede salir de borrador.
+                Revise cada registro de los catálogos del departamento. Con todos revisados, valide el catálogo; con los catálogos validados, la carga académica puede salir de borrador.
             @endif
         </x-slot:subtitle>
     </x-header>
@@ -36,7 +36,7 @@
                     wire:model.live="department"
                     aria-label="Departamento"
                     :options="$departments->map(fn ($option) => ['id' => $option->id, 'name' => $option->label()])->all()"
-                    placeholder="Elige un departamento"
+                    placeholder="Elija un departamento"
                     placeholder-value=""
                 />
             </div>
@@ -55,7 +55,7 @@
     @if ($inboxLinks !== [])
         <x-alert icon="o-arrow-right-circle" class="alert-info alert-soft mb-4 text-sm" data-testid="review-inbox-suggestion">
             <span>
-                Con tus catálogos validados, el siguiente paso es validar la propuesta de carrera en la Bandeja del departamento. Aplica aunque algunos grupos ya tengan docente por elección previa: aceptar la propuesta no los cambia.
+                Con sus catálogos validados, el siguiente paso es validar la propuesta de carrera en la Bandeja del departamento. Aplica aunque algunos grupos ya tengan docente por elección previa: aceptar la propuesta no los cambia.
             </span>
             <x-slot:actions>
                 @foreach ($inboxLinks as $link)
@@ -70,7 +70,7 @@
             <x-icon name="o-clipboard-document-check" class="mx-auto mb-2 h-8 w-8 text-neutral" aria-hidden="true" />
             <p class="font-semibold">
                 @switch ($empty)
-                    @case ('department') Elige un departamento para ver su validación. @break
+                    @case ('department') Elija un departamento para ver su validación. @break
                     @case ('term') No hay un periodo activo. @break
                     @default Este periodo no tiene revisiones de catálogo. @break
                 @endswitch
@@ -89,7 +89,7 @@
     <x-modal wire:model="showEmpty" :title="$emptyConfirming->count() === 1 ? 'Validar el catálogo sin registros' : 'Validar los catálogos sin registros'" box-class="max-w-lg" separator data-testid="empty-modal">
         @if ($emptyConfirming->isNotEmpty())
             <div class="space-y-3 text-sm">
-                <p>Vas a validar <strong>{{ $emptyConfirming->map(fn ($review) => $review->catalog->label())->join(', ', ' y ') }}</strong> de {{ $department?->name }}: {{ $emptyConfirming->count() === 1 ? 'no tiene' : 'no tienen' }} registros activos que revisar.</p>
+                <p>Va a validar <strong>{{ $emptyConfirming->map(fn ($review) => $review->catalog->label())->join(', ', ' y ') }}</strong> de {{ $department?->name }}: {{ $emptyConfirming->count() === 1 ? 'no tiene' : 'no tienen' }} registros activos que revisar.</p>
                 <p class="text-neutral">Queda como con «Validar catálogo»: quién y cuándo validó. Si después se da de alta un registro, reabre el catálogo para revisarlo.</p>
             </div>
         @endif
@@ -107,12 +107,12 @@
             @php($confirmReview = $confirming['review'])
             <div class="space-y-3 text-sm" data-testid="confirm-body">
                 @if ($confirmAction === 'reopen')
-                    <p>Vas a reabrir <strong>{{ $confirmReview->heading }}</strong>: queda en revisión, sin quién ni cuándo se validó, y podrás corregir y observar de nuevo.</p>
-                    <p class="text-neutral">{{ $confirmReview->department_id === null ? 'Hasta que la valides otra vez, la carga académica de ningún departamento podrá salir de borrador.' : 'Hasta que la valides otra vez, la carga académica del departamento no podrá salir de borrador.' }}</p>
+                    <p>Va a reabrir <strong>{{ $confirmReview->heading }}</strong>: queda en revisión, sin quién ni cuándo se validó, y podrá corregir y observar de nuevo.</p>
+                    <p class="text-neutral">{{ $confirmReview->department_id === null ? 'Hasta que la valide otra vez, la carga académica de ningún departamento podrá salir de borrador.' : 'Hasta que la valides otra vez, la carga académica del departamento no podrá salir de borrador.' }}</p>
                 @else
                     @php($active = $confirming['summary']['active'])
                     @php($flags = $confirming['summary']['open_flags'])
-                    <p>Vas a validar <strong>{{ $confirmReview->heading }}</strong>: <span class="font-mono">{{ $active }}</span> {{ $active === 1 ? 'registro activo' : 'registros activos' }} y <span class="font-mono">{{ $confirming['summary']['inactive'] }}</span> {{ $confirming['summary']['inactive'] === 1 ? 'inactivo' : 'inactivos' }}.</p>
+                    <p>Va a validar <strong>{{ $confirmReview->heading }}</strong>: <span class="font-mono">{{ $active }}</span> {{ $active === 1 ? 'registro activo' : 'registros activos' }} y <span class="font-mono">{{ $confirming['summary']['inactive'] }}</span> {{ $confirming['summary']['inactive'] === 1 ? 'inactivo' : 'inactivos' }}.</p>
                     @if ($flags > 0)
                         <p>{{ $flags === 1 ? 'Queda' : 'Quedan' }} <span class="font-mono">{{ $flags }}</span> {{ $flags === 1 ? 'observación abierta; no impide validar.' : 'observaciones abiertas; no impiden validar.' }}</p>
                     @endif

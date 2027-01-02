@@ -293,7 +293,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
 
         $this->comment = '';
         $load = $query->loadOf((string) $this->termId, (string) $this->modalityId, (string) $this->departmentId)['load'];
-        $this->success('Aprobaste la solicitud', $load?->status === LoadStatus::Adjusting
+        $this->success('Aprobó la solicitud', $load?->status === LoadStatus::Adjusting
             ? 'La carga del departamento está en Ajustes. Se avisó a quien la aplica.'
             : 'Se avisó a quien la aplica.');
     }
@@ -334,8 +334,8 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $count = count($request->alternatives['items'] ?? []);
 
         match (ChangeAlternativesStatus::of($request->alternatives)) {
-            ChangeAlternativesStatus::Ready => $this->success($count === 1 ? 'Una alternativa sin choques duros' : "{$count} alternativas sin choques duros", 'Revísalas en sus pestañas y aprueba la que prefieras.'),
-            ChangeAlternativesStatus::None => $this->warning('El motor no encontró un acomodo sin choques duros', 'Puedes rechazarla o liberar el lugar en el editor y buscar otra vez.'),
+            ChangeAlternativesStatus::Ready => $this->success($count === 1 ? 'Una alternativa sin choques duros' : "{$count} alternativas sin choques duros", 'Revísalas en sus pestañas y apruebe la que prefiera.'),
+            ChangeAlternativesStatus::None => $this->warning('El motor no encontró un acomodo sin choques duros', 'Puede rechazarla o liberar el lugar en el editor y buscar otra vez.'),
             ChangeAlternativesStatus::Failed => $this->error('No se encontraron alternativas', e((string) ChangeAlternativesStatus::messageOf($request->alternatives))),
             default => null,
         };
@@ -384,7 +384,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $this->alternative = $alternativeId !== '' ? $alternativeId : $this->alternative;
 
         if (ChangeAlternativesStatus::of($request->alternatives) !== ChangeAlternativesStatus::Ready || ! collect($request->alternatives['items'] ?? [])->contains('id', $this->alternative)) {
-            $this->addError('alternative', 'Elige una de las alternativas del motor.');
+            $this->addError('alternative', 'Elija una de las alternativas del motor.');
 
             return;
         }
@@ -401,7 +401,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $letter = ChangeAlternatives::letter($request->fresh()->alternatives, $this->alternative);
         $this->comment = '';
         $this->alternative = '';
-        $this->success("Aprobaste la solicitud con la alternativa {$letter}", 'Se avisó a quien la aplica y, si la cadena mueve grupos de otra carrera, a su coordinación.');
+        $this->success("Aprobó la solicitud con la alternativa {$letter}", 'Se avisó a quien la aplica y, si la cadena mueve grupos de otra carrera, a su coordinación.');
     }
 
     /**
@@ -424,9 +424,9 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $this->vetoReasons = $result->vetoReasons;
 
         match (true) {
-            $result->vetoReasons !== [] => $this->warning('Aplicaste la alternativa', 'La carga sigue en Ajustes: '.e(implode(' ', $result->vetoReasons))),
-            $result->returnedToStaffing => $this->success('Aplicaste la alternativa', 'Se escribió el horario y se avisó a los docentes. No quedan cambios por aplicar: la carga regresó a Asignación.'),
-            default => $this->success('Aplicaste la alternativa', 'Se escribió el horario y se avisó a los docentes cuyos grupos cambiaron.'),
+            $result->vetoReasons !== [] => $this->warning('Aplicó la alternativa', 'La carga sigue en Ajustes: '.e(implode(' ', $result->vetoReasons))),
+            $result->returnedToStaffing => $this->success('Aplicó la alternativa', 'Se escribió el horario y se avisó a los docentes. No quedan cambios por aplicar: la carga regresó a Asignación.'),
+            default => $this->success('Aplicó la alternativa', 'Se escribió el horario y se avisó a los docentes cuyos grupos cambiaron.'),
         };
     }
 
@@ -445,7 +445,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         }
 
         $this->comment = '';
-        $this->warning('Rechazaste la solicitud', 'Se avisó a quien la pidió.');
+        $this->warning('Rechazó la solicitud', 'Se avisó a quien la pidió.');
     }
 
     public function markApplied(Actor $context, ChangeRequestsQuery $query, MarkChangeRequestApplied $markApplied): void
@@ -464,9 +464,9 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $this->vetoReasons = $result->vetoReasons;
 
         match (true) {
-            $result->vetoReasons !== [] => $this->warning('Marcaste la solicitud como aplicada', 'La carga sigue en Ajustes: '.e(implode(' ', $result->vetoReasons))),
-            $result->returnedToStaffing => $this->success('Marcaste la solicitud como aplicada', 'No quedan cambios por aplicar: la carga regresó a Asignación.'),
-            default => $this->success('Marcaste la solicitud como aplicada'),
+            $result->vetoReasons !== [] => $this->warning('Marcó la solicitud como aplicada', 'La carga sigue en Ajustes: '.e(implode(' ', $result->vetoReasons))),
+            $result->returnedToStaffing => $this->success('Marcó la solicitud como aplicada', 'No quedan cambios por aplicar: la carga regresó a Asignación.'),
+            default => $this->success('Marcó la solicitud como aplicada'),
         };
     }
 
@@ -506,11 +506,11 @@ new #[Title('Solicitudes de cambio')] class extends Component
             'proposal' => ['required', 'string', "max:{$max}"],
             'reason' => ['required', 'string', "max:{$max}"],
         ], [
-            'requestGroupId.*' => 'Elige el grupo.',
-            'requestKind.*' => 'Elige si es de horario o de salón.',
-            'proposal.required' => 'Describe qué cambio pides.',
-            'proposal.max' => "Lo que propones lleva hasta {$max} caracteres.",
-            'reason.required' => 'Escribe el motivo del cambio.',
+            'requestGroupId.*' => 'Elija el grupo.',
+            'requestKind.*' => 'Elija si es de horario o de salón.',
+            'proposal.required' => 'Describa qué cambio pide.',
+            'proposal.max' => "Lo que propone lleva hasta {$max} caracteres.",
+            'reason.required' => 'Escriba el motivo del cambio.',
             'reason.max' => "El motivo lleva hasta {$max} caracteres.",
         ]);
 
@@ -534,7 +534,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $this->requestId = $request->id;
         $this->mobileDetail = true;
         $this->resolve($context, $query);
-        $this->success("Pediste un cambio del grupo {$group->code}", 'El jefe del departamento la revisa.');
+        $this->success("Pidió un cambio del grupo {$group->code}", 'El jefe del departamento la revisa.');
     }
 
     /**
@@ -555,7 +555,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         ];
         $requesting = [
             'canRequest' => $canRequest,
-            'requestBlocked' => $canRequest && ! $query->hasRequestableGroups($context, $termId, $modality->getKey(), $this->campusId) ? 'No hay grupos de tu carrera con la carga en Asignación o Ajustes.' : null,
+            'requestBlocked' => $canRequest && ! $query->hasRequestableGroups($context, $termId, $modality->getKey(), $this->campusId) ? 'No hay grupos de su carrera con la carga en Asignación o Ajustes.' : null,
             'groupOptions' => $canRequest && $this->showRequest ? self::groupOptions($query->requestableGroups($context, $termId, $modality->getKey(), $this->campusId), $scope['multiCampus']) : [],
             'maxText' => ChangeRequestRules::MAX_TEXT_LENGTH,
         ];
@@ -585,7 +585,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
             'loadState' => $query->loadOf((string) $this->termId, (string) $this->modalityId, $this->departmentId),
             'campusCounts' => $query->campusCounts($context, (string) $this->termId, (string) $this->modalityId, $this->departmentId),
             'approvedListed' => $requests->where('status', ChangeRequestStatus::Approved)->count(),
-            'listScope' => $context->allowsAny(StaffingPermission::ChangeRequestApplySchedule) ? 'de tu carrera' : 'en tu lista',
+            'listScope' => $context->allowsAny(StaffingPermission::ChangeRequestApplySchedule) ? 'de su carrera' : 'en su lista',
             'canDecide' => $selected !== null && $selected->status === ChangeRequestStatus::Pending && Gate::allows('decide', $selected),
             'canApply' => $selected !== null && $selected->status === ChangeRequestStatus::Approved && Gate::allows('apply', $selected),
             'editorUrl' => $selected !== null ? route('scheduling.editor', array_filter(['modalidad' => $modality?->code, 'campus' => $selected->group->campus?->code, 'grupo' => $selected->group_id,
@@ -693,7 +693,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $campus = $this->campusFilter();
 
         if ($term === null) {
-            $this->message = 'No hay un periodo activo: elige uno en tu credencial.';
+            $this->message = 'No hay un periodo activo: elija uno en su credencial.';
 
             return;
         }
@@ -728,7 +728,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
         $this->departments = $departments->map(fn (Department $department): array => ['code' => $department->code, 'name' => "{$department->code} · {$department->name}", 'label' => $department->name])->all();
 
         if ($department === null) {
-            $this->message = $campus === null ? "No tienes solicitudes de cambio en {$modality->name}." : "No tienes solicitudes de cambio en {$campus->code}.";
+            $this->message = $campus === null ? "No tiene solicitudes de cambio en {$modality->name}." : "No tiene solicitudes de cambio en {$campus->code}.";
 
             return;
         }
@@ -763,7 +763,7 @@ new #[Title('Solicitudes de cambio')] class extends Component
 
         $this->validate(
             ['comment' => [$required ? 'required' : 'nullable', 'string', "max:{$max}"]],
-            ['comment.required' => 'Para rechazar, escribe un comentario.', 'comment.max' => "El comentario lleva hasta {$max} caracteres."],
+            ['comment.required' => 'Para rechazar, escriba un comentario.', 'comment.max' => "El comentario lleva hasta {$max} caracteres."],
         );
     }
 

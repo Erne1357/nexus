@@ -90,7 +90,7 @@ final class AcceptProposalReview
                 ->first();
 
             if ($load === null) {
-                throw ValidationException::withMessages(['load' => "{$department->code} no tiene carga en {$proposal->modality->name} para el periodo {$proposal->term->code}: completa la apertura del periodo en {$proposal->modality->name} para crearla."]);
+                throw ValidationException::withMessages(['load' => "{$department->code} no tiene carga en {$proposal->modality->name} para el periodo {$proposal->term->code}: complete la apertura del periodo en {$proposal->modality->name} para crearla."]);
             }
 
             $this->ensureActiveColumns($proposal, $review);
@@ -147,7 +147,7 @@ final class AcceptProposalReview
             ->value('code');
 
         if ($inactive !== null) {
-            throw ValidationException::withMessages(['campus' => "{$inactive} está inactivo y la parte pide grupos ahí: regrésala para que el coordinador deje en cero sus grupos de {$inactive} (HC-13)."]);
+            throw ValidationException::withMessages(['campus' => "{$inactive} está inactivo y la parte pide grupos ahí: regrésela para que el coordinador deje en cero sus grupos de {$inactive} (HC-13)."]);
         }
     }
 }

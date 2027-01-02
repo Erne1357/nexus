@@ -96,7 +96,7 @@ it('SEL-30: marca «En su turno» a cada docente dentro de su propio turno aunqu
     // SEL-30: el motivo de cada acción de turno que no aplica (null si aplica), de las Actions mismas.
     expect($rows['Docente Alargado Ficticio']['refusals'])->toBe(['move' => null, 'extend' => null, 'swap' => 'Su turno ya empezó: ya no se intercambia.'])
         ->and($rows['Docente Después Ficticio']['refusals'])->toBe(['move' => null, 'extend' => null, 'swap' => null])
-        ->and($rows['Docente Vencido Ficticio']['refusals'])->toBe(['move' => null, 'extend' => 'Su turno ya terminó: para darle otro, usa «Cambiar turno».', 'swap' => 'Su turno ya empezó: ya no se intercambia.'])
+        ->and($rows['Docente Vencido Ficticio']['refusals'])->toBe(['move' => null, 'extend' => 'Su turno ya terminó: para darle otro, use «Cambiar turno».', 'swap' => 'Su turno ya empezó: ya no se intercambia.'])
         ->and($rows['Docente Terminó Ficticio']['refusals']['move'])->toBe('Ya terminó su carga: su turno ya no se mueve.');
 
     $turns = collect(selectionDayOf($world)['turns'])->keyBy(fn (array $turn): string => $turn['starts_at']->format('H:i').'-'.$turn['ends_at']->format('H:i'));

@@ -112,7 +112,7 @@ describe('admin', function () {
             ->assertDontSee('barra superior')
             ->set('file', campusCsv())->call('continue')
             ->assertHasErrors('campusCode')
-            ->assertSee('Elige el campus al que pertenece el archivo.')
+            ->assertSee('Elija el campus al que pertenece el archivo.')
             ->assertSet('step', 1);
 
         expect(ImportBatch::count())->toBe(0);
@@ -286,7 +286,7 @@ describe('admin', function () {
             ->set('file', UploadedFile::fake()->createWithContent('otro.csv', "x,y\n1,2\n"))
             ->call('uploadBatch')
             ->assertHasErrors('file')
-            ->assertSee('El archivo cambió después de revisar sus columnas: vuelve al paso 1 y revísalas otra vez.');
+            ->assertSee('El archivo cambió después de revisar sus columnas: vuelva al paso 1 y revíselas otra vez.');
 
         expect(ImportBatch::count())->toBe(0);
     });

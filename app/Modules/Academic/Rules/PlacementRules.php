@@ -114,7 +114,7 @@ final class PlacementRules
         }
 
         if (! $subject->is_active) {
-            throw ValidationException::withMessages(['subject_id' => "{$subject->code} está inactiva en el catálogo: actívala antes de ponerla en una retícula."]);
+            throw ValidationException::withMessages(['subject_id' => "{$subject->code} está inactiva en el catálogo: actívela antes de ponerla en una retícula."]);
         }
 
         return $subject;
@@ -136,7 +136,7 @@ final class PlacementRules
             ?? throw ValidationException::withMessages(['specialty_id' => self::SPECIALTY_GONE]);
 
         if (! $specialty->is_active) {
-            throw ValidationException::withMessages(['specialty_id' => "La especialidad {$specialty->code} está inactiva: actívala antes de ponerle materias."]);
+            throw ValidationException::withMessages(['specialty_id' => "La especialidad {$specialty->code} está inactiva: actívela antes de ponerle materias."]);
         }
 
         return $specialty;

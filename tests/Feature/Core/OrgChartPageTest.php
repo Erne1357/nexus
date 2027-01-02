@@ -66,7 +66,7 @@ it('pinta el diagrama con la Dirección arriba y una caja por unidad', function 
         ->get(route('core.org-chart'))
         ->assertOk()
         ->assertSee('<title>Organigrama · Nexus</title>', false)
-        ->assertSee('La estructura del Instituto de un vistazo. Toca una unidad para ver su titular, sus puestos y sus acciones. Los departamentos académicos (con candado) se editan en Administración › Departamentos.')
+        ->assertSee('La estructura del Instituto de un vistazo. Toque una unidad para ver su titular, sus puestos y sus acciones. Los departamentos académicos (con candado) se editan en Administración › Departamentos.')
         ->assertSee('Mostrar inactivas (2)')
         ->assertSee('1 departamento académico sin jefe')
         ->assertSee('Nueva unidad');
@@ -138,7 +138,7 @@ it('da de alta, renombra, mueve, desactiva y activa desde el panel, y avisa al d
 
     $panel->call('openEdit')
         ->assertSet('name', 'Oficina de Becas')
-        ->assertSee('Cambia el nombre, la clave o el tipo; el lugar se cambia con «Mover».')
+        ->assertSee('Cambie el nombre, la clave o el tipo; el lugar se cambia con «Mover».')
         ->set('name', 'Oficina de Becas y Apoyos')
         ->call('save')
         ->assertHasNoErrors();
@@ -206,7 +206,7 @@ it('lo bloqueado se queda deshabilitado con su motivo escrito', function () {
 
     expect($dom->querySelector('[data-testid="unit-deactivate"]')->hasAttribute('disabled'))->toBeTrue()
         ->and($dom->querySelector('[data-testid="unit-move"]')->hasAttribute('disabled'))->toBeTrue()
-        ->and(textOf($dom->querySelector('[data-testid="unit-blockers"]')))->toContain('Tiene 5 unidades hijas activas; muévelas o desactívalas primero.')
+        ->and(textOf($dom->querySelector('[data-testid="unit-blockers"]')))->toContain('Tiene 5 unidades hijas activas; muévalas o desactívelas primero.')
         ->toContain('Mover: Nexus usa la Subdirección Académica: no se mueve.');
 
     $panel->dispatch('org-unit-picked', id: $this->systems->id);
@@ -240,7 +240,7 @@ it('muestra en español los errores de las Actions junto al campo', function () 
         ->set('kind', 'oficina')
         ->call('save')
         ->assertHasErrors(['name'])
-        ->assertSee('Escribe el nombre.');
+        ->assertSee('Escriba el nombre.');
 
     $panel->set('name', 'Otra oficina')
         ->call('save')
@@ -314,7 +314,7 @@ it('AZ-S17: nombra jefe de proyecto docente pidiendo la modalidad, con el campus
         ->assertSet('modality', modalityOf('PRES')->id)
         ->set('modality', '')
         ->call('appoint')
-        ->assertHasErrors(['modality' => 'Elige la modalidad.']);
+        ->assertHasErrors(['modality' => 'Elija la modalidad.']);
 
     $panel->set('modality', modalityOf('PRES')->id)->set('campus', $this->c2->id)->call('appoint')->assertHasNoErrors();
 
@@ -372,7 +372,7 @@ it('forzar un puesto que no va sobre la unidad, o mandar otra unidad, no escribe
     User::factory()->create(['name' => 'Rosa Pérez', 'username' => 'rosa']);
     $panel = appointPanelOn($this->systems, 'Rosa', 'rosa');
 
-    $panel->set('role', 'coordinador')->call('appoint')->assertHasErrors(['role' => 'Elige un puesto de la lista.']);
+    $panel->set('role', 'coordinador')->call('appoint')->assertHasErrors(['role' => 'Elija un puesto de la lista.']);
     $panel->set('role', 'admin')->call('appoint')->assertHasErrors(['role']);
 
     expect(RoleAssignment::query()->where('user_id', User::whereUsername('rosa')->value('id'))->exists())->toBeFalse();
@@ -385,7 +385,7 @@ it('forzar un puesto que no va sobre la unidad, o mandar otra unidad, no escribe
 it('sin persona elegida pide elegirla', function () {
     $panel = orgUnitPanel($this->admin)->dispatch('org-unit-picked', id: $this->systems->id)->call('openAppoint')->call('appoint');
 
-    $panel->assertHasErrors(['appointUserId' => 'Elige a la persona.']);
+    $panel->assertHasErrors(['appointUserId' => 'Elija a la persona.']);
 
     expect(domOf($panel)->querySelector('[data-testid="appoint-person-error"]'))->not->toBeNull()
         ->and(RoleAssignment::query()->where('role', Role::JefeDepartamento)->count())->toBe(0);

@@ -67,8 +67,8 @@ it('el jefe dueño abre un préstamo pendiente desde el menú y lo rechaza con e
         ->assertScript('document.activeElement?.dataset.testid', 'agreement-comment')
         ->fill('@agreement-comment', 'Se cruza con una práctica.')
         ->click('@agreement-reject-confirm')
-        ->assertSee('Rechazaste LC-201')
-        ->assertSee('No tienes acuerdos por decidir.')
+        ->assertSee('Rechazó LC-201')
+        ->assertSee('No tiene acuerdos por decidir.')
         ->assertNoJavaScriptErrors();
 
     expect($this->loan->fresh()->status)->toBe(AgreementStatus::Rejected)
@@ -85,7 +85,7 @@ it('elegir varios cambia la cuenta y la barra en el navegador, sin ir al servido
         ->assertPathIs('/mi-puesto');
 
     $page->navigate(route('scheduling.agreements', absolute: false))
-        ->assertSee('Elegir los 2 que puedes aceptar')
+        ->assertSee('Elegir los 2 que puede aceptar')
         ->assertMissing('@bulk-bar');
     $page->script('window.__requests = 0; const send = window.fetch; window.fetch = (...args) => { if (String(args[0]?.url ?? args[0]).includes(`livewire`)) { window.__requests++ } return send(...args) }');
 

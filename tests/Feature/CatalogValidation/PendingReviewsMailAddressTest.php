@@ -103,15 +103,15 @@ describe('CE-02: el buzón de la jefatura', function () {
         $held = HeldPositionMail::query()->sole();
 
         expect($held->notification)->not->toContain('Sistemas y Computación')->not->toContain('CatalogReviewsPending')
-            ->and($held->subject)->toBe('Tienes catálogos por validar');
+            ->and($held->subject)->toBe('Tiene catálogos por validar');
 
         app(SavePositionMailbox::class)->handle(['role' => 'jefe_departamento', 'org_unit_id' => $this->sis->id, 'email' => 'jefatura_syc@cdjuarez.tecnm.mx']);
 
         $sent = app('mail.manager')->mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
 
         expect(mailedTo())->toBe(['jefatura_syc@cdjuarez.tecnm.mx'])
-            ->and($sent->getSubject())->toBe('Tienes catálogos por validar')
-            ->and($sent->getHtmlBody())->toContain('En Sistemas y Computación te falta validar')->toContain('Docentes')
+            ->and($sent->getSubject())->toBe('Tiene catálogos por validar')
+            ->and($sent->getHtmlBody())->toContain('En Sistemas y Computación le falta validar')->toContain('Docentes')
             ->and($held->fresh()->released_at)->not->toBeNull()
             ->and($this->jefe->notifications()->count())->toBe(1);
     });

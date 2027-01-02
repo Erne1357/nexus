@@ -99,7 +99,7 @@ final class DischargeReviewTeacher
         $text = trim((string) $text);
 
         if ($text === '') {
-            throw ValidationException::withMessages(['reason' => 'Escribe el motivo.']);
+            throw ValidationException::withMessages(['reason' => 'Escriba el motivo.']);
         }
 
         return ['kind' => $reason->value, 'text' => mb_substr($text, 0, self::REASON_MAX)];

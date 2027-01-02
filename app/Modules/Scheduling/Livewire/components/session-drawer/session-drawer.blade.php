@@ -104,7 +104,7 @@
                         <section class="grid gap-2" x-show="dirty" x-cloak aria-labelledby="room-gate-title" data-testid="room-gate">
                             <h3 id="room-gate-title" class="text-base font-semibold">Salón</h3>
                             <div role="note" class="grid gap-2 rounded-box border border-dashed border-base-300 bg-base-200 px-3 py-2.5">
-                                <p class="flex items-start gap-2"><x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 shrink-0 text-neutral" aria-hidden="true" /><span>Guarda el horario para ver los salones libres a esa hora.</span></p>
+                                <p class="flex items-start gap-2"><x-icon name="o-lock-closed" class="mt-0.5 h-4 w-4 shrink-0 text-neutral" aria-hidden="true" /><span>Guarde el horario para ver los salones libres a esa hora.</span></p>
                                 <p class="ps-6 text-sm text-neutral">Salón actual: <x-core::room-link :code="$panel['room']" :link="false" /></p>
                                 <x-button label="Descartar cambios" icon="o-arrow-uturn-left" class="btn-ghost btn-sm ms-4 justify-self-start" x-on:click="discard()" />
                             </div>
@@ -119,7 +119,7 @@
                     @if ($readonly)
                         <x-button label="Guardar horario" icon="o-check" class="btn-primary" disabled data-testid="save-session" />
                     @else
-                        <span x-bind:class="dirty ? '' : 'tooltip tooltip-left'" data-tip="Cambia el día, la hora o el tipo para guardar.">
+                        <span x-bind:class="dirty ? '' : 'tooltip tooltip-left'" data-tip="Cambie el día, la hora o el tipo para guardar.">
                             <x-button label="Guardar horario" icon="o-check" class="btn-primary" wire:click="save" spinner="save" disabled x-bind:disabled="! dirty" data-testid="save-session" />
                         </span>
                     @endif

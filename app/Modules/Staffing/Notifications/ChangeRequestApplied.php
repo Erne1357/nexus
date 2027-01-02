@@ -19,6 +19,6 @@ final class ChangeRequestApplied extends ChangeRequestNotification
 
     protected function content(): array
     {
-        return ['Tu cambio ya se aplicó', 'o-check-badge', 'success'];
+        return ['Su cambio ya se aplicó', 'o-check-badge', 'success'];
     }
 }

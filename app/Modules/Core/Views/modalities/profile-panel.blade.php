@@ -18,7 +18,7 @@
     <div class="flex-1 space-y-6 overflow-y-auto px-5 py-4">
         @if ($profileWasReset)
             <x-alert
-                title="El perfil de flujo guardado no es válido; se cargaron los valores por omisión. Revísalos y guarda para repararlo."
+                title="El perfil de flujo guardado no es válido; se cargaron los valores por omisión. Revíselos y guarde para repararlo."
                 icon="o-exclamation-triangle"
                 class="alert-warning"
             />

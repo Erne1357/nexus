@@ -22,15 +22,15 @@ it('todo correo lleva la banda de Nexus con el nombre del ITCJ y la franja roja,
         ->not->toContain('Todos los derechos reservados');
 });
 
-it('habla de tú: saluda, firma y, al pie, dice qué hacer si el botón no funciona', function () {
+it('habla de usted: saluda, firma y, al pie, dice qué hacer si el botón no funciona', function () {
     $html = html_entity_decode((string) (new MailMessage)->line('Texto del aviso.')->action('Ir a validar', 'https://nexus.test/validar')->render());
 
     expect($html)
         ->toContain('Hola')
         ->toContain('Saludos,')
-        ->toContain('Si el botón «Ir a validar» no funciona, copia este enlace en tu navegador:')
+        ->toContain('Si el botón «Ir a validar» no funciona, copie este enlace en su navegador:')
         ->toContain('https://nexus.test/validar')
-        ->not->toContain('copie')
+        ->not->toContain('copia este enlace')
         ->not->toContain('Regards')
         ->not->toContain('Hello');
 });
@@ -43,6 +43,6 @@ it('AC-07: la invitación sale con esa forma: el usuario, el botón «Activar mi
         ->toContain('Hola, Ana Pérez')
         ->toContain('ABCD800101XX1')
         ->toContain('Activar mi acceso')
-        ->toContain('Si el botón «Activar mi acceso» no funciona, copia este enlace en tu navegador:')
+        ->toContain('Si el botón «Activar mi acceso» no funciona, copie este enlace en su navegador:')
         ->toContain('Instituto Tecnológico de Ciudad Juárez');
 });

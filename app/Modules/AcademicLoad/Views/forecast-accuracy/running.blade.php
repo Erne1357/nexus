@@ -26,7 +26,7 @@
             <progress @class(['progress h-2 w-full', 'progress-info' => ! $queued]) value="{{ $queued ? 0 : $current->progress }}" max="100" aria-label="Avance de la evaluación" aria-valuetext="{{ $queued ? 'En cola' : $current->progress.' %' }}"></progress>
             @if ($queued)
                 @if ($waiting)
-                    <p class="text-sm text-neutral">Espera a que termine la evaluación que está corriendo.</p>
+                    <p class="text-sm text-neutral">Espere a que termine la evaluación que está corriendo.</p>
                 @endif
             @else
                 <p class="text-sm">{{ $current->stage ?? 'Calculando' }}@if ($current->elapsed) <span class="text-neutral">· lleva {{ $current->elapsed }}</span>@endif</p>

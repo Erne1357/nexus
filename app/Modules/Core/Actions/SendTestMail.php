@@ -24,7 +24,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
  */
 final class SendTestMail
 {
-    public const string NO_INSTITUTIONAL = 'Ni tu correo ni la cuenta de envío son institucionales, así que Nexus no lo puede mandar (CE-01). Captura tu correo institucional en tu cuenta.';
+    public const string NO_INSTITUTIONAL = 'Ni su correo ni la cuenta de envío son institucionales, así que Nexus no lo puede mandar (CE-01). Capture su correo institucional en su cuenta.';
 
     public function handle(User $actor, MailConnection $connection): string
     {

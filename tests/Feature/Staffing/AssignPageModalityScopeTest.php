@@ -53,10 +53,10 @@ it('MS6: el jefe de proyecto docente de PRES limitado a C2 ve los grupos de C1 y
         ->assertSeeHtml('data-group="'.$this->groupC1->id.'"')
         ->assertSeeHtml('data-group="'.$this->groupC2->id.'"')
         ->assertSeeHtml('data-testid="group-campus-'.$this->groupC1->id.'"')
-        ->assertSee('Asignas solo los grupos de C2; los de C1 son de consulta.')
+        ->assertSee('Asigna solo los grupos de C2; los de C1 son de consulta.')
         ->call('toggleRanking', $this->groupC1->id)
         ->assertHasNoErrors()
-        ->assertSeeHtml('title="Solo consulta: asignas los grupos de C2."');
+        ->assertSeeHtml('title="Solo consulta: asigna los grupos de C2."');
 });
 
 it('MS6: asignar en un grupo de C1 es 403 de la policy y en uno de C2 asigna', function () {
@@ -73,7 +73,7 @@ it('un jefe de proyecto docente de PRES sin campus asigna en C1 y en C2', functi
     $jpd = User::factory()->withRole(Role::JefeProyectoDocente, ['modality_id' => $this->pres->id, 'department_id' => $this->world->department->id])->create();
 
     assignInModality($jpd)
-        ->assertDontSee('Asignas solo los grupos de')
+        ->assertDontSee('Asigna solo los grupos de')
         ->call('assign', $this->groupC1->id, $this->teacher->id, 'tarjetas')
         ->assertHasNoErrors();
     assignInModality($jpd)->call('assign', $this->groupC2->id, $this->teacher->id, 'tarjetas')->assertHasNoErrors();

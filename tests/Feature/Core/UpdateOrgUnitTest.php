@@ -90,7 +90,7 @@ it('AZ-S16: la clave de Servicios Escolares no cambia mientras tenga jefe vigent
     updateUnitInvalid(
         fn () => app(UpdateOrgUnit::class)->handle($services, ['code' => 'ESCOLARES']),
         'code',
-        'Nexus usa la clave SERVICIOS-ESCOLARES para el jefe de Servicios Escolares; termina su nombramiento antes de cambiarla.',
+        'Nexus usa la clave SERVICIOS-ESCOLARES para el jefe de Servicios Escolares; termine su nombramiento antes de cambiarla.',
     );
 
     app(UpdateOrgUnit::class)->handle($services, ['name' => 'Departamento de Servicios Escolares del ITCJ']);

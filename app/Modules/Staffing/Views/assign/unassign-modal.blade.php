@@ -12,7 +12,7 @@
             <div class="grid gap-2 pe-8">
                 <h2 id="unassign-title" class="text-balance text-lg font-bold leading-snug">Quitar a {{ $unassigning['teacher'] }} del grupo {{ $unassigning['code'] }}</h2>
                 <p id="unassign-consequence" class="text-sm text-neutral">
-                    <span class="font-mono font-semibold text-base-content">{{ $unassigning['code'] }}</span> · {{ $unassigning['subject'] }} queda sin docente. La asignación pasa al historial como «Quitada», con tu motivo.
+                    <span class="font-mono font-semibold text-base-content">{{ $unassigning['code'] }}</span> · {{ $unassigning['subject'] }} queda sin docente. La asignación pasa al historial como «Quitada», con su motivo.
                 </p>
             </div>
 
@@ -25,7 +25,7 @@
             @enderror
 
             <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
-                <p class="text-sm text-neutral max-sm:order-1 sm:me-auto" x-show="! filled">Escribe el motivo para quitarlo.</p>
+                <p class="text-sm text-neutral max-sm:order-1 sm:me-auto" x-show="! filled">Escriba el motivo para quitarlo.</p>
                 <button type="button" wire:click="cancelUnassign" class="btn btn-ghost max-sm:h-11">Cancelar</button>
                 <x-button type="submit" label="Quitar docente" icon="o-user-minus" class="btn-warning max-sm:h-11" spinner="unassign" x-bind:disabled="! filled" data-testid="confirm-unassign" />
             </div>

@@ -80,7 +80,7 @@ final class NewGroupSlotQuery
 
         if (! Group::query()->active()->where('term_id', $load->term_id)->where('modality_id', $load->modality_id)
             ->taughtBy($load->department_id)->where('campus_id', $spec->campusId)->exists()) {
-            return new NewGroupPlacement([], reasons: ["La carga no tiene grupos en {$spec->campusCode}, así que el motor no ve sus salones: ábrelo en Horarios."]);
+            return new NewGroupPlacement([], reasons: ["La carga no tiene grupos en {$spec->campusCode}, así que el motor no ve sus salones: ábralo en Horarios."]);
         }
 
         $build = $this->inputs->forDepartment(
@@ -92,7 +92,7 @@ final class NewGroupSlotQuery
         $rooms = $this->candidateRooms($build->input, $spec, $load);
 
         if (! in_array($spec->campusCode, array_map(fn (CampusGrid $campus): string => $campus->code, $build->input->campuses), true)) {
-            return new NewGroupPlacement([], reasons: ["La carga no tiene grupos en {$spec->campusCode}: ábrelo en Horarios."], seconds: round($clock() - $started, 2));
+            return new NewGroupPlacement([], reasons: ["La carga no tiene grupos en {$spec->campusCode}: ábralo en Horarios."], seconds: round($clock() - $started, 2));
         }
 
         if ($rooms === []) {
@@ -112,7 +112,7 @@ final class NewGroupSlotQuery
         $placed = $reasons === [] && $output->status !== RunStatus::Error ? $sessions : [];
         $reasons = match (true) {
             $output->status === RunStatus::Error => $output->log,
-            $placed === [] && array_any($output->log, fn (string $line): bool => str_starts_with($line, self::TIMEOUT_LOG)) => ['El motor no le encontró lugar a tiempo: vuelve a buscar en un momento.'],
+            $placed === [] && array_any($output->log, fn (string $line): bool => str_starts_with($line, self::TIMEOUT_LOG)) => ['El motor no le encontró lugar a tiempo: vuelva a buscar en un momento.'],
             $placed === [] && $reasons === [] => ['El motor no le encontró lugar.'],
             default => $reasons,
         };

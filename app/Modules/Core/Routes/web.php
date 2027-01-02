@@ -32,7 +32,7 @@ Route::middleware('throttle:60,1')->group(function () {
 });
 
 /*
-| «¿Olvidaste tu contraseña?» por el correo institucional (AC-16 a AC-18): pedir el enlace (con el usuario, no el correo)
+| «¿Olvidó su contraseña?» por el correo institucional (AC-16 a AC-18): pedir el enlace (con el usuario, no el correo)
 | y, con el enlace, elegir la contraseña nueva; el GET del enlace solo muestra el formulario. Como el de la invitación,
 | sirve con o sin sesión y no inicia ninguna. Pedir el enlace tiene su límite por usuario y por IP
 | (`password-reset-link`, FortifyServiceProvider); lo demás, el mismo límite holgado por IP.

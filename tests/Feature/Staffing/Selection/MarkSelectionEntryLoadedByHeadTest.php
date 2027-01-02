@@ -86,7 +86,7 @@ it('SEL-33: en lo que era su turno ya no termina su carga, y el reloj no lo mand
 
     CarbonImmutable::setTestNow(headLoadClock('09:10'));
     expect(fn () => app(FinishMyLoad::class)->handle($world->selection, $loaded, true, $loaded->user))
-        ->toThrow(ValidationException::class, 'no tienes turno (SEL-27)');
+        ->toThrow(ValidationException::class, 'no tiene turno (SEL-27)');
 
     app(AdvanceSelections::class)->handle(headLoadClock('09:31'));
     expect($world->entryOf($loaded)->status)->toBe(SelectionEntryStatus::Waiting);

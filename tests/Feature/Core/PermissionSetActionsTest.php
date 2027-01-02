@@ -81,7 +81,7 @@ it('CF-S2: el nombre es único sin importar mayúsculas entre los no borrados, y
     expect(permissionSetErrors(fn () => app(CreatePermissionSet::class)->handle('CALENDARIO', null, [CorePermission::TermView->value])))
         ->toBe(['name' => ['Ya hay un rol que se llama «CALENDARIO».']])
         ->and(permissionSetErrors(fn () => app(CreatePermissionSet::class)->handle('   ', null, [CorePermission::TermView->value])))
-        ->toBe(['name' => ['Escribe el nombre del rol.']])
+        ->toBe(['name' => ['Escriba el nombre del rol.']])
         ->and(permissionSetErrors(fn () => app(CreatePermissionSet::class)->handle(str_repeat('a', 81), null, [CorePermission::TermView->value])))
         ->toBe(['name' => ['El nombre del rol lleva a lo más 80 caracteres.']])
         ->and(permissionSetErrors(fn () => app(CreatePermissionSet::class)->handle('Otro', str_repeat('a', 241), [CorePermission::TermView->value])))
@@ -91,7 +91,7 @@ it('CF-S2: el nombre es único sin importar mayúsculas entre los no borrados, y
 
 it('CF-S2 y CF-03: un rol lleva al menos un permiso declarado y ningún candado', function () {
     expect(permissionSetErrors(fn () => app(CreatePermissionSet::class)->handle('Vacío', null, [])))
-        ->toBe(['permissions' => ['Elige al menos un permiso.']])
+        ->toBe(['permissions' => ['Elija al menos un permiso.']])
         ->and(permissionSetErrors(fn () => app(CreatePermissionSet::class)->handle('Panel', null, [CorePermission::ActivityView->value, 'nadie.declaro.esto', CorePermission::SettingView->value])))
         ->toBe(['permissions' => ['«Ver la bitácora» es solo del admin y, de fábrica, de Directivo: no se da a otro puesto.', 'El permiso «nadie.declaro.esto» no existe.']])
         ->and(PermissionSet::query()->whereNull('factory_role')->exists())->toBeFalse()
@@ -193,7 +193,7 @@ it('CF-S2: un rol se borra (soft delete) solo si ningún puesto lo tiene, y nunc
     $free = PermissionSet::factory()->withPermissions([CorePermission::SettingView])->create(['name' => 'Libre']);
 
     expect(permissionSetErrors(fn () => app(DeletePermissionSet::class)->handle($assigned)))
-        ->toBe(['permission_set' => ['Quita «Parámetros» de los puestos que lo tienen antes de borrarlo: Jefe de departamento, Coordinador de carrera.']])
+        ->toBe(['permission_set' => ['Quite «Parámetros» de los puestos que lo tienen antes de borrarlo: Jefe de departamento, Coordinador de carrera.']])
         ->and(permissionSetErrors(fn () => app(DeletePermissionSet::class)->handle(factorySetFor(Role::Alumno))))
         ->toBe(['permission_set' => ['«Alumno (de fábrica)» es un rol de fábrica: no se borra.']]);
 

@@ -58,7 +58,7 @@
     @empty
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center" data-testid="rules-empty">
             <p class="font-semibold">Ninguna regla coincide.</p>
-            <p class="mt-1 text-sm text-neutral">Cambia la búsqueda o el estado.</p>
+            <p class="mt-1 text-sm text-neutral">Cambie la búsqueda o el estado.</p>
             <button type="button" class="btn btn-sm btn-ghost mt-3" wire:click="clearFilters">Quitar filtros</button>
         </div>
     @endforelse

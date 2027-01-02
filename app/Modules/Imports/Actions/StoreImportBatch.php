@@ -48,7 +48,7 @@ final class StoreImportBatch
     public function handle(User $user, string $template, UploadedFile $file, ?Campus $campus = null, ?ImportMapping $mapping = null): ImportBatch
     {
         if (! $this->templates->has($template)) {
-            throw ValidationException::withMessages(['template' => 'Elige una plantilla de importación.']);
+            throw ValidationException::withMessages(['template' => 'Elija una plantilla de importación.']);
         }
 
         $extension = strtolower($file->getClientOriginalExtension());
@@ -60,7 +60,7 @@ final class StoreImportBatch
         $definition = $this->templates->get($template);
 
         if ($definition->requiresCampus() && $campus === null) {
-            throw ValidationException::withMessages(['campus' => 'Elige el campus al que pertenece el archivo.']);
+            throw ValidationException::withMessages(['campus' => 'Elija el campus al que pertenece el archivo.']);
         }
 
         if ($mapping !== null) {

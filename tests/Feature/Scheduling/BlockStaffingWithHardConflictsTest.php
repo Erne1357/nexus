@@ -48,7 +48,7 @@ function staffingVeto(LoadStatus $from = LoadStatus::Proposed, LoadStatus $to = 
 it('veta pasar a asignación con grupos sin horario', function () {
     loadGroup();
 
-    expect(staffingVeto()->reasons())->toBe(['1 grupo no tiene horario: acomódalos en el editor antes de asignar docentes.']);
+    expect(staffingVeto()->reasons())->toBe(['1 grupo no tiene horario: acomódelos en el editor antes de asignar docentes.']);
 });
 
 it('HC-15: veta pasar a asignación con choques duros, también de vuelta desde ajustes', function () {

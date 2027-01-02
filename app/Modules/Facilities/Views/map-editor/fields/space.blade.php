@@ -6,16 +6,16 @@
 --}}
 <div class="grid gap-3 sm:grid-cols-2">
     @if ($creating)
-        <x-select label="Edificio" wire:model="form.building_id" :options="$buildingOptions" placeholder="Elige uno" placeholder-value="" data-testid="map-form-building" />
+        <x-select label="Edificio" wire:model="form.building_id" :options="$buildingOptions" placeholder="Elija uno" placeholder-value="" data-testid="map-form-building" />
     @else
         <x-input label="Edificio" :value="$buildingName" readonly data-testid="map-form-building" />
     @endif
-    <x-select label="Piso" wire:model="form.floor" :options="$floorOptions" placeholder="Elige" placeholder-value="" data-testid="map-form-floor" />
-    <x-select label="Tipo" wire:model.live="form.kind" :options="$kindOptions" placeholder="Elige uno" placeholder-value="" data-testid="map-form-kind" />
+    <x-select label="Piso" wire:model="form.floor" :options="$floorOptions" placeholder="Elija" placeholder-value="" data-testid="map-form-floor" />
+    <x-select label="Tipo" wire:model.live="form.kind" :options="$kindOptions" placeholder="Elija uno" placeholder-value="" data-testid="map-form-kind" />
     @if ($withRoom)
         <x-input label="Clave del salón" wire:model="form.room_code" data-testid="map-form-room-code" />
         <x-input label="Nombre" wire:model="form.name" hint="Opcional." data-testid="map-form-name" />
-        <x-select label="Tipo de salón" wire:model="form.room_type" :options="$roomTypeOptions" placeholder="Elige uno" placeholder-value="" data-testid="map-form-room-type" />
+        <x-select label="Tipo de salón" wire:model="form.room_type" :options="$roomTypeOptions" placeholder="Elija uno" placeholder-value="" data-testid="map-form-room-type" />
         <x-input label="Capacidad" wire:model="form.capacity" inputmode="numeric" data-testid="map-form-capacity" />
         <x-select label="Departamento dueño" wire:model="form.department_id" :options="$ownerOptions" placeholder="Sin dueño" placeholder-value="" />
     @else

@@ -58,7 +58,7 @@ describe('jefe del departamento', function () {
             ->assertSee('ISIC: 70 esperados · 40 lugares · faltan 30')
             ->assertSee('La capacidad del grupo A sube de 40 a 50, dentro de su salón (HC-05, HC-07).')
             ->assertSee('Abrir un grupo de ACF-0902 para ISIC')
-            ->assertSee('Sin docente: asígnalo en Asignación docente.')
+            ->assertSee('Sin docente: asígnelo en Asignación docente.')
             ->assertSee('Grupos de ahora')
             ->assertDontSeeHtml('data-testid="suggestions-readonly"');
 
@@ -162,7 +162,7 @@ describe('jefe del departamento', function () {
         $e = $this->world->group($this->world->integral, $this->world->isc, 20, $this->world->c1, 2, day: 2);
         $teacher = $e->teacher->name;
         $drawer = suggestionsDrawer($this->jefe, $this->world, $this->world->c1)
-            ->assertSee("Primero quita a {$teacher} del grupo {$e->code} en Asignación docente; luego lo puedes cerrar.");
+            ->assertSee("Primero quite a {$teacher} del grupo {$e->code} en Asignación docente; luego lo puede cerrar.");
 
         expect(domOf($drawer)->querySelector("[data-key=\"close_group:{$e->id}\"] [data-testid=\"suggestion-apply\"]")->hasAttribute('disabled'))->toBeTrue()
             ->and(domOf($drawer)->querySelector("[data-key=\"close_group:{$e->id}\"] [data-testid=\"suggestion-assign\"]")?->getAttribute('href'))

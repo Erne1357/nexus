@@ -73,7 +73,7 @@ describe('CV11: la fecha límite (D6)', function () {
         Notification::assertSentTo($this->jefe, CatalogReviewsPending::class, function (CatalogReviewsPending $notice) {
             $message = $notice->message($this->jefe);
 
-            return $message->title === 'Tienes catálogos por validar'
+            return $message->title === 'Tiene catálogos por validar'
                 && $message->body === 'Ene-Jun 2027 · Sistemas y Computación: docentes y salones · fecha límite 27 nov'
                 && $message->campusId === null
                 && $message->parameters === ['department' => $this->sis->id];
@@ -94,7 +94,7 @@ describe('CV11: el recordatorio (D3)', function () {
         Notification::assertSentTo($this->jefe, CatalogReviewsPending::class, function (CatalogReviewsPending $notice) {
             $message = $notice->message($this->jefe);
 
-            return $message->title === 'Recordatorio: te faltan catálogos por validar'
+            return $message->title === 'Recordatorio: le faltan catálogos por validar'
                 && $message->body === 'Ene-Jun 2027 · Sistemas y Computación: docentes (sin registros) y salones (1 de 3 revisados) · fecha límite 27 nov';
         });
     });
@@ -129,9 +129,9 @@ describe('CV11: por correo (D3)', function () {
             $mail = $notice->toMail($this->jefe);
             $text = implode("\n", [...$mail->introLines, ...$mail->outroLines]);
 
-            return $mail->subject === 'Recordatorio: te faltan catálogos por validar'
+            return $mail->subject === 'Recordatorio: le faltan catálogos por validar'
                 && $mail->greeting === 'Hola, Ana Soto'
-                && str_contains($text, 'En Sistemas y Computación te falta validar en Ene-Jun 2027:')
+                && str_contains($text, 'En Sistemas y Computación le falta validar en Ene-Jun 2027:')
                 && str_contains($text, 'Salones: sin registros')
                 && str_contains($text, 'La fecha límite es el 27 de noviembre.')
                 && $mail->actionText === 'Ir a validar'

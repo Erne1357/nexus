@@ -40,7 +40,7 @@
         @if ($previous)
             <x-alert icon="o-information-circle" class="alert-info alert-soft items-start" data-testid="already-evaluated">
                 <div class="grid gap-0.5">
-                    <p class="font-semibold">Ya la evaluaste el {{ $previous }}.</p>
+                    <p class="font-semibold">Usted ya la evaluó el {{ $previous }}.</p>
                     <p>Se guarda como otra evaluación y la anterior se queda en la lista.</p>
                 </div>
             </x-alert>

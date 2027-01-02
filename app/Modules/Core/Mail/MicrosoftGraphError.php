@@ -37,8 +37,8 @@ final class MicrosoftGraphError extends RuntimeException
         $why = trim("({$code}) {$detail}");
 
         $message = match (true) {
-            $refreshing && in_array($code, self::EXPIRED_GRANTS, true) => "La conexión con Microsoft venció o se revocó {$why}. Reconecta la cuenta de envío en Configuración → Correos y colas.",
-            $code === 'invalid_client' || $code === 'unauthorized_client' => "Microsoft rechazó la app de Azure {$why}. Revisa MICROSOFT_GRAPH_CLIENT_ID y MICROSOFT_GRAPH_CLIENT_SECRET en el .env: el secreto pudo vencer.",
+            $refreshing && in_array($code, self::EXPIRED_GRANTS, true) => "La conexión con Microsoft venció o se revocó {$why}. Reconecte la cuenta de envío en Configuración → Correos y colas.",
+            $code === 'invalid_client' || $code === 'unauthorized_client' => "Microsoft rechazó la app de Azure {$why}. Revise MICROSOFT_GRAPH_CLIENT_ID y MICROSOFT_GRAPH_CLIENT_SECRET en el .env: el secreto pudo vencer.",
             $refreshing => "Microsoft no renovó la conexión de la cuenta de envío {$why}.",
             default => "Microsoft no entregó los permisos de la cuenta {$why}.",
         };

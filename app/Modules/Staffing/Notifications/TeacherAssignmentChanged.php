@@ -43,7 +43,7 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice implements 
 
     public static function typeLabel(): string
     {
-        return 'Cambió tu asignación de grupos';
+        return 'Cambió su asignación de grupos';
     }
 
     public function message(object $notifiable): NotificationMessage
@@ -77,7 +77,7 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice implements 
 
     private function title(): string
     {
-        return $this->assigned ? "Te asignaron el grupo {$this->group}" : "Te quitaron el grupo {$this->group}";
+        return $this->assigned ? "Le asignaron el grupo {$this->group}" : "Le quitaron el grupo {$this->group}";
     }
 
     private function detail(): string
@@ -85,9 +85,9 @@ final class TeacherAssignmentChanged extends ChangeAlternativeNotice implements 
         $subject = $this->subject === null ? '' : " de {$this->subject}";
 
         if ($this->assigned) {
-            return "Se te asignó el grupo {$this->group}{$subject}.";
+            return "Se le asignó el grupo {$this->group}{$subject}.";
         }
 
-        return "Se te quitó el grupo {$this->group}{$subject}".($this->replaced ? ': se asignó a otro docente.' : '.').($this->reason === null ? '' : " Motivo: {$this->reason}");
+        return "Se le quitó el grupo {$this->group}{$subject}".($this->replaced ? ': se asignó a otro docente.' : '.').($this->reason === null ? '' : " Motivo: {$this->reason}");
     }
 }

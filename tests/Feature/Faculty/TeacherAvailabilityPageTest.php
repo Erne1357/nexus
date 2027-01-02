@@ -234,7 +234,7 @@ it('sin periodo activo pide elegirlo y no guarda', function () {
     $this->term->update(['is_current' => false]);
 
     $page = availabilityEditor($this->jefe, $this->ana)
-        ->assertSee('Elige un periodo en tu credencial')
+        ->assertSee('Elija un periodo en su credencial')
         ->assertDontSee('Guardar disponibilidad')
         ->call('save', [['day' => 1, 'starts_at' => '07:00', 'kind' => 'unavailable']]);
 

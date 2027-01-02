@@ -7,21 +7,21 @@
     contraseñas del navegador la guarde con el usuario correcto. Sin `$action`, el enlace no sirve: la credencial se
     queda provisional, «Sin validez», y la página no dice por qué.
 --}}
-<x-core::layouts.guest title="Activar tu acceso" bare>
+<x-core::layouts.guest title="Activar su acceso" bare>
     <x-core::login.scene>
         @if ($action)
             <x-core::password.badge
                 :credential="['name' => $name, 'username' => $username]"
                 :requirements="\App\Modules\Core\Support\PasswordRequirements::forReset()"
-                heading="Activa tu acceso"
-                lead="Elige tu contraseña: con ella y tu usuario entras a Nexus desde hoy."
+                heading="Active su acceso"
+                lead="Elija su contraseña: con ella y su usuario entra a Nexus desde hoy."
             >
                 <form method="POST" action="{{ $action }}" class="flex flex-col gap-3.5" x-on:input="check($el)">
                     @csrf
                     <input type="text" name="username" value="{{ $username }}" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="sr-only">
 
                     <x-password label="Contraseña" name="password" error-field="password" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right autofocus required />
-                    <x-password label="Confirma tu contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
+                    <x-password label="Confirme su contraseña" name="password_confirmation" error-field="password_confirmation" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" right required />
 
                     <x-core::password.requirements :requirements="\App\Modules\Core\Support\PasswordRequirements::forReset()" />
 
@@ -29,7 +29,7 @@
                 </form>
             </x-core::password.badge>
         @else
-            <x-core::password.badge void heading="Este enlace ya no sirve" lead="Puede que haya vencido, que ya se haya usado o que te hayan mandado uno más nuevo. Pide a tu jefe de departamento que te reenvíe la invitación.">
+            <x-core::password.badge void heading="Este enlace ya no sirve" lead="Puede que haya vencido, que ya se haya usado o que le hayan mandado uno más nuevo. Pida a su jefe de departamento que le reenvíe la invitación.">
                 <x-button label="Ir a iniciar sesión" :link="route('login')" class="btn-primary h-12 w-full text-base" />
             </x-core::password.badge>
         @endif

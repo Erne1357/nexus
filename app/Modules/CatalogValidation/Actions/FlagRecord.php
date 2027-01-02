@@ -42,7 +42,7 @@ final class FlagRecord
         }
 
         if ($flag === ReviewFlag::Other && $comment === null) {
-            throw ValidationException::withMessages(['comment' => 'Escribe la observación.']);
+            throw ValidationException::withMessages(['comment' => 'Escriba la observación.']);
         }
 
         return DB::transaction(function () use ($review, $record, $flag, $comment, $actor): CatalogReviewFlag {

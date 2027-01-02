@@ -84,7 +84,7 @@
                             {{-- «(tú)» y lo que cubre van en el mismo texto que el nombre: al partirse no quedan sueltos. --}}
                             <span class="inline-flex items-start gap-1.5">
                                 <x-academic-load::campus-tag :campus="$coordinator['campusKey'] === null ? null : $columns[$coordinator['campusKey']]['campus']" />
-                                <span><span class="text-base-content">{{ $coordinator['name'] }}</span>@if ($coordinator['me']) (tú)@endif @if ($coordinator['covers'])· {{ $coordinator['covers'] }}@endif</span>
+                                <span><span class="text-base-content">{{ $coordinator['name'] }}</span>@if ($coordinator['me']) (usted)@endif @if ($coordinator['covers'])· {{ $coordinator['covers'] }}@endif</span>
                             </span>
                             {{-- En el celular cada coordinador ya va en su renglón: el «·» quedaría solo. --}}
                             @if (! $loop->last)<span aria-hidden="true" class="max-sm:hidden">·</span>@endif
@@ -124,8 +124,8 @@
             {{-- En el celular, una línea y «Más» con el detalle (decidido el 17 de noviembre de 2026). --}}
             <x-alert icon="o-lock-closed" class="alert-info alert-soft min-h-0 items-center py-1.5 text-sm" data-testid="proposal-scope">
                 <div x-data="{ more: false }" class="min-w-0">
-                    <p x-show="! more" class="md:hidden">Cambias lo de <span class="font-semibold">{{ $scopeNote['codes'] }}</span>. <button type="button" class="link font-medium" x-on:click="more = true" aria-expanded="false" data-testid="proposal-scope-more">Más</button></p>
-                    <p x-bind:class="{ 'max-md:hidden': ! more }" class="max-md:hidden">Coordinas <span class="font-mono">{{ $scopeNote['career'] }}</span> en {{ $scopeNote['campuses'] }}: cambias los alumnos esperados, los grupos y los paquetes de <span class="font-semibold">{{ $scopeNote['codes'] }}</span>. {{ $scopeNote['others'] }} Lo ves para comparar. Cualquiera de los coordinadores envía la propuesta y Nexus avisa a los demás.</p>
+                    <p x-show="! more" class="md:hidden">Usted cambia lo de <span class="font-semibold">{{ $scopeNote['codes'] }}</span>. <button type="button" class="link font-medium" x-on:click="more = true" aria-expanded="false" data-testid="proposal-scope-more">Más</button></p>
+                    <p x-bind:class="{ 'max-md:hidden': ! more }" class="max-md:hidden">Coordina <span class="font-mono">{{ $scopeNote['career'] }}</span> en {{ $scopeNote['campuses'] }}: cambia los alumnos esperados, los grupos y los paquetes de <span class="font-semibold">{{ $scopeNote['codes'] }}</span>. {{ $scopeNote['others'] }} Lo ve para comparar. Cualquiera de los coordinadores envía la propuesta y Nexus avisa a los demás.</p>
                 </div>
             </x-alert>
         @endif
@@ -164,7 +164,7 @@
         @if ($recalculated > 0)
             {{-- En el celular, «Revisar proyección» baja debajo del texto en vez de angostarlo. --}}
             <x-alert icon="o-arrow-path" class="alert-info alert-soft min-h-0 items-center gap-x-2 py-1.5 text-sm max-sm:grid-flow-row max-sm:grid-cols-[auto_1fr] max-sm:gap-y-1 max-sm:[&>:last-child]:col-start-2" data-testid="recalc-alert">
-                <span>La proyección se recalculó el {{ $projection->computedAtText((string) config('app.timezone')) }}; lo sugerido se actualizó solo; en <span class="font-semibold">{{ $recalculated }} {{ $recalculated === 1 ? 'materia que corregiste' : 'materias que corregiste' }}</span> ahora sugiere otra cosa.</span>
+                <span>La proyección se recalculó el {{ $projection->computedAtText((string) config('app.timezone')) }}; lo sugerido se actualizó solo; en <span class="font-semibold">{{ $recalculated }} {{ $recalculated === 1 ? 'materia que corrigió' : 'materias que corrigió' }}</span> ahora sugiere otra cosa.</span>
                 <x-slot:actions>
                     <x-button label="Revisar proyección" class="btn-xs btn-ghost" wire:click="setView('revisar')" data-testid="recalc-review" />
                 </x-slot:actions>

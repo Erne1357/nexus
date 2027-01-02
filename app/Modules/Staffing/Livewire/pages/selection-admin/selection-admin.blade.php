@@ -16,7 +16,7 @@
                     <span>{{ $selection->term->name }}</span>
                 </span>
             @else
-                Reparte la carga de un departamento por turnos, en el orden de su CSV de criterios.
+                Reparta la carga de un departamento por turnos, en el orden de su CSV de criterios.
             @endif
         </x-slot:subtitle>
         <x-slot:actions>
@@ -68,7 +68,7 @@
 
     @if (! $selection || $tab === 'preparar')
         @if ($selection && ! $draft)
-            <x-alert title="Esta selección ya no es un borrador." description="Sigue su avance en el monitor." icon="o-information-circle" class="alert-info" />
+            <x-alert title="Esta selección ya no es un borrador." description="Siga su avance en el monitor." icon="o-information-circle" class="alert-info" />
         @else
             <x-steps wire:model="step" steps-color="step-primary" stepper-classes="w-full mb-6">
                 @foreach ($stepNames as $n => $name)
@@ -84,7 +84,7 @@
                     <div class="grid gap-4 md:grid-cols-3">
                         <x-select label="Periodo" wire:model.live="termId" :options="$terms" option-label="name" :disabled="$selection !== null" />
                         <x-select label="Modalidad" wire:model.live="modalityId" :options="$modalities" :disabled="$selection !== null" />
-                        <x-select label="Departamento" wire:model.live="departmentId" :options="$departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->code.' · '.$d->name])" placeholder="Elige el departamento" :disabled="$selection !== null" />
+                        <x-select label="Departamento" wire:model.live="departmentId" :options="$departments->map(fn ($d) => ['id' => $d->id, 'name' => $d->code.' · '.$d->name])" placeholder="Elija el departamento" :disabled="$selection !== null" />
                     </div>
 
                     @if ($selection)
@@ -151,7 +151,7 @@
                                                         <span class="text-xs font-semibold text-error" data-testid="row-none">Sin coincidencia</span>
                                                     @endif
                                                     <div class="mt-1 flex items-center gap-2">
-                                                        <x-select wire:model.live="picks.{{ $row->id }}" :options="$poolTeachers" placeholder="Elige al docente…" class="select-sm" aria-label="Docente para la fila {{ $row->csv_line }}" />
+                                                        <x-select wire:model.live="picks.{{ $row->id }}" :options="$poolTeachers" placeholder="Elija al docente…" class="select-sm" aria-label="Docente para la fila {{ $row->csv_line }}" />
                                                         <x-button label="Descartar" class="btn-ghost btn-xs" wire:click="resolve('{{ $row->id }}', null)" />
                                                     </div>
                                                 @else
@@ -183,7 +183,7 @@
                 {{-- 3. Tipo de espacio --}}
                 @if ($step === 3)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">3.</span> Tipo de espacio de las materias</h2>
-                    <p class="mb-4 text-sm text-neutral">Qué salón puede elegir el docente depende del tipo de la materia. Confirma cada una; queda para los periodos siguientes.</p>
+                    <p class="mb-4 text-sm text-neutral">Qué salón puede elegir el docente depende del tipo de la materia. Confirme cada una; queda para los periodos siguientes.</p>
                     <div class="overflow-x-auto rounded-box border border-base-300">
                         <table class="table table-sm">
                             <thead><tr><th>Clave</th><th>Materia</th><th class="text-right">Grupos</th><th>Espacio</th></tr></thead>
@@ -310,7 +310,7 @@
                 {{-- 6. Vista previa del orden --}}
                 @if ($step === 6)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">6.</span> Vista previa del orden</h2>
-                    <p class="mb-4 text-sm text-neutral">{{ $selection->hasFixedOrder() ? 'Así queda el orden fijo del departamento.' : 'Así queda el orden con el CSV y la antigüedad.' }} Revísalo antes de publicar.</p>
+                    <p class="mb-4 text-sm text-neutral">{{ $selection->hasFixedOrder() ? 'Así queda el orden fijo del departamento.' : 'Así queda el orden con el CSV y la antigüedad.' }} Revíselo antes de publicar.</p>
                     @php
                         $priorEntries = $entries->whereNotNull('prior_choice_at');
                         $headEntries = $entries->filter->isLoadedByHead();
@@ -433,7 +433,7 @@
                 {{-- 7. Publicar --}}
                 @if ($step === 7)
                     <h2 class="text-xl font-bold"><span class="font-mono text-neutral">7.</span> Publicar</h2>
-                    <p class="mb-4 text-sm text-neutral">Revisa y publica. Desde que lo publicas, los docentes ven el orden y su turno.</p>
+                    <p class="mb-4 text-sm text-neutral">Revise y publique. Desde que lo publique, los docentes ven el orden y su turno.</p>
                     @php
                         $checks = [
                             ['Alcance', $facts['groups'].' grupos, '.$facts['hours'].' h', $loads->isNotEmpty()],
@@ -461,7 +461,7 @@
                             <ul class="mt-1 list-disc space-y-0.5 ps-5 text-sm">
                                 <li>Cada docente con cuenta ve su turno y el orden en «Oferta Académica», y recibe un aviso en la campana{{ $mailOn['turnPublished'] ? ' y por correo' : '' }}.</li>
                                 <li>Los turnos empiezan a correr a la hora de cada uno.</li>
-                                <li>Después de publicar todavía puedes ajustar: cambiar, intercambiar o alargar turnos y enviar credenciales desde «Turnos del día».</li>
+                                <li>Después de publicar todavía puede ajustar: cambiar, intercambiar o alargar turnos y enviar credenciales desde «Turnos del día».</li>
                                 <li>La jefatura puede asignar grupos a mano en cualquier momento.</li>
                                 @unless ($mailOn['invitation'])
                                     <li>La invitación al publicar está apagada en «Correos y colas»: Nexus no invita por su cuenta.</li>
@@ -497,7 +497,7 @@
             </x-card>
 
             <x-modal wire:model="showPublish" title="¿Publicar el orden?" box-class="max-w-lg">
-                <p>Se publica el orden: cada docente verá su turno y las cargas incluidas pasan a Asignación. Después todavía puedes ajustar los turnos desde «Turnos del día».</p>
+                <p>Se publica el orden: cada docente verá su turno y las cargas incluidas pasan a Asignación. Después todavía puede ajustar los turnos desde «Turnos del día».</p>
                 <x-slot:actions>
                     <x-button label="Volver" wire:click="$set('showPublish', false)" />
                     <x-button label="Publicar" class="btn-primary" wire:click="publish" spinner="publish" />
@@ -523,7 +523,7 @@
                     <section class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-box border border-base-300 bg-base-100 p-4" data-testid="monitor-cancel">
                         <p class="text-sm">
                             <b>Empieza el {{ $selection->starts_at->locale('es')->isoFormat('dddd D [de] MMMM [a las] H:mm') }}.</b>
-                            <span class="text-neutral">Hasta entonces puedes cancelarla; después ya no.</span>
+                            <span class="text-neutral">Hasta entonces puede cancelarla; después ya no.</span>
                         </p>
                         <x-button label="Cancelar la selección" icon="o-x-circle" class="btn-ghost text-error" wire:click="$set('showCancel', true)" />
                     </section>
@@ -700,10 +700,10 @@
     @if ($cancellable)
         <x-modal wire:model="showCancel" title="¿Cancelar la selección?" box-class="max-w-lg">
             @if ($draft)
-                <p>Se descarta el borrador y no se avisa a nadie. Puedes abrir otra después.</p>
+                <p>Se descarta el borrador y no se avisa a nadie. Puede abrir otra después.</p>
             @else
                 <p>Los turnos ya no corren. Los docentes de la cola reciben el aviso por la campana{{ $mailOn['cancelled'] ? ' y por correo' : '' }}.</p>
-                <p class="mt-2 text-sm text-neutral">Las cargas que ya pasaron a asignación se quedan así. Puedes preparar y publicar otra selección después.</p>
+                <p class="mt-2 text-sm text-neutral">Las cargas que ya pasaron a asignación se quedan así. Puede preparar y publicar otra selección después.</p>
             @endif
             <x-slot:actions>
                 <x-button label="Volver" wire:click="$set('showCancel', false)" />

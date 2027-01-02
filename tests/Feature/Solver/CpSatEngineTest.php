@@ -432,7 +432,7 @@ it('un servicio lleno, con el token rechazado o con un error interno lanza que n
 
     expect(fn () => cpsatEngine()->solve(cpsatTinyInput()))->toThrow(SolverServiceUnavailable::class, $message);
 })->with([
-    'lleno (429)' => [cpsatRecording('busy'), 'El servicio del motor está ocupado con otras corridas: vuelve a lanzarla en unos minutos.'],
+    'lleno (429)' => [cpsatRecording('busy'), 'El servicio del motor está ocupado con otras corridas: vuelva a lanzarla en unos minutos.'],
     'token rechazado (401)' => [cpsatRecording('unauthorized'), 'El servicio del motor no está disponible: rechazó el token de Nexus (SOLVER_TOKEN).'],
     'error interno (500)' => [['status' => 500, 'body' => 'Internal Server Error'], 'El servicio del motor no está disponible.'],
 ]);
@@ -466,7 +466,7 @@ it('una corrida que el servicio ya no tiene (404, se reinició) lanza que hay qu
     cpsatFakeService(['running', 'not-found']);
 
     expect(fn () => cpsatEngine()->solve(cpsatTinyInput()))
-        ->toThrow(SolverRunNotFound::class, 'El servicio del motor ya no tiene esta corrida (pudo reiniciarse): vuelve a lanzarla.');
+        ->toThrow(SolverRunNotFound::class, 'El servicio del motor ya no tiene esta corrida (pudo reiniciarse): vuelva a lanzarla.');
 });
 
 it('la salud dice si el servicio responde y entiende la versión del contrato', function () {

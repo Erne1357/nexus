@@ -57,12 +57,12 @@ it('con grupos sin horario el botón sale deshabilitado con el motivo y la liga 
 });
 
 it('el veto al pasarla muestra sus motivos sin ids de regla', function () {
-    Event::listen(LoadTransitioning::class, fn (LoadTransitioning $event) => $event->block('3 grupos tienen choques duros: corrígelos en el editor de horarios antes de asignar docentes (HC-15).'));
+    Event::listen(LoadTransitioning::class, fn (LoadTransitioning $event) => $event->block('3 grupos tienen choques duros: corríjalos en el editor de horarios antes de asignar docentes (HC-15).'));
 
     startStaffingPage($this->jefe)
         ->call('startStaffing')
         ->assertSeeHtml('data-testid="veto-reasons"')
-        ->assertSeeText('3 grupos tienen choques duros: corrígelos en el editor de horarios antes de asignar docentes.')
+        ->assertSeeText('3 grupos tienen choques duros: corríjalos en el editor de horarios antes de asignar docentes.')
         ->assertDontSeeText('(HC-15)');
 
     expect($this->world->load->fresh()->status)->toBe(LoadStatus::Proposed);

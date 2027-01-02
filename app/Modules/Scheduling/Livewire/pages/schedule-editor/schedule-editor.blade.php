@@ -121,14 +121,14 @@
                     @include('scheduling::editor.bar')
                     <p class="grid gap-0.5 text-sm text-neutral" data-testid="subject-context">
                         <span><b class="font-medium text-base-content">{{ $career->code }} · Semestre <span class="font-mono">{{ $semester }}</span></b> · {{ $career->name }}, retícula <span class="font-mono">{{ $plan->code }}</span>, la carrera dueña del grupo.</span>
-                        <span>Sus otros grupos van atenuados: así ves con qué choca su alumno tipo <span class="font-mono">· HC-03</span></span>
+                        <span>Sus otros grupos van atenuados: así ve con qué choca su alumno tipo <span class="font-mono">· HC-03</span></span>
                     </p>
                     @include('scheduling::editor.week')
                     @include('scheduling::editor.day-list')
                 @else
                     <div class="flex flex-col items-center gap-2 rounded-box border border-dashed border-base-300 bg-base-100 px-5 py-10 text-center" data-testid="subject-prompt">
                         <x-icon name="o-calendar" class="h-6 w-6 text-neutral" aria-hidden="true" />
-                        <p class="max-w-prose text-neutral">{{ $subjectId === '' ? 'Abre una materia y elige uno de sus grupos para ver su semana.' : 'Elige un grupo para ver su semana.' }}</p>
+                        <p class="max-w-prose text-neutral">{{ $subjectId === '' ? 'Abra una materia y elija uno de sus grupos para ver su semana.' : 'Elija un grupo para ver su semana.' }}</p>
                     </div>
                 @endif
             </div>

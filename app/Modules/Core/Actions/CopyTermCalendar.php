@@ -33,7 +33,7 @@ final class CopyTermCalendar
     public function handle(Term $target, Term $source): int
     {
         if ($source->is($target)) {
-            throw ValidationException::withMessages(['source' => 'Elige un periodo distinto al que vas a llenar.']);
+            throw ValidationException::withMessages(['source' => 'Elija un periodo distinto al que va a llenar.']);
         }
 
         return DB::transaction(function () use ($target, $source): int {

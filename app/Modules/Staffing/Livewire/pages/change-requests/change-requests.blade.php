@@ -54,7 +54,7 @@
         <div class="rounded-box border border-base-300 bg-base-100 px-5 py-8 text-center text-neutral" data-testid="requests-empty">
             <p>{{ $message }}</p>
             @if ($canRequest && $requestBlocked === null)
-                <p class="mt-1 text-sm">Con «Nueva solicitud» pides un cambio en un grupo de tu carrera.</p>
+                <p class="mt-1 text-sm">Con «Nueva solicitud» pide un cambio en un grupo de su carrera.</p>
             @endif
         </div>
     @else
@@ -95,7 +95,7 @@
                 'max-lg:hidden' => ! $mobileDetail,
             ]) aria-label="Detalle de la solicitud" @if ($selected !== null) data-testid="request-detail" data-request-id="{{ $selected->id }}" @else data-testid="request-detail-empty" @endif>
                 @if ($selected === null)
-                    <p class="px-5 py-12 text-center text-neutral">{{ $requests->isEmpty() ? 'Cuando alguien pida un cambio en un grupo del departamento, aquí verás su detalle.' : 'Elige una solicitud de la lista.' }}</p>
+                    <p class="px-5 py-12 text-center text-neutral">{{ $requests->isEmpty() ? 'Cuando alguien pida un cambio en un grupo del departamento, aquí verá su detalle.' : 'Elija una solicitud de la lista.' }}</p>
                 @else
                     @include('staffing::change-requests.detail', ['request' => $selected])
                 @endif

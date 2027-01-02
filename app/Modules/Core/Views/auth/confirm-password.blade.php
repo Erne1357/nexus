@@ -1,5 +1,5 @@
 <x-core::layouts.guest title="Confirmar contraseña">
-    <x-card title="Confirma tu contraseña" subtitle="Por seguridad, escríbela de nuevo para continuar" shadow separator class="w-full max-w-sm">
+    <x-card title="Confirme su contraseña" subtitle="Por seguridad, escríbala de nuevo para continuar" shadow separator class="w-full max-w-sm">
         <form method="POST" action="{{ route('password.confirm.store') }}" class="flex flex-col gap-4">
             @csrf
 

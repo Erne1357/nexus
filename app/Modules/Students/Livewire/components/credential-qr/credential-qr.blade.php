@@ -20,7 +20,7 @@
         x-on:visibilitychange.document="tick()"
         class="flex flex-col items-center gap-[1.6cqw]"
     >
-        <div role="img" aria-label="Código QR para verificar tu credencial; cambia cada 30 segundos" class="aspect-square w-[30cqw] rounded-[1.2cqw] bg-white p-[1.2cqw] [&>svg]:size-full" data-testid="credential-qr" data-qr-url="{{ $qr['url'] }}">{!! $qr['svg'] !!}</div>
+        <div role="img" aria-label="Código QR para verificar su credencial; cambia cada 30 segundos" class="aspect-square w-[30cqw] rounded-[1.2cqw] bg-white p-[1.2cqw] [&>svg]:size-full" data-testid="credential-qr" data-qr-url="{{ $qr['url'] }}">{!! $qr['svg'] !!}</div>
 
         <div class="w-[30cqw]">
             <div class="h-[0.7cqw] overflow-hidden rounded-full bg-primary/15" aria-hidden="true">

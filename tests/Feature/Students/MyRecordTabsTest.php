@@ -40,7 +40,7 @@ beforeEach(function () {
 it('AC-15: por omisión muestra «Mis datos» y las otras pestañas no pintan su contenido', function () {
     Livewire::actingAs($this->user)->test('students::pages.my-record')
         ->assertSet('tab', 'datos')
-        ->assertSee('Tu acceso')
+        ->assertSee('Su acceso')
         ->assertSeeHtml('data-testid="tab-reticula"')
         ->assertSeeHtml('data-testid="tab-kardex"')
         ->assertDontSeeHtml('data-testid="tab-perfil"')
@@ -118,7 +118,7 @@ it('AC-15: «Credencial» muestra la plantilla del ITCJ con nombre / número de 
 
 it('AC-15: la ruta con ?tab=credencial abre la credencial y una pestaña inventada muestra «Mis datos»', function () {
     $this->actingAs($this->user)->get(route('students.my-record', ['tab' => 'credencial']))->assertOk()->assertSee('my-credential', false);
-    $this->actingAs($this->user)->get(route('students.my-record', ['tab' => 'otra']))->assertOk()->assertSee('Tu acceso');
+    $this->actingAs($this->user)->get(route('students.my-record', ['tab' => 'otra']))->assertOk()->assertSee('Su acceso');
 });
 
 it('AC-15: nadie ve la retícula, el kárdex ni la credencial de otro alumno: ni por la ficha ni manipulando la URL', function () {
@@ -156,7 +156,7 @@ it('la ficha del personal sigue igual: pestañas Retícula y Kárdex, con resalt
 });
 
 it('AC-15: una pestaña con formato inválido en la URL (?tab[]=x) cae en «Mis datos» con 200', function () {
-    $this->actingAs($this->user)->get(route('students.my-record').'?tab[]=x')->assertOk()->assertSee('Tu acceso');
+    $this->actingAs($this->user)->get(route('students.my-record').'?tab[]=x')->assertOk()->assertSee('Su acceso');
 });
 
 it('AC-15: el alumno sin fila de alumno ve un vacío claro en Retícula, Kárdex y Credencial', function (string $tab) {
@@ -164,7 +164,7 @@ it('AC-15: el alumno sin fila de alumno ve un vacío claro en Retícula, Kárdex
 
     Livewire::actingAs($user)->withQueryParams(['tab' => $tab])->test('students::pages.my-record')
         ->assertOk()
-        ->assertSee('Todavía no encontramos tus datos escolares.')
+        ->assertSee('Todavía no encontramos sus datos escolares.')
         ->assertDontSeeHtml('data-testid="my-reticula"')
         ->assertDontSeeHtml('data-testid="my-kardex"')
         ->assertDontSeeHtml('data-testid="my-credential"');
@@ -175,7 +175,7 @@ it('AC-15: la retícula y el kárdex hablan de tú y la ficha del personal conse
     $coordinator = User::factory()->withRole(Role::Coordinador, ['campus_id' => $this->campus->id, 'career_id' => $this->career->id])->create();
 
     Livewire::actingAs($this->user)->withQueryParams(['tab' => 'kardex'])->test('students::pages.my-record')
-        ->assertSee('Tu kárdex todavía no se importa.')
+        ->assertSee('Su kárdex todavía no se importa.')
         ->assertSee('Cada materia que has cursado')
         ->assertDontSee('El kárdex de este alumno');
 

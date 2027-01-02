@@ -57,7 +57,7 @@ final class GroupQuotasQuery
     }
 
     /**
-     * El motivo de M15 en español, sin el id de la regla: «Quita primero el cupo de ITIC: Campus I no ofrece esa carrera»
+     * El motivo de M15 en español, sin el id de la regla: «Quite primero el cupo de ITIC: Campus I no ofrece esa carrera»
      * (o «los cupos de IIND y ITIC … esas carreras»).
      *
      * @param  non-empty-list<string>  $careers
@@ -68,8 +68,8 @@ final class GroupQuotasQuery
         $list = $careers === [] ? $last : implode(', ', $careers).' y '.$last;
 
         return $careers === []
-            ? "Quita primero el cupo de {$list}: {$campusName} no ofrece esa carrera"
-            : "Quita primero los cupos de {$list}: {$campusName} no ofrece esas carreras";
+            ? "Quite primero el cupo de {$list}: {$campusName} no ofrece esa carrera"
+            : "Quite primero los cupos de {$list}: {$campusName} no ofrece esas carreras";
     }
 
     /**

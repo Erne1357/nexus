@@ -77,7 +77,7 @@ trait ManagesAccount
             'profileName' => ['required', 'string', 'max:160'],
             'profileEmail' => ['nullable', 'string', 'max:255'],
         ], [
-            'profileName.required' => 'Escribe el nombre.',
+            'profileName.required' => 'Escriba el nombre.',
             'profileName.max' => 'El nombre no puede pasar de 160 caracteres.',
             'profileEmail.max' => 'El correo no puede pasar de 255 caracteres.',
         ]);
@@ -111,8 +111,8 @@ trait ManagesAccount
         } catch (Throwable $exception) {
             report($exception);
             $this->error('No se mandó el enlace', e($mail->sendingBlocker() !== null
-                ? $mail->sendingBlocker().'. Usa «Restablecer sin correo».'
-                : 'El correo no salió. Inténtalo otra vez en unos minutos.'));
+                ? $mail->sendingBlocker().'. Use «Restablecer sin correo».'
+                : 'El correo no salió. Inténtelo otra vez en unos minutos.'));
 
             return;
         }
@@ -136,7 +136,7 @@ trait ManagesAccount
             return;
         } catch (Throwable $exception) {
             report($exception);
-            $this->error('No se restableció', 'No se pudo poner la contraseña por defecto. Revisa la configuración e inténtalo otra vez.');
+            $this->error('No se restableció', 'No se pudo poner la contraseña por defecto. Revise la configuración e inténtelo otra vez.');
 
             return;
         }
@@ -185,8 +185,8 @@ trait ManagesAccount
             'deactivationReason' => ['required', Rule::enum(DeactivationReason::class)],
             'deactivationNote' => ['nullable', 'string', 'max:500'],
         ], [
-            'deactivationReason.required' => 'Elige el motivo.',
-            'deactivationReason.enum' => 'Elige un motivo de la lista.',
+            'deactivationReason.required' => 'Elija el motivo.',
+            'deactivationReason.enum' => 'Elija un motivo de la lista.',
             'deactivationNote.max' => 'La nota no puede pasar de 500 caracteres.',
         ]);
 
@@ -217,9 +217,9 @@ trait ManagesAccount
         $this->success('Cuenta reactivada', e(match (true) {
             $email !== null => "Invitación enviada a {$email}.",
             $institutional && ! MailDispatches::enabled(AccessInvitation::MANUAL) => 'Queda sin acceso: la invitación no salió porque su envío está apagado en Correos y colas.',
-            ! $institutional => 'Queda sin acceso: captura su correo institucional y mándale la invitación.',
-            default => 'Queda sin acceso: la invitación no salió; mándala desde «Acciones».',
-        }.' Sus puestos no regresan: nómbralo otra vez si hace falta.'));
+            ! $institutional => 'Queda sin acceso: capture su correo institucional y mándele la invitación.',
+            default => 'Queda sin acceso: la invitación no salió; mándela desde «Acciones».',
+        }.' Sus puestos no regresan: nómbrelo otra vez si hace falta.'));
     }
 
     /**

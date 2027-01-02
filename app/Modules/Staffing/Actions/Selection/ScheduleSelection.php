@@ -33,7 +33,7 @@ final class ScheduleSelection
         $errors = [];
 
         if ($weekdays === [] || array_diff($weekdays, [1, 2, 3, 4, 5, 6, 7]) !== []) {
-            $errors['weekdays'] = 'Elige al menos un día de la semana válido.';
+            $errors['weekdays'] = 'Elija al menos un día de la semana válido.';
         }
 
         if ($slotMinutes !== null && ($slotMinutes < SelectionSlotMinutes::MIN || $slotMinutes > SelectionSlotMinutes::MAX)) {

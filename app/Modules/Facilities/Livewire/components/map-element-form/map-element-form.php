@@ -55,7 +55,7 @@ new class extends Component
 {
     use EditsMapAreas, EditsMapBuildings, EditsMapEntrances, EditsMapSpaces, EditsMapStallRows, EditsMapWalkways, WithFileUploads;
 
-    private const string POINT_MESSAGE = 'Escribe la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
+    private const string POINT_MESSAGE = 'Escriba la coordenada como latitud, longitud; por ejemplo 31.720694, -106.423461.';
 
     #[Locked]
     public string $tab = 'buildings';
@@ -499,17 +499,17 @@ new class extends Component
     {
         return [
             'required' => 'Este campo es obligatorio.',
-            'integer' => 'Escribe un número entero.',
-            'numeric' => 'Escribe un número.',
-            'string' => 'Escribe un texto.',
-            'in' => 'Elige una opción de la lista.',
+            'integer' => 'Escriba un número entero.',
+            'numeric' => 'Escriba un número.',
+            'string' => 'Escriba un texto.',
+            'in' => 'Elija una opción de la lista.',
             'max' => 'Es demasiado largo.',
             'form.points.*.required' => self::POINT_MESSAGE,
             'form.points.*.string' => self::POINT_MESSAGE,
-            'photo.image' => 'Elige una imagen.',
+            'photo.image' => 'Elija una imagen.',
             'photo.mimes' => 'Solo jpg, png o webp.',
             'photo.max' => 'La foto pesa más de 10 MB.',
-            'photo.uploaded' => 'No se pudo subir la foto. Revisa que pese menos de 10 MB.',
+            'photo.uploaded' => 'No se pudo subir la foto. Revise que pese menos de 10 MB.',
         ];
     }
 
@@ -561,7 +561,7 @@ new class extends Component
         } catch (InvalidPhoto $e) {
             $this->addError('photo', $e->getMessage());
         } catch (PhotoNotSaved) {
-            $this->addError('photo', 'No se pudo guardar la foto. Inténtalo otra vez.');
+            $this->addError('photo', 'No se pudo guardar la foto. Inténtelo otra vez.');
         }
 
         if ($path !== null) {

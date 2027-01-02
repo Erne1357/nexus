@@ -182,7 +182,7 @@ new #[Title('Modalidades')] class extends Component
                 throw $e;
             }
 
-            $this->error('No se cambió el estado', 'Otra persona está cambiando las modalidades al mismo tiempo. Vuelve a intentarlo.');
+            $this->error('No se cambió el estado', 'Otra persona está cambiando las modalidades al mismo tiempo. Vuelva a intentarlo.');
 
             return;
         }

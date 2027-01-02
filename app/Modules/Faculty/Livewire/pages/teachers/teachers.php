@@ -58,13 +58,13 @@ new #[Title('Docentes')] class extends Component
     use EditsInstitutionalEmail, ReturnsToValidation, Toast, WithPagination;
 
     /** El número es de un docente borrado: no se reutiliza ni se adscribe. */
-    private const string DELETED_RFC = 'Ese RFC pertenece a un docente borrado; pide a Subdirección que lo revise.';
+    private const string DELETED_RFC = 'Ese RFC pertenece a un docente borrado; pida a Subdirección que lo revise.';
 
     /** El número es de un docente dado de baja: primero se reactiva. */
-    private const string INACTIVE_RFC = 'Ese RFC es de un docente dado de baja: reactívalo desde la lista antes de asignarlo.';
+    private const string INACTIVE_RFC = 'Ese RFC es de un docente dado de baja: reactívelo desde la lista antes de asignarlo.';
 
     /** A un jefe no se le dice de quién es un número que ya existe (S9, supuesto por confirmar). */
-    private const string TAKEN_RFC = 'Ese RFC ya está registrado. Pide a Subdirección que lo adscriba a tu departamento.';
+    private const string TAKEN_RFC = 'Ese RFC ya está registrado. Pida a Subdirección que lo adscriba a su departamento.';
 
     /** RFC o nombre; se recuerda en la sesión del usuario (DESIGN.md). */
     #[Session]
@@ -419,7 +419,7 @@ new #[Title('Docentes')] class extends Component
             && Gate::allows('create', [Teacher::class, $this->department_id]);
 
         if (! $allowed) {
-            throw ValidationException::withMessages(['department_id' => 'No das de alta docentes en ese departamento.']);
+            throw ValidationException::withMessages(['department_id' => 'Usted no da de alta docentes en ese departamento.']);
         }
 
         return app(DepartmentQuery::class)->findOrFail($this->department_id);
@@ -458,7 +458,7 @@ new #[Title('Docentes')] class extends Component
                     'title' => "¿Desasignar al docente {$teacher->rfc} de {$adscription->department?->name}?",
                     'confirm' => $queries->removalConsequence($adscription, $teacher->adscriptions),
                     'reason' => match (true) {
-                        $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No te puedes desasignar a ti mismo de un departamento.',
+                        $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No puede desasignarse a sí mismo de un departamento.',
                         $teacher->user_id !== null && isset($staff[$teacher->user_id]) && ! $canDeactivate => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
                         $teacher->adscriptions->count() === 1 && ! $reach->covers($context, FacultyPermission::TeacherDepartmentRemoveLast, $adscription->department_id) => 'Es su último departamento: lo desasigna Recursos Humanos.',
                         default => null,
@@ -470,7 +470,7 @@ new #[Title('Docentes')] class extends Component
                 'removals' => $removals,
                 'deactivateReason' => match (true) {
                     Gate::allows('deactivate', $teacher) => null,
-                    $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No te puedes dar de baja a ti mismo.',
+                    $teacher->user_id !== null && $teacher->user_id === $context->user()?->getKey() => 'No puede darse de baja a sí mismo.',
                     default => 'Solo el administrador y la Subdirección dan de baja a un docente.',
                 },
             ];

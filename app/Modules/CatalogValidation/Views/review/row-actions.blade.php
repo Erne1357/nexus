@@ -143,7 +143,7 @@
                     :data-testid="$inTable ? 'release-'.$code : null"
                 />
             @else
-                <x-core::row-menu-item label="Soltar" disabled reason="La revisión ya está validada: reábrela para soltar un salón." />
+                <x-core::row-menu-item label="Soltar" disabled reason="La revisión ya está validada: reábrala para soltar un salón." />
             @endif
         @endif
 

@@ -133,17 +133,17 @@ it('valida las columnas que pide cada puesto', function (Role $role, array $scop
 
     expect(RoleAssignment::query()->where('user_id', $this->rosa->id)->exists())->toBeFalse();
 })->with([
-    'AZ-S17: coordinador sin modalidad' => [Role::Coordinador, ['c2', null, 'isc', null], 'modality', 'Elige la modalidad.'],
+    'AZ-S17: coordinador sin modalidad' => [Role::Coordinador, ['c2', null, 'isc', null], 'modality', 'Elija la modalidad.'],
     'AZ-S17: coordinador en una modalidad inactiva' => [Role::Coordinador, ['c2', null, 'isc', 'ead'], 'modality', 'La modalidad EAD está inactiva.'],
-    'coordinador sin carrera' => [Role::Coordinador, ['c2', null, null, 'pres'], 'career', 'Elige la carrera.'],
+    'coordinador sin carrera' => [Role::Coordinador, ['c2', null, null, 'pres'], 'career', 'Elija la carrera.'],
     'coordinador con unidad' => [Role::Coordinador, ['c2', 'systems', 'isc', 'pres'], 'unit', 'Este puesto no lleva unidad.'],
     'jefe con campus' => [Role::JefeDepartamento, ['c2', 'systems', null, null], 'campus', 'Este puesto no lleva campus.'],
     'jefe con modalidad' => [Role::JefeDepartamento, [null, 'systems', null, 'pres'], 'modality', 'Este puesto no lleva modalidad.'],
-    'jefe sin unidad' => [Role::JefeDepartamento, [null, null, null, null], 'unit', 'Elige la unidad.'],
+    'jefe sin unidad' => [Role::JefeDepartamento, [null, null, null, null], 'unit', 'Elija la unidad.'],
     'jefe sobre una subdirección' => [Role::JefeDepartamento, [null, 'planning', null, null], 'unit', 'Subdirección de Planeación no es un departamento, una división ni una oficina.'],
-    'jefe de proyecto docente sin unidad' => [Role::JefeProyectoDocente, ['c2', null, null, 'pres'], 'unit', 'Elige el departamento académico.'],
-    'AZ-S17: jefe de proyecto docente sin modalidad' => [Role::JefeProyectoDocente, ['c2', 'systems', null, null], 'modality', 'Elige la modalidad.'],
-    'subdirección sin unidad' => [Role::Subdireccion, [null, null, null, null], 'unit', 'Elige la subdirección.'],
+    'jefe de proyecto docente sin unidad' => [Role::JefeProyectoDocente, ['c2', null, null, 'pres'], 'unit', 'Elija el departamento académico.'],
+    'AZ-S17: jefe de proyecto docente sin modalidad' => [Role::JefeProyectoDocente, ['c2', 'systems', null, null], 'modality', 'Elija la modalidad.'],
+    'subdirección sin unidad' => [Role::Subdireccion, [null, null, null, null], 'unit', 'Elija la subdirección.'],
     'subdirección sobre otra subdirección (AZ-S10)' => [Role::Subdireccion, [null, 'planning', null, null], 'unit', 'El puesto de Subdirección Académica va sobre la unidad Subdirección Académica.'],
     'docente con campus' => [Role::Docente, ['c2', null, null, null], 'campus', 'Este puesto no lleva campus.'],
     'admin con carrera' => [Role::Admin, [null, null, 'isc', null], 'career', 'Este puesto no lleva carrera.'],
@@ -214,7 +214,7 @@ it('R-V2-4: una unidad no académica tiene un solo jefe vigente (AZ-S7)', functi
     $hr = OrgUnit::factory()->create(['code' => 'RECURSOS-HUMANOS', 'name' => 'Departamento de Recursos Humanos', 'kind' => OrgUnitKind::Departamento]);
     appoint($this->rosa, Role::JefeDepartamento, null, $hr);
 
-    expectInvalid(fn () => appoint(User::factory()->create(), Role::JefeDepartamento, null, $hr), 'unit', 'Departamento de Recursos Humanos ya tiene jefe en esas fechas: Rosa Ruiz (desde 03/11/2026). Termina ese nombramiento antes de nombrar a otra persona.');
+    expectInvalid(fn () => appoint(User::factory()->create(), Role::JefeDepartamento, null, $hr), 'unit', 'Departamento de Recursos Humanos ya tiene jefe en esas fechas: Rosa Ruiz (desde 03/11/2026). Termine ese nombramiento antes de nombrar a otra persona.');
 });
 
 it('R-V2-4: el jefe de proyecto docente sigue solo en departamentos académicos y la unidad inactiva se rechaza', function () {
@@ -231,9 +231,9 @@ it('junta todos los errores de alcance en una sola excepción', function () {
     expect(fn () => appoint($this->rosa, Role::Coordinador, null, $this->systems, null, modality: false))
         ->toThrow(function (ValidationException $exception): void {
             expect($exception->errors())->toBe([
-                'modality' => ['Elige la modalidad.'],
+                'modality' => ['Elija la modalidad.'],
                 'unit' => ['Este puesto no lleva unidad.'],
-                'career' => ['Elige la carrera.'],
+                'career' => ['Elija la carrera.'],
             ]);
         });
 });
@@ -306,12 +306,12 @@ it('AZ-S7: un puesto exclusivo ocupado dice quién lo ocupa', function () {
     expectInvalid(
         fn () => appoint($this->rosa, Role::Subdireccion, null, $this->academic),
         'unit',
-        'Subdirección Académica ya tiene titular en esas fechas: Beto Rentería (desde 01/09/2025). Termina ese nombramiento antes de nombrar a otra persona.',
+        'Subdirección Académica ya tiene titular en esas fechas: Beto Rentería (desde 01/09/2025). Termine ese nombramiento antes de nombrar a otra persona.',
     );
     expectInvalid(
         fn () => appoint($this->rosa, Role::JefeDepartamento, null, $this->systems),
         'unit',
-        'Sistemas y Computación ya tiene jefe en esas fechas: Beto Rentería (desde 01/09/2025). Termina ese nombramiento antes de nombrar a otra persona.',
+        'Sistemas y Computación ya tiene jefe en esas fechas: Beto Rentería (desde 01/09/2025). Termine ese nombramiento antes de nombrar a otra persona.',
     );
 
     expect(RoleAssignment::query()->where('user_id', $this->rosa->id)->exists())->toBeFalse();
@@ -338,7 +338,7 @@ it('AZ-S7: si otra sesión gana el puesto entre la revisión y la escritura, el 
     expectInvalid(
         fn () => appoint($this->rosa, Role::Subdireccion, null, $this->academic),
         'unit',
-        'Subdirección Académica ya tiene titular en esas fechas. Termina ese nombramiento antes de nombrar a otra persona.',
+        'Subdirección Académica ya tiene titular en esas fechas. Termine ese nombramiento antes de nombrar a otra persona.',
     );
 
     expect(RoleAssignment::query()->where('user_id', $this->rosa->id)->exists())->toBeFalse();

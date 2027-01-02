@@ -20,14 +20,14 @@ it('el alumno entra con su NIP corto, lo cambia aceptando el aviso de privacidad
         ->fill('password', '123')
         ->press('Entrar')
         ->assertPathIs(route('user-password.edit', absolute: false))
-        ->assertSee('Entraste con tu NIP del SII')
+        ->assertSee('Entró con su NIP del SII')
         ->assertSee('AVISO DE PRIVACIDAD SIMPLIFICADO')
         ->fill('current_password', '0123')
         ->fill('password', 'Propia-2027')
         ->fill('password_confirmation', 'Propia-2027')
         ->check('privacy_notice')
         ->press('Guardar contraseña')
-        ->assertSee('Tu contraseña se actualizó.')
+        ->assertSee('Su contraseña se actualizó.')
         ->click('Entrar a Nexus')
         ->assertPathIs('/')
         ->assertSee('Alumno')
@@ -37,7 +37,7 @@ it('el alumno entra con su NIP corto, lo cambia aceptando el aviso de privacidad
         ->assertPathIs('/mi-puesto')
         ->navigate(route('students.my-record', absolute: false))
         ->assertSee('Daniela Ortiz Mendoza')
-        ->assertSee('Ya no entras con tu NIP del SII')
+        ->assertSee('Ya no entra con su NIP del SII')
         ->assertNoJavaScriptErrors();
 
     $user = $student->fresh()->user;

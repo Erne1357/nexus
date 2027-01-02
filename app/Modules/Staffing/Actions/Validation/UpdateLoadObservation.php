@@ -30,7 +30,7 @@ final class UpdateLoadObservation
             $fresh = LoadObservation::query()->lockForUpdate()->findOrFail($observation->getKey());
 
             if (! $fresh->isPending()) {
-                throw ValidationException::withMessages(['observation' => $fresh->resolved_at !== null ? 'La observación ya fue atendida.' : 'Ya la retiraste.']);
+                throw ValidationException::withMessages(['observation' => $fresh->resolved_at !== null ? 'La observación ya fue atendida.' : 'Ya la retiró.']);
             }
 
             if ($kind === LoadObservationKind::MissingSubject) {

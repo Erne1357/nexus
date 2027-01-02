@@ -25,11 +25,11 @@ it('CF-S8: toda notificación que sale por correo tiene su nombre en español', 
 });
 
 it('CF-S8: la tabla y el filtro de tipo nombran el correo en español', function () {
-    MailLog::factory()->create(['kind' => 'AccessInvitation', 'subject' => 'Tu acceso a Nexus']);
+    MailLog::factory()->create(['kind' => 'AccessInvitation', 'subject' => 'Su acceso a Nexus']);
     MailLog::factory()->create(['kind' => 'OtroCorreo', 'subject' => 'Algo más']);
 
     Livewire::actingAs(User::factory()->admin()->create())->test('core::pages.mail-and-queues')
         ->assertViewHas('kinds', [['id' => 'AccessInvitation', 'name' => 'Invitación de acceso'], ['id' => 'OtroCorreo', 'name' => 'OtroCorreo']])
-        ->assertSeeInOrder(['Tu acceso a Nexus', 'Invitación de acceso'])
+        ->assertSeeInOrder(['Su acceso a Nexus', 'Invitación de acceso'])
         ->assertDontSee('>AccessInvitation<', false);
 });

@@ -43,8 +43,8 @@
         @php($options = array_map(fn (array $subject): array => ['id' => $subject['id'], 'name' => $subject['code'].' · '.$subject['name']], $family['subjects']))
         <x-form wire:submit="veto" no-separator>
             <h3 class="font-semibold">Marcar un par como no equivalente</h3>
-            <x-select label="Materia" wire:model="vetoA" :options="$options" placeholder="Elige una materia" />
-            <x-select label="No es equivalente a" wire:model="vetoB" :options="$options" placeholder="Elige otra materia" />
+            <x-select label="Materia" wire:model="vetoA" :options="$options" placeholder="Elija una materia" />
+            <x-select label="No es equivalente a" wire:model="vetoB" :options="$options" placeholder="Elija otra materia" />
 
             <x-slot:actions>
                 <x-button label="No son equivalentes" type="submit" icon="o-no-symbol" class="btn-primary" spinner="veto" />

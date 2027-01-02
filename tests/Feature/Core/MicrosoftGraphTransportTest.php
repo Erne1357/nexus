@@ -42,7 +42,7 @@ function graphEmail(): Email
         ->from('otra@cdjuarez.tecnm.mx')
         ->to('ana@cdjuarez.tecnm.mx')
         ->cc('beto@cdjuarez.tecnm.mx')
-        ->subject('Tu acceso a Nexus')
+        ->subject('Su acceso a Nexus')
         ->text('Texto')
         ->html('<p>Hola</p>');
 }
@@ -63,7 +63,7 @@ it('manda el correo como la cuenta conectada, con el JSON de Graph y sin remiten
         && $request->method() === 'POST'
         && $request->hasHeader('Authorization', 'Bearer at-vigente')
         && $request['saveToSentItems'] === true
-        && $request['message']['subject'] === 'Tu acceso a Nexus'
+        && $request['message']['subject'] === 'Su acceso a Nexus'
         && $request['message']['body'] === ['contentType' => 'HTML', 'content' => '<p>Hola</p>']
         && $request['message']['toRecipients'] === [['emailAddress' => ['address' => 'ana@cdjuarez.tecnm.mx']]]
         && $request['message']['ccRecipients'] === [['emailAddress' => ['address' => 'beto@cdjuarez.tecnm.mx']]]
@@ -152,7 +152,7 @@ it('con la conexión ya vencida no llama a Microsoft y pide reconectar', functio
     MailConnection::factory()->expired()->create();
     Http::fake();
 
-    expect(fn () => sendThroughGraph())->toThrow(TransportException::class, 'Reconecta la cuenta de envío');
+    expect(fn () => sendThroughGraph())->toThrow(TransportException::class, 'Reconecte la cuenta de envío');
 
     Http::assertNothingSent();
 });
@@ -289,7 +289,7 @@ it('en una petición web no espera: ante un 429 falla en el acto', function () {
     MailConnection::factory()->create();
     Http::fake([GRAPH_SEND => Http::response(['error' => ['code' => 'ApplicationThrottled', 'message' => 'Too many requests.']], 429, ['Retry-After' => '5'])]);
 
-    expect(fn () => sendThroughGraph())->toThrow(TransportException::class, 'Microsoft está frenando el envío; intenta en un minuto.');
+    expect(fn () => sendThroughGraph())->toThrow(TransportException::class, 'Microsoft está frenando el envío; intente en un minuto.');
 
     Http::assertSentCount(1);
     Sleep::assertNeverSlept();
@@ -323,7 +323,7 @@ it('en una petición web, con el ritmo lleno, falla en el acto sin llamar a Micr
         sendThroughGraph();
     }
 
-    expect(fn () => sendThroughGraph())->toThrow(TransportException::class, 'intenta en un minuto');
+    expect(fn () => sendThroughGraph())->toThrow(TransportException::class, 'intente en un minuto');
 
     Http::assertSentCount(5);
     Sleep::assertNeverSlept();

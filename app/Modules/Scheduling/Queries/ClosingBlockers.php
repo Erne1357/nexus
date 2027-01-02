@@ -104,11 +104,11 @@ final readonly class ClosingBlockers
     public function reasons(): array
     {
         return array_values(array_filter([
-            self::reason($this->conflicted, 'grupo tiene choques duros: corrígelo en el editor de horarios.', 'grupos tienen choques duros: corrígelos en el editor de horarios.'),
+            self::reason($this->conflicted, 'grupo tiene choques duros: corríjalo en el editor de horarios.', 'grupos tienen choques duros: corríjalos en el editor de horarios.'),
             self::reason($this->unscheduled, 'grupo no tiene horario.', 'grupos no tienen horario.'),
             self::reason($this->withoutTeacher, 'grupo no tiene docente ni justificación.', 'grupos no tienen docente ni justificación.'),
             self::reason($this->withoutRoom, 'grupo tiene sesiones presenciales sin salón ni justificación.', 'grupos tienen sesiones presenciales sin salón ni justificación.'),
-            self::reason($this->inactiveTeacher, 'grupo tiene un docente dado de baja: asígnale otro.', 'grupos tienen un docente dado de baja: asígnales otro.'),
+            self::reason($this->inactiveTeacher, 'grupo tiene un docente dado de baja: asígnele otro.', 'grupos tienen un docente dado de baja: asígneles otro.'),
         ]));
     }
 

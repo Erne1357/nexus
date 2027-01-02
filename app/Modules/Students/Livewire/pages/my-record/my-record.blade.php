@@ -8,7 +8,7 @@
 --}}
 <div class="space-y-5">
     <x-header title="Mis datos" separator>
-        <x-slot:subtitle class="text-neutral!">Tus datos escolares, tu retícula, tu kárdex y tu credencial.</x-slot:subtitle>
+        <x-slot:subtitle class="text-neutral!">Sus datos escolares, su retícula, su kárdex y su credencial.</x-slot:subtitle>
     </x-header>
 
     <div role="tablist" class="tabs tabs-border">
@@ -19,7 +19,7 @@
 
     @if (in_array($tab, ['reticula', 'kardex'], true))
         @if ($record === null)
-            <x-alert title="Todavía no encontramos tus datos escolares." description="Si eres alumno, acude a Servicios Escolares." icon="o-information-circle" class="alert-info" data-testid="my-record-empty" />
+            <x-alert title="Todavía no encontramos sus datos escolares." description="Si es alumno, acuda a Servicios Escolares." icon="o-information-circle" class="alert-info" data-testid="my-record-empty" />
         @else
             <section class="space-y-5" role="tabpanel" id="panel-{{ $tab }}" aria-labelledby="tab-{{ $tab }}" data-testid="{{ $tab === 'kardex' ? 'my-kardex' : 'my-reticula' }}">
                 <div class="grid grid-cols-3 overflow-hidden rounded-box border border-base-300 bg-base-100">
@@ -44,16 +44,16 @@
         @endif
     @elseif ($tab === 'credencial')
         @if ($credential === null)
-            <x-alert title="Todavía no encontramos tus datos escolares." description="Si eres alumno, acude a Servicios Escolares." icon="o-information-circle" class="alert-info" data-testid="my-record-empty" />
+            <x-alert title="Todavía no encontramos sus datos escolares." description="Si es alumno, acuda a Servicios Escolares." icon="o-information-circle" class="alert-info" data-testid="my-record-empty" />
         @else
             {{-- La credencial con la plantilla del ITCJ: frente con foto y reverso con el QR que cambia cada 30 s (AC-20, tarea 1.27). --}}
             <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,640px)_minmax(0,1fr)]">
                 <x-students::credential-card :credential="$credential" />
 
                 <section class="rounded-box border border-base-300 bg-base-100 p-5" data-testid="credential-request-panel">
-                    <h2 class="text-lg font-bold leading-tight">Tu solicitud</h2>
+                    <h2 class="text-lg font-bold leading-tight">Su solicitud</h2>
                     @if ($openRequests->isEmpty())
-                        <p class="mt-2 text-neutral">No tienes ninguna solicitud abierta. Puedes pedir la reposición de tu credencial física o tomarte o actualizar la foto.</p>
+                        <p class="mt-2 text-neutral">No tiene ninguna solicitud abierta. Puede pedir la reposición de su credencial física o tomarse o actualizar la foto.</p>
                     @endif
                     @foreach ($openRequests as $openRequest)
                         <div class="mt-3 space-y-3 border-t border-base-300 pt-3 first:border-t-0 first:pt-0" data-testid="open-request">
@@ -101,16 +101,16 @@
                 $photoLocked = $noPhotoInSiisae && $availability['photo'] === null;
                 $repositionIncomplete = $wantsReposition && ($repositionReason === null || $siisaePhotoVisible === null || $siisaeDataCorrect === null);
                 $footerWhy = match (true) {
-                    ! $wantsReposition && ! $wantsPhoto => ['information-circle', 'Elige qué necesitas.'],
-                    $dataBlocked => ['lock-closed', 'Primero valida tus datos en el SIISAE.'],
-                    $repositionIncomplete => ['information-circle', 'Contesta el motivo y las dos preguntas del SIISAE.'],
+                    ! $wantsReposition && ! $wantsPhoto => ['information-circle', 'Elija qué necesita.'],
+                    $dataBlocked => ['lock-closed', 'Primero valide sus datos en el SIISAE.'],
+                    $repositionIncomplete => ['information-circle', 'Conteste el motivo y las dos preguntas del SIISAE.'],
                     default => null,
                 };
                 $summary = collect([$wantsReposition ? 'Reposición de credencial física' : null, $wantsPhoto ? 'Foto' : null])->filter()->implode(' y ');
             @endphp
             <x-drawer wire:model="showRequest" right close-on-escape class="w-full max-w-md" role="dialog" aria-modal="true" aria-labelledby="request-title" data-testid="request-drawer">
                 <h2 id="request-title" class="text-lg font-bold leading-tight">Solicitar</h2>
-                <p class="mt-1 text-neutral">Elige qué necesitas. Comunicación y Difusión te avisará cuándo pasar.</p>
+                <p class="mt-1 text-neutral">Elija qué necesita. Comunicación y Difusión le avisará cuándo pasar.</p>
                 <div class="mt-4 space-y-3">
                     <div>
                         <label @class(['flex cursor-pointer flex-col gap-0.5 rounded-box border-2 px-3.5 py-3', 'border-primary' => $wantsReposition, 'border-base-300' => ! $wantsReposition, 'cursor-not-allowed opacity-70' => $availability['reposition'] !== null])>
@@ -118,7 +118,7 @@
                                 <input type="checkbox" class="checkbox checkbox-sm" wire:model.live="wantsReposition" @disabled($availability['reposition'] !== null) data-testid="want-reposition" />
                                 Reposición de credencial física
                             </span>
-                            <span class="ml-8 text-sm text-neutral">Sin costo. Te avisamos cuándo pasar por ella.</span>
+                            <span class="ml-8 text-sm text-neutral">Sin costo. Le avisamos cuándo pasar por ella.</span>
                         </label>
                         @if ($availability['reposition'] !== null)
                             <p class="ml-8 mt-1 text-sm text-neutral" data-testid="reason-reposition">{{ $availability['reposition'] }}</p>
@@ -140,12 +140,12 @@
 
                                 @if ($repositionReason !== null)
                                     <div data-testid="siisae-block">
-                                        <h3 class="mb-2 font-semibold">Verifica en el SIISAE</h3>
+                                        <h3 class="mb-2 font-semibold">Verifique en el SIISAE</h3>
                                         <div class="space-y-4 rounded-box border border-base-300 bg-base-200/50 p-3.5">
-                                            <p class="text-sm">Entra al <abbr title="Sistema Integral de Servicios Administrativos y Estudiantiles del TecNM-ITCJ" class="font-semibold">SIISAE</abbr> (Sistema Integral de Servicios Administrativos y Estudiantiles del TecNM-ITCJ) y revisa tu fotografía y tus datos.</p>
+                                            <p class="text-sm">Entre al <abbr title="Sistema Integral de Servicios Administrativos y Estudiantiles del TecNM-ITCJ" class="font-semibold">SIISAE</abbr> (Sistema Integral de Servicios Administrativos y Estudiantiles del TecNM-ITCJ) y revise su fotografía y sus datos.</p>
                                             <a href="{{ $siisaeUrl }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline" data-testid="siisae-link"><x-icon name="o-arrow-top-right-on-square" class="w-4 h-4" aria-hidden="true" />Abrir el SIISAE<span class="sr-only"> (se abre en otra pestaña)</span></a>
 
-                                            @foreach (['siisaePhotoVisible' => ['photo_visible', '¿En el SIISAE puedes ver tu fotografía?'], 'siisaeDataCorrect' => ['data_correct', '¿En el SIISAE tus datos son correctos?']] as $model => [$key, $question])
+                                            @foreach (['siisaePhotoVisible' => ['photo_visible', '¿En el SIISAE puede ver su fotografía?'], 'siisaeDataCorrect' => ['data_correct', '¿En el SIISAE sus datos son correctos?']] as $model => [$key, $question])
                                                 <fieldset data-testid="q-{{ $key }}">
                                                     <legend class="mb-1.5 text-sm font-semibold">{{ $question }}</legend>
                                                     <div class="join" role="radiogroup">
@@ -164,8 +164,8 @@
                                             <div class="mt-3 flex gap-3 rounded-box border border-error/40 bg-error/10 p-3.5 text-sm" role="alert" data-testid="data-blocked">
                                                 <x-icon name="o-x-circle" class="mt-0.5 w-5 h-5 shrink-0 text-error" aria-hidden="true" />
                                                 <div>
-                                                    <p class="font-semibold text-error">Todavía no puedes pedir la reposición.</p>
-                                                    <p class="mt-1">Valida tus datos en el SIISAE. Si no te aparece la opción «Validar datos», espera a que se publique la convocatoria para validar datos en el SIISAE.</p>
+                                                    <p class="font-semibold text-error">Todavía no puede pedir la reposición.</p>
+                                                    <p class="mt-1">Valide sus datos en el SIISAE. Si no le aparece la opción «Validar datos», espere a que se publique la convocatoria para validar datos en el SIISAE.</p>
                                                     <a href="{{ $siisaeUrl }}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1.5 font-semibold text-error underline" data-testid="siisae-link-blocked"><x-icon name="o-arrow-top-right-on-square" class="w-4 h-4" aria-hidden="true" />Ir al SIISAE<span class="sr-only"> (se abre en otra pestaña)</span></a>
                                                 </div>
                                             </div>
@@ -174,7 +174,7 @@
                                                 <x-icon name="o-camera" class="mt-0.5 w-5 h-5 shrink-0 text-info" aria-hidden="true" />
                                                 <div>
                                                     <p class="font-semibold">Agregamos «Tomarme o actualizar la foto»</p>
-                                                    <p class="mt-1">Como el SIISAE no muestra tu fotografía, también te citamos para tomártela.</p>
+                                                    <p class="mt-1">Como el SIISAE no muestra su fotografía, también le citamos para tomársela.</p>
                                                 </div>
                                             </div>
                                         @elseif ($noPhotoInSiisae)
@@ -183,7 +183,7 @@
                                                 <x-icon name="o-camera" class="mt-0.5 w-5 h-5 shrink-0" aria-hidden="true" />
                                                 <div>
                                                     <p class="font-semibold">No pudimos agregar la foto</p>
-                                                    <p class="mt-1">{{ $availability['photo'] }} Tu reposición sigue; la foto la pides después.</p>
+                                                    <p class="mt-1">{{ $availability['photo'] }} Su reposición sigue; la foto la pide después.</p>
                                                 </div>
                                             </div>
                                         @endif
@@ -199,12 +199,12 @@
                                 <input type="checkbox" class="checkbox checkbox-sm" wire:model.live="wantsPhoto" @disabled($availability['photo'] !== null || $photoLocked) data-testid="want-photo" />
                                 Tomarme o actualizar la foto
                             </span>
-                            <span class="ml-8 text-sm text-neutral">Te citamos para tomártela.</span>
+                            <span class="ml-8 text-sm text-neutral">Le citamos para tomársela.</span>
                         </label>
                         @if ($availability['photo'] !== null)
                             <p class="ml-8 mt-1 text-sm text-neutral" data-testid="reason-photo">{{ $availability['photo'] }}</p>
                         @elseif ($photoLocked)
-                            <p class="ml-8 mt-1 flex items-center gap-1.5 text-sm text-neutral" data-testid="reason-photo-locked"><x-icon name="o-lock-closed" class="w-4 h-4" aria-hidden="true" />Se agregó porque no ves tu foto en el SIISAE.</p>
+                            <p class="ml-8 mt-1 flex items-center gap-1.5 text-sm text-neutral" data-testid="reason-photo-locked"><x-icon name="o-lock-closed" class="w-4 h-4" aria-hidden="true" />Se agregó porque no ve su foto en el SIISAE.</p>
                         @endif
                         @error('photo') <p class="ml-8 mt-1 text-sm text-error">{{ $message }}</p> @enderror
                     </div>
@@ -225,8 +225,8 @@
 
         @if ($student === null)
             <x-alert
-                title="Todavía no encontramos tus datos escolares."
-                description="Si eres alumno, acude a Servicios Escolares."
+                title="Todavía no encontramos sus datos escolares."
+                description="Si es alumno, acuda a Servicios Escolares."
                 icon="o-information-circle"
                 class="alert-info"
                 data-testid="my-record-empty"
@@ -248,7 +248,7 @@
         @endif
 
         <section class="rounded-box border border-base-300 bg-base-100 p-5" data-testid="my-access">
-            <h2 class="text-lg font-bold leading-tight">Tu acceso</h2>
+            <h2 class="text-lg font-bold leading-tight">Su acceso</h2>
             <dl class="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-[auto_1fr]">
                 <dt class="text-neutral">Usuario</dt>
                 <dd class="font-mono font-medium">{{ $username }}</dd>
@@ -257,9 +257,9 @@
             </dl>
             <p class="mt-3">
                 @if ($usesSiiNip)
-                    Entras con tu NIP del SII. Cámbialo por una contraseña propia: es obligatorio para seguir usando Nexus.
+                    Entra con su NIP del SII. Cámbielo por una contraseña propia: es obligatorio para seguir usando Nexus.
                 @else
-                    Ya no entras con tu NIP del SII: entras con tu contraseña de Nexus.
+                    Ya no entra con su NIP del SII: entra con su contraseña de Nexus.
                 @endif
             </p>
             <x-button label="Cambiar contraseña" icon="o-key" link="{{ route('user-password.edit') }}" class="btn-outline mt-4" data-testid="change-password" />

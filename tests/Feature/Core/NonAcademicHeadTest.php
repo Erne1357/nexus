@@ -49,8 +49,8 @@ it('el jefe de una unidad no académica ve su título y que su área todavía no
     $this->actingAs($head);
 
     Livewire::test('core::pages.home')
-        ->assertSeeInOrder([$title, 'Tu área todavía no tiene funciones en Nexus.'])
-        ->assertDontSee('Validas los catálogos');
+        ->assertSeeInOrder([$title, 'Su área todavía no tiene funciones en Nexus.'])
+        ->assertDontSee('Usted valida los catálogos');
 })->with([
     ['division', 'Jefe de la División de Estudios Profesionales'],
     ['office', 'Titular de la Coordinación General Campus II'],

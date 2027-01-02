@@ -49,11 +49,11 @@ it('dice cada clase de cambio de un grupo en una línea', function (array $entry
     ],
     'asignado' => [
         ['kind' => 'assigned', 'group' => diffTextGroup([['day' => 2, 'starts_at' => '09:00', 'ends_at' => '11:00', 'room' => 'A-204']])],
-        'Ahora impartes SCD-1027 Tópicos Avanzados de Programación, grupo A (C2), martes 9:00 a 11:00 en A-204.',
+        'Ahora imparte SCD-1027 Tópicos Avanzados de Programación, grupo A (C2), martes 9:00 a 11:00 en A-204.',
     ],
     'ya no asignado' => [
         ['kind' => 'unassigned', 'group' => diffTextGroup()],
-        'Ya no impartes SCD-1027 Tópicos Avanzados de Programación, grupo A (C2).',
+        'Ya no imparte SCD-1027 Tópicos Avanzados de Programación, grupo A (C2).',
     ],
     'horario' => [
         ['kind' => 'changed', 'group' => diffTextGroup(), 'changes' => ['schedule' => [

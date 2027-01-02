@@ -170,7 +170,7 @@ it('una aplicación atorada que desactivaba faltantes no se reanuda: queda falli
     expect($status)->toBe(BatchStatus::Failed)
         ->and($batch->fresh())
         ->status->toBe(BatchStatus::Failed)
-        ->failure_reason->toBe('La aplicación se atoró sin avanzar: el proceso de la cola se detuvo antes de terminar. Lo que alcanzó a escribirse se queda. Como se eligió desactivar los que no vienen en el archivo, no se reanuda: vuelve a subir el archivo para revisar otra vez cuáles se desactivan.')
+        ->failure_reason->toBe('La aplicación se atoró sin avanzar: el proceso de la cola se detuvo antes de terminar. Lo que alcanzó a escribirse se queda. Como se eligió desactivar los que no vienen en el archivo, no se reanuda: vuelva a subir el archivo para revisar otra vez cuáles se desactivan.')
         ->and(Campus::where('code', 'C9')->exists())->toBeTrue()
         ->and($entry->causer->is($this->admin))->toBeTrue();
 

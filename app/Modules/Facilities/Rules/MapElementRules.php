@@ -140,10 +140,10 @@ final class MapElementRules
 
             if ($result === null) {
                 $errors["attributes.{$key}"] = match (self::ATTRIBUTE_TYPES[$key]) {
-                    'integer', 'number' => 'Escribe un número.',
-                    'text' => 'Escribe un texto.',
+                    'integer', 'number' => 'Escriba un número.',
+                    'text' => 'Escriba un texto.',
                     'list' => 'Los departamentos se eligen de la lista.',
-                    default => 'Elige una opción de la lista.',
+                    default => 'Elija una opción de la lista.',
                 };
             } else {
                 $normalized[$key] = $result;
@@ -330,7 +330,7 @@ final class MapElementRules
                 }
             }
         } elseif ($terrain === null) {
-            return 'Primero captura el terreno del campus.';
+            return 'Primero capture el terreno del campus.';
         } else {
             $outline = $this->toMeters($terrain->points);
 

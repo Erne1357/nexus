@@ -203,7 +203,7 @@ describe('justificar en lote', function () {
         closingJustifications($this->jefe)
             ->set('selected', [$group->id])
             ->call('justifySelected')
-            ->assertHasErrors(['bulkReason' => 'Escribe la justificación.']);
+            ->assertHasErrors(['bulkReason' => 'Escriba la justificación.']);
 
         expect($group->fresh()->close_justification)->toBeNull();
     });
@@ -215,7 +215,7 @@ describe('justificar en lote', function () {
             ->set('selected', [$group->id, ...array_map(fn (): string => (string) Str::uuid7(), range(1, 200))])
             ->set('bulkReason', 'Contratación en trámite')
             ->call('justifySelected')
-            ->assertHasErrors(['selected' => 'Justifica hasta 200 grupos por vez.']);
+            ->assertHasErrors(['selected' => 'Justifique hasta 200 grupos por vez.']);
 
         expect($group->fresh()->close_justification)->toBeNull();
     });
@@ -255,7 +255,7 @@ describe('el drawer de un grupo', function () {
             ->assertSet('show', true)
             ->assertSee('Justificar')
             ->call('save')
-            ->assertHasErrors(['justification' => 'Escribe la justificación, o quítala.'])
+            ->assertHasErrors(['justification' => 'Escriba la justificación, o quítela.'])
             ->set('justification', 'Docente de nuevo ingreso, contratación en trámite')
             ->call('save')
             ->assertHasNoErrors()

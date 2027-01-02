@@ -159,19 +159,19 @@
                     @if ($whoColumns !== [])
                         <div class="grid gap-3 sm:grid-cols-2 min-[75rem]:grid-cols-1">
                             @if (in_array('modality_id', $whoColumns, true))
-                                <x-select label="Modalidad" wire:model.live="whoModality" :options="$whoOptions['modalities']" placeholder="Elige" />
+                                <x-select label="Modalidad" wire:model.live="whoModality" :options="$whoOptions['modalities']" placeholder="Elija" />
                             @endif
 
                             @if (in_array('campus_id', $whoColumns, true))
-                                <x-select label="Campus" wire:model.live="whoCampus" :options="$whoOptions['campuses']" :placeholder="in_array('campus_id', $whoOptionalColumns, true) ? 'Todos los campus' : 'Elige'" />
+                                <x-select label="Campus" wire:model.live="whoCampus" :options="$whoOptions['campuses']" :placeholder="in_array('campus_id', $whoOptionalColumns, true) ? 'Todos los campus' : 'Elija'" />
                             @endif
 
                             @if (in_array('career_id', $whoColumns, true))
-                                <x-select label="Carrera" wire:model.live="whoCareer" :options="$whoOptions['careers']" placeholder="Elige" />
+                                <x-select label="Carrera" wire:model.live="whoCareer" :options="$whoOptions['careers']" placeholder="Elija" />
                             @endif
 
                             @if (in_array('org_unit_id', $whoColumns, true))
-                                <x-select :label="$whoUnitLabel" wire:model.live="whoUnit" :options="$whoOptions['units']" placeholder="Elige" />
+                                <x-select :label="$whoUnitLabel" wire:model.live="whoUnit" :options="$whoOptions['units']" placeholder="Elija" />
                             @endif
                         </div>
                     @endif
@@ -179,7 +179,7 @@
                     @if ($who !== null)
                         <div data-testid="who-result" aria-live="polite">
                             @if ($who['state'] === 'incomplete')
-                                <p class="text-sm text-neutral">Elige el alcance para ver quién ocupa el puesto.</p>
+                                <p class="text-sm text-neutral">Elija el alcance para ver quién ocupa el puesto.</p>
                             @elseif ($who['state'] === 'none')
                                 <x-alert class="alert-warning" icon="o-exclamation-triangle">
                                     <span><b>Sin {{ mb_strtolower($who['title']) }} vigente.</b><br>Nadie ocupa {{ $who['summary'] }} hoy.</span>

@@ -176,7 +176,7 @@ it('si se acaba el tiempo, lo dice para el jefe y no como en una corrida', funct
     $placement = app(NewGroupSlotQuery::class)->place($this->world->load, $this->world->openGroupSuggestion()->newGroup, $clock);
 
     expect($placement->isPlaced())->toBeFalse()
-        ->and($placement->reasons)->toBe(['El motor no le encontró lugar a tiempo: vuelve a buscar en un momento.']);
+        ->and($placement->reasons)->toBe(['El motor no le encontró lugar a tiempo: vuelva a buscar en un momento.']);
 });
 
 it('si el motor falla, la tarjeta dice que no hay lugar, sin un error de la página', function () {
@@ -186,7 +186,7 @@ it('si el motor falla, la tarjeta dice que no hay lugar, sin un error de la pág
     $placement = app(NewGroupPlacementQuery::class)->place($this->world->load, $broken);
 
     expect($placement->isPlaced())->toBeFalse()
-        ->and($placement->reasons)->toBe(['El motor falló al buscar el lugar y ya quedó registrado: vuelve a intentar o ábrelo en Horarios.']);
+        ->and($placement->reasons)->toBe(['El motor falló al buscar el lugar y ya quedó registrado: vuelva a intentar o ábralo en Horarios.']);
 });
 
 it('sin grupos de la carga en el campus lo dice sin armar la entrada del motor', function () {
@@ -196,7 +196,7 @@ it('sin grupos de la carga en el campus lo dice sin armar la entrada del motor',
     $placement = app(NewGroupPlacementQuery::class)->place($this->world->load, $elsewhere);
 
     expect($placement->isPlaced())->toBeFalse()
-        ->and($placement->reasons)->toBe(['La carga no tiene grupos en C3, así que el motor no ve sus salones: ábrelo en Horarios.']);
+        ->and($placement->reasons)->toBe(['La carga no tiene grupos en C3, así que el motor no ve sus salones: ábralo en Horarios.']);
 });
 
 it('sin lugar posible lo dice con la regla y no trae sesiones', function () {

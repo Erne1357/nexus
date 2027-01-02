@@ -94,7 +94,7 @@ it('fuera de su turno el horario es de solo lectura', function () {
         ->assertOk()
         ->assertSeeHtml('data-testid="selection-timetable"')
         ->assertSee('En turno: Docente Uno')
-        ->assertSee('Solo consulta hasta tu turno')
+        ->assertSee('Solo consulta hasta su turno')
         ->assertDontSeeHtml('data-testid="selection-finish"');
 
     selectionDrawer($this->dos->user)
@@ -103,7 +103,7 @@ it('fuera de su turno el horario es de solo lectura', function () {
         ->assertDontSeeHtml('data-testid="selection-take"')
         ->set('roomId', $this->room->id)
         ->call('take')
-        ->assertHasErrors(['group' => 'No es tu turno.']);
+        ->assertHasErrors(['group' => 'No es su turno.']);
 
     expect($this->group->fresh()->teacher_id)->toBeNull()
         ->and(GroupTeacherAssignment::query()->count())->toBe(0);
@@ -111,7 +111,7 @@ it('fuera de su turno el horario es de solo lectura', function () {
 
 it('en su turno toma un grupo desde el drawer', function () {
     Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')
-        ->assertSee('Es tu turno')
+        ->assertSee('Es su turno')
         ->assertSeeHtml('data-testid="selection-finish"')
         ->assertSeeHtml('data-testid="selection-card-'.$this->group->id.'"');
 
@@ -174,12 +174,12 @@ it('en su turno suelta un grupo que tomó', function () {
 
 it('el cajón del docente dice «Eliminar selección» y ya no habla de soltar', function () {
     selectionDrawer($this->uno->user)->call('open', $this->group->id)
-        ->assertSee('Queda a tu nombre; puedes eliminar esta selección mientras dure tu turno.')
+        ->assertSee('Queda a su nombre; puede eliminar esta selección mientras dure su turno.')
         ->call('take');
 
     selectionDrawer($this->uno->user)->call('open', $this->group->id)
         ->assertSee('Eliminar selección')
-        ->assertSee('Puedes eliminar esta selección mientras dure tu turno.')
+        ->assertSee('Puede eliminar esta selección mientras dure su turno.')
         ->assertDontSee('Soltar grupo')
         ->assertDontSee('soltar');
 });
@@ -208,7 +208,7 @@ it('Review Focus 5: al recargar a mitad del turno conserva lo tomado y la hora d
 
     expect($countdown->getAttribute('data-ends-at'))->toBe($endsAt->toIso8601String())
         ->and(trim($countdown->textContent))->toBe('15:00')
-        ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Tu grupo')->toContain('A1');
+        ->and(preg_replace('/\s+/u', ' ', $card->textContent))->toContain('Su grupo')->toContain('A1');
 });
 
 /**
@@ -234,9 +234,9 @@ it('LV-01: en su horario de selección el docente distingue su grupo, el de otro
     $pill = fn ($group, string $selector): array => [textOf($card($group)->querySelector($selector)), $card($group)->querySelector($selector.' path')?->getAttribute('d')];
 
     expect(array_map(fn ($group) => $card($group)->getAttribute('data-state'), [$this->group, $theirs, $clash, $free]))->toBe(['mine', 'taken', 'clash', 'free'])
-        ->and($pill($this->group, '[data-assigned-mark="mine"]'))->toBe(['Tu grupo', selectionIconPath('o-check-circle')])
+        ->and($pill($this->group, '[data-assigned-mark="mine"]'))->toBe(['Su grupo', selectionIconPath('o-check-circle')])
         ->and($pill($theirs, '[data-testid="selection-taken"]'))->toBe(['Asignada', selectionIconPath('o-lock-closed')])
-        ->and($pill($clash, '[data-conflict]'))->toBe(['Se empalma con tu '.$this->group->subject->code.' A', selectionIconPath('o-x-circle')])
+        ->and($pill($clash, '[data-conflict]'))->toBe(['Se empalma con su '.$this->group->subject->code.' A', selectionIconPath('o-x-circle')])
         ->and($pill($free, '[data-testid="selection-free"]'))->toBe(['Libre', selectionIconPath('o-plus-circle')])
         // No solo por el tono: el suyo con filete de 2 px y riel, el de otro en azul, el que se empalma rayado y punteado, el libre liso.
         ->and($card($this->group)->getAttribute('class'))->toContain('border-2')->toContain('border-s-8')->toContain('bg-assigned-border/30')
@@ -264,7 +264,7 @@ it('la señalética de colores sale para el docente y no para la jefatura', func
     $legend = fn (User $user) => domOf(Livewire::actingAs($user)->test('staffing::pages.offer'))->querySelector('[data-testid="selection-timetable"] [data-testid="selection-legend"]');
 
     expect(textOf($legend($this->uno->user)->querySelector('p')))->toBe('Significado de los colores')
-        ->and(array_map(textOf(...), iterator_to_array($legend($this->uno->user)->querySelectorAll('li'))))->toBe(['Tu grupo', 'Asignada', 'Libre', 'Se empalma con tu horario'])
+        ->and(array_map(textOf(...), iterator_to_array($legend($this->uno->user)->querySelectorAll('li'))))->toBe(['Su grupo', 'Asignada', 'Libre', 'Se empalma con su horario'])
         ->and($legend($this->uno->user)->getAttribute('class'))->not->toContain('sticky')
         ->and($legend($jefe))->toBeNull();
 });
@@ -287,7 +287,7 @@ it('bajo «Mis grupos de …», una hora sin grupo propio dice «No tienes grupo
     $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSet('picks', 'mios');
     $row = fn (string $hour): string => textOf(domOf($page->html())->querySelector('[data-testid="selection-strip-'.$hour.'"]'));
 
-    expect($row('11'))->toContain('No tienes grupo a esta hora')
+    expect($row('11'))->toContain('No tiene grupo a esta hora')
         ->and($row('12'))->toContain('Sin grupos a esta hora');
 
     $page->set('search', 'zzz');
@@ -305,10 +305,10 @@ it('LV-01: en su horario el docente ve su grupo en lila fuerte con el riel y «T
     $freeCard = $page->querySelector('[data-testid="selection-card-'.$free->id.'"]');
 
     expect($mine->getAttribute('class'))->toContain('bg-assigned-border/30')->toContain('border-assigned-border')->toContain('border-s-8')
-        ->and($mine->querySelector('[data-assigned-mark="mine"]')?->textContent)->toContain('Tu grupo')
+        ->and($mine->querySelector('[data-assigned-mark="mine"]')?->textContent)->toContain('Su grupo')
         ->and($theirs->getAttribute('class'))->toContain('bg-info/45')->not->toContain('assigned')
         ->and($theirs->querySelector('[data-assigned-mark="taken"]')?->textContent)->toContain('Asignada')
-        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->not->toContain('Tu grupo')
+        ->and(preg_replace('/\s+/u', ' ', $theirs->textContent))->not->toContain('Su grupo')
         ->and($freeCard->getAttribute('class'))->not->toContain('assigned')->not->toContain('bg-info')->not->toContain('border-dashed')
         ->and($page->querySelector('[data-testid="selection-strip-09"]'))->not->toBeNull();
 });
@@ -347,7 +347,7 @@ it('LV-01: en el cajón, el docente de la cola ve el grupo de otro docente como 
         ->and($panel($theirs, 'selection-owner')->querySelector('[data-testid="selection-taken"]')->getAttribute('class'))->toContain('text-info')
         ->and(textOf($panel($prior, 'selection-owner')))->toBe('Elección previa Su docente lo trae por elección previa')
         ->and($panel($this->group, 'selection-mine')->getAttribute('class'))->toContain('bg-assigned-border/30')->toContain('border-s-8')
-        ->and(textOf($panel($this->group, 'selection-mine')->querySelector('[data-assigned-mark="mine"]')))->toBe('Tu grupo');
+        ->and(textOf($panel($this->group, 'selection-mine')->querySelector('[data-assigned-mark="mine"]')))->toBe('Su grupo');
 });
 
 it('LV-01: la jefatura ve en el cajón el grupo tomado en lila y quién lo tiene, como siempre', function () {
@@ -504,16 +504,16 @@ it('en su turno, «Terminar mi carga» es el único botón sólido de la franja'
 
     expect(array_values(array_map(fn ($button) => $button->getAttribute('data-testid'), $solid)))->toBe(['selection-finish'])
         ->and($bar->querySelector('[data-testid="selection-order-open"]'))->not->toBeNull()
-        ->and(textOf($bar))->toContain('Es tu turno')->toContain('Tu turno termina a las '.$until)->not->toContain('·');
+        ->and(textOf($bar))->toContain('Es su turno')->toContain('Su turno termina a las '.$until)->not->toContain('·');
 });
 
 it('el medidor dice las horas frente a grupo con su margen', function () {
     $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
 
-    // En celular el rótulo no se pinta y la cifra lleva delante «Llevas»: «Llevas 0 h de 5 h, con margen de 3 a 7».
-    expect(textOf($meter))->toBe('Tus horas frente a grupo Llevas 0 h de 5 h, con margen de 3 a 7 Te faltan de 3 a 7 h')
+    // En celular el rótulo no se pinta y la cifra lleva delante «Lleva»: «Lleva 0 h de 5 h, con margen de 3 a 7».
+    expect(textOf($meter))->toBe('Sus horas frente a grupo Lleva 0 h de 5 h, con margen de 3 a 7 Le faltan de 3 a 7 h')
         ->and($meter->querySelector('p')->getAttribute('class'))->toContain('max-md:hidden')
-        ->and(textOf($meter->querySelector('.md\\:hidden')))->toBe('Llevas');
+        ->and(textOf($meter->querySelector('.md\\:hidden')))->toBe('Lleva');
 });
 
 it('SEL-31: el medidor pide sus horas frente a grupo sin las de otra modalidad u otro departamento, sin desglose', function () {
@@ -521,7 +521,7 @@ it('SEL-31: el medidor pide sus horas frente a grupo sin las de otra modalidad u
 
     $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
 
-    expect(textOf($meter))->toBe('Tus horas frente a grupo Llevas 0 h de 3 h, con margen de 1 a 5 Te faltan de 1 a 5 h');
+    expect(textOf($meter))->toBe('Sus horas frente a grupo Lleva 0 h de 3 h, con margen de 1 a 5 Le faltan de 1 a 5 h');
 });
 
 it('PL-03: con plaza administrativa el medidor sigue diciendo sus horas contra el tope de 42 h, sin banda', function () {
@@ -530,7 +530,7 @@ it('PL-03: con plaza administrativa el medidor sigue diciendo sus horas contra e
 
     $meter = domOf(Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->html())->querySelector('[data-testid="selection-meter"]');
 
-    expect(textOf($meter))->toBe('Llevas 0 h, plaza administrativa: 36 h 36 de 42 h')
+    expect(textOf($meter))->toBe('Lleva 0 h, plaza administrativa: 36 h 36 de 42 h')
         ->and(textOf($meter->querySelector('[data-testid="selection-meter-administrative"]')))->toBe('36 de 42 h');
 });
 
@@ -550,7 +550,7 @@ it('PL-03: el drawer de quien pasaría el tope de 42 h lo dice en otra frase', f
 
     $after = domOf(selectionDrawer($this->uno->user)->call('open', $over->id)->html())->querySelector('[data-testid="selection-after"]');
 
-    expect(textOf($after))->toBe('Con este grupo llevarías 8 h, y 36 h de plaza administrativa (44 de 42 h). Pasas el tope: no puedes tomarlo');
+    expect(textOf($after))->toBe('Con este grupo llevaría 8 h, y 36 h de plaza administrativa (44 de 42 h). Pasa el tope: no puede tomarlo');
 });
 
 it('LV-02: en el drawer el salón enlaza al mapa, el jefe ve al docente como ficha y nada se resuelve uno por uno', function () {
@@ -746,7 +746,7 @@ it('después de terminar su carga ya no toma grupos aunque siga su media hora', 
     $this->world->entryOf($this->uno)->update(['status' => SelectionEntryStatus::Done, 'closed_at' => now()]);
 
     Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')
-        ->assertSee('Terminaste tu carga')
+        ->assertSee('Terminó su carga')
         ->assertDontSeeHtml('data-testid="selection-finish"');
 
     selectionDrawer($this->uno->user)
@@ -767,7 +767,7 @@ it('terminar mi carga fuera del margen pide la casilla y avisa del grupo sin sal
     $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')
         ->set('showFinish', true)
         ->assertSee('Este grupo queda sin salón; lo asigna la jefatura')
-        ->assertSee('h extra quedan a consideración de tu jefe de departamento como honorarios')
+        ->assertSee('h extra quedan a consideración de su jefe de departamento como honorarios')
         ->call('finish')
         ->assertHasErrors('acknowledged');
 
@@ -786,7 +786,7 @@ it('A2, SEL-05: al terminar fuera de la banda un docente de carrera lee «requie
 
     Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')
         ->set('showFinish', true)
-        ->assertSee('Pasas tu banda por 3 h: requiere oficio de conformidad')
+        ->assertSee('Pasa su banda por 3 h: requiere oficio de conformidad')
         ->assertDontSee('como honorarios');
 });
 
@@ -795,7 +795,7 @@ it('el jefe asigna a mano fuera de turno', function () {
 
     Livewire::actingAs($jefe)->test('staffing::pages.offer')
         ->assertOk()
-        ->assertSee('Asignas cualquier grupo, a cualquier hora.')
+        ->assertSee('Usted asigna cualquier grupo, a cualquier hora.')
         ->assertSee('Asignar a…')
         ->assertDontSeeHtml('data-testid="selection-finish"');
 
@@ -839,7 +839,7 @@ it('MN-05: con la carga académica oculta, el docente en su turno ve el horario 
     app(UpdateSetting::class)->handle(app(SettingRegistry::class)->get(AcademicLoadVisibility::SETTING), false);
     expect(app(AcademicLoadVisibility::class)->isHidden())->toBeTrue();
 
-    $page = $this->actingAs($this->uno->user)->get(route('staffing.offer'))->assertOk()->assertSee('Es tu turno');
+    $page = $this->actingAs($this->uno->user)->get(route('staffing.offer'))->assertOk()->assertSee('Es su turno');
     preg_match_all('/wire:snapshot="([^"]+)"/', (string) $page->getContent(), $matches);
     $snapshot = collect($matches[1])->map(fn (string $encoded): string => html_entity_decode($encoded, ENT_QUOTES | ENT_HTML5))
         ->first(fn (string $snapshot): bool => (json_decode($snapshot, true)['memo']['name'] ?? null) === 'staffing::components.selection-group-drawer');
@@ -852,7 +852,7 @@ it('MN-05: con la carga académica oculta, el docente en su turno ve el horario 
     expect($this->group->fresh()->teacher_id)->toBe($this->uno->id);
 
     $jefe = User::factory()->withRole(Role::JefeDepartamento, ['department_id' => $this->world->department->id])->create();
-    $this->actingAs($jefe)->get(route('staffing.offer'))->assertOk()->assertSee('Asignas cualquier grupo, a cualquier hora.');
+    $this->actingAs($jefe)->get(route('staffing.offer'))->assertOk()->assertSee('Usted asigna cualquier grupo, a cualquier hora.');
 });
 
 it('§6.14: el jefe le pone a un grupo tomado sin salón un salón que no es elegible, y solo cambia el salón', function () {
@@ -958,7 +958,7 @@ it('cada refresco busca una sola vez la ficha del docente y su renglón en la co
         $queries[] = mb_strtolower($query->sql);
     });
 
-    Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSee('Es tu turno');
+    Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertSee('Es su turno');
 
     $teacherLookups = count(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "teachers" where "user_id"')));
     $entryLookups = count(array_filter($queries, fn (string $sql): bool => preg_match('/from "staffing_selection_entries" where "selection_id" (= \?|in \([^)]*\)) and "teacher_id" = \?/', $sql) === 1));
@@ -988,7 +988,7 @@ it('SEL-05: a quien lo tomó el grupo le dice «Tu grupo»', function () {
     $page = Livewire::actingAs($this->uno->user)->test('staffing::pages.offer')->assertDontSeeHtml('data-testid="selection-taken"');
     $mark = domOf($page->html())->querySelector('[data-testid="selection-card-'.$this->group->id.'"] [data-assigned-mark="mine"]');
 
-    expect($mark)->not->toBeNull()->and(trim($mark->textContent))->toContain('Tu grupo');
+    expect($mark)->not->toBeNull()->and(trim($mark->textContent))->toContain('Su grupo');
 });
 
 it('SEL-05: el jefe sí ve el nombre de quien tiene el grupo', function () {

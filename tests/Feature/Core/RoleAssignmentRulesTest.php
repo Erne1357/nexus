@@ -118,12 +118,12 @@ describe('earliestLastDay (AZ-S12)', function () {
         $ana = adminSeat(User::factory()->create(), '2026-08-01');
 
         expect($this->rules->adminGap($ana, CarbonImmutable::parse('2026-11-15')))
-            ->toBe('Es el único nombramiento de Administración que seguiría vigente; nombra a otra persona antes de terminarlo.');
+            ->toBe('Es el único nombramiento de Administración que seguiría vigente; nombre a otra persona antes de terminarlo.');
 
         adminSeat(User::factory()->create(), '2026-12-01');
 
         expect($this->rules->adminGap($ana, CarbonImmutable::parse('2026-11-15')))
-            ->toBe('El 16/11/2026 nadie tendría un nombramiento de Administración vigente; nombra a otra persona antes de terminarlo.');
+            ->toBe('El 16/11/2026 nadie tendría un nombramiento de Administración vigente; nombre a otra persona antes de terminarlo.');
     });
 
     it('endBlocker: el docente se maneja en otra parte; Administración solo se bloquea si ningún último día sirve', function () {

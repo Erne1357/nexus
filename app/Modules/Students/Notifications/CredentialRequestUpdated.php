@@ -39,11 +39,11 @@ final class CredentialRequestUpdated extends NexusNotification implements HasMai
 
     /** El texto del aviso de cada cambio. */
     private const array TITLES = [
-        self::SCHEDULED => 'Te citaron por tu solicitud de credencial',
-        self::RESCHEDULED => 'Cambió la cita de tu solicitud de credencial',
-        self::READY => 'Tu credencial está lista para recoger',
-        self::DELIVERED => 'Tu solicitud de credencial se entregó',
-        self::REJECTED => 'Rechazaron tu solicitud de credencial',
+        self::SCHEDULED => 'Le citaron por su solicitud de credencial',
+        self::RESCHEDULED => 'Cambió la cita de su solicitud de credencial',
+        self::READY => 'Su credencial está lista para recoger',
+        self::DELIVERED => 'Su solicitud de credencial se entregó',
+        self::REJECTED => 'Rechazaron su solicitud de credencial',
     ];
 
     public const string DISPATCH = 'students.credential_request';
@@ -133,11 +133,11 @@ final class CredentialRequestUpdated extends NexusNotification implements HasMai
     private function detail(): string
     {
         return match ($this->change) {
-            self::SCHEDULED, self::RESCHEDULED => 'Tu cita es el '
+            self::SCHEDULED, self::RESCHEDULED => 'Su cita es el '
                 .$this->request->scheduled_at?->setTimezone(CredentialRequestRules::TIMEZONE)->locale('es')->isoFormat('D [de] MMMM [de] YYYY [a las] H:mm')
                 ." en {$this->request->place}.",
             self::REJECTED => "Motivo: {$this->request->rejection_reason}",
-            self::READY => 'Pasa a recogerla con tu credencial anterior o una identificación.',
+            self::READY => 'Pase a recogerla con su credencial anterior o una identificación.',
             default => $this->kind().'.',
         };
     }

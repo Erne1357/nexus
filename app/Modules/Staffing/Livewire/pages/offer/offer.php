@@ -186,7 +186,7 @@ new #[Title('Oferta Académica')] class extends Component
                 $this->addError($key, $messages[0]);
             }
 
-            $this->error('No se terminó tu carga', e(collect($e->errors())->flatten()->first()));
+            $this->error('No se terminó su carga', e(collect($e->errors())->flatten()->first()));
 
             return;
         }
@@ -194,8 +194,8 @@ new #[Title('Oferta Académica')] class extends Component
         $this->showFinish = false;
         $this->acknowledged = false;
         $entry->status === SelectionEntryStatus::Done
-            ? $this->success('Terminaste tu carga', "{$entry->closed_hours} h. Tus grupos quedan a tu nombre.")
-            : $this->warning('Cerraste con menos horas', 'Vuelves a elegir en la ronda extra, en el mismo orden.');
+            ? $this->success('Terminó su carga', "{$entry->closed_hours} h. Sus grupos quedan a su nombre.")
+            : $this->warning('Cerró con menos horas', 'Vuelve a elegir en la ronda extra, en el mismo orden.');
     }
 
     /**
@@ -217,14 +217,14 @@ new #[Title('Oferta Académica')] class extends Component
                 $this->addError($key, $messages[0]);
             }
 
-            $this->error('No se confirmó tu carga', e(collect($e->errors())->flatten()->first()));
+            $this->error('No se confirmó su carga', e(collect($e->errors())->flatten()->first()));
 
             return;
         }
 
         $this->showFinish = false;
         $this->acknowledged = false;
-        $this->success('Confirmaste tu carga', "{$entry->closed_hours} h. Tus grupos quedan a tu nombre.");
+        $this->success('Confirmó su carga', "{$entry->closed_hours} h. Sus grupos quedan a su nombre.");
     }
 
     /**
@@ -246,14 +246,14 @@ new #[Title('Oferta Académica')] class extends Component
                 $this->addError($key, $messages[0]);
             }
 
-            $this->error('No se confirmaron tus horas', e(collect($e->errors())->flatten()->first()));
+            $this->error('No se confirmaron sus horas', e(collect($e->errors())->flatten()->first()));
 
             return;
         }
 
         $this->priorAcknowledged = false;
         $this->entryMemo = $entry;
-        $this->success('Confirmaste tus horas', "{$entry->closed_hours} h de tu elección previa quedan justificadas.");
+        $this->success('Confirmó sus horas', "{$entry->closed_hours} h de su elección previa quedan justificadas.");
     }
 
     public function open(string $id): void

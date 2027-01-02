@@ -43,8 +43,8 @@ it('VC-06: avisa al docente al que la jefatura asigna el grupo', function () {
     $notice = assignmentNoticesTo($this->first)[0];
 
     expect(assignmentNoticesTo($this->first))->toHaveCount(1)
-        ->and($notice->message($this->first->user)->title)->toContain('Te asignaron')->toContain($this->group->code)
-        ->and($notice->message($this->first->user)->body)->toStartWith('Se te asignó el grupo')
+        ->and($notice->message($this->first->user)->title)->toContain('Le asignaron')->toContain($this->group->code)
+        ->and($notice->message($this->first->user)->body)->toStartWith('Se le asignó el grupo')
         ->and($notice->message($this->first->user)->icon)->toBe('o-user-plus')
         ->and($notice->message($this->first->user)->route)->toBe('staffing.my-load');
 });
@@ -57,8 +57,8 @@ it('VC-06: avisa al docente al que la jefatura le quita el grupo, con el motivo'
 
     $message = assignmentNoticesTo($this->first)[0]->message($this->first->user);
 
-    expect($message->title)->toContain('Te quitaron')->and($message->body)->toContain('Ya no puede impartirlo')
-        ->and($message->body)->toStartWith('Se te quitó el grupo')->and($message->icon)->toBe('o-user-minus');
+    expect($message->title)->toContain('Le quitaron')->and($message->body)->toContain('Ya no puede impartirlo')
+        ->and($message->body)->toStartWith('Se le quitó el grupo')->and($message->icon)->toBe('o-user-minus');
 });
 
 it('VC-06: al reemplazar avisa a los dos docentes', function () {
@@ -67,8 +67,8 @@ it('VC-06: al reemplazar avisa a los dos docentes', function () {
 
     app(AssignTeacher::class)->handle($this->group->fresh(), $this->second, $this->world->admin, 'Cambio de plan');
 
-    expect(assignmentNoticesTo($this->second)[0]->message($this->second->user)->title)->toContain('Te asignaron')
-        ->and(assignmentNoticesTo($this->first)[0]->message($this->first->user)->title)->toContain('Te quitaron');
+    expect(assignmentNoticesTo($this->second)[0]->message($this->second->user)->title)->toContain('Le asignaron')
+        ->and(assignmentNoticesTo($this->first)[0]->message($this->first->user)->title)->toContain('Le quitaron');
 });
 
 it('VC-06: con una selección viva con su renglón el aviso lleva a Oferta', function () {
@@ -218,5 +218,5 @@ it('VC-06: si la asignación vigente ya era del mismo docente no se le avisa que
     app(AssignTeacher::class)->handle($this->group->fresh(), $this->first, $this->world->admin, 'Motivo de prueba');
 
     expect(assignmentNoticesTo($this->first))->toHaveCount(1)
-        ->and(assignmentNoticesTo($this->first)[0]->message($this->first->user)->title)->toContain('Te asignaron');
+        ->and(assignmentNoticesTo($this->first)[0]->message($this->first->user)->title)->toContain('Le asignaron');
 });

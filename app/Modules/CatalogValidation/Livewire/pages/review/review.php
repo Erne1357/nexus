@@ -125,9 +125,9 @@ new #[Title('Validación de catálogos')] class extends Component
     private const int PER_PAGE = 50;
 
     /** CV16: con la revisión validada no se reclama ni se suelta; hay que reabrirla. */
-    private const string CLAIM_VALIDATED = 'La revisión de Salones ya está validada: reábrela para reclamar salones.';
+    private const string CLAIM_VALIDATED = 'La revisión de Salones ya está validada: reábrala para reclamar salones.';
 
-    private const string RELEASE_VALIDATED = 'La revisión de Salones ya está validada: reábrela para soltar un salón.';
+    private const string RELEASE_VALIDATED = 'La revisión de Salones ya está validada: reábrala para soltar un salón.';
 
     /** El departamento abierto; vacío es el primero que cubre el jefe. Se valida en cada petición. */
     #[Url]
@@ -816,7 +816,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $data = $this->validate([
             'dischargeKind' => ['nullable', Rule::enum(DischargeReason::class)],
             'dischargeText' => ['nullable', 'string', 'max:'.DischargeReviewTeacher::REASON_MAX],
-        ], ['dischargeKind.enum' => 'Elige un motivo de la lista.']);
+        ], ['dischargeKind.enum' => 'Elija un motivo de la lista.']);
 
         /*
         | Que «Otro» lleve su texto lo dice la Action; sus errores, y los de quitar la asignación (otra sesión ya lo
@@ -1025,7 +1025,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $data = Validator::make(
             ['selected' => $ids],
             ['selected' => ['required', 'array', 'max:500'], 'selected.*' => ['uuid']],
-            ['selected.required' => 'Elige a los docentes que vas a inhabilitar.', 'selected.max' => 'Inhabilita hasta 500 a la vez.', 'selected.*.uuid' => 'Elige docentes de la lista.'],
+            ['selected.required' => 'Elija a los docentes que va a inhabilitar.', 'selected.max' => 'Inhabilita hasta 500 a la vez.', 'selected.*.uuid' => 'Elija docentes de la lista.'],
         )->validate();
 
         $this->disableIds = array_values(array_unique($data['selected']));
@@ -1047,7 +1047,7 @@ new #[Title('Validación de catálogos')] class extends Component
         [$allowed, $denied] = $teachers->partition(fn (Teacher $teacher): bool => Gate::allows('disable', $teacher));
         $result = $disableTeachers->handle($review, $allowed, $this->user());
         $skipped = [
-            ...$denied->map(fn (Teacher $teacher): string => $teacher->rfc.($teacher->is_active ? ': no lo puedes inhabilitar.' : ': ya estaba inactivo.')),
+            ...$denied->map(fn (Teacher $teacher): string => $teacher->rfc.($teacher->is_active ? ': no lo puede inhabilitar.' : ': ya estaba inactivo.')),
             ...$result['skipped'],
         ];
         $missing = count($this->disableIds) - $teachers->count();
@@ -1126,7 +1126,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $skipped = count($result['skipped']);
 
         if ($claimed > 0) {
-            $this->success($claimed === 1 ? 'Reclamaste 1 salón' : "Reclamaste {$claimed} salones", e(($claimed === 1 ? 'Entró' : 'Entraron')." a {$review->department?->name} por revisar."));
+            $this->success($claimed === 1 ? 'Reclamó 1 salón' : "Reclamó {$claimed} salones", e(($claimed === 1 ? 'Entró' : 'Entraron')." a {$review->department?->name} por revisar."));
         }
 
         if ($skipped > 0) {
@@ -1178,7 +1178,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         $this->cancelRelease();
         $this->resolved = null;
-        $this->success('Soltaste el salón', 'Quedó sin dueño: otro departamento puede reclamarlo.');
+        $this->success('Soltó el salón', 'Quedó sin dueño: otro departamento puede reclamarlo.');
     }
 
     /**
@@ -1206,7 +1206,7 @@ new #[Title('Validación de catálogos')] class extends Component
         }
 
         $this->reset('showAddTeacher', 'teacherSearch');
-        $this->success(e("Agregaste a {$teacher->name}"), e("{$teacher->rfc} · queda revisado en {$review->department->name}."));
+        $this->success(e("Agregó a {$teacher->name}"), e("{$teacher->rfc} · queda revisado en {$review->department->name}."));
     }
 
     /**
@@ -1228,7 +1228,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $value = mb_strtolower(trim($value));
 
         if ($value === '') {
-            return ['saved' => false, 'error' => 'Escribe el usuario de su correo institucional.'];
+            return ['saved' => false, 'error' => 'Escriba el usuario de su correo institucional.'];
         }
 
         $email = EmailAddress::complete($value, (string) config('nexus.institutional_email_domain'));
@@ -1278,7 +1278,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $data = Validator::make(
             ['selected' => $ids],
             ['selected' => ['required', 'array', 'max:500'], 'selected.*' => ['string']],
-            ['selected.required' => 'Elige los registros que ya revisaste.', 'selected.max' => 'Marca hasta 500 a la vez.'],
+            ['selected.required' => 'Elija los registros que ya revisó.', 'selected.max' => 'Marque hasta 500 a la vez.'],
         )->validate();
 
         $ids = array_values(array_unique($data['selected']));
@@ -1502,7 +1502,7 @@ new #[Title('Validación de catálogos')] class extends Component
         $field = $this->flag !== '' ? 'flag' : 'comment';
         $this->dispatch('pending-flag', field: $field);
 
-        throw ValidationException::withMessages([$field => 'Agrega la observación o quítala antes de guardar.']);
+        throw ValidationException::withMessages([$field => 'Agregue la observación o quítela antes de guardar.']);
     }
 
     /**
@@ -1681,8 +1681,8 @@ new #[Title('Validación de catálogos')] class extends Component
             TeacherDeactivationReason::Unknown => [
                 'title' => "¿Inhabilitar a {$teacher->name}?",
                 'lines' => [
-                    'Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Úsalo cuando no sepas qué pasó con el docente.',
-                    'Lo sigues viendo en esta revisión con «Inactivos». Lo reactivan el admin o la Subdirección.',
+                    'Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Úselo cuando no sepa qué pasó con el docente.',
+                    'Lo sigue viendo en esta revisión con «Inactivos». Lo reactivan el admin o la Subdirección.',
                 ],
                 'button' => 'Inhabilitar',
                 'icon' => 'o-no-symbol',
@@ -1691,7 +1691,7 @@ new #[Title('Validación de catálogos')] class extends Component
                 'title' => "¿Registrar que {$teacher->name} falleció?",
                 'lines' => [
                     'Queda inactivo en todo el Tec y su cuenta se inhabilita, aunque esté en otro departamento. Su ficha dice «Fallecido».',
-                    'Lo sigues viendo en esta revisión con «Inactivos».',
+                    'Lo sigue viendo en esta revisión con «Inactivos».',
                 ],
                 'button' => 'Registrar fallecimiento',
                 'icon' => 'o-minus-circle',
@@ -1727,9 +1727,9 @@ new #[Title('Validación de catálogos')] class extends Component
         return [
             'title' => "¿Desasignar a {$teacher->name} de {$department}?",
             'message' => match (true) {
-                $other === null => 'Es su único departamento: queda dado de baja y su cuenta se inhabilita. Puedes volver a agregarlo con «Agregar docente».',
-                $own['here_primary'] => "Sigue como docente de {$other['name']}, que pasa a ser su asignación principal. Deja de aparecer en tu departamento y conserva su cuenta.",
-                default => "Sigue como docente de {$other['name']}, su asignación principal. Solo deja de aparecer en tu departamento y conserva su cuenta.",
+                $other === null => 'Es su único departamento: queda dado de baja y su cuenta se inhabilita. Puede volver a agregarlo con «Agregar docente».',
+                $own['here_primary'] => "Sigue como docente de {$other['name']}, que pasa a ser su asignación principal. Deja de aparecer en este departamento y conserva su cuenta.",
+                default => "Sigue como docente de {$other['name']}, su asignación principal. Solo deja de aparecer en este departamento y conserva su cuenta.",
             },
             'button' => "Desasignar de {$department}",
         ];
@@ -1752,7 +1752,7 @@ new #[Title('Validación de catálogos')] class extends Component
 
         $editReason = match (true) {
             ! $isHead || ! $canCorrect => 'Solo el jefe del departamento corrige.',
-            $validated => 'La revisión ya está validada: reábrela para corregir.',
+            $validated => 'La revisión ya está validada: reábrala para corregir.',
             default => null,
         };
 
@@ -1767,7 +1767,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'canMark' => ! $validated && $canMark,
             'markReason' => match (true) {
                 ! $canMark => 'Solo el jefe del departamento marca lo revisado.',
-                $validated => 'La revisión ya está validada: reábrela para marcar.',
+                $validated => 'La revisión ya está validada: reábrala para marcar.',
                 default => null,
             },
             'validateReason' => CatalogReviewRules::unreviewedMessage($reviewed['total'] - $reviewed['reviewed']),
@@ -1796,7 +1796,7 @@ new #[Title('Validación de catálogos')] class extends Component
             'editReason' => $editReason,
             'flagReason' => match (true) {
                 ! $isHead => 'Solo el jefe del departamento pone observaciones.',
-                $validated => 'La revisión ya está validada: reábrela para observar.',
+                $validated => 'La revisión ya está validada: reábrala para observar.',
                 default => null,
             },
         ];
@@ -2063,7 +2063,7 @@ new #[Title('Validación de catálogos')] class extends Component
             Catalog::Careers => ['la única carrera', "las {$total} carreras"],
         };
 
-        return 'Revisaste '.($total === 1 ? $one : $many).'.';
+        return 'Revisó '.($total === 1 ? $one : $many).'.';
     }
 
     /**
@@ -2279,7 +2279,7 @@ new #[Title('Validación de catálogos')] class extends Component
             return [$id => match (true) {
                 ! $current['canEdit'] => $current['editReason'],
                 ! isset($adscriptions[$id]) || ! $canRemove => 'Solo quien administra el departamento quita a sus docentes.',
-                $userId !== null && $userId === $me => 'No te puedes quitar a ti mismo.',
+                $userId !== null && $userId === $me => 'No puede quitarse a sí mismo.',
                 $userId !== null && isset($staff[$userId]) && ! $canDeactivate => 'Ocupa un puesto: lo quitan el administrador o la Subdirección.',
                 ! $canRemoveLast && ($departments[$id]['others'] ?? []) === [] => 'Es su único departamento: lo quitan Recursos Humanos, la Subdirección o el administrador.',
                 default => null,
@@ -2307,7 +2307,7 @@ new #[Title('Validación de catálogos')] class extends Component
             ! $current['canEdit'] => $current['editReason'],
             ! $teacher->is_active => 'Ya está inactivo.',
             ! $canDisable => 'Solo quien administra el departamento inhabilita a sus docentes.',
-            $teacher->user_id !== null && $teacher->user_id === $me => 'No te puedes inhabilitar a ti mismo.',
+            $teacher->user_id !== null && $teacher->user_id === $me => 'No puede inhabilitarse a sí mismo.',
             $teacher->user_id !== null && isset($staff[$teacher->user_id]) && ! $canDeactivate => 'Ocupa un puesto: lo inhabilitan el administrador o la Subdirección.',
             default => null,
         }])->all();

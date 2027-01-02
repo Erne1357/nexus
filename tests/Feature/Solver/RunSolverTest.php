@@ -326,7 +326,7 @@ it('el aviso lleva a la corrida y dice por qué ya no se abre (la ruta de la pan
 
     expect($message->body)->toBe("{$run->modality->name}, {$run->term->name}: todos los grupos quedaron acomodados.")
         ->and(SolverRunFinished::unavailableReason($context($jefe), $message))->toBeNull()
-        ->and(SolverRunFinished::unavailableReason($context($docente), $message))->toBe('Ya no puedes ver las corridas del motor.');
+        ->and(SolverRunFinished::unavailableReason($context($docente), $message))->toBe('Ya no puede ver las corridas del motor.');
 
     $run->delete();
 

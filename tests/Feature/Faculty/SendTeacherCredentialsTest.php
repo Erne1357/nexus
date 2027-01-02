@@ -42,7 +42,7 @@ it('CF-11: el admin manda al correo institucional del docente su usuario y una c
 
     Notification::assertSentOnDemand(TemporaryCredentials::class, function (TemporaryCredentials $mail, array $channels, AnonymousNotifiable $notifiable): bool {
         return $notifiable->routes['mail'] === 'ana.perez@cdjuarez.tecnm.mx'
-            && in_array('Tu usuario es: PEAA800101XX1', $mail->toMail($notifiable)->introLines, true);
+            && in_array('Su usuario es: PEAA800101XX1', $mail->toMail($notifiable)->introLines, true);
     });
 
     $user = $this->user->fresh();

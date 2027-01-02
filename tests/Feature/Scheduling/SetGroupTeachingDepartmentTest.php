@@ -150,7 +150,7 @@ it('GD-01: con salón en alguna sesión primero se quita', function () {
     GroupSession::factory()->for($this->group)->on(1, '13:00', '14:00')->create(['room_id' => $room->id]);
 
     expect(teachingDepartmentErrors(fn () => setTeachingDepartment($this->sistemas))['teaching_department'])
-        ->toBe(['El grupo G tiene salón en 1 sesión: quítalo antes de cambiar el departamento que lo imparte.']);
+        ->toBe(['El grupo G tiene salón en 1 sesión: quítelo antes de cambiar el departamento que lo imparte.']);
 });
 
 it('GD-01: avisa a los jefes del departamento de la materia y del que imparte, recalcula choques y los rankings de los dos', function () {

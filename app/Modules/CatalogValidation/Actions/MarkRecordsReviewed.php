@@ -38,7 +38,7 @@ final class MarkRecordsReviewed
         $ids = array_values(array_unique(array_map(strval(...), $recordIds)));
 
         if ($ids === []) {
-            throw ValidationException::withMessages(['records' => 'Elige al menos un registro.']);
+            throw ValidationException::withMessages(['records' => 'Elija al menos un registro.']);
         }
 
         return DB::transaction(function () use ($review, $ids, $actor): int {

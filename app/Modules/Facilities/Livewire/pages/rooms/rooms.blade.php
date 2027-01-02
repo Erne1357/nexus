@@ -13,7 +13,7 @@
     <x-core::back-link :validation="$this->validationReturnUrl()" class="mb-4" />
     <x-header title="Salones" size="text-[1.625rem] md:text-3xl" weight="font-bold" class="mb-6!" use-h1 separator progress-indicator>
         <x-slot:subtitle class="max-w-prose text-sm text-neutral!">
-            Los salones de tus campus con su tipo, capacidad y departamento dueño. Un salón no se borra: se desactiva. Sus bloqueos (mantenimiento, reservas) se administran desde «Acciones».
+            Los salones de sus campus con su tipo, capacidad y departamento dueño. Un salón no se borra: se desactiva. Sus bloqueos (mantenimiento, reservas) se administran desde «Acciones».
         </x-slot:subtitle>
     </x-header>
 
@@ -54,7 +54,7 @@
             @if ($canCreate)
                 <x-button label="Nuevo salón" icon="o-plus" class="btn-primary" wire:click="create" spinner="create" />
             @else
-                <x-button label="Nuevo salón" icon="o-plus" class="btn-primary" disabled title="Tu rol no administra salones." />
+                <x-button label="Nuevo salón" icon="o-plus" class="btn-primary" disabled title="Su rol no administra salones." />
             @endif
         </x-slot:action>
     </x-core::catalog-toolbar>
@@ -177,7 +177,7 @@
                         <legend class="fieldset-legend">Edificio</legend>
                         <label class="select w-full">
                             <select name="building_id" wire:model="building_id" aria-label="Edificio" data-testid="room-building">
-                                <option value="">Elige el edificio</option>
+                                <option value="">Elija el edificio</option>
                                 @foreach ($formBuildings as $campusCode => $group)
                                     <optgroup label="{{ $campusCode }}">
                                         @foreach ($group as $building)
@@ -199,7 +199,7 @@
                 </div>
 
                 <div class="md:col-span-3">
-                    <x-select label="Tipo" name="type" wire:model="type" :options="$types" placeholder="Elige el tipo" />
+                    <x-select label="Tipo" name="type" wire:model="type" :options="$types" placeholder="Elija el tipo" />
                 </div>
                 <div class="md:col-span-3">
                     <x-input label="Capacidad" name="capacity" wire:model="capacity" type="number" min="1" inputmode="numeric" />
@@ -210,7 +210,7 @@
                 </div>
 
                 <div class="md:col-span-6">
-                    <x-input label="Características" name="features" wire:model="features" placeholder="Proyector, aire acondicionado" hint="Sepáralas con comas." />
+                    <x-input label="Características" name="features" wire:model="features" placeholder="Proyector, aire acondicionado" hint="Sepárelas con comas." />
                 </div>
             </div>
 
@@ -224,7 +224,7 @@
     <x-modal wire:model="showOwnerModal" title="Asignar dueño" box-class="max-w-md" separator>
         <x-form wire:submit="assignOwner" no-separator>
             <p class="text-sm">
-                Elige el departamento dueño {{ trans_choice('{1} del salón elegido|[2,*] de los :count salones elegidos', count($selected)) }}. Sin departamento, {{ count($selected) === 1 ? 'queda compartido' : 'quedan compartidos' }}.
+                Elija el departamento dueño {{ trans_choice('{1} del salón elegido|[2,*] de los :count salones elegidos', count($selected)) }}. Sin departamento, {{ count($selected) === 1 ? 'queda compartido' : 'quedan compartidos' }}.
             </p>
             <x-select label="Departamento dueño" name="bulkOwner" wire:model="bulkOwner" :options="$bulkOwnerOptions" placeholder="Sin dueño (compartidos)" />
             @error('selected') <p class="text-error text-sm">{{ $message }}</p> @enderror

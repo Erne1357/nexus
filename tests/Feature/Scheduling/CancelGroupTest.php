@@ -66,7 +66,7 @@ it('no cancela un grupo con una solicitud de cambio pendiente o aprobada', funct
 it('no cancela un grupo con docente ni uno ya cancelado', function () {
     $this->world->withTeacher($this->group);
 
-    expect(cancelGroupErrors($this->group))->toBe(['group' => ['El grupo 1 tiene docente: quítalo antes de cancelarlo.']]);
+    expect(cancelGroupErrors($this->group))->toBe(['group' => ['El grupo 1 tiene docente: quítelo antes de cancelarlo.']]);
 
     $this->group->update(['teacher_id' => null, 'status' => GroupStatus::Cancelled]);
 
